@@ -48,9 +48,11 @@ renamed fields; this report does not claim unchanged source API spelling.
 LunaChip and LunaFlux were checked, formatted and fully built natively only on
 standalone `.191`, under `/work/src/moonbit1-migration-20261128`, using the isolated
 `/work/toolchains/moon-1.0.0-rc1` SDK. No resulting program, simulator, benchmark
-or hardware job was executed. `qualified-source-parity.json` confirms all 2,303
-Chip and 8,784 Flux retained source files match the qualified copies byte for
-byte. The build VM and original toolchain/worktrees were not operated.
+or hardware job was executed by this migration. At the original qualification,
+`qualified-source-parity.json` recorded 2,303 Chip and 8,784 Flux source files
+matching the qualified copies byte for byte. Newer concurrent hardware edits
+are retained separately from the exact publication trees described below.
+The build VM and original toolchain/worktrees were not operated.
 Native packages with structured linker settings now explicitly declare
 `foreign_library` when they are libraries, preserving C stubs and link flags.
 
@@ -100,6 +102,7 @@ storage fixtures are local/synthetic; graphical browser or deployed acceptance
 is not inferred from unit-test success.
 - MoonGate: Total tests: 1343, passed: 1343, failed: 0.
 - MoonDesk UI: Total tests: 2310, passed: 2310, failed: 0.
+- MoonDesk main after preserving upstream features: Total tests: 849, passed: 849, failed: 0.
 - MoonFind UI: Total tests: 391, passed: 391, failed: 0.
 - MoonClaw UI: Total tests: 73, passed: 73, failed: 0.
 - MoonBook UI with actual native HTTP wire: Total tests: 291, passed: 291, failed: 0.
@@ -112,6 +115,7 @@ is not inferred from unit-test success.
 - MoonTown design/routes: Total tests: 7, passed: 7, failed: 0.
 - MoonTown landmark studio: Total tests: 21, passed: 21, failed: 0.
 - MoonProj UI: Total tests: 588, passed: 588, failed: 0.
+- MoonProj affected frontend after preserving upstream features: Total tests: 587, passed: 587, failed: 0.
 - MoonPoly native with actual fixtures: Total tests: 816, passed: 816, failed: 0.
 - MoonChat native: Total tests: 217, passed: 217, failed: 0.
 - MoonMoon owned native packages: Total tests: 326, passed: 326, failed: 0.
@@ -163,6 +167,11 @@ original/qualified source pair, excluding newer concurrent hardware edits.
 Exact publication trees are separately compiler-qualified on standalone `.191`
 under `/work/src/moonbit1-publish-20261129`; interfaces are regenerated from
 those clean trees. No resulting program or hardware test is executed there.
+Both clean publication trees passed info, fmt, warning-denied native check and
+full native build; see `publish-191-qualification.log`. MoonDesk and MoonProj
+upstream feature commits were merged without discarding either side. The
+MoonDesk Research tooltip is tested separately from visible workspace text;
+its 39 affected runtime tests also passed.
 
 ## Preservation and release boundary
 
