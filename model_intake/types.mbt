@@ -1,9 +1,11 @@
 ///|
+#derive(Debug)
 pub(all) suberror IntakeError {
   InvalidInput(String)
-} derive(Debug)
+}
 
 ///|
+#derive(ToJson, FromJson)
 pub(all) struct Columns {
   model_id : String
   version : String
@@ -15,44 +17,49 @@ pub(all) struct Columns {
   provenance : String
   compatible_architectures : String
   minimum_memory_mib : String
-} derive(ToJson, FromJson)
+}
 
 ///|
+#derive(ToJson, FromJson)
 pub(all) struct Mapping {
   schema_version : Int32
   columns : Columns
-} derive(ToJson, FromJson)
+}
 
 ///|
+#derive(ToJson, FromJson)
 pub(all) struct Draft {
   schema_version : Int32
   models : Array[@contracts.ModelRecord]
-} derive(ToJson, FromJson)
+}
 
 ///|
+#derive(ToJson)
 pub(all) struct Difference {
   field : String
   candidate : Json
   registered : Json
-} derive(ToJson)
+}
 
 ///|
+#derive(ToJson)
 pub(all) struct ReviewRow {
   model_id : String
   version : String
   status : String
   registered_state : @contracts.ModelState?
   differences : Array[Difference]
-} derive(ToJson)
+}
 
 ///|
+#derive(ToJson)
 pub(all) struct Review {
   schema_version : Int32
   new_count : Int32
   already_registered_count : Int32
   conflict_count : Int32
   rows : Array[ReviewRow]
-} derive(ToJson)
+}
 
 ///|
 pub extend IntakeError with Debug::{to_repr}

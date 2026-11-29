@@ -1,12 +1,13 @@
 ///|
 /// Read-only operator aggregate. Conversion is not a payment assertion.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct TrialSummary {
   registered_trials : Int32
   active_trials : Int32
   expired_trials : Int32
   converted_trials : Int32
   participants : Array[TrialParticipantUsage]?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend TrialSummary with Debug::{to_repr}
@@ -21,6 +22,7 @@ pub extend TrialSummary with ToJson::{to_json}
 pub extend TrialSummary with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, FromJson, ToJson)
 pub(all) struct TrialParticipantUsage {
   account_id : String
   display_name : String
@@ -31,7 +33,7 @@ pub(all) struct TrialParticipantUsage {
   input_units : Int64
   output_units : Int64
   accelerator_ms : Int64
-} derive(Debug, Eq, FromJson, ToJson)
+}
 
 ///|
 pub extend TrialParticipantUsage with Debug::{to_repr}
@@ -46,13 +48,14 @@ pub extend TrialParticipantUsage with FromJson::{from_json}
 pub extend TrialParticipantUsage with ToJson::{to_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct AnnouncementDraft {
   announcement_id : String
   tenant_ref : String
   title : String
   body : String
   expires_unix_ms : String
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend AnnouncementDraft with Debug::{to_repr}
@@ -165,7 +168,7 @@ fn announcement_field(
       id~,
       value~,
       maxlength=maximum,
-      auto_complete=Off,
+      auto_complete="off",
       on_input=text_command(emit, message),
     ),
   ])

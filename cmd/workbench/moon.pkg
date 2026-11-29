@@ -14,4 +14,8 @@ import {
 
 supported_targets = "js"
 
+import {
+  "moonbitlang/async",
+} for "wbtest"
+
 pkgtype(kind: "executable")

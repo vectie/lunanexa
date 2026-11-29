@@ -164,11 +164,11 @@ async fn main {
   execute() catch {
     @planning.InvalidInput(message) => {
       @stdio.stderr.write("lunanexa-capacity-plan: \{message}\n")
-      @sys.exit(1)
+      @env.exit(1)
     }
     error => {
       @stdio.stderr.write("lunanexa-capacity-plan: \{error}\n")
-      @sys.exit(1)
+      @env.exit(1)
     }
   }
 }

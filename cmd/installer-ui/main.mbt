@@ -1,10 +1,11 @@
 ///|
+#derive(FromJson)
 priv struct RunResult {
   outcome : String
   ok : Bool
   exit_code : Int32
   lines : Array[String]
-} derive(FromJson)
+}
 
 ///|
 priv enum AppMessage {
@@ -39,7 +40,7 @@ extern "js" fn stream_install_promise(
   endpoint : String,
   token : String,
   payload : String,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| async (endpoint, token, payload) => {
   #|   const lines = [];
   #|   const result = (outcome, ok = false, exit_code = -1) =>

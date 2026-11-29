@@ -2,12 +2,13 @@
 pub type Transport = async (String, String, Json?) -> (Int32, Json)
 
 ///|
+#derive(Eq, ToJson, FromJson)
 pub(all) struct Target {
   deployment : String
   node_id : String
   kube_node : String
   cache_root : String
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend Target with Eq::{equal, not_equal}
@@ -19,13 +20,14 @@ pub extend Target with ToJson::{to_json}
 pub extend Target with FromJson::{from_json}
 
 ///|
+#derive(Eq, ToJson, FromJson)
 pub(all) struct Selection {
   model_id : String
   version : String
   model_alias : String
   served_model : String
   artifact : @contracts.ArtifactRef
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend Selection with Eq::{equal, not_equal}
@@ -37,11 +39,12 @@ pub extend Selection with ToJson::{to_json}
 pub extend Selection with FromJson::{from_json}
 
 ///|
+#derive(ToJson, FromJson)
 struct SavedReplica {
   target : Target
   uid : String
   spec : Json
-} derive(ToJson, FromJson)
+}
 
 ///|
 pub extend SavedReplica with ToJson::{to_json}
@@ -50,6 +53,7 @@ pub extend SavedReplica with ToJson::{to_json}
 pub extend SavedReplica with FromJson::{from_json}
 
 ///|
+#derive(ToJson, FromJson)
 struct Journal {
   replicas : Array[SavedReplica]
   selection : Selection?
@@ -60,7 +64,7 @@ struct Journal {
   tuning : Tuning?
   selected_nodes : Array[String]?
   node_names : Map[String, String]?
-} derive(ToJson, FromJson)
+}
 
 ///|
 pub extend Journal with ToJson::{to_json}
@@ -69,6 +73,7 @@ pub extend Journal with ToJson::{to_json}
 pub extend Journal with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror PoolError {
   InvalidConfiguration
   InvalidDeployment
@@ -76,7 +81,7 @@ pub(all) suberror PoolError {
   NotAdopted
   Conflict
   Unavailable
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend PoolError with Debug::{to_repr}

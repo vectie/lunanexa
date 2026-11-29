@@ -1,4 +1,5 @@
 ///|
+#derive(Eq)
 pub(all) struct MachineAccessState {
   locale : @i18n.Locale
   machines : Array[@nodelease.CustomerExclusiveMachineView]
@@ -7,12 +8,13 @@ pub(all) struct MachineAccessState {
   confirmation_lease_ref : String?
   confirmation_text : String
   loading : Bool
-} derive(Eq)
+}
 
 ///|
 pub extend MachineAccessState with Eq::{not_equal, equal}
 
 ///|
+#derive(Eq)
 pub(all) enum MachineAccessMessage {
   CopyAccessDetail(String)
   RedeemCredential(String, Int64)
@@ -20,7 +22,7 @@ pub(all) enum MachineAccessMessage {
   ConfirmationChanged(String)
   CancelTermination
   ConfirmTermination(String, Int64, String)
-} derive(Eq)
+}
 
 ///|
 pub extend MachineAccessMessage with Eq::{not_equal, equal}
@@ -210,7 +212,7 @@ fn termination_panel(
     @html.input(
       id="machine-termination-confirmation",
       value=state.confirmation_text,
-      auto_complete=Off,
+      auto_complete="off",
       on_input=text_command(emit),
     ),
     @html.div(class="termination-actions", [
@@ -516,5 +518,5 @@ pub fn interactive_view(
 ///|
 #warnings("-alert_unstable")
 pub fn render(state : MachineAccessState) -> String {
-  @rabbita.render_to_string(() => @rabbita.Val::constant(view(state)))
+  view(state).render_to_string()
 }

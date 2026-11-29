@@ -25,7 +25,7 @@ async fn main {
   } catch {
     _ => {
       println("Workspace model proxy stopped; check server-side configuration")
-      @sys.exit(1)
+      @env.exit(1)
     }
   }
 }

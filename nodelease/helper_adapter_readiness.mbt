@@ -5,6 +5,7 @@ pub let helper_adapter_readiness_contract_version : String = "lunanexa.machine-h
 /// Retained evidence that a deployment-owned privileged helper adapter was
 /// exercised on the declared node scope. Repository code or a socket path alone
 /// is never treated as proof that privileged lifecycle actions work.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct MachineHelperAdapterReadinessEvidence {
   version : String
   adapter_id : String
@@ -18,7 +19,7 @@ pub(all) struct MachineHelperAdapterReadinessEvidence {
   sanitize_verified : Bool
   quarantine_verified : Bool
   signature : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend MachineHelperAdapterReadinessEvidence with Debug::{to_repr}

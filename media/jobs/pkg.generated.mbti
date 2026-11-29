@@ -12,6 +12,7 @@ import {
 pub let schema_version : String
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror JobError {
   InvalidInput
   InvalidSnapshot
@@ -20,40 +21,43 @@ pub(all) suberror JobError {
   Busy
   InvalidTransition
   CapacityExceeded
-} derive(Eq, @debug.Debug)
+}
 pub fn JobError::equal(Self, Self) -> Bool
 pub fn JobError::not_equal(Self, Self) -> Bool
 pub fn JobError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct AcceptedTermination {
   node_id : String
   evidence : @contracts.RuntimeTermination
-} derive(Eq, ToJson, @json.FromJson)
+}
 pub fn AcceptedTermination::equal(Self, Self) -> Bool
-pub fn AcceptedTermination::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AcceptedTermination::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AcceptedTermination::not_equal(Self, Self) -> Bool
 pub fn AcceptedTermination::reference(Self) -> String
-pub fn AcceptedTermination::to_json(Self) -> Json
+pub fn AcceptedTermination::to_json(Self) -> @json.Json
 
+#derive(Eq, @debug.Debug)
 pub(all) enum Authority {
   DedicatedOrder(String)
   PrivateWorkspace(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn Authority::equal(Self, Self) -> Bool
 pub fn Authority::not_equal(Self, Self) -> Bool
 pub fn Authority::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ExecutionContext {
   deployment_id : String
   generation : Int64
   node_id : String
   instance_id : String?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ExecutionContext::equal(Self, Self) -> Bool
-pub fn ExecutionContext::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ExecutionContext::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ExecutionContext::not_equal(Self, Self) -> Bool
-pub fn ExecutionContext::to_json(Self) -> Json
+pub fn ExecutionContext::to_json(Self) -> @json.Json
 pub fn ExecutionContext::to_repr(Self) -> @debug.Repr
 
 pub struct JobStore {
@@ -61,7 +65,7 @@ pub struct JobStore {
   mut terminations : Array[AcceptedTermination]
   persist : async (Snapshot) -> Unit
   mutex : @async.Mutex
-  maximum_jobs : Int
+  maximum_jobs : Int32
 }
 pub async fn JobStore::accept_termination(Self, AcceptedTermination) -> Unit
 pub async fn JobStore::acknowledge_deletion(Self, String, Owner, String, Int64) -> StoredJob
@@ -71,39 +75,42 @@ pub async fn JobStore::begin_submission(Self, String, Owner, Int64) -> StoredJob
 pub async fn JobStore::cancel(Self, String, Owner, Bool, Int64) -> StoredJob
 pub async fn JobStore::context_for_binding(Self, String) -> ExecutionContext?
 pub async fn JobStore::get(Self, String, Owner) -> StoredJob
-pub async fn JobStore::observe(Self, String, Owner, State, Int?, Int64) -> StoredJob
+pub async fn JobStore::observe(Self, String, Owner, State, Int32?, Int64) -> StoredJob
 pub async fn JobStore::record_usage(Self, String, Owner, String) -> StoredJob
 pub async fn JobStore::remember_execution(Self, String, ExecutionContext) -> Unit
-pub async fn JobStore::reserve(Self, Owner, String, String, String, String, Int64, Int64, Int64, maximum_active? : Int, maximum_per_hour? : Int, execution_context? : ExecutionContext) -> (StoredJob, Bool)
-pub async fn JobStore::restore(Snapshot, async (Snapshot) -> Unit, maximum_jobs? : Int) -> Self
+pub async fn JobStore::reserve(Self, Owner, String, String, String, String, Int64, Int64, Int64, maximum_active? : Int32, maximum_per_hour? : Int32, execution_context? : ExecutionContext) -> (StoredJob, Bool)
+pub async fn JobStore::restore(Snapshot, async (Snapshot) -> Unit, maximum_jobs? : Int32) -> Self
 pub async fn JobStore::snapshot(Self) -> Snapshot
 pub async fn JobStore::submission_unknown(Self, String, Owner, Int64) -> StoredJob
 pub async fn JobStore::termination_for_context(Self, ExecutionContext) -> AcceptedTermination?
 
+#derive(Eq)
 pub(all) struct Owner {
   tenant_ref : String
   subject_ref : String
   organization_id : String
   project_id : String
   authority : Authority
-} derive(Eq)
+}
 pub fn Owner::equal(Self, Self) -> Bool
-pub fn Owner::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Owner::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Owner::not_equal(Self, Self) -> Bool
-pub fn Owner::to_json(Self) -> Json
-pub impl ToJson for Owner
+pub fn Owner::to_json(Self) -> @json.Json
 pub impl @json.FromJson for Owner
+pub impl @json.ToJson for Owner
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct Snapshot {
   schema_version : String
   jobs : Array[StoredJob]
   terminations : Array[AcceptedTermination]?
-} derive(Eq, ToJson, @json.FromJson)
+}
 pub fn Snapshot::equal(Self, Self) -> Bool
-pub fn Snapshot::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Snapshot::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Snapshot::not_equal(Self, Self) -> Bool
-pub fn Snapshot::to_json(Self) -> Json
+pub fn Snapshot::to_json(Self) -> @json.Json
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum State {
   Intent
   Submitting
@@ -115,13 +122,14 @@ pub(all) enum State {
   Cancelling
   Cancelled
   Expired
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn State::equal(Self, Self) -> Bool
-pub fn State::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn State::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn State::not_equal(Self, Self) -> Bool
-pub fn State::to_json(Self) -> Json
+pub fn State::to_json(Self) -> @json.Json
 pub fn State::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct StoredJob {
   job_id : String
   owner : Owner
@@ -132,7 +140,7 @@ pub(all) struct StoredJob {
   execution_context : ExecutionContext?
   provider_job_id : String?
   state : State
-  progress : Int?
+  progress : Int32?
   created_unix_ms : Int64
   updated_unix_ms : Int64
   deadline_unix_ms : Int64
@@ -143,12 +151,12 @@ pub(all) struct StoredJob {
   usage_receipt : String?
   termination_evidence_ref : String?
   termination_observed_unix_ms : Int64?
-} derive(Eq, ToJson, @json.FromJson)
+}
 pub fn StoredJob::equal(Self, Self) -> Bool
-pub fn StoredJob::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn StoredJob::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn StoredJob::not_equal(Self, Self) -> Bool
-pub fn StoredJob::public_view(Self, Int64) -> Json
-pub fn StoredJob::to_json(Self) -> Json
+pub fn StoredJob::public_view(Self, Int64) -> @json.Json
+pub fn StoredJob::to_json(Self) -> @json.Json
 
 // Type aliases
 

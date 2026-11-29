@@ -1,14 +1,16 @@
 ///|
 /// A baseline objective is held fixed while two complete observations are compared.
 /// Runtime, model, hardware and concurrency may differ; all changes are disclosed.
+#derive(Eq, ToJson, FromJson)
 pub(all) struct ChangeInput {
   baseline : Evidence
   candidate : Evidence
   objective : @benchmark.ServiceObjective
   minimum_tested_concurrency : Int32
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Eq, ToJson, FromJson)
 pub(all) struct MetricChange {
   metric : String
   unit : String
@@ -16,16 +18,18 @@ pub(all) struct MetricChange {
   candidate : Int32
   delta : Int32
   relative_per_mille : Int64?
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Eq, ToJson, FromJson)
 pub(all) struct ConfigurationChange {
   field : String
   baseline : String
   candidate : String
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Eq, ToJson, FromJson)
 pub(all) struct ChangeReport {
   schema_version : Int32
   analysis_id : String
@@ -41,7 +45,7 @@ pub(all) struct ChangeReport {
   candidate_meets_envelope : Bool
   configuration_changes : Array[ConfigurationChange]
   metrics : Array[MetricChange]
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
 fn change_metric(

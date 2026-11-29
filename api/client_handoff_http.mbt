@@ -26,6 +26,7 @@ fn ApiService::client_launch_uri(
 }
 
 ///|
+#derive(FromJson)
 priv struct PortalClientHandoffIntent {
   request_id : String
   client_id : String
@@ -33,13 +34,14 @@ priv struct PortalClientHandoffIntent {
   allowed_models : Array[String]
   order_id : String?
   delivery_id : String?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ClientHandoffRedemptionRequest {
   client_id : String
   handoff_code : String
-} derive(FromJson)
+}
 
 ///|
 fn decode_portal_client_handoff(body : String) -> PortalClientHandoffIntent? {

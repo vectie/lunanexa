@@ -272,7 +272,7 @@ async test "native video transport handles failed status cancellation acknowledg
     assert_true(provider.delete(job.id))
     let output = Buffer()
     assert_eq(
-      provider.content(job.id, 100L, bytes => output.write_bytes(bytes)),
+      provider.content(job.id, 100L, bytes => output.write_bytesview(bytes)),
       b"fixture-video-not-a-real-generation".length().to_int64(),
     )
     assert_eq(output.to_bytes(), b"fixture-video-not-a-real-generation")

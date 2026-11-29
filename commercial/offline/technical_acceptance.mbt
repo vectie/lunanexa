@@ -1,23 +1,25 @@
 ///|
 /// Deployment-scoped, one-order opt-in. Default service configuration is None.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct TechnicalAcceptanceAuthorization {
   order_id : String
   purchaser_subject_ref : String
   user_authorization_ref : String
   expires_unix_ms : Int64
   order_binding : TechnicalAcceptanceOrderBinding?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 /// Explicit extension to an existing quoted customer order. The quoted amount
 /// is preserved as a proposal, never represented as money received. One order
 /// still authorizes exactly one pre-existing resource target.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct TechnicalAcceptanceOrderBinding {
   organization_id : String
   tenant_ref : String
   quote : ImmutableQuote
   entitlement_kind : EntitlementKind
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend TechnicalAcceptanceOrderBinding with Debug::{to_repr}
@@ -46,6 +48,7 @@ pub extend TechnicalAcceptanceAuthorization with FromJson::{from_json}
 ///|
 /// Explicit non-commercial, per-order authorization. This is not payment,
 /// signing, invoicing, commercial KYC, or accepted evidence.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct TechnicalAcceptanceWaiver {
   waiver_id : String
   classification : String
@@ -69,7 +72,7 @@ pub(all) struct TechnicalAcceptanceWaiver {
   issued_unix_ms : Int64
   expires_unix_ms : Int64
   order_binding : TechnicalAcceptanceOrderBinding?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub fn TechnicalAcceptanceWaiver::entitlement_kind(

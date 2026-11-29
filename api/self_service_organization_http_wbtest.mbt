@@ -1,43 +1,49 @@
 ///|
+#derive(FromJson)
 priv struct TestSelfServiceOrganizationView {
   organization : TestSelfServiceOrganizationSummary
   membership : @portal.EnterpriseMembership
   default_project_id : String?
   verification : TestSelfServiceOrganizationVerificationView?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct TestSelfServiceOrganizationSummary {
   organization_id : String
   display_name : String
   state : @commercial.OrganizationState
   verification_ref : String?
   legal_profile : @commercial.OrganizationLegalProfile?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct TestSelfServiceOrganizationVerificationView {
   required : Bool
   record : @commercial_integrations.ExternalRecordView?
   blocker_code : String?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct TestSelfServiceOrganizationsView {
   version : String
   organizations : Array[TestSelfServiceOrganizationView]
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct TestSelfServiceInvitationAcceptanceView {
   invitation : @account.AccountInvitationView
   membership : @portal.EnterpriseMembership
-} derive(FromJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct TestSelfServiceInvitationAcceptanceIntent {
   invitation_secret : String
-} derive(ToJson)
+}
 
 ///|
 async test "self-service organizations are session-bound idempotent and multi-organization safe" {

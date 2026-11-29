@@ -13,7 +13,7 @@ pub fn completion_summary(ContractTemplateManifest, ContractPacket) -> ContractC
 
 pub let contract_version : String
 
-pub fn days_from_civil(Int, Int, Int) -> Int64
+pub fn days_from_civil(Int32, Int32, Int32) -> Int64
 
 pub fn days_until(String, Int64) -> Int64?
 
@@ -50,6 +50,7 @@ pub fn validate_manifest(ContractTemplateManifest) -> Unit raise ContractDocumen
 pub fn youthpolicy_remote_lease_manifest() -> ContractTemplateManifest
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror ContractDocumentError {
   InvalidInput(String)
   NotFound(String)
@@ -69,12 +70,13 @@ pub(all) suberror ContractDocumentError {
   ContractApprovalNotFound(String)
   ContractApprovalSelfDecision(String)
   ContractApprovalAlreadyDecided(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn ContractDocumentError::equal(Self, Self) -> Bool
 pub fn ContractDocumentError::not_equal(Self, Self) -> Bool
 pub fn ContractDocumentError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractAdmissionView {
   tenant_ref : String
   subject_ref : String
@@ -83,13 +85,14 @@ pub(all) struct ContractAdmissionView {
   workspace_admission_configured : Bool
   exclusive_lease_present : Bool
   evaluated_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractAdmissionView::equal(Self, Self) -> Bool
-pub fn ContractAdmissionView::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractAdmissionView::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractAdmissionView::not_equal(Self, Self) -> Bool
-pub fn ContractAdmissionView::to_json(Self) -> Json
+pub fn ContractAdmissionView::to_json(Self) -> @json.Json
 pub fn ContractAdmissionView::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractAmendment {
   amendment_id : String
   tenant_ref : String
@@ -104,26 +107,28 @@ pub(all) struct ContractAmendment {
   created_unix_ms : Int64
   updated_unix_ms : Int64
   revision : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractAmendment::equal(Self, Self) -> Bool
-pub fn ContractAmendment::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractAmendment::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractAmendment::not_equal(Self, Self) -> Bool
-pub fn ContractAmendment::to_json(Self) -> Json
+pub fn ContractAmendment::to_json(Self) -> @json.Json
 pub fn ContractAmendment::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum ContractAmendmentState {
   Draft
   PendingApproval
   Effective
   Superseded
   Rejected
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractAmendmentState::equal(Self, Self) -> Bool
-pub fn ContractAmendmentState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractAmendmentState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractAmendmentState::not_equal(Self, Self) -> Bool
-pub fn ContractAmendmentState::to_json(Self) -> Json
+pub fn ContractAmendmentState::to_json(Self) -> @json.Json
 pub fn ContractAmendmentState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractApproval {
   approval_id : String
   packet_id : String
@@ -136,13 +141,14 @@ pub(all) struct ContractApproval {
   decided_by : String?
   decided_unix_ms : Int64?
   decision_reason : String?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractApproval::equal(Self, Self) -> Bool
-pub fn ContractApproval::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractApproval::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractApproval::not_equal(Self, Self) -> Bool
-pub fn ContractApproval::to_json(Self) -> Json
+pub fn ContractApproval::to_json(Self) -> @json.Json
 pub fn ContractApproval::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractApprovalPayload {
   evidence_sha256 : String?
   signed_on : String?
@@ -150,48 +156,52 @@ pub(all) struct ContractApprovalPayload {
   reason : String?
   amount_minor_units : Int64?
   packet_values_sha256 : String?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractApprovalPayload::equal(Self, Self) -> Bool
-pub fn ContractApprovalPayload::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractApprovalPayload::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractApprovalPayload::not_equal(Self, Self) -> Bool
-pub fn ContractApprovalPayload::to_json(Self) -> Json
+pub fn ContractApprovalPayload::to_json(Self) -> @json.Json
 pub fn ContractApprovalPayload::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum ContractApprovalStatus {
   Pending
   Approved
   Applied
   Rejected
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractApprovalStatus::equal(Self, Self) -> Bool
-pub fn ContractApprovalStatus::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractApprovalStatus::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractApprovalStatus::not_equal(Self, Self) -> Bool
-pub fn ContractApprovalStatus::to_json(Self) -> Json
+pub fn ContractApprovalStatus::to_json(Self) -> @json.Json
 pub fn ContractApprovalStatus::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractClosure {
   kind : ContractClosureKind
   reason : String
   closed_by : String
   closed_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractClosure::equal(Self, Self) -> Bool
-pub fn ContractClosure::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractClosure::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractClosure::not_equal(Self, Self) -> Bool
-pub fn ContractClosure::to_json(Self) -> Json
+pub fn ContractClosure::to_json(Self) -> @json.Json
 pub fn ContractClosure::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum ContractClosureKind {
   Expired
   EarlyTermination
   Settled
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractClosureKind::equal(Self, Self) -> Bool
-pub fn ContractClosureKind::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractClosureKind::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractClosureKind::not_equal(Self, Self) -> Bool
-pub fn ContractClosureKind::to_json(Self) -> Json
+pub fn ContractClosureKind::to_json(Self) -> @json.Json
 pub fn ContractClosureKind::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractClosureProposal {
   proposal_id : String
   packet_id : String
@@ -202,39 +212,42 @@ pub(all) struct ContractClosureProposal {
   created_by : String
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractClosureProposal::equal(Self, Self) -> Bool
-pub fn ContractClosureProposal::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractClosureProposal::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractClosureProposal::not_equal(Self, Self) -> Bool
-pub fn ContractClosureProposal::to_json(Self) -> Json
+pub fn ContractClosureProposal::to_json(Self) -> @json.Json
 pub fn ContractClosureProposal::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum ContractCollectionPolicy {
   PersistedContractData
   PersistedPersonalContact
   CompleteOffline
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractCollectionPolicy::equal(Self, Self) -> Bool
-pub fn ContractCollectionPolicy::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractCollectionPolicy::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractCollectionPolicy::not_equal(Self, Self) -> Bool
-pub fn ContractCollectionPolicy::to_json(Self) -> Json
+pub fn ContractCollectionPolicy::to_json(Self) -> @json.Json
 pub fn ContractCollectionPolicy::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractCompletionSummary {
-  customer_required : Int
-  customer_completed : Int
-  operator_required : Int
-  operator_completed : Int
-  system_required : Int
-  system_completed : Int
-  offline_fields : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  customer_required : Int32
+  customer_completed : Int32
+  operator_required : Int32
+  operator_completed : Int32
+  system_required : Int32
+  system_completed : Int32
+  offline_fields : Int32
+}
 pub fn ContractCompletionSummary::equal(Self, Self) -> Bool
-pub fn ContractCompletionSummary::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractCompletionSummary::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractCompletionSummary::not_equal(Self, Self) -> Bool
-pub fn ContractCompletionSummary::to_json(Self) -> Json
+pub fn ContractCompletionSummary::to_json(Self) -> @json.Json
 pub fn ContractCompletionSummary::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractDocumentSnapshot {
   schema_version : String
   packets : Array[ContractPacket]
@@ -245,25 +258,27 @@ pub(all) struct ContractDocumentSnapshot {
   settlement_drafts : Array[ContractSettlementDraft]
   closure_proposals : Array[ContractClosureProposal]
   numbers : Array[ContractNumber]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractDocumentSnapshot::equal(Self, Self) -> Bool
-pub fn ContractDocumentSnapshot::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractDocumentSnapshot::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractDocumentSnapshot::not_equal(Self, Self) -> Bool
-pub fn ContractDocumentSnapshot::to_json(Self) -> Json
+pub fn ContractDocumentSnapshot::to_json(Self) -> @json.Json
 pub fn ContractDocumentSnapshot::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractExecution {
   evidence_sha256 : String
   signed_on : String
   registered_by : String
   registered_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractExecution::equal(Self, Self) -> Bool
-pub fn ContractExecution::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractExecution::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractExecution::not_equal(Self, Self) -> Bool
-pub fn ContractExecution::to_json(Self) -> Json
+pub fn ContractExecution::to_json(Self) -> @json.Json
 pub fn ContractExecution::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractFieldAssignment {
   field_id : String
   value : String
@@ -271,13 +286,14 @@ pub(all) struct ContractFieldAssignment {
   source_ref : String
   updated_by : String
   updated_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractFieldAssignment::equal(Self, Self) -> Bool
-pub fn ContractFieldAssignment::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractFieldAssignment::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractFieldAssignment::not_equal(Self, Self) -> Bool
-pub fn ContractFieldAssignment::to_json(Self) -> Json
+pub fn ContractFieldAssignment::to_json(Self) -> @json.Json
 pub fn ContractFieldAssignment::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractFieldDefinition {
   field_id : String
   form : ContractFormKind
@@ -285,18 +301,19 @@ pub(all) struct ContractFieldDefinition {
   label_en : String
   kind : ContractFieldKind
   required : Bool
-  maximum_characters : Int
+  maximum_characters : Int32
   allowed_values : Array[String]
   collection_policy : ContractCollectionPolicy
   owner : ContractFieldOwner
   locator : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractFieldDefinition::equal(Self, Self) -> Bool
-pub fn ContractFieldDefinition::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractFieldDefinition::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractFieldDefinition::not_equal(Self, Self) -> Bool
-pub fn ContractFieldDefinition::to_json(Self) -> Json
+pub fn ContractFieldDefinition::to_json(Self) -> @json.Json
 pub fn ContractFieldDefinition::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum ContractFieldKind {
   PlainText
   Identifier
@@ -306,48 +323,52 @@ pub(all) enum ContractFieldKind {
   MoneyUppercase
   Choice
   MultilineText
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractFieldKind::equal(Self, Self) -> Bool
-pub fn ContractFieldKind::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractFieldKind::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractFieldKind::not_equal(Self, Self) -> Bool
-pub fn ContractFieldKind::to_json(Self) -> Json
+pub fn ContractFieldKind::to_json(Self) -> @json.Json
 pub fn ContractFieldKind::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum ContractFieldOwner {
   CustomerMessenger
   ManagerOperator
   PlatformDerived
   OfflineParticipant
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractFieldOwner::can_edit(Self, Self) -> Bool
 pub fn ContractFieldOwner::equal(Self, Self) -> Bool
-pub fn ContractFieldOwner::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractFieldOwner::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractFieldOwner::not_equal(Self, Self) -> Bool
-pub fn ContractFieldOwner::to_json(Self) -> Json
+pub fn ContractFieldOwner::to_json(Self) -> @json.Json
 pub fn ContractFieldOwner::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractFieldValue {
   field_id : String
   value : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractFieldValue::equal(Self, Self) -> Bool
-pub fn ContractFieldValue::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractFieldValue::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractFieldValue::not_equal(Self, Self) -> Bool
-pub fn ContractFieldValue::to_json(Self) -> Json
+pub fn ContractFieldValue::to_json(Self) -> @json.Json
 pub fn ContractFieldValue::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractFormDefinition {
   form : ContractFormKind
   title_zh_cn : String
   title_en : String
   field_ids : Array[String]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractFormDefinition::equal(Self, Self) -> Bool
-pub fn ContractFormDefinition::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractFormDefinition::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractFormDefinition::not_equal(Self, Self) -> Bool
-pub fn ContractFormDefinition::to_json(Self) -> Json
+pub fn ContractFormDefinition::to_json(Self) -> @json.Json
 pub fn ContractFormDefinition::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum ContractFormKind {
   MasterLease
   ReservationApplication
@@ -356,67 +377,72 @@ pub(all) enum ContractFormKind {
   DamageAssessment
   SettlementConfirmation
   EarlyTerminationApplication
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractFormKind::equal(Self, Self) -> Bool
-pub fn ContractFormKind::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractFormKind::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractFormKind::not_equal(Self, Self) -> Bool
-pub fn ContractFormKind::to_json(Self) -> Json
+pub fn ContractFormKind::to_json(Self) -> @json.Json
 pub fn ContractFormKind::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum ContractFormStage {
   InitialStage
   EffectiveStage
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractFormStage::equal(Self, Self) -> Bool
-pub fn ContractFormStage::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractFormStage::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractFormStage::not_equal(Self, Self) -> Bool
-pub fn ContractFormStage::to_json(Self) -> Json
+pub fn ContractFormStage::to_json(Self) -> @json.Json
 pub fn ContractFormStage::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractGeneratedArtifact {
   artifact_id : String
   media_type : String
   sha256 : String
   byte_count : Int64
-  page_count : Int
+  page_count : Int32
   render_evidence_sha256 : String
   generated_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractGeneratedArtifact::equal(Self, Self) -> Bool
-pub fn ContractGeneratedArtifact::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractGeneratedArtifact::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractGeneratedArtifact::not_equal(Self, Self) -> Bool
-pub fn ContractGeneratedArtifact::to_json(Self) -> Json
+pub fn ContractGeneratedArtifact::to_json(Self) -> @json.Json
 pub fn ContractGeneratedArtifact::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractGovernanceDashboard {
   tenant_ref : String
-  effective_packets : Int
-  pending_approvals : Int
-  overdue_obligations : Int
-  open_closure_proposals : Int
+  effective_packets : Int32
+  pending_approvals : Int32
+  overdue_obligations : Int32
+  open_closure_proposals : Int32
   total_amount_minor_units : Int64
   next_expiry_unix_ms : Int64?
   generated_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractGovernanceDashboard::equal(Self, Self) -> Bool
-pub fn ContractGovernanceDashboard::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractGovernanceDashboard::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractGovernanceDashboard::not_equal(Self, Self) -> Bool
-pub fn ContractGovernanceDashboard::to_json(Self) -> Json
+pub fn ContractGovernanceDashboard::to_json(Self) -> @json.Json
 pub fn ContractGovernanceDashboard::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractNumber {
   number : String
   tenant_ref : String
   packet_id : String
   sequence : Int64
   issued_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractNumber::equal(Self, Self) -> Bool
-pub fn ContractNumber::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractNumber::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractNumber::not_equal(Self, Self) -> Bool
-pub fn ContractNumber::to_json(Self) -> Json
+pub fn ContractNumber::to_json(Self) -> @json.Json
 pub fn ContractNumber::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractObligation {
   obligation_id : String
   tenant_ref : String
@@ -434,35 +460,38 @@ pub(all) struct ContractObligation {
   created_unix_ms : Int64
   updated_unix_ms : Int64
   revision : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractObligation::equal(Self, Self) -> Bool
-pub fn ContractObligation::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractObligation::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractObligation::not_equal(Self, Self) -> Bool
-pub fn ContractObligation::to_json(Self) -> Json
+pub fn ContractObligation::to_json(Self) -> @json.Json
 pub fn ContractObligation::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum ContractObligationKind {
   PaymentMilestone
   Acceptance
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractObligationKind::equal(Self, Self) -> Bool
-pub fn ContractObligationKind::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractObligationKind::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractObligationKind::not_equal(Self, Self) -> Bool
-pub fn ContractObligationKind::to_json(Self) -> Json
+pub fn ContractObligationKind::to_json(Self) -> @json.Json
 pub fn ContractObligationKind::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum ContractObligationState {
   Open
   Completed
   Overdue
   Waived
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractObligationState::equal(Self, Self) -> Bool
-pub fn ContractObligationState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractObligationState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractObligationState::not_equal(Self, Self) -> Bool
-pub fn ContractObligationState::to_json(Self) -> Json
+pub fn ContractObligationState::to_json(Self) -> @json.Json
 pub fn ContractObligationState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractPacket {
   packet_id : String
   idempotency_key : String
@@ -489,7 +518,7 @@ pub(all) struct ContractPacket {
   revision : Int64
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractPacket::assignment(Self, String) -> ContractFieldAssignment?
 pub fn ContractPacket::canonical_values_material(Self) -> String
 pub fn ContractPacket::close_packet(Self, Int64, ContractClosure, Bool, Int64) -> Self raise ContractDocumentError
@@ -497,7 +526,7 @@ pub fn ContractPacket::complete_generation(Self, Int64, ContractGeneratedArtifac
 pub fn ContractPacket::confirm_information(Self, ContractTemplateManifest, Int64, String, String, Int64) -> Self raise ContractDocumentError
 pub fn ContractPacket::equal(Self, Self) -> Bool
 pub fn ContractPacket::fail_generation(Self, Int64, String, Int64) -> Self raise ContractDocumentError
-pub fn ContractPacket::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractPacket::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractPacket::marker_replacements(Self, Array[String]) -> Array[ContractFieldValue] raise ContractDocumentError
 pub fn ContractPacket::marker_value(Self, String) -> String raise ContractDocumentError
 pub fn ContractPacket::not_equal(Self, Self) -> Bool
@@ -506,11 +535,12 @@ pub fn ContractPacket::renewal_draft(Self, ContractTemplateManifest, String, Str
 pub fn ContractPacket::request_generation(Self, Int64, String, Int64) -> Self raise ContractDocumentError
 pub fn ContractPacket::supersede_effective(Self, Int64, ContractSupersession, Int64) -> Self raise ContractDocumentError
 pub fn ContractPacket::supersede_packet(Self, Int64, ContractSupersession, Int64) -> Self raise ContractDocumentError
-pub fn ContractPacket::to_json(Self) -> Json
+pub fn ContractPacket::to_json(Self) -> @json.Json
 pub fn ContractPacket::to_repr(Self) -> @debug.Repr
 pub fn ContractPacket::update_information(Self, ContractTemplateManifest, Int64, Array[ContractFieldValue], ContractFieldOwner, String, String, Int64) -> Self raise ContractDocumentError
 pub fn ContractPacket::value(Self, String) -> String?
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractPacketEvent {
   event_id : String
   packet_id : String
@@ -521,13 +551,14 @@ pub(all) struct ContractPacketEvent {
   values_sha256 : String?
   artifact_sha256 : String?
   occurred_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractPacketEvent::equal(Self, Self) -> Bool
-pub fn ContractPacketEvent::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractPacketEvent::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractPacketEvent::not_equal(Self, Self) -> Bool
-pub fn ContractPacketEvent::to_json(Self) -> Json
+pub fn ContractPacketEvent::to_json(Self) -> @json.Json
 pub fn ContractPacketEvent::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum ContractPacketEventKind {
   PacketCreated
   InformationUpdated
@@ -539,13 +570,14 @@ pub(all) enum ContractPacketEventKind {
   ExecutionRegisteredEvent
   PacketClosedEvent
   PacketSupersededEvent
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractPacketEventKind::equal(Self, Self) -> Bool
-pub fn ContractPacketEventKind::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractPacketEventKind::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractPacketEventKind::not_equal(Self, Self) -> Bool
-pub fn ContractPacketEventKind::to_json(Self) -> Json
+pub fn ContractPacketEventKind::to_json(Self) -> @json.Json
 pub fn ContractPacketEventKind::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum ContractPacketState {
   InformationDraft
   ReadyForConfirmation
@@ -556,54 +588,57 @@ pub(all) enum ContractPacketState {
   Effective
   Closed
   Superseded
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractPacketState::equal(Self, Self) -> Bool
-pub fn ContractPacketState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractPacketState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractPacketState::not_equal(Self, Self) -> Bool
-pub fn ContractPacketState::to_json(Self) -> Json
+pub fn ContractPacketState::to_json(Self) -> @json.Json
 pub fn ContractPacketState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractPreviewBlock {
   kind : String
-  level : Int
+  level : Int32
   ordered : Bool
   runs : Array[ContractPreviewRun]
   rows : Array[ContractPreviewRow]
   alignment : String?
-  spacing_before_twips : Int?
-  spacing_after_twips : Int?
-  line_twips : Int?
+  spacing_before_twips : Int32?
+  spacing_after_twips : Int32?
+  line_twips : Int32?
   line_rule : String?
-  left_indent_twips : Int?
-  right_indent_twips : Int?
-  first_line_twips : Int?
-  hanging_twips : Int?
-  grid_widths_twips : Array[Int]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  left_indent_twips : Int32?
+  right_indent_twips : Int32?
+  first_line_twips : Int32?
+  hanging_twips : Int32?
+  grid_widths_twips : Array[Int32]
+}
 pub fn ContractPreviewBlock::equal(Self, Self) -> Bool
-pub fn ContractPreviewBlock::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractPreviewBlock::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractPreviewBlock::not_equal(Self, Self) -> Bool
-pub fn ContractPreviewBlock::to_json(Self) -> Json
+pub fn ContractPreviewBlock::to_json(Self) -> @json.Json
 pub fn ContractPreviewBlock::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractPreviewCell {
   text : String
   paragraphs : Array[ContractPreviewParagraph]
-  grid_span : Int
+  grid_span : Int32
   vertical_merge : String?
-  width_twips : Int?
-  margin_top_twips : Int?
-  margin_right_twips : Int?
-  margin_bottom_twips : Int?
-  margin_left_twips : Int?
+  width_twips : Int32?
+  margin_top_twips : Int32?
+  margin_right_twips : Int32?
+  margin_bottom_twips : Int32?
+  margin_left_twips : Int32?
   vertical_alignment : String?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractPreviewCell::equal(Self, Self) -> Bool
-pub fn ContractPreviewCell::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractPreviewCell::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractPreviewCell::not_equal(Self, Self) -> Bool
-pub fn ContractPreviewCell::to_json(Self) -> Json
+pub fn ContractPreviewCell::to_json(Self) -> @json.Json
 pub fn ContractPreviewCell::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractPreviewDocument {
   engine : String
   packet_id : String
@@ -612,75 +647,80 @@ pub(all) struct ContractPreviewDocument {
   blocks : Array[ContractPreviewBlock]
   pages : Array[Array[ContractPreviewBlock]]
   diagnostic_codes : Array[String]
-  page_width_twips : Int?
-  page_height_twips : Int?
-  margin_top_twips : Int?
-  margin_right_twips : Int?
-  margin_bottom_twips : Int?
-  margin_left_twips : Int?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  page_width_twips : Int32?
+  page_height_twips : Int32?
+  margin_top_twips : Int32?
+  margin_right_twips : Int32?
+  margin_bottom_twips : Int32?
+  margin_left_twips : Int32?
+}
 pub fn ContractPreviewDocument::equal(Self, Self) -> Bool
-pub fn ContractPreviewDocument::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractPreviewDocument::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractPreviewDocument::not_equal(Self, Self) -> Bool
-pub fn ContractPreviewDocument::to_json(Self) -> Json
+pub fn ContractPreviewDocument::to_json(Self) -> @json.Json
 pub fn ContractPreviewDocument::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractPreviewMarker {
   marker : String
   value : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractPreviewMarker::equal(Self, Self) -> Bool
-pub fn ContractPreviewMarker::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractPreviewMarker::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractPreviewMarker::not_equal(Self, Self) -> Bool
-pub fn ContractPreviewMarker::to_json(Self) -> Json
+pub fn ContractPreviewMarker::to_json(Self) -> @json.Json
 pub fn ContractPreviewMarker::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractPreviewParagraph {
   runs : Array[ContractPreviewRun]
   alignment : String?
-  spacing_before_twips : Int?
-  spacing_after_twips : Int?
-  line_twips : Int?
+  spacing_before_twips : Int32?
+  spacing_after_twips : Int32?
+  line_twips : Int32?
   line_rule : String?
-  left_indent_twips : Int?
-  right_indent_twips : Int?
-  first_line_twips : Int?
-  hanging_twips : Int?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  left_indent_twips : Int32?
+  right_indent_twips : Int32?
+  first_line_twips : Int32?
+  hanging_twips : Int32?
+}
 pub fn ContractPreviewParagraph::equal(Self, Self) -> Bool
-pub fn ContractPreviewParagraph::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractPreviewParagraph::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractPreviewParagraph::not_equal(Self, Self) -> Bool
-pub fn ContractPreviewParagraph::to_json(Self) -> Json
+pub fn ContractPreviewParagraph::to_json(Self) -> @json.Json
 pub fn ContractPreviewParagraph::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractPreviewRow {
   cells : Array[ContractPreviewCell]
-  height_twips : Int?
+  height_twips : Int32?
   height_rule : String?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractPreviewRow::equal(Self, Self) -> Bool
-pub fn ContractPreviewRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractPreviewRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractPreviewRow::not_equal(Self, Self) -> Bool
-pub fn ContractPreviewRow::to_json(Self) -> Json
+pub fn ContractPreviewRow::to_json(Self) -> @json.Json
 pub fn ContractPreviewRow::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractPreviewRun {
   text : String
   bold : Bool
   italic : Bool
   underline : Bool
-  font_size_half_points : Int?
+  font_size_half_points : Int32?
   color : String?
   font_ascii : String?
   font_east_asia : String?
   font_complex_script : String?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractPreviewRun::equal(Self, Self) -> Bool
-pub fn ContractPreviewRun::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractPreviewRun::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractPreviewRun::not_equal(Self, Self) -> Bool
-pub fn ContractPreviewRun::to_json(Self) -> Json
+pub fn ContractPreviewRun::to_json(Self) -> @json.Json
 pub fn ContractPreviewRun::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractPreviewTemplate {
   template_id : String
   template_version : String
@@ -688,26 +728,28 @@ pub(all) struct ContractPreviewTemplate {
   scene : ContractPreviewDocument
   page_forms : Array[ContractFormKind]
   marker_defaults : Array[ContractPreviewMarker]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractPreviewTemplate::equal(Self, Self) -> Bool
-pub fn ContractPreviewTemplate::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractPreviewTemplate::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractPreviewTemplate::not_equal(Self, Self) -> Bool
-pub fn ContractPreviewTemplate::to_json(Self) -> Json
+pub fn ContractPreviewTemplate::to_json(Self) -> @json.Json
 pub fn ContractPreviewTemplate::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum ContractProposalState {
   Draft
   PendingApproval
   Approved
   Rejected
   Applied
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractProposalState::equal(Self, Self) -> Bool
-pub fn ContractProposalState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractProposalState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractProposalState::not_equal(Self, Self) -> Bool
-pub fn ContractProposalState::to_json(Self) -> Json
+pub fn ContractProposalState::to_json(Self) -> @json.Json
 pub fn ContractProposalState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractSettlementDraft {
   draft_id : String
   packet_id : String
@@ -718,25 +760,27 @@ pub(all) struct ContractSettlementDraft {
   created_by : String
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractSettlementDraft::equal(Self, Self) -> Bool
-pub fn ContractSettlementDraft::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractSettlementDraft::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractSettlementDraft::not_equal(Self, Self) -> Bool
-pub fn ContractSettlementDraft::to_json(Self) -> Json
+pub fn ContractSettlementDraft::to_json(Self) -> @json.Json
 pub fn ContractSettlementDraft::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractSupersession {
   successor_ref : String
   reason : String
   superseded_by : String
   superseded_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractSupersession::equal(Self, Self) -> Bool
-pub fn ContractSupersession::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractSupersession::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractSupersession::not_equal(Self, Self) -> Bool
-pub fn ContractSupersession::to_json(Self) -> Json
+pub fn ContractSupersession::to_json(Self) -> @json.Json
 pub fn ContractSupersession::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ContractTemplateManifest {
   contract_version : String
   collection_id : String
@@ -749,16 +793,16 @@ pub(all) struct ContractTemplateManifest {
   fillable_filename : String
   fillable_sha256 : String
   byte_count : Int64
-  page_count : Int
-  section_count : Int
+  page_count : Int32
+  section_count : Int32
   forms : Array[ContractFormDefinition]
   fields : Array[ContractFieldDefinition]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ContractTemplateManifest::equal(Self, Self) -> Bool
 pub fn ContractTemplateManifest::field(Self, String) -> ContractFieldDefinition?
-pub fn ContractTemplateManifest::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ContractTemplateManifest::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ContractTemplateManifest::not_equal(Self, Self) -> Bool
-pub fn ContractTemplateManifest::to_json(Self) -> Json
+pub fn ContractTemplateManifest::to_json(Self) -> @json.Json
 pub fn ContractTemplateManifest::to_repr(Self) -> @debug.Repr
 
 // Type aliases

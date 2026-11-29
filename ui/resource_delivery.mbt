@@ -1,4 +1,5 @@
 ///|
+#derive(Eq)
 pub(all) struct ResourceLeaseOption {
   key : String
   label : String
@@ -7,9 +8,10 @@ pub(all) struct ResourceLeaseOption {
   authority_ref : String
   lease_id : String
   expires_unix_ms : Int64
-} derive(Eq)
+}
 
 ///|
+#derive(Eq, ToJson, FromJson)
 pub(all) struct ResourceReservationRequest {
   reservation_id : String
   idempotency_key : String
@@ -23,16 +25,18 @@ pub(all) struct ResourceReservationRequest {
   memory_mib_per_node : Int32
   gpu_memory_mib_per_node : Int32
   max_concurrency_per_node : Int32
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Eq, FromJson)
 pub(all) struct ResourceReservationRow {
   request : ResourceReservationRequest
   state : String
   generation : Int64
-} derive(Eq, FromJson)
+}
 
 ///|
+#derive(Eq, FromJson)
 pub(all) struct ResourceDeliveryRow {
   operation_id : String
   template_id : String
@@ -44,9 +48,10 @@ pub(all) struct ResourceDeliveryRow {
   cache_hit : Bool
   transferred_bytes : Int64
   expires_at_ms : Int64
-} derive(Eq, FromJson)
+}
 
 ///|
+#derive(Eq, FromJson)
 pub(all) struct UndertakingAllocationRow {
   order_id : String
   organization_id : String
@@ -55,9 +60,10 @@ pub(all) struct UndertakingAllocationRow {
   expires_unix_ms : Int64?
   status : String
   node_ids : Array[String]
-} derive(Eq, FromJson)
+}
 
 ///|
+#derive(Eq)
 pub(all) struct ResourceDeliveryPanel {
   leases : Array[ResourceLeaseOption]
   reservations : Array[ResourceReservationRow]
@@ -75,9 +81,10 @@ pub(all) struct ResourceDeliveryPanel {
   loaded : Bool
   error : String?
   checked_unix_ms : Int64
-} derive(Eq)
+}
 
 ///|
+#derive(Eq)
 pub(all) enum ResourceDeliveryMessage {
   RefreshResources
   SelectResourceLease(String)
@@ -88,7 +95,7 @@ pub(all) enum ResourceDeliveryMessage {
   ReserveResources
   SelectUndertakingOrder(String)
   AllocateUndertaking
-} derive(Eq)
+}
 
 ///|
 pub fn default_resource_delivery_panel() -> ResourceDeliveryPanel {

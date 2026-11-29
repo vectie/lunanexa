@@ -208,7 +208,7 @@ async fn execute_lease_action(
       username~,
       credential_ref~,
       expires_unix_ms~,
-      generation~
+      generation~,
     ) =>
       [
         "provision",
@@ -587,13 +587,15 @@ async fn materialize_while_heartbeating(
     for ;; {
       send_heartbeat(base, node_id, token, agent, materializer)
       let result = {
-        errdefer send_artifact_progress(
-          base,
-          node_id,
-          token,
-          materializer,
-          assignment.deployment_id,
-        )
+        errdefer @async.protect_from_cancel(() => {
+          send_artifact_progress(
+            base,
+            node_id,
+            token,
+            materializer,
+            assignment.deployment_id,
+          )
+        })
         task.try_wait()
       }
       send_artifact_progress(

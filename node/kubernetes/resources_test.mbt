@@ -259,7 +259,7 @@ test "runtime rendering binds exact GPU UUID through DRA without bypassing sched
           ..
         },
         ..
-      }
+      },
     ) &&
     expression.contains(assignment.devices[0]),
   )

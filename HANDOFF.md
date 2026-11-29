@@ -2497,3 +2497,14 @@ model discovery and response evidence are in output/glm-recovery-20261125/.
 scripts/inspect-glm-recovery.mbtx supports bounded read-only inspection,
 --metadata-only, the scoped --repair-api-egress and --infer. It never prints
 existing operator/backend credentials. No .176/.177 workload, VM or .191 change.
+
+## 2026-11-29 · Suite MoonBit 1.0 RC1 migration
+
+See [scope, qualification and release limits](docs/MOONBIT_1_SUITE_MIGRATION_20261129.md).
+The SDK is RC1, not final 1.0.0. Default checks miss native CLI and JS-only
+entrypoints; qualify both explicitly. Check actual test counts, not only exit
+status: an existing empty package can exit zero with zero selected tests.
+Preserve HTTP header normalization, bounded JSON depth and cancellation cleanup.
+Do not unpack a source copy containing moon.pkg under another module's output:
+the module planner discovers it. Private source-comparison copies live outside
+the workspace. Keep pre-existing finance/hardware/prototype work out of bulk staging.

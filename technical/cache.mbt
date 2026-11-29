@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum CacheLifecycleState {
   Reserved
   Partial
@@ -6,7 +7,7 @@ pub(all) enum CacheLifecycleState {
   Ready
   Evicting
   Quarantined
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CacheLifecycleState with Debug::{to_repr}
@@ -21,6 +22,7 @@ pub extend CacheLifecycleState with ToJson::{to_json}
 pub extend CacheLifecycleState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CacheEntryTelemetry {
   node_ref : String
   model_digest : String
@@ -31,7 +33,7 @@ pub(all) struct CacheEntryTelemetry {
   signature_verified : Bool
   last_access_unix_ms : Int64
   observed_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CacheEntryTelemetry with Debug::{to_repr}
@@ -46,6 +48,7 @@ pub extend CacheEntryTelemetry with ToJson::{to_json}
 pub extend CacheEntryTelemetry with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum CacheTelemetryFinding {
   MissingNodeReference
   InvalidDigest
@@ -55,7 +58,7 @@ pub(all) enum CacheTelemetryFinding {
   ReadyWithoutCompleteTransfer
   ReadyWithoutSignature
   InvalidPressureBounds
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CacheTelemetryFinding with Debug::{to_repr}
@@ -70,12 +73,13 @@ pub extend CacheTelemetryFinding with ToJson::{to_json}
 pub extend CacheTelemetryFinding with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum CacheAction {
   RetainReferenced
   RetainBelowHighWater
   EligibleForEviction
   QuarantineInvalidTelemetry(Array[CacheTelemetryFinding])
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CacheAction with Debug::{to_repr}

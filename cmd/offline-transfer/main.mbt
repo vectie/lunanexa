@@ -2,6 +2,7 @@
 const MaximumBytes : Int32 = 67108864
 
 ///|
+#derive(ToJson, FromJson, Eq)
 priv struct Intent {
   session_id : String
   idempotency_key : String
@@ -13,9 +14,10 @@ priv struct Intent {
   expected_sha256 : String?
   expires_unix_ms : Int64
   upload_grant_id : String?
-} derive(ToJson, FromJson, Eq)
+}
 
 ///|
+#derive(ToJson, FromJson)
 priv struct Completion {
   session_id : String
   session_token : String
@@ -23,19 +25,20 @@ priv struct Completion {
   byte_count : Int64
   sha256 : String
   provider_receipt : String
-} derive(ToJson, FromJson)
+}
 
 ///|
 extend Completion with ToJson::{to_json}
 
 ///|
+#derive(ToJson, FromJson)
 priv struct Record {
   intent : Intent
   // issued -> pending -> consumed. Pending is a durable callback outbox.
   state : String
   completion : Completion?
   upload : @offline.EvidenceUploadCallback?
-} derive(ToJson, FromJson)
+}
 
 ///|
 extend Record with ToJson::{to_json}
@@ -81,12 +84,12 @@ fn failure_status(error : Error) -> (Int32, String) {
       | "invalid-size"
       | "invalid-object-read"
       | "media-type-mismatch"
-      | "digest-mismatch"
+      | "digest-mismatch",
     ) => (400, "invalid-transfer")
     Failure::Failure(
       "active-content"
       | "active-content-or-invalid-office-document"
-      | "malware-detected"
+      | "malware-detected",
     ) => (422, "unsafe-document")
     _ => (503, "transfer-unavailable")
   }
@@ -207,7 +210,7 @@ async fn bounded(reader : &@io.Reader, limit : Int32) -> Bytes {
         if total + bytes.length() > limit {
           raise Failure("body-too-large")
         }
-        buffer.write_bytes(bytes)
+        buffer.write_bytesview(bytes)
         continue total + bytes.length()
       }
     }
@@ -229,7 +232,7 @@ async fn bounded_file(file : @fs.File, limit : Int32) -> Bytes {
     if total + count > limit {
       raise Failure("body-too-large")
     }
-    output.write_bytes(Bytes::from_array(chunk[:count]))
+    output.write_bytesview(Bytes::from_array(chunk[:count]))
     continue total + count
   }
   output.to_bytes()

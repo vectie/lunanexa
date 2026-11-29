@@ -1,6 +1,7 @@
 ///|
 /// Operator declarations for one local artifact. Digest and size are supplied
 /// separately by the native reader, never accepted from this metadata document.
+#derive(ToJson, FromJson)
 pub(all) struct ArtifactMetadata {
   schema_version : String
   model_id : String
@@ -12,7 +13,7 @@ pub(all) struct ArtifactMetadata {
   compatible_architectures : Array[String]
   minimum_memory_mib : Int32
   maximum_artifact_bytes : Int64
-} derive(ToJson, FromJson)
+}
 
 ///|
 pub extend ArtifactMetadata with ToJson::{to_json}

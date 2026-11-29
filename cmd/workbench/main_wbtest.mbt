@@ -88,9 +88,7 @@ test "public plain HTTP workbench blocks credential entry before transport" {
     workbench: @workbench_ui.default_state(0L),
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
-  let html = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(app_view(model, emit))
-  })
+  let html = app_view(model, emit).render_to_string()
   assert_true(html.contains("Credential entry is blocked on public plain HTTP"))
   assert_true(html.contains("id=\"workspace-token\""))
   assert_true(html.contains("disabled=\"disabled\" type=\"password\""))

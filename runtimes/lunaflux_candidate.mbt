@@ -5,6 +5,7 @@
 /// mount path, or adapter conversion. Those fields may be introduced only by
 /// a later promoted contract whose physical serving evidence has been
 /// accepted by LunaNexa.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct LunaFluxCandidateManifest {
   schema_version : String
   runtime : @contracts.RuntimeSpec
@@ -15,7 +16,7 @@ pub(all) struct LunaFluxCandidateManifest {
   sbom_digest : String
   license_manifest_digest : String
   physical_serving_evidence_digest : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LunaFluxCandidateManifest with Debug::{to_repr}
@@ -31,6 +32,7 @@ pub extend LunaFluxCandidateManifest with FromJson::{from_json}
 
 ///|
 /// Stable, payload-free reasons why a LunaFlux candidate cannot be promoted.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum LunaFluxCandidateBlocker {
   UnsupportedCandidateSchema
   InvalidRuntimeIdentity
@@ -55,7 +57,7 @@ pub(all) enum LunaFluxCandidateBlocker {
   InvocationContractUnapproved
   PhysicalServingEvidenceUnapproved
   BenchmarkComparisonMissing
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LunaFluxCandidateBlocker with Debug::{to_repr}
@@ -73,11 +75,12 @@ pub extend LunaFluxCandidateBlocker with FromJson::{from_json}
 /// A candidate report is intentionally not an adapter admission. Even a
 /// syntactically valid candidate remains unroutable while the promoted runtime
 /// contract and its external evidence are absent.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct LunaFluxCandidateReport {
   manifest_valid : Bool
   routable : Bool
   blockers : Array[LunaFluxCandidateBlocker]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LunaFluxCandidateReport with Debug::{to_repr}

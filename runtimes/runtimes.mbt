@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum RuntimeLifecycle {
   Inspect
   Prepare
@@ -8,7 +9,7 @@ pub(all) enum RuntimeLifecycle {
   Drain
   Stop
   CollectMetrics
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RuntimeLifecycle with Debug::{to_repr}
@@ -30,11 +31,12 @@ pub(open) trait RuntimeAdapter {
 }
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror RuntimeError {
   InvalidSpec(String)
   NotReady
   Draining
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend RuntimeError with Debug::{to_repr}

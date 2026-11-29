@@ -4,6 +4,7 @@ pub suberror CompatibilityError {
 }
 
 ///|
+#derive(Eq, ToJson, FromJson)
 pub(all) struct Query {
   schema_version : String
   now_unix_ms : Int64
@@ -12,9 +13,10 @@ pub(all) struct Query {
   model_id : String
   version : String
   node_id : String
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Eq, ToJson)
 pub(all) struct Row {
   model_id : String
   version : String
@@ -37,7 +39,7 @@ pub(all) struct Row {
   memory_matches : Bool?
   declaration_comparison : String
   cautions : Array[String]
-} derive(Eq, ToJson)
+}
 
 ///|
 pub extend Query with Eq::{not_equal, equal}
@@ -67,15 +69,17 @@ pub extend Report with Eq::{not_equal, equal}
 pub extend Report with ToJson::{to_json}
 
 ///|
+#derive(Eq, ToJson)
 pub(all) struct ModelSummary {
   model_id : String
   version : String
   compared_devices : Int32
   devices_matching_declarations : Int32
   nodes_without_devices : Int32
-} derive(Eq, ToJson)
+}
 
 ///|
+#derive(Eq, ToJson)
 pub(all) struct Report {
   schema_version : String
   scope : String
@@ -87,4 +91,4 @@ pub(all) struct Report {
   unassessed : Array[String]
   models : Array[ModelSummary]
   rows : Array[Row]
-} derive(Eq, ToJson)
+}

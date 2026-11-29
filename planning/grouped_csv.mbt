@@ -1,5 +1,6 @@
 ///|
 /// Context for one exact group. Samples and metrics come only from CSV rows.
+#derive(Eq, ToJson, FromJson)
 pub(all) struct CsvRunContext {
   run_id : String
   profile : String
@@ -9,16 +10,17 @@ pub(all) struct CsvRunContext {
   kind : @benchmark.BenchmarkKind
   concurrency : Int32
   metadata : RecordedMetadata
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
 /// A shared metric mapping and explicit context for every run-ID group.
+#derive(Eq, ToJson, FromJson)
 pub(all) struct GroupedCsvImportSpec {
   schema_version : Int32
   run_id_column : String
   columns : CsvColumns
   runs : Array[CsvRunContext]
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
 pub fn import_grouped_csv_spec(

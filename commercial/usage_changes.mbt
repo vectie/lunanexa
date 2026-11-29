@@ -1,13 +1,14 @@
 ///|
 /// Event identity joins an unpriced observation to its later charge. Adjustments
 /// have independent ledger identities and never replace their original charge.
+#derive(ToJson)
 pub(all) struct UsageChange {
   identity_kind : String
   identity : String
   status : String
   before : UsageReportRow?
   after : UsageReportRow?
-} derive(ToJson)
+}
 
 ///|
 pub extend UsageChange with ToJson::{to_json}

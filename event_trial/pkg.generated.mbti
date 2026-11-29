@@ -11,54 +11,56 @@ import {
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Policy {
   event_id : String
   title : String
   starts_unix_ms : Int64
   expires_unix_ms : Int64
-  maximum_users : Int
+  maximum_users : Int32
   maximum_requests : Int64
-  max_input_bytes : Int?
-  max_output_tokens : Int?
+  max_input_bytes : Int32?
+  max_output_tokens : Int32?
   allowed_models : Array[String]
   node_ids : Array[String]
-  per_node_concurrency : Int
+  per_node_concurrency : Int32
   registration_open : Bool
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn Policy::accepting(Self, Int64) -> Bool
 pub fn Policy::ended(Self, Int64) -> Bool
 pub fn Policy::equal(Self, Self) -> Bool
-pub fn Policy::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Policy::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Policy::grant_expires(Self, Int64) -> Int64
-pub fn Policy::input_budget(Self) -> Int
+pub fn Policy::input_budget(Self) -> Int32
 pub fn Policy::not_equal(Self, Self) -> Bool
-pub fn Policy::output_budget(Self) -> Int
+pub fn Policy::output_budget(Self) -> Int32
 pub fn Policy::overlaps(Self, Self) -> Bool
-pub fn Policy::to_json(Self) -> Json
+pub fn Policy::to_json(Self) -> @json.Json
 pub fn Policy::to_repr(Self) -> @debug.Repr
 pub fn Policy::valid(Self) -> Bool
 pub fn Policy::within_window(Self, Int64) -> Bool
 
 pub struct Router {
   active : Map[String, String]
-  mut cursor : Int
+  mut cursor : Int32
   affinity : Map[String, (String, Int64)]
 }
-pub fn Router::in_flight(Self, String) -> Int
+pub fn Router::in_flight(Self, String) -> Int32
 pub fn Router::new() -> Self
 pub fn Router::release(Self, String) -> Unit
-pub fn Router::reserve(Self, String, Array[String], Int, prefix? : String, now? : Int64) -> String?
+pub fn Router::reserve(Self, String, Array[String], Int32, prefix? : String, now? : Int64) -> String?
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct View {
   policy : Policy
-  registered_users : Int
+  registered_users : Int32
   ready_nodes : Array[String]
   blockers : Array[String]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn View::equal(Self, Self) -> Bool
-pub fn View::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn View::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn View::not_equal(Self, Self) -> Bool
-pub fn View::to_json(Self) -> Json
+pub fn View::to_json(Self) -> @json.Json
 pub fn View::to_repr(Self) -> @debug.Repr
 
 // Type aliases

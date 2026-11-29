@@ -2,11 +2,12 @@
 pub let snapshot_schema_version : String = "lunanexa.technical.operations.v1"
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct TechnicalSnapshot {
   schema_version : String
   prewarm_operations : Array[@technical.PrewarmOperation]
   consumed_transfer_nonces : Array[String]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend TechnicalSnapshot with Debug::{to_repr}
@@ -21,11 +22,12 @@ pub extend TechnicalSnapshot with ToJson::{to_json}
 pub extend TechnicalSnapshot with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror TechnicalStoreError {
   InvalidSnapshot(String)
   OperationConflict(String)
   OperationNotFound(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend TechnicalStoreError with Debug::{to_repr}

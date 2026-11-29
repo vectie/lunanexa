@@ -39,20 +39,23 @@ fn governance_request_fingerprint(body : String) -> String {
 }
 
 ///|
+#derive(FromJson)
 priv struct ContractAmendmentRequest {
   preceding_packet_ref : String
   base_revision : Int64
   reason : String
   changes : Array[@contractdoc.ContractFieldValue]
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ContractAmendmentMaterializeRequest {
   packet_id : String
   idempotency_key : String
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ContractObligationRequest {
   packet_id : String
   tenant_ref : String
@@ -61,42 +64,48 @@ priv struct ContractObligationRequest {
   owner_ref : String
   due_unix_ms : Int64
   amount_minor_units : Int64?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ContractObligationCompleteRequest {
   expected_revision : Int64
   evidence_ref : String?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ContractObligationWaiveRequest {
   expected_revision : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ContractSettlementDraftRequest {
   ledger_snapshot_sha256 : String
   amount_minor_units : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ContractClosureProposalRequest {
   violation_packet_ref : String
   reason : String
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ContractGovernanceTenantRequest {
   tenant_ref : String
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ContractAdmissionRequest {
   tenant_ref : String
   subject_ref : String
   organization_id : String?
-} derive(FromJson)
+}
 
 ///|
 async fn ApiService::handle_contract_governance(

@@ -5,6 +5,7 @@ pub let contract_version : String = "lunanexa.machine-commerce.v1"
 pub let snapshot_schema_version : String = "lunanexa.machine-commerce.snapshot.v1"
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror MachineCommerceError {
   InvalidInput(String)
   NotFound(String)
@@ -19,7 +20,7 @@ pub(all) suberror MachineCommerceError {
   QuotePriceChanged
   PriceMismatch
   CapacityUnavailable
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend MachineCommerceError with Debug::{to_repr}
@@ -28,10 +29,11 @@ pub extend MachineCommerceError with Debug::{to_repr}
 pub extend MachineCommerceError with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum IdempotencyResult {
   Created
   Replayed
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend IdempotencyResult with Debug::{to_repr}
@@ -46,10 +48,11 @@ pub extend IdempotencyResult with ToJson::{to_json}
 pub extend IdempotencyResult with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum MachineOfferingKind {
   BareMachine
   DedicatedEndpoint
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend MachineOfferingKind with Debug::{to_repr}
@@ -64,10 +67,11 @@ pub extend MachineOfferingKind with ToJson::{to_json}
 pub extend MachineOfferingKind with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum MachineOfferingState {
   OfferingActive
   OfferingRetired
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend MachineOfferingState with Debug::{to_repr}
@@ -87,6 +91,7 @@ pub extend MachineOfferingState with FromJson::{from_json}
 
 ///|
 /// `billing_quantum_seconds` controls quote rounding.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct MachineOffering {
   offering_id : String
   sku : String
@@ -109,7 +114,7 @@ pub(all) struct MachineOffering {
   generation : Int64
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend MachineOffering with Debug::{to_repr}
@@ -127,13 +132,14 @@ pub extend MachineOffering with FromJson::{from_json}
 
 ///|
 /// is reserved only after an authenticated payment settlement.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct MachineAvailability {
   offering_id : String
   capacity_total : Int64
   capacity_reserved : Int64
   capacity_available : Int64
   observed_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend MachineAvailability with Debug::{to_repr}
@@ -148,10 +154,11 @@ pub extend MachineAvailability with ToJson::{to_json}
 pub extend MachineAvailability with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct MachineOfferingView {
   offering : MachineOffering
   availability : MachineAvailability
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend MachineOfferingView with Debug::{to_repr}
@@ -166,6 +173,7 @@ pub extend MachineOfferingView with ToJson::{to_json}
 pub extend MachineOfferingView with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct MachineQuoteIntent {
   quote_id : String
   idempotency_key : String
@@ -182,7 +190,7 @@ pub(all) struct MachineQuoteIntent {
   requested_model_selector : String?
   model_template_ref : String?
   valid_for_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend MachineQuoteIntent with Debug::{to_repr}
@@ -200,6 +208,7 @@ pub extend MachineQuoteIntent with FromJson::{from_json}
 
 ///|
 /// expiry field participates in both `terms_digest` and `signature`.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct MachineQuote {
   quote_id : String
   idempotency_key : String
@@ -222,7 +231,7 @@ pub(all) struct MachineQuote {
   signature : String
   created_unix_ms : Int64
   valid_until_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend MachineQuote with Debug::{to_repr}
@@ -237,6 +246,7 @@ pub extend MachineQuote with ToJson::{to_json}
 pub extend MachineQuote with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct MachineOrderIntent {
   order_id : String
   idempotency_key : String
@@ -245,7 +255,7 @@ pub(all) struct MachineOrderIntent {
   organization_id : String
   project_id : String
   purchaser_subject_ref : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend MachineOrderIntent with Debug::{to_repr}
@@ -260,6 +270,7 @@ pub extend MachineOrderIntent with ToJson::{to_json}
 pub extend MachineOrderIntent with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum MachineOrderState {
   AwaitingPayment
   PaymentSettled
@@ -271,7 +282,7 @@ pub(all) enum MachineOrderState {
   Cancelled
   Terminated
   Failed
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend MachineOrderState with Debug::{to_repr}
@@ -286,6 +297,7 @@ pub extend MachineOrderState with ToJson::{to_json}
 pub extend MachineOrderState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct MachineOrder {
   order_id : String
   idempotency_key : String
@@ -316,7 +328,7 @@ pub(all) struct MachineOrder {
   ended_unix_ms : Int64?
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend MachineOrder with Debug::{to_repr}
@@ -331,11 +343,12 @@ pub extend MachineOrder with ToJson::{to_json}
 pub extend MachineOrder with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct MachineOrderAction {
   idempotency_key : String
   expected_generation : Int64
   reason : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend MachineOrderAction with Debug::{to_repr}
@@ -350,12 +363,13 @@ pub extend MachineOrderAction with ToJson::{to_json}
 pub extend MachineOrderAction with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct MachineProvisioningIntent {
   idempotency_key : String
   expected_generation : Int64
   target_lease_ref : String?
   target_deployment_ref : String?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend MachineProvisioningIntent with Debug::{to_repr}
@@ -373,11 +387,12 @@ pub extend MachineProvisioningIntent with FromJson::{from_json}
 
 ///|
 /// the provider is `machine-order:<order_id>`.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct MachinePaymentSettlement {
   provider_event_id : String
   payment_ref : String
   settled_amount : @commercial.FixedMoney
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend MachinePaymentSettlement with Debug::{to_repr}
@@ -392,11 +407,12 @@ pub extend MachinePaymentSettlement with ToJson::{to_json}
 pub extend MachinePaymentSettlement with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct MachineMeterIntent {
   idempotency_key : String
   expected_generation : Int64
   ended_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend MachineMeterIntent with Debug::{to_repr}
@@ -412,6 +428,7 @@ pub extend MachineMeterIntent with FromJson::{from_json}
 
 ///|
 /// Durable, idempotent evidence ready for the commercial usage ledger.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct MachineUsageReceipt {
   receipt_id : String
   idempotency_key : String
@@ -428,7 +445,7 @@ pub(all) struct MachineUsageReceipt {
   ended_unix_ms : Int64
   observed_unix_ms : Int64
   receipt_digest : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend MachineUsageReceipt with Debug::{to_repr}
@@ -446,13 +463,14 @@ pub extend MachineUsageReceipt with FromJson::{from_json}
 
 ///|
 /// generation binds an idempotency key to the exact state transition.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct MachineActionReceipt {
   order_id : String
   idempotency_key : String
   action : String
   outcome_generation : Int64
   recorded_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend MachineActionReceipt with Debug::{to_repr}
@@ -467,6 +485,7 @@ pub extend MachineActionReceipt with ToJson::{to_json}
 pub extend MachineActionReceipt with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct MachineCommerceSnapshot {
   schema_version : String
   offerings : Array[MachineOffering]
@@ -474,7 +493,7 @@ pub(all) struct MachineCommerceSnapshot {
   orders : Array[MachineOrder]
   usage_receipts : Array[MachineUsageReceipt]
   action_receipts : Array[MachineActionReceipt]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend MachineCommerceSnapshot with Debug::{to_repr}

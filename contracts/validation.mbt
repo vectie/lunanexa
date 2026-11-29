@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq)
 pub(all) suberror ContractError {
   UnsupportedVersion(String)
   MissingField(String)
@@ -6,7 +7,7 @@ pub(all) suberror ContractError {
   InvalidDeadline
   InvalidResourceCeiling(String)
   PayloadTooLarge
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ContractError with Debug::{to_repr}

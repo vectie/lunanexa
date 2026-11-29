@@ -1,8 +1,9 @@
 ///|
+#derive(FromJson)
 priv struct OfflineEntitlementExecution {
   activation : @offline.EntitlementActivation?
   reversal : @offline.CommercialReversal?
-} derive(FromJson)
+}
 
 ///|
 fn offline_execution_pending() -> HttpReply {

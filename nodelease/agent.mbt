@@ -2,6 +2,7 @@
 pub let agent_snapshot_schema_version : String = "lunanexa.exclusive-lease-agent.v1"
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum LeaseAgentAction {
   NoAction
   ProvisionAccess(
@@ -9,12 +10,12 @@ pub(all) enum LeaseAgentAction {
     username~ : String,
     credential_ref~ : String,
     expires_unix_ms~ : Int64,
-    generation~ : Int64
+    generation~ : Int64,
   )
   RevokeAccess(lease_id~ : String, username~ : String, generation~ : Int64)
   SanitizeLease(lease_id~ : String, username~ : String, generation~ : Int64)
   QuarantineNode(lease_id~ : String, username~ : String, generation~ : Int64)
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LeaseAgentAction with Debug::{to_repr}
@@ -29,6 +30,7 @@ pub extend LeaseAgentAction with ToJson::{to_json}
 pub extend LeaseAgentAction with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum LeaseAgentState {
   Idle
   ProvisionPending
@@ -37,7 +39,7 @@ pub(all) enum LeaseAgentState {
   SanitizationPending
   Sanitized
   QuarantinedAgent
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LeaseAgentState with Debug::{to_repr}
@@ -52,6 +54,7 @@ pub extend LeaseAgentState with ToJson::{to_json}
 pub extend LeaseAgentState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct LeaseAgentSnapshot {
   schema_version : String
   node_id : String
@@ -59,7 +62,7 @@ pub(all) struct LeaseAgentSnapshot {
   state : LeaseAgentState
   observed_generation : Int64
   last_receipt : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LeaseAgentSnapshot with Debug::{to_repr}

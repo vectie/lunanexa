@@ -94,7 +94,7 @@ pub fn observe_container_termination(
           "exitCode": Number(_),
           "finishedAt": String(finished),
           ..
-        }
+        },
       ) &&
       old == container_id &&
       finished != ""
@@ -137,7 +137,7 @@ pub fn observe_container_termination(
         "exitCode": Number(_),
         "finishedAt": String(finished),
         ..
-      }
+      },
     ) => terminated_id == container_id && finished != ""
     _ => false
   }

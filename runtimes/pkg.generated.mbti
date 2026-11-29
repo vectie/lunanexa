@@ -24,29 +24,32 @@ pub fn lunaflux_invocation_approval_digest(LunaFluxCandidateManifest, LunaFluxSe
 pub fn lunaflux_physical_serving_approval_digest(LunaFluxCandidateManifest, LunaFluxServingContract) -> String
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror LunaFluxPromotionCatalogError {
   UnsupportedPromotionAuthoritySchema
   InvalidPromotionAuthority(LunaFluxPromotionAuthoritySubject)
   ReusedPromotionAuthorityReceipt(LunaFluxPromotionAuthoritySubject)
-} derive(Eq, @debug.Debug)
+}
 pub fn LunaFluxPromotionCatalogError::equal(Self, Self) -> Bool
 pub fn LunaFluxPromotionCatalogError::not_equal(Self, Self) -> Bool
 pub fn LunaFluxPromotionCatalogError::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) suberror LunaFluxPromotionVerifierError {
   UnsupportedPromotionVerifierPolicySchema
   InvalidPromotionVerifierRolloutDigest
   InvalidPromotionVerifierKeyId
   InvalidPromotionVerifierSecret
-  InvalidPromotionVerifierAuthorityCount(Int)
+  InvalidPromotionVerifierAuthorityCount(Int32)
   MissingPromotionVerifierAuthority(LunaFluxPromotionAuthoritySubject)
   DuplicatePromotionVerifierAuthority(LunaFluxPromotionAuthoritySubject)
   InvalidPromotionVerifierAuthority(LunaFluxPromotionAuthoritySubject)
-} derive(Eq, @debug.Debug)
+}
 pub fn LunaFluxPromotionVerifierError::equal(Self, Self) -> Bool
 pub fn LunaFluxPromotionVerifierError::not_equal(Self, Self) -> Bool
 pub fn LunaFluxPromotionVerifierError::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub suberror LunaFluxRuntimeDiscoveryError {
   MissingReadyPublication
   DuplicateReadyPublication
@@ -59,29 +62,31 @@ pub suberror LunaFluxRuntimeDiscoveryError {
   RuntimeProtocolMismatch
   InvalidControlProbeTimeout
   ControlProbeFailed
-} derive(Eq, @debug.Debug)
+}
 pub fn LunaFluxRuntimeDiscoveryError::equal(Self, Self) -> Bool
 pub fn LunaFluxRuntimeDiscoveryError::not_equal(Self, Self) -> Bool
 pub fn LunaFluxRuntimeDiscoveryError::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) suberror RemoteRuntimeError {
   InsecureEndpoint(String)
   InvalidNodeRouting(String)
   RoutingTargetUnavailable(String)
   UnsupportedCapability
-  UpstreamRejected(status~ : Int, body~ : String)
+  UpstreamRejected(status~ : Int32, body~ : String)
   UpstreamFailed(code~ : String, retryable~ : Bool)
   InvalidUpstreamResponse(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn RemoteRuntimeError::equal(Self, Self) -> Bool
 pub fn RemoteRuntimeError::not_equal(Self, Self) -> Bool
 pub fn RemoteRuntimeError::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) suberror RuntimeError {
   InvalidSpec(String)
   NotReady
   Draining
-} derive(Eq, @debug.Debug)
+}
 pub fn RuntimeError::equal(Self, Self) -> Bool
 pub fn RuntimeError::not_equal(Self, Self) -> Bool
 pub fn RuntimeError::to_repr(Self) -> @debug.Repr
@@ -95,8 +100,8 @@ pub struct FakeRuntime {
 }
 pub fn FakeRuntime::drain(Self) -> Unit
 pub fn FakeRuntime::inspect(Self, @contracts.RuntimeSpec) -> Bool
-pub fn FakeRuntime::invocation_count(Self) -> Int
-pub fn FakeRuntime::invoke(Self, @contracts.WorkloadEnvelope) -> Json raise RuntimeError
+pub fn FakeRuntime::invocation_count(Self) -> Int32
+pub fn FakeRuntime::invoke(Self, @contracts.WorkloadEnvelope) -> @json.Json raise RuntimeError
 pub fn FakeRuntime::is_ready(Self) -> Bool
 pub fn FakeRuntime::name(Self) -> String
 pub fn FakeRuntime::new(String) -> Self
@@ -104,6 +109,7 @@ pub fn FakeRuntime::start(Self) -> Unit
 pub fn FakeRuntime::stop(Self) -> Unit
 pub impl RuntimeAdapter for FakeRuntime
 
+#derive(Eq, @debug.Debug)
 pub struct LunaFluxAdapterAuthority {
   runtime : @contracts.RuntimeSpec
   candidate_manifest_digest : String
@@ -127,7 +133,7 @@ pub struct LunaFluxAdapterAuthority {
   physical_serving_evidence_digest : String
   benchmark_evidence_digest : String
   approval_catalog_digest : String
-} derive(Eq, @debug.Debug)
+}
 pub fn LunaFluxAdapterAuthority::approval_catalog_digest(Self) -> String
 pub fn LunaFluxAdapterAuthority::drain_path(Self) -> String
 pub fn LunaFluxAdapterAuthority::equal(Self, Self) -> Bool
@@ -138,18 +144,20 @@ pub fn LunaFluxAdapterAuthority::openai_text_runtime(Self, String) -> OpenAiText
 pub fn LunaFluxAdapterAuthority::readiness_path(Self) -> String
 pub fn LunaFluxAdapterAuthority::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct LunaFluxApprovalClaim {
   subject : LunaFluxApprovalSubject
   subject_digest : String
   approval_receipt_digest : String
   decision : LunaFluxClaimedDecision
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LunaFluxApprovalClaim::equal(Self, Self) -> Bool
-pub fn LunaFluxApprovalClaim::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LunaFluxApprovalClaim::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LunaFluxApprovalClaim::not_equal(Self, Self) -> Bool
-pub fn LunaFluxApprovalClaim::to_json(Self) -> Json
+pub fn LunaFluxApprovalClaim::to_json(Self) -> @json.Json
 pub fn LunaFluxApprovalClaim::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum LunaFluxApprovalSubject {
   RuntimeImage
   PhysicalTarget
@@ -159,13 +167,14 @@ pub(all) enum LunaFluxApprovalSubject {
   InvocationContract
   PhysicalServing
   BenchmarkComparison
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LunaFluxApprovalSubject::equal(Self, Self) -> Bool
-pub fn LunaFluxApprovalSubject::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LunaFluxApprovalSubject::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LunaFluxApprovalSubject::not_equal(Self, Self) -> Bool
-pub fn LunaFluxApprovalSubject::to_json(Self) -> Json
+pub fn LunaFluxApprovalSubject::to_json(Self) -> @json.Json
 pub fn LunaFluxApprovalSubject::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum LunaFluxCandidateBlocker {
   UnsupportedCandidateSchema
   InvalidRuntimeIdentity
@@ -190,13 +199,14 @@ pub(all) enum LunaFluxCandidateBlocker {
   InvocationContractUnapproved
   PhysicalServingEvidenceUnapproved
   BenchmarkComparisonMissing
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LunaFluxCandidateBlocker::equal(Self, Self) -> Bool
-pub fn LunaFluxCandidateBlocker::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LunaFluxCandidateBlocker::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LunaFluxCandidateBlocker::not_equal(Self, Self) -> Bool
-pub fn LunaFluxCandidateBlocker::to_json(Self) -> Json
+pub fn LunaFluxCandidateBlocker::to_json(Self) -> @json.Json
 pub fn LunaFluxCandidateBlocker::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct LunaFluxCandidateManifest {
   schema_version : String
   runtime : @contracts.RuntimeSpec
@@ -207,63 +217,68 @@ pub(all) struct LunaFluxCandidateManifest {
   sbom_digest : String
   license_manifest_digest : String
   physical_serving_evidence_digest : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LunaFluxCandidateManifest::equal(Self, Self) -> Bool
-pub fn LunaFluxCandidateManifest::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LunaFluxCandidateManifest::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LunaFluxCandidateManifest::not_equal(Self, Self) -> Bool
-pub fn LunaFluxCandidateManifest::to_json(Self) -> Json
+pub fn LunaFluxCandidateManifest::to_json(Self) -> @json.Json
 pub fn LunaFluxCandidateManifest::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct LunaFluxCandidateReport {
   manifest_valid : Bool
   routable : Bool
   blockers : Array[LunaFluxCandidateBlocker]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LunaFluxCandidateReport::equal(Self, Self) -> Bool
-pub fn LunaFluxCandidateReport::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LunaFluxCandidateReport::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LunaFluxCandidateReport::not_equal(Self, Self) -> Bool
-pub fn LunaFluxCandidateReport::to_json(Self) -> Json
+pub fn LunaFluxCandidateReport::to_json(Self) -> @json.Json
 pub fn LunaFluxCandidateReport::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum LunaFluxClaimedDecision {
   Pending
   Rejected
   Approved
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LunaFluxClaimedDecision::equal(Self, Self) -> Bool
-pub fn LunaFluxClaimedDecision::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LunaFluxClaimedDecision::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LunaFluxClaimedDecision::not_equal(Self, Self) -> Bool
-pub fn LunaFluxClaimedDecision::to_json(Self) -> Json
+pub fn LunaFluxClaimedDecision::to_json(Self) -> @json.Json
 pub fn LunaFluxClaimedDecision::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum LunaFluxDrainProtocol {
   DrainUnqualified
   AuthenticatedInheritedDrainV1
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LunaFluxDrainProtocol::equal(Self, Self) -> Bool
-pub fn LunaFluxDrainProtocol::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LunaFluxDrainProtocol::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LunaFluxDrainProtocol::not_equal(Self, Self) -> Bool
-pub fn LunaFluxDrainProtocol::to_json(Self) -> Json
+pub fn LunaFluxDrainProtocol::to_json(Self) -> @json.Json
 pub fn LunaFluxDrainProtocol::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum LunaFluxHealthProtocol {
   HealthReadinessUnqualified
   HttpJsonReadinessV1
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LunaFluxHealthProtocol::equal(Self, Self) -> Bool
-pub fn LunaFluxHealthProtocol::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LunaFluxHealthProtocol::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LunaFluxHealthProtocol::not_equal(Self, Self) -> Bool
-pub fn LunaFluxHealthProtocol::to_json(Self) -> Json
+pub fn LunaFluxHealthProtocol::to_json(Self) -> @json.Json
 pub fn LunaFluxHealthProtocol::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum LunaFluxInvocationProtocol {
   InvocationUnqualified
   OpenAiResponsesV1
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LunaFluxInvocationProtocol::equal(Self, Self) -> Bool
-pub fn LunaFluxInvocationProtocol::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LunaFluxInvocationProtocol::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LunaFluxInvocationProtocol::not_equal(Self, Self) -> Bool
-pub fn LunaFluxInvocationProtocol::to_json(Self) -> Json
+pub fn LunaFluxInvocationProtocol::to_json(Self) -> @json.Json
 pub fn LunaFluxInvocationProtocol::to_repr(Self) -> @debug.Repr
 
 pub struct LunaFluxOpaqueAdapter {
@@ -281,6 +296,7 @@ pub fn LunaFluxOpaqueAdapter::readiness_url(Self) -> String
 pub fn LunaFluxOpaqueAdapter::runtime(Self) -> @contracts.RuntimeSpec
 pub fn LunaFluxOpaqueAdapter::target_profile_digest(Self) -> String
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum LunaFluxPromotionAuthoritySubject {
   CandidateManifestAuthority
   OciImageAuthority
@@ -292,13 +308,14 @@ pub(all) enum LunaFluxPromotionAuthoritySubject {
   BenchmarkAuthority
   ControlContractAuthority
   InvocationContractAuthority
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LunaFluxPromotionAuthoritySubject::equal(Self, Self) -> Bool
-pub fn LunaFluxPromotionAuthoritySubject::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LunaFluxPromotionAuthoritySubject::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LunaFluxPromotionAuthoritySubject::not_equal(Self, Self) -> Bool
-pub fn LunaFluxPromotionAuthoritySubject::to_json(Self) -> Json
+pub fn LunaFluxPromotionAuthoritySubject::to_json(Self) -> @json.Json
 pub fn LunaFluxPromotionAuthoritySubject::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum LunaFluxPromotionBlocker {
   UnsupportedPromotionSchema
   CandidateManifestInvalid
@@ -331,7 +348,7 @@ pub(all) enum LunaFluxPromotionBlocker {
   ReusedApprovalClaimReceipt
   PromotionAuthorityMismatch(LunaFluxPromotionAuthoritySubject)
   PromotionVerifierClosed
-  InvalidSignedPromotionReceiptCount(Int)
+  InvalidSignedPromotionReceiptCount(Int32)
   MissingSignedPromotionReceipt(LunaFluxPromotionAuthoritySubject)
   DuplicateSignedPromotionReceipt(LunaFluxPromotionAuthoritySubject)
   InvalidSignedPromotionReceipt(LunaFluxPromotionAuthoritySubject)
@@ -340,11 +357,11 @@ pub(all) enum LunaFluxPromotionBlocker {
   SignedPromotionReceiptAuthenticationFailed(LunaFluxPromotionAuthoritySubject)
   PromotionVerifierCatalogRejected
   PromotionVerifierUnavailable
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LunaFluxPromotionBlocker::equal(Self, Self) -> Bool
-pub fn LunaFluxPromotionBlocker::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LunaFluxPromotionBlocker::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LunaFluxPromotionBlocker::not_equal(Self, Self) -> Bool
-pub fn LunaFluxPromotionBlocker::to_json(Self) -> Json
+pub fn LunaFluxPromotionBlocker::to_json(Self) -> @json.Json
 pub fn LunaFluxPromotionBlocker::to_repr(Self) -> @debug.Repr
 
 pub struct LunaFluxPromotionCatalog {
@@ -353,37 +370,40 @@ pub struct LunaFluxPromotionCatalog {
 pub fn LunaFluxPromotionCatalog::digest(Self) -> String
 pub fn LunaFluxPromotionCatalog::verify(Self, LunaFluxPromotionVerificationRequest) -> LunaFluxPromotionReport
 
+#derive(@debug.Debug)
 pub(all) struct LunaFluxPromotionReport {
   evidence_well_formed : Bool
   routable : Bool
   authority : LunaFluxAdapterAuthority?
   blockers : Array[LunaFluxPromotionBlocker]
-} derive(@debug.Debug)
+}
 pub fn LunaFluxPromotionReport::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct LunaFluxPromotionSubmission {
   schema_version : String
   candidate : LunaFluxCandidateManifest
   serving : LunaFluxServingContract
   benchmark_evidence_digest : String
   approval_claims : Array[LunaFluxApprovalClaim]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LunaFluxPromotionSubmission::equal(Self, Self) -> Bool
-pub fn LunaFluxPromotionSubmission::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LunaFluxPromotionSubmission::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LunaFluxPromotionSubmission::not_equal(Self, Self) -> Bool
-pub fn LunaFluxPromotionSubmission::to_json(Self) -> Json
+pub fn LunaFluxPromotionSubmission::to_json(Self) -> @json.Json
 pub fn LunaFluxPromotionSubmission::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct LunaFluxPromotionVerificationRequest {
   schema_version : String
   candidate : LunaFluxCandidateManifest
   serving : LunaFluxServingContract
   benchmark_evidence_digest : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LunaFluxPromotionVerificationRequest::equal(Self, Self) -> Bool
-pub fn LunaFluxPromotionVerificationRequest::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LunaFluxPromotionVerificationRequest::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LunaFluxPromotionVerificationRequest::not_equal(Self, Self) -> Bool
-pub fn LunaFluxPromotionVerificationRequest::to_json(Self) -> Json
+pub fn LunaFluxPromotionVerificationRequest::to_json(Self) -> @json.Json
 pub fn LunaFluxPromotionVerificationRequest::to_repr(Self) -> @debug.Repr
 
 pub struct LunaFluxPromotionVerifier {
@@ -393,36 +413,39 @@ pub fn LunaFluxPromotionVerifier::close(Self) -> Unit
 pub fn LunaFluxPromotionVerifier::new(LunaFluxPromotionVerifierPolicy, BytesView) -> Self raise LunaFluxPromotionVerifierError
 pub fn LunaFluxPromotionVerifier::verify(Self, LunaFluxPromotionVerificationRequest, ArrayView[LunaFluxSignedEvidenceApproval]) -> LunaFluxPromotionReport
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct LunaFluxPromotionVerifierAuthority {
   subject : LunaFluxPromotionAuthoritySubject
   authority_id : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LunaFluxPromotionVerifierAuthority::equal(Self, Self) -> Bool
-pub fn LunaFluxPromotionVerifierAuthority::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LunaFluxPromotionVerifierAuthority::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LunaFluxPromotionVerifierAuthority::not_equal(Self, Self) -> Bool
-pub fn LunaFluxPromotionVerifierAuthority::to_json(Self) -> Json
+pub fn LunaFluxPromotionVerifierAuthority::to_json(Self) -> @json.Json
 pub fn LunaFluxPromotionVerifierAuthority::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct LunaFluxPromotionVerifierPolicy {
   schema_version : String
   rollout_digest : String
   verifier_key_id : String
   authorities : Array[LunaFluxPromotionVerifierAuthority]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LunaFluxPromotionVerifierPolicy::equal(Self, Self) -> Bool
-pub fn LunaFluxPromotionVerifierPolicy::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LunaFluxPromotionVerifierPolicy::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LunaFluxPromotionVerifierPolicy::not_equal(Self, Self) -> Bool
-pub fn LunaFluxPromotionVerifierPolicy::to_json(Self) -> Json
+pub fn LunaFluxPromotionVerifierPolicy::to_json(Self) -> @json.Json
 pub fn LunaFluxPromotionVerifierPolicy::to_repr(Self) -> @debug.Repr
 
 pub struct LunaFluxRuntimeDiscovery {
   // private fields
 }
 pub fn LunaFluxRuntimeDiscovery::control_origin(Self) -> String
-pub async fn LunaFluxRuntimeDiscovery::probe_control(Self, timeout_milliseconds? : Int) -> Unit
+pub async fn LunaFluxRuntimeDiscovery::probe_control(Self, timeout_milliseconds? : Int32) -> Unit
 pub fn LunaFluxRuntimeDiscovery::runtime_origin(Self) -> String
 pub fn LunaFluxRuntimeDiscovery::runtime_protocol(Self) -> String
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct LunaFluxServingContract {
   target_profile_digest : String
   target_architecture : String
@@ -431,7 +454,7 @@ pub(all) struct LunaFluxServingContract {
   drain_contract_digest : String
   invocation_contract_digest : String
   listener_origin : String
-  listener_port : Int
+  listener_port : Int32
   invocation_path : String
   health_path : String
   readiness_path : String
@@ -439,13 +462,14 @@ pub(all) struct LunaFluxServingContract {
   invocation_protocol : LunaFluxInvocationProtocol
   health_protocol : LunaFluxHealthProtocol
   drain_protocol : LunaFluxDrainProtocol
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LunaFluxServingContract::equal(Self, Self) -> Bool
-pub fn LunaFluxServingContract::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LunaFluxServingContract::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LunaFluxServingContract::not_equal(Self, Self) -> Bool
-pub fn LunaFluxServingContract::to_json(Self) -> Json
+pub fn LunaFluxServingContract::to_json(Self) -> @json.Json
 pub fn LunaFluxServingContract::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct LunaFluxSignedEvidenceApproval {
   schema_version : String
   subject : LunaFluxPromotionAuthoritySubject
@@ -455,22 +479,23 @@ pub(all) struct LunaFluxSignedEvidenceApproval {
   authority_id : String
   verifier_key_id : String
   signature : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LunaFluxSignedEvidenceApproval::canonical_signing_bytes(Self, String) -> Bytes
 pub fn LunaFluxSignedEvidenceApproval::equal(Self, Self) -> Bool
-pub fn LunaFluxSignedEvidenceApproval::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LunaFluxSignedEvidenceApproval::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LunaFluxSignedEvidenceApproval::not_equal(Self, Self) -> Bool
-pub fn LunaFluxSignedEvidenceApproval::to_json(Self) -> Json
+pub fn LunaFluxSignedEvidenceApproval::to_json(Self) -> @json.Json
 pub fn LunaFluxSignedEvidenceApproval::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NodeRuntimeEndpoint {
   node_id : String
   endpoint : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NodeRuntimeEndpoint::equal(Self, Self) -> Bool
-pub fn NodeRuntimeEndpoint::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NodeRuntimeEndpoint::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NodeRuntimeEndpoint::not_equal(Self, Self) -> Bool
-pub fn NodeRuntimeEndpoint::to_json(Self) -> Json
+pub fn NodeRuntimeEndpoint::to_json(Self) -> @json.Json
 pub fn NodeRuntimeEndpoint::to_repr(Self) -> @debug.Repr
 
 pub struct OpenAiTextRuntime {
@@ -483,8 +508,8 @@ pub struct OpenAiTextRuntime {
   image_digest : String
   native_revision : String?
   artifact_digest : String
-  maximum_event_bytes : Int
-  maximum_response_bytes : Int
+  maximum_event_bytes : Int32
+  maximum_response_bytes : Int32
   lunaflux_streaming_responses : Bool
   text_chat_completions : Bool
   served_model_name : String?
@@ -496,8 +521,8 @@ pub fn OpenAiTextRuntime::has_node_endpoint(Self, String) -> Bool
 pub fn OpenAiTextRuntime::image_digest(Self) -> String
 pub async fn OpenAiTextRuntime::invoke(Self, @contracts.WorkloadEnvelope) -> RuntimeInvocationResult
 pub async fn OpenAiTextRuntime::invoke_at(Self, @contracts.WorkloadEnvelope, String) -> RuntimeInvocationResult
-pub async fn OpenAiTextRuntime::invoke_stream(Self, @contracts.WorkloadEnvelope, async (Json) -> Unit) -> RuntimeInvocationResult
-pub async fn OpenAiTextRuntime::invoke_stream_at(Self, @contracts.WorkloadEnvelope, String, async (Json) -> Unit) -> RuntimeInvocationResult
+pub async fn OpenAiTextRuntime::invoke_stream(Self, @contracts.WorkloadEnvelope, async (@json.Json) -> Unit) -> RuntimeInvocationResult
+pub async fn OpenAiTextRuntime::invoke_stream_at(Self, @contracts.WorkloadEnvelope, String, async (@json.Json) -> Unit) -> RuntimeInvocationResult
 pub fn OpenAiTextRuntime::native(String, String, String, String, String, allow_http_loopback? : Bool) -> Self raise RemoteRuntimeError
 pub fn OpenAiTextRuntime::native_revision(Self) -> String?
 pub fn OpenAiTextRuntime::new(String, String, String, String, String, allow_http_loopback? : Bool) -> Self raise RemoteRuntimeError
@@ -507,24 +532,26 @@ pub fn OpenAiTextRuntime::with_lunaflux_streaming_responses(Self) -> Self
 pub fn OpenAiTextRuntime::with_node_endpoints(Self, Array[NodeRuntimeEndpoint]) -> Self raise RemoteRuntimeError
 pub fn OpenAiTextRuntime::with_node_endpoints_json(Self, String) -> Self raise
 pub fn OpenAiTextRuntime::with_prefix_cache_isolation(Self) -> Self
-pub fn OpenAiTextRuntime::with_response_budgets(Self, Int, Int) -> Self raise RemoteRuntimeError
+pub fn OpenAiTextRuntime::with_response_budgets(Self, Int32, Int32) -> Self raise RemoteRuntimeError
 pub fn OpenAiTextRuntime::with_served_model_name(Self, String) -> Self
 pub fn OpenAiTextRuntime::with_text_chat_completions(Self) -> Self
 pub fn OpenAiTextRuntime::with_thinking_disabled(Self) -> Self
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct RuntimeInvocationResult {
-  output : Json
+  output : @json.Json
   artifact_digest : String
   runtime_version : String
-  input_units : Int
-  output_units : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  input_units : Int32
+  output_units : Int32
+}
 pub fn RuntimeInvocationResult::equal(Self, Self) -> Bool
-pub fn RuntimeInvocationResult::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn RuntimeInvocationResult::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn RuntimeInvocationResult::not_equal(Self, Self) -> Bool
-pub fn RuntimeInvocationResult::to_json(Self) -> Json
+pub fn RuntimeInvocationResult::to_json(Self) -> @json.Json
 pub fn RuntimeInvocationResult::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum RuntimeLifecycle {
   Inspect
   Prepare
@@ -534,11 +561,11 @@ pub(all) enum RuntimeLifecycle {
   Drain
   Stop
   CollectMetrics
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn RuntimeLifecycle::equal(Self, Self) -> Bool
-pub fn RuntimeLifecycle::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn RuntimeLifecycle::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn RuntimeLifecycle::not_equal(Self, Self) -> Bool
-pub fn RuntimeLifecycle::to_json(Self) -> Json
+pub fn RuntimeLifecycle::to_json(Self) -> @json.Json
 pub fn RuntimeLifecycle::to_repr(Self) -> @debug.Repr
 
 // Type aliases
@@ -547,5 +574,5 @@ pub fn RuntimeLifecycle::to_repr(Self) -> @debug.Repr
 pub(open) trait RuntimeAdapter {
   fn name(Self) -> String
   fn inspect(Self, @contracts.RuntimeSpec) -> Bool
-  fn invoke(Self, @contracts.WorkloadEnvelope) -> Json raise
+  fn invoke(Self, @contracts.WorkloadEnvelope) -> @json.Json raise
 }

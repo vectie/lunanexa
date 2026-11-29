@@ -1,9 +1,10 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ProbeKind {
   Startup
   Readiness
   Liveness
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ProbeKind with Debug::{to_repr}
@@ -18,13 +19,14 @@ pub extend ProbeKind with ToJson::{to_json}
 pub extend ProbeKind with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ProbeStagePolicy {
   initial_delay_ms : Int64
   period_ms : Int64
   timeout_ms : Int64
   success_threshold : Int32
   failure_threshold : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ProbeStagePolicy with Debug::{to_repr}
@@ -39,11 +41,12 @@ pub extend ProbeStagePolicy with ToJson::{to_json}
 pub extend ProbeStagePolicy with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ProbePolicy {
   startup : ProbeStagePolicy
   readiness : ProbeStagePolicy
   liveness : ProbeStagePolicy
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ProbePolicy with Debug::{to_repr}
@@ -58,10 +61,11 @@ pub extend ProbePolicy with ToJson::{to_json}
 pub extend ProbePolicy with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ProbeCounters {
   consecutive_successes : Int32
   consecutive_failures : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ProbeCounters with Debug::{to_repr}
@@ -76,12 +80,13 @@ pub extend ProbeCounters with ToJson::{to_json}
 pub extend ProbeCounters with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum RuntimeHealthState {
   Starting
   NotReady
   Ready
   RestartRequired
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RuntimeHealthState with Debug::{to_repr}
@@ -96,6 +101,7 @@ pub extend RuntimeHealthState with ToJson::{to_json}
 pub extend RuntimeHealthState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ProbeState {
   runtime_state : RuntimeHealthState
   startup_complete : Bool
@@ -105,7 +111,7 @@ pub(all) struct ProbeState {
   runtime_created_unix_ms : Int64
   startup_completed_unix_ms : Int64?
   last_observed_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ProbeState with Debug::{to_repr}
@@ -120,11 +126,12 @@ pub extend ProbeState with ToJson::{to_json}
 pub extend ProbeState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ProbeObservation {
   kind : ProbeKind
   success : Bool
   observed_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ProbeObservation with Debug::{to_repr}
@@ -139,6 +146,7 @@ pub extend ProbeObservation with ToJson::{to_json}
 pub extend ProbeObservation with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ProbeRejection {
   InvalidPolicy
   StaleObservation
@@ -147,7 +155,7 @@ pub(all) enum ProbeRejection {
   RuntimeAlreadyTerminal
   InitialDelayActive
   InvalidState
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ProbeRejection with Debug::{to_repr}
@@ -162,10 +170,11 @@ pub extend ProbeRejection with ToJson::{to_json}
 pub extend ProbeRejection with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ProbeDecision {
   Applied(ProbeState)
   Rejected(ProbeRejection)
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ProbeDecision with Debug::{to_repr}

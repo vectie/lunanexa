@@ -1,10 +1,11 @@
 ///|
 /// Resource ownership is explicit; model names never determine tenancy.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ServiceOwner {
   tenant_ref : String
   organization_id : String
   reservation_id : String?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ServiceOwner with Debug::{to_repr}
@@ -19,11 +20,12 @@ pub extend ServiceOwner with ToJson::{to_json}
 pub extend ServiceOwner with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ServiceRuntimeKind {
   NodeAssignment
   Kubernetes
   ProcessGroup
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ServiceRuntimeKind with Debug::{to_repr}
@@ -38,12 +40,13 @@ pub extend ServiceRuntimeKind with ToJson::{to_json}
 pub extend ServiceRuntimeKind with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ServiceRuntimeState {
   Running
   Stopped
   Partial
   Unknown
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ServiceRuntimeState with Debug::{to_repr}
@@ -60,6 +63,7 @@ pub extend ServiceRuntimeState with FromJson::{from_json}
 ///|
 /// Public metadata only. Adapter endpoints, credentials, SSH targets and
 /// container specifications remain host-owned configuration references.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ModelServiceInstance {
   service_id : String
   model_alias : String
@@ -73,7 +77,7 @@ pub(all) struct ModelServiceInstance {
   desired_running : Bool
   observed : ServiceRuntimeState
   updated_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ModelServiceInstance with Debug::{to_repr}

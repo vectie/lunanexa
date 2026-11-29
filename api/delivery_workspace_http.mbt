@@ -1,13 +1,15 @@
 ///|
+#derive(FromJson)
 priv struct WorkspaceStartingRequest {
   memory_mib : Int32
   gpu_memory_mib : Int32
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct WorkspaceStoppedRequest {
   workspace_id : String
-} derive(FromJson)
+}
 
 ///|
 fn delivery_workspace_id(

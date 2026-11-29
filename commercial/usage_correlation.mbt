@@ -1,41 +1,46 @@
 ///|
 /// An analyst-supplied association, not verified receipt or payment evidence.
 /// Multiple distinct usage events can share an opaque external reference.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct UsageCorrelationLink {
   external_ref : String
   project_id : String
   event_id : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct UsageCorrelationManifest {
   schema_version : String
   organization_id : String
   links : Array[UsageCorrelationLink]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Debug, Eq, ToJson)
 pub(all) struct UsageCorrelationMatch {
   link : UsageCorrelationLink
   status : String
   row_count : Int32
   source_row_ids : Array[String]
-} derive(Debug, Eq, ToJson)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct UsageCorrelationGroup {
   external_ref : String
   links : Array[UsageCorrelationMatch]
   report : UsageReport
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct UsageCorrelationReport {
   query : UsageQuery
   duplicate_link_count : Int32
   references : Array[UsageCorrelationGroup]
   unassigned : UsageReport
-} derive(Debug, Eq)
+}
 
 ///|
 pub fn import_usage_correlation_manifest(

@@ -1,8 +1,9 @@
 ///|
+#derive(FromJson)
 priv struct SavedApiKeySecret {
   key_id : String
   secret : String
-} derive(FromJson)
+}
 
 ///|
 fn saved_api_key_secret_command(

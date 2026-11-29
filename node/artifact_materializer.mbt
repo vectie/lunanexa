@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq)
 pub(all) suberror ArtifactMaterializationError {
   InvalidConfiguration
   UnsupportedArtifactReference(String)
@@ -8,7 +9,7 @@ pub(all) suberror ArtifactMaterializationError {
   ArtifactSizeMismatch
   ArtifactDigestMismatch
   ArtifactSignatureInvalid
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ArtifactMaterializationError with Debug::{to_repr}
@@ -674,22 +675,24 @@ async fn[V : ArtifactSignatureVerifier] ArtifactMaterializer::verify_cached(
 ///|
 /// A revision's own manifest, written by the model-source adapter that proved
 /// every file against ModelScope. It is the artifact the controller pins.
+#derive(FromJson)
 struct ManagedRevisionManifest {
   schema_version : String
   model_id : String
   observed_revision : String
   files : Array[ManagedRevisionFile]
-} derive(FromJson)
+}
 
 ///|
 pub extend ManagedRevisionManifest with FromJson::{from_json}
 
 ///|
+#derive(FromJson)
 struct ManagedRevisionFile {
   path : String
   sha256 : String
   size : Int64
-} derive(FromJson)
+}
 
 ///|
 pub extend ManagedRevisionFile with FromJson::{from_json}

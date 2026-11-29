@@ -1,12 +1,14 @@
 ///|
+#derive(FromJson)
 priv struct RuntimeControlConfig {
   binding_ref : String
   origin : String?
   token_environment : String?
   kubernetes : KubernetesRuntimeConfig?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct KubernetesRuntimeConfig {
   origin : String
   token_file : String
@@ -14,7 +16,7 @@ priv struct KubernetesRuntimeConfig {
   namespace_name : String
   target : @model_pool.Target
   uid : String
-} derive(FromJson)
+}
 
 ///|
 /// Host-owned transport configuration. It describes execution mechanics, never

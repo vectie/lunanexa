@@ -24,47 +24,51 @@ pub fn stage_names(DeploymentTarget) -> Array[String]
 pub fn validate_request(InstallRequest) -> Unit raise InstallValidationError
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror InstallValidationError {
   InvalidField(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn InstallValidationError::equal(Self, Self) -> Bool
 pub fn InstallValidationError::not_equal(Self, Self) -> Bool
 pub fn InstallValidationError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ComputeTarget {
   node_name : String
   ssh_host : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ComputeTarget::equal(Self, Self) -> Bool
-pub fn ComputeTarget::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ComputeTarget::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ComputeTarget::not_equal(Self, Self) -> Bool
-pub fn ComputeTarget::to_json(Self) -> Json
+pub fn ComputeTarget::to_json(Self) -> @json.Json
 pub fn ComputeTarget::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum DeploymentTarget {
   ManagementFoundation
   ComputeExpansion
   ManagementAndCompute
   LocalSimulation
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn DeploymentTarget::confirmation(Self) -> String
 pub fn DeploymentTarget::equal(Self, Self) -> Bool
-pub fn DeploymentTarget::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn DeploymentTarget::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn DeploymentTarget::installs_compute(Self) -> Bool
 pub fn DeploymentTarget::installs_management(Self) -> Bool
 pub fn DeploymentTarget::not_equal(Self, Self) -> Bool
-pub fn DeploymentTarget::to_json(Self) -> Json
+pub fn DeploymentTarget::to_json(Self) -> @json.Json
 pub fn DeploymentTarget::to_repr(Self) -> @debug.Repr
 pub fn DeploymentTarget::uses_ssh(Self) -> Bool
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct InstallRequest {
   version : String
   deployment_target : DeploymentTarget
   apply : Bool
   confirmation : String
   ssh_user : String
-  ssh_port : Int
+  ssh_port : Int32
   ssh_key_path : String
   known_hosts_path : String
   management_node : String
@@ -76,11 +80,11 @@ pub(all) struct InstallRequest {
   management_secret_manifest : String
   secret_directory : String
   cli_path : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn InstallRequest::equal(Self, Self) -> Bool
-pub fn InstallRequest::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn InstallRequest::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn InstallRequest::not_equal(Self, Self) -> Bool
-pub fn InstallRequest::to_json(Self) -> Json
+pub fn InstallRequest::to_json(Self) -> @json.Json
 pub fn InstallRequest::to_repr(Self) -> @debug.Repr
 
 // Type aliases

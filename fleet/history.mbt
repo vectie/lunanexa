@@ -1,13 +1,15 @@
 ///|
+#derive(Eq, ToJson)
 pub(all) struct HistorySnapshot {
   capture_id : String
   captured_unix_ms : Int64
   node_count : Int32
   device_count : Int32
   future_heartbeat_count : Int32
-} derive(Eq, ToJson)
+}
 
 ///|
+#derive(Eq, ToJson)
 pub(all) struct HistoryChange {
   from_capture : String
   to_capture : String
@@ -21,9 +23,10 @@ pub(all) struct HistoryChange {
   after : String?
   before_observed_unix_ms : Int64?
   after_observed_unix_ms : Int64?
-} derive(Eq, ToJson)
+}
 
 ///|
+#derive(Eq, ToJson)
 pub(all) struct HistoryTransition {
   from_capture : String
   to_capture : String
@@ -34,16 +37,17 @@ pub(all) struct HistoryTransition {
   regressed_heartbeat_nodes : Int32
   total_change_count : Int32
   selected_change_count : Int32
-} derive(Eq, ToJson)
+}
 
 ///|
+#derive(Eq, ToJson)
 pub(all) struct HistoryReport {
   schema_version : String
   query : HistoryQuery
   captures : Array[HistorySnapshot]
   transitions : Array[HistoryTransition]
   changes : Array[HistoryChange]
-} derive(Eq, ToJson)
+}
 
 ///|
 fn history_selected(change : HistoryChange, query : HistoryQuery) -> Bool {

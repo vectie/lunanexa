@@ -1,11 +1,12 @@
 ///|
+#derive(FromJson)
 priv struct OperatorArtifactDownloadIntent {
   tenant_ref : String
   organization_id : String
   order_id : String
   session_id : String
   idempotency_key : String
-} derive(FromJson)
+}
 
 ///|
 async fn ApiService::operator_artifact_download(

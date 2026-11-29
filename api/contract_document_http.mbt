@@ -4,6 +4,7 @@ fn contract_document_path(path : String) -> Bool {
 }
 
 ///|
+#derive(FromJson)
 priv struct ContractPacketIntent {
   template_id : String?
   packet_id : String
@@ -11,34 +12,39 @@ priv struct ContractPacketIntent {
   order_ref : String
   preceding_packet_ref : String?
   active_forms : Array[@contractdoc.ContractFormKind]
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ContractRenewalIntent {
   packet_id : String
   idempotency_key : String
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ContractInformationUpdate {
   expected_revision : Int64
   changes : Array[@contractdoc.ContractFieldValue]
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ContractRevisionAction {
   expected_revision : Int64
   expected_values_sha256 : String?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ContractPreviewIntent {
   expected_revision : Int64
   form : @contractdoc.ContractFormKind
   changes : Array[@contractdoc.ContractFieldValue]
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ContractGenerationResult {
   packet_id : String
   expected_revision : Int64
@@ -47,44 +53,49 @@ priv struct ContractGenerationResult {
   worker_receipt : String
   docx_storage : @offline_store.ContractArchiveObject?
   pdf_storage : @offline_store.ContractArchiveObject?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ContractGenerationFailure {
   packet_id : String
   expected_revision : Int64
   reason : String
   worker_receipt : String
-} derive(FromJson)
+}
 
 ///|
 /// The operator registers evidence of the offline signed-and-stamped packet.
 /// `registered_by` is fixed server-side to the operator authority; browsers
 /// never supply actor identities.
+#derive(FromJson)
 priv struct ContractExecutionRegistration {
   expected_revision : Int64
   evidence_sha256 : String
   signed_on : String
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ContractClosureIntent {
   expected_revision : Int64
   kind : @contractdoc.ContractClosureKind
   reason : String
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ContractSupersessionIntent {
   expected_revision : Int64
   successor_ref : String
   reason : String
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ContractApprovalDecision {
   reason : String
-} derive(FromJson)
+}
 
 ///|
 fn closure_kind_name(kind : @contractdoc.ContractClosureKind) -> String {

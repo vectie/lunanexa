@@ -10,13 +10,14 @@ import {
 }
 
 // Values
-pub fn ooxml_package_part_count(FixedArray[Byte]) -> Int raise
+pub fn ooxml_package_part_count(FixedArray[Byte]) -> Int32 raise
 
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct OfflineArtifactJob {
-  schema_version : Int
+  schema_version : Int32
   request : @offline.ArtifactGenerationRequest
   template_filename : String
   prepared_filename : String
@@ -25,28 +26,30 @@ pub(all) struct OfflineArtifactJob {
   render_manifest_filename : String
   docx_replacements : Array[@worker.TextReplacement]
   xlsx_replacements : Array[@worker.CellReplacement]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct RenderEvidenceManifest {
-  schema_version : Int
+  schema_version : Int32
   request_id : String
   artifact_sha256 : String
   source_sha256 : String
   kind : @offline.DocumentArtifactKind
-  page_or_sheet_count : Int
+  page_or_sheet_count : Int32
   passed : Bool
   renderer_receipt : String
   rendered_unix_ms : Int64
   moonleaf : @render.Evidence
   visual_evidence : Array[RenderVisualEvidence]
   signature : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct RenderVisualEvidence {
-  page_or_sheet_index : Int
+  page_or_sheet_index : Int32
   filename : String
   sha256 : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 
 // Type aliases
 

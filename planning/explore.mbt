@@ -1,20 +1,22 @@
 ///|
 /// Sorting never alters recorded order; ties retain the original sample index.
+#derive(Eq)
 pub(all) enum SampleOrder {
   RecordedOrder
   SlowestLatency
   LongestQueue
-} derive(Eq)
+}
 
 ///|
 pub extend SampleOrder with Eq::{equal, not_equal}
 
 ///|
 /// One-based index in the captured run, stable through filtering and sorting.
+#derive(Eq)
 pub(all) struct IndexedSample {
   sample_index : Int32
   sample : @benchmark.BenchmarkSample
-} derive(Eq)
+}
 
 ///|
 pub extend IndexedSample with Eq::{equal, not_equal}

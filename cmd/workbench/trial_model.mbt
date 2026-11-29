@@ -1,8 +1,9 @@
 ///|
+#derive(FromJson)
 priv struct TrialModelResource {
   alias_name : String?
   minimum_memory_mib : Int32
-} derive(FromJson)
+}
 
 ///|
 fn trial_model_memory(catalog : String, model_selector : String) -> Int32 raise {

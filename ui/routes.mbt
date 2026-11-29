@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum OperatorRoute {
   Overview
   Alerts
@@ -18,7 +19,7 @@ pub(all) enum OperatorRoute {
   Policies
   Audit
   Blank
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OperatorRoute with Debug::{to_repr}

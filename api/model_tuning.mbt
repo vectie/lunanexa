@@ -26,7 +26,7 @@ fn ApiService::event_prefix_key(
   let text = match request.payload {
     {
       "messages": Array(
-        [{ "role": String(role), "content": String(text), .. }, ..]
+        [{ "role": String(role), "content": String(text), .. }, ..],
       ),
       ..
     } => role + ":" + text

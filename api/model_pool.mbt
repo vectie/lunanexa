@@ -1,4 +1,5 @@
 ///|
+#derive(FromJson)
 priv struct ModelPoolConfig {
   kubernetes_origin : String
   token_file : String
@@ -8,7 +9,7 @@ priv struct ModelPoolConfig {
   state_path : String
   runtime_image : String
   profiles : Array[@model_pool.RuntimeProfile]?
-} derive(FromJson)
+}
 
 ///|
 fn supported_pool_model(

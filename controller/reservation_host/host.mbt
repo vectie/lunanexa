@@ -3,21 +3,23 @@ pub type Transport = async (String, String, Json?) -> (Int32, Json)
 
 ///|
 /// Exact infrastructure identity, never an entire namespace exemption.
+#derive(FromJson)
 pub(all) struct InfrastructurePod {
   namespace_name : String
   service_account : String
   label_key : String
   label_value : String
-} derive(FromJson)
+}
 
 ///|
 pub extend InfrastructurePod with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum ObservedState {
   Exclusive
   Released
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ObservedState with Debug::{to_repr}
@@ -26,13 +28,14 @@ pub extend ObservedState with Debug::{to_repr}
 pub extend ObservedState with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror ReservationHostError {
   InvalidConfiguration
   InvalidObservation
   ApiUnavailable
   NodeOccupied
   ReservationConflict
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ReservationHostError with Debug::{to_repr}

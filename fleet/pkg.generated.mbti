@@ -25,6 +25,7 @@ pub suberror FleetError {
 }
 
 // Types and methods
+#derive(Eq, @json.ToJson)
 pub(all) struct DeviceRow {
   node_id : String
   device_id : String
@@ -32,25 +33,26 @@ pub(all) struct DeviceRow {
   state : String
   freshness : String
   healthy : Bool
-  observed_total_mib : Int
-  observed_free_mib : Int
-} derive(Eq, ToJson)
+  observed_total_mib : Int32
+  observed_free_mib : Int32
+}
 pub fn DeviceRow::equal(Self, Self) -> Bool
 pub fn DeviceRow::not_equal(Self, Self) -> Bool
-pub fn DeviceRow::to_json(Self) -> Json
+pub fn DeviceRow::to_json(Self) -> @json.Json
 
+#derive(Eq, @json.ToJson)
 pub(all) struct Group {
   architecture : String
   state : String
   freshness : String
   healthy : Bool
-  device_count : Int
+  device_count : Int32
   summed_device_total_mib : Int64
   summed_device_free_mib : Int64
-} derive(Eq, ToJson)
+}
 pub fn Group::equal(Self, Self) -> Bool
 pub fn Group::not_equal(Self, Self) -> Bool
-pub fn Group::to_json(Self) -> Json
+pub fn Group::to_json(Self) -> @json.Json
 
 pub(all) struct HistoryCapture {
   capture_id : String
@@ -58,6 +60,7 @@ pub(all) struct HistoryCapture {
   nodes : Array[@contracts.NodeHeartbeat]
 }
 
+#derive(Eq, @json.ToJson)
 pub(all) struct HistoryChange {
   from_capture : String
   to_capture : String
@@ -71,80 +74,87 @@ pub(all) struct HistoryChange {
   after : String?
   before_observed_unix_ms : Int64?
   after_observed_unix_ms : Int64?
-} derive(Eq, ToJson)
+}
 pub fn HistoryChange::equal(Self, Self) -> Bool
 pub fn HistoryChange::not_equal(Self, Self) -> Bool
-pub fn HistoryChange::to_json(Self) -> Json
+pub fn HistoryChange::to_json(Self) -> @json.Json
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct HistoryManifest {
   schema_version : String
   captures : Array[HistorySource]
-} derive(Eq, ToJson, @json.FromJson)
+}
 pub fn HistoryManifest::equal(Self, Self) -> Bool
-pub fn HistoryManifest::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn HistoryManifest::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn HistoryManifest::not_equal(Self, Self) -> Bool
-pub fn HistoryManifest::to_json(Self) -> Json
+pub fn HistoryManifest::to_json(Self) -> @json.Json
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct HistoryQuery {
   node_id : String
   scope : String
   field : String
-} derive(Eq, ToJson, @json.FromJson)
+}
 pub fn HistoryQuery::equal(Self, Self) -> Bool
-pub fn HistoryQuery::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn HistoryQuery::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn HistoryQuery::not_equal(Self, Self) -> Bool
-pub fn HistoryQuery::to_json(Self) -> Json
+pub fn HistoryQuery::to_json(Self) -> @json.Json
 
+#derive(Eq, @json.ToJson)
 pub(all) struct HistoryReport {
   schema_version : String
   query : HistoryQuery
   captures : Array[HistorySnapshot]
   transitions : Array[HistoryTransition]
   changes : Array[HistoryChange]
-} derive(Eq, ToJson)
+}
 pub fn HistoryReport::changes_csv(Self) -> String
 pub fn HistoryReport::equal(Self, Self) -> Bool
 pub fn HistoryReport::json_text(Self) -> String
 pub fn HistoryReport::not_equal(Self, Self) -> Bool
 pub fn HistoryReport::summary_csv(Self) -> String
-pub fn HistoryReport::to_json(Self) -> Json
+pub fn HistoryReport::to_json(Self) -> @json.Json
 
+#derive(Eq, @json.ToJson)
 pub(all) struct HistorySnapshot {
   capture_id : String
   captured_unix_ms : Int64
-  node_count : Int
-  device_count : Int
-  future_heartbeat_count : Int
-} derive(Eq, ToJson)
+  node_count : Int32
+  device_count : Int32
+  future_heartbeat_count : Int32
+}
 pub fn HistorySnapshot::equal(Self, Self) -> Bool
 pub fn HistorySnapshot::not_equal(Self, Self) -> Bool
-pub fn HistorySnapshot::to_json(Self) -> Json
+pub fn HistorySnapshot::to_json(Self) -> @json.Json
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct HistorySource {
   capture_id : String
   captured_unix_ms : Int64
   path : String
-} derive(Eq, ToJson, @json.FromJson)
+}
 pub fn HistorySource::equal(Self, Self) -> Bool
-pub fn HistorySource::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn HistorySource::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn HistorySource::not_equal(Self, Self) -> Bool
-pub fn HistorySource::to_json(Self) -> Json
+pub fn HistorySource::to_json(Self) -> @json.Json
 
+#derive(Eq, @json.ToJson)
 pub(all) struct HistoryTransition {
   from_capture : String
   to_capture : String
-  newly_observed_nodes : Int
-  absent_nodes : Int
-  matched_nodes : Int
-  repeated_heartbeat_nodes : Int
-  regressed_heartbeat_nodes : Int
-  total_change_count : Int
-  selected_change_count : Int
-} derive(Eq, ToJson)
+  newly_observed_nodes : Int32
+  absent_nodes : Int32
+  matched_nodes : Int32
+  repeated_heartbeat_nodes : Int32
+  regressed_heartbeat_nodes : Int32
+  total_change_count : Int32
+  selected_change_count : Int32
+}
 pub fn HistoryTransition::equal(Self, Self) -> Bool
 pub fn HistoryTransition::not_equal(Self, Self) -> Bool
-pub fn HistoryTransition::to_json(Self) -> Json
+pub fn HistoryTransition::to_json(Self) -> @json.Json
 
+#derive(Eq, @json.ToJson)
 pub(all) struct NodeRow {
   node_id : String
   state : String
@@ -153,14 +163,15 @@ pub(all) struct NodeRow {
   age_ms : Int64?
   agent_version : String
   runtime_names : Array[String]
-  reported_devices : Int
-  matching_devices : Int
-  running_deployment_count : Int
-} derive(Eq, ToJson)
+  reported_devices : Int32
+  matching_devices : Int32
+  running_deployment_count : Int32
+}
 pub fn NodeRow::equal(Self, Self) -> Bool
 pub fn NodeRow::not_equal(Self, Self) -> Bool
-pub fn NodeRow::to_json(Self) -> Json
+pub fn NodeRow::to_json(Self) -> @json.Json
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct Query {
   now_unix_ms : Int64
   maximum_age_ms : Int64
@@ -170,27 +181,28 @@ pub(all) struct Query {
   runtime : String
   freshness : String
   health : String
-} derive(Eq, ToJson, @json.FromJson)
+}
 pub fn Query::equal(Self, Self) -> Bool
-pub fn Query::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Query::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Query::not_equal(Self, Self) -> Bool
-pub fn Query::to_json(Self) -> Json
+pub fn Query::to_json(Self) -> @json.Json
 
+#derive(Eq, @json.ToJson)
 pub(all) struct Report {
   schema_version : String
   query : Query
-  source_node_count : Int
+  source_node_count : Int32
   nodes : Array[NodeRow]
   devices : Array[DeviceRow]
   groups : Array[Group]
-} derive(Eq, ToJson)
+}
 pub fn Report::devices_csv(Self) -> String
 pub fn Report::equal(Self, Self) -> Bool
 pub fn Report::json_text(Self) -> String
 pub fn Report::nodes_csv(Self) -> String
 pub fn Report::not_equal(Self, Self) -> Bool
 pub fn Report::summary_csv(Self) -> String
-pub fn Report::to_json(Self) -> Json
+pub fn Report::to_json(Self) -> @json.Json
 
 // Type aliases
 

@@ -81,6 +81,7 @@ fn decode_lease_review(body : String) -> @portal.LeaseReview? {
 }
 
 ///|
+#derive(FromJson)
 priv struct PortalApiKeyIntent {
   key_id : String
   project_id : String
@@ -90,7 +91,7 @@ priv struct PortalApiKeyIntent {
   expires_unix_ms : Int64
   lifetime_days : Int32?
   maximum_requests : Int64
-} derive(FromJson)
+}
 
 ///|
 fn decode_portal_api_key(body : String) -> PortalApiKeyIntent? {

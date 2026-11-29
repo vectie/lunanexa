@@ -18,7 +18,7 @@ pub fn import_id(String, String) -> String raise ModelSourceError
 
 pub fn local_artifact_uri(String) -> String raise ModelSourceError
 
-pub fn local_directory_entry(String, Int, Int64, Bool) -> Json raise ModelSourceError
+pub fn local_directory_entry(String, Int32, Int64, Bool) -> @json.Json raise ModelSourceError
 
 pub fn valid_component(String) -> Bool
 
@@ -31,6 +31,7 @@ pub fn valid_repository_path(String) -> Bool
 pub fn valid_revision(String) -> Bool
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror ModelSourceError {
   InvalidModelId
   InvalidRevision
@@ -47,12 +48,13 @@ pub(all) suberror ModelSourceError {
   FileDigestMismatch
   FileSizeMismatch
   FilesystemRejected
-} derive(Eq, @debug.Debug)
+}
 pub fn ModelSourceError::equal(Self, Self) -> Bool
 pub fn ModelSourceError::not_equal(Self, Self) -> Bool
 pub fn ModelSourceError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct CatalogModel {
   id : String
   display_name : String
@@ -68,21 +70,22 @@ pub(all) struct CatalogModel {
   tags : Array[String]
   private : Bool
   gated : Bool
-} derive(Eq, ToJson, @debug.Debug)
+}
 pub fn CatalogModel::equal(Self, Self) -> Bool
 pub fn CatalogModel::not_equal(Self, Self) -> Bool
-pub fn CatalogModel::to_json(Self) -> Json
+pub fn CatalogModel::to_json(Self) -> @json.Json
 pub fn CatalogModel::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct CatalogPage {
   models : Array[CatalogModel]
   total_count : Int64
-  page_number : Int
-  page_size : Int
-} derive(Eq, ToJson, @debug.Debug)
+  page_number : Int32
+  page_size : Int32
+}
 pub fn CatalogPage::equal(Self, Self) -> Bool
 pub fn CatalogPage::not_equal(Self, Self) -> Bool
-pub fn CatalogPage::to_json(Self) -> Json
+pub fn CatalogPage::to_json(Self) -> @json.Json
 pub fn CatalogPage::to_repr(Self) -> @debug.Repr
 
 pub struct FileImportStore {
@@ -100,14 +103,15 @@ pub async fn FileImportStore::open(String) -> Self
 pub async fn FileImportStore::replace(Self, ImportOperation) -> ImportOperation
 pub async fn FileImportStore::retry(Self, String, Int64) -> ImportOperation
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ImportOperation {
   import_id : String
   source : String
   model_id : String
   revision : String
   state : ImportState
-  files_total : Int
-  files_completed : Int
+  files_total : Int32
+  files_completed : Int32
   bytes_total : Int64
   bytes_completed : Int64
   manifest_digest : String
@@ -119,23 +123,25 @@ pub(all) struct ImportOperation {
   cancel_requested : Bool
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ImportOperation::equal(Self, Self) -> Bool
-pub fn ImportOperation::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ImportOperation::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ImportOperation::not_equal(Self, Self) -> Bool
-pub fn ImportOperation::to_json(Self) -> Json
+pub fn ImportOperation::to_json(Self) -> @json.Json
 pub fn ImportOperation::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ImportRequest {
   model_id : String
   revision : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ImportRequest::equal(Self, Self) -> Bool
-pub fn ImportRequest::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ImportRequest::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ImportRequest::not_equal(Self, Self) -> Bool
-pub fn ImportRequest::to_json(Self) -> Json
+pub fn ImportRequest::to_json(Self) -> @json.Json
 pub fn ImportRequest::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum ImportState {
   Queued
   Downloading
@@ -143,11 +149,11 @@ pub(all) enum ImportState {
   Verified
   Failed
   Cancelled
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ImportState::equal(Self, Self) -> Bool
-pub fn ImportState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ImportState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ImportState::not_equal(Self, Self) -> Bool
-pub fn ImportState::to_json(Self) -> Json
+pub fn ImportState::to_json(Self) -> @json.Json
 pub fn ImportState::to_repr(Self) -> @debug.Repr
 
 pub struct ModelScopeClient {
@@ -156,29 +162,31 @@ pub struct ModelScopeClient {
 pub async fn ModelScopeClient::detail(Self, String) -> CatalogModel
 pub async fn ModelScopeClient::download_file(Self, String, String, ModelScopeFile, String, async (Int64) -> Unit, async () -> Bool) -> Unit
 pub fn ModelScopeClient::new(origin? : String) -> Self raise ModelSourceError
-pub async fn ModelScopeClient::search(Self, String, page_number? : Int, page_size? : Int) -> CatalogPage
+pub async fn ModelScopeClient::search(Self, String, page_number? : Int32, page_size? : Int32) -> CatalogPage
 pub async fn ModelScopeClient::tree(Self, String, String) -> ModelScopeTree
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ModelScopeFile {
   path : String
   revision : String
   sha256 : String
   size : Int64
   lfs : Bool
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ModelScopeFile::equal(Self, Self) -> Bool
-pub fn ModelScopeFile::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ModelScopeFile::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ModelScopeFile::not_equal(Self, Self) -> Bool
-pub fn ModelScopeFile::to_json(Self) -> Json
+pub fn ModelScopeFile::to_json(Self) -> @json.Json
 pub fn ModelScopeFile::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct ModelScopeTree {
   revision : String
   files : Array[ModelScopeFile]
-} derive(Eq, ToJson, @debug.Debug)
+}
 pub fn ModelScopeTree::equal(Self, Self) -> Bool
 pub fn ModelScopeTree::not_equal(Self, Self) -> Bool
-pub fn ModelScopeTree::to_json(Self) -> Json
+pub fn ModelScopeTree::to_json(Self) -> @json.Json
 pub fn ModelScopeTree::to_repr(Self) -> @debug.Repr
 
 // Type aliases

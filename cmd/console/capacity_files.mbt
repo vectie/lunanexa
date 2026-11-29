@@ -1,5 +1,5 @@
 ///|
-extern "js" fn capacity_named_file_text(id : String) -> @js.Promise =
+extern "js" fn capacity_named_file_text(id : String) -> @js.Promise[@js.Value] =
   #|(id) => {
   #|  const input = document.getElementById(id);
   #|  const file = input && input.files && input.files[0];
@@ -14,7 +14,7 @@ extern "js" fn capacity_named_file_text(id : String) -> @js.Promise =
   #|}
 
 ///|
-fn capacity_file_text(reopen : Bool) -> @js.Promise {
+fn capacity_file_text(reopen : Bool) -> @js.Promise[@js.Value] {
   capacity_named_file_text(
     if reopen {
       "capacity-packet-file"

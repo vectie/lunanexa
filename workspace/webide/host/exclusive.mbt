@@ -1,13 +1,14 @@
 ///|
 /// Internal placement resolved by the controller from a live whole-node
 /// reservation. Never populate this record from customer-selected node names.
+#derive(FromJson, ToJson, Eq, Debug)
 pub(all) struct ExclusivePlacement {
   reservation_id : String
   tenant_ref : String
   organization_id : String
   project_id : String
   node_name : String
-} derive(FromJson, ToJson, Eq, Debug)
+}
 
 ///|
 pub extend ExclusivePlacement with FromJson::{from_json}
@@ -24,6 +25,7 @@ pub extend ExclusivePlacement with Debug::{to_repr}
 ///|
 /// Deployment-owned pinned HTTP/WebSocket terminal or editor adapter.
 /// The adapter runs as UID 1000; its HOME and work directory are persistent.
+#derive(FromJson, ToJson, Eq, Debug)
 pub(all) struct ExclusiveContainer {
   image : String
   companion_image : String?
@@ -33,7 +35,7 @@ pub(all) struct ExclusiveContainer {
   cpu_millis : Int32
   memory_mib : Int32
   gpu : Bool
-} derive(FromJson, ToJson, Eq, Debug)
+}
 
 ///|
 pub extend ExclusiveContainer with FromJson::{from_json}

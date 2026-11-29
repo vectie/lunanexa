@@ -1,7 +1,8 @@
 ///|
+#derive(FromJson)
 priv struct OfflineContractBinding {
   packet : @contractdoc.ContractPacket
-} derive(FromJson)
+}
 
 ///|
 async fn ApiService::offline_contract_generation_gate(

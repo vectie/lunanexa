@@ -1,9 +1,10 @@
 ///|
+#derive(Debug, Eq)
 pub(all) suberror RuntimeSupervisorError {
   UnsupportedEngine(String)
   InvalidAssignmentIdentity(String)
   RuntimeCommandFailed(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend RuntimeSupervisorError with Debug::{to_repr}
@@ -12,6 +13,7 @@ pub extend RuntimeSupervisorError with Debug::{to_repr}
 pub extend RuntimeSupervisorError with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RuntimeInstance {
   assignment_id : String
   container_name : String
@@ -20,7 +22,7 @@ pub(all) struct RuntimeInstance {
   observed_state : @contracts.DeploymentState
   container_address : String
   endpoint : @contracts.RuntimeEndpoint?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RuntimeInstance with Debug::{to_repr}

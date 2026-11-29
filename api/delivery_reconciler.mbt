@@ -540,8 +540,10 @@ async fn ApiService::prepare_delivery_assignment(
       now,
     ),
   )
-  errdefer (if self.store.assignment(id) is None {
-    scheduler.confirm_node_service_stopped(reservation_id, id, @async.now())
+  errdefer @async.protect_from_cancel(() => {
+    if self.store.assignment(id) is None {
+      scheduler.confirm_node_service_stopped(reservation_id, id, @async.now())
+    }
   })
   self.publish_planned_assignment(
     assignment,

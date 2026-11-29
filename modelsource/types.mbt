@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq, FromJson, ToJson)
 pub(all) enum ImportState {
   Queued
   Downloading
@@ -6,7 +7,7 @@ pub(all) enum ImportState {
   Verified
   Failed
   Cancelled
-} derive(Debug, Eq, FromJson, ToJson)
+}
 
 ///|
 pub extend ImportState with Debug::{to_repr}
@@ -21,6 +22,7 @@ pub extend ImportState with FromJson::{from_json}
 pub extend ImportState with ToJson::{to_json}
 
 ///|
+#derive(Debug, Eq, ToJson)
 pub(all) struct CatalogModel {
   id : String
   display_name : String
@@ -36,7 +38,7 @@ pub(all) struct CatalogModel {
   tags : Array[String]
   private : Bool
   gated : Bool
-} derive(Debug, Eq, ToJson)
+}
 
 ///|
 pub extend CatalogModel with Debug::{to_repr}
@@ -48,12 +50,13 @@ pub extend CatalogModel with Eq::{not_equal, equal}
 pub extend CatalogModel with ToJson::{to_json}
 
 ///|
+#derive(Debug, Eq, ToJson)
 pub(all) struct CatalogPage {
   models : Array[CatalogModel]
   total_count : Int64
   page_number : Int32
   page_size : Int32
-} derive(Debug, Eq, ToJson)
+}
 
 ///|
 pub extend CatalogPage with Debug::{to_repr}
@@ -65,13 +68,14 @@ pub extend CatalogPage with Eq::{not_equal, equal}
 pub extend CatalogPage with ToJson::{to_json}
 
 ///|
+#derive(Debug, Eq, FromJson, ToJson)
 pub(all) struct ModelScopeFile {
   path : String
   revision : String
   sha256 : String
   size : Int64
   lfs : Bool
-} derive(Debug, Eq, FromJson, ToJson)
+}
 
 ///|
 pub extend ModelScopeFile with Debug::{to_repr}
@@ -86,6 +90,7 @@ pub extend ModelScopeFile with FromJson::{from_json}
 pub extend ModelScopeFile with ToJson::{to_json}
 
 ///|
+#derive(Debug, Eq, FromJson, ToJson)
 pub(all) struct ImportOperation {
   import_id : String
   source : String
@@ -105,7 +110,7 @@ pub(all) struct ImportOperation {
   cancel_requested : Bool
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(Debug, Eq, FromJson, ToJson)
+}
 
 ///|
 pub extend ImportOperation with Debug::{to_repr}
@@ -120,10 +125,11 @@ pub extend ImportOperation with FromJson::{from_json}
 pub extend ImportOperation with ToJson::{to_json}
 
 ///|
+#derive(Debug, Eq, FromJson, ToJson)
 pub(all) struct ImportRequest {
   model_id : String
   revision : String
-} derive(Debug, Eq, FromJson, ToJson)
+}
 
 ///|
 pub extend ImportRequest with Debug::{to_repr}
@@ -138,6 +144,7 @@ pub extend ImportRequest with FromJson::{from_json}
 pub extend ImportRequest with ToJson::{to_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror ModelSourceError {
   InvalidModelId
   InvalidRevision
@@ -154,7 +161,7 @@ pub(all) suberror ModelSourceError {
   FileDigestMismatch
   FileSizeMismatch
   FilesystemRejected
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ModelSourceError with Debug::{to_repr}

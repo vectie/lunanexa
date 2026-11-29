@@ -7,9 +7,10 @@ pub struct ControlPlane {
 }
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror AuthenticationError {
   InvalidOperatorCredential
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend AuthenticationError with Debug::{to_repr}
@@ -18,11 +19,12 @@ pub extend AuthenticationError with Debug::{to_repr}
 pub extend AuthenticationError with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct OperatorIdentity {
   subject : String
   roles : Array[String]
   authenticated : Bool
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend OperatorIdentity with Debug::{to_repr}

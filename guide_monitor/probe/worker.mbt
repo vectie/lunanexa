@@ -176,15 +176,17 @@ pub async fn GuideProbeWorker::run_forever(self : GuideProbeWorker) -> Unit {
   for ;; {
     let now = @async.now()
     {
-      errdefer (ignore(
-        self.record_probe_event(
-          now,
-          false,
-          "guide-probe-worker-failed-\{now}",
-          0L,
-        ),
-      ) catch {
-        _ => ()
+      errdefer @async.protect_from_cancel(() => {
+        ignore(
+          self.record_probe_event(
+            now,
+            false,
+            "guide-probe-worker-failed-\{now}",
+            0L,
+          ),
+        ) catch {
+          _ => ()
+        }
       })
       ignore(self.run_once(now))
     }

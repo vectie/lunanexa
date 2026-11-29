@@ -1,4 +1,5 @@
 ///|
+#derive(FromJson)
 priv struct Input {
   settings : @kubernetes.RuntimeSettings
   assignment : @contracts.DesiredAssignment
@@ -6,7 +7,7 @@ priv struct Input {
   verified_digest : String
   verified_size : Int64
   now_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
 /// Diagnostic renderer only: performs no signature verification, file digest
@@ -26,7 +27,7 @@ async fn main {
     if size > 4194304 {
       fail("input exceeds plan limit")
     }
-    buffer.write_bytes(bytes)
+    buffer.write_bytesview(bytes)
   }
   let input : Input = @json.from_json(
     @json.parse(@utf8.decode(buffer.to_bytes())),

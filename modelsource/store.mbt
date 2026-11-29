@@ -1,8 +1,9 @@
 ///|
+#derive(FromJson, ToJson)
 priv struct ImportSnapshot {
   schema_version : Int32
   operations : Array[ImportOperation]
-} derive(FromJson, ToJson)
+}
 
 ///|
 extend ImportSnapshot with ToJson::{to_json}

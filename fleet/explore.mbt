@@ -5,6 +5,7 @@ pub suberror FleetError {
 
 ///|
 /// Explicit local query. Empty identity filters mean all values.
+#derive(Eq, ToJson, FromJson)
 pub(all) struct Query {
   now_unix_ms : Int64
   maximum_age_ms : Int64
@@ -14,9 +15,10 @@ pub(all) struct Query {
   runtime : String
   freshness : String
   health : String
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Eq, ToJson)
 pub(all) struct NodeRow {
   node_id : String
   state : String
@@ -28,9 +30,10 @@ pub(all) struct NodeRow {
   reported_devices : Int32
   matching_devices : Int32
   running_deployment_count : Int32
-} derive(Eq, ToJson)
+}
 
 ///|
+#derive(Eq, ToJson)
 pub(all) struct DeviceRow {
   node_id : String
   device_id : String
@@ -40,9 +43,10 @@ pub(all) struct DeviceRow {
   healthy : Bool
   observed_total_mib : Int32
   observed_free_mib : Int32
-} derive(Eq, ToJson)
+}
 
 ///|
+#derive(Eq, ToJson)
 pub(all) struct Group {
   architecture : String
   state : String
@@ -51,9 +55,10 @@ pub(all) struct Group {
   device_count : Int32
   summed_device_total_mib : Int64
   summed_device_free_mib : Int64
-} derive(Eq, ToJson)
+}
 
 ///|
+#derive(Eq, ToJson)
 pub(all) struct Report {
   schema_version : String
   query : Query
@@ -61,7 +66,7 @@ pub(all) struct Report {
   nodes : Array[NodeRow]
   devices : Array[DeviceRow]
   groups : Array[Group]
-} derive(Eq, ToJson)
+}
 
 ///|
 fn state_name(value : @contracts.NodeState) -> String {

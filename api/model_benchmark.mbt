@@ -1,13 +1,15 @@
 ///|
+#derive(FromJson)
 struct ModelBenchmarkConfig {
   origin : String
   state_path : String
-} derive(FromJson)
+}
 
 ///|
 pub extend ModelBenchmarkConfig with @json.FromJson::{from_json}
 
 ///|
+#derive(ToJson(fields(run_namespace(rename="namespace"))), FromJson(fields(run_namespace(rename="namespace"))))
 struct ModelBenchmarkReport {
   run_namespace : String
   status : String
@@ -31,10 +33,7 @@ struct ModelBenchmarkReport {
   node_ids : Array[String]?
   quality_suite_digest : String?
   quality_node_counts : Map[String, Int32]?
-} derive (
-  ToJson(fields(run_namespace(rename="namespace"))),
-  FromJson(fields(run_namespace(rename="namespace"))),
-)
+}
 
 ///|
 pub extend ModelBenchmarkReport with ToJson::{to_json}

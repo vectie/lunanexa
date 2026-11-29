@@ -15,10 +15,11 @@ pub fn parse_locale(String) -> Locale
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub(all) enum Locale {
   English
   ChineseSimplified
-} derive(Eq, @debug.Debug)
+}
 pub fn Locale::alternate(Self) -> Self
 pub fn Locale::equal(Self, Self) -> Bool
 pub fn Locale::is_chinese(Self) -> Bool

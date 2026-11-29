@@ -1,6 +1,7 @@
 ///|
 /// Internal, single-model adapter behind authenticated model consumers. All
 /// application/UI code stays above this provider-neutral component.
+#derive(FromJson)
 pub(all) struct Config {
   origin : String
   model : String
@@ -12,19 +13,20 @@ pub(all) struct Config {
   qualification_file : String
   qualification_sha256 : String
   maximum_requests : Int32
-} derive(FromJson)
+}
 
 ///|
 pub extend Config with FromJson::{from_json}
 
 ///|
+#derive(Eq, ToJson, FromJson)
 enum JobState {
   Dispatching
   Running
   Completed
   Failed
   NeedsReconcile
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend JobState with Eq::{not_equal, equal}
@@ -36,13 +38,14 @@ pub extend JobState with ToJson::{to_json}
 pub extend JobState with FromJson::{from_json}
 
 ///|
+#derive(ToJson, FromJson)
 struct Job {
   id : String
   digest : String
   state : JobState
   prompt_id : String
   created_ms : UInt64
-} derive(ToJson, FromJson)
+}
 
 ///|
 pub extend Job with ToJson::{to_json}
@@ -58,10 +61,11 @@ pub struct Service {
 }
 
 ///|
+#derive(ToJson, FromJson)
 struct Journal {
   binding : String
   jobs : Array[Job]
-} derive(ToJson, FromJson)
+}
 
 ///|
 pub extend Journal with ToJson::{to_json}

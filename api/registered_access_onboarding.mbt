@@ -1,10 +1,11 @@
 ///|
+#derive(FromJson)
 priv struct RegisteredAccessRequest {
   account_id : String
   organization_id : String
   lifetime_days : Int32
   lifetime_minutes : Int32?
-} derive(FromJson)
+}
 
 ///|
 async fn ApiService::access_organization_options(self : ApiService) -> Json {

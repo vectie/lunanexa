@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq)
 pub(all) enum EnterpriseRoute {
   Overview
   SelfService
@@ -12,20 +13,22 @@ pub(all) enum EnterpriseRoute {
   MachineAccess
   OfflineCommerce
   ContractDocuments
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct EnterpriseCostCenterRow {
   cost_center_id : String
   display_name : String
   project_count : Int32
   provisional_spend : String
   budget_posture : String
-} derive(Debug, Eq)
+}
 
 ///|
 /// An immutable checkout quote derived from a finalized billing period. The
 /// browser never asks the user to retype authoritative money fields.
+#derive(Debug, Eq)
 pub(all) struct PaymentCheckoutQuote {
   period_id : String
   expected_amount_minor : Int64
@@ -36,9 +39,10 @@ pub(all) struct PaymentCheckoutQuote {
   entitlement_transaction_ref_sha256 : String
   ledger_entry_count : Int32
   ledger_revision_unix_ms : Int64
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct EnterpriseDesktopClient {
   client_id : String
   display_name : String
@@ -51,15 +55,16 @@ pub(all) struct EnterpriseDesktopClient {
   ready : Bool
   blocker_codes : Array[String]
   approved_model_aliases : Array[String]
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum DesktopConnectPhase {
   NotStarted
   IssuingHandoff
   ClientOpened
   ConnectFailed
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend DesktopConnectPhase with Debug::{to_repr}
@@ -68,6 +73,7 @@ pub extend DesktopConnectPhase with Debug::{to_repr}
 pub extend DesktopConnectPhase with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct ApiKeyIssueDraft {
   display_name : String
   model_list_scope : Bool
@@ -75,9 +81,10 @@ pub(all) struct ApiKeyIssueDraft {
   allowed_models : String
   lifetime_days : Int32
   maximum_requests : Int64
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct OneTimeApiKeySecret {
   key_id : String
   display_name : String
@@ -86,13 +93,14 @@ pub(all) struct OneTimeApiKeySecret {
   api_base_url : String?
   tenant_ref : String
   memory_ceiling_mib : Int32?
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Eq)
 pub(all) struct RevealedApiKey {
   key_id : String
   secret : String
-} derive(Eq)
+}
 
 ///|
 pub extend RevealedApiKey with Eq::{equal, not_equal}
@@ -100,12 +108,14 @@ pub extend RevealedApiKey with Eq::{equal, not_equal}
 ///|
 /// Browser-portable account API scope. This deliberately mirrors the portal
 /// JSON contract without importing the native access store into the JS UI.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ApiKeyScope {
   ModelList
   Inference
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ApiCredentialView {
   key_id : String
   tenant_ref : String
@@ -120,31 +130,35 @@ pub(all) struct ApiCredentialView {
   maximum_requests : Int64
   consumed_requests : Int64
   revoked_unix_ms : Int64?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct IssuedApiKeyView {
   credential : ApiCredentialView
   secret : String
   api_base_url : String?
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Debug, Eq, FromJson)
 pub(all) enum AccountRole {
   PlatformOperator
   AuditReader
   EnterpriseUser
-} derive(Debug, Eq, FromJson)
+}
 
 ///|
+#derive(Debug, Eq, FromJson)
 pub(all) enum AccountState {
   Invited
   Active
   Suspended
   Revoked
-} derive(Debug, Eq, FromJson)
+}
 
 ///|
+#derive(Debug, Eq, FromJson)
 pub(all) struct AccountView {
   account_id : String
   subject_ref : String
@@ -156,9 +170,10 @@ pub(all) struct AccountView {
   state : AccountState
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(Debug, Eq, FromJson)
+}
 
 ///|
+#derive(Debug, Eq, FromJson)
 pub(all) struct BrowserSessionView {
   session_id : String
   account_id : String
@@ -166,9 +181,10 @@ pub(all) struct BrowserSessionView {
   expires_unix_ms : Int64
   last_used_unix_ms : Int64
   revoked_unix_ms : Int64?
-} derive(Debug, Eq, FromJson)
+}
 
 ///|
+#derive(Debug, Eq, FromJson)
 pub(all) struct TrialEntitlementView {
   consumed_requests : Int64?
   max_output_tokens : Int32?
@@ -182,9 +198,10 @@ pub(all) struct TrialEntitlementView {
   expires_unix_ms : Int64
   api_key_id : String?
   revoked_unix_ms : Int64?
-} derive(Debug, Eq, FromJson)
+}
 
 ///|
+#derive(Eq)
 pub(all) struct EnterpriseState {
   docs_base_url : String?
   route : EnterpriseRoute
@@ -238,9 +255,10 @@ pub(all) struct EnterpriseState {
   loading : Bool
   success_message : String?
   error_message : String?
-} derive(Eq)
+}
 
 ///|
+#derive(Eq)
 pub(all) enum EnterpriseMessage {
   Navigate(EnterpriseRoute)
   ToggleNavigation
@@ -297,7 +315,7 @@ pub(all) enum EnterpriseMessage {
   OfflineCommerce(@offline_commerce.OfflineCommerceMessage)
   ContractDocuments(@contract_documents.ContractDocumentsMessage)
   ClearNotice
-} derive(Eq)
+}
 
 ///|
 fn copy(locale : @i18n.Locale, english : String, chinese : String) -> String {
@@ -3311,7 +3329,7 @@ fn lease_requests_view(
             id="lease-username",
             value=state.unix_username,
             maxlength=32,
-            auto_complete=Off,
+            auto_complete="off",
             attrs=@html.Attrs::build()
               .aria_describedby("lease-username-help")
               .aria_invalid(
@@ -5117,5 +5135,5 @@ pub fn interactive_view(
 ///|
 #warnings("-alert_unstable")
 pub fn render(state : EnterpriseState) -> String {
-  @rabbita.render_to_string(() => @rabbita.Val::constant(view(state)))
+  view(state).render_to_string()
 }

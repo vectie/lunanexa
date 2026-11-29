@@ -1,6 +1,7 @@
 ///|
 /// Payload-free failures emitted while joining LunaFlux's ready publication
 /// to its same-origin observational control routes.
+#derive(Debug, Eq)
 pub suberror LunaFluxRuntimeDiscoveryError {
   MissingReadyPublication
   DuplicateReadyPublication
@@ -13,7 +14,7 @@ pub suberror LunaFluxRuntimeDiscoveryError {
   RuntimeProtocolMismatch
   InvalidControlProbeTimeout
   ControlProbeFailed
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend LunaFluxRuntimeDiscoveryError with Debug::{to_repr}

@@ -1,4 +1,5 @@
 ///|
+#derive(FromJson)
 priv struct DeliveryPlacementResponse {
   reservation_id : String
   tenant_ref : String
@@ -10,7 +11,7 @@ priv struct DeliveryPlacementResponse {
   container_image_digest : String?
   container_cpu_millis : Int32?
   container_memory_mib : Int32?
-} derive(FromJson)
+}
 
 ///|
 async fn WorkspaceHost::delivery_placement(

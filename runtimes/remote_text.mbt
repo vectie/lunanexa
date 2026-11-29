@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq)
 pub(all) suberror RemoteRuntimeError {
   InsecureEndpoint(String)
   InvalidNodeRouting(String)
@@ -7,7 +8,7 @@ pub(all) suberror RemoteRuntimeError {
   UpstreamRejected(status~ : Int32, body~ : String)
   UpstreamFailed(code~ : String, retryable~ : Bool)
   InvalidUpstreamResponse(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend RemoteRuntimeError with Debug::{to_repr}
@@ -16,13 +17,14 @@ pub extend RemoteRuntimeError with Debug::{to_repr}
 pub extend RemoteRuntimeError with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RuntimeInvocationResult {
   output : Json
   artifact_digest : String
   runtime_version : String
   input_units : Int32
   output_units : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RuntimeInvocationResult with Debug::{to_repr}
@@ -57,10 +59,11 @@ pub struct OpenAiTextRuntime {
 }
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct NodeRuntimeEndpoint {
   node_id : String
   endpoint : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend NodeRuntimeEndpoint with Debug::{to_repr}
@@ -75,30 +78,35 @@ pub extend NodeRuntimeEndpoint with ToJson::{to_json}
 pub extend NodeRuntimeEndpoint with FromJson::{from_json}
 
 ///|
+#derive(FromJson)
 priv struct UpstreamUsage {
   input_tokens : Int32
   output_tokens : Int32
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct UpstreamEnvelope {
   usage : UpstreamUsage?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct UpstreamStreamEnvelope {
   usage : UpstreamUsage?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct UpstreamCompletedResponse {
   usage : UpstreamUsage?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct UpstreamCompletedEvent {
   response : UpstreamCompletedResponse?
-} derive(FromJson)
+}
 
 ///|
 pub fn OpenAiTextRuntime::new(

@@ -1,5 +1,5 @@
 ///|
-extern "js" fn export_drafts_promise(value : String) -> @js.Promise =
+extern "js" fn export_drafts_promise(value : String) -> @js.Promise[@js.Value] =
   #| async value => {
   #|   const blob = new Blob([value], {type: "application/json;charset=utf-8"});
   #|   const url = URL.createObjectURL(blob);
@@ -17,7 +17,9 @@ extern "js" fn export_drafts_promise(value : String) -> @js.Promise =
   #| }
 
 ///|
-extern "js" fn copy_diagnostic_promise(value : String) -> @js.Promise =
+extern "js" fn copy_diagnostic_promise(
+  value : String,
+) -> @js.Promise[@js.Value] =
   #| async value => {
   #|   if (!navigator.clipboard?.writeText) throw new Error("clipboard unavailable");
   #|   await navigator.clipboard.writeText(value);
@@ -26,7 +28,7 @@ extern "js" fn copy_diagnostic_promise(value : String) -> @js.Promise =
 ///|
 /// Capture the File before async work. Reset the input so the same file can be
 /// retried. Only this selected File is read; its name never becomes a path/URL.
-extern "js" fn read_drafts_promise() -> @js.Promise =
+extern "js" fn read_drafts_promise() -> @js.Promise[@js.Value] =
   #| () => {
   #|   try {
   #|     const input = document.getElementById("workbench-draft-file");

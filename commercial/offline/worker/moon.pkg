@@ -4,7 +4,6 @@ import {
   "vectie/moonleaf/xml",
   "vectie/moonleaf/xlsx",
   "vectie/lunanexa/commercial/offline",
-  "moonbitlang/core/json",
   "moonbitlang/core/string",
 }
 

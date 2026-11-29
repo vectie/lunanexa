@@ -165,11 +165,11 @@ async fn main {
   execute() catch {
     @commercial.InvalidInput(message) => {
       @stdio.stderr.write("lunanexa-usage-report: \{message}\n")
-      @sys.exit(1)
+      @env.exit(1)
     }
     error => {
       @stdio.stderr.write("lunanexa-usage-report: \{error}\n")
-      @sys.exit(1)
+      @env.exit(1)
     }
   }
 }

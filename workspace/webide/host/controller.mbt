@@ -7,12 +7,13 @@ async fn limited(reader : &@io.Reader, limit : Int32) -> Bytes {
     if size > limit {
       raise HostError::ControllerRejected
     }
-    buffer.write_bytes(bytes)
+    buffer.write_bytesview(bytes)
   }
   buffer.to_bytes()
 }
 
 ///|
+#derive(FromJson)
 priv struct Redeemed {
   delivery_id : String?
   client_id : String
@@ -25,7 +26,7 @@ priv struct Redeemed {
   allowed_models : Array[String]
   expires_unix_ms : Int64
   one_time : Bool
-} derive(FromJson)
+}
 
 ///|
 async fn controller_client(origin : String) -> @http.Client {

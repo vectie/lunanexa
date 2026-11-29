@@ -1,4 +1,5 @@
 ///|
+#derive(Eq, Hash)
 pub(all) enum OperatorList {
   Accounts
   WorkspaceProfiles
@@ -9,7 +10,7 @@ pub(all) enum OperatorList {
   ModelRegistry
   ServiceCatalog
   WorkspaceLeases
-} derive(Eq, Hash)
+}
 
 ///|
 pub extend OperatorList with Eq::{equal, not_equal}
@@ -18,15 +19,17 @@ pub extend OperatorList with Eq::{equal, not_equal}
 pub extend OperatorList with Hash::{hash, hash_combine}
 
 ///|
+#derive(Eq)
 pub(all) struct ListPage {
   query : String
   page : Int32
-} derive(Eq)
+}
 
 ///|
 pub extend ListPage with Eq::{equal, not_equal}
 
 ///|
+#derive(Eq)
 pub(all) struct RemoteListPage {
   total : Int32
   page : Int32
@@ -36,12 +39,13 @@ pub(all) struct RemoteListPage {
   generation : Int64
   loading : Bool
   failed : Bool
-} derive(Eq)
+}
 
 ///|
 pub extend RemoteListPage with Eq::{equal, not_equal}
 
 ///|
+#derive(FromJson, Eq)
 pub(all) struct AccountChoice {
   account_id : String
   subject_ref : String
@@ -49,7 +53,7 @@ pub(all) struct AccountChoice {
   email : String
   roles : Array[UiAccountRole]
   state : UiAccountState
-} derive(FromJson, Eq)
+}
 
 ///|
 pub extend AccountChoice with Eq::{equal, not_equal}

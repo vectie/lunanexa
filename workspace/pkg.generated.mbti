@@ -19,7 +19,7 @@ pub let directory_schema_version : String
 
 pub fn lease_transition_allowed(WorkspaceLeaseState, WorkspaceLeaseState) -> Bool
 
-pub fn valid_identifier(String, maximum_length? : Int) -> Bool
+pub fn valid_identifier(String, maximum_length? : Int32) -> Bool
 
 pub fn validate_capability_limit(CapabilityLimit) -> Unit raise WorkspaceContractError
 
@@ -40,6 +40,7 @@ pub fn workspace_access_satisfies(WorkspaceAccess, WorkspaceAccess) -> Bool
 pub fn workspace_user_transition_allowed(WorkspaceUserState, WorkspaceUserState) -> Bool
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror WorkspaceContractError {
   UnsupportedVersion(String)
   MissingField(String)
@@ -50,11 +51,12 @@ pub(all) suberror WorkspaceContractError {
   LeaseMismatch(String)
   LeaseUnavailable(WorkspaceLeaseState)
   TransitionDenied(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn WorkspaceContractError::equal(Self, Self) -> Bool
 pub fn WorkspaceContractError::not_equal(Self, Self) -> Bool
 pub fn WorkspaceContractError::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) suberror WorkspaceDirectoryError {
   DuplicateRecord(String)
   RecordNotFound(String)
@@ -63,25 +65,27 @@ pub(all) suberror WorkspaceDirectoryError {
   AccessDenied(WorkspaceReadiness)
   ConcurrentRequestLimitExceeded(String)
   HourlyRequestLimitExceeded(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn WorkspaceDirectoryError::equal(Self, Self) -> Bool
 pub fn WorkspaceDirectoryError::not_equal(Self, Self) -> Bool
 pub fn WorkspaceDirectoryError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct CapabilityLimit {
   capability : WorkspaceCapability
-  max_concurrent_requests : Int
-  max_requests_per_hour : Int
-  max_input_units_per_request : Int
-  max_output_units_per_request : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  max_concurrent_requests : Int32
+  max_requests_per_hour : Int32
+  max_input_units_per_request : Int32
+  max_output_units_per_request : Int32
+}
 pub fn CapabilityLimit::equal(Self, Self) -> Bool
-pub fn CapabilityLimit::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn CapabilityLimit::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn CapabilityLimit::not_equal(Self, Self) -> Bool
-pub fn CapabilityLimit::to_json(Self) -> Json
+pub fn CapabilityLimit::to_json(Self) -> @json.Json
 pub fn CapabilityLimit::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum ConnectionState {
   Pending
   Connecting
@@ -89,47 +93,51 @@ pub(all) enum ConnectionState {
   Disconnected
   Failed
   Revoked
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ConnectionState::equal(Self, Self) -> Bool
-pub fn ConnectionState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ConnectionState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ConnectionState::not_equal(Self, Self) -> Bool
-pub fn ConnectionState::to_json(Self) -> Json
+pub fn ConnectionState::to_json(Self) -> @json.Json
 pub fn ConnectionState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum EditorConnectionKind {
   WebIde
   VSCode
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn EditorConnectionKind::equal(Self, Self) -> Bool
-pub fn EditorConnectionKind::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn EditorConnectionKind::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn EditorConnectionKind::not_equal(Self, Self) -> Bool
-pub fn EditorConnectionKind::to_json(Self) -> Json
+pub fn EditorConnectionKind::to_json(Self) -> @json.Json
 pub fn EditorConnectionKind::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum IntegrationProvider {
   CodeBuddy
   WorkBuddy
   Trae
   Qoder
   Generic
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn IntegrationProvider::equal(Self, Self) -> Bool
-pub fn IntegrationProvider::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn IntegrationProvider::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn IntegrationProvider::not_equal(Self, Self) -> Bool
-pub fn IntegrationProvider::to_json(Self) -> Json
+pub fn IntegrationProvider::to_json(Self) -> @json.Json
 pub fn IntegrationProvider::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum WorkspaceAccess {
   Administrator
   Developer
   Observer
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn WorkspaceAccess::equal(Self, Self) -> Bool
-pub fn WorkspaceAccess::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WorkspaceAccess::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WorkspaceAccess::not_equal(Self, Self) -> Bool
-pub fn WorkspaceAccess::to_json(Self) -> Json
+pub fn WorkspaceAccess::to_json(Self) -> @json.Json
 pub fn WorkspaceAccess::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct WorkspaceAccessGrant {
   version : String
   grant_id : String
@@ -140,62 +148,67 @@ pub(all) struct WorkspaceAccessGrant {
   expires_unix_ms : Int64
   state : WorkspaceAccessGrantState
   policy_receipt : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn WorkspaceAccessGrant::equal(Self, Self) -> Bool
-pub fn WorkspaceAccessGrant::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WorkspaceAccessGrant::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WorkspaceAccessGrant::not_equal(Self, Self) -> Bool
-pub fn WorkspaceAccessGrant::to_json(Self) -> Json
+pub fn WorkspaceAccessGrant::to_json(Self) -> @json.Json
 pub fn WorkspaceAccessGrant::to_repr(Self) -> @debug.Repr
 pub fn WorkspaceAccessGrant::transition(Self, WorkspaceAccessGrantState, Int64) -> Self raise WorkspaceContractError
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum WorkspaceAccessGrantState {
   GrantActive
   GrantExpired
   GrantRevoked
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn WorkspaceAccessGrantState::equal(Self, Self) -> Bool
-pub fn WorkspaceAccessGrantState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WorkspaceAccessGrantState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WorkspaceAccessGrantState::not_equal(Self, Self) -> Bool
-pub fn WorkspaceAccessGrantState::to_json(Self) -> Json
+pub fn WorkspaceAccessGrantState::to_json(Self) -> @json.Json
 pub fn WorkspaceAccessGrantState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct WorkspaceAuthorization {
   subject_ref : String
   user_id : String
   access_grant : WorkspaceAccessGrant
   lease : WorkspaceLease
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn WorkspaceAuthorization::equal(Self, Self) -> Bool
-pub fn WorkspaceAuthorization::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WorkspaceAuthorization::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WorkspaceAuthorization::not_equal(Self, Self) -> Bool
-pub fn WorkspaceAuthorization::to_json(Self) -> Json
+pub fn WorkspaceAuthorization::to_json(Self) -> @json.Json
 pub fn WorkspaceAuthorization::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum WorkspaceCapability {
   TextGenerate
   EmbeddingCreate
   ImageGenerate
   VideoGenerate
   AudioGenerate
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn WorkspaceCapability::equal(Self, Self) -> Bool
-pub fn WorkspaceCapability::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WorkspaceCapability::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WorkspaceCapability::not_equal(Self, Self) -> Bool
-pub fn WorkspaceCapability::to_json(Self) -> Json
+pub fn WorkspaceCapability::to_json(Self) -> @json.Json
 pub fn WorkspaceCapability::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct WorkspaceDirectorySnapshot {
   schema_version : String
   users : Array[WorkspaceUser]
   access_grants : Array[WorkspaceAccessGrant]
   leases : Array[WorkspaceLease]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn WorkspaceDirectorySnapshot::equal(Self, Self) -> Bool
-pub fn WorkspaceDirectorySnapshot::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WorkspaceDirectorySnapshot::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WorkspaceDirectorySnapshot::not_equal(Self, Self) -> Bool
-pub fn WorkspaceDirectorySnapshot::to_json(Self) -> Json
+pub fn WorkspaceDirectorySnapshot::to_json(Self) -> @json.Json
 pub fn WorkspaceDirectorySnapshot::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct WorkspaceLease {
   version : String
   lease_id : String
@@ -207,50 +220,54 @@ pub(all) struct WorkspaceLease {
   expires_unix_ms : Int64
   state : WorkspaceLeaseState
   policy_receipt : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn WorkspaceLease::equal(Self, Self) -> Bool
-pub fn WorkspaceLease::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WorkspaceLease::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WorkspaceLease::not_equal(Self, Self) -> Bool
-pub fn WorkspaceLease::to_json(Self) -> Json
+pub fn WorkspaceLease::to_json(Self) -> @json.Json
 pub fn WorkspaceLease::to_repr(Self) -> @debug.Repr
 pub fn WorkspaceLease::transition(Self, WorkspaceLeaseState, Int64) -> Self raise WorkspaceContractError
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum WorkspaceLeaseState {
   Requested
   Active
   Suspended
   Expired
   Revoked
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn WorkspaceLeaseState::equal(Self, Self) -> Bool
-pub fn WorkspaceLeaseState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WorkspaceLeaseState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WorkspaceLeaseState::not_equal(Self, Self) -> Bool
-pub fn WorkspaceLeaseState::to_json(Self) -> Json
+pub fn WorkspaceLeaseState::to_json(Self) -> @json.Json
 pub fn WorkspaceLeaseState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct WorkspaceLimits {
-  max_active_sessions : Int
+  max_active_sessions : Int32
   max_session_duration_ms : Int64
   capabilities : Array[CapabilityLimit]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn WorkspaceLimits::equal(Self, Self) -> Bool
-pub fn WorkspaceLimits::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WorkspaceLimits::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WorkspaceLimits::not_equal(Self, Self) -> Bool
-pub fn WorkspaceLimits::to_json(Self) -> Json
+pub fn WorkspaceLimits::to_json(Self) -> @json.Json
 pub fn WorkspaceLimits::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum WorkspaceReadiness {
   WorkspaceReady
   UserUnavailable
   AccessUnavailable
   LeaseUnavailable
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn WorkspaceReadiness::equal(Self, Self) -> Bool
-pub fn WorkspaceReadiness::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WorkspaceReadiness::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WorkspaceReadiness::not_equal(Self, Self) -> Bool
-pub fn WorkspaceReadiness::to_json(Self) -> Json
+pub fn WorkspaceReadiness::to_json(Self) -> @json.Json
 pub fn WorkspaceReadiness::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct WorkspaceSelfContract {
   version : String
   subject_ref : String
@@ -260,13 +277,14 @@ pub(all) struct WorkspaceSelfContract {
   active_lease : WorkspaceLease?
   authorized : Bool
   readiness : WorkspaceReadiness
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn WorkspaceSelfContract::equal(Self, Self) -> Bool
-pub fn WorkspaceSelfContract::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WorkspaceSelfContract::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WorkspaceSelfContract::not_equal(Self, Self) -> Bool
-pub fn WorkspaceSelfContract::to_json(Self) -> Json
+pub fn WorkspaceSelfContract::to_json(Self) -> @json.Json
 pub fn WorkspaceSelfContract::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct WorkspaceSession {
   version : String
   session_id : String
@@ -278,14 +296,15 @@ pub(all) struct WorkspaceSession {
   created_unix_ms : Int64
   expires_unix_ms : Int64
   correlation_receipt : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn WorkspaceSession::equal(Self, Self) -> Bool
-pub fn WorkspaceSession::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WorkspaceSession::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WorkspaceSession::not_equal(Self, Self) -> Bool
-pub fn WorkspaceSession::to_json(Self) -> Json
+pub fn WorkspaceSession::to_json(Self) -> @json.Json
 pub fn WorkspaceSession::to_repr(Self) -> @debug.Repr
 pub fn WorkspaceSession::transition(Self, ConnectionState, Int64) -> Self raise WorkspaceContractError
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct WorkspaceUser {
   version : String
   user_id : String
@@ -296,24 +315,25 @@ pub(all) struct WorkspaceUser {
   created_unix_ms : Int64
   last_active_unix_ms : Int64?
   identity_receipt : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn WorkspaceUser::equal(Self, Self) -> Bool
-pub fn WorkspaceUser::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WorkspaceUser::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WorkspaceUser::not_equal(Self, Self) -> Bool
-pub fn WorkspaceUser::to_json(Self) -> Json
+pub fn WorkspaceUser::to_json(Self) -> @json.Json
 pub fn WorkspaceUser::to_repr(Self) -> @debug.Repr
 pub fn WorkspaceUser::transition(Self, WorkspaceUserState, Int64) -> Self raise WorkspaceContractError
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum WorkspaceUserState {
   UserInvited
   UserActive
   UserSuspended
   UserRevoked
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn WorkspaceUserState::equal(Self, Self) -> Bool
-pub fn WorkspaceUserState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WorkspaceUserState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WorkspaceUserState::not_equal(Self, Self) -> Bool
-pub fn WorkspaceUserState::to_json(Self) -> Json
+pub fn WorkspaceUserState::to_json(Self) -> @json.Json
 pub fn WorkspaceUserState::to_repr(Self) -> @debug.Repr
 
 // Type aliases

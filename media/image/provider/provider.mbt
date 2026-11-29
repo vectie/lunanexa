@@ -9,11 +9,12 @@ pub(all) suberror ImageError {
 ///|
 /// Operator-pinned files on one qualified runtime. Consumers can change only
 /// the prompt and seed; there are no arbitrary nodes, paths, URLs or uploads.
+#derive(ToJson, FromJson)
 pub(all) struct Profile {
   diffusion : String
   text_encoder : String
   vae : String
-} derive(ToJson, FromJson)
+}
 
 ///|
 pub extend Profile with ToJson::{to_json}
@@ -28,11 +29,12 @@ pub struct Provider {
 }
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum Observation {
   Pending
   Failed
   Complete(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend Observation with Debug::{to_repr}

@@ -29,6 +29,7 @@ pub struct OfflineCommerceStore {
 
 ///|
 /// Exact persisted v1 shape retained for in-place upgrade migration.
+#derive(FromJson)
 priv struct OfflineCommerceSnapshotV1 {
   templates : Array[@offline.DocumentTemplate]
   orders : Array[@offline.CommercialOrder]
@@ -37,10 +38,11 @@ priv struct OfflineCommerceSnapshotV1 {
   upload_grants : Array[@offline.EvidenceUploadGrant]
   upload_callbacks : Array[@offline.EvidenceUploadCallback]
   reviews : Array[@offline.EvidenceReview]
-} derive(FromJson)
+}
 
 ///|
 /// Persisted v2 shape before opaque transfer sessions were introduced.
+#derive(FromJson)
 priv struct OfflineCommerceSnapshotV2 {
   templates : Array[@offline.DocumentTemplate]
   orders : Array[@offline.CommercialOrder]
@@ -51,10 +53,11 @@ priv struct OfflineCommerceSnapshotV2 {
   reviews : Array[@offline.EvidenceReview]
   entitlement_activations : Array[@offline.EntitlementActivation]
   reversals : Array[@offline.CommercialReversal]
-} derive(FromJson)
+}
 
 ///|
 /// Persisted v3 shape before durable worker claims and health evidence.
+#derive(FromJson)
 priv struct OfflineCommerceSnapshotV3 {
   templates : Array[@offline.DocumentTemplate]
   orders : Array[@offline.CommercialOrder]
@@ -66,10 +69,11 @@ priv struct OfflineCommerceSnapshotV3 {
   entitlement_activations : Array[@offline.EntitlementActivation]
   reversals : Array[@offline.CommercialReversal]
   transfer_sessions : Array[@offline.OfflineTransferSession]
-} derive(FromJson)
+}
 
 ///|
 /// Persisted v4 shape before manual reversal recovery records.
+#derive(FromJson)
 priv struct OfflineCommerceSnapshotV4 {
   templates : Array[@offline.DocumentTemplate]
   orders : Array[@offline.CommercialOrder]
@@ -84,7 +88,7 @@ priv struct OfflineCommerceSnapshotV4 {
   transfer_evidence : Array[@offline.OfflineTransferEvidence]
   work_claims : Array[@offline.OfflineWorkClaim]
   worker_health : @offline.OfflineWorkerHealth
-} derive(FromJson)
+}
 
 ///|
 fn decode_snapshot(

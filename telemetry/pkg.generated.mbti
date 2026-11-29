@@ -22,15 +22,16 @@ pub fn build_recommendation(Array[@benchmark.BenchmarkSummary], @benchmark.Recom
 
 pub fn meets_objective(@benchmark.BenchmarkSummary, @benchmark.ServiceObjective) -> Bool
 
-pub fn recommend_capacity(@benchmark.BenchmarkSummary, Int, Int, Int) -> @benchmark.CapacityRecommendation
+pub fn recommend_capacity(@benchmark.BenchmarkSummary, Int32, Int32, Int32) -> @benchmark.CapacityRecommendation
 
 pub fn summarize(@benchmark.BenchmarkRun) -> @benchmark.BenchmarkSummary raise @benchmark.BenchmarkError
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror TelemetryError {
   PayloadMetricRejected
   InvalidTelemetryState(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn TelemetryError::equal(Self, Self) -> Bool
 pub fn TelemetryError::not_equal(Self, Self) -> Bool
 pub fn TelemetryError::to_repr(Self) -> @debug.Repr
@@ -38,8 +39,8 @@ pub fn TelemetryError::to_repr(Self) -> @debug.Repr
 // Types and methods
 pub struct FileTelemetry {
   persistence : TelemetryPersistence
-  sample_history_limit : Int
-  benchmark_history_limit : Int
+  sample_history_limit : Int32
+  benchmark_history_limit : Int32
   safety_limits : @settings.TelemetrySafetySettings
   samples : Array[@contracts.TelemetrySample]
   benchmark_runs : Array[@benchmark.BenchmarkRun]
@@ -47,24 +48,25 @@ pub struct FileTelemetry {
   mut published : TelemetrySnapshot
   mutex : @async.Mutex
 }
-pub async fn FileTelemetry::open(String, sample_history_limit? : Int, benchmark_history_limit? : Int, safety_limits? : @settings.TelemetrySafetySettings) -> Self
-pub async fn FileTelemetry::open_postgres(@database.PostgresDatabase, sample_history_limit? : Int, benchmark_history_limit? : Int, safety_limits? : @settings.TelemetrySafetySettings) -> Self
+pub async fn FileTelemetry::open(String, sample_history_limit? : Int32, benchmark_history_limit? : Int32, safety_limits? : @settings.TelemetrySafetySettings) -> Self
+pub async fn FileTelemetry::open_postgres(@database.PostgresDatabase, sample_history_limit? : Int32, benchmark_history_limit? : Int32, safety_limits? : @settings.TelemetrySafetySettings) -> Self
 pub async fn FileTelemetry::record_benchmark(Self, @benchmark.BenchmarkRun) -> @benchmark.BenchmarkSummary
 pub async fn FileTelemetry::record_sample(Self, @contracts.TelemetrySample) -> Unit
 pub fn FileTelemetry::snapshot(Self) -> TelemetrySnapshot
 
 type TelemetryPersistence
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct TelemetrySnapshot {
   schema_version : String
   samples : Array[@contracts.TelemetrySample]
   benchmark_runs : Array[@benchmark.BenchmarkRun]
   benchmark_summaries : Array[@benchmark.BenchmarkSummary]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn TelemetrySnapshot::equal(Self, Self) -> Bool
-pub fn TelemetrySnapshot::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn TelemetrySnapshot::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn TelemetrySnapshot::not_equal(Self, Self) -> Bool
-pub fn TelemetrySnapshot::to_json(Self) -> Json
+pub fn TelemetrySnapshot::to_json(Self) -> @json.Json
 pub fn TelemetrySnapshot::to_repr(Self) -> @debug.Repr
 
 // Type aliases

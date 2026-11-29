@@ -1,9 +1,10 @@
 ///|
+#derive(FromJson)
 priv struct TrialBrowserSession {
   session_token : String
   csrf_token : String
   expires_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
 fn valid_trial_browser_session(
@@ -17,7 +18,9 @@ fn valid_trial_browser_session(
 }
 
 ///|
-extern "js" fn trial_browser_session_promise(endpoint : String) -> @js.Promise =
+extern "js" fn trial_browser_session_promise(
+  endpoint : String,
+) -> @js.Promise[@js.Value] =
   #| async endpoint => {
   #|   const response = await fetch(endpoint + "/auth/session", {
   #|     method: "GET", headers: {"Accept": "application/json"},

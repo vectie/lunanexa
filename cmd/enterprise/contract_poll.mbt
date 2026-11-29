@@ -4,7 +4,7 @@ extern "js" fn contract_poll_fetch(
   token : String,
   subject : String,
   organization : String,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| async (endpoint, token, subject, organization) => {
   #|   const controller = new AbortController();
   #|   const timer = setTimeout(() => controller.abort(), 10000);

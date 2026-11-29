@@ -12,10 +12,11 @@ pub fn render(FixedArray[Byte], @contractdoc.ContractTemplateManifest, @contract
 pub fn template(FixedArray[Byte], @contractdoc.ContractTemplateManifest) -> @contractdoc.ContractPreviewTemplate raise ContractPreviewError
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror ContractPreviewError {
   InvalidDraft(String)
   MoonLeafPreviewFailed(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn ContractPreviewError::equal(Self, Self) -> Bool
 pub fn ContractPreviewError::not_equal(Self, Self) -> Bool
 pub fn ContractPreviewError::to_repr(Self) -> @debug.Repr

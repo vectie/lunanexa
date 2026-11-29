@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct OverviewMetrics {
   active_nodes : Int32
   total_nodes : Int32
@@ -6,7 +7,7 @@ pub(all) struct OverviewMetrics {
   queue_depth : Int32
   alerts : Int32
   recent_changes : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OverviewMetrics with Debug::{to_repr}
@@ -21,6 +22,7 @@ pub extend OverviewMetrics with ToJson::{to_json}
 pub extend OverviewMetrics with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct NodeRow {
   node_id : String
   state : @contracts.NodeState
@@ -45,7 +47,7 @@ pub(all) struct NodeRow {
   lease_holder : String
   active_assignment : String
   last_seen : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend NodeRow with Debug::{to_repr}
@@ -62,6 +64,7 @@ pub extend NodeRow with FromJson::{from_json}
 ///|
 /// Storage capacity is measured on the management/data host, not inferred
 /// from a GPU node heartbeat or counted as schedulable accelerator capacity.
+#derive(Eq, FromJson)
 pub(all) struct StorageNodeRow {
   node_id : String
   state : String
@@ -71,7 +74,7 @@ pub(all) struct StorageNodeRow {
   total_inodes : Int64?
   available_inodes : Int64?
   sampled_at_ms : Int64
-} derive(Eq, FromJson)
+}
 
 ///|
 pub extend StorageNodeRow with Eq::{equal, not_equal}
@@ -80,6 +83,7 @@ pub extend StorageNodeRow with Eq::{equal, not_equal}
 pub extend StorageNodeRow with FromJson::{from_json}
 
 ///|
+#derive(Eq)
 pub(all) struct PendingOrganizationRow {
   organization_id : String
   display_name : String
@@ -88,12 +92,13 @@ pub(all) struct PendingOrganizationRow {
   registration_number : String
   registered_address : String
   contact_email : String
-} derive(Eq)
+}
 
 ///|
 pub extend PendingOrganizationRow with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ModelRow {
   model_id : String
   version : String
@@ -107,7 +112,7 @@ pub(all) struct ModelRow {
   /// The immutable artifact the registry attests for this model version.
   artifact_uri : String
   artifact_digest : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ModelRow with Debug::{to_repr}
@@ -122,6 +127,7 @@ pub extend ModelRow with ToJson::{to_json}
 pub extend ModelRow with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ModelSourceCatalogRow {
   id : String
   display_name : String
@@ -137,7 +143,7 @@ pub(all) struct ModelSourceCatalogRow {
   tags : Array[String]
   private : Bool
   gated : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ModelSourceCatalogRow with Debug::{to_repr}
@@ -152,12 +158,13 @@ pub extend ModelSourceCatalogRow with ToJson::{to_json}
 pub extend ModelSourceCatalogRow with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ModelSourceCatalogPage {
   models : Array[ModelSourceCatalogRow]
   total_count : Int64
   page_number : Int32
   page_size : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ModelSourceCatalogPage with Debug::{to_repr}
@@ -172,6 +179,7 @@ pub extend ModelSourceCatalogPage with ToJson::{to_json}
 pub extend ModelSourceCatalogPage with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ModelImportState {
   Queued
   Downloading
@@ -179,7 +187,7 @@ pub(all) enum ModelImportState {
   Verified
   Failed
   Cancelled
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ModelImportState with Debug::{to_repr}
@@ -194,6 +202,7 @@ pub extend ModelImportState with ToJson::{to_json}
 pub extend ModelImportState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ModelImportRow {
   import_id : String
   source : String
@@ -212,7 +221,7 @@ pub(all) struct ModelImportRow {
   cancel_requested : Bool
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ModelImportRow with Debug::{to_repr}
@@ -228,12 +237,13 @@ pub extend ModelImportRow with FromJson::{from_json}
 
 ///|
 /// A directory an operator already populated inside the managed model store.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ModelLocalDirectoryRow {
   directory : String
   files : Int32
   bytes : Int64
   registered : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ModelLocalDirectoryRow with Debug::{to_repr}
@@ -248,9 +258,10 @@ pub extend ModelLocalDirectoryRow with ToJson::{to_json}
 pub extend ModelLocalDirectoryRow with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ModelLocalDirectoryListing {
   directories : Array[ModelLocalDirectoryRow]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ModelLocalDirectoryListing with Debug::{to_repr}
@@ -267,11 +278,12 @@ pub extend ModelLocalDirectoryListing with FromJson::{from_json}
 ///|
 /// Operator intent to bring one local directory into the model plane under a
 /// named upstream revision. Nothing is believed until the adapter proves it.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ModelLocalRegistrationDraft {
   directory : String
   repository : String
   revision : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ModelLocalRegistrationDraft with Debug::{to_repr}
@@ -289,6 +301,7 @@ pub extend ModelLocalRegistrationDraft with FromJson::{from_json}
 /// Operator-supplied registry identity for one checksum-verified import.
 /// Source-derived artifact metadata stays outside this draft and is resolved
 /// by the controller from the durable import record.
+#derive(Debug, Eq)
 pub(all) struct ModelAdoptionDraft {
   import_id : String
   model_id : String
@@ -296,7 +309,7 @@ pub(all) struct ModelAdoptionDraft {
   license_id : String
   compatible_architectures : String
   minimum_memory_mib : String
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ModelAdoptionDraft with Debug::{to_repr}
@@ -308,12 +321,13 @@ pub extend ModelAdoptionDraft with Eq::{not_equal, equal}
 /// Operator acceptance of one candidate's declared upstream licence. Both the
 /// record identity and the citation are operator text; the control plane
 /// verifies the digest separately and accepts no inferred evidence here.
+#derive(Debug, Eq)
 pub(all) struct ModelLicenseDraft {
   model_id : String
   version : String
   license_id : String
   evidence_ref : String
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ModelLicenseDraft with Debug::{to_repr}
@@ -323,11 +337,12 @@ pub extend ModelLicenseDraft with Eq::{not_equal, equal}
 
 ///|
 /// Operator promotion of one approved model version onto a serving alias.
+#derive(Debug, Eq)
 pub(all) struct ModelAliasDraft {
   model_id : String
   version : String
   alias_name : String
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ModelAliasDraft with Debug::{to_repr}
@@ -338,6 +353,7 @@ pub extend ModelAliasDraft with Eq::{not_equal, equal}
 ///|
 /// One runtime profile an operator registers with the control plane. The
 /// capability is the typed contract value, not a free-form string.
+#derive(Debug, Eq)
 pub(all) struct RuntimeProfileDraft {
   name : String
   version : String
@@ -346,7 +362,7 @@ pub(all) struct RuntimeProfileDraft {
   capability : @contracts.Capability
   supports_batching : Bool
   supports_multi_node : Bool
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend RuntimeProfileDraft with Debug::{to_repr}
@@ -526,6 +542,7 @@ pub fn data_class_label(
 /// `signature` have no field here: a caller that supplied them is refused.
 /// Numeric fields are text because that is what an input carries, and the rules
 /// that accept them live beside them.
+#derive(Debug, Eq)
 pub(all) struct TemplateDraft {
   template_id : String
   version : String
@@ -563,7 +580,7 @@ pub(all) struct TemplateDraft {
   automatic_promotion : Bool
   automatic_rollback : Bool
   readiness_timeout_ms : String
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend TemplateDraft with Debug::{to_repr}
@@ -574,6 +591,7 @@ pub extend TemplateDraft with Eq::{not_equal, equal}
 ///|
 /// Every text control of the template form, addressed by name so one message
 /// covers twenty-five fields instead of twenty-five messages.
+#derive(Debug, Eq)
 pub(all) enum TemplateField {
   TemplateId
   TemplateVersion
@@ -601,7 +619,7 @@ pub(all) enum TemplateField {
   TemplateSecretRefs
   TemplateCanaryReplicas
   TemplateReadinessTimeoutMs
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend TemplateField with Debug::{to_repr}
@@ -619,6 +637,7 @@ pub extend TemplateField with Eq::{not_equal, equal}
 /// contracts admit, an absolute `RetainUntil` expiry, has no stable meaning
 /// here. Ephemeral and evaluation capture are the two a catalog entry can
 /// carry, and there is no fourth.
+#derive(Debug, Eq)
 pub(all) enum TemplateFlag {
   RuntimeMultiNode
   CaptureForEvaluation
@@ -626,7 +645,7 @@ pub(all) enum TemplateFlag {
   AllowTrainingReuse
   AutomaticPromotion
   AutomaticRollback
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend TemplateFlag with Debug::{to_repr}
@@ -692,6 +711,7 @@ priv enum TemplateFieldKind {
 ///|
 /// The block a field is grouped under. The form renders one fieldset per block,
 /// so a template with twenty-five inputs still reads as seven decisions.
+#derive(Eq)
 priv enum TemplateSection {
   TemplateIdentity
   TemplateArtifact
@@ -700,7 +720,7 @@ priv enum TemplateSection {
   TemplateProbes
   TemplateDataPolicy
   TemplateRollout
-} derive(Eq)
+}
 
 ///|
 /// One text control of the template form: what it is called, the bound the
@@ -1380,6 +1400,7 @@ pub fn known_runtimes(state : ConsoleState) -> Array[@contracts.RuntimeSpec] {
 }
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct DeploymentRow {
   model_digest : String
   node_id : String
@@ -1389,7 +1410,7 @@ pub(all) struct DeploymentRow {
   desired : @contracts.DeploymentState
   observed : @contracts.DeploymentState
   placement_reason : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend DeploymentRow with Debug::{to_repr}
@@ -1404,12 +1425,13 @@ pub extend DeploymentRow with ToJson::{to_json}
 pub extend DeploymentRow with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RequestMetrics {
   count : Int32
   p95_ms : Int32
   throughput_per_second : Int32
   errors : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RequestMetrics with Debug::{to_repr}
@@ -1424,13 +1446,14 @@ pub extend RequestMetrics with ToJson::{to_json}
 pub extend RequestMetrics with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RequestDetail {
   timestamp_unix_ms : Int64
   action : String
   model_selector : String
   result : String
   receipt : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RequestDetail with Debug::{to_repr}
@@ -1445,23 +1468,25 @@ pub extend RequestDetail with ToJson::{to_json}
 pub extend RequestDetail with FromJson::{from_json}
 
 ///|
+#derive(Eq)
 pub(all) struct StreamEventView {
   sequence : Int32
   kind : String
   text : String
   receipt : String
-} derive(Eq)
+}
 
 ///|
 pub extend StreamEventView with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct PolicySummary {
   quota_count : Int32
   data_class_count : Int32
   default_retention : @contracts.RetentionPolicy
   allowed_runtimes : Array[String]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend PolicySummary with Debug::{to_repr}
@@ -1476,13 +1501,14 @@ pub extend PolicySummary with ToJson::{to_json}
 pub extend PolicySummary with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct AuditRow {
   actor : String
   decision : String
   evidence : String
   result : String
   receipt : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend AuditRow with Debug::{to_repr}
@@ -1497,6 +1523,7 @@ pub extend AuditRow with ToJson::{to_json}
 pub extend AuditRow with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct NotificationRow {
   notification_id : String
   code : String
@@ -1508,7 +1535,7 @@ pub(all) struct NotificationRow {
   node_ref : String
   assigned_to : String
   silenced_until_unix_ms : Int64?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend NotificationRow with Debug::{to_repr}
@@ -1523,6 +1550,7 @@ pub extend NotificationRow with ToJson::{to_json}
 pub extend NotificationRow with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct NotificationDeliveryRow {
   delivery_id : String
   notification_id : String
@@ -1531,7 +1559,7 @@ pub(all) struct NotificationDeliveryRow {
   attempt_count : Int32
   updated_unix_ms : Int64
   last_error_code : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend NotificationDeliveryRow with Debug::{to_repr}
@@ -1546,6 +1574,7 @@ pub extend NotificationDeliveryRow with ToJson::{to_json}
 pub extend NotificationDeliveryRow with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct UserAccessRow {
   user_id : String
   display_name : String
@@ -1553,7 +1582,7 @@ pub(all) struct UserAccessRow {
   state : @workspace.WorkspaceUserState
   last_active : String
   grant_count : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend UserAccessRow with Debug::{to_repr}
@@ -1570,11 +1599,12 @@ pub extend UserAccessRow with FromJson::{from_json}
 ///|
 /// Portable browser projection of the account contract. These DTOs mirror the
 /// public JSON vocabulary without importing the native durable account store.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum UiAccountRole {
   PlatformOperator
   AuditReader
   EnterpriseUser
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend UiAccountRole with Debug::{to_repr}
@@ -1589,12 +1619,13 @@ pub extend UiAccountRole with ToJson::{to_json}
 pub extend UiAccountRole with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum UiAccountState {
   Invited
   Active
   Suspended
   Revoked
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend UiAccountState with Debug::{to_repr}
@@ -1609,6 +1640,7 @@ pub extend UiAccountState with ToJson::{to_json}
 pub extend UiAccountState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct AccountView {
   account_id : String
   subject_ref : String
@@ -1620,7 +1652,7 @@ pub(all) struct AccountView {
   state : UiAccountState
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend AccountView with Debug::{to_repr}
@@ -1635,6 +1667,7 @@ pub extend AccountView with ToJson::{to_json}
 pub extend AccountView with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct BrowserSessionView {
   session_id : String
   account_id : String
@@ -1642,7 +1675,7 @@ pub(all) struct BrowserSessionView {
   expires_unix_ms : Int64
   last_used_unix_ms : Int64
   revoked_unix_ms : Int64?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend BrowserSessionView with Debug::{to_repr}
@@ -1660,6 +1693,7 @@ pub extend BrowserSessionView with FromJson::{from_json}
 /// UI-owned draft for creating the LunaNexa mapping for an externally
 /// authenticated human. The upstream subject is accepted only for submission;
 /// it is never included in the account table or a public account view.
+#derive(Eq)
 pub(all) struct AccountInviteDraft {
   account_id : String
   subject_ref : String
@@ -1669,12 +1703,13 @@ pub(all) struct AccountInviteDraft {
   email : String
   identity_receipt : String
   roles : Array[UiAccountRole]
-} derive(Eq)
+}
 
 ///|
 pub extend AccountInviteDraft with Eq::{not_equal, equal}
 
 ///|
+#derive(Eq)
 pub(all) struct AccessPackageDraft {
   identity_issuer : String
   identity_subject : String
@@ -1684,12 +1719,13 @@ pub(all) struct AccessPackageDraft {
   tenant_ref : String
   lifetime_days : Int32
   identity_verified : Bool
-} derive(Eq)
+}
 
 ///|
 pub extend AccessPackageDraft with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct AccessPackageView {
   package_id : String
   account_id : String
@@ -1714,7 +1750,7 @@ pub(all) struct AccessPackageView {
   ready : Bool
   can_enable : Bool
   state : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend AccessPackageView with Debug::{to_repr}
@@ -1729,6 +1765,7 @@ pub extend AccessPackageView with ToJson::{to_json}
 pub extend AccessPackageView with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct AccessGrantRow {
   grant_id : String
   user_id : String
@@ -1736,7 +1773,7 @@ pub(all) struct AccessGrantRow {
   scope : String
   expires_at : String
   state : @workspace.WorkspaceAccessGrantState
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend AccessGrantRow with Debug::{to_repr}
@@ -1751,6 +1788,7 @@ pub extend AccessGrantRow with ToJson::{to_json}
 pub extend AccessGrantRow with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ComputeLeaseRow {
   lease_id : String
   user_id : String
@@ -1763,7 +1801,7 @@ pub(all) struct ComputeLeaseRow {
   started_at : String
   expires_at : String
   state : @workspace.WorkspaceLeaseState
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ComputeLeaseRow with Debug::{to_repr}
@@ -1778,6 +1816,7 @@ pub extend ComputeLeaseRow with ToJson::{to_json}
 pub extend ComputeLeaseRow with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ExclusiveNodeLeaseRow {
   lease_id : String
   node_id : String
@@ -1786,7 +1825,7 @@ pub(all) struct ExclusiveNodeLeaseRow {
   expires_at : String
   state : String
   generation : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ExclusiveNodeLeaseRow with Debug::{to_repr}
@@ -1801,6 +1840,7 @@ pub extend ExclusiveNodeLeaseRow with ToJson::{to_json}
 pub extend ExclusiveNodeLeaseRow with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CostCenterRow {
   cost_center_id : String
   organization_id : String
@@ -1809,7 +1849,7 @@ pub(all) struct CostCenterRow {
   project_count : Int32
   provisional_spend : String
   budget_posture : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CostCenterRow with Debug::{to_repr}
@@ -1824,6 +1864,7 @@ pub extend CostCenterRow with ToJson::{to_json}
 pub extend CostCenterRow with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct AgreementRow {
   agreement_id : String
   agreement_type : String
@@ -1831,7 +1872,7 @@ pub(all) struct AgreementRow {
   organization_id : String
   state : String
   evidence_receipt : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend AgreementRow with Debug::{to_repr}
@@ -1846,6 +1887,7 @@ pub extend AgreementRow with ToJson::{to_json}
 pub extend AgreementRow with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct EnterpriseLeaseRequestRow {
   request_id : String
   organization_id : String
@@ -1856,7 +1898,7 @@ pub(all) struct EnterpriseLeaseRequestRow {
   state : String
   generation : Int64
   assigned_node_id : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend EnterpriseLeaseRequestRow with Debug::{to_repr}
@@ -1871,6 +1913,7 @@ pub extend EnterpriseLeaseRequestRow with ToJson::{to_json}
 pub extend EnterpriseLeaseRequestRow with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct QualifiedServiceRow {
   provider : String
   capability : String
@@ -1878,7 +1921,7 @@ pub(all) struct QualifiedServiceRow {
   state : String
   evidence_policy : String
   production_ready : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend QualifiedServiceRow with Debug::{to_repr}
@@ -1893,6 +1936,7 @@ pub extend QualifiedServiceRow with ToJson::{to_json}
 pub extend QualifiedServiceRow with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum DestructiveAction {
   CordonNode(String)
   UncordonNode(String)
@@ -1912,7 +1956,7 @@ pub(all) enum DestructiveAction {
   SuspendAccount(String)
   RevokeAccount(String)
   SetAccountRoles(String, Array[UiAccountRole])
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend DestructiveAction with Debug::{to_repr}
@@ -1927,12 +1971,13 @@ pub extend DestructiveAction with ToJson::{to_json}
 pub extend DestructiveAction with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct Confirmation {
   action : DestructiveAction
   scope : String
   receipt : String
   confirmed : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend Confirmation with Debug::{to_repr}
@@ -1948,12 +1993,13 @@ pub extend Confirmation with FromJson::{from_json}
 
 ///|
 /// Authoritative production-acceptance projection from `/v1/readiness`.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ProductionReadinessState {
   ready : Bool
   loading : Bool
   blocker_codes : Array[String]
   error : String?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ProductionReadinessState with Debug::{to_repr}
@@ -1971,12 +2017,13 @@ pub extend ProductionReadinessState with FromJson::{from_json}
 /// Time window applied to the operator alert list. It narrows the
 /// notifications already held in the typed state; it never triggers a
 /// controller read.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum AlertsWindow {
   Today
   Last7Days
   Last30Days
   AllAlerts
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend AlertsWindow with Debug::{to_repr}
@@ -2003,11 +2050,12 @@ pub fn AlertsWindow::storage_value(self : AlertsWindow) -> String {
 }
 
 ///|
+#derive(Eq, FromJson, ToJson)
 pub(all) struct AccessOrganizationOption {
   organization_id : String
   display_name : String
   tenant_ref : String
-} derive(Eq, FromJson, ToJson)
+}
 
 ///|
 pub extend AccessOrganizationOption with Eq::{equal, not_equal}
@@ -2042,6 +2090,7 @@ pub fn AlertsWindow::label(
 }
 
 ///|
+#derive(Eq)
 pub(all) struct ConsoleState {
   remote_list_pages : Map[OperatorList, RemoteListPage]
   account_choices : Array[AccountChoice]?
@@ -2119,12 +2168,13 @@ pub(all) struct ConsoleState {
   quick_deployment_id : String
   quick_template : String
   quick_topology : QuickTopology
-} derive(Eq)
+}
 
 ///|
 pub extend ConsoleState with Eq::{not_equal, equal}
 
 ///|
+#derive(Eq)
 pub(all) enum ConsoleMessage {
   ModelPoolSelect(String)
   ModelPoolSpeculativeSelect(String)
@@ -2258,7 +2308,7 @@ pub(all) enum ConsoleMessage {
   BeginSetAccountRoles(String, Array[UiAccountRole])
   OfflineCommerce(@offline_commerce.OfflineCommerceMessage)
   ContractDocuments(@contract_documents.ContractDocumentsMessage)
-} derive(Eq)
+}
 
 ///|
 pub extend ConsoleMessage with Eq::{not_equal, equal}
@@ -4844,7 +4894,7 @@ fn users_view(
               id="access-display-name",
               value=state.access_package_draft.display_name,
               maxlength=128,
-              auto_complete=Off,
+              auto_complete="off",
               on_input=text_command(emit, value => {
                 AccessPackageDisplayNameChanged(value)
               }),
@@ -4860,7 +4910,7 @@ fn users_view(
               input_type=Email,
               value=state.access_package_draft.email,
               maxlength=320,
-              auto_complete=Off,
+              auto_complete="off",
               on_input=text_command(emit, value => {
                 AccessPackageEmailChanged(value)
               }),
@@ -4875,7 +4925,7 @@ fn users_view(
               id="access-organization",
               value=state.access_package_draft.organization_id,
               maxlength=128,
-              auto_complete=Off,
+              auto_complete="off",
               on_input=text_command(emit, value => {
                 AccessPackageOrganizationChanged(value)
               }),
@@ -4890,7 +4940,7 @@ fn users_view(
               id="access-tenant",
               value=state.access_package_draft.tenant_ref,
               maxlength=128,
-              auto_complete=Off,
+              auto_complete="off",
               attrs=@html.Attrs::build().aria_describedby(
                 "access-existing-authority",
               ),
@@ -4924,7 +4974,7 @@ fn users_view(
                 id="access-issuer",
                 value=state.access_package_draft.identity_issuer,
                 maxlength=512,
-                auto_complete=Off,
+                auto_complete="off",
                 placeholder="https://id.example.com",
                 on_input=text_command(emit, value => {
                   AccessPackageIssuerChanged(value)
@@ -4941,7 +4991,7 @@ fn users_view(
                 input_type=Password,
                 value=state.access_package_draft.identity_subject,
                 maxlength=1024,
-                auto_complete=Off,
+                auto_complete="off",
                 attrs=@html.Attrs::build().aria_describedby(
                   "access-provider-subject-help",
                 ),
@@ -5111,7 +5161,7 @@ fn users_view(
               id="account-id",
               value=state.account_invite.account_id,
               maxlength=128,
-              auto_complete=Off,
+              auto_complete="off",
               on_input=text_command(emit, value => AccountInviteIdChanged(value)),
             ),
           ]),
@@ -5128,7 +5178,7 @@ fn users_view(
               id="account-subject-ref",
               value=state.account_invite.subject_ref,
               maxlength=128,
-              auto_complete=Off,
+              auto_complete="off",
               on_input=text_command(emit, value => {
                 AccountInviteSubjectRefChanged(value)
               }),
@@ -5143,7 +5193,7 @@ fn users_view(
               id="account-issuer",
               value=state.account_invite.identity_issuer,
               maxlength=512,
-              auto_complete=Off,
+              auto_complete="off",
               placeholder="https://id.example.com",
               on_input=text_command(emit, value => {
                 AccountInviteIssuerChanged(value)
@@ -5160,7 +5210,7 @@ fn users_view(
               input_type=Password,
               value=state.account_invite.identity_subject,
               maxlength=1024,
-              auto_complete=Off,
+              auto_complete="off",
               attrs=@html.Attrs::build().aria_describedby(
                 "account-provider-subject-help",
               ),
@@ -5184,7 +5234,7 @@ fn users_view(
               id="account-display-name",
               value=state.account_invite.display_name,
               maxlength=128,
-              auto_complete=Off,
+              auto_complete="off",
               on_input=text_command(emit, value => {
                 AccountInviteDisplayNameChanged(value)
               }),
@@ -5200,7 +5250,7 @@ fn users_view(
               input_type=Email,
               value=state.account_invite.email,
               maxlength=320,
-              auto_complete=Off,
+              auto_complete="off",
               on_input=text_command(emit, value => {
                 AccountInviteEmailChanged(value)
               }),
@@ -5219,7 +5269,7 @@ fn users_view(
               id="account-identity-receipt",
               value=state.account_invite.identity_receipt,
               maxlength=512,
-              auto_complete=Off,
+              auto_complete="off",
               on_input=text_command(emit, value => {
                 AccountInviteReceiptChanged(value)
               }),
@@ -8370,10 +8420,11 @@ fn quick_service_name_valid(value : String) -> Bool {
 ///|
 /// The machine geometry a one-click deployment asks for. LunaNexa admits
 /// exactly two: one machine, or the validated CX7 pair.
+#derive(Debug, Eq)
 pub(all) enum QuickTopology {
   SingleMachine
   Cx7Pair
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend QuickTopology with Debug::{to_repr}
@@ -12850,5 +12901,5 @@ pub fn interactive_view(
 ///|
 #warnings("-alert_unstable")
 pub fn render(state : ConsoleState) -> String {
-  @rabbita.render_to_string(() => @rabbita.Val::constant(view(state)))
+  view(state).render_to_string()
 }

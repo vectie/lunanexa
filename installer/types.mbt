@@ -1,8 +1,9 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ComputeTarget {
   node_name : String
   ssh_host : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ComputeTarget with Debug::{to_repr}
@@ -17,12 +18,13 @@ pub extend ComputeTarget with ToJson::{to_json}
 pub extend ComputeTarget with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum DeploymentTarget {
   ManagementFoundation
   ComputeExpansion
   ManagementAndCompute
   LocalSimulation
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend DeploymentTarget with Debug::{to_repr}
@@ -37,6 +39,7 @@ pub extend DeploymentTarget with ToJson::{to_json}
 pub extend DeploymentTarget with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct InstallRequest {
   version : String
   deployment_target : DeploymentTarget
@@ -55,7 +58,7 @@ pub(all) struct InstallRequest {
   management_secret_manifest : String
   secret_directory : String
   cli_path : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend InstallRequest with Debug::{to_repr}
@@ -70,9 +73,10 @@ pub extend InstallRequest with ToJson::{to_json}
 pub extend InstallRequest with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror InstallValidationError {
   InvalidField(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend InstallValidationError with Debug::{to_repr}

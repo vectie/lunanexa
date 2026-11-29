@@ -48,29 +48,32 @@ pub async fn FileWorkspaceDirectory::self_view(Self, String, Int64) -> @workspac
 pub async fn FileWorkspaceDirectory::snapshot(Self, Int64) -> @workspace.WorkspaceDirectorySnapshot
 pub async fn FileWorkspaceDirectory::suspend_user(Self, String, Int64) -> @workspace.WorkspaceUser
 pub async fn FileWorkspaceDirectory::suspend_user_with_prior(Self, String, Int64) -> (@workspace.WorkspaceUser, @workspace.WorkspaceUser)
-pub async fn FileWorkspaceDirectory::sync_policy_output_budget(Self, String, String, Int, Int64, input_bytes? : Int) -> Int
+pub async fn FileWorkspaceDirectory::sync_policy_output_budget(Self, String, String, Int32, Int64, input_bytes? : Int32) -> Int32
 pub async fn FileWorkspaceDirectory::workload_owned_by(Self, String, String, String, Int64) -> Bool
 pub async fn FileWorkspaceDirectory::workload_owned_by_subject(Self, String, String, Int64) -> Bool
 
-type WorkloadReservation derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+type WorkloadReservation
 pub fn WorkloadReservation::equal(Self, Self) -> Bool
-pub fn WorkloadReservation::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WorkloadReservation::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WorkloadReservation::not_equal(Self, Self) -> Bool
-pub fn WorkloadReservation::to_json(Self) -> Json
+pub fn WorkloadReservation::to_json(Self) -> @json.Json
 pub fn WorkloadReservation::to_repr(Self) -> @debug.Repr
 
-type WorkloadReservationState derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+type WorkloadReservationState
 pub fn WorkloadReservationState::equal(Self, Self) -> Bool
-pub fn WorkloadReservationState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WorkloadReservationState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WorkloadReservationState::not_equal(Self, Self) -> Bool
-pub fn WorkloadReservationState::to_json(Self) -> Json
+pub fn WorkloadReservationState::to_json(Self) -> @json.Json
 pub fn WorkloadReservationState::to_repr(Self) -> @debug.Repr
 
-type WorkspaceAdmissionSnapshot derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+type WorkspaceAdmissionSnapshot
 pub fn WorkspaceAdmissionSnapshot::equal(Self, Self) -> Bool
-pub fn WorkspaceAdmissionSnapshot::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WorkspaceAdmissionSnapshot::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WorkspaceAdmissionSnapshot::not_equal(Self, Self) -> Bool
-pub fn WorkspaceAdmissionSnapshot::to_json(Self) -> Json
+pub fn WorkspaceAdmissionSnapshot::to_json(Self) -> @json.Json
 pub fn WorkspaceAdmissionSnapshot::to_repr(Self) -> @debug.Repr
 
 // Type aliases

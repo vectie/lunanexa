@@ -42,11 +42,12 @@ fn chain_transfer_adapter() -> Map[String, String] {
 }
 
 ///|
+#derive(FromJson)
 priv struct ChainTransferIntent {
   session_id : String
   idempotency_key : String
   expires_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
 /// Seeds the durable proofs the store documents for acceptance tests: recent

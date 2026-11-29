@@ -7,7 +7,7 @@ async fn bounded(reader : &@io.Reader, limit : Int32) -> Bytes {
     if size > limit {
       raise ReservationHostError::InvalidObservation
     }
-    result.write_bytes(bytes)
+    result.write_bytesview(bytes)
   }
   result.to_bytes()
 }

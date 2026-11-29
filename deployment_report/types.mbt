@@ -4,6 +4,7 @@ pub suberror ReportError {
 }
 
 ///|
+#derive(Eq, ToJson, FromJson)
 pub(all) struct Query {
   now_unix_ms : Int64
   maximum_age_ms : Int64
@@ -11,9 +12,10 @@ pub(all) struct Query {
   model_id : String
   operation_state : String
   node_id : String
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Eq, ToJson)
 pub(all) struct DeploymentRow {
   operation_id : String
   deployment_id : String
@@ -32,9 +34,10 @@ pub(all) struct DeploymentRow {
   selected_placements : Int32
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(Eq, ToJson)
+}
 
 ///|
+#derive(Eq, ToJson)
 pub(all) struct PlacementRow {
   operation_id : String
   deployment_id : String
@@ -47,9 +50,10 @@ pub(all) struct PlacementRow {
   observed_unix_ms : Int64?
   freshness : String
   age_ms : Int64?
-} derive(Eq, ToJson)
+}
 
 ///|
+#derive(Eq, ToJson)
 pub(all) struct Report {
   schema_version : String
   query : Query
@@ -57,7 +61,7 @@ pub(all) struct Report {
   source_node_count : Int32
   deployments : Array[DeploymentRow]
   placements : Array[PlacementRow]
-} derive(Eq, ToJson)
+}
 
 ///|
 pub extend Query with Eq::{equal, not_equal}

@@ -1,7 +1,7 @@
 ///|
 #warnings("-alert_unstable")
 fn render_observability_visual(html : @rabbita.Html) -> String {
-  @rabbita.render_to_string(() => @rabbita.Val::constant(html))
+  html.render_to_string()
 }
 
 ///|

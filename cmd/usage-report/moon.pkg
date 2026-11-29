@@ -1,12 +1,10 @@
 import {
   "vectie/lunanexa/commercial",
-  "moonbitlang/async",
   "moonbitlang/async/fs",
   "moonbitlang/async/stdio",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
   "moonbitlang/core/encoding/utf8",
-  "moonbitlang/x/sys",
 }
 
 import {
@@ -22,3 +20,7 @@ pkgtype(kind: "executable")
 options(
   link: { "native": { "cc-link-flags": "-pthread -ldl" } },
 )
+
+import {
+  "moonbitlang/async",
+} for "wbtest"

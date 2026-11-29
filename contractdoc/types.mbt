@@ -5,6 +5,7 @@ pub let contract_version : String = "lunanexa.contract-document.v1"
 pub let snapshot_schema_version : String = "lunanexa.contract-document.snapshot.v6"
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror ContractDocumentError {
   InvalidInput(String)
   NotFound(String)
@@ -24,7 +25,7 @@ pub(all) suberror ContractDocumentError {
   ContractApprovalNotFound(String)
   ContractApprovalSelfDecision(String)
   ContractApprovalAlreadyDecided(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ContractDocumentError with Debug::{to_repr}
@@ -33,6 +34,7 @@ pub extend ContractDocumentError with Debug::{to_repr}
 pub extend ContractDocumentError with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ContractFormKind {
   MasterLease
   ReservationApplication
@@ -41,7 +43,7 @@ pub(all) enum ContractFormKind {
   DamageAssessment
   SettlementConfirmation
   EarlyTerminationApplication
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractFormKind with Debug::{to_repr}
@@ -59,10 +61,11 @@ pub extend ContractFormKind with FromJson::{from_json}
 /// The lifecycle stage at which a source form may start a new packet. Initial
 /// forms open the contract relationship; effective-stage forms follow an
 /// already effective packet through `preceding_packet_ref`.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ContractFormStage {
   InitialStage
   EffectiveStage
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractFormStage with Debug::{to_repr}
@@ -77,6 +80,7 @@ pub extend ContractFormStage with ToJson::{to_json}
 pub extend ContractFormStage with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ContractFieldKind {
   PlainText
   Identifier
@@ -86,7 +90,7 @@ pub(all) enum ContractFieldKind {
   MoneyUppercase
   Choice
   MultilineText
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractFieldKind with Debug::{to_repr}
@@ -101,11 +105,12 @@ pub extend ContractFieldKind with ToJson::{to_json}
 pub extend ContractFieldKind with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ContractCollectionPolicy {
   PersistedContractData
   PersistedPersonalContact
   CompleteOffline
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractCollectionPolicy with Debug::{to_repr}
@@ -124,12 +129,13 @@ pub extend ContractCollectionPolicy with FromJson::{from_json}
 /// `PlatformDerived` values are copied from durable LunaNexa authorities and
 /// are never editable in either browser. `OfflineParticipant` values remain
 /// outside the online packet entirely.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ContractFieldOwner {
   CustomerMessenger
   ManagerOperator
   PlatformDerived
   OfflineParticipant
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractFieldOwner with Debug::{to_repr}
@@ -144,6 +150,7 @@ pub extend ContractFieldOwner with ToJson::{to_json}
 pub extend ContractFieldOwner with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractFieldDefinition {
   field_id : String
   form : ContractFormKind
@@ -156,7 +163,7 @@ pub(all) struct ContractFieldDefinition {
   collection_policy : ContractCollectionPolicy
   owner : ContractFieldOwner
   locator : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractFieldDefinition with Debug::{to_repr}
@@ -171,12 +178,13 @@ pub extend ContractFieldDefinition with ToJson::{to_json}
 pub extend ContractFieldDefinition with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractFormDefinition {
   form : ContractFormKind
   title_zh_cn : String
   title_en : String
   field_ids : Array[String]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractFormDefinition with Debug::{to_repr}
@@ -191,6 +199,7 @@ pub extend ContractFormDefinition with ToJson::{to_json}
 pub extend ContractFormDefinition with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractTemplateManifest {
   contract_version : String
   collection_id : String
@@ -207,7 +216,7 @@ pub(all) struct ContractTemplateManifest {
   section_count : Int32
   forms : Array[ContractFormDefinition]
   fields : Array[ContractFieldDefinition]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractTemplateManifest with Debug::{to_repr}
@@ -222,10 +231,11 @@ pub extend ContractTemplateManifest with ToJson::{to_json}
 pub extend ContractTemplateManifest with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractFieldValue {
   field_id : String
   value : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractFieldValue with Debug::{to_repr}
@@ -241,6 +251,7 @@ pub extend ContractFieldValue with FromJson::{from_json}
 
 ///|
 /// One styled text run produced by MoonLeaf's neutral DOCX scene.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractPreviewRun {
   text : String
   bold : Bool
@@ -251,7 +262,7 @@ pub(all) struct ContractPreviewRun {
   font_ascii : String?
   font_east_asia : String?
   font_complex_script : String?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractPreviewRun with Debug::{to_repr}
@@ -266,6 +277,7 @@ pub extend ContractPreviewRun with ToJson::{to_json}
 pub extend ContractPreviewRun with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractPreviewParagraph {
   runs : Array[ContractPreviewRun]
   alignment : String?
@@ -277,7 +289,7 @@ pub(all) struct ContractPreviewParagraph {
   right_indent_twips : Int32?
   first_line_twips : Int32?
   hanging_twips : Int32?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractPreviewParagraph with Debug::{to_repr}
@@ -292,6 +304,7 @@ pub extend ContractPreviewParagraph with ToJson::{to_json}
 pub extend ContractPreviewParagraph with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractPreviewCell {
   text : String
   paragraphs : Array[ContractPreviewParagraph]
@@ -303,7 +316,7 @@ pub(all) struct ContractPreviewCell {
   margin_bottom_twips : Int32?
   margin_left_twips : Int32?
   vertical_alignment : String?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractPreviewCell with Debug::{to_repr}
@@ -318,11 +331,12 @@ pub extend ContractPreviewCell with ToJson::{to_json}
 pub extend ContractPreviewCell with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractPreviewRow {
   cells : Array[ContractPreviewCell]
   height_twips : Int32?
   height_rule : String?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractPreviewRow with Debug::{to_repr}
@@ -340,6 +354,7 @@ pub extend ContractPreviewRow with FromJson::{from_json}
 
 ///|
 /// list-item, or table. Table cells preserve source text and line breaks.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractPreviewBlock {
   kind : String
   level : Int32
@@ -356,7 +371,7 @@ pub(all) struct ContractPreviewBlock {
   first_line_twips : Int32?
   hanging_twips : Int32?
   grid_widths_twips : Array[Int32]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractPreviewBlock with Debug::{to_repr}
@@ -374,6 +389,7 @@ pub extend ContractPreviewBlock with FromJson::{from_json}
 
 ///|
 /// MoonLeaf. This is a semantic scene, not a raster or invented reflow.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractPreviewDocument {
   engine : String
   packet_id : String
@@ -388,7 +404,7 @@ pub(all) struct ContractPreviewDocument {
   margin_right_twips : Int32?
   margin_bottom_twips : Int32?
   margin_left_twips : Int32?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractPreviewDocument with Debug::{to_repr}
@@ -404,10 +420,11 @@ pub extend ContractPreviewDocument with FromJson::{from_json}
 
 ///|
 /// A source marker and its field-free value in a MoonLeaf preview scene.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractPreviewMarker {
   marker : String
   value : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractPreviewMarker with Debug::{to_repr}
@@ -424,6 +441,7 @@ pub extend ContractPreviewMarker with FromJson::{from_json}
 ///|
 /// A build-time MoonLeaf scene used only when the browser runs in demo mode.
 /// The scene is generated from the same authoritative DOCX as live previews.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractPreviewTemplate {
   template_id : String
   template_version : String
@@ -436,7 +454,7 @@ pub(all) struct ContractPreviewTemplate {
   /// template, a hard-coded page-number table, or browser reflow.
   page_forms : Array[ContractFormKind]
   marker_defaults : Array[ContractPreviewMarker]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractPreviewTemplate with Debug::{to_repr}
@@ -451,6 +469,7 @@ pub extend ContractPreviewTemplate with ToJson::{to_json}
 pub extend ContractPreviewTemplate with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractFieldAssignment {
   field_id : String
   value : String
@@ -458,7 +477,7 @@ pub(all) struct ContractFieldAssignment {
   source_ref : String
   updated_by : String
   updated_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractFieldAssignment with Debug::{to_repr}
@@ -473,6 +492,7 @@ pub extend ContractFieldAssignment with ToJson::{to_json}
 pub extend ContractFieldAssignment with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractCompletionSummary {
   customer_required : Int32
   customer_completed : Int32
@@ -481,7 +501,7 @@ pub(all) struct ContractCompletionSummary {
   system_required : Int32
   system_completed : Int32
   offline_fields : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractCompletionSummary with Debug::{to_repr}
@@ -496,6 +516,7 @@ pub extend ContractCompletionSummary with ToJson::{to_json}
 pub extend ContractCompletionSummary with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ContractPacketState {
   InformationDraft
   ReadyForConfirmation
@@ -506,7 +527,7 @@ pub(all) enum ContractPacketState {
   Effective
   Closed
   Superseded
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractPacketState with Debug::{to_repr}
@@ -521,6 +542,7 @@ pub extend ContractPacketState with ToJson::{to_json}
 pub extend ContractPacketState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractGeneratedArtifact {
   artifact_id : String
   media_type : String
@@ -529,7 +551,7 @@ pub(all) struct ContractGeneratedArtifact {
   page_count : Int32
   render_evidence_sha256 : String
   generated_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractGeneratedArtifact with Debug::{to_repr}
@@ -547,12 +569,13 @@ pub extend ContractGeneratedArtifact with FromJson::{from_json}
 /// Registered evidence of the offline signed and stamped contract. Signing
 /// stays offline by design; the platform only records the digest of the
 /// stamped scan, the signing date, and the operator who registered it.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractExecution {
   evidence_sha256 : String
   signed_on : String
   registered_by : String
   registered_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractExecution with Debug::{to_repr}
@@ -567,11 +590,12 @@ pub extend ContractExecution with ToJson::{to_json}
 pub extend ContractExecution with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ContractClosureKind {
   Expired
   EarlyTermination
   Settled
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractClosureKind with Debug::{to_repr}
@@ -586,12 +610,13 @@ pub extend ContractClosureKind with ToJson::{to_json}
 pub extend ContractClosureKind with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractClosure {
   kind : ContractClosureKind
   reason : String
   closed_by : String
   closed_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractClosure with Debug::{to_repr}
@@ -606,12 +631,13 @@ pub extend ContractClosure with ToJson::{to_json}
 pub extend ContractClosure with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractSupersession {
   successor_ref : String
   reason : String
   superseded_by : String
   superseded_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractSupersession with Debug::{to_repr}
@@ -626,6 +652,7 @@ pub extend ContractSupersession with ToJson::{to_json}
 pub extend ContractSupersession with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractPacket {
   packet_id : String
   idempotency_key : String
@@ -652,7 +679,7 @@ pub(all) struct ContractPacket {
   revision : Int64
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractPacket with Debug::{to_repr}
@@ -667,6 +694,7 @@ pub extend ContractPacket with ToJson::{to_json}
 pub extend ContractPacket with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ContractPacketEventKind {
   PacketCreated
   InformationUpdated
@@ -678,7 +706,7 @@ pub(all) enum ContractPacketEventKind {
   ExecutionRegisteredEvent
   PacketClosedEvent
   PacketSupersededEvent
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractPacketEventKind with Debug::{to_repr}
@@ -696,6 +724,7 @@ pub extend ContractPacketEventKind with FromJson::{from_json}
 
 ///|
 /// digests, never names, addresses, phone numbers, contract prose, or secrets.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractPacketEvent {
   event_id : String
   packet_id : String
@@ -706,7 +735,7 @@ pub(all) struct ContractPacketEvent {
   values_sha256 : String?
   artifact_sha256 : String?
   occurred_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractPacketEvent with Debug::{to_repr}
@@ -721,12 +750,13 @@ pub extend ContractPacketEvent with ToJson::{to_json}
 pub extend ContractPacketEvent with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ContractApprovalStatus {
   Pending
   Approved
   Applied
   Rejected
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractApprovalStatus with Debug::{to_repr}
@@ -744,13 +774,14 @@ pub extend ContractApprovalStatus with FromJson::{from_json}
 /// A controlled change to an effective packet. The original packet remains
 /// immutable; an amendment becomes the next contractual version only after
 /// its own approval/effectivity fence is satisfied.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ContractAmendmentState {
   Draft
   PendingApproval
   Effective
   Superseded
   Rejected
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractAmendmentState with Debug::{to_repr}
@@ -765,6 +796,7 @@ pub extend ContractAmendmentState with ToJson::{to_json}
 pub extend ContractAmendmentState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractAmendment {
   amendment_id : String
   tenant_ref : String
@@ -779,7 +811,7 @@ pub(all) struct ContractAmendment {
   created_unix_ms : Int64
   updated_unix_ms : Int64
   revision : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractAmendment with Debug::{to_repr}
@@ -795,10 +827,11 @@ pub extend ContractAmendment with FromJson::{from_json}
 
 ///|
 /// Durable payment and acceptance obligations are separate from form text.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ContractObligationKind {
   PaymentMilestone
   Acceptance
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractObligationKind with Debug::{to_repr}
@@ -813,12 +846,13 @@ pub extend ContractObligationKind with ToJson::{to_json}
 pub extend ContractObligationKind with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ContractObligationState {
   Open
   Completed
   Overdue
   Waived
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractObligationState with Debug::{to_repr}
@@ -833,6 +867,7 @@ pub extend ContractObligationState with ToJson::{to_json}
 pub extend ContractObligationState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractObligation {
   obligation_id : String
   tenant_ref : String
@@ -852,7 +887,7 @@ pub(all) struct ContractObligation {
   created_unix_ms : Int64
   updated_unix_ms : Int64
   revision : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractObligation with Debug::{to_repr}
@@ -867,13 +902,14 @@ pub extend ContractObligation with ToJson::{to_json}
 pub extend ContractObligation with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ContractProposalState {
   Draft
   PendingApproval
   Approved
   Rejected
   Applied
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractProposalState with Debug::{to_repr}
@@ -888,6 +924,7 @@ pub extend ContractProposalState with ToJson::{to_json}
 pub extend ContractProposalState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractSettlementDraft {
   draft_id : String
   packet_id : String
@@ -898,7 +935,7 @@ pub(all) struct ContractSettlementDraft {
   created_by : String
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractSettlementDraft with Debug::{to_repr}
@@ -913,6 +950,7 @@ pub extend ContractSettlementDraft with ToJson::{to_json}
 pub extend ContractSettlementDraft with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractClosureProposal {
   proposal_id : String
   packet_id : String
@@ -923,7 +961,7 @@ pub(all) struct ContractClosureProposal {
   created_by : String
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractClosureProposal with Debug::{to_repr}
@@ -939,13 +977,14 @@ pub extend ContractClosureProposal with FromJson::{from_json}
 
 ///|
 /// Server-owned, tenant-scoped contract number allocation.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractNumber {
   number : String
   tenant_ref : String
   packet_id : String
   sequence : Int64
   issued_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractNumber with Debug::{to_repr}
@@ -961,6 +1000,7 @@ pub extend ContractNumber with FromJson::{from_json}
 
 ///|
 /// A deterministic read model for the operator business dashboard.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractGovernanceDashboard {
   tenant_ref : String
   effective_packets : Int32
@@ -970,7 +1010,7 @@ pub(all) struct ContractGovernanceDashboard {
   total_amount_minor_units : Int64
   next_expiry_unix_ms : Int64?
   generated_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractGovernanceDashboard with Debug::{to_repr}
@@ -986,6 +1026,7 @@ pub extend ContractGovernanceDashboard with FromJson::{from_json}
 
 ///|
 /// One admission projection consumed by key, workspace, and machine clients.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractAdmissionView {
   tenant_ref : String
   subject_ref : String
@@ -994,7 +1035,7 @@ pub(all) struct ContractAdmissionView {
   workspace_admission_configured : Bool
   exclusive_lease_present : Bool
   evaluated_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractAdmissionView with Debug::{to_repr}
@@ -1011,6 +1052,7 @@ pub extend ContractAdmissionView with FromJson::{from_json}
 ///|
 /// The recorded intent of a pending approval. Execution registrations carry
 /// the evidence digest and signing date; closures carry the kind and reason.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractApprovalPayload {
   evidence_sha256 : String?
   signed_on : String?
@@ -1022,7 +1064,7 @@ pub(all) struct ContractApprovalPayload {
   /// second operator to compare a frozen fact rather than a mutable browser
   /// projection. Legacy v5 approvals migrate with `None`.
   packet_values_sha256 : String?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractApprovalPayload with Debug::{to_repr}
@@ -1041,6 +1083,7 @@ pub extend ContractApprovalPayload with FromJson::{from_json}
 /// initiator requests the transition; a different operator decides it. The
 /// recorded `expected_revision` fences the decision: the transition re-runs
 /// against the packet's current state at decision time.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractApproval {
   approval_id : String
   packet_id : String
@@ -1054,7 +1097,7 @@ pub(all) struct ContractApproval {
   decided_by : String?
   decided_unix_ms : Int64?
   decision_reason : String?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractApproval with Debug::{to_repr}
@@ -1069,6 +1112,7 @@ pub extend ContractApproval with ToJson::{to_json}
 pub extend ContractApproval with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractDocumentSnapshot {
   schema_version : String
   packets : Array[ContractPacket]
@@ -1079,7 +1123,7 @@ pub(all) struct ContractDocumentSnapshot {
   settlement_drafts : Array[ContractSettlementDraft]
   closure_proposals : Array[ContractClosureProposal]
   numbers : Array[ContractNumber]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractDocumentSnapshot with Debug::{to_repr}

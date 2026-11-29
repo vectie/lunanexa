@@ -10,55 +10,61 @@ fn model_local_component(directory : String) -> String {
 }
 
 ///|
+#derive(FromJson)
 priv struct BrowserStreamEvent {
   sequence : Int32
   kind : String
   text : String
   receipt : String
-} derive(FromJson)
+}
 
 ///|
 type ConsoleTelemetrySnapshot = @capacity_planner.ConsoleTelemetrySnapshot
 
 ///|
+#derive(ToJson)
 priv struct MembershipRevocationIntent {
   membership_id : String
-} derive(ToJson)
+}
 
 ///|
 extend MembershipRevocationIntent with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct OfflineQuoteAction {
   order_id : String
   quote : @offline.ImmutableQuote
-} derive(ToJson)
+}
 
 ///|
 extend OfflineQuoteAction with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct OfflineOrderAction {
   order_id : String
   expected_generation : Int64
-} derive(ToJson)
+}
 
 ///|
 extend OfflineOrderAction with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct OfflineReversalAction {
   reversal_id : String
   idempotency_key : String
   order_id : String
   expected_generation : Int64
   reason : @offline.CommercialReversalReason
-} derive(ToJson)
+}
 
 ///|
 extend OfflineReversalAction with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct OfflineFulfillmentAction {
   order_id : String
   expected_generation : Int64
@@ -66,12 +72,13 @@ priv struct OfflineFulfillmentAction {
   idempotency_key : String
   entitlement_kind : @offline.EntitlementKind
   authority_target_ref : String
-} derive(ToJson)
+}
 
 ///|
 extend OfflineFulfillmentAction with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct OfflineReversalRecoveryAction {
   recovery_id : String
   idempotency_key : String
@@ -82,7 +89,7 @@ priv struct OfflineReversalRecoveryAction {
   replacement_reversal_id : String?
   authority_receipt : String
   reason_code : String
-} derive(ToJson)
+}
 
 ///|
 extend OfflineReversalRecoveryAction with ToJson::{to_json}
@@ -96,72 +103,80 @@ priv struct OfflineActionRequest {
 }
 
 ///|
+#derive(ToJson)
 priv struct ContractInformationUpdate {
   expected_revision : Int64
   changes : Array[@contractdoc.ContractFieldValue]
-} derive(ToJson)
+}
 
 ///|
 extend ContractInformationUpdate with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct ContractPreviewIntent {
   expected_revision : Int64
   form : @contractdoc.ContractFormKind
   changes : Array[@contractdoc.ContractFieldValue]
-} derive(ToJson)
+}
 
 ///|
 extend ContractPreviewIntent with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct ContractExecutionRegistration {
   expected_revision : Int64
   evidence_sha256 : String
   signed_on : String
-} derive(ToJson)
+}
 
 ///|
 extend ContractExecutionRegistration with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct ContractClosureIntent {
   expected_revision : Int64
   kind : @contractdoc.ContractClosureKind
   reason : String
-} derive(ToJson)
+}
 
 ///|
 extend ContractClosureIntent with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct ContractSupersessionIntent {
   expected_revision : Int64
   successor_ref : String
   reason : String
-} derive(ToJson)
+}
 
 ///|
 extend ContractSupersessionIntent with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct ContractRenewalIntent {
   packet_id : String
   idempotency_key : String
-} derive(ToJson)
+}
 
 ///|
 extend ContractRenewalIntent with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct ContractGovernanceTenantRequest {
   tenant_ref : String
-} derive(ToJson)
+}
 
 ///|
 extend ContractGovernanceTenantRequest with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct AccountCreateIntent {
   account_id : String
   subject_ref : String
@@ -172,12 +187,13 @@ priv struct AccountCreateIntent {
   identity_receipt : String
   roles : Array[@ui.UiAccountRole]
   state : @ui.UiAccountState
-} derive(ToJson)
+}
 
 ///|
 extend AccountCreateIntent with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct AccessPackageIntent {
   identity_issuer : String
   identity_subject : String
@@ -188,35 +204,38 @@ priv struct AccessPackageIntent {
   template_id : String
   lifetime_days : Int32
   identity_verified : Bool
-} derive(ToJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct TechnicalPreparedTarget {
   order_id : String
   authority_target_ref : String
   grant_id : String
   expires_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
 extend AccessPackageIntent with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct ModelAdoptionIntent {
   model_id : String
   version : String
   license_id : String
   compatible_architectures : Array[String]
   minimum_memory_mib : Int32
-} derive(ToJson)
+}
 
 ///|
 extend ModelAdoptionIntent with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct AccountRolesIntent {
   roles : Array[@ui.UiAccountRole]
-} derive(ToJson)
+}
 
 ///|
 extend AccountRolesIntent with ToJson::{to_json}
@@ -224,20 +243,22 @@ extend AccountRolesIntent with ToJson::{to_json}
 ///|
 /// One-time same-origin handoff from the external identity gateway. Both
 /// secrets remain in the Elm model only and are never put in a URL or storage.
+#derive(FromJson)
 priv struct GatewayBrowserSession {
   session_token : String
   csrf_token : String
   expires_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
 /// What the gateway's username/password route answered. The status is kept
 /// apart from the body so a rejected login can be reported without echoing
 /// anything the gateway did not deliberately send.
+#derive(FromJson)
 priv struct PasswordLoginOutcome {
   status : Int32
   body : String
-} derive(FromJson)
+}
 
 ///|
 extern "js" fn configured_endpoint() -> String =
@@ -258,10 +279,10 @@ extern "js" fn console_page_origin() -> String =
 extern "js" fn current_unix_ms() -> Int64 = "() => BigInt(Date.now())"
 
 ///|
-extern "js" fn model_import_poll_promise() -> @js.Promise = "() => new Promise(resolve => setTimeout(resolve, 1500))"
+extern "js" fn model_import_poll_promise() -> @js.Promise[@js.Value] = "() => new Promise(resolve => setTimeout(resolve, 1500))"
 
 ///|
-extern "js" fn cluster_poll_promise() -> @js.Promise = "() => new Promise(resolve => setTimeout(resolve, 5000))"
+extern "js" fn cluster_poll_promise() -> @js.Promise[@js.Value] = "() => new Promise(resolve => setTimeout(resolve, 5000))"
 
 ///|
 
@@ -409,7 +430,7 @@ extern "js" fn request_promise(
   token : String,
   subject_ref : String,
   body : String,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| async (verb, url, token, subject, body) => {
   #|   const headers = {
   #|     "Accept": "application/json",
@@ -434,7 +455,7 @@ extern "js" fn request_promise(
   #| }
 
 ///|
-extern "js" fn gateway_session_promise() -> @js.Promise =
+extern "js" fn gateway_session_promise() -> @js.Promise[@js.Value] =
   #| async () => {
   #|   const prefix = globalThis.location?.pathname?.startsWith("/mana/") ? "/mana" : "";
   #|   const response = await fetch(`${prefix}/auth/session`, {
@@ -456,7 +477,9 @@ extern "js" fn gateway_session_promise() -> @js.Promise =
   #| }
 
 ///|
-extern "js" fn gateway_logout_promise(csrf_token : String) -> @js.Promise =
+extern "js" fn gateway_logout_promise(
+  csrf_token : String,
+) -> @js.Promise[@js.Value] =
   #| async csrf => {
   #|   if (!csrf) return;
   #|   const prefix = globalThis.location?.pathname?.startsWith("/mana/") ? "/mana" : "";
@@ -478,7 +501,7 @@ extern "js" fn password_login_promise(
   username : String,
   password : String,
   audience : String,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| async (username, password, audience) => {
   #|   if (!username || !password) return JSON.stringify({ status: 0, body: "" });
   #|   const prefix = globalThis.location?.pathname?.startsWith("/mana/") ? "/mana" : "";
@@ -498,7 +521,7 @@ extern "js" fn password_login_promise(
 /// Loads only the checked, field-free MoonLeaf scene shipped with demo assets.
 extern "js" fn demo_contract_preview_promise(
   template_id : String,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| async templateId => {
   #|   const path = templateId === "youthpolicy-device-undertaking-ofl-v2" ? "/mana/assets/contracts/youthpolicy/undertaking-ofl-v2/moonleaf-preview-template.v2.json" : templateId === "youthpolicy-device-undertaking-v1" ? "/mana/assets/contracts/youthpolicy/undertaking-v1/moonleaf-preview-template.v1.json" : "/mana/assets/contracts/youthpolicy/v1/moonleaf-preview-template.v1.json";
   #|   const response = await fetch(path, {
@@ -517,7 +540,7 @@ extern "js" fn demo_contract_preview_promise(
 ///|
 extern "js" fn contract_preview_delay_promise(
   milliseconds : Int32,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
 
 ///|
@@ -525,7 +548,7 @@ extern "js" fn contract_preview_delay_promise(
 extern "js" fn readiness_request_promise(
   url : String,
   token : String,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| async (url, token) => {
   #|   const response = await fetch(url, {
   #|     method: "GET",
@@ -540,10 +563,11 @@ extern "js" fn readiness_request_promise(
   #| }
 
 ///|
+#derive(FromJson)
 priv struct CentralReadinessResponse {
   ready : Bool
   blocker_codes : Array[String]
-} derive(FromJson)
+}
 
 ///|
 async fn load_production_readiness(
@@ -583,7 +607,7 @@ extern "js" fn stream_request_promise(
   token : String,
   subject_ref : String,
   body : String,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| async (url, token, subject, body) => {
   #|   const headers = {
   #|     "Accept": "text/event-stream",
@@ -678,7 +702,10 @@ extern "js" fn prefetch_get(urls : FixedArray[String], token : String) -> Unit =
 /// entry is removed as it is taken, so a later refresh still reads fresh data.
 /// Without this the prefetch above would be dead weight and every read in the
 /// load path would travel to the controller a second time.
-extern "js" fn get_promise(url : String, token : String) -> @js.Promise =
+extern "js" fn get_promise(
+  url : String,
+  token : String,
+) -> @js.Promise[@js.Value] =
   #| async (url, token) => {
   #|   const cache = globalThis.__lunanexaGetCache;
   #|   if (cache && Object.prototype.hasOwnProperty.call(cache, url)) {
@@ -2647,7 +2674,7 @@ priv enum LoadOutcome {
     String,
     Int64,
     Int32,
-    Result[@capacity_planner.ConsoleTelemetrySnapshot, String]
+    Result[@capacity_planner.ConsoleTelemetrySnapshot, String],
   )
   Loaded(@ui.ConsoleState)
   LoadFailed(@i18n.Locale, String, authentication_rejected~ : Bool)
@@ -2681,6 +2708,7 @@ priv enum LoadOutcome {
 ///|
 /// Page-scoped operator reads. The first paint loads only the core read set;
 /// each group is fetched the first time a route that needs it is opened.
+#derive(Eq, Hash)
 priv enum ConsoleReadGroup {
   AlertsReads
   ModelsReads
@@ -2689,9 +2717,10 @@ priv enum ConsoleReadGroup {
   DeploymentReads
   ContractReads
   CommerceReads
-} derive(Eq, Hash)
+}
 
 ///|
+#derive(Eq)
 priv struct AppModel {
   endpoint : String
   credential : String
@@ -2717,7 +2746,7 @@ priv struct AppModel {
   login_username : String
   personal_login : Bool
   login_password : String
-} derive(Eq)
+}
 
 ///|
 priv enum AppMessage {
@@ -3626,9 +3655,10 @@ fn gateway_session_bootstrap_command(
 ///|
 /// The gateway's refusal body. Its `error` code is the only thing the browser
 /// is told, so the copy below is driven by that code and never by upstream text.
+#derive(FromJson)
 priv struct PasswordLoginError {
   error : String
-} derive(FromJson)
+}
 
 ///|
 fn password_login_error_code(body : String) -> String {
@@ -3755,54 +3785,59 @@ fn model_adoption_path(import_id : String) -> String {
 /// The body of `POST /v1/licenses`. The control plane decodes this shape into
 /// its own licence record; the console only owns the operator-supplied
 /// identity and citation.
+#derive(ToJson)
 priv struct ConsoleLicenseRecord {
   license_id : String
   model_id : String
   status : String
   accepted_by : String
   evidence_ref : String
-} derive(ToJson)
+}
 
 ///|
 extend ConsoleLicenseRecord with ToJson::{to_json}
 
 ///|
 /// The body of `POST /v1/verifications` for a managed revision.
+#derive(ToJson)
 priv struct ConsoleVerificationRequest {
   kind : String
   subject : String
   digest : String
   provenance_verified : Bool
-} derive(ToJson)
+}
 
 ///|
 extend ConsoleVerificationRequest with ToJson::{to_json}
 
 ///|
 /// The body of `POST /v1/models/approve`.
+#derive(ToJson)
 priv struct ConsoleApprovalRequest {
   model_id : String
   version : String
-} derive(ToJson)
+}
 
 ///|
 extend ConsoleApprovalRequest with ToJson::{to_json}
 
 ///|
 /// The body of `POST /v1/aliases/promote`.
+#derive(ToJson)
 priv struct ConsolePromotionRequest {
   alias_name : String
   model_id : String
   version : String
   stage : String
   actor : String
-} derive(ToJson)
+}
 
 ///|
 extend ConsolePromotionRequest with ToJson::{to_json}
 
 ///|
 /// The body of `POST /v1/runtimes`.
+#derive(ToJson)
 priv struct ConsoleRuntimeSpec {
   name : String
   image_digest : String
@@ -3811,7 +3846,7 @@ priv struct ConsoleRuntimeSpec {
   capabilities : Array[String]
   supports_batching : Bool
   supports_multi_node : Bool
-} derive(ToJson)
+}
 
 ///|
 extend ConsoleRuntimeSpec with ToJson::{to_json}
@@ -5384,8 +5419,8 @@ fn update_live(
         credential,
         generation,
         sequence,
-        result
-      )
+        result,
+      ),
     ) =>
       if endpoint != model.endpoint ||
         credential != model.credential ||
@@ -6736,8 +6771,8 @@ fn update_live(
       BeginRedriveNotificationDelivery(
         delivery_id,
         expected_attempt_count,
-        expected_updated_unix_ms
-      )
+        expected_updated_unix_ms,
+      ),
     ) =>
       (
         {
@@ -9149,9 +9184,9 @@ fn update_live(
         RedriveNotificationDelivery(
           delivery_id,
           expected_attempt_count,
-          expected_updated_unix_ms
-        )
-      )
+          expected_updated_unix_ms,
+        ),
+      ),
     ) => {
       let body = Json({
         "expected_attempt_count": Json(expected_attempt_count),
@@ -9267,7 +9302,7 @@ fn update_live(
           target,
           grant,
           reference,
-          expires
+          expires,
         ) => {
           let value : Json = {
             "order_id": order_id,
@@ -9545,7 +9580,7 @@ fn update_live(
           order_id,
           failed_reversal_id,
           generation,
-          decision
+          decision,
         ) => {
           let recovery_id = random_identifier("offline-reversal-recovery")
           let value : OfflineReversalRecoveryAction = {
@@ -9637,7 +9672,7 @@ fn update_live(
       schedule_contract_preview(model, documents, 250, emit)
     }
     Console(
-      ContractDocuments(RequestPreview(packet_id, revision, form, changes))
+      ContractDocuments(RequestPreview(packet_id, revision, form, changes)),
     ) => {
       let next_documents = model.console.contract_documents.update(
         RequestPreview(packet_id, revision, form, changes),
@@ -10177,7 +10212,7 @@ fn app_view(
               } else {
                 ""
               },
-              auto_complete=Off,
+              auto_complete="off",
               on_input=emit.map(value => AccountSessionChanged(value)),
             ),
             @html.span(
@@ -10199,7 +10234,7 @@ fn app_view(
               id="commercial-organization",
               value=model.commercial_organization,
               maxlength=160,
-              auto_complete=Off,
+              auto_complete="off",
               on_input=emit.map(value => CommercialOrganizationChanged(value)),
             ),
             @html.span(
@@ -10226,7 +10261,7 @@ fn app_view(
                 } else {
                   model.credential
                 },
-                auto_complete=Off,
+                auto_complete="off",
                 on_input=emit.map(value => CredentialChanged(value)),
               ),
               @html.span(
@@ -10256,7 +10291,7 @@ fn app_view(
                 } else {
                   model.audit_credential
                 },
-                auto_complete=Off,
+                auto_complete="off",
                 on_input=emit.map(value => AuditCredentialChanged(value)),
               ),
             ])
@@ -10274,7 +10309,7 @@ fn app_view(
               id="inference-token",
               input_type=Password,
               value=model.inference_credential,
-              auto_complete=Off,
+              auto_complete="off",
               on_input=emit.map(value => InferenceCredentialChanged(value)),
             ),
           ]),
@@ -10289,7 +10324,7 @@ fn app_view(
               id="inference-subject",
               value=model.inference_subject_ref,
               maxlength=256,
-              auto_complete=Off,
+              auto_complete="off",
               attrs=@html.Attrs::build().aria_describedby(
                 "inference-subject-help",
               ),
@@ -10526,7 +10561,7 @@ fn login_view(
             @html.input(
               id="login-username",
               value=model.login_username,
-              auto_complete=On,
+              auto_complete="on",
               maxlength=320,
               attrs=@html.Attrs::build().disabled(!transport_allowed),
               on_input=emit.map(value => LoginUsernameChanged(value)),
@@ -10541,7 +10576,7 @@ fn login_view(
               id="login-password",
               input_type=Password,
               value=model.login_password,
-              auto_complete=On,
+              auto_complete="on",
               maxlength=256,
               attrs=@html.Attrs::build().disabled(!transport_allowed),
               on_input=emit.map(value => LoginPasswordChanged(value)),
@@ -10618,7 +10653,7 @@ fn login_view(
                   } else {
                     model.credential
                   },
-                  auto_complete=Off,
+                  auto_complete="off",
                   on_input=emit.map(value => CredentialChanged(value)),
                 ),
               ]),
@@ -10637,7 +10672,7 @@ fn login_view(
                   } else {
                     model.audit_credential
                   },
-                  auto_complete=Off,
+                  auto_complete="off",
                   on_input=emit.map(value => AuditCredentialChanged(value)),
                 ),
               ]),

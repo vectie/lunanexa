@@ -1,10 +1,11 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct TelemetrySnapshot {
   schema_version : String
   samples : Array[@contracts.TelemetrySample]
   benchmark_runs : Array[BenchmarkRun]
   benchmark_summaries : Array[BenchmarkSummary]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend TelemetrySnapshot with Debug::{to_repr}
@@ -19,10 +20,11 @@ pub extend TelemetrySnapshot with ToJson::{to_json}
 pub extend TelemetrySnapshot with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror TelemetryError {
   PayloadMetricRejected
   InvalidTelemetryState(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend TelemetryError with Debug::{to_repr}

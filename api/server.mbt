@@ -1,10 +1,11 @@
 ///|
+#derive(Debug, Eq)
 pub(all) enum ApiMethod {
   Get
   Post
   Put
   Delete
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ApiMethod with Debug::{to_repr}
@@ -13,11 +14,12 @@ pub extend ApiMethod with Debug::{to_repr}
 pub extend ApiMethod with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct HttpReply {
   status : Int32
   body : String
   content_type : String
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend HttpReply with Debug::{to_repr}
@@ -26,11 +28,12 @@ pub extend HttpReply with Debug::{to_repr}
 pub extend HttpReply with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CancellationReceipt {
   workload_id : String
   accepted : Bool
   receipt : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CancellationReceipt with Debug::{to_repr}
@@ -1169,10 +1172,11 @@ pub fn ApiService::with_client_launch_catalog(
 ///|
 /// A hosted desktop address is bound to a verified subject, never selected by
 /// a browser-supplied account name or by the first catalog entry.
+#derive(FromJson, ToJson)
 pub(all) struct PersonalDesktopLaunch {
   subject_ref : String
   launch_uri : String
-} derive(FromJson, ToJson)
+}
 
 ///|
 pub extend PersonalDesktopLaunch with @json.FromJson::{from_json}
@@ -1500,48 +1504,54 @@ fn topology_free_workload_response(
 }
 
 ///|
+#derive(FromJson)
 priv struct PromotionRequest {
   alias_name : String
   model_id : String
   version : String
   stage : @registry.RolloutStage
   actor : String
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct RollbackRequest {
   alias_name : String
   actor : String
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ApprovalRequest {
   model_id : String
   version : String
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct TokenIssueRequest {
   token_id : String
   secret : String
   expires_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct EnrollmentRequest {
   node_id : String
   token_id : String
   secret : String
   node_auth_secret : String
   public_key_ref : String
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct RotationRequest {
   node_id : String
   public_key_ref : String
   current_serial : Int64
-} derive(FromJson)
+}
 
 ///|
 fn valid_public_key_ref(value : String) -> Bool {
@@ -1552,18 +1562,20 @@ fn valid_public_key_ref(value : String) -> Bool {
 }
 
 ///|
+#derive(FromJson)
 priv struct CapacityRequest {
   instance_memory_mib : Int32
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct VerificationRequest {
   kind : String
   subject : String
   signature_path : String?
   digest : String
   provenance_verified : Bool
-} derive(FromJson)
+}
 
 ///|
 fn json_reply(status : Int32, value : Json) -> HttpReply {
@@ -2868,11 +2880,11 @@ async fn ApiService::invoke_workload(
       })
       self.active[request.workload_id] = task
       self.active_mutex.release()
-      defer {
+      defer @async.protect_from_cancel(() => {
         self.active_mutex.acquire()
         defer self.active_mutex.release()
         ignore(self.active.remove(request.workload_id))
-      }
+      })
       task.wait()
     })
   catch {
@@ -3362,11 +3374,11 @@ async fn ApiService::stream_workload(
       })
       self.active[request.workload_id] = task
       self.active_mutex.release()
-      defer {
+      defer @async.protect_from_cancel(() => {
         self.active_mutex.acquire()
         defer self.active_mutex.release()
         ignore(self.active.remove(request.workload_id))
-      }
+      })
       task.wait()
     })
   catch {
@@ -5233,7 +5245,9 @@ async fn ApiService::dispatch_with_transport(
       if workspace_error is Some(reply) {
         return reply
       }
-      defer self.release_workspace_admission(request, reserved)
+      defer @async.protect_from_cancel(() => {
+        self.release_workspace_admission(request, reserved)
+      })
       let authority : @access.ApiAuthorization = if bearer_authorized(
           headers,
           self.inference_token,
@@ -5669,7 +5683,7 @@ async fn read_bounded_request_body(
   reader : &@io.Reader,
   maximum_bytes : Int32,
 ) -> BoundedRequestBody {
-  let buffer = @buffer.Buffer(size_hint=maximum_bytes.min(65536))
+  let buffer = @buffer.Buffer(capacity=maximum_bytes.min(65536))
   for total = 0 {
     let remaining = maximum_bytes - total + 1
     match reader.read_some(max_len=remaining.min(65536)) {
@@ -5684,7 +5698,7 @@ async fn read_bounded_request_body(
         if next > maximum_bytes {
           return RequestBodyTooLarge
         }
-        buffer.write_bytes(chunk)
+        buffer.write_bytesview(chunk)
         continue next
       }
     }
@@ -5993,7 +6007,9 @@ pub async fn ApiService::serve_on(
         send_listener_reply(connection, reply)
         return
       }
-      defer self.release_workspace_admission(workload, reserved)
+      defer @async.protect_from_cancel(() => {
+        self.release_workspace_admission(workload, reserved)
+      })
       self.stream_workload(
         workload,
         connection,
@@ -6142,7 +6158,9 @@ pub async fn ApiService::serve_on(
           "default-project",
         ),
       }
-      defer self.release_workspace_admission(workload, reserved)
+      defer @async.protect_from_cancel(() => {
+        self.release_workspace_admission(workload, reserved)
+      })
       self.stream_workload(workload, connection, authority)
       return
     }

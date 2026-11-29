@@ -1,10 +1,11 @@
 ///|
 /// A browser-owned draft. This type never represents a managed-node path.
+#derive(Debug, Eq)
 pub(all) struct DraftFile {
   path : String
   language : String
   content : String
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend DraftFile with Debug::{to_repr}
@@ -13,13 +14,14 @@ pub extend DraftFile with Debug::{to_repr}
 pub extend DraftFile with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct UsageSummary {
   requests_used : Int32
   requests_limit : Int32
   input_units : Int32
   output_units : Int32
   accelerator_ms : Int64
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend UsageSummary with Debug::{to_repr}
@@ -28,11 +30,12 @@ pub extend UsageSummary with Debug::{to_repr}
 pub extend UsageSummary with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct IntegrationSummary {
   provider : @workspace.IntegrationProvider
   state : @workspace.ConnectionState
   description : String
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend IntegrationSummary with Debug::{to_repr}
@@ -41,6 +44,7 @@ pub extend IntegrationSummary with Debug::{to_repr}
 pub extend IntegrationSummary with Eq::{not_equal, equal}
 
 ///|
+#derive(Eq)
 pub(all) struct WorkbenchState {
   locale : @i18n.Locale
   lease : @workspace.WorkspaceLease?
@@ -64,12 +68,13 @@ pub(all) struct WorkbenchState {
   draft_import_preview : Array[DraftFile]?
   draft_edit : DraftEdit?
   draft_revision : Int64
-} derive(Eq)
+}
 
 ///|
 pub extend WorkbenchState with Eq::{not_equal, equal}
 
 ///|
+#derive(Eq)
 pub(all) enum WorkbenchMessage {
   LocaleChanged(@i18n.Locale)
   SelectFile(String)
@@ -93,7 +98,7 @@ pub(all) enum WorkbenchMessage {
   CancelDraftImport
   ReplaceDrafts
   CopyDiagnostic(String)
-} derive(Eq)
+}
 
 ///|
 pub extend WorkbenchMessage with Eq::{not_equal, equal}
@@ -1307,5 +1312,5 @@ pub fn interactive_view(
 ///|
 #warnings("-alert_unstable")
 pub fn render(state : WorkbenchState) -> String {
-  @rabbita.render_to_string(() => @rabbita.Val::constant(view(state)))
+  view(state).render_to_string()
 }

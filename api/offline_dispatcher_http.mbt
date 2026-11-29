@@ -17,9 +17,10 @@ fn is_offline_domain_error(error : Error) -> Bool {
 }
 
 ///|
+#derive(FromJson)
 priv struct OfflineDispatcherHeartbeat {
   worker_kind : @offline.OfflineWorkerKind
-} derive(FromJson)
+}
 
 ///|
 async fn ApiService::offline_dispatcher_heartbeat(

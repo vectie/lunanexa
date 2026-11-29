@@ -1,4 +1,5 @@
 ///|
+#derive(Eq)
 pub(all) enum Field {
   Profile
   ModelDigest
@@ -11,12 +12,13 @@ pub(all) enum Field {
   MaximumP95
   MinimumThroughput
   MaximumFailures
-} derive(Eq)
+}
 
 ///|
 pub extend Field with Eq::{not_equal, equal}
 
 ///|
+#derive(Eq)
 pub(all) struct Draft {
   profile : String
   model_digest : String
@@ -29,12 +31,13 @@ pub(all) struct Draft {
   maximum_p95 : String
   minimum_throughput : String
   maximum_failures : String
-} derive(Eq)
+}
 
 ///|
 pub extend Draft with Eq::{not_equal, equal}
 
 ///|
+#derive(Eq)
 pub(all) struct State {
   revision : Int32
   refresh_sequence : Int32
@@ -56,12 +59,13 @@ pub(all) struct State {
   change_analysis : ChangeState
   csv : CsvState
   error : String?
-} derive(Eq)
+}
 
 ///|
 pub extend State with Eq::{not_equal, equal}
 
 ///|
+#derive(Eq)
 pub(all) enum Message {
   RefreshRecorded
   RecordedLoaded(Int32, Result[ConsoleTelemetrySnapshot, String])
@@ -99,7 +103,7 @@ pub(all) enum Message {
   AddCsv
   ClearCsv
   Reset
-} derive(Eq)
+}
 
 ///|
 pub extend Message with Eq::{not_equal, equal}

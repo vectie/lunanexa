@@ -7,47 +7,50 @@ import {
 }
 
 // Values
-pub fn authenticated_transport(String, String, String) -> (async (String, String, Json?) -> (Int, Json)) raise ReservationHostError
+pub fn authenticated_transport(String, String, String) -> (async (String, String, @json.Json?) -> (Int32, @json.Json)) raise ReservationHostError
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror ReservationHostError {
   InvalidConfiguration
   InvalidObservation
   ApiUnavailable
   NodeOccupied
   ReservationConflict
-} derive(Eq, @debug.Debug)
+}
 pub fn ReservationHostError::equal(Self, Self) -> Bool
 pub fn ReservationHostError::not_equal(Self, Self) -> Bool
 pub fn ReservationHostError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(@json.FromJson)
 pub(all) struct InfrastructurePod {
   namespace_name : String
   service_account : String
   label_key : String
   label_value : String
-} derive(@json.FromJson)
-pub fn InfrastructurePod::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+}
+pub fn InfrastructurePod::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 
+#derive(Eq, @debug.Debug)
 pub(all) enum ObservedState {
   Exclusive
   Released
-} derive(Eq, @debug.Debug)
+}
 pub fn ObservedState::equal(Self, Self) -> Bool
 pub fn ObservedState::not_equal(Self, Self) -> Bool
 pub fn ObservedState::to_repr(Self) -> @debug.Repr
 
 pub struct ReservationHost {
-  transport : async (String, String, Json?) -> (Int, Json)
+  transport : async (String, String, @json.Json?) -> (Int32, @json.Json)
   workload_namespaces : Array[String]
   infrastructure : Array[InfrastructurePod]
 }
-pub fn ReservationHost::new(async (String, String, Json?) -> (Int, Json), String, Array[InfrastructurePod], workload_namespaces? : Array[String]) -> Self raise ReservationHostError
+pub fn ReservationHost::new(async (String, String, @json.Json?) -> (Int32, @json.Json), String, Array[InfrastructurePod], workload_namespaces? : Array[String]) -> Self raise ReservationHostError
 pub async fn ReservationHost::release(Self, String, String) -> ObservedState
 pub async fn ReservationHost::reserve(Self, String, String) -> ObservedState
 
 // Type aliases
-pub type Transport = async (String, String, Json?) -> (Int, Json)
+pub type Transport = async (String, String, @json.Json?) -> (Int32, @json.Json)
 
 // Traits

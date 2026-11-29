@@ -243,7 +243,7 @@ fn positive_integer(
       "CSV record \{record}, column \{header}: expected positive whole decimal integer",
     )
   }
-  let number = @string.parse_int64(value, base=10) catch {
+  let number = @string.parse_int64(value, radix=10) catch {
     _ =>
       raise InvalidInput(
         "CSV record \{record}, column \{header}: integer exceeds Int64 range",

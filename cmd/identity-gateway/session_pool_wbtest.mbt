@@ -40,9 +40,9 @@ async fn gateway_pool_scenario(url : String) -> Unit {
     expires_unix_ms: now + 60000L,
   }
   let first = store.create(session)
-  defer ignore(store.delete(first))
+  defer @async.protect_from_cancel(() => ignore(store.delete(first)))
   let second = store.create({ ..session, subject: "independent", })
-  defer ignore(store.delete(second))
+  defer @async.protect_from_cancel(() => ignore(store.delete(second)))
   let blocker = setup.acquire()
   defer blocker.release()
   ignore(blocker.execute("BEGIN"))
@@ -58,7 +58,9 @@ async fn gateway_pool_scenario(url : String) -> Unit {
       store.replace(first, { ..session, last_used_unix_ms: now + 1L, })
     })
     @async.sleep(50)
-    errdefer ignore(blocker.execute("ROLLBACK"))
+    errdefer @async.protect_from_cancel(() => {
+      ignore(blocker.execute("ROLLBACK"))
+    })
     let other = @async.with_timeout(500, () => store.load(second))
     assert_true(other is Some({ subject: "independent", .. }))
     ignore(blocker.execute("ROLLBACK"))

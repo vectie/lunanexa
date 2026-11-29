@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ActiveAdmission {
   workload_id : String
   tenant_ref : String
@@ -6,7 +7,7 @@ pub(all) struct ActiveAdmission {
   deadline_unix_ms : Int64
   priority : @contracts.Priority
   started_unix_ms : Int64?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ActiveAdmission with Debug::{to_repr}
@@ -21,12 +22,13 @@ pub extend ActiveAdmission with ToJson::{to_json}
 pub extend ActiveAdmission with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct TenantUsage {
   tenant_ref : String
   accelerator_ms : Int64
   completed_workloads : Int64
   window_started_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend TenantUsage with Debug::{to_repr}
@@ -41,6 +43,7 @@ pub extend TenantUsage with ToJson::{to_json}
 pub extend TenantUsage with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct SchedulerSnapshot {
   schema_version : String
   capacity : Int32
@@ -51,7 +54,7 @@ pub(all) struct SchedulerSnapshot {
   queued_count : Int32?
   running_count : Int32?
   node_reservations : Array[NodeReservation]?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend SchedulerSnapshot with Debug::{to_repr}
@@ -66,9 +69,10 @@ pub extend SchedulerSnapshot with ToJson::{to_json}
 pub extend SchedulerSnapshot with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror SchedulerStateError {
   InvalidSchedulerState(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend SchedulerStateError with Debug::{to_repr}

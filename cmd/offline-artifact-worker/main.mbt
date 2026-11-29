@@ -5,6 +5,7 @@ const MaximumJobBytes : Int32 = 1048576
 const MaximumVisualEvidenceBytes : Int32 = 20971520
 
 ///|
+#derive(Debug, Eq, FromJson, ToJson)
 pub(all) struct OfflineArtifactJob {
   schema_version : Int32
   request : @offline.ArtifactGenerationRequest
@@ -15,16 +16,18 @@ pub(all) struct OfflineArtifactJob {
   render_manifest_filename : String
   docx_replacements : Array[@worker.TextReplacement]
   xlsx_replacements : Array[@worker.CellReplacement]
-} derive(Debug, Eq, FromJson, ToJson)
+}
 
 ///|
+#derive(Debug, Eq, FromJson, ToJson)
 pub(all) struct RenderVisualEvidence {
   page_or_sheet_index : Int32
   filename : String
   sha256 : String
-} derive(Debug, Eq, FromJson, ToJson)
+}
 
 ///|
+#derive(Debug, Eq, FromJson, ToJson)
 pub(all) struct RenderEvidenceManifest {
   schema_version : Int32
   request_id : String
@@ -38,7 +41,7 @@ pub(all) struct RenderEvidenceManifest {
   moonleaf : @render.Evidence
   visual_evidence : Array[RenderVisualEvidence]
   signature : String
-} derive(Debug, Eq, FromJson, ToJson)
+}
 
 ///|
 fn required_env(name : String) -> String raise Failure {
@@ -577,7 +580,7 @@ async fn run_job(
       PrintReadyContractPdf => "application/pdf"
       _ => raise Failure("unsupported artifact kind")
     },
-    byte_count: Int64::from_int(artifact_bytes.length()),
+    byte_count: artifact_bytes.length().to_int64(),
     sha256: artifact_sha256,
     worker_receipt: "moonleaf:\{@crypto.bytes_to_hex_string(@crypto.sha256(@utf8.encode("\{job.request.request_id}|\{artifact_sha256}|\{visual_evidence_sha256}|\{render_evidence.renderer_receipt}")))}",
     verified: true,

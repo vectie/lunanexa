@@ -82,6 +82,7 @@ pub fn cx7_pair_members(names : Array[(String, String)]) -> Array[String] {
 }
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum Capability {
   TextGenerate
   EmbeddingCreate
@@ -90,7 +91,7 @@ pub(all) enum Capability {
   AudioGenerate
   ModelEvaluate
   ModelTrain
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend Capability with Debug::{to_repr}
@@ -105,12 +106,13 @@ pub extend Capability with ToJson::{to_json}
 pub extend Capability with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum DataClass {
   Public
   Internal
   Confidential
   Restricted
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend DataClass with Debug::{to_repr}
@@ -125,11 +127,12 @@ pub extend DataClass with ToJson::{to_json}
 pub extend DataClass with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum RetentionPolicy {
   Ephemeral
   RetainUntil(Int64)
   EvaluationCapture(consent_receipt~ : String)
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RetentionPolicy with Debug::{to_repr}
@@ -144,12 +147,13 @@ pub extend RetentionPolicy with ToJson::{to_json}
 pub extend RetentionPolicy with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum Priority {
   Background
   Normal
   Interactive
   Critical
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend Priority with Debug::{to_repr}
@@ -164,11 +168,12 @@ pub extend Priority with ToJson::{to_json}
 pub extend Priority with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum LatencyClass {
   Batch
   Standard
   Realtime
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LatencyClass with Debug::{to_repr}
@@ -183,6 +188,7 @@ pub extend LatencyClass with ToJson::{to_json}
 pub extend LatencyClass with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ResourceCeiling {
   /// Northbound admission safety ceiling measured as UTF-8 bytes of the
   /// canonical `payload` JSON. Runtime-reported provider units remain separate
@@ -191,7 +197,7 @@ pub(all) struct ResourceCeiling {
   max_output_units : Int32
   max_runtime_ms : Int64
   max_accelerator_memory_mib : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ResourceCeiling with Debug::{to_repr}
@@ -206,12 +212,13 @@ pub extend ResourceCeiling with ToJson::{to_json}
 pub extend ResourceCeiling with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct DataPolicy {
   classification : DataClass
   retention : RetentionPolicy
   allow_cache : Bool
   allow_training_reuse : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend DataPolicy with Debug::{to_repr}
@@ -226,6 +233,7 @@ pub extend DataPolicy with ToJson::{to_json}
 pub extend DataPolicy with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct WorkloadEnvelope {
   version : String
   idempotency_key : String
@@ -243,7 +251,7 @@ pub(all) struct WorkloadEnvelope {
   stream : Bool
   output_format : String
   trace_token : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend WorkloadEnvelope with Debug::{to_repr}
@@ -258,6 +266,7 @@ pub extend WorkloadEnvelope with ToJson::{to_json}
 pub extend WorkloadEnvelope with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum WorkloadState {
   Submitted
   Admitted
@@ -268,7 +277,7 @@ pub(all) enum WorkloadState {
   Failed
   Cancelled
   Rejected
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend WorkloadState with Debug::{to_repr}
@@ -283,6 +292,7 @@ pub extend WorkloadState with ToJson::{to_json}
 pub extend WorkloadState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ErrorCode {
   InvalidRequest
   Unauthenticated
@@ -293,7 +303,7 @@ pub(all) enum ErrorCode {
   RuntimeUnavailable
   CancelledByCaller
   Internal
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ErrorCode with Debug::{to_repr}
@@ -308,12 +318,13 @@ pub extend ErrorCode with ToJson::{to_json}
 pub extend ErrorCode with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct PublicError {
   code : ErrorCode
   message : String
   retryable : Bool
   correlation_receipt : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend PublicError with Debug::{to_repr}
@@ -328,12 +339,13 @@ pub extend PublicError with ToJson::{to_json}
 pub extend PublicError with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct Usage {
   input_units : Int32
   output_units : Int32
   accelerator_ms : Int64
   queue_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend Usage with Debug::{to_repr}
@@ -348,12 +360,13 @@ pub extend Usage with ToJson::{to_json}
 pub extend Usage with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct Timing {
   accepted_unix_ms : Int64
   started_unix_ms : Int64
   first_output_unix_ms : Int64
   completed_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend Timing with Debug::{to_repr}
@@ -368,6 +381,7 @@ pub extend Timing with ToJson::{to_json}
 pub extend Timing with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct WorkloadResponse {
   version : String
   workload_id : String
@@ -383,7 +397,7 @@ pub(all) struct WorkloadResponse {
   timing : Timing
   retryable : Bool
   audit_receipt : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend WorkloadResponse with Debug::{to_repr}
@@ -398,12 +412,13 @@ pub extend WorkloadResponse with ToJson::{to_json}
 pub extend WorkloadResponse with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum StreamEventKind {
   Chunk
   Completed
   Failed
   Cancelled
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend StreamEventKind with Debug::{to_repr}
@@ -418,13 +433,14 @@ pub extend StreamEventKind with ToJson::{to_json}
 pub extend StreamEventKind with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct WorkloadStreamEvent {
   workload_id : String
   sequence : Int32
   kind : StreamEventKind
   output : Json?
   response : WorkloadResponse?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend WorkloadStreamEvent with Debug::{to_repr}
@@ -439,6 +455,7 @@ pub extend WorkloadStreamEvent with ToJson::{to_json}
 pub extend WorkloadStreamEvent with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ModelState {
   Candidate
   Verified
@@ -446,7 +463,7 @@ pub(all) enum ModelState {
   Approved
   Deprecated
   Revoked
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ModelState with Debug::{to_repr}
@@ -461,6 +478,7 @@ pub extend ModelState with ToJson::{to_json}
 pub extend ModelState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum DeploymentState {
   Pending
   Preparing
@@ -470,7 +488,7 @@ pub(all) enum DeploymentState {
   Stopped
   Degraded
   Failed
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend DeploymentState with Debug::{to_repr}
@@ -485,6 +503,7 @@ pub extend DeploymentState with ToJson::{to_json}
 pub extend DeploymentState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum NodeState {
   Enrolling
   Active
@@ -492,7 +511,7 @@ pub(all) enum NodeState {
   Draining
   Unreachable
   Retired
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend NodeState with Debug::{to_repr}
@@ -507,12 +526,13 @@ pub extend NodeState with ToJson::{to_json}
 pub extend NodeState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ArtifactRef {
   digest : String
   uri : String
   size_bytes : Int64
   signature_ref : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ArtifactRef with Debug::{to_repr}
@@ -527,6 +547,7 @@ pub extend ArtifactRef with ToJson::{to_json}
 pub extend ArtifactRef with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RuntimeSpec {
   name : String
   image_digest : String
@@ -535,7 +556,7 @@ pub(all) struct RuntimeSpec {
   capabilities : Array[Capability]
   supports_batching : Bool
   supports_multi_node : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RuntimeSpec with Debug::{to_repr}
@@ -550,6 +571,7 @@ pub extend RuntimeSpec with ToJson::{to_json}
 pub extend RuntimeSpec with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ModelRecord {
   model_id : String
   version : String
@@ -559,7 +581,7 @@ pub(all) struct ModelRecord {
   compatible_architectures : Array[String]
   minimum_memory_mib : Int32
   state : ModelState
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ModelRecord with Debug::{to_repr}
@@ -574,12 +596,13 @@ pub extend ModelRecord with ToJson::{to_json}
 pub extend ModelRecord with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ResourceLimits {
   accelerator_count : Int32
   accelerator_memory_mib : Int32
   cpu_millis : Int32
   memory_mib : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ResourceLimits with Debug::{to_repr}
@@ -594,11 +617,12 @@ pub extend ResourceLimits with ToJson::{to_json}
 pub extend ResourceLimits with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct NetworkPolicy {
   allow_controller : Bool
   allow_artifact_store : Bool
   allowed_egress : Array[String]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend NetworkPolicy with Debug::{to_repr}
@@ -613,12 +637,13 @@ pub extend NetworkPolicy with ToJson::{to_json}
 pub extend NetworkPolicy with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct HealthPolicy {
   readiness_path : String
   interval_ms : Int32
   failure_threshold : Int32
   termination_grace_ms : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend HealthPolicy with Debug::{to_repr}
@@ -636,6 +661,7 @@ pub extend HealthPolicy with FromJson::{from_json}
 /// One member of a paired placement. The four values are all-or-nothing: a
 /// rank is meaningless without the group it belongs to and the size of that
 /// group, so they travel together or not at all.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct AssignmentGroup {
   group_id : String
   /// 0 is the head: the member that serves traffic and exports the peer's
@@ -645,7 +671,7 @@ pub(all) struct AssignmentGroup {
   world_size : Int32
   /// The peer's address on the private fabric, for rank coordination.
   peer_endpoint : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend AssignmentGroup with Debug::{to_repr}
@@ -660,10 +686,11 @@ pub extend AssignmentGroup with ToJson::{to_json}
 pub extend AssignmentGroup with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct AssignmentReservation {
   reservation_id : String
   tenant_ref : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend AssignmentReservation with Debug::{to_repr}
@@ -678,6 +705,7 @@ pub extend AssignmentReservation with ToJson::{to_json}
 pub extend AssignmentReservation with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct DesiredAssignment {
   assignment_id : String
   deployment_id : String
@@ -699,7 +727,7 @@ pub(all) struct DesiredAssignment {
   /// Controller-validated ownership; absent for legacy/shared assignments.
   reservation : AssignmentReservation?
   signature : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend DesiredAssignment with Debug::{to_repr}
@@ -714,13 +742,14 @@ pub extend DesiredAssignment with ToJson::{to_json}
 pub extend DesiredAssignment with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct AcceleratorInventory {
   device_id : String
   architecture : String
   memory_total_mib : Int32
   memory_free_mib : Int32
   healthy : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend AcceleratorInventory with Debug::{to_repr}
@@ -735,6 +764,7 @@ pub extend AcceleratorInventory with ToJson::{to_json}
 pub extend AcceleratorInventory with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct NodeInventory {
   node_id : String
   agent_version : String
@@ -743,7 +773,7 @@ pub(all) struct NodeInventory {
   accelerators : Array[AcceleratorInventory]
   labels : Map[String, String]
   taints : Array[String]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend NodeInventory with Debug::{to_repr}
@@ -758,6 +788,7 @@ pub extend NodeInventory with ToJson::{to_json}
 pub extend NodeInventory with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, FromJson)
 pub(all) struct NodeHeartbeat {
   node_id : String
   state : NodeState
@@ -768,7 +799,7 @@ pub(all) struct NodeHeartbeat {
   runtime_endpoints : Array[RuntimeEndpoint]?
   timestamp_unix_ms : Int64
   signature : String
-} derive(Debug, Eq, FromJson)
+}
 
 ///|
 pub extend NodeHeartbeat with Debug::{to_repr}
@@ -780,13 +811,14 @@ pub extend NodeHeartbeat with Eq::{not_equal, equal}
 pub extend NodeHeartbeat with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct NodeDirective {
   node_id : String
   desired_state : NodeState
   generation : Int64
   issued_unix_ms : Int64
   receipt : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend NodeDirective with Debug::{to_repr}
@@ -801,13 +833,14 @@ pub extend NodeDirective with ToJson::{to_json}
 pub extend NodeDirective with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct TelemetrySample {
   node_id : String
   deployment_id : String
   metric : String
   value : Double
   timestamp_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend TelemetrySample with Debug::{to_repr}
@@ -822,10 +855,11 @@ pub extend TelemetrySample with ToJson::{to_json}
 pub extend TelemetrySample with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RegistryLicenseSummary {
   license_id : String
   status : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RegistryLicenseSummary with Debug::{to_repr}
@@ -840,11 +874,12 @@ pub extend RegistryLicenseSummary with ToJson::{to_json}
 pub extend RegistryLicenseSummary with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RegistryEvaluationSummary {
   model_id : String
   model_version : String
   passed : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RegistryEvaluationSummary with Debug::{to_repr}
@@ -859,11 +894,12 @@ pub extend RegistryEvaluationSummary with ToJson::{to_json}
 pub extend RegistryEvaluationSummary with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RegistryAliasSummary {
   name : String
   model_id : String
   version : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RegistryAliasSummary with Debug::{to_repr}
@@ -878,13 +914,14 @@ pub extend RegistryAliasSummary with ToJson::{to_json}
 pub extend RegistryAliasSummary with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RegistryReadContract {
   models : Array[ModelRecord]
   licenses : Array[RegistryLicenseSummary]
   evaluations : Array[RegistryEvaluationSummary]
   aliases : Array[RegistryAliasSummary]
   runtimes : Array[RuntimeSpec]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RegistryReadContract with Debug::{to_repr}
@@ -899,12 +936,13 @@ pub extend RegistryReadContract with ToJson::{to_json}
 pub extend RegistryReadContract with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct SchedulerReadContract {
   quotas : Array[Json]
   active : Array[Json]
   queued_count : Int32?
   running_count : Int32?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend SchedulerReadContract with Debug::{to_repr}
@@ -919,13 +957,14 @@ pub extend SchedulerReadContract with ToJson::{to_json}
 pub extend SchedulerReadContract with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct BenchmarkReadSummary {
   run_id : String
   profile : String
   latency_p95_ms : Int32
   throughput_units_per_second : Int32
   failure_per_mille : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend BenchmarkReadSummary with Debug::{to_repr}
@@ -940,9 +979,10 @@ pub extend BenchmarkReadSummary with ToJson::{to_json}
 pub extend BenchmarkReadSummary with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct TelemetryReadContract {
   benchmark_summaries : Array[BenchmarkReadSummary]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend TelemetryReadContract with Debug::{to_repr}
@@ -957,6 +997,7 @@ pub extend TelemetryReadContract with ToJson::{to_json}
 pub extend TelemetryReadContract with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct AuditEvent {
   sequence : Int64
   event_id : String
@@ -971,7 +1012,7 @@ pub(all) struct AuditEvent {
   correlation_receipt : String
   previous_hash : String
   event_hash : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend AuditEvent with Debug::{to_repr}
@@ -986,12 +1027,13 @@ pub extend AuditEvent with ToJson::{to_json}
 pub extend AuditEvent with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct HealthResponse {
   product : String
   component : String
   version : String
   status : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend HealthResponse with Debug::{to_repr}

@@ -115,7 +115,13 @@ pub async fn WorkspaceHost::provision(
     placement
   }
   let name = resource_name(id)
-  errdefer (if self.require_exclusive { self.stop(id) catch { _ => () } })
+  errdefer @async.protect_from_cancel(() => {
+    if self.require_exclusive {
+      self.stop(id) catch {
+        _ => ()
+      }
+    }
+  })
   {
     let lock = self.workspace_lock(name)
     lock.acquire()

@@ -1,17 +1,20 @@
 ///|
+#derive(Debug, Eq)
 pub(all) enum SelfServiceProduct {
   SharedMaaS
   DedicatedMaaS
   BareGpu
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum OrganizationSetupMode {
   CreateCompany
   JoinCompany
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum SelfServiceStep {
   ChooseService
   Organization
@@ -19,9 +22,10 @@ pub(all) enum SelfServiceStep {
   Quote
   ContractPayment
   Provisioning
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum MachineOrderStatus {
   AwaitingPayment
   PaymentSettled
@@ -33,44 +37,49 @@ pub(all) enum MachineOrderStatus {
   CancelledOrder
   TerminatedOrder
   FailedOrder
-} derive(Debug, Eq)
+}
 
 ///|
 /// Redacted organization projection returned to the browser.
+#derive(Debug, Eq, FromJson)
 pub(all) struct SelfServiceOrganizationSummary {
   organization_id : String
   display_name : String
   state : @commercial.OrganizationState
   verification_ref : String?
   legal_profile : @commercial.OrganizationLegalProfile?
-} derive(Debug, Eq, FromJson)
+}
 
 ///|
+#derive(Debug, Eq, FromJson)
 pub(all) struct SelfServiceOrganizationVerificationRecord {
   provider : String
   state : String
   action_url : String?
   action_expires_unix_ms : Int64?
   updated_unix_ms : Int64
-} derive(Debug, Eq, FromJson)
+}
 
 ///|
+#derive(Debug, Eq, FromJson)
 pub(all) struct SelfServiceOrganizationVerificationView {
   required : Bool
   record : SelfServiceOrganizationVerificationRecord?
   blocker_code : String?
-} derive(Debug, Eq, FromJson)
+}
 
 ///|
 /// Browser view returned by `GET /v1/portal/self/organizations`.
+#derive(Debug, Eq, FromJson)
 pub(all) struct SelfServiceOrganizationView {
   organization : SelfServiceOrganizationSummary
   membership : @portal.EnterpriseMembership
   default_project_id : String?
   verification : SelfServiceOrganizationVerificationView?
-} derive(Debug, Eq, FromJson)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct SelfServiceOfferingView {
   offering_id : String
   kind : SelfServiceProduct
@@ -84,9 +93,10 @@ pub(all) struct SelfServiceOfferingView {
   price_summary : String
   allowed_model_template_refs : Array[String]
   available : Bool
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct SelfServiceQuoteView {
   quote_id : String
   offering_id : String
@@ -96,9 +106,10 @@ pub(all) struct SelfServiceQuoteView {
   money_scale : Int32
   valid_until_unix_ms : Int64
   terms_digest : String
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct SelfServiceOrderView {
   order_id : String
   kind : SelfServiceProduct
@@ -113,29 +124,32 @@ pub(all) struct SelfServiceOrderView {
   deployment_ref : String?
   generation : Int64
   updated_unix_ms : Int64
-} derive(Debug, Eq)
+}
 
 ///| Payment-provider projection returned with a newly created machine order.
 
 ///|
 /// It intentionally contains no provider secret or physical node identity.
+#derive(Debug, Eq)
 pub(all) struct SelfServiceCheckoutView {
   state : String
   provider : String
   action_url : String?
   action_expires_unix_ms : Int64?
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct SelfServiceTermsView {
   template_id : String
   version : String
   locale : String
   rendered_document_hash : String
   document_uri : String
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct SelfServiceState {
   selected_product : SelfServiceProduct?
   step : SelfServiceStep
@@ -171,9 +185,10 @@ pub(all) struct SelfServiceState {
   terms_reviewed : Bool
   action_loading : Bool
   action_error : String?
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum SelfServiceMessage {
   SelectProduct(SelfServiceProduct)
   SelectOrganization(String)
@@ -212,7 +227,7 @@ pub(all) enum SelfServiceMessage {
   PreviousSelfServiceStep
   RestartSelfService
   DismissSelfServiceError
-} derive(Debug, Eq)
+}
 
 ///|
 pub fn default_self_service_state() -> SelfServiceState {
@@ -1219,7 +1234,7 @@ fn organization_step(
                   id="company-invitation",
                   value=state.self_service.invitation_code,
                   maxlength=512,
-                  auto_complete=Off,
+                  auto_complete="off",
                   on_input=self_service_text_command(emit, value => {
                     InvitationCodeChanged(value)
                   }),
@@ -1511,7 +1526,7 @@ fn capacity_step(
                   id="self-service-unix-username",
                   value=state.self_service.unix_username,
                   maxlength=32,
-                  auto_complete=Off,
+                  auto_complete="off",
                   attrs=@html.Attrs::build().aria_invalid(
                     if state.self_service.unix_username.trim() != "" &&
                       !@portal.valid_unix_username(

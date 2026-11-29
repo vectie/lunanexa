@@ -11,6 +11,7 @@ fn machine_commerce_path(path : String) -> Bool {
 }
 
 ///|
+#derive(FromJson)
 priv struct SelfMachineQuoteRequest {
   quote_id : String
   idempotency_key : String
@@ -21,25 +22,28 @@ priv struct SelfMachineQuoteRequest {
   unix_username : String?
   requested_model_selector : String?
   model_template_ref : String?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct SelfMachineOrderRequest {
   order_id : String
   idempotency_key : String
   quote_id : String
-} derive(FromJson)
+}
 
 ///|
 /// The order, organization, project, model, endpoint and expiry are all
 /// server-derived. Only presentation metadata and a bounded quota are input.
+#derive(FromJson)
 priv struct SelfDedicatedAccessKeyRequest {
   key_id : String
   display_name : String
   maximum_requests : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct SelfMachineOrderAccessView {
   order_id : String
   offering_kind : @machinecommerce.MachineOfferingKind
@@ -48,12 +52,13 @@ priv struct SelfMachineOrderAccessView {
   model_selector : String?
   expires_unix_ms : Int64?
   machine_access_path : String?
-} derive(ToJson)
+}
 
 ///| The browser supplies only immutable presentation evidence. Organization,
 
 ///|
 /// subject, acceptance identity, intent, and timestamp are server-derived.
+#derive(FromJson)
 priv struct SelfMachineTermsAcceptanceRequest {
   idempotency_key : String
   template_version : String
@@ -61,7 +66,7 @@ priv struct SelfMachineTermsAcceptanceRequest {
   document_uri : String
   presentation_context_hash : String
   network_context_hash : String
-} derive(FromJson)
+}
 
 ///|
 fn decode_self_machine_quote(body : String) -> SelfMachineQuoteRequest? {

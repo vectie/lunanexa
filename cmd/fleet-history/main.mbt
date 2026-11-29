@@ -67,11 +67,11 @@ async fn main {
   execute() catch {
     @fleet.InvalidInput(message) => {
       @stdio.stderr.write("lunanexa-fleet-history: \{message}\n")
-      @sys.exit(1)
+      @env.exit(1)
     }
     error => {
       @stdio.stderr.write("lunanexa-fleet-history: \{error}\n")
-      @sys.exit(1)
+      @env.exit(1)
     }
   }
 }

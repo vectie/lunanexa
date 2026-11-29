@@ -1,10 +1,11 @@
 ///|
 /// A browser UI language supported across LunaNexa's operator and developer
 /// surfaces. Product-specific copy remains in the package that owns the view.
+#derive(Debug, Eq)
 pub(all) enum Locale {
   English
   ChineseSimplified
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend Locale with Debug::{to_repr}

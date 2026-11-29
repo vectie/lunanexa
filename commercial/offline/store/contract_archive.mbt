@@ -2,6 +2,7 @@
 /// Trusted renderer/storage callback, never customer input. `verified` attests
 /// to durable byte/digest verification by the authenticated storage worker;
 /// this store cannot itself prove remote object existence.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ContractArchiveObject {
   artifact_id : String
   object_ref : String
@@ -12,7 +13,7 @@ pub(all) struct ContractArchiveObject {
   stored_unix_ms : Int64
   verified : Bool
   active_content_detected : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ContractArchiveObject with Debug::{to_repr}

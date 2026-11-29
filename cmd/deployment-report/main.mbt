@@ -41,11 +41,11 @@ async fn main {
   execute() catch {
     @deployment_report.InvalidInput(message) => {
       @stdio.stderr.write("lunanexa-deployment-report: " + message + "\n")
-      @sys.exit(1)
+      @env.exit(1)
     }
     error => {
       @stdio.stderr.write("lunanexa-deployment-report: \{error}\n")
-      @sys.exit(1)
+      @env.exit(1)
     }
   }
 }

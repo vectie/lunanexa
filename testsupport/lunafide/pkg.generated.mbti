@@ -16,6 +16,7 @@ pub fn sign_webhook(WebhookEvent, String) -> String
 pub fn webhook_signature_valid(WebhookEvent, String) -> Bool
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror LunaFideError {
   InvalidRequest(String)
   IdempotencyConflict(String)
@@ -25,12 +26,13 @@ pub(all) suberror LunaFideError {
   ReplayWebhook(String)
   StaleWebhook(String)
   ExpiredWebhook(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn LunaFideError::equal(Self, Self) -> Bool
 pub fn LunaFideError::not_equal(Self, Self) -> Bool
 pub fn LunaFideError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct EnvelopeRecord {
   envelope_ref : String
   tenant_ref : String
@@ -41,13 +43,14 @@ pub(all) struct EnvelopeRecord {
   state : EnvelopeState
   expires_unix_ms : Int64
   executed_unix_ms : Int64?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn EnvelopeRecord::equal(Self, Self) -> Bool
-pub fn EnvelopeRecord::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn EnvelopeRecord::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn EnvelopeRecord::not_equal(Self, Self) -> Bool
-pub fn EnvelopeRecord::to_json(Self) -> Json
+pub fn EnvelopeRecord::to_json(Self) -> @json.Json
 pub fn EnvelopeRecord::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct EnvelopeRequest {
   protocol_version : String
   idempotency_key : String
@@ -58,13 +61,14 @@ pub(all) struct EnvelopeRequest {
   countersigner_ref : String?
   expires_unix_ms : Int64
   requested_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn EnvelopeRequest::equal(Self, Self) -> Bool
-pub fn EnvelopeRequest::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn EnvelopeRequest::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn EnvelopeRequest::not_equal(Self, Self) -> Bool
-pub fn EnvelopeRequest::to_json(Self) -> Json
+pub fn EnvelopeRequest::to_json(Self) -> @json.Json
 pub fn EnvelopeRequest::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum EnvelopeState {
   AwaitingSigner
   AwaitingCountersignature
@@ -72,27 +76,29 @@ pub(all) enum EnvelopeState {
   Declined
   Voided
   Expired
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn EnvelopeState::equal(Self, Self) -> Bool
-pub fn EnvelopeState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn EnvelopeState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn EnvelopeState::not_equal(Self, Self) -> Bool
-pub fn EnvelopeState::to_json(Self) -> Json
+pub fn EnvelopeState::to_json(Self) -> @json.Json
 pub fn EnvelopeState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct HealthPayload {
   identity : ServiceIdentity
   status : String
   state_backend : String
   observed_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn HealthPayload::equal(Self, Self) -> Bool
-pub fn HealthPayload::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn HealthPayload::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn HealthPayload::not_equal(Self, Self) -> Bool
-pub fn HealthPayload::to_json(Self) -> Json
+pub fn HealthPayload::to_json(Self) -> @json.Json
 pub fn HealthPayload::to_repr(Self) -> @debug.Repr
 
 type IdempotencyEntry
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct InvoiceAction {
   protocol_version : String
   idempotency_key : String
@@ -100,13 +106,14 @@ pub(all) struct InvoiceAction {
   invoice_ref : String
   reason_code : String
   acted_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn InvoiceAction::equal(Self, Self) -> Bool
-pub fn InvoiceAction::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn InvoiceAction::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn InvoiceAction::not_equal(Self, Self) -> Bool
-pub fn InvoiceAction::to_json(Self) -> Json
+pub fn InvoiceAction::to_json(Self) -> @json.Json
 pub fn InvoiceAction::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct InvoiceRecord {
   invoice_ref : String
   tenant_ref : String
@@ -119,13 +126,14 @@ pub(all) struct InvoiceRecord {
   issued_unix_ms : Int64
   voided_unix_ms : Int64?
   replaces_invoice_ref : String?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn InvoiceRecord::equal(Self, Self) -> Bool
-pub fn InvoiceRecord::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn InvoiceRecord::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn InvoiceRecord::not_equal(Self, Self) -> Bool
-pub fn InvoiceRecord::to_json(Self) -> Json
+pub fn InvoiceRecord::to_json(Self) -> @json.Json
 pub fn InvoiceRecord::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct InvoiceRequest {
   protocol_version : String
   idempotency_key : String
@@ -136,21 +144,22 @@ pub(all) struct InvoiceRequest {
   currency : String
   bill_content_sha256 : String
   requested_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn InvoiceRequest::equal(Self, Self) -> Bool
-pub fn InvoiceRequest::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn InvoiceRequest::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn InvoiceRequest::not_equal(Self, Self) -> Bool
-pub fn InvoiceRequest::to_json(Self) -> Json
+pub fn InvoiceRequest::to_json(Self) -> @json.Json
 pub fn InvoiceRequest::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum InvoiceState {
   Issued
   Voided
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn InvoiceState::equal(Self, Self) -> Bool
-pub fn InvoiceState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn InvoiceState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn InvoiceState::not_equal(Self, Self) -> Bool
-pub fn InvoiceState::to_json(Self) -> Json
+pub fn InvoiceState::to_json(Self) -> @json.Json
 pub fn InvoiceState::to_repr(Self) -> @debug.Repr
 
 pub struct LunaFide {
@@ -175,17 +184,19 @@ pub fn LunaFide::request_verification(Self, VerificationRequest) -> Verification
 pub fn LunaFide::resolve_verification(Self, VerificationResolution) -> VerificationRecord raise LunaFideError
 pub fn LunaFide::void_invoice(Self, InvoiceAction) -> InvoiceRecord raise LunaFideError
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum PaymentOutcome {
   Succeed
   Decline
   RequireReview
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn PaymentOutcome::equal(Self, Self) -> Bool
-pub fn PaymentOutcome::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn PaymentOutcome::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn PaymentOutcome::not_equal(Self, Self) -> Bool
-pub fn PaymentOutcome::to_json(Self) -> Json
+pub fn PaymentOutcome::to_json(Self) -> @json.Json
 pub fn PaymentOutcome::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct PaymentRecord {
   payment_ref : String
   tenant_ref : String
@@ -195,13 +206,14 @@ pub(all) struct PaymentRecord {
   state : PaymentState
   reason_code : String
   processed_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn PaymentRecord::equal(Self, Self) -> Bool
-pub fn PaymentRecord::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn PaymentRecord::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn PaymentRecord::not_equal(Self, Self) -> Bool
-pub fn PaymentRecord::to_json(Self) -> Json
+pub fn PaymentRecord::to_json(Self) -> @json.Json
 pub fn PaymentRecord::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct PaymentRequest {
   protocol_version : String
   idempotency_key : String
@@ -211,24 +223,26 @@ pub(all) struct PaymentRequest {
   currency : String
   simulated_outcome : PaymentOutcome
   requested_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn PaymentRequest::equal(Self, Self) -> Bool
-pub fn PaymentRequest::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn PaymentRequest::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn PaymentRequest::not_equal(Self, Self) -> Bool
-pub fn PaymentRequest::to_json(Self) -> Json
+pub fn PaymentRequest::to_json(Self) -> @json.Json
 pub fn PaymentRequest::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum PaymentState {
   Settled
   Declined
   UnderReview
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn PaymentState::equal(Self, Self) -> Bool
-pub fn PaymentState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn PaymentState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn PaymentState::not_equal(Self, Self) -> Bool
-pub fn PaymentState::to_json(Self) -> Json
+pub fn PaymentState::to_json(Self) -> @json.Json
 pub fn PaymentState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ServiceIdentity {
   service_name : String
   protocol_version : String
@@ -237,22 +251,24 @@ pub(all) struct ServiceIdentity {
   stores_real_pii : Bool
   stores_payment_credentials : Bool
   trust_claim : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ServiceIdentity::equal(Self, Self) -> Bool
-pub fn ServiceIdentity::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ServiceIdentity::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ServiceIdentity::not_equal(Self, Self) -> Bool
-pub fn ServiceIdentity::to_json(Self) -> Json
+pub fn ServiceIdentity::to_json(Self) -> @json.Json
 pub fn ServiceIdentity::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum ServiceMode {
   TestOnly
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ServiceMode::equal(Self, Self) -> Bool
-pub fn ServiceMode::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ServiceMode::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ServiceMode::not_equal(Self, Self) -> Bool
-pub fn ServiceMode::to_json(Self) -> Json
+pub fn ServiceMode::to_json(Self) -> @json.Json
 pub fn ServiceMode::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct SignatureAction {
   protocol_version : String
   idempotency_key : String
@@ -262,33 +278,36 @@ pub(all) struct SignatureAction {
   party : SignatureParty
   decision : SignatureDecision
   acted_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn SignatureAction::equal(Self, Self) -> Bool
-pub fn SignatureAction::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn SignatureAction::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn SignatureAction::not_equal(Self, Self) -> Bool
-pub fn SignatureAction::to_json(Self) -> Json
+pub fn SignatureAction::to_json(Self) -> @json.Json
 pub fn SignatureAction::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum SignatureDecision {
   Signed
   Declined
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn SignatureDecision::equal(Self, Self) -> Bool
-pub fn SignatureDecision::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn SignatureDecision::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn SignatureDecision::not_equal(Self, Self) -> Bool
-pub fn SignatureDecision::to_json(Self) -> Json
+pub fn SignatureDecision::to_json(Self) -> @json.Json
 pub fn SignatureDecision::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum SignatureParty {
   Signer
   Countersigner
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn SignatureParty::equal(Self, Self) -> Bool
-pub fn SignatureParty::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn SignatureParty::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn SignatureParty::not_equal(Self, Self) -> Bool
-pub fn SignatureParty::to_json(Self) -> Json
+pub fn SignatureParty::to_json(Self) -> @json.Json
 pub fn SignatureParty::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct VerificationRecord {
   verification_ref : String
   tenant_ref : String
@@ -298,13 +317,14 @@ pub(all) struct VerificationRecord {
   reason_code : String
   requested_unix_ms : Int64
   resolved_unix_ms : Int64?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn VerificationRecord::equal(Self, Self) -> Bool
-pub fn VerificationRecord::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn VerificationRecord::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn VerificationRecord::not_equal(Self, Self) -> Bool
-pub fn VerificationRecord::to_json(Self) -> Json
+pub fn VerificationRecord::to_json(Self) -> @json.Json
 pub fn VerificationRecord::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct VerificationRequest {
   protocol_version : String
   idempotency_key : String
@@ -312,13 +332,14 @@ pub(all) struct VerificationRequest {
   subject_ref : String
   subject_type : VerificationSubjectType
   requested_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn VerificationRequest::equal(Self, Self) -> Bool
-pub fn VerificationRequest::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn VerificationRequest::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn VerificationRequest::not_equal(Self, Self) -> Bool
-pub fn VerificationRequest::to_json(Self) -> Json
+pub fn VerificationRequest::to_json(Self) -> @json.Json
 pub fn VerificationRequest::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct VerificationResolution {
   protocol_version : String
   idempotency_key : String
@@ -327,35 +348,38 @@ pub(all) struct VerificationResolution {
   state : VerificationState
   reason_code : String
   resolved_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn VerificationResolution::equal(Self, Self) -> Bool
-pub fn VerificationResolution::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn VerificationResolution::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn VerificationResolution::not_equal(Self, Self) -> Bool
-pub fn VerificationResolution::to_json(Self) -> Json
+pub fn VerificationResolution::to_json(Self) -> @json.Json
 pub fn VerificationResolution::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum VerificationState {
   Pending
   Verified
   Rejected
   Expired
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn VerificationState::equal(Self, Self) -> Bool
-pub fn VerificationState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn VerificationState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn VerificationState::not_equal(Self, Self) -> Bool
-pub fn VerificationState::to_json(Self) -> Json
+pub fn VerificationState::to_json(Self) -> @json.Json
 pub fn VerificationState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum VerificationSubjectType {
   Organization
   Individual
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn VerificationSubjectType::equal(Self, Self) -> Bool
-pub fn VerificationSubjectType::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn VerificationSubjectType::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn VerificationSubjectType::not_equal(Self, Self) -> Bool
-pub fn VerificationSubjectType::to_json(Self) -> Json
+pub fn VerificationSubjectType::to_json(Self) -> @json.Json
 pub fn VerificationSubjectType::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct WebhookEvent {
   protocol_version : String
   provider : String
@@ -367,17 +391,18 @@ pub(all) struct WebhookEvent {
   sequence : Int64
   occurred_unix_ms : Int64
   idempotency_key : String
-  payload : Json
+  payload : @json.Json
   key_id : String
   auth_scheme : String
   signature : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn WebhookEvent::equal(Self, Self) -> Bool
-pub fn WebhookEvent::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WebhookEvent::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WebhookEvent::not_equal(Self, Self) -> Bool
-pub fn WebhookEvent::to_json(Self) -> Json
+pub fn WebhookEvent::to_json(Self) -> @json.Json
 pub fn WebhookEvent::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum WebhookKind {
   VerificationRequested
   VerificationResolved
@@ -387,11 +412,11 @@ pub(all) enum WebhookKind {
   InvoiceIssued
   InvoiceVoided
   InvoiceReissued
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn WebhookKind::equal(Self, Self) -> Bool
-pub fn WebhookKind::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WebhookKind::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WebhookKind::not_equal(Self, Self) -> Bool
-pub fn WebhookKind::to_json(Self) -> Json
+pub fn WebhookKind::to_json(Self) -> @json.Json
 pub fn WebhookKind::to_repr(Self) -> @debug.Repr
 
 pub struct WebhookReceiver {

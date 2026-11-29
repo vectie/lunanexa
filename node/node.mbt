@@ -4,6 +4,7 @@ pub fn health(version : String) -> @contracts.HealthResponse {
 }
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror NodeError {
   InvalidBootstrapToken
   BootstrapTokenExpired
@@ -14,7 +15,7 @@ pub(all) suberror NodeError {
   InvalidCertificateLifetime
   InvalidCertificateRenewal
   InvalidStateSchema
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend NodeError with Debug::{to_repr}
@@ -23,12 +24,13 @@ pub extend NodeError with Debug::{to_repr}
 pub extend NodeError with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct BootstrapToken {
   token_id : String
   secret : String
   expires_unix_ms : Int64
   used : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend BootstrapToken with Debug::{to_repr}
@@ -43,13 +45,14 @@ pub extend BootstrapToken with ToJson::{to_json}
 pub extend BootstrapToken with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct NodeCertificate {
   node_id : String
   serial : Int64
   issued_unix_ms : Int64
   expires_unix_ms : Int64
   public_key_ref : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend NodeCertificate with Debug::{to_repr}
@@ -64,10 +67,11 @@ pub extend NodeCertificate with ToJson::{to_json}
 pub extend NodeCertificate with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct NodeAuthority {
   node_id : String
   secret_digest : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend NodeAuthority with Debug::{to_repr}
@@ -89,12 +93,13 @@ pub struct EnrollmentService {
 }
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct EnrollmentSnapshot {
   schema_version : String
   tokens : Array[BootstrapToken]
   certificates : Array[NodeCertificate]
   authorities : Array[NodeAuthority]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend EnrollmentSnapshot with Debug::{to_repr}
@@ -414,6 +419,7 @@ pub struct NodeAgent {
 }
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct NodeAgentSnapshot {
   schema_version : String
   node_id : String
@@ -423,7 +429,7 @@ pub(all) struct NodeAgentSnapshot {
   assignments : Array[@contracts.DesiredAssignment]
   ready_assignment_ids : Array[String]?
   directive_generation : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend NodeAgentSnapshot with Debug::{to_repr}

@@ -1,6 +1,7 @@
 ///|
 /// Legacy caller-claim subjects retained for structural inspection. They are
 /// not the fixed trusted subjects of `LunaFluxPromotionCatalog`.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum LunaFluxApprovalSubject {
   RuntimeImage
   PhysicalTarget
@@ -10,7 +11,7 @@ pub(all) enum LunaFluxApprovalSubject {
   InvocationContract
   PhysicalServing
   BenchmarkComparison
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LunaFluxApprovalSubject with Debug::{to_repr}
@@ -27,11 +28,12 @@ pub extend LunaFluxApprovalSubject with FromJson::{from_json}
 ///|
 /// A decision asserted by untrusted promotion input. This is a claim, not
 /// verifier-issued authority.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum LunaFluxClaimedDecision {
   Pending
   Rejected
   Approved
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LunaFluxClaimedDecision with Debug::{to_repr}
@@ -49,12 +51,13 @@ pub extend LunaFluxClaimedDecision with FromJson::{from_json}
 /// An untrusted claim that one subject digest has an independently retained
 /// receipt. Callers can construct claims, but claims can never authorize
 /// routing without a separately integrated trusted verifier.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct LunaFluxApprovalClaim {
   subject : LunaFluxApprovalSubject
   subject_digest : String
   approval_receipt_digest : String
   decision : LunaFluxClaimedDecision
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LunaFluxApprovalClaim with Debug::{to_repr}
@@ -72,10 +75,11 @@ pub extend LunaFluxApprovalClaim with FromJson::{from_json}
 /// Only a qualified OpenAI Responses contract can use LunaNexa's existing
 /// production text adapter. The native-framed LunaFlux diagnostic protocol is
 /// intentionally represented as unqualified.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum LunaFluxInvocationProtocol {
   InvocationUnqualified
   OpenAiResponsesV1
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LunaFluxInvocationProtocol with Debug::{to_repr}
@@ -92,10 +96,11 @@ pub extend LunaFluxInvocationProtocol with FromJson::{from_json}
 ///|
 /// Readiness must be an independently reviewed HTTP contract. A TCP listener
 /// accepting connections is not readiness evidence.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum LunaFluxHealthProtocol {
   HealthReadinessUnqualified
   HttpJsonReadinessV1
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LunaFluxHealthProtocol with Debug::{to_repr}
@@ -113,10 +118,11 @@ pub extend LunaFluxHealthProtocol with FromJson::{from_json}
 /// LunaNexa needs an authenticated external control operation translated by
 /// deployment ownership into LunaFlux's inherited Unix-stream drain channel.
 /// LunaFlux exposes no HTTP drain route.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum LunaFluxDrainProtocol {
   DrainUnqualified
   AuthenticatedInheritedDrainV1
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LunaFluxDrainProtocol with Debug::{to_repr}
@@ -133,6 +139,7 @@ pub extend LunaFluxDrainProtocol with FromJson::{from_json}
 ///|
 /// Exact deployment-facing facts that have to be proven together. This type
 /// contains no credential; runtime credentials remain deployment-owned.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct LunaFluxServingContract {
   target_profile_digest : String
   target_architecture : String
@@ -149,7 +156,7 @@ pub(all) struct LunaFluxServingContract {
   invocation_protocol : LunaFluxInvocationProtocol
   health_protocol : LunaFluxHealthProtocol
   drain_protocol : LunaFluxDrainProtocol
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LunaFluxServingContract with Debug::{to_repr}
@@ -167,13 +174,14 @@ pub extend LunaFluxServingContract with FromJson::{from_json}
 /// Untrusted promotion input is separate from candidate metadata. No claim,
 /// endpoint, protocol, or benchmark fact is inferred from the candidate, and
 /// structural inspection of this input never grants routing authority.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct LunaFluxPromotionSubmission {
   schema_version : String
   candidate : LunaFluxCandidateManifest
   serving : LunaFluxServingContract
   benchmark_evidence_digest : String
   approval_claims : Array[LunaFluxApprovalClaim]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LunaFluxPromotionSubmission with Debug::{to_repr}
@@ -190,6 +198,7 @@ pub extend LunaFluxPromotionSubmission with FromJson::{from_json}
 ///|
 /// Opaque routing authority produced only by an exact local promotion-catalog
 /// match. There is deliberately no public constructor.
+#derive(Debug, Eq)
 #warnings("-struct_never_constructed")
 pub struct LunaFluxAdapterAuthority {
   runtime : @contracts.RuntimeSpec
@@ -214,7 +223,7 @@ pub struct LunaFluxAdapterAuthority {
   physical_serving_evidence_digest : String
   benchmark_evidence_digest : String
   approval_catalog_digest : String
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend LunaFluxAdapterAuthority with Debug::{to_repr}
@@ -223,6 +232,7 @@ pub extend LunaFluxAdapterAuthority with Debug::{to_repr}
 pub extend LunaFluxAdapterAuthority with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum LunaFluxPromotionBlocker {
   UnsupportedPromotionSchema
   CandidateManifestInvalid
@@ -264,7 +274,7 @@ pub(all) enum LunaFluxPromotionBlocker {
   SignedPromotionReceiptAuthenticationFailed(LunaFluxPromotionAuthoritySubject)
   PromotionVerifierCatalogRejected
   PromotionVerifierUnavailable
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LunaFluxPromotionBlocker with Debug::{to_repr}
@@ -279,12 +289,13 @@ pub extend LunaFluxPromotionBlocker with ToJson::{to_json}
 pub extend LunaFluxPromotionBlocker with FromJson::{from_json}
 
 ///|
+#derive(Debug)
 pub(all) struct LunaFluxPromotionReport {
   evidence_well_formed : Bool
   routable : Bool
   authority : LunaFluxAdapterAuthority?
   blockers : Array[LunaFluxPromotionBlocker]
-} derive(Debug)
+}
 
 ///|
 pub extend LunaFluxPromotionReport with Debug::{to_repr}

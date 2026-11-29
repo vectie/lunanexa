@@ -4,6 +4,7 @@ fn offline_commerce_path(path : String) -> Bool {
 }
 
 ///|
+#derive(FromJson)
 priv struct OfflineOrderIntent {
   order_id : String
   idempotency_key : String
@@ -16,7 +17,7 @@ priv struct OfflineOrderIntent {
   /// states. It travels on the order so the operator quotes the tier the
   /// customer actually chose instead of re-picking one.
   requested_undertaking_term : String?
-} derive(FromJson)
+}
 
 ///| Conservative interim policy. Customer requests cannot weaken commercial,
 
@@ -33,23 +34,27 @@ fn hybrid_offline_policy() -> @offline.FulfillmentPolicy {
 }
 
 ///|
+#derive(FromJson)
 priv struct OfflineQuoteAction {
   order_id : String
   quote : @offline.ImmutableQuote
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct OfflineGenerationResultAction {
   result : @offline.ArtifactGenerationResult
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct OfflineOrderAction {
   order_id : String
   expected_generation : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct OfflineFulfillmentAction {
   order_id : String
   expected_generation : Int64
@@ -57,18 +62,20 @@ priv struct OfflineFulfillmentAction {
   idempotency_key : String
   entitlement_kind : @offline.EntitlementKind
   authority_target_ref : String
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct OfflineReversalAction {
   reversal_id : String
   idempotency_key : String
   order_id : String
   expected_generation : Int64
   reason : @offline.CommercialReversalReason
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct OfflineReversalRecoveryAction {
   recovery_id : String
   idempotency_key : String
@@ -79,15 +86,16 @@ priv struct OfflineReversalRecoveryAction {
   replacement_reversal_id : String?
   authority_receipt : String
   reason_code : String
-} derive(FromJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct OfflineReadinessGateError {
   code : String
   message : String
   blocker_codes : Array[String]
   retryable : Bool
-} derive(ToJson)
+}
 
 ///|
 extend OfflineReadinessGateError with ToJson::{to_json}
@@ -183,6 +191,7 @@ async fn ApiService::offline_readiness_gate(
 }
 
 ///|
+#derive(FromJson)
 priv struct SelfUploadIntent {
   grant_id : String
   idempotency_key : String
@@ -193,18 +202,20 @@ priv struct SelfUploadIntent {
   allowed_media_types : Array[String]
   maximum_byte_count : Int64
   expires_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct SelfDownloadIntent {
   session_id : String
   idempotency_key : String
-} derive(FromJson)
+}
 
 ///| Trusted server-to-server intent. Object routing never crosses to the
 
 ///|
 /// browser, and the adapter receives only the digest of the one-time token.
+#derive(ToJson)
 priv struct OfflineTransferAdapterIntent {
   session_id : String
   idempotency_key : String
@@ -216,20 +227,22 @@ priv struct OfflineTransferAdapterIntent {
   expected_sha256 : String?
   expires_unix_ms : Int64
   upload_grant_id : String?
-} derive(ToJson)
+}
 
 ///|
 extend OfflineTransferAdapterIntent with ToJson::{to_json}
 
 ///|
+#derive(FromJson)
 priv struct OfflineTransferAdapterReceipt {
   session_id : String
   transfer_url : String
   expires_unix_ms : Int64
   provider_receipt : String
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct OfflineTransferCompletion {
   session_id : String
   session_token : String
@@ -237,13 +250,14 @@ priv struct OfflineTransferCompletion {
   byte_count : Int64
   sha256 : String
   provider_receipt : String
-} derive(FromJson)
+}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct OfflineUploadTransferView {
   evidence : @offline.OfflineUploadGrantView
   transfer : @offline.OfflineTransferGrant
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OfflineUploadTransferView with Debug::{to_repr}
@@ -258,6 +272,7 @@ pub extend OfflineUploadTransferView with ToJson::{to_json}
 pub extend OfflineUploadTransferView with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct OfflineArtifactView {
   artifact_id : String
   order_id : String
@@ -271,7 +286,7 @@ pub(all) struct OfflineArtifactView {
   scan_state : @offline.ArtifactScanState
   review_state : @offline.ArtifactReviewState
   created_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OfflineArtifactView with Debug::{to_repr}
@@ -409,7 +424,7 @@ async fn request_offline_transfer_adapter(
   if !content_type.map_or(false, value => value.has_prefix("application/json")) {
     raise Failure::Failure("offline transfer adapter response type rejected")
   }
-  let buffer = @buffer.Buffer(size_hint=4096)
+  let buffer = @buffer.Buffer(capacity=4096)
   for total = 0 {
     match stream.read_some(max_len=(4097 - total).min(4096)) {
       None => break
@@ -418,7 +433,7 @@ async fn request_offline_transfer_adapter(
         if next > 4096 {
           raise Failure::Failure("offline transfer adapter response too large")
         }
-        buffer.write_bytes(chunk)
+        buffer.write_bytesview(chunk)
         continue next
       }
     }
@@ -776,8 +791,10 @@ pub async fn ApiService::reconcile_offline_commerce(
 ) -> Unit {
   guard self.offline_commerce_store is Some(store) else { return }
   store.record_reconciler_attempt(now_unix_ms)
-  errdefer (ignore(store.record_reconciler_failure("OfflineReconcileFailed")) catch {
-    _ => ()
+  errdefer @async.protect_from_cancel(() => {
+    ignore(store.record_reconciler_failure("OfflineReconcileFailed")) catch {
+      _ => ()
+    }
   })
   self.reconcile_offline_commerce_pass(now_unix_ms)
   store.record_reconciler_success(@async.now())

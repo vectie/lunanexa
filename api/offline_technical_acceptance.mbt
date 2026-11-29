@@ -36,6 +36,7 @@ fn ApiService::technical_scope_allows(
 }
 
 ///|
+#derive(FromJson)
 priv struct TechnicalWaiverIntent {
   order_id : String
   expected_generation : Int64
@@ -45,7 +46,7 @@ priv struct TechnicalWaiverIntent {
   expires_unix_ms : Int64?
   user_authorization_ref : String
   reason : String
-} derive(FromJson)
+}
 
 ///|
 /// Actual signed-in identity and administrator grant remain mandatory. This

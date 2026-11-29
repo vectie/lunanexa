@@ -1,35 +1,40 @@
 ///|
+#derive(FromJson, ToJson)
 struct FontFile {
   family : String
   filename : String
   sha256 : String
   license_reference : String
-} derive(FromJson, ToJson)
+}
 
 ///|
+#derive(FromJson, ToJson)
 struct FontConfiguration {
   default_family : String
   fonts : Array[FontFile]
-} derive(FromJson, ToJson)
+}
 
 ///|
 /// Unknown replacement-plan properties belong to the preparation worker.
+#derive(FromJson)
 struct RenderJob {
   schema_version : Int32
   request : @offline.ArtifactGenerationRequest
   prepared_filename : String
   output_filename : String
   render_manifest_filename : String
-} derive(FromJson)
+}
 
 ///|
+#derive(ToJson)
 struct VisualEvidence {
   page_or_sheet_index : Int32
   filename : String
   sha256 : String
-} derive(ToJson)
+}
 
 ///|
+#derive(ToJson)
 struct Manifest {
   schema_version : Int32
   request_id : String
@@ -43,7 +48,7 @@ struct Manifest {
   moonleaf : @render.Evidence
   visual_evidence : Array[VisualEvidence]
   signature : String
-} derive(ToJson)
+}
 
 ///|
 fn required(name : String) -> String raise {

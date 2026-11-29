@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum RejectionReason {
   NoHealthyNode
   ArchitectureMismatch
@@ -11,7 +12,7 @@ pub(all) enum RejectionReason {
   AdmissionCapacityExceeded
   DeadlineImpossible
   WorkloadAlreadyActive
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RejectionReason with Debug::{to_repr}
@@ -26,6 +27,7 @@ pub extend RejectionReason with ToJson::{to_json}
 pub extend RejectionReason with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct NodeSnapshot {
   node_id : String
   /// The node this one names as its CX7 peer, or "" when it claims none. The
@@ -43,7 +45,7 @@ pub(all) struct NodeSnapshot {
   queue_depth : Int32
   reliability_per_mille : Int32
   accelerator_utilization_per_mille : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend NodeSnapshot with Debug::{to_repr}
@@ -58,6 +60,7 @@ pub extend NodeSnapshot with ToJson::{to_json}
 pub extend NodeSnapshot with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct PlacementRequirements {
   workload_id : String
   model_key : String
@@ -70,7 +73,7 @@ pub(all) struct PlacementRequirements {
   estimated_runtime_ms : Int64
   multi_node : Bool
   topology_profile : String?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend PlacementRequirements with Debug::{to_repr}
@@ -85,6 +88,7 @@ pub extend PlacementRequirements with ToJson::{to_json}
 pub extend PlacementRequirements with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ScorePolicy {
   version : String
   warm_model_weight : Int32
@@ -93,7 +97,7 @@ pub(all) struct ScorePolicy {
   reliability_weight : Int32
   utilization_weight : Int32
   validated_topology_profiles : Array[String]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ScorePolicy with Debug::{to_repr}
@@ -108,6 +112,7 @@ pub extend ScorePolicy with ToJson::{to_json}
 pub extend ScorePolicy with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CandidateScore {
   node_id : String
   total : Int32
@@ -116,7 +121,7 @@ pub(all) struct CandidateScore {
   queue : Int32
   reliability : Int32
   utilization : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CandidateScore with Debug::{to_repr}
@@ -131,10 +136,11 @@ pub extend CandidateScore with ToJson::{to_json}
 pub extend CandidateScore with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RejectedNode {
   node_id : String
   reasons : Array[RejectionReason]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RejectedNode with Debug::{to_repr}
@@ -149,6 +155,7 @@ pub extend RejectedNode with ToJson::{to_json}
 pub extend RejectedNode with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct PlacementDecision {
   workload_id : String
   policy_version : String
@@ -158,7 +165,7 @@ pub(all) struct PlacementDecision {
   selected_pair : Array[String]
   candidates : Array[CandidateScore]
   rejected : Array[RejectedNode]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend PlacementDecision with Debug::{to_repr}
@@ -173,12 +180,13 @@ pub extend PlacementDecision with ToJson::{to_json}
 pub extend PlacementDecision with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror Cx7PairError {
   /// The request did not name the one profile this platform admits.
   PairTopologyNotValidated(String)
   /// No two schedulable nodes named each other over CX7.
   NoValidatedCx7Pair
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend Cx7PairError with Debug::{to_repr}
@@ -354,12 +362,13 @@ pub fn place(
 }
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct TenantQuota {
   tenant_ref : String
   max_inflight : Int32
   max_accelerator_ms : Int64
   window_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend TenantQuota with Debug::{to_repr}
@@ -374,10 +383,11 @@ pub extend TenantQuota with ToJson::{to_json}
 pub extend TenantQuota with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum AdmissionResult {
   Accepted(queue_position~ : Int32)
   Rejected(reason~ : RejectionReason)
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend AdmissionResult with Debug::{to_repr}
@@ -529,11 +539,12 @@ pub fn retry_allowed(
 }
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CapacityForecast {
   schedulable_nodes : Int32
   total_free_memory_mib : Int32
   estimated_additional_instances : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CapacityForecast with Debug::{to_repr}

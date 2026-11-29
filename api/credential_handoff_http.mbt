@@ -16,9 +16,10 @@ fn credential_issuer_adapter_path(path : String) -> Bool {
 }
 
 ///|
+#derive(FromJson)
 priv struct CredentialRedemptionRequest {
   expected_generation : Int64
-} derive(FromJson)
+}
 
 ///|
 fn decode_credential_redemption(body : String) -> CredentialRedemptionRequest? {

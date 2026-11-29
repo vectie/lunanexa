@@ -2,11 +2,12 @@
 /// An approved undertaking is the commercial authority for an organization
 /// allocation. The browser supplies only the order and the exact node set;
 /// identity, lease lifetime, price and node count come from durable records.
+#derive(FromJson)
 priv struct UndertakingAllocationRequest {
   order_id : String
   node_ids : Array[String]
   readiness_confirmation : String
-} derive(FromJson)
+}
 
 ///|
 fn undertaking_allocation_path(path : String) -> Bool {

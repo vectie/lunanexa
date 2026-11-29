@@ -106,7 +106,7 @@ fn FakeApi::transport(self : FakeApi) -> @kubernetes.Transport {
                 "value": 1,
                 ..
               },
-            ]
+            ],
           ) &&
           expected == uid,
         )

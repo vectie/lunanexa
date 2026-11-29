@@ -7,7 +7,7 @@ async fn limited(reader : &@io.Reader, limit : Int32) -> Bytes {
     if size > limit {
       raise LifecycleError::InvalidResource
     }
-    buffer.write_bytes(bytes)
+    buffer.write_bytesview(bytes)
   }
   buffer.to_bytes()
 }

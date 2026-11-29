@@ -6,16 +6,18 @@ const MaximumRequestBytes : Int32 = 16777216
 const FlowLifetimeMs : Int64 = 600000L
 
 ///|
+#derive(Eq)
 priv enum GatewayMode {
   Proxy
   Relay
-} derive(Eq)
+}
 
 ///|
+#derive(Eq)
 priv enum BrowserAudience {
   Operator
   Enterprise
-} derive(Eq)
+}
 
 ///|
 fn BrowserAudience::name(self : BrowserAudience) -> String {
@@ -70,6 +72,7 @@ priv struct GatewayConfig {
 }
 
 ///|
+#derive(ToJson, FromJson)
 priv struct GatewayCookie {
   kind : String
   audience : String
@@ -86,28 +89,31 @@ priv struct GatewayCookie {
   created_unix_ms : Int64
   last_used_unix_ms : Int64
   expires_unix_ms : Int64
-} derive(ToJson, FromJson)
+}
 
 ///|
 extend GatewayCookie with ToJson::{to_json}
 
 ///|
+#derive(FromJson)
 priv struct OidcDiscovery {
   issuer : String
   authorization_endpoint : String
   token_endpoint : String
   userinfo_endpoint : String
   introspection_endpoint : String?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct OidcTokenResponse {
   access_token : String
   id_token : String
   token_type : String
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct IdTokenClaims {
   iss : String
   sub : String
@@ -117,37 +123,42 @@ priv struct IdTokenClaims {
   nbf : Int32?
   iat : Int32?
   nonce : String?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct UserInfo {
   sub : String
   email : String?
   name : String?
   preferred_username : String?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct Introspection {
   active : Bool
   sub : String?
   client_id : String?
   azp : String?
   exp : Int32?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ControllerSessionView {
   expires_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct IssuedControllerSession {
   session : ControllerSessionView
   secret : String
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct RegisteredControllerSession {
   session : IssuedControllerSession
-} derive(FromJson)
+}

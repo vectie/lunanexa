@@ -1,12 +1,13 @@
 ///|
 /// The same raw operator API contract is decoded by the production console and
 /// fixture tests. Summaries are retained for the legacy dashboard only.
+#derive(FromJson, ToJson, Eq)
 pub(all) struct ConsoleTelemetrySnapshot {
   schema_version : String?
   samples : Array[@contracts.TelemetrySample]
   benchmark_runs : Array[@benchmark.BenchmarkRun]?
   benchmark_summaries : Array[@contracts.BenchmarkReadSummary]
-} derive(FromJson, ToJson, Eq)
+}
 
 ///|
 pub extend ConsoleTelemetrySnapshot with FromJson::{from_json}
@@ -71,6 +72,7 @@ pub fn refresh_telemetry(
 }
 
 ///|
+#derive(Eq)
 pub(all) enum MetadataField {
   Origin
   SourceRef
@@ -78,12 +80,13 @@ pub(all) enum MetadataField {
   OutputUnit
   MemoryTotal
   MemoryPeak
-} derive(Eq)
+}
 
 ///|
 pub extend MetadataField with Eq::{equal, not_equal}
 
 ///|
+#derive(Eq)
 pub(all) struct MetadataDraft {
   origin : String
   source_ref : String
@@ -91,17 +94,18 @@ pub(all) struct MetadataDraft {
   output_unit : String
   memory_total : String
   memory_peak : String
-} derive(Eq)
+}
 
 ///|
 pub extend MetadataDraft with Eq::{equal, not_equal}
 
 ///|
+#derive(Eq)
 pub(all) struct Recording {
   run : @benchmark.BenchmarkRun
   snapshot_digest : String
   metadata : MetadataDraft
-} derive(Eq)
+}
 
 ///|
 pub extend Recording with Eq::{equal, not_equal}

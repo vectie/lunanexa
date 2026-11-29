@@ -1,10 +1,11 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum Role {
   Administrator
   Operator
   Auditor
   InferenceCaller
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend Role with Debug::{to_repr}
@@ -19,6 +20,7 @@ pub extend Role with ToJson::{to_json}
 pub extend Role with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum Permission {
   EnrollNode
   ManageModel
@@ -26,7 +28,7 @@ pub(all) enum Permission {
   ChangePolicy
   ReadAudit
   InvokeModel
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend Permission with Debug::{to_repr}
@@ -52,12 +54,13 @@ pub fn authorized(role : Role, permission : Permission) -> Bool {
 }
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct SecretReference {
   name : String
   version : Int64
   provider_ref : String
   rotated_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend SecretReference with Debug::{to_repr}
@@ -86,11 +89,12 @@ pub fn SecretReference::rotate(
 }
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct SignedSubject {
   digest : String
   signer : String
   signature_ref : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend SignedSubject with Debug::{to_repr}
@@ -105,10 +109,11 @@ pub extend SignedSubject with ToJson::{to_json}
 pub extend SignedSubject with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct TrustPolicy {
   allowed_signers : Array[String]
   require_sha256 : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend TrustPolicy with Debug::{to_repr}
@@ -135,6 +140,7 @@ pub fn strict_runtime_network_policy() -> @contracts.NetworkPolicy {
 }
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RequestLog {
   workload_id : String
   tenant_ref : String
@@ -142,7 +148,7 @@ pub(all) struct RequestLog {
   model_selector : String
   classification : @contracts.DataClass
   trace_token : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RequestLog with Debug::{to_repr}
@@ -171,12 +177,13 @@ pub fn redacted_request_log(
 }
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RetentionRecord {
   workload_id : String
   expires_unix_ms : Int64
   consent_receipt : String
   encrypted_object_ref : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RetentionRecord with Debug::{to_repr}
@@ -191,12 +198,13 @@ pub extend RetentionRecord with ToJson::{to_json}
 pub extend RetentionRecord with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct DeletionReceipt {
   workload_id : String
   deleted_unix_ms : Int64
   object_ref_hash : String
   policy_receipt : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend DeletionReceipt with Debug::{to_repr}
@@ -211,10 +219,11 @@ pub extend DeletionReceipt with ToJson::{to_json}
 pub extend DeletionReceipt with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror RetentionError {
   RetentionNotPermitted
   ConsentRequired
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend RetentionError with Debug::{to_repr}

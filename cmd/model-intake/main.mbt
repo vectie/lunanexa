@@ -67,11 +67,11 @@ async fn main {
   execute() catch {
     @model_intake.InvalidInput(message) => {
       @stdio.stderr.write("lunanexa-model-intake: " + message + "\n")
-      @sys.exit(1)
+      @env.exit(1)
     }
     error => {
       @stdio.stderr.write("lunanexa-model-intake: \{error}\n")
-      @sys.exit(1)
+      @env.exit(1)
     }
   }
 }

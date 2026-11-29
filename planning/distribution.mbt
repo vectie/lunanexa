@@ -1,12 +1,13 @@
 ///|
 /// Every selected metric is a required, validated integer in milliseconds.
+#derive(Eq, ToJson, FromJson)
 pub(all) enum DistributionMetric {
   LatencyMs
   QueueMs
   FirstOutputMs
   LoadMs
   DurationMs
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend DistributionMetric with Eq::{equal, not_equal}
@@ -19,11 +20,12 @@ pub extend DistributionMetric with FromJson::{from_json}
 
 ///|
 /// Inclusive upper bounds; an overflow bucket is always added.
+#derive(Eq, ToJson, FromJson)
 pub(all) struct DistributionPlan {
   schema_version : Int32
   metric : DistributionMetric
   upper_bounds_ms : Array[Int32]
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend DistributionPlan with Eq::{equal, not_equal}
@@ -35,6 +37,7 @@ pub extend DistributionPlan with ToJson::{to_json}
 pub extend DistributionPlan with FromJson::{from_json}
 
 ///|
+#derive(Eq)
 pub(all) struct DistributionBucket {
   lower_exclusive_ms : Int32?
   upper_inclusive_ms : Int32?
@@ -44,7 +47,7 @@ pub(all) struct DistributionBucket {
   cumulative_sample_count : Int32
   cumulative_succeeded_count : Int32
   cumulative_failed_count : Int32
-} derive(Eq)
+}
 
 ///|
 pub extend DistributionBucket with Eq::{equal, not_equal}
@@ -76,6 +79,7 @@ pub impl ToJson for DistributionBucket with fn to_json(
 
 ///|
 /// Derived exploration output; the original packet remains the reopenable evidence.
+#derive(ToJson)
 pub(all) struct DistributionReport {
   schema_version : Int32
   packet_id : String
@@ -97,7 +101,7 @@ pub(all) struct DistributionReport {
   succeeded_count : Int32
   failed_count : Int32
   buckets : Array[DistributionBucket]
-} derive(ToJson)
+}
 
 ///|
 pub extend DistributionReport with ToJson::{to_json}

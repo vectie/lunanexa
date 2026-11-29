@@ -1,7 +1,8 @@
 ///|
+#derive(FromJson)
 priv struct TerminationAcknowledgement {
   accepted : Array[@contracts.RuntimeTermination]
-} derive(FromJson)
+}
 
 ///|
 fn acknowledgement_matches(

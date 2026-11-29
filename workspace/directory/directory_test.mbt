@@ -336,7 +336,7 @@ async test "directory rejects duplicate identity and broken subject linkage" {
     )
   catch {
     @workspace.WorkspaceDirectoryError::RecordNotFound(
-      "subject:subject-missing"
+      "subject:subject-missing",
     ) => ()
     error => fail("unexpected error: \{Repr(error)}")
   } noraise {
@@ -540,7 +540,7 @@ async test "capability reservations enforce concurrency and rolling hourly limit
     )
   catch {
     @workspace.WorkspaceDirectoryError::ConcurrentRequestLimitExceeded(
-      "lease-1"
+      "lease-1",
     ) => ()
     error => fail("unexpected error: \{Repr(error)}")
   } noraise {

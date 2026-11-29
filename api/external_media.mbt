@@ -1,6 +1,7 @@
 ///|
 /// An explicitly qualified, separately operated media provider. Provider IDs
 /// are distinct from managed deployment IDs and retain durable job attribution.
+#derive(FromJson)
 pub(all) struct ExternalMediaProvider {
   provider_id : String
   generation : Int64
@@ -11,7 +12,7 @@ pub(all) struct ExternalMediaProvider {
   origin : String
   bearer_file : String?
   profile : @media_provider.Profile
-} derive(FromJson)
+}
 
 ///|
 pub extend ExternalMediaProvider with FromJson::{from_json}
@@ -144,7 +145,7 @@ async fn external_media_body(reader : &@io.Reader) -> String {
     if buffer.length() + bytes.length() > 65536 {
       raise Failure("media readiness response is too large")
     }
-    buffer.write_bytes(bytes)
+    buffer.write_bytesview(bytes)
   }
   @utf8.decode(buffer.to_bytes())
 }

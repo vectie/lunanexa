@@ -18,6 +18,7 @@ pub fn valid_client_launch_config(ClientLaunchConfig, allowed_http_launch_origin
 pub fn validate_issue_intent(ClientHandoffIssueIntent, Int64, allow_model_free? : Bool) -> Unit raise ClientHandoffError
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror ClientHandoffError {
   InvalidInput(String)
   InvalidSnapshot(String)
@@ -30,25 +31,27 @@ pub(all) suberror ClientHandoffError {
   Expired
   Revoked
   QuotaExceeded
-} derive(Eq, @debug.Debug)
+}
 pub fn ClientHandoffError::equal(Self, Self) -> Bool
 pub fn ClientHandoffError::not_equal(Self, Self) -> Bool
 pub fn ClientHandoffError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ClientAuthorization {
   key_id : String
   tenant_ref : String
   subject_ref : String
   organization_id : String
   project_id : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ClientAuthorization::equal(Self, Self) -> Bool
-pub fn ClientAuthorization::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ClientAuthorization::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ClientAuthorization::not_equal(Self, Self) -> Bool
-pub fn ClientAuthorization::to_json(Self) -> Json
+pub fn ClientAuthorization::to_json(Self) -> @json.Json
 pub fn ClientAuthorization::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ClientCredential {
   delivery_id : String?
   key_id : String
@@ -65,13 +68,14 @@ pub(all) struct ClientCredential {
   maximum_requests : Int64
   consumed_requests : Int64
   revoked_unix_ms : Int64?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ClientCredential::equal(Self, Self) -> Bool
-pub fn ClientCredential::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ClientCredential::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ClientCredential::not_equal(Self, Self) -> Bool
-pub fn ClientCredential::to_json(Self) -> Json
+pub fn ClientCredential::to_json(Self) -> @json.Json
 pub fn ClientCredential::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ClientHandoffIssueIntent {
   request_id : String
   client_id : String
@@ -84,13 +88,14 @@ pub(all) struct ClientHandoffIssueIntent {
   handoff_expires_unix_ms : Int64
   credential_expires_unix_ms : Int64
   maximum_requests : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ClientHandoffIssueIntent::equal(Self, Self) -> Bool
-pub fn ClientHandoffIssueIntent::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ClientHandoffIssueIntent::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ClientHandoffIssueIntent::not_equal(Self, Self) -> Bool
-pub fn ClientHandoffIssueIntent::to_json(Self) -> Json
+pub fn ClientHandoffIssueIntent::to_json(Self) -> @json.Json
 pub fn ClientHandoffIssueIntent::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ClientHandoffRecord {
   delivery_id : String?
   version : String
@@ -111,13 +116,14 @@ pub(all) struct ClientHandoffRecord {
   maximum_requests : Int64
   redeemed_unix_ms : Int64?
   revoked_unix_ms : Int64?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ClientHandoffRecord::equal(Self, Self) -> Bool
-pub fn ClientHandoffRecord::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ClientHandoffRecord::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ClientHandoffRecord::not_equal(Self, Self) -> Bool
-pub fn ClientHandoffRecord::to_json(Self) -> Json
+pub fn ClientHandoffRecord::to_json(Self) -> @json.Json
 pub fn ClientHandoffRecord::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ClientHandoffRedemption {
   handoff_id : String
   client_id : String
@@ -131,24 +137,26 @@ pub(all) struct ClientHandoffRedemption {
   expires_unix_ms : Int64
   maximum_requests : Int64
   one_time : Bool
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ClientHandoffRedemption::equal(Self, Self) -> Bool
-pub fn ClientHandoffRedemption::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ClientHandoffRedemption::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ClientHandoffRedemption::not_equal(Self, Self) -> Bool
-pub fn ClientHandoffRedemption::to_json(Self) -> Json
+pub fn ClientHandoffRedemption::to_json(Self) -> @json.Json
 pub fn ClientHandoffRedemption::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ClientHandoffSnapshot {
   schema_version : String
   handoffs : Array[ClientHandoffRecord]
   credentials : Array[ClientCredential]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ClientHandoffSnapshot::equal(Self, Self) -> Bool
-pub fn ClientHandoffSnapshot::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ClientHandoffSnapshot::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ClientHandoffSnapshot::not_equal(Self, Self) -> Bool
-pub fn ClientHandoffSnapshot::to_json(Self) -> Json
+pub fn ClientHandoffSnapshot::to_json(Self) -> @json.Json
 pub fn ClientHandoffSnapshot::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ClientHandoffView {
   handoff_id : String
   request_id : String
@@ -163,13 +171,14 @@ pub(all) struct ClientHandoffView {
   consumed_requests : Int64
   redeemed_unix_ms : Int64?
   revoked_unix_ms : Int64?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ClientHandoffView::equal(Self, Self) -> Bool
-pub fn ClientHandoffView::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ClientHandoffView::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ClientHandoffView::not_equal(Self, Self) -> Bool
-pub fn ClientHandoffView::to_json(Self) -> Json
+pub fn ClientHandoffView::to_json(Self) -> @json.Json
 pub fn ClientHandoffView::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ClientLaunchConfig {
   client_id : String
   display_name : String
@@ -178,14 +187,15 @@ pub(all) struct ClientLaunchConfig {
   handoff_lifetime_ms : Int64
   maximum_requests : Int64
   allowed_organization_ids : Array[String]?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ClientLaunchConfig::allows_organization(Self, String) -> Bool
 pub fn ClientLaunchConfig::equal(Self, Self) -> Bool
-pub fn ClientLaunchConfig::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ClientLaunchConfig::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ClientLaunchConfig::not_equal(Self, Self) -> Bool
-pub fn ClientLaunchConfig::to_json(Self) -> Json
+pub fn ClientLaunchConfig::to_json(Self) -> @json.Json
 pub fn ClientLaunchConfig::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct IssuedClientHandoff {
   handoff_id : String
   client_id : String
@@ -194,11 +204,11 @@ pub(all) struct IssuedClientHandoff {
   credential_expires_unix_ms : Int64
   redemption_path : String
   one_time : Bool
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn IssuedClientHandoff::equal(Self, Self) -> Bool
-pub fn IssuedClientHandoff::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn IssuedClientHandoff::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn IssuedClientHandoff::not_equal(Self, Self) -> Bool
-pub fn IssuedClientHandoff::to_json(Self) -> Json
+pub fn IssuedClientHandoff::to_json(Self) -> @json.Json
 pub fn IssuedClientHandoff::to_repr(Self) -> @debug.Repr
 
 // Type aliases

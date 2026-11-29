@@ -23,11 +23,7 @@ test "ended rental documents retain history without offering allocation" {
     orders: [order],
     contract_packets: [{ ..packet, state: Effective, }],
   }
-  let html = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(
-      @offline_commerce.rental_evidence_view(state, order.order_id, None),
-    )
-  })
+  let html = @offline_commerce.rental_evidence_view(state, order.order_id, None).render_to_string()
   assert_true(html.contains("已取消"))
   assert_true(html.contains("本订单不再办理开通"))
   assert_false(html.contains("检查并下发机器"))

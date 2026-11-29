@@ -1,11 +1,12 @@
 ///|
+#derive(Eq)
 pub(all) struct Explorer {
   run_id : String
   failed_only : Bool
   order : @planning.SampleOrder
   page : Int32
   export_csv : String?
-} derive(Eq)
+}
 
 ///|
 pub extend Explorer with Eq::{equal, not_equal}

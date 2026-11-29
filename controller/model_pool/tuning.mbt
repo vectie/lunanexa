@@ -1,11 +1,12 @@
 ///|
 /// Omitted fields preserve the pinned runtime's defaults, including old journals.
+#derive(Eq, ToJson, FromJson)
 pub(all) struct Tuning {
   prefix_caching : Bool?
   cache_aware_routing : Bool
   chunked_prefill : Bool?
   max_num_batched_tokens : Int32
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend Tuning with Eq::{equal, not_equal}

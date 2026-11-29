@@ -70,7 +70,7 @@ async fn[T : FromJson] bounded_json_get(
       _ => raise MalformedResponse
     }
     let buffer = @buffer.Buffer(
-      size_hint=config.maximum_response_bytes.min(65536),
+      capacity=config.maximum_response_bytes.min(65536),
     )
     for total = 0 {
       let remaining = config.maximum_response_bytes - total + 1
@@ -81,7 +81,7 @@ async fn[T : FromJson] bounded_json_get(
           if next > config.maximum_response_bytes {
             raise ResponseTooLarge
           }
-          buffer.write_bytes(chunk)
+          buffer.write_bytesview(chunk)
           continue next
         }
       }

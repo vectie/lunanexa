@@ -1,10 +1,11 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct Alias {
   name : String
   model_id : String
   version : String
   generation : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend Alias with Debug::{to_repr}
@@ -19,12 +20,13 @@ pub extend Alias with ToJson::{to_json}
 pub extend Alias with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum LicenseStatus {
   Pending
   Accepted
   Expired
   Revoked
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LicenseStatus with Debug::{to_repr}
@@ -39,6 +41,7 @@ pub extend LicenseStatus with ToJson::{to_json}
 pub extend LicenseStatus with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct LicenseRecord {
   license_id : String
   model_id : String
@@ -46,7 +49,7 @@ pub(all) struct LicenseRecord {
   accepted_by : String
   evidence_ref : String
   expires_unix_ms : Int64?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LicenseRecord with Debug::{to_repr}
@@ -61,13 +64,14 @@ pub extend LicenseRecord with ToJson::{to_json}
 pub extend LicenseRecord with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ArtifactVerification {
   digest : String
   signature_verified : Bool
   provenance_verified : Bool
   verified_unix_ms : Int64
   verifier : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ArtifactVerification with Debug::{to_repr}
@@ -82,6 +86,7 @@ pub extend ArtifactVerification with ToJson::{to_json}
 pub extend ArtifactVerification with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct BenchmarkProfile {
   profile_id : String
   model_id : String
@@ -94,7 +99,7 @@ pub(all) struct BenchmarkProfile {
   p99_ms : Double
   throughput_per_second : Double
   peak_memory_mib : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend BenchmarkProfile with Debug::{to_repr}
@@ -109,6 +114,7 @@ pub extend BenchmarkProfile with ToJson::{to_json}
 pub extend BenchmarkProfile with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct EvaluationRecord {
   evaluation_id : String
   model_id : String
@@ -118,7 +124,7 @@ pub(all) struct EvaluationRecord {
   score : Double
   benchmark : BenchmarkProfile
   evidence_ref : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend EvaluationRecord with Debug::{to_repr}
@@ -133,11 +139,12 @@ pub extend EvaluationRecord with ToJson::{to_json}
 pub extend EvaluationRecord with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum RolloutStage {
   Canary
   Stable
   RolledBack
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RolloutStage with Debug::{to_repr}
@@ -152,6 +159,7 @@ pub extend RolloutStage with ToJson::{to_json}
 pub extend RolloutStage with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct PromotionReceipt {
   receipt_id : String
   alias_name : String
@@ -162,7 +170,7 @@ pub(all) struct PromotionReceipt {
   evaluation_id : String
   generation : Int64
   timestamp_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend PromotionReceipt with Debug::{to_repr}
@@ -177,6 +185,7 @@ pub extend PromotionReceipt with ToJson::{to_json}
 pub extend PromotionReceipt with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror RegistryError {
   ModelNotFound(String)
   LicenseNotAccepted(String)
@@ -186,7 +195,7 @@ pub(all) suberror RegistryError {
   AliasNotFound(String)
   NoRollbackTarget(String)
   InvalidMetadata(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend RegistryError with Debug::{to_repr}
@@ -195,6 +204,7 @@ pub extend RegistryError with Debug::{to_repr}
 pub extend RegistryError with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RegistrySnapshot {
   schema_version : String
   models : Array[@contracts.ModelRecord]
@@ -205,7 +215,7 @@ pub(all) struct RegistrySnapshot {
   receipts : Array[PromotionReceipt]
   alias_history : Array[AliasHistory]
   runtimes : Array[@contracts.RuntimeSpec]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RegistrySnapshot with Debug::{to_repr}
@@ -220,10 +230,11 @@ pub extend RegistrySnapshot with ToJson::{to_json}
 pub extend RegistrySnapshot with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct AliasHistory {
   name : String
   values : Array[Alias]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend AliasHistory with Debug::{to_repr}
@@ -238,11 +249,12 @@ pub extend AliasHistory with ToJson::{to_json}
 pub extend AliasHistory with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct SchedulingTarget {
   model_key : String
   model : @contracts.ModelRecord
   runtime : @contracts.RuntimeSpec
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend SchedulingTarget with Debug::{to_repr}

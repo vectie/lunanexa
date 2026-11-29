@@ -1,4 +1,5 @@
 ///|
+#derive(ToJson)
 priv struct TestMachineTermsAcceptanceRequest {
   idempotency_key : String
   template_version : String
@@ -6,9 +7,10 @@ priv struct TestMachineTermsAcceptanceRequest {
   document_uri : String
   presentation_context_hash : String
   network_context_hash : String
-} derive(ToJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct TestMachineQuoteRequest {
   quote_id : String
   idempotency_key : String
@@ -19,14 +21,15 @@ priv struct TestMachineQuoteRequest {
   unix_username : String?
   requested_model_selector : String?
   model_template_ref : String?
-} derive(ToJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct TestMachineOrderRequest {
   order_id : String
   idempotency_key : String
   quote_id : String
-} derive(ToJson)
+}
 
 ///|
 fn verified_machine_commerce_helper() -> @nodelease.MachineHelperAdapterReadinessEvidence {

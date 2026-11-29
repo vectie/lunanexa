@@ -1,9 +1,10 @@
 ///|
+#derive(Eq)
 pub(all) struct ModelConnectionImport {
   model : String
   secret : String
   key_id : String?
-} derive(Eq)
+}
 
 ///|
 pub extend ModelConnectionImport with Eq::{equal, not_equal}

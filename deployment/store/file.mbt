@@ -1,7 +1,8 @@
 ///|
+#derive(Debug, Eq)
 pub(all) suberror DeploymentStoreError {
   InvalidSnapshot(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend DeploymentStoreError with Debug::{to_repr}

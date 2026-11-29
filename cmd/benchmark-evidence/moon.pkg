@@ -1,7 +1,6 @@
 import {
   "vectie/lunanexa/planning",
   "vectie/lunanexa/telemetry/benchmark",
-  "moonbitlang/async",
   "moonbitlang/async/fs",
   "moonbitlang/core/env",
   "moonbitlang/core/json",

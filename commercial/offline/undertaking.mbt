@@ -4,6 +4,7 @@
 /// The customer picks a tier and the operator quotes the same tier back, so
 /// there is exactly one list. Two lists -- one per side -- is how a customer
 /// ends up asking for a term the operator cannot quote.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct UndertakingTermTier {
   /// The stored unit code, which is what a quote line carries.
   unit : String
@@ -11,7 +12,7 @@ pub(all) struct UndertakingTermTier {
   days : Int64
   /// The tier's price for one device, in minor currency units.
   minor_units : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend UndertakingTermTier with Debug::{to_repr}

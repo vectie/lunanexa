@@ -12,35 +12,38 @@ import {
 // Values
 pub fn cached_reserved_nodes(Array[@contracts.NodeHeartbeat], Array[String], String, Int64, Int64) -> Array[String]
 
-pub fn forecast(Array[NodeSnapshot], Int) -> CapacityForecast
+pub fn forecast(Array[NodeSnapshot], Int32) -> CapacityForecast
 
 pub fn place(Array[NodeSnapshot], PlacementRequirements, ScorePolicy) -> PlacementDecision
 
-pub fn priority_capacity_limit(Int, @contracts.Priority) -> Int
+pub fn priority_capacity_limit(Int32, @contracts.Priority) -> Int32
 
-pub fn priority_capacity_limit_with_policy(Int, @contracts.Priority, Int, Int) -> Int
+pub fn priority_capacity_limit_with_policy(Int32, @contracts.Priority, Int32, Int32) -> Int32
 
-pub fn retry_allowed(String, Int, Int, Bool) -> Bool
+pub fn retry_allowed(String, Int32, Int32, Bool) -> Bool
 
 pub fn validated_cx7_pair(Array[NodeSnapshot], PlacementRequirements, ScorePolicy) -> Array[String] raise Cx7PairError
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror Cx7PairError {
   PairTopologyNotValidated(String)
   NoValidatedCx7Pair
-} derive(Eq, @debug.Debug)
+}
 pub fn Cx7PairError::equal(Self, Self) -> Bool
 pub fn Cx7PairError::not_equal(Self, Self) -> Bool
 pub fn Cx7PairError::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) suberror SchedulerStateError {
   InvalidSchedulerState(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn SchedulerStateError::equal(Self, Self) -> Bool
 pub fn SchedulerStateError::not_equal(Self, Self) -> Bool
 pub fn SchedulerStateError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ActiveAdmission {
   workload_id : String
   tenant_ref : String
@@ -48,71 +51,74 @@ pub(all) struct ActiveAdmission {
   deadline_unix_ms : Int64
   priority : @contracts.Priority
   started_unix_ms : Int64?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ActiveAdmission::equal(Self, Self) -> Bool
-pub fn ActiveAdmission::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ActiveAdmission::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ActiveAdmission::not_equal(Self, Self) -> Bool
-pub fn ActiveAdmission::to_json(Self) -> Json
+pub fn ActiveAdmission::to_json(Self) -> @json.Json
 pub fn ActiveAdmission::to_repr(Self) -> @debug.Repr
 
 pub struct AdmissionController {
   quotas : Map[String, TenantQuota]
-  inflight : Map[String, Int]
+  inflight : Map[String, Int32]
   accelerator_ms : Map[String, Int64]
   window_started_unix_ms : Map[String, Int64]
   cancelled : Map[String, Bool]
-  mut queue_depth : Int
-  capacity : Int
+  mut queue_depth : Int32
+  capacity : Int32
 }
 pub fn AdmissionController::admit(Self, @contracts.WorkloadEnvelope, Int64) -> AdmissionResult
 pub fn AdmissionController::cancel(Self, String) -> Unit
 pub fn AdmissionController::complete(Self, String, Int64) -> Unit
 pub fn AdmissionController::is_cancelled(Self, String) -> Bool
-pub fn AdmissionController::new(Int) -> Self
+pub fn AdmissionController::new(Int32) -> Self
 pub fn AdmissionController::set_quota(Self, TenantQuota) -> Unit
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum AdmissionResult {
-  Accepted(queue_position~ : Int)
+  Accepted(queue_position~ : Int32)
   Rejected(reason~ : RejectionReason)
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AdmissionResult::equal(Self, Self) -> Bool
-pub fn AdmissionResult::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AdmissionResult::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AdmissionResult::not_equal(Self, Self) -> Bool
-pub fn AdmissionResult::to_json(Self) -> Json
+pub fn AdmissionResult::to_json(Self) -> @json.Json
 pub fn AdmissionResult::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct CandidateScore {
   node_id : String
-  total : Int
-  warm_model : Int
-  headroom : Int
-  queue : Int
-  reliability : Int
-  utilization : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  total : Int32
+  warm_model : Int32
+  headroom : Int32
+  queue : Int32
+  reliability : Int32
+  utilization : Int32
+}
 pub fn CandidateScore::equal(Self, Self) -> Bool
-pub fn CandidateScore::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn CandidateScore::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn CandidateScore::not_equal(Self, Self) -> Bool
-pub fn CandidateScore::to_json(Self) -> Json
+pub fn CandidateScore::to_json(Self) -> @json.Json
 pub fn CandidateScore::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct CapacityForecast {
-  schedulable_nodes : Int
-  total_free_memory_mib : Int
-  estimated_additional_instances : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  schedulable_nodes : Int32
+  total_free_memory_mib : Int32
+  estimated_additional_instances : Int32
+}
 pub fn CapacityForecast::equal(Self, Self) -> Bool
-pub fn CapacityForecast::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn CapacityForecast::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn CapacityForecast::not_equal(Self, Self) -> Bool
-pub fn CapacityForecast::to_json(Self) -> Json
+pub fn CapacityForecast::to_json(Self) -> @json.Json
 pub fn CapacityForecast::to_repr(Self) -> @debug.Repr
 
 pub struct FileScheduler {
   persistence : SchedulerPersistence
-  mut capacity : Int
-  decision_history_limit : Int
-  background_capacity_percent : Int
-  normal_capacity_percent : Int
+  mut capacity : Int32
+  decision_history_limit : Int32
+  background_capacity_percent : Int32
+  normal_capacity_percent : Int32
   quotas : Map[String, TenantQuota]
   active : Map[String, ActiveAdmission]
   usage : Map[String, TenantUsage]
@@ -131,27 +137,29 @@ pub async fn FileScheduler::confirm_node_service_stopped(Self, String, String, I
 pub async fn FileScheduler::mark_started(Self, String, Int64) -> Unit
 pub async fn FileScheduler::node_is_reserved(Self, String) -> Bool
 pub async fn FileScheduler::node_reservation(Self, String) -> NodeReservation?
-pub async fn FileScheduler::open(String, Int, decision_history_limit? : Int, background_capacity_percent? : Int, normal_capacity_percent? : Int) -> Self
-pub async fn FileScheduler::open_postgres(@database.PostgresDatabase, Int, decision_history_limit? : Int, background_capacity_percent? : Int, normal_capacity_percent? : Int) -> Self
+pub async fn FileScheduler::open(String, Int32, decision_history_limit? : Int32, background_capacity_percent? : Int32, normal_capacity_percent? : Int32) -> Self
+pub async fn FileScheduler::open_postgres(@database.PostgresDatabase, Int32, decision_history_limit? : Int32, background_capacity_percent? : Int32, normal_capacity_percent? : Int32) -> Self
 pub async fn FileScheduler::place(Self, Array[NodeSnapshot], PlacementRequirements, ScorePolicy) -> PlacementDecision
 pub async fn FileScheduler::place_reserved(Self, Array[NodeSnapshot], PlacementRequirements, ScorePolicy, String, String, Int64) -> PlacementDecision
 pub async fn FileScheduler::reserve_nodes(Self, NodeReservationRequest, Array[String], Int64) -> NodeReservation
 pub async fn FileScheduler::set_quota(Self, TenantQuota) -> Unit
 pub async fn FileScheduler::snapshot(Self) -> SchedulerSnapshot
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NodeReservation {
   request : NodeReservationRequest
   state : NodeReservationState
   generation : Int64
   updated_unix_ms : Int64
   services : Array[NodeServiceClaim]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NodeReservation::equal(Self, Self) -> Bool
-pub fn NodeReservation::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NodeReservation::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NodeReservation::not_equal(Self, Self) -> Bool
-pub fn NodeReservation::to_json(Self) -> Json
+pub fn NodeReservation::to_json(Self) -> @json.Json
 pub fn NodeReservation::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NodeReservationRequest {
   reservation_id : String
   idempotency_key : String
@@ -162,61 +170,65 @@ pub(all) struct NodeReservationRequest {
   node_ids : Array[String]
   starts_unix_ms : Int64
   expires_unix_ms : Int64
-  memory_mib_per_node : Int
-  gpu_memory_mib_per_node : Int
-  max_concurrency_per_node : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  memory_mib_per_node : Int32
+  gpu_memory_mib_per_node : Int32
+  max_concurrency_per_node : Int32
+}
 pub fn NodeReservationRequest::equal(Self, Self) -> Bool
-pub fn NodeReservationRequest::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NodeReservationRequest::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NodeReservationRequest::not_equal(Self, Self) -> Bool
-pub fn NodeReservationRequest::to_json(Self) -> Json
+pub fn NodeReservationRequest::to_json(Self) -> @json.Json
 pub fn NodeReservationRequest::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum NodeReservationState {
   Reserved
   Draining
   Released
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NodeReservationState::equal(Self, Self) -> Bool
-pub fn NodeReservationState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NodeReservationState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NodeReservationState::not_equal(Self, Self) -> Bool
-pub fn NodeReservationState::to_json(Self) -> Json
+pub fn NodeReservationState::to_json(Self) -> @json.Json
 pub fn NodeReservationState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NodeServiceClaim {
   service_id : String
   node_id : String
-  memory_mib : Int
-  gpu_memory_mib : Int
-  concurrency : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  memory_mib : Int32
+  gpu_memory_mib : Int32
+  concurrency : Int32
+}
 pub fn NodeServiceClaim::equal(Self, Self) -> Bool
-pub fn NodeServiceClaim::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NodeServiceClaim::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NodeServiceClaim::not_equal(Self, Self) -> Bool
-pub fn NodeServiceClaim::to_json(Self) -> Json
+pub fn NodeServiceClaim::to_json(Self) -> @json.Json
 pub fn NodeServiceClaim::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NodeSnapshot {
   node_id : String
   cx7_peer : String
   state : @contracts.NodeState
   architecture : String
-  memory_free_mib : Int
+  memory_free_mib : Int32
   runtimes : Array[String]
   licensed_models : Array[String]
   ready_models : Array[String]
   allowed_data_classes : Array[@contracts.DataClass]
   warm_models : Array[String]
-  queue_depth : Int
-  reliability_per_mille : Int
-  accelerator_utilization_per_mille : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  queue_depth : Int32
+  reliability_per_mille : Int32
+  accelerator_utilization_per_mille : Int32
+}
 pub fn NodeSnapshot::equal(Self, Self) -> Bool
-pub fn NodeSnapshot::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NodeSnapshot::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NodeSnapshot::not_equal(Self, Self) -> Bool
-pub fn NodeSnapshot::to_json(Self) -> Json
+pub fn NodeSnapshot::to_json(Self) -> @json.Json
 pub fn NodeSnapshot::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct PlacementDecision {
   workload_id : String
   policy_version : String
@@ -224,18 +236,19 @@ pub(all) struct PlacementDecision {
   selected_pair : Array[String]
   candidates : Array[CandidateScore]
   rejected : Array[RejectedNode]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn PlacementDecision::equal(Self, Self) -> Bool
-pub fn PlacementDecision::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn PlacementDecision::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn PlacementDecision::not_equal(Self, Self) -> Bool
-pub fn PlacementDecision::to_json(Self) -> Json
+pub fn PlacementDecision::to_json(Self) -> @json.Json
 pub fn PlacementDecision::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct PlacementRequirements {
   workload_id : String
   model_key : String
   architecture : String
-  memory_mib : Int
+  memory_mib : Int32
   runtime : String
   data_class : @contracts.DataClass
   deadline_unix_ms : Int64
@@ -243,23 +256,25 @@ pub(all) struct PlacementRequirements {
   estimated_runtime_ms : Int64
   multi_node : Bool
   topology_profile : String?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn PlacementRequirements::equal(Self, Self) -> Bool
-pub fn PlacementRequirements::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn PlacementRequirements::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn PlacementRequirements::not_equal(Self, Self) -> Bool
-pub fn PlacementRequirements::to_json(Self) -> Json
+pub fn PlacementRequirements::to_json(Self) -> @json.Json
 pub fn PlacementRequirements::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct RejectedNode {
   node_id : String
   reasons : Array[RejectionReason]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn RejectedNode::equal(Self, Self) -> Bool
-pub fn RejectedNode::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn RejectedNode::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn RejectedNode::not_equal(Self, Self) -> Bool
-pub fn RejectedNode::to_json(Self) -> Json
+pub fn RejectedNode::to_json(Self) -> @json.Json
 pub fn RejectedNode::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum RejectionReason {
   NoHealthyNode
   ArchitectureMismatch
@@ -272,69 +287,73 @@ pub(all) enum RejectionReason {
   AdmissionCapacityExceeded
   DeadlineImpossible
   WorkloadAlreadyActive
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn RejectionReason::equal(Self, Self) -> Bool
-pub fn RejectionReason::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn RejectionReason::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn RejectionReason::not_equal(Self, Self) -> Bool
-pub fn RejectionReason::to_json(Self) -> Json
+pub fn RejectionReason::to_json(Self) -> @json.Json
 pub fn RejectionReason::to_repr(Self) -> @debug.Repr
 
 type SchedulerPersistence
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct SchedulerSnapshot {
   schema_version : String
-  capacity : Int
+  capacity : Int32
   quotas : Array[TenantQuota]
   active : Array[ActiveAdmission]
   usage : Array[TenantUsage]
   decisions : Array[PlacementDecision]
-  queued_count : Int?
-  running_count : Int?
+  queued_count : Int32?
+  running_count : Int32?
   node_reservations : Array[NodeReservation]?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn SchedulerSnapshot::equal(Self, Self) -> Bool
-pub fn SchedulerSnapshot::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn SchedulerSnapshot::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn SchedulerSnapshot::not_equal(Self, Self) -> Bool
-pub fn SchedulerSnapshot::to_json(Self) -> Json
+pub fn SchedulerSnapshot::to_json(Self) -> @json.Json
 pub fn SchedulerSnapshot::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ScorePolicy {
   version : String
-  warm_model_weight : Int
-  headroom_weight : Int
-  queue_weight : Int
-  reliability_weight : Int
-  utilization_weight : Int
+  warm_model_weight : Int32
+  headroom_weight : Int32
+  queue_weight : Int32
+  reliability_weight : Int32
+  utilization_weight : Int32
   validated_topology_profiles : Array[String]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ScorePolicy::equal(Self, Self) -> Bool
-pub fn ScorePolicy::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ScorePolicy::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ScorePolicy::not_equal(Self, Self) -> Bool
-pub fn ScorePolicy::to_json(Self) -> Json
+pub fn ScorePolicy::to_json(Self) -> @json.Json
 pub fn ScorePolicy::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct TenantQuota {
   tenant_ref : String
-  max_inflight : Int
+  max_inflight : Int32
   max_accelerator_ms : Int64
   window_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn TenantQuota::equal(Self, Self) -> Bool
-pub fn TenantQuota::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn TenantQuota::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn TenantQuota::not_equal(Self, Self) -> Bool
-pub fn TenantQuota::to_json(Self) -> Json
+pub fn TenantQuota::to_json(Self) -> @json.Json
 pub fn TenantQuota::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct TenantUsage {
   tenant_ref : String
   accelerator_ms : Int64
   completed_workloads : Int64
   window_started_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn TenantUsage::equal(Self, Self) -> Bool
-pub fn TenantUsage::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn TenantUsage::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn TenantUsage::not_equal(Self, Self) -> Bool
-pub fn TenantUsage::to_json(Self) -> Json
+pub fn TenantUsage::to_json(Self) -> @json.Json
 pub fn TenantUsage::to_repr(Self) -> @debug.Repr
 
 // Type aliases

@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq)
 pub(all) suberror ExclusiveLeaseStoreError {
   InvalidSnapshot(String)
   DuplicateLease(String)
@@ -6,7 +7,7 @@ pub(all) suberror ExclusiveLeaseStoreError {
   NodeUnavailable(String)
   LeaseNotFound(String)
   LeaseExpired(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ExclusiveLeaseStoreError with Debug::{to_repr}

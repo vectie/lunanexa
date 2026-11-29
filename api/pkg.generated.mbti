@@ -42,21 +42,23 @@ pub fn health(String) -> @contracts.HealthResponse
 pub fn provider_callback_signature(String, String, String, Int64, String, String) -> String
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror StreamError {
   Backpressure
   StreamClosed
-} derive(Eq, @debug.Debug)
+}
 pub fn StreamError::equal(Self, Self) -> Bool
 pub fn StreamError::not_equal(Self, Self) -> Bool
 pub fn StreamError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub(all) enum ApiMethod {
   Get
   Post
   Put
   Delete
-} derive(Eq, @debug.Debug)
+}
 pub fn ApiMethod::equal(Self, Self) -> Bool
 pub fn ApiMethod::not_equal(Self, Self) -> Bool
 pub fn ApiMethod::to_repr(Self) -> @debug.Repr
@@ -174,26 +176,26 @@ pub async fn ApiService::internal_component_ready(Self) -> Bool
 pub async fn ApiService::management_readiness(Self, Int64) -> ManagementReadiness
 pub fn ApiService::new(@vectie/lunanexa/store.FileStore, @runtimes.OpenAiTextRuntime, String, String, String, String) -> Self
 pub async fn ApiService::observability_readiness(Self, now_unix_ms? : Int64) -> @observability.ObservabilityReadiness?
-pub async fn ApiService::reconcile_access_onboarding(Self, Int64) -> Int
+pub async fn ApiService::reconcile_access_onboarding(Self, Int64) -> Int32
 pub async fn ApiService::reconcile_contract_governance(Self, Int64) -> Unit
 pub async fn ApiService::reconcile_deliveries(Self) -> Unit
 pub async fn ApiService::reconcile_expired_exclusive_leases(Self) -> Unit
 pub async fn ApiService::reconcile_expiring_contracts(Self, Int64, Int64) -> Unit
 pub async fn ApiService::reconcile_machine_commerce(Self) -> Unit
-pub async fn ApiService::reconcile_media_jobs(Self) -> (Int, Int)
+pub async fn ApiService::reconcile_media_jobs(Self) -> (Int32, Int32)
 pub async fn ApiService::reconcile_model_pool(Self) -> Unit
 pub async fn ApiService::reconcile_model_services(Self) -> Unit
 pub async fn ApiService::reconcile_notifications(Self, Int64) -> @notifications.NotificationReconciliationSummary
 pub async fn ApiService::reconcile_offline_commerce(Self, Int64) -> Unit
 pub async fn ApiService::reconcile_resource_reservations(Self) -> Unit
-pub async fn ApiService::reconcile_trial_api_keys(Self, Int64) -> (Int, Int, Int)
-pub async fn ApiService::record_component_event(Self, String, Int64, @observability.OperationalSeverity, String, String, String, String, String, Int, Int64) -> Unit
+pub async fn ApiService::reconcile_trial_api_keys(Self, Int64) -> (Int32, Int32, Int32)
+pub async fn ApiService::record_component_event(Self, String, Int64, @observability.OperationalSeverity, String, String, String, String, String, Int32, Int64) -> Unit
 pub async fn ApiService::record_external_export_proof(Self, @observability.ExternalExportProof, Int64) -> @observability.OperationalEvent
-pub async fn ApiService::run_contract_expiry_reconciler_forever(Self, Int, Int64) -> Unit
-pub async fn ApiService::run_exclusive_lease_expiry_reconciler_forever(Self, Int) -> Unit
-pub async fn ApiService::run_machine_commerce_reconciler_forever(Self, Int) -> Unit
+pub async fn ApiService::run_contract_expiry_reconciler_forever(Self, Int32, Int64) -> Unit
+pub async fn ApiService::run_exclusive_lease_expiry_reconciler_forever(Self, Int32) -> Unit
+pub async fn ApiService::run_machine_commerce_reconciler_forever(Self, Int32) -> Unit
 pub async fn ApiService::run_model_benchmark_forever(Self) -> Unit
-pub async fn ApiService::run_notification_reconciler_forever(Self, Int) -> Unit noraise
+pub async fn ApiService::run_notification_reconciler_forever(Self, Int32) -> Unit noraise
 pub async fn ApiService::serve(Self, String) -> Unit
 pub async fn ApiService::serve_identity_on(Self, @http.Server) -> Unit
 pub async fn ApiService::serve_on(Self, @http.Server) -> Unit
@@ -257,7 +259,7 @@ pub fn ApiService::with_reservation_host(Self, @reservation_host.ReservationHost
 pub fn ApiService::with_reservation_host_json(Self, String?) -> Self raise
 pub fn ApiService::with_retired_bootstrap_operator_token(Self, Bool) -> Self
 pub fn ApiService::with_role_tokens(Self, String, String) -> Self
-pub fn ApiService::with_runtime_concurrency(Self, Int) -> Self raise
+pub fn ApiService::with_runtime_concurrency(Self, Int32) -> Self raise
 pub fn ApiService::with_runtime_controls(Self, Map[String, async (String) -> String]) -> Self
 pub fn ApiService::with_services(@vectie/lunanexa/store.FileStore, @registry.FileRegistry, @node.FileEnrollmentService, @runtimes.OpenAiTextRuntime, String, String, String, String) -> Self
 pub fn ApiService::with_shared_trial_offerings(Self, Array[SharedTrialOffering]) -> Self raise
@@ -268,17 +270,19 @@ pub fn ApiService::with_technical_store(Self, @vectie/lunanexa/technical/store.T
 pub fn ApiService::with_wifi_trial(Self, Int64, Array[String]) -> Self raise Failure
 pub fn ApiService::with_workspace_directory(Self, @directory.FileWorkspaceDirectory, Bool) -> Self
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct CancellationReceipt {
   workload_id : String
   accepted : Bool
   receipt : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn CancellationReceipt::equal(Self, Self) -> Bool
-pub fn CancellationReceipt::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn CancellationReceipt::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn CancellationReceipt::not_equal(Self, Self) -> Bool
-pub fn CancellationReceipt::to_json(Self) -> Json
+pub fn CancellationReceipt::to_json(Self) -> @json.Json
 pub fn CancellationReceipt::to_repr(Self) -> @debug.Repr
 
+#derive(@json.FromJson)
 pub(all) struct EventTextPool {
   model_alias : String
   served_model : String
@@ -286,15 +290,17 @@ pub(all) struct EventTextPool {
   image_digest : String
   artifact_digest : String
   replicas : Array[EventTextReplica]
-} derive(@json.FromJson)
-pub fn EventTextPool::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+}
+pub fn EventTextPool::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 
+#derive(@json.FromJson)
 pub(all) struct EventTextReplica {
   node_id : String
   origin : String
-} derive(@json.FromJson)
-pub fn EventTextReplica::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+}
+pub fn EventTextReplica::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 
+#derive(@json.FromJson)
 pub(all) struct ExternalMediaProvider {
   provider_id : String
   generation : Int64
@@ -305,32 +311,35 @@ pub(all) struct ExternalMediaProvider {
   origin : String
   bearer_file : String?
   profile : @provider.Profile
-} derive(@json.FromJson)
-pub fn ExternalMediaProvider::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+}
+pub fn ExternalMediaProvider::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 
 type ExternalTextRoute
 
+#derive(@json.FromJson, @json.ToJson)
 pub(all) struct GpuContainerOffering {
   template_id : String
   version : String
   display_name : String
   client_id : String
   image_digest : String
-  cpu_millis : Int
-  memory_mib : Int
-} derive(ToJson, @json.FromJson)
-pub fn GpuContainerOffering::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn GpuContainerOffering::to_json(Self) -> Json
+  cpu_millis : Int32
+  memory_mib : Int32
+}
+pub fn GpuContainerOffering::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn GpuContainerOffering::to_json(Self) -> @json.Json
 
+#derive(Eq, @debug.Debug)
 pub(all) struct HttpReply {
-  status : Int
+  status : Int32
   body : String
   content_type : String
-} derive(Eq, @debug.Debug)
+}
 pub fn HttpReply::equal(Self, Self) -> Bool
 pub fn HttpReply::not_equal(Self, Self) -> Bool
 pub fn HttpReply::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ManagementReadiness {
   version : String
   ready : Bool
@@ -343,19 +352,20 @@ pub(all) struct ManagementReadiness {
   machine_helper_receipt_verifier_configured : Bool
   machine_helper_adapter_verified : Bool
   machine_helper_adapter_node_scope : String?
-  machine_helper_covered_node_count : Int
-  eligible_enrolled_node_count : Int
+  machine_helper_covered_node_count : Int32
+  eligible_enrolled_node_count : Int32
   exclusive_machine_authority_configured : Bool
   artifact_signature_verifier_configured : Bool
   guide_diagnostics_configured : Bool
   exclusive_lease_expiry_reconciler_healthy : Bool
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ManagementReadiness::equal(Self, Self) -> Bool
-pub fn ManagementReadiness::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ManagementReadiness::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ManagementReadiness::not_equal(Self, Self) -> Bool
-pub fn ManagementReadiness::to_json(Self) -> Json
+pub fn ManagementReadiness::to_json(Self) -> @json.Json
 pub fn ManagementReadiness::to_repr(Self) -> @debug.Repr
 
+#derive(@json.FromJson)
 pub(all) struct MediaBinding {
   deployment_id : String
   deployment_generation : Int64
@@ -364,8 +374,8 @@ pub(all) struct MediaBinding {
   bearer : String?
   profile : @provider.Profile
   instance_id : String?
-} derive(@json.FromJson)
-pub fn MediaBinding::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+}
+pub fn MediaBinding::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 
 pub struct MediaService {
   jobs : @jobs.JobStore
@@ -374,6 +384,7 @@ pub struct MediaService {
   templates : Array[MediaTemplateBinding]
 }
 
+#derive(@json.FromJson)
 pub(all) struct MediaTemplateBinding {
   template_id : String
   template_version : String
@@ -382,23 +393,26 @@ pub(all) struct MediaTemplateBinding {
   bearer : String?
   profile : @provider.Profile
   runtime_route : @contracts.RuntimeRoutePolicy?
-} derive(@json.FromJson)
-pub fn MediaTemplateBinding::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+}
+pub fn MediaTemplateBinding::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 
 type ModelBenchmark
 
-type ModelBenchmarkConfig derive(@json.FromJson)
-pub fn ModelBenchmarkConfig::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+#derive(@json.FromJson)
+type ModelBenchmarkConfig
+pub fn ModelBenchmarkConfig::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 
-type ModelBenchmarkReport derive(ToJson, @json.FromJson)
-pub fn ModelBenchmarkReport::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn ModelBenchmarkReport::to_json(Self) -> Json
+#derive(@json.FromJson, @json.ToJson)
+type ModelBenchmarkReport
+pub fn ModelBenchmarkReport::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn ModelBenchmarkReport::to_json(Self) -> @json.Json
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct OfflineArtifactView {
   artifact_id : String
   order_id : String
   kind : @offline.DocumentArtifactKind
-  revision : Int
+  revision : Int32
   locale : String
   media_type : String
   byte_count : Int64
@@ -407,39 +421,43 @@ pub(all) struct OfflineArtifactView {
   scan_state : @offline.ArtifactScanState
   review_state : @offline.ArtifactReviewState
   created_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn OfflineArtifactView::equal(Self, Self) -> Bool
-pub fn OfflineArtifactView::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn OfflineArtifactView::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn OfflineArtifactView::not_equal(Self, Self) -> Bool
-pub fn OfflineArtifactView::to_json(Self) -> Json
+pub fn OfflineArtifactView::to_json(Self) -> @json.Json
 pub fn OfflineArtifactView::to_repr(Self) -> @debug.Repr
 
+#derive(@json.FromJson)
 pub(all) struct OfflineTemplateApproval {
   template_id : String
   version : String
   locale : String
   sha256 : String
   approval_ref : String
-} derive(@json.FromJson)
-pub fn OfflineTemplateApproval::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+}
+pub fn OfflineTemplateApproval::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct OfflineUploadTransferView {
   evidence : @offline.OfflineUploadGrantView
   transfer : @offline.OfflineTransferGrant
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn OfflineUploadTransferView::equal(Self, Self) -> Bool
-pub fn OfflineUploadTransferView::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn OfflineUploadTransferView::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn OfflineUploadTransferView::not_equal(Self, Self) -> Bool
-pub fn OfflineUploadTransferView::to_json(Self) -> Json
+pub fn OfflineUploadTransferView::to_json(Self) -> @json.Json
 pub fn OfflineUploadTransferView::to_repr(Self) -> @debug.Repr
 
+#derive(@json.FromJson, @json.ToJson)
 pub(all) struct PersonalDesktopLaunch {
   subject_ref : String
   launch_uri : String
-} derive(ToJson, @json.FromJson)
-pub fn PersonalDesktopLaunch::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn PersonalDesktopLaunch::to_json(Self) -> Json
+}
+pub fn PersonalDesktopLaunch::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn PersonalDesktopLaunch::to_json(Self) -> @json.Json
 
+#derive(@json.FromJson)
 pub(all) struct SharedTrialOffering {
   organization_id : String
   tenant_ref : String
@@ -450,33 +468,34 @@ pub(all) struct SharedTrialOffering {
   kind : String
   health_url : String
   public_url : String
-} derive(@json.FromJson)
-pub fn SharedTrialOffering::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+}
+pub fn SharedTrialOffering::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum StreamEvent {
   Opened
-  Chunk(sequence~ : Int, output~ : Json)
+  Chunk(sequence~ : Int32, output~ : @json.Json)
   Usage(@contracts.Usage)
   Completed(receipt~ : String)
   Failed(@contracts.PublicError)
   Cancelled
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn StreamEvent::equal(Self, Self) -> Bool
-pub fn StreamEvent::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn StreamEvent::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn StreamEvent::not_equal(Self, Self) -> Bool
-pub fn StreamEvent::to_json(Self) -> Json
+pub fn StreamEvent::to_json(Self) -> @json.Json
 pub fn StreamEvent::to_repr(Self) -> @debug.Repr
 
 pub struct StreamSession {
   workload_id : String
-  capacity : Int
+  capacity : Int32
   events : Array[StreamEvent]
   mut closed : Bool
   mut cancelled : Bool
 }
 pub fn StreamSession::cancel(Self) -> Unit
 pub fn StreamSession::is_cancelled(Self) -> Bool
-pub fn StreamSession::new(String, Int) -> Self
+pub fn StreamSession::new(String, Int32) -> Self
 pub fn StreamSession::next(Self) -> StreamEvent?
 pub fn StreamSession::push(Self, StreamEvent) -> Unit raise StreamError
 pub fn StreamSession::workload_id(Self) -> String

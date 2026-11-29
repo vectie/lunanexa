@@ -1,9 +1,10 @@
 ///|
+#derive(FromJson)
 priv struct UndertakingSubmission {
   expected_revision : Int64
   evidence_artifact_id : String
   signed_on : String
-} derive(FromJson)
+}
 
 ///|
 fn undertaking_order_live(

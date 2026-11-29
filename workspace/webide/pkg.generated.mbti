@@ -14,6 +14,7 @@ pub fn workspace_id(Grant) -> String
 pub fn workspace_storage_id(Grant) -> String
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror BridgeError {
   InvalidConfiguration
   InvalidGrant
@@ -25,7 +26,7 @@ pub(all) suberror BridgeError {
   StorageBusy
   StorageMigrationRequired
   StorageNotConfigured
-} derive(Eq, @debug.Debug)
+}
 pub fn BridgeError::equal(Self, Self) -> Bool
 pub fn BridgeError::not_equal(Self, Self) -> Bool
 pub fn BridgeError::to_repr(Self) -> @debug.Repr
@@ -56,15 +57,16 @@ pub struct Bridge {
 pub async fn Bridge::handle(Self, @http.Request, &@io.Reader, @http.ServerConnection) -> Unit
 pub fn Bridge::new(BridgeConfig, async (String) -> Grant, async (Grant) -> Bool, async (String, Grant) -> Backend, allow_insecure_public_http? : Bool, allow_model_free_workspace? : Bool, public_base_path? : String, stop? : (async (String) -> Unit)?, authorize_browser? : (async (Grant, String) -> Bool)?, handle_authorized? : (async (Grant, @http.Request, @http.ServerConnection) -> Bool)?) -> Self raise BridgeError
 
+#derive(Eq, @debug.Debug)
 pub(all) struct BridgeConfig {
   client_id : String
   public_origin : String
-  maximum_sessions : Int
-  maximum_request_bytes : Int
-  maximum_socket_message_bytes : Int
-  request_timeout_ms : Int
-  authorization_interval_ms : Int
-} derive(Eq, @debug.Debug)
+  maximum_sessions : Int32
+  maximum_request_bytes : Int32
+  maximum_socket_message_bytes : Int32
+  request_timeout_ms : Int32
+  authorization_interval_ms : Int32
+}
 pub fn BridgeConfig::equal(Self, Self) -> Bool
 pub fn BridgeConfig::not_equal(Self, Self) -> Bool
 pub fn BridgeConfig::to_repr(Self) -> @debug.Repr

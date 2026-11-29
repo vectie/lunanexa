@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq)
 pub(all) suberror StorageError {
   DigestNotPinned(String)
   EmptyObjectKey
@@ -6,7 +7,7 @@ pub(all) suberror StorageError {
   ArtifactTooLarge
   DigestMismatch
   ArtifactFetchFailed
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend StorageError with Debug::{to_repr}
@@ -15,12 +16,13 @@ pub extend StorageError with Debug::{to_repr}
 pub extend StorageError with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct S3ArtifactStore {
   endpoint_ref : String
   bucket : String
   credential_ref : String
   require_tls : Bool
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend S3ArtifactStore with Debug::{to_repr}
@@ -42,10 +44,11 @@ pub fn S3ArtifactStore::new(
 }
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct VerifiedArtifactDownload {
   digest : String
   size_bytes : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend VerifiedArtifactDownload with Debug::{to_repr}
@@ -164,11 +167,12 @@ pub fn S3ArtifactStore::artifact_ref(
 }
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct OciRuntimeRegistry {
   registry_ref : String
   credential_ref : String
   require_signature : Bool
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend OciRuntimeRegistry with Debug::{to_repr}

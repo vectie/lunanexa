@@ -1,7 +1,8 @@
 ///|
+#derive(FromJson)
 priv struct DeliveryAccessKeyRequest {
   request_id : String
-} derive(FromJson)
+}
 
 ///|
 async fn ApiService::handle_delivery_access_key(

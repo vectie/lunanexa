@@ -1,4 +1,5 @@
 ///|
+#derive(Eq)
 pub(all) enum CsvField {
   RunId
   Profile
@@ -7,12 +8,13 @@ pub(all) enum CsvField {
   HardwareProfile
   Kind
   Concurrency
-} derive(Eq)
+}
 
 ///|
 pub extend CsvField with Eq::{equal, not_equal}
 
 ///|
+#derive(Eq)
 pub(all) struct CsvState {
   text : String
   preview : @planning.CsvPreview?
@@ -28,7 +30,7 @@ pub(all) struct CsvState {
   mapping_json : String?
   notice : String?
   error : String?
-} derive(Eq)
+}
 
 ///|
 pub extend CsvState with Eq::{equal, not_equal}

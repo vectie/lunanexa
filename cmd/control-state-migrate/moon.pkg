@@ -6,7 +6,6 @@ import {
   "vectie/lunanexa/scheduler",
   "vectie/lunanexa/store",
   "vectie/lunanexa/telemetry",
-  "moonbitlang/async",
   "moonbitlang/async/fs",
   "moonbitlang/core/env",
 }

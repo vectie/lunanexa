@@ -1,9 +1,10 @@
 ///|
+#derive(Debug, Eq)
 pub(all) suberror RuntimeError {
   Unauthorized
   AuthorityUnavailable
   ContentUnavailable
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend RuntimeError with Debug::{to_repr}
@@ -87,10 +88,10 @@ pub async fn VideoRuntime::submit(
   ignore(self.store.begin_submission(job.job_id, owner, (self.now)()))
   // Also runs on task cancellation. If persistence is unavailable, startup
   // recovery converts the already durable Submitting state to Unknown.
-  errdefer (ignore(
-    self.store.submission_unknown(job.job_id, owner, (self.now)()),
-  ) catch {
-    _ => ()
+  errdefer @async.protect_from_cancel(() => {
+    ignore(self.store.submission_unknown(job.job_id, owner, (self.now)())) catch {
+      _ => ()
+    }
   })
   let result = provider.submit(request)
   let attached = self.store.attach_provider(

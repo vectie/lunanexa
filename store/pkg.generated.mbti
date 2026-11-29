@@ -25,23 +25,26 @@ pub fn inspect_full_backup(String) -> FullBackupBundle raise
 pub fn validate_audit_chain(Array[@contracts.AuditEvent]) -> Bool
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror BackupError {
   UnsignedBackup
   UnsupportedBackupVersion(String)
   ManifestDigestMismatch
-} derive(Eq, @debug.Debug)
+}
 pub fn BackupError::equal(Self, Self) -> Bool
 pub fn BackupError::not_equal(Self, Self) -> Bool
 pub fn BackupError::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) suberror DurableStoreError {
   InvalidState(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn DurableStoreError::equal(Self, Self) -> Bool
 pub fn DurableStoreError::not_equal(Self, Self) -> Bool
 pub fn DurableStoreError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct BackupBundle {
   version : String
   created_unix_ms : Int64
@@ -49,11 +52,11 @@ pub(all) struct BackupBundle {
   registry_snapshot : String
   audit_tail_hash : String
   signature_ref : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn BackupBundle::equal(Self, Self) -> Bool
-pub fn BackupBundle::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn BackupBundle::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn BackupBundle::not_equal(Self, Self) -> Bool
-pub fn BackupBundle::to_json(Self) -> Json
+pub fn BackupBundle::to_json(Self) -> @json.Json
 pub fn BackupBundle::to_repr(Self) -> @debug.Repr
 
 pub struct FileStore {
@@ -88,6 +91,7 @@ pub async fn FileStore::put_workload_result(Self, String, @contracts.WorkloadRes
 pub async fn FileStore::workload_result(Self, String) -> @contracts.WorkloadResponse?
 pub async fn FileStore::workload_usages(Self) -> Map[String, @contracts.Usage]
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct FullBackupBundle {
   version : String
   created_unix_ms : Int64
@@ -99,11 +103,11 @@ pub(all) struct FullBackupBundle {
   audit_tail_hash : String
   manifest_digest : String
   signature_ref : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn FullBackupBundle::equal(Self, Self) -> Bool
-pub fn FullBackupBundle::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn FullBackupBundle::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn FullBackupBundle::not_equal(Self, Self) -> Bool
-pub fn FullBackupBundle::to_json(Self) -> Json
+pub fn FullBackupBundle::to_json(Self) -> @json.Json
 pub fn FullBackupBundle::to_repr(Self) -> @debug.Repr
 
 pub struct MemoryStore {
@@ -139,6 +143,7 @@ pub impl MetadataStore for MemoryStore
 
 type StorePersistence
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct StoreSnapshot {
   schema_version : String
   assignments : Array[@contracts.DesiredAssignment]
@@ -147,21 +152,22 @@ pub(all) struct StoreSnapshot {
   workload_results : Array[WorkloadResultRecord]
   node_directives : Array[@contracts.NodeDirective]
   controller_epoch : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn StoreSnapshot::equal(Self, Self) -> Bool
-pub fn StoreSnapshot::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn StoreSnapshot::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn StoreSnapshot::not_equal(Self, Self) -> Bool
-pub fn StoreSnapshot::to_json(Self) -> Json
+pub fn StoreSnapshot::to_json(Self) -> @json.Json
 pub fn StoreSnapshot::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct WorkloadResultRecord {
   idempotency_key : String
   response : @contracts.WorkloadResponse
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn WorkloadResultRecord::equal(Self, Self) -> Bool
-pub fn WorkloadResultRecord::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn WorkloadResultRecord::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn WorkloadResultRecord::not_equal(Self, Self) -> Bool
-pub fn WorkloadResultRecord::to_json(Self) -> Json
+pub fn WorkloadResultRecord::to_json(Self) -> @json.Json
 pub fn WorkloadResultRecord::to_repr(Self) -> @debug.Repr
 
 // Type aliases

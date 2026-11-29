@@ -1,12 +1,13 @@
 ///|
 /// A deployment-owned Secret reference scoped to one exact immutable image.
 /// Secret values never enter the journal, image, assignment or renderer.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RuntimeSecretBinding {
   image_ref : String
   environment_name : String
   secret_name : String
   secret_key : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RuntimeSecretBinding with Debug::{to_repr}

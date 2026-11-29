@@ -1,6 +1,7 @@
 ///|
 /// Server-owned policy. The public origin is never inferred from forwarded
 /// headers. Bind the listener behind a TLS ingress, or to loopback for testing.
+#derive(Debug, Eq)
 pub(all) struct BridgeConfig {
   client_id : String
   public_origin : String
@@ -9,7 +10,7 @@ pub(all) struct BridgeConfig {
   maximum_socket_message_bytes : Int32
   request_timeout_ms : Int32
   authorization_interval_ms : Int32
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend BridgeConfig with Debug::{to_repr}
@@ -40,6 +41,7 @@ pub(all) struct Backend {
 }
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror BridgeError {
   InvalidConfiguration
   InvalidGrant
@@ -51,7 +53,7 @@ pub(all) suberror BridgeError {
   StorageBusy
   StorageMigrationRequired
   StorageNotConfigured
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend BridgeError with Debug::{to_repr}

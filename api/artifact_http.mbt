@@ -67,12 +67,13 @@ fn artifact_location(uri : String) -> ArtifactLocation? {
 }
 
 ///|
+#derive(FromJson)
 priv struct SourceRevisionManifest {
   schema_version : String
   model_id : String
   observed_revision : String
   files : Array[@modelsource.ModelScopeFile]
-} derive(FromJson)
+}
 
 ///|
 fn sha256_digest(text : String) -> String {
@@ -509,7 +510,7 @@ async fn ApiService::serve_artifact(
       .to_int()
     let bytes = file.read_exactly_at(count, position~)
     connection.write(bytes)
-    continue position + Int64::from_int(count)
+    continue position + count.to_int64()
   }
   connection.end_response()
   self.operator_audit("artifact.transfer", assignment.assignment_id, grant_id)

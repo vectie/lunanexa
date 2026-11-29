@@ -1,8 +1,9 @@
 ///|
+#derive(Debug, Eq)
 pub(all) suberror ContractPreviewError {
   InvalidDraft(String)
   MoonLeafPreviewFailed(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ContractPreviewError with Debug::{to_repr}

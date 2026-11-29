@@ -16,45 +16,49 @@ pub async fn handle_model_proxy(String, @http.Request, &@io.Reader, @http.Server
 pub async fn initialize_workspace(String, String) -> Unit
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror HostError {
   InvalidConfiguration
   ControllerRejected
   WorkspaceUnavailable
-} derive(Eq, @debug.Debug)
+}
 pub fn HostError::equal(Self, Self) -> Bool
 pub fn HostError::not_equal(Self, Self) -> Bool
 pub fn HostError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ExclusiveContainer {
   image : String
   companion_image : String?
   command : Array[String]
   args : Array[String]
-  port : Int
-  cpu_millis : Int
-  memory_mib : Int
+  port : Int32
+  cpu_millis : Int32
+  memory_mib : Int32
   gpu : Bool
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ExclusiveContainer::equal(Self, Self) -> Bool
-pub fn ExclusiveContainer::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ExclusiveContainer::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ExclusiveContainer::not_equal(Self, Self) -> Bool
-pub fn ExclusiveContainer::to_json(Self) -> Json
+pub fn ExclusiveContainer::to_json(Self) -> @json.Json
 pub fn ExclusiveContainer::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ExclusivePlacement {
   reservation_id : String
   tenant_ref : String
   organization_id : String
   project_id : String
   node_name : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ExclusivePlacement::equal(Self, Self) -> Bool
-pub fn ExclusivePlacement::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ExclusivePlacement::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ExclusivePlacement::not_equal(Self, Self) -> Bool
-pub fn ExclusivePlacement::to_json(Self) -> Json
+pub fn ExclusivePlacement::to_json(Self) -> @json.Json
 pub fn ExclusivePlacement::to_repr(Self) -> @debug.Repr
 
+#derive(@json.FromJson)
 pub(all) struct HostConfig {
   namespace_name : String
   controller_namespace : String
@@ -63,31 +67,32 @@ pub(all) struct HostConfig {
   model_proxy_image : String
   storage_class : String
   storage_access_mode : String?
-  storage_gib : Int
-  cpu_millis : Int
-  memory_mib : Int
+  storage_gib : Int32
+  cpu_millis : Int32
+  memory_mib : Int32
   controller_origin : String
   model_gateway_origin : String
   public_api_base_url : String?
   trusted_ca_config_map : String?
-  controller_port : Int
-  model_gateway_port : Int
+  controller_port : Int32
+  model_gateway_port : Int32
   kubernetes_origin : String
   kubernetes_ca_file : String
   kubernetes_token_file : String
-} derive(@json.FromJson)
-pub fn HostConfig::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+}
+pub fn HostConfig::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 
-type ModelProxyConfig derive(ToJson, @json.FromJson)
-pub fn ModelProxyConfig::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn ModelProxyConfig::to_json(Self) -> Json
+#derive(@json.FromJson, @json.ToJson)
+type ModelProxyConfig
+pub fn ModelProxyConfig::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn ModelProxyConfig::to_json(Self) -> @json.Json
 
 pub struct WorkspaceHost {
   config : HostConfig
   require_exclusive : Bool
   observation_token : String
   locks : Map[String, @async.Mutex]
-  kubernetes_override : (async (@http.RequestMethod, String, Json?) -> (Int, Json))?
+  kubernetes_override : (async (@http.RequestMethod, String, @json.Json?) -> (Int32, @json.Json))?
 }
 pub async fn WorkspaceHost::authorize(Self, @webide.Grant) -> Bool
 pub fn WorkspaceHost::new(HostConfig, require_exclusive? : Bool, observation_token? : String) -> Self raise HostError

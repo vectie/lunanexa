@@ -3,13 +3,14 @@
 /// `QueryRejected` means the server answered and refused the statement, so
 /// retrying it unchanged is pointless, while `ConnectionUnavailable` and
 /// `Timeout` are worth retrying.
+#derive(Debug, Eq)
 pub(all) suberror PgError {
   ConnectionUnavailable(String)
   QueryRejected(String)
   InvalidArgument(String)
   Timeout
   Closed
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend PgError with Debug::{to_repr}

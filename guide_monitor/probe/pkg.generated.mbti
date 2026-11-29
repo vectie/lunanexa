@@ -16,6 +16,7 @@ pub let scheduler_state_version : String
 pub fn validate_origin(String, Bool) -> Unit raise GuideProbeError
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror GuideProbeError {
   InvalidConfiguration(String)
   InvalidSchedulerState
@@ -24,31 +25,33 @@ pub(all) suberror GuideProbeError {
   ResponseTooLarge
   MalformedResponse
   UntrustedResponse
-} derive(Eq, @debug.Debug)
+}
 pub fn GuideProbeError::equal(Self, Self) -> Bool
 pub fn GuideProbeError::not_equal(Self, Self) -> Bool
 pub fn GuideProbeError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub(all) struct GuideProbeConfig {
   origin : String
   allow_https : Bool
   actor_ref : String
   role : String
-  maximum_response_bytes : Int
-  request_timeout_ms : Int
-} derive(Eq, @debug.Debug)
+  maximum_response_bytes : Int32
+  request_timeout_ms : Int32
+}
 pub fn GuideProbeConfig::equal(Self, Self) -> Bool
 pub fn GuideProbeConfig::not_equal(Self, Self) -> Bool
 pub fn GuideProbeConfig::to_repr(Self) -> @debug.Repr
 
+#derive(@debug.Debug, @json.ToJson)
 pub(all) struct GuideProbeRunResult {
   was_due : Bool
   probe_ok : Bool
   failure_code : String?
   monitor_result : @guide_monitor.GuideMonitorResult?
-} derive(ToJson, @debug.Debug)
-pub fn GuideProbeRunResult::to_json(Self) -> Json
+}
+pub fn GuideProbeRunResult::to_json(Self) -> @json.Json
 pub fn GuideProbeRunResult::to_repr(Self) -> @debug.Repr
 
 pub struct GuideProbeScheduler {
@@ -60,15 +63,16 @@ pub async fn GuideProbeScheduler::open(String) -> Self
 pub async fn GuideProbeScheduler::reserve_due(Self, @guide_monitor.GuideMonitorPolicy, Int64) -> @guide_monitor.GuideProbePlan?
 pub async fn GuideProbeScheduler::snapshot(Self) -> GuideProbeSchedulerState
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct GuideProbeSchedulerState {
   schema_version : String
   sequence : Int64
   last_scheduled_unix_ms : Int64?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn GuideProbeSchedulerState::equal(Self, Self) -> Bool
-pub fn GuideProbeSchedulerState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn GuideProbeSchedulerState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn GuideProbeSchedulerState::not_equal(Self, Self) -> Bool
-pub fn GuideProbeSchedulerState::to_json(Self) -> Json
+pub fn GuideProbeSchedulerState::to_json(Self) -> @json.Json
 pub fn GuideProbeSchedulerState::to_repr(Self) -> @debug.Repr
 
 pub struct GuideProbeWorker {

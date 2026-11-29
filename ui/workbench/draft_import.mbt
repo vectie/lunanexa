@@ -1,5 +1,6 @@
 ///|
 /// Local packet validation errors never contain the chosen file's private text.
+#derive(Eq, Debug)
 pub(all) enum DraftImportError {
   ReadCancelled
   ReadFailed
@@ -8,7 +9,7 @@ pub(all) enum DraftImportError {
   InvalidFiles
   DuplicatePath
   LimitExceeded
-} derive(Eq, Debug)
+}
 
 ///|
 pub extend DraftImportError with Eq::{not_equal, equal}

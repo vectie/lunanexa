@@ -1,10 +1,11 @@
 ///|
+#derive(Debug, Eq)
 pub(all) suberror LifecycleError {
   ApiRejected(Int32)
   InvalidResource
   OwnershipConflict
   LeaseExpired
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend LifecycleError with Debug::{to_repr}

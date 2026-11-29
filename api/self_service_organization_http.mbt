@@ -1,55 +1,63 @@
 ///|
+#derive(FromJson)
 priv struct SelfServiceOrganizationIntent {
   idempotency_key : String
   display_name : String
   legal_profile : @commercial.OrganizationLegalProfile
-} derive(FromJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct SelfServiceOrganizationView {
   organization : SelfServiceOrganizationSummary
   membership : @portal.EnterpriseMembership
   default_project_id : String?
   verification : SelfServiceOrganizationVerificationView?
-} derive(ToJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct SelfServiceOrganizationSummary {
   organization_id : String
   display_name : String
   state : @commercial.OrganizationState
   verification_ref : String?
   legal_profile : @commercial.OrganizationLegalProfile?
-} derive(ToJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct SelfServiceOrganizationVerificationView {
   required : Bool
   record : @commercial_integrations.ExternalRecordView?
   blocker_code : String?
-} derive(ToJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct SelfServiceOrganizationsView {
   version : String
   organizations : Array[SelfServiceOrganizationView]
-} derive(ToJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct SelfServiceInvitationAcceptanceIntent {
   invitation_secret : String
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct SelfServiceInvitationIssueIntent {
   email : String
-} derive(FromJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct SelfServiceInvitationAcceptanceView {
   invitation : @account.AccountInvitationView
   membership : @portal.EnterpriseMembership
-} derive(ToJson)
+}
 
 ///|
 fn self_service_organization_path(path : String) -> Bool {

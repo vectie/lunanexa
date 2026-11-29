@@ -1,11 +1,12 @@
 ///|
+#derive(FromJson)
 priv struct AnnouncementIntent {
   announcement_id : String
   tenant_ref : String
   title : String
   body : String
   expires_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
 async fn ApiService::publish_announcement(
@@ -222,7 +223,9 @@ async fn ApiService::invoke_trial_session(
   if rejected is Some(reply) {
     return reply
   }
-  defer self.release_workspace_admission(request, reserved)
+  defer @async.protect_from_cancel(() => {
+    self.release_workspace_admission(request, reserved)
+  })
   let legacy_consumed = match self.access_store {
     Some(access) =>
       access

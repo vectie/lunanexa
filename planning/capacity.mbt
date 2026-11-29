@@ -1,11 +1,13 @@
 ///|
 /// Operator-declared evidence origin, never a production qualification claim.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum Origin {
   SyntheticFixture
   LocalObservation
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct Evidence {
   run : @benchmark.BenchmarkRun
   origin : Origin
@@ -14,10 +16,11 @@ pub(all) struct Evidence {
   output_unit : String
   memory_total_mib : Int32
   memory_peak_mib : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 /// Matching is exact, including workload and unit. No unrelated runs are pooled.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct Workload {
   profile : String
   model_digest : String
@@ -27,17 +30,19 @@ pub(all) struct Workload {
   workload_ref : String
   output_unit : String
   minimum_tested_concurrency : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct Input {
   schema_version : Int32
   workload : Workload
   objective : @benchmark.ServiceObjective
   evidence : Array[Evidence]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct Choice {
   run_id : String
   tested_concurrency : Int32
@@ -45,21 +50,23 @@ pub(all) struct Choice {
   source_ref : String
   recommendation : @benchmark.RecommendationEvidence
   meets_declared_envelope : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 /// This is a reproducible decision-support artifact, never an allocation.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct Packet {
   schema_version : Int32
   packet_id : String
   input : Input
   choices : Array[Choice]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror PlanningError {
   InvalidInput(String)
-} derive(Debug, Eq)
+}
 
 ///|
 fn require_text(value : String, field : String) -> Unit raise PlanningError {

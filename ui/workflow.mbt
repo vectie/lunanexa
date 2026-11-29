@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum OperatorCommand {
   EnrollNode
   RegisterModel
@@ -12,7 +13,7 @@ pub(all) enum OperatorCommand {
   DrainNode
   ObserveReroute
   RollbackModel
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OperatorCommand with Debug::{to_repr}
@@ -27,9 +28,10 @@ pub extend OperatorCommand with ToJson::{to_json}
 pub extend OperatorCommand with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror WorkflowError {
   InvalidSequence(OperatorCommand)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend WorkflowError with Debug::{to_repr}
@@ -38,6 +40,7 @@ pub extend WorkflowError with Debug::{to_repr}
 pub extend WorkflowError with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct OperatorWorkflow {
   node_state : @contracts.NodeState
   model_state : @contracts.ModelState
@@ -45,7 +48,7 @@ pub(all) struct OperatorWorkflow {
   workload_state : @contracts.WorkloadState
   rerouted : Bool
   receipts : Array[String]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OperatorWorkflow with Debug::{to_repr}

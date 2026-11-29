@@ -13,34 +13,37 @@ pub fn build_recommendation(Array[BenchmarkSummary], RecommendationInput) -> Rec
 
 pub fn meets_objective(BenchmarkSummary, ServiceObjective) -> Bool
 
-pub fn recommend_capacity(BenchmarkSummary, Int, Int, Int) -> CapacityRecommendation
+pub fn recommend_capacity(BenchmarkSummary, Int32, Int32, Int32) -> CapacityRecommendation
 
 pub fn summarize(BenchmarkRun) -> BenchmarkSummary raise BenchmarkError
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror BenchmarkError {
   EmptyRun
   InvalidDuration
   InvalidEvidence(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn BenchmarkError::equal(Self, Self) -> Bool
 pub fn BenchmarkError::not_equal(Self, Self) -> Bool
 pub fn BenchmarkError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum BenchmarkKind {
   Concurrency
   Saturation
   ColdStart
   LongStream
   MixedWorkload
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn BenchmarkKind::equal(Self, Self) -> Bool
-pub fn BenchmarkKind::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn BenchmarkKind::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn BenchmarkKind::not_equal(Self, Self) -> Bool
-pub fn BenchmarkKind::to_json(Self) -> Json
+pub fn BenchmarkKind::to_json(Self) -> @json.Json
 pub fn BenchmarkKind::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct BenchmarkRun {
   run_id : String
   profile : String
@@ -48,63 +51,67 @@ pub(all) struct BenchmarkRun {
   runtime_digest : String
   hardware_profile : String
   kind : BenchmarkKind
-  concurrency : Int
+  concurrency : Int32
   samples : Array[BenchmarkSample]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn BenchmarkRun::equal(Self, Self) -> Bool
-pub fn BenchmarkRun::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn BenchmarkRun::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn BenchmarkRun::not_equal(Self, Self) -> Bool
-pub fn BenchmarkRun::to_json(Self) -> Json
+pub fn BenchmarkRun::to_json(Self) -> @json.Json
 pub fn BenchmarkRun::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct BenchmarkSample {
-  latency_ms : Int
-  queue_ms : Int
-  load_ms : Int
-  first_output_ms : Int
-  output_units : Int
-  duration_ms : Int
-  utilization_per_mille : Int
+  latency_ms : Int32
+  queue_ms : Int32
+  load_ms : Int32
+  first_output_ms : Int32
+  output_units : Int32
+  duration_ms : Int32
+  utilization_per_mille : Int32
   failed : Bool
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn BenchmarkSample::equal(Self, Self) -> Bool
-pub fn BenchmarkSample::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn BenchmarkSample::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn BenchmarkSample::not_equal(Self, Self) -> Bool
-pub fn BenchmarkSample::to_json(Self) -> Json
+pub fn BenchmarkSample::to_json(Self) -> @json.Json
 pub fn BenchmarkSample::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct BenchmarkSummary {
   run_id : String
   profile : String
-  sample_count : Int
-  latency_p50_ms : Int
-  latency_p95_ms : Int
-  latency_p99_ms : Int
-  queue_p95_ms : Int
-  first_output_p95_ms : Int
-  throughput_units_per_second : Int
-  failure_per_mille : Int
-  peak_utilization_per_mille : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  sample_count : Int32
+  latency_p50_ms : Int32
+  latency_p95_ms : Int32
+  latency_p99_ms : Int32
+  queue_p95_ms : Int32
+  first_output_p95_ms : Int32
+  throughput_units_per_second : Int32
+  failure_per_mille : Int32
+  peak_utilization_per_mille : Int32
+}
 pub fn BenchmarkSummary::equal(Self, Self) -> Bool
-pub fn BenchmarkSummary::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn BenchmarkSummary::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn BenchmarkSummary::not_equal(Self, Self) -> Bool
-pub fn BenchmarkSummary::to_json(Self) -> Json
+pub fn BenchmarkSummary::to_json(Self) -> @json.Json
 pub fn BenchmarkSummary::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct CapacityRecommendation {
   profile : String
-  recommended_concurrency : Int
-  memory_headroom_mib : Int
+  recommended_concurrency : Int32
+  memory_headroom_mib : Int32
   evidence_run_id : String
   statement : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn CapacityRecommendation::equal(Self, Self) -> Bool
-pub fn CapacityRecommendation::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn CapacityRecommendation::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn CapacityRecommendation::not_equal(Self, Self) -> Bool
-pub fn CapacityRecommendation::to_json(Self) -> Json
+pub fn CapacityRecommendation::to_json(Self) -> @json.Json
 pub fn CapacityRecommendation::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct EvidenceBundle {
   release_version : String
   benchmark_summaries : Array[BenchmarkSummary]
@@ -125,15 +132,16 @@ pub(all) struct EvidenceBundle {
   sanitization_report_ref : String
   browser_report_ref : String
   accepted_by : String?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn EvidenceBundle::equal(Self, Self) -> Bool
 pub fn EvidenceBundle::export_json(Self) -> String
-pub fn EvidenceBundle::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn EvidenceBundle::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn EvidenceBundle::not_equal(Self, Self) -> Bool
 pub fn EvidenceBundle::release_ready(Self) -> Bool
-pub fn EvidenceBundle::to_json(Self) -> Json
+pub fn EvidenceBundle::to_json(Self) -> @json.Json
 pub fn EvidenceBundle::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct EvidenceBundleInput {
   release_version : String
   scenario_passed : Bool
@@ -153,48 +161,51 @@ pub(all) struct EvidenceBundleInput {
   sanitization_report_ref : String
   browser_report_ref : String
   accepted_by : String?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn EvidenceBundleInput::equal(Self, Self) -> Bool
-pub fn EvidenceBundleInput::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn EvidenceBundleInput::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn EvidenceBundleInput::not_equal(Self, Self) -> Bool
-pub fn EvidenceBundleInput::to_json(Self) -> Json
+pub fn EvidenceBundleInput::to_json(Self) -> @json.Json
 pub fn EvidenceBundleInput::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct RecommendationEvidence {
   summary : BenchmarkSummary
   objective : ServiceObjective
   objective_met : Bool
   capacity : CapacityRecommendation
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn RecommendationEvidence::equal(Self, Self) -> Bool
-pub fn RecommendationEvidence::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn RecommendationEvidence::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn RecommendationEvidence::not_equal(Self, Self) -> Bool
-pub fn RecommendationEvidence::to_json(Self) -> Json
+pub fn RecommendationEvidence::to_json(Self) -> @json.Json
 pub fn RecommendationEvidence::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct RecommendationInput {
   run_id : String
   objective : ServiceObjective
-  tested_concurrency : Int
-  memory_total_mib : Int
-  memory_peak_mib : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  tested_concurrency : Int32
+  memory_total_mib : Int32
+  memory_peak_mib : Int32
+}
 pub fn RecommendationInput::equal(Self, Self) -> Bool
-pub fn RecommendationInput::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn RecommendationInput::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn RecommendationInput::not_equal(Self, Self) -> Bool
-pub fn RecommendationInput::to_json(Self) -> Json
+pub fn RecommendationInput::to_json(Self) -> @json.Json
 pub fn RecommendationInput::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ServiceObjective {
   profile : String
-  maximum_p95_ms : Int
-  minimum_throughput_units_per_second : Int
-  maximum_failure_per_mille : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  maximum_p95_ms : Int32
+  minimum_throughput_units_per_second : Int32
+  maximum_failure_per_mille : Int32
+}
 pub fn ServiceObjective::equal(Self, Self) -> Bool
-pub fn ServiceObjective::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ServiceObjective::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ServiceObjective::not_equal(Self, Self) -> Bool
-pub fn ServiceObjective::to_json(Self) -> Json
+pub fn ServiceObjective::to_json(Self) -> @json.Json
 pub fn ServiceObjective::to_repr(Self) -> @debug.Repr
 
 // Type aliases

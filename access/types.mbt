@@ -2,10 +2,11 @@
 pub let snapshot_schema_version : String = "lunanexa.access.snapshot.v1"
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ApiKeyScope {
   ModelList
   Inference
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ApiKeyScope with Debug::{to_repr}
@@ -20,6 +21,7 @@ pub extend ApiKeyScope with ToJson::{to_json}
 pub extend ApiKeyScope with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ApiKeyIssueIntent {
   key_id : String
   tenant_ref : String
@@ -33,7 +35,7 @@ pub(all) struct ApiKeyIssueIntent {
   /// Zero means no request-count cap. Public issuance must verify dedicated
   /// private-model authority before accepting this value.
   maximum_requests : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ApiKeyIssueIntent with Debug::{to_repr}
@@ -48,6 +50,7 @@ pub extend ApiKeyIssueIntent with ToJson::{to_json}
 pub extend ApiKeyIssueIntent with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ApiCredential {
   key_id : String
   tenant_ref : String
@@ -66,7 +69,7 @@ pub(all) struct ApiCredential {
   maximum_requests : Int64
   consumed_requests : Int64
   revoked_unix_ms : Int64?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ApiCredential with Debug::{to_repr}
@@ -81,10 +84,11 @@ pub extend ApiCredential with ToJson::{to_json}
 pub extend ApiCredential with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct IssuedApiKey {
   credential : ApiCredential
   secret : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend IssuedApiKey with Debug::{to_repr}
@@ -99,10 +103,11 @@ pub extend IssuedApiKey with ToJson::{to_json}
 pub extend IssuedApiKey with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct AccessSnapshot {
   schema_version : String
   credentials : Array[ApiCredential]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend AccessSnapshot with Debug::{to_repr}
@@ -117,13 +122,14 @@ pub extend AccessSnapshot with ToJson::{to_json}
 pub extend AccessSnapshot with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ApiAuthorization {
   key_id : String
   tenant_ref : String
   subject_ref : String
   organization_id : String
   project_id : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ApiAuthorization with Debug::{to_repr}
@@ -138,6 +144,7 @@ pub extend ApiAuthorization with ToJson::{to_json}
 pub extend ApiAuthorization with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ApiCredentialView {
   key_id : String
   tenant_ref : String
@@ -153,7 +160,7 @@ pub(all) struct ApiCredentialView {
   maximum_requests : Int64
   consumed_requests : Int64
   revoked_unix_ms : Int64?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ApiCredentialView with Debug::{to_repr}
@@ -170,10 +177,11 @@ pub extend ApiCredentialView with FromJson::{from_json}
 ///|
 /// Issuance response for the authenticated owner. The durable secret digest
 /// is excluded; raw secrets are separate from ordinary key metadata lists.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct IssuedApiKeyView {
   credential : ApiCredentialView
   secret : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend IssuedApiKeyView with Debug::{to_repr}
@@ -188,6 +196,7 @@ pub extend IssuedApiKeyView with ToJson::{to_json}
 pub extend IssuedApiKeyView with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror AccessError {
   InvalidInput(String)
   AlreadyExists(String)
@@ -195,7 +204,7 @@ pub(all) suberror AccessError {
   Unauthorized
   QuotaExceeded
   InvalidSnapshot(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend AccessError with Debug::{to_repr}

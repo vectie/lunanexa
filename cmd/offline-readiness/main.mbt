@@ -8,9 +8,10 @@ let readiness_usage : String = "usage: lunanexa-offline-readiness --input INPUT.
 let default_readiness_validity_ms : Int64 = @offline.offline_readiness_maximum_validity_ms
 
 ///|
+#derive(FromJson)
 priv struct OfflineReadinessEvidenceInput {
   capabilities : Array[@offline.OfflineCommerceCapabilityEvidence]
-} derive(FromJson)
+}
 
 ///|
 fn argument_value(args : Array[String], name : String) -> String? {

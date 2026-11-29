@@ -1,24 +1,28 @@
 ///|
+#derive(ToJson)
 priv struct GuideCount {
   code : String
   count : Int32
-} derive(ToJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct GuideAlertAggregate {
   total : Int32
   critical : Int32
   by_code : Array[GuideCount]
-} derive(ToJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct GuideResourceAggregate {
   total : Int32
   truncated : Bool
   by_state : Array[GuideCount]
-} derive(ToJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct GuideControllerAggregate {
   contract_version : String
   generated_unix_ms : Int64
@@ -27,7 +31,7 @@ priv struct GuideControllerAggregate {
   nodes : GuideResourceAggregate
   exclusive_leases : GuideResourceAggregate
   reconciliation_pending_actions : Int32
-} derive(ToJson)
+}
 
 ///|
 extend GuideControllerAggregate with ToJson::{to_json}

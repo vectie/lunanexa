@@ -1,5 +1,6 @@
 ///|
 /// Deployment-owned runtime binding supplied by the host, never by a browser.
+#derive(FromJson)
 priv struct AdoptedModelService {
   service_id : String
   model_alias : String
@@ -8,7 +9,7 @@ priv struct AdoptedModelService {
   node_ids : Array[String]
   runtime_kind : @deployment.ServiceRuntimeKind
   binding_ref : String
-} derive(FromJson)
+}
 
 ///|
 fn runtime_state(raw : String) -> @deployment.ServiceRuntimeState {

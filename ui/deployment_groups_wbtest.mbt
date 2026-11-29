@@ -64,21 +64,15 @@ test "stopped managed service offers start as a normal action while stop stays d
     assignment_id: "service:existing-service",
     observed: Stopped,
   }
-  let start = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(deployment_item(ChineseSimplified, stopped, None))
-  })
+  let start = deployment_item(ChineseSimplified, stopped, None).render_to_string()
   assert_true(start.contains("class=\"primary-button\""))
   assert_true(start.contains(">启动</button>"))
   assert_false(start.contains("danger-secondary"))
   let running = { ..stopped, observed: Ready, }
-  let stop = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(deployment_item(ChineseSimplified, running, None))
-  })
+  let stop = deployment_item(ChineseSimplified, running, None).render_to_string()
   assert_true(stop.contains("class=\"danger-secondary\""))
   assert_true(stop.contains(">停止…</button>"))
   let assignment = { ..stopped, assignment_id: "assignment:old", }
-  let legacy = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(deployment_item(ChineseSimplified, assignment, None))
-  })
+  let legacy = deployment_item(ChineseSimplified, assignment, None).render_to_string()
   assert_false(legacy.contains(">启动</button>"))
 }

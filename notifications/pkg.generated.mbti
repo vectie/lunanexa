@@ -28,6 +28,7 @@ pub fn validate_preference(NotificationPreference) -> Unit raise NotificationErr
 pub fn validate_rule(AlertRule) -> Unit raise NotificationError
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror NotificationError {
   InvalidInput(String)
   NotFound(String)
@@ -36,35 +37,38 @@ pub(all) suberror NotificationError {
   Unauthorized
   StaleGeneration
   InvalidTransition(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn NotificationError::equal(Self, Self) -> Bool
 pub fn NotificationError::not_equal(Self, Self) -> Bool
 pub fn NotificationError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum AlertComparator {
   AtLeast
   GreaterThan
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AlertComparator::equal(Self, Self) -> Bool
-pub fn AlertComparator::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AlertComparator::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AlertComparator::not_equal(Self, Self) -> Bool
-pub fn AlertComparator::to_json(Self) -> Json
+pub fn AlertComparator::to_json(Self) -> @json.Json
 pub fn AlertComparator::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct AlertObservation {
   observation_id : String
   dimension_ref : String
   value : Int64
   observed_unix_ms : Int64
   source_receipt : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AlertObservation::equal(Self, Self) -> Bool
-pub fn AlertObservation::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AlertObservation::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AlertObservation::not_equal(Self, Self) -> Bool
-pub fn AlertObservation::to_json(Self) -> Json
+pub fn AlertObservation::to_json(Self) -> @json.Json
 pub fn AlertObservation::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct AlertRule {
   rule_id : String
   topic : NotificationTopic
@@ -76,29 +80,31 @@ pub(all) struct AlertRule {
   body_key : String
   audience : NotificationAudience
   enabled : Bool
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AlertRule::equal(Self, Self) -> Bool
-pub fn AlertRule::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AlertRule::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AlertRule::not_equal(Self, Self) -> Bool
-pub fn AlertRule::to_json(Self) -> Json
+pub fn AlertRule::to_json(Self) -> @json.Json
 pub fn AlertRule::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct DeliveryResult {
   delivery_id : String
-  expected_attempt_count : Int
+  expected_attempt_count : Int32
   delivered : Bool
   retryable : Bool
   provider_receipt : String?
   error_code : String?
   next_attempt_unix_ms : Int64?
   now_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn DeliveryResult::equal(Self, Self) -> Bool
-pub fn DeliveryResult::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn DeliveryResult::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn DeliveryResult::not_equal(Self, Self) -> Bool
-pub fn DeliveryResult::to_json(Self) -> Json
+pub fn DeliveryResult::to_json(Self) -> @json.Json
 pub fn DeliveryResult::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum DeliveryState {
   PendingDelivery
   Delivering
@@ -106,88 +112,95 @@ pub(all) enum DeliveryState {
   RetryScheduled
   DeadLetter
   DeliverySkipped
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn DeliveryState::equal(Self, Self) -> Bool
-pub fn DeliveryState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn DeliveryState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn DeliveryState::not_equal(Self, Self) -> Bool
-pub fn DeliveryState::to_json(Self) -> Json
+pub fn DeliveryState::to_json(Self) -> @json.Json
 pub fn DeliveryState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationAction {
   notification_id : String
   expected_generation : Int64
   actor_ref : String
   now_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationAction::equal(Self, Self) -> Bool
-pub fn NotificationAction::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationAction::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationAction::not_equal(Self, Self) -> Bool
-pub fn NotificationAction::to_json(Self) -> Json
+pub fn NotificationAction::to_json(Self) -> @json.Json
 pub fn NotificationAction::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationAdapterReceipt {
   provider_receipt : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationAdapterReceipt::equal(Self, Self) -> Bool
-pub fn NotificationAdapterReceipt::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationAdapterReceipt::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationAdapterReceipt::not_equal(Self, Self) -> Bool
-pub fn NotificationAdapterReceipt::to_json(Self) -> Json
+pub fn NotificationAdapterReceipt::to_json(Self) -> @json.Json
 pub fn NotificationAdapterReceipt::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationAssignmentAction {
   notification_id : String
   expected_generation : Int64
   actor_ref : String
   assignee_ref : String?
   now_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationAssignmentAction::equal(Self, Self) -> Bool
-pub fn NotificationAssignmentAction::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationAssignmentAction::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationAssignmentAction::not_equal(Self, Self) -> Bool
-pub fn NotificationAssignmentAction::to_json(Self) -> Json
+pub fn NotificationAssignmentAction::to_json(Self) -> @json.Json
 pub fn NotificationAssignmentAction::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum NotificationAudience {
   PlatformOperators
   TenantUsers(tenant_ref~ : String)
   Subject(tenant_ref~ : String, subject_ref~ : String)
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationAudience::equal(Self, Self) -> Bool
-pub fn NotificationAudience::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationAudience::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationAudience::not_equal(Self, Self) -> Bool
-pub fn NotificationAudience::to_json(Self) -> Json
+pub fn NotificationAudience::to_json(Self) -> @json.Json
 pub fn NotificationAudience::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum NotificationChannel {
   InApp
   Email
   Sms
   Webhook
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationChannel::equal(Self, Self) -> Bool
-pub fn NotificationChannel::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationChannel::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationChannel::not_equal(Self, Self) -> Bool
-pub fn NotificationChannel::to_json(Self) -> Json
+pub fn NotificationChannel::to_json(Self) -> @json.Json
 pub fn NotificationChannel::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationDelivery {
   delivery_id : String
   notification_id : String
   channel : NotificationChannel
   state : DeliveryState
-  attempt_count : Int
+  attempt_count : Int32
   next_attempt_unix_ms : Int64?
   provider_receipt : String?
   last_error_code : String?
   updated_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationDelivery::equal(Self, Self) -> Bool
-pub fn NotificationDelivery::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationDelivery::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationDelivery::not_equal(Self, Self) -> Bool
-pub fn NotificationDelivery::record_result(Self, DeliveryResult, Int) -> Self raise NotificationError
-pub fn NotificationDelivery::to_json(Self) -> Json
+pub fn NotificationDelivery::record_result(Self, DeliveryResult, Int32) -> Self raise NotificationError
+pub fn NotificationDelivery::to_json(Self) -> @json.Json
 pub fn NotificationDelivery::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationDeliveryEnvelope {
   version : String
   delivery_id : String
@@ -200,81 +213,87 @@ pub(all) struct NotificationDeliveryEnvelope {
   body_key : String
   parameters : Map[String, String]
   created_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationDeliveryEnvelope::equal(Self, Self) -> Bool
-pub fn NotificationDeliveryEnvelope::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationDeliveryEnvelope::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationDeliveryEnvelope::not_equal(Self, Self) -> Bool
-pub fn NotificationDeliveryEnvelope::to_json(Self) -> Json
+pub fn NotificationDeliveryEnvelope::to_json(Self) -> @json.Json
 pub fn NotificationDeliveryEnvelope::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationDeliveryReadiness {
   version : String
   state : NotificationDeliveryReadinessState
   adapter_configured : Bool
-  pending_count : Int
-  delivering_count : Int
-  dead_letter_count : Int
+  pending_count : Int32
+  delivering_count : Int32
+  dead_letter_count : Int32
   capacity_exhausted : Bool
   worker_health : NotificationWorkerHealth
   supported_channels : Array[NotificationChannel]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationDeliveryReadiness::equal(Self, Self) -> Bool
-pub fn NotificationDeliveryReadiness::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationDeliveryReadiness::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationDeliveryReadiness::not_equal(Self, Self) -> Bool
-pub fn NotificationDeliveryReadiness::to_json(Self) -> Json
+pub fn NotificationDeliveryReadiness::to_json(Self) -> @json.Json
 pub fn NotificationDeliveryReadiness::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum NotificationDeliveryReadinessState {
   DeliveryReady
   AdaptersPending
   DeliveryDegraded
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationDeliveryReadinessState::equal(Self, Self) -> Bool
-pub fn NotificationDeliveryReadinessState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationDeliveryReadinessState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationDeliveryReadinessState::not_equal(Self, Self) -> Bool
-pub fn NotificationDeliveryReadinessState::to_json(Self) -> Json
+pub fn NotificationDeliveryReadinessState::to_json(Self) -> @json.Json
 pub fn NotificationDeliveryReadinessState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationDeliveryRedriveAction {
   delivery_id : String
-  expected_attempt_count : Int
+  expected_attempt_count : Int32
   expected_updated_unix_ms : Int64
   actor_ref : String
   now_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationDeliveryRedriveAction::equal(Self, Self) -> Bool
-pub fn NotificationDeliveryRedriveAction::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationDeliveryRedriveAction::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationDeliveryRedriveAction::not_equal(Self, Self) -> Bool
-pub fn NotificationDeliveryRedriveAction::to_json(Self) -> Json
+pub fn NotificationDeliveryRedriveAction::to_json(Self) -> @json.Json
 pub fn NotificationDeliveryRedriveAction::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationDeliveryRedriveReceipt {
   receipt_id : String
   delivery_id : String
   actor_ref : String
-  previous_attempt_count : Int
+  previous_attempt_count : Int32
   accepted_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationDeliveryRedriveReceipt::equal(Self, Self) -> Bool
-pub fn NotificationDeliveryRedriveReceipt::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationDeliveryRedriveReceipt::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationDeliveryRedriveReceipt::not_equal(Self, Self) -> Bool
-pub fn NotificationDeliveryRedriveReceipt::to_json(Self) -> Json
+pub fn NotificationDeliveryRedriveReceipt::to_json(Self) -> @json.Json
 pub fn NotificationDeliveryRedriveReceipt::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationDeliveryRunSummary {
-  attempted : Int
-  delivered : Int
-  retry_scheduled : Int
-  dead_lettered : Int
-  skipped : Int
+  attempted : Int32
+  delivered : Int32
+  retry_scheduled : Int32
+  dead_lettered : Int32
+  skipped : Int32
   readiness : NotificationDeliveryReadiness
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationDeliveryRunSummary::equal(Self, Self) -> Bool
-pub fn NotificationDeliveryRunSummary::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationDeliveryRunSummary::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationDeliveryRunSummary::not_equal(Self, Self) -> Bool
-pub fn NotificationDeliveryRunSummary::to_json(Self) -> Json
+pub fn NotificationDeliveryRunSummary::to_json(Self) -> @json.Json
 pub fn NotificationDeliveryRunSummary::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationEvent {
   version : String
   notification_id : String
@@ -289,25 +308,27 @@ pub(all) struct NotificationEvent {
   parameters : Map[String, String]
   created_unix_ms : Int64
   expires_unix_ms : Int64?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationEvent::equal(Self, Self) -> Bool
-pub fn NotificationEvent::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationEvent::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationEvent::not_equal(Self, Self) -> Bool
-pub fn NotificationEvent::to_json(Self) -> Json
+pub fn NotificationEvent::to_json(Self) -> @json.Json
 pub fn NotificationEvent::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum NotificationLifecycle {
   Unread
   Read
   Acknowledged
   Resolved
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationLifecycle::equal(Self, Self) -> Bool
-pub fn NotificationLifecycle::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationLifecycle::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationLifecycle::not_equal(Self, Self) -> Bool
-pub fn NotificationLifecycle::to_json(Self) -> Json
+pub fn NotificationLifecycle::to_json(Self) -> @json.Json
 pub fn NotificationLifecycle::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationPreference {
   preference_id : String
   tenant_ref : String
@@ -316,39 +337,42 @@ pub(all) struct NotificationPreference {
   channels : Array[NotificationChannel]
   minimum_severity : NotificationSeverity
   updated_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationPreference::equal(Self, Self) -> Bool
-pub fn NotificationPreference::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationPreference::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationPreference::not_equal(Self, Self) -> Bool
-pub fn NotificationPreference::to_json(Self) -> Json
+pub fn NotificationPreference::to_json(Self) -> @json.Json
 pub fn NotificationPreference::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationPreferenceView {
   topic : NotificationTopic
   channels : Array[NotificationChannel]
   minimum_severity : NotificationSeverity
   updated_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationPreferenceView::equal(Self, Self) -> Bool
-pub fn NotificationPreferenceView::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationPreferenceView::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationPreferenceView::not_equal(Self, Self) -> Bool
-pub fn NotificationPreferenceView::to_json(Self) -> Json
+pub fn NotificationPreferenceView::to_json(Self) -> @json.Json
 pub fn NotificationPreferenceView::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationReconciliationSummary {
   reconciled_unix_ms : Int64
-  subject_count : Int
-  operator_alert_count : Int
-  expired_silence_count : Int
-  pending_delivery_count : Int
-  dead_letter_count : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  subject_count : Int32
+  operator_alert_count : Int32
+  expired_silence_count : Int32
+  pending_delivery_count : Int32
+  dead_letter_count : Int32
+}
 pub fn NotificationReconciliationSummary::equal(Self, Self) -> Bool
-pub fn NotificationReconciliationSummary::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationReconciliationSummary::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationReconciliationSummary::not_equal(Self, Self) -> Bool
-pub fn NotificationReconciliationSummary::to_json(Self) -> Json
+pub fn NotificationReconciliationSummary::to_json(Self) -> @json.Json
 pub fn NotificationReconciliationSummary::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationRecord {
   event : NotificationEvent
   lifecycle : NotificationLifecycle
@@ -360,42 +384,45 @@ pub(all) struct NotificationRecord {
   resolved_by : String?
   resolved_unix_ms : Int64?
   updated_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationRecord::acknowledge(Self, NotificationAction) -> Self raise NotificationError
 pub fn NotificationRecord::assign(Self, NotificationAssignmentAction) -> Self raise NotificationError
 pub fn NotificationRecord::equal(Self, Self) -> Bool
-pub fn NotificationRecord::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationRecord::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationRecord::mark_read(Self, NotificationAction) -> Self raise NotificationError
 pub fn NotificationRecord::not_equal(Self, Self) -> Bool
 pub fn NotificationRecord::resolve(Self, NotificationAction) -> Self raise NotificationError
 pub fn NotificationRecord::silence(Self, NotificationSilenceAction) -> Self raise NotificationError
-pub fn NotificationRecord::to_json(Self) -> Json
+pub fn NotificationRecord::to_json(Self) -> @json.Json
 pub fn NotificationRecord::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum NotificationSeverity {
   Information
   Warning
   Critical
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationSeverity::equal(Self, Self) -> Bool
-pub fn NotificationSeverity::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationSeverity::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationSeverity::not_equal(Self, Self) -> Bool
-pub fn NotificationSeverity::to_json(Self) -> Json
+pub fn NotificationSeverity::to_json(Self) -> @json.Json
 pub fn NotificationSeverity::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationSilenceAction {
   notification_id : String
   expected_generation : Int64
   actor_ref : String
   now_unix_ms : Int64
   silenced_until_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationSilenceAction::equal(Self, Self) -> Bool
-pub fn NotificationSilenceAction::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationSilenceAction::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationSilenceAction::not_equal(Self, Self) -> Bool
-pub fn NotificationSilenceAction::to_json(Self) -> Json
+pub fn NotificationSilenceAction::to_json(Self) -> @json.Json
 pub fn NotificationSilenceAction::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationSnapshot {
   schema_version : String
   records : Array[NotificationRecord]
@@ -403,13 +430,14 @@ pub(all) struct NotificationSnapshot {
   preferences : Array[NotificationPreference]
   worker_health : NotificationWorkerHealth
   redrive_audit : Array[NotificationDeliveryRedriveReceipt]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationSnapshot::equal(Self, Self) -> Bool
-pub fn NotificationSnapshot::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationSnapshot::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationSnapshot::not_equal(Self, Self) -> Bool
-pub fn NotificationSnapshot::to_json(Self) -> Json
+pub fn NotificationSnapshot::to_json(Self) -> @json.Json
 pub fn NotificationSnapshot::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum NotificationTopic {
   ClusterHealth
   ArtifactHealth
@@ -421,26 +449,27 @@ pub(all) enum NotificationTopic {
   GuideDiagnostics
   DeliveryHealth
   Announcement
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationTopic::equal(Self, Self) -> Bool
-pub fn NotificationTopic::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationTopic::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationTopic::not_equal(Self, Self) -> Bool
-pub fn NotificationTopic::to_json(Self) -> Json
+pub fn NotificationTopic::to_json(Self) -> @json.Json
 pub fn NotificationTopic::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationWorkerHealth {
   generation : Int64
   last_heartbeat_unix_ms : Int64?
   last_attempt_unix_ms : Int64?
   last_success_unix_ms : Int64?
   last_failure_unix_ms : Int64?
-  consecutive_failures : Int
+  consecutive_failures : Int32
   last_error_code : String?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationWorkerHealth::equal(Self, Self) -> Bool
-pub fn NotificationWorkerHealth::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationWorkerHealth::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationWorkerHealth::not_equal(Self, Self) -> Bool
-pub fn NotificationWorkerHealth::to_json(Self) -> Json
+pub fn NotificationWorkerHealth::to_json(Self) -> @json.Json
 pub fn NotificationWorkerHealth::to_repr(Self) -> @debug.Repr
 
 // Type aliases

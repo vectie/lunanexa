@@ -1,6 +1,7 @@
 ///|
 /// Frozen v1 test fixtures prove long-running packets migrate without losing
 /// field ownership or provenance. Production code never writes this shape.
+#derive(ToJson)
 struct LegacyPacketV1Fixture {
   packet_id : String
   idempotency_key : String
@@ -21,14 +22,15 @@ struct LegacyPacketV1Fixture {
   revision : Int64
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(ToJson)
+}
 
 ///|
+#derive(ToJson)
 struct LegacySnapshotV1Fixture {
   schema_version : String
   packets : Array[LegacyPacketV1Fixture]
   events : Array[@contractdoc.ContractPacketEvent]
-} derive(ToJson)
+}
 
 ///|
 async test "v1 contract snapshots migrate ownership and provenance" {
@@ -452,6 +454,7 @@ async test "confirmed generation request and exact paired artifacts survive rest
 ///|
 /// Frozen v2 test fixtures prove long-running packets migrate forward with
 /// empty lifecycle extensions. Production code never writes this shape.
+#derive(ToJson)
 struct LegacyPacketV2Fixture {
   packet_id : String
   idempotency_key : String
@@ -473,14 +476,15 @@ struct LegacyPacketV2Fixture {
   revision : Int64
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(ToJson)
+}
 
 ///|
+#derive(ToJson)
 struct LegacySnapshotV2Fixture {
   schema_version : String
   packets : Array[LegacyPacketV2Fixture]
   events : Array[@contractdoc.ContractPacketEvent]
-} derive(ToJson)
+}
 
 ///|
 async test "v2 contract snapshots load with empty lifecycle extensions" {
@@ -684,7 +688,7 @@ async test "early termination closure requires an effective settlement packet" {
     )
   catch {
     @contractdoc.ContractDocumentError::InvalidInput(
-      "early termination requires a confirmed settlement"
+      "early termination requires a confirmed settlement",
     ) => ()
     error => fail("unexpected error: \{Repr(error)}")
   } noraise {
@@ -714,7 +718,7 @@ async test "early termination closure requires an effective settlement packet" {
     )
   catch {
     @contractdoc.ContractDocumentError::InvalidInput(
-      "early termination requires a confirmed settlement"
+      "early termination requires a confirmed settlement",
     ) => ()
     error => fail("unexpected error: \{Repr(error)}")
   } noraise {
@@ -738,7 +742,7 @@ async test "early termination closure requires an effective settlement packet" {
     )
   catch {
     @contractdoc.ContractDocumentError::InvalidInput(
-      "early termination requires a confirmed settlement"
+      "early termination requires a confirmed settlement",
     ) => ()
     error => fail("unexpected error: \{Repr(error)}")
   } noraise {
@@ -944,11 +948,12 @@ async test "generation failure and execution registration append audit events" {
 ///|
 /// Frozen v3 fixture: the packet shape is unchanged in v4; only the approval
 /// records are added. Production code never writes this shape.
+#derive(ToJson)
 priv struct LegacySnapshotV3Fixture {
   schema_version : String
   packets : Array[@contractdoc.ContractPacket]
   events : Array[@contractdoc.ContractPacketEvent]
-} derive(ToJson)
+}
 
 ///|
 async test "v3 contract snapshots load with empty approval records" {
@@ -991,12 +996,13 @@ async test "v3 contract snapshots load with empty approval records" {
 ///|
 /// Frozen v4 fixture: migration must preserve real approval records while
 /// adding the governance projections introduced by v5.
+#derive(ToJson)
 priv struct LegacySnapshotV4Fixture {
   schema_version : String
   packets : Array[@contractdoc.ContractPacket]
   events : Array[@contractdoc.ContractPacketEvent]
   approvals : Array[@contractdoc.ContractApproval]
-} derive(ToJson)
+}
 
 ///|
 extend LegacySnapshotV4Fixture with ToJson::{to_json}
@@ -1065,14 +1071,16 @@ async test "v4 contract snapshots migrate approvals into v5" {
 /// approval review amount/digest. Keeping this fixture structurally old proves
 /// that real long-lived data, rather than a current type with `None` values,
 /// remains readable after the v6 upgrade.
+#derive(ToJson)
 priv struct LegacyApprovalPayloadV5Fixture {
   evidence_sha256 : String?
   signed_on : String?
   kind : @contractdoc.ContractClosureKind?
   reason : String?
-} derive(ToJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct LegacyApprovalV5Fixture {
   approval_id : String
   packet_id : String
@@ -1085,9 +1093,10 @@ priv struct LegacyApprovalV5Fixture {
   decided_by : String?
   decided_unix_ms : Int64?
   decision_reason : String?
-} derive(ToJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct LegacyObligationV5Fixture {
   obligation_id : String
   tenant_ref : String
@@ -1104,9 +1113,10 @@ priv struct LegacyObligationV5Fixture {
   created_unix_ms : Int64
   updated_unix_ms : Int64
   revision : Int64
-} derive(ToJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct LegacySnapshotV5Fixture {
   schema_version : String
   packets : Array[@contractdoc.ContractPacket]
@@ -1117,7 +1127,7 @@ priv struct LegacySnapshotV5Fixture {
   settlement_drafts : Array[@contractdoc.ContractSettlementDraft]
   closure_proposals : Array[@contractdoc.ContractClosureProposal]
   numbers : Array[@contractdoc.ContractNumber]
-} derive(ToJson)
+}
 
 ///|
 async test "v5 governance snapshots migrate attribution and review evidence" {

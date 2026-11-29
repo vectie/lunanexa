@@ -1,24 +1,26 @@
 ///|
 /// One-based position in the supplied capture list. The digest identifies the
 /// typed canonical snapshot, not its original whitespace or a trusted signature.
+#derive(ToJson)
 pub(all) struct UsageCaptureSource {
   source_index : Int32
   snapshot_sha256 : String
   selected_row_count : Int32
   usage_count : Int32
   ledger_count : Int32
-} derive(ToJson)
+}
 
 ///|
 pub extend UsageCaptureSource with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 pub(all) struct UsageRowSources {
   event_id : String
   entry_id : String
   observation_sources : Array[Int32]
   ledger_sources : Array[Int32]
-} derive(ToJson)
+}
 
 ///|
 pub extend UsageRowSources with ToJson::{to_json}

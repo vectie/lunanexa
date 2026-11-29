@@ -12,6 +12,7 @@ import {
 // Values
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror RegistryError {
   ModelNotFound(String)
   LicenseNotAccepted(String)
@@ -21,21 +22,23 @@ pub(all) suberror RegistryError {
   AliasNotFound(String)
   NoRollbackTarget(String)
   InvalidMetadata(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn RegistryError::equal(Self, Self) -> Bool
 pub fn RegistryError::not_equal(Self, Self) -> Bool
 pub fn RegistryError::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) suberror SignatureVerificationError {
   InvalidVerifierConfiguration
   UnsafeVerificationSubject
   SubjectDigestMismatch
   SignatureVerificationFailed
-} derive(Eq, @debug.Debug)
+}
 pub fn SignatureVerificationError::equal(Self, Self) -> Bool
 pub fn SignatureVerificationError::not_equal(Self, Self) -> Bool
 pub fn SignatureVerificationError::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) suberror StorageError {
   DigestNotPinned(String)
   EmptyObjectKey
@@ -43,47 +46,51 @@ pub(all) suberror StorageError {
   ArtifactTooLarge
   DigestMismatch
   ArtifactFetchFailed
-} derive(Eq, @debug.Debug)
+}
 pub fn StorageError::equal(Self, Self) -> Bool
 pub fn StorageError::not_equal(Self, Self) -> Bool
 pub fn StorageError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Alias {
   name : String
   model_id : String
   version : String
   generation : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn Alias::equal(Self, Self) -> Bool
-pub fn Alias::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Alias::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Alias::not_equal(Self, Self) -> Bool
-pub fn Alias::to_json(Self) -> Json
+pub fn Alias::to_json(Self) -> @json.Json
 pub fn Alias::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct AliasHistory {
   name : String
   values : Array[Alias]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AliasHistory::equal(Self, Self) -> Bool
-pub fn AliasHistory::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AliasHistory::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AliasHistory::not_equal(Self, Self) -> Bool
-pub fn AliasHistory::to_json(Self) -> Json
+pub fn AliasHistory::to_json(Self) -> @json.Json
 pub fn AliasHistory::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ArtifactVerification {
   digest : String
   signature_verified : Bool
   provenance_verified : Bool
   verified_unix_ms : Int64
   verifier : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ArtifactVerification::equal(Self, Self) -> Bool
-pub fn ArtifactVerification::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ArtifactVerification::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ArtifactVerification::not_equal(Self, Self) -> Bool
-pub fn ArtifactVerification::to_json(Self) -> Json
+pub fn ArtifactVerification::to_json(Self) -> @json.Json
 pub fn ArtifactVerification::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct BenchmarkProfile {
   profile_id : String
   model_id : String
@@ -95,12 +102,12 @@ pub(all) struct BenchmarkProfile {
   p95_ms : Double
   p99_ms : Double
   throughput_per_second : Double
-  peak_memory_mib : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  peak_memory_mib : Int32
+}
 pub fn BenchmarkProfile::equal(Self, Self) -> Bool
-pub fn BenchmarkProfile::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn BenchmarkProfile::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn BenchmarkProfile::not_equal(Self, Self) -> Bool
-pub fn BenchmarkProfile::to_json(Self) -> Json
+pub fn BenchmarkProfile::to_json(Self) -> @json.Json
 pub fn BenchmarkProfile::to_repr(Self) -> @debug.Repr
 
 pub struct CosignVerifier {
@@ -113,6 +120,7 @@ pub fn CosignVerifier::new(String, String, trusted_root_path? : String?, offline
 pub async fn CosignVerifier::verify_blob(Self, String, String, String) -> SignatureVerificationReceipt
 pub async fn CosignVerifier::verify_image(Self, String, String) -> SignatureVerificationReceipt
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct EvaluationRecord {
   evaluation_id : String
   model_id : String
@@ -122,11 +130,11 @@ pub(all) struct EvaluationRecord {
   score : Double
   benchmark : BenchmarkProfile
   evidence_ref : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn EvaluationRecord::equal(Self, Self) -> Bool
-pub fn EvaluationRecord::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn EvaluationRecord::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn EvaluationRecord::not_equal(Self, Self) -> Bool
-pub fn EvaluationRecord::to_json(Self) -> Json
+pub fn EvaluationRecord::to_json(Self) -> @json.Json
 pub fn EvaluationRecord::to_repr(Self) -> @debug.Repr
 
 pub struct FileRegistry {
@@ -151,6 +159,7 @@ pub async fn FileRegistry::rollback(Self, String, String, Int64) -> PromotionRec
 pub async fn FileRegistry::scheduling_target(Self, String, @contracts.Capability) -> SchedulingTarget?
 pub async fn FileRegistry::snapshot(Self) -> RegistrySnapshot
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct LicenseRecord {
   license_id : String
   model_id : String
@@ -158,23 +167,24 @@ pub(all) struct LicenseRecord {
   accepted_by : String
   evidence_ref : String
   expires_unix_ms : Int64?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LicenseRecord::equal(Self, Self) -> Bool
-pub fn LicenseRecord::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LicenseRecord::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LicenseRecord::not_equal(Self, Self) -> Bool
-pub fn LicenseRecord::to_json(Self) -> Json
+pub fn LicenseRecord::to_json(Self) -> @json.Json
 pub fn LicenseRecord::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum LicenseStatus {
   Pending
   Accepted
   Expired
   Revoked
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LicenseStatus::equal(Self, Self) -> Bool
-pub fn LicenseStatus::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LicenseStatus::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LicenseStatus::not_equal(Self, Self) -> Bool
-pub fn LicenseStatus::to_json(Self) -> Json
+pub fn LicenseStatus::to_json(Self) -> @json.Json
 pub fn LicenseStatus::to_repr(Self) -> @debug.Repr
 
 pub struct ModelRegistry {
@@ -205,16 +215,18 @@ pub fn ModelRegistry::scheduling_target(Self, String, @contracts.Capability) -> 
 pub fn ModelRegistry::snapshot(Self) -> String
 pub fn ModelRegistry::verification_valid(Self, String) -> Bool
 
+#derive(Eq, @debug.Debug)
 pub(all) struct OciRuntimeRegistry {
   registry_ref : String
   credential_ref : String
   require_signature : Bool
-} derive(Eq, @debug.Debug)
+}
 pub fn OciRuntimeRegistry::equal(Self, Self) -> Bool
 pub fn OciRuntimeRegistry::not_equal(Self, Self) -> Bool
 pub fn OciRuntimeRegistry::runtime_spec(Self, String, String, String, Array[String], Array[@contracts.Capability], supports_batching? : Bool, supports_multi_node? : Bool) -> @contracts.RuntimeSpec raise StorageError
 pub fn OciRuntimeRegistry::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct PromotionReceipt {
   receipt_id : String
   alias_name : String
@@ -225,15 +237,16 @@ pub(all) struct PromotionReceipt {
   evaluation_id : String
   generation : Int64
   timestamp_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn PromotionReceipt::equal(Self, Self) -> Bool
-pub fn PromotionReceipt::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn PromotionReceipt::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn PromotionReceipt::not_equal(Self, Self) -> Bool
-pub fn PromotionReceipt::to_json(Self) -> Json
+pub fn PromotionReceipt::to_json(Self) -> @json.Json
 pub fn PromotionReceipt::to_repr(Self) -> @debug.Repr
 
 type RegistryPersistence
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct RegistrySnapshot {
   schema_version : String
   models : Array[@contracts.ModelRecord]
@@ -244,30 +257,32 @@ pub(all) struct RegistrySnapshot {
   receipts : Array[PromotionReceipt]
   alias_history : Array[AliasHistory]
   runtimes : Array[@contracts.RuntimeSpec]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn RegistrySnapshot::equal(Self, Self) -> Bool
-pub fn RegistrySnapshot::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn RegistrySnapshot::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn RegistrySnapshot::not_equal(Self, Self) -> Bool
-pub fn RegistrySnapshot::to_json(Self) -> Json
+pub fn RegistrySnapshot::to_json(Self) -> @json.Json
 pub fn RegistrySnapshot::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum RolloutStage {
   Canary
   Stable
   RolledBack
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn RolloutStage::equal(Self, Self) -> Bool
-pub fn RolloutStage::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn RolloutStage::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn RolloutStage::not_equal(Self, Self) -> Bool
-pub fn RolloutStage::to_json(Self) -> Json
+pub fn RolloutStage::to_json(Self) -> @json.Json
 pub fn RolloutStage::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) struct S3ArtifactStore {
   endpoint_ref : String
   bucket : String
   credential_ref : String
   require_tls : Bool
-} derive(Eq, @debug.Debug)
+}
 pub fn S3ArtifactStore::artifact_ref(Self, String, String, Int64, String) -> @contracts.ArtifactRef raise StorageError
 pub fn S3ArtifactStore::equal(Self, Self) -> Bool
 pub fn S3ArtifactStore::new(String, String, String, require_tls? : Bool) -> Self raise StorageError
@@ -281,37 +296,40 @@ pub struct S3HttpVerifier {
 pub fn S3HttpVerifier::new(String, String, allow_http_loopback? : Bool) -> Self raise StorageError
 pub async fn S3HttpVerifier::verify(Self, String, String, Int64) -> VerifiedArtifactDownload
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct SchedulingTarget {
   model_key : String
   model : @contracts.ModelRecord
   runtime : @contracts.RuntimeSpec
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn SchedulingTarget::equal(Self, Self) -> Bool
-pub fn SchedulingTarget::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn SchedulingTarget::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn SchedulingTarget::not_equal(Self, Self) -> Bool
-pub fn SchedulingTarget::to_json(Self) -> Json
+pub fn SchedulingTarget::to_json(Self) -> @json.Json
 pub fn SchedulingTarget::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct SignatureVerificationReceipt {
   subject : String
   digest : String
   verifier : String
   verified : Bool
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn SignatureVerificationReceipt::equal(Self, Self) -> Bool
-pub fn SignatureVerificationReceipt::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn SignatureVerificationReceipt::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn SignatureVerificationReceipt::not_equal(Self, Self) -> Bool
-pub fn SignatureVerificationReceipt::to_json(Self) -> Json
+pub fn SignatureVerificationReceipt::to_json(Self) -> @json.Json
 pub fn SignatureVerificationReceipt::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct VerifiedArtifactDownload {
   digest : String
   size_bytes : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn VerifiedArtifactDownload::equal(Self, Self) -> Bool
-pub fn VerifiedArtifactDownload::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn VerifiedArtifactDownload::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn VerifiedArtifactDownload::not_equal(Self, Self) -> Bool
-pub fn VerifiedArtifactDownload::to_json(Self) -> Json
+pub fn VerifiedArtifactDownload::to_json(Self) -> @json.Json
 pub fn VerifiedArtifactDownload::to_repr(Self) -> @debug.Repr
 
 // Type aliases

@@ -3,12 +3,13 @@
 /// management node; request preferences are bounded by that global policy;
 /// local preferences never leave the client; hard ceilings cannot be raised
 /// by either administrators or users.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum SettingAuthority {
   GlobalAdministrator
   EnterpriseUser
   LocalClient
   FixedSafetyBoundary
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend SettingAuthority with Debug::{to_repr}
@@ -23,12 +24,13 @@ pub extend SettingAuthority with ToJson::{to_json}
 pub extend SettingAuthority with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct SettingDescriptor {
   key : String
   authority : SettingAuthority
   restart_required : Bool
   description : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend SettingDescriptor with Debug::{to_repr}
@@ -43,6 +45,7 @@ pub extend SettingDescriptor with ToJson::{to_json}
 pub extend SettingDescriptor with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ControlTimingSettings {
   heartbeat_timeout_ms : Int64
   heartbeat_replay_window_ms : Int64
@@ -56,7 +59,7 @@ pub(all) struct ControlTimingSettings {
   materialization_heartbeat_interval_ms : Int32
   lease_receipt_stale_after_ms : Int64
   workspace_reservation_max_lifetime_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ControlTimingSettings with Debug::{to_repr}
@@ -71,6 +74,7 @@ pub extend ControlTimingSettings with ToJson::{to_json}
 pub extend ControlTimingSettings with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RequestBudgetSettings {
   maximum_request_body_bytes : Int32
   response_cache_entries : Int32
@@ -82,7 +86,7 @@ pub(all) struct RequestBudgetSettings {
   openai_max_accelerator_memory_mib : Int32
   runtime_stream_event_bytes : Int32
   runtime_stream_total_bytes : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RequestBudgetSettings with Debug::{to_repr}
@@ -97,6 +101,7 @@ pub extend RequestBudgetSettings with ToJson::{to_json}
 pub extend RequestBudgetSettings with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct SchedulerPolicySettings {
   admission_capacity : Int32
   // Zero means no additional execution semaphore beyond durable admission.
@@ -109,7 +114,7 @@ pub(all) struct SchedulerPolicySettings {
   queue_weight : Int32
   reliability_weight : Int32
   utilization_weight : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend SchedulerPolicySettings with Debug::{to_repr}
@@ -124,11 +129,12 @@ pub extend SchedulerPolicySettings with ToJson::{to_json}
 pub extend SchedulerPolicySettings with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RetentionSettings {
   scheduler_decision_entries : Int32
   telemetry_sample_entries : Int32
   benchmark_run_entries : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RetentionSettings with Debug::{to_repr}
@@ -143,11 +149,12 @@ pub extend RetentionSettings with ToJson::{to_json}
 pub extend RetentionSettings with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct NodeRuntimeSettings {
   container_pid_limit : Int32
   artifact_io_chunk_bytes : Int32
   signature_artifact_maximum_bytes : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend NodeRuntimeSettings with Debug::{to_repr}
@@ -162,6 +169,7 @@ pub extend NodeRuntimeSettings with ToJson::{to_json}
 pub extend NodeRuntimeSettings with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct TelemetrySafetySettings {
   maximum_sensor_rows : Int32
   maximum_sensor_row_characters : Int32
@@ -169,7 +177,7 @@ pub(all) struct TelemetrySafetySettings {
   maximum_accelerator_count : Double
   maximum_temperature_celsius : Double
   maximum_power_watts : Double
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend TelemetrySafetySettings with Debug::{to_repr}
@@ -184,6 +192,7 @@ pub extend TelemetrySafetySettings with ToJson::{to_json}
 pub extend TelemetrySafetySettings with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct GlobalAdminSettings {
   schema_version : String
   generation : Int64
@@ -193,7 +202,7 @@ pub(all) struct GlobalAdminSettings {
   retention : RetentionSettings
   node_runtime : NodeRuntimeSettings
   telemetry_safety : TelemetrySafetySettings
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend GlobalAdminSettings with Debug::{to_repr}
@@ -210,11 +219,12 @@ pub extend GlobalAdminSettings with FromJson::{from_json}
 ///|
 /// User-selectable request preferences. These may be sent with a request, but
 /// they never weaken the global administrator policy or hard safety ceilings.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct UserRequestPreferences {
   model_alias : String
   deadline_ms : Int64
   max_output_units : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend UserRequestPreferences with Debug::{to_repr}
@@ -231,12 +241,13 @@ pub extend UserRequestPreferences with FromJson::{from_json}
 ///|
 /// Browser/editor-only preferences. LunaNexa's management database does not
 /// store these values and the GPU node never receives them.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct UserLocalPreferences {
   locale : String
   default_model_alias : String
   output_display_characters : Int32
   remember_last_model : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend UserLocalPreferences with Debug::{to_repr}
@@ -251,12 +262,13 @@ pub extend UserLocalPreferences with ToJson::{to_json}
 pub extend UserLocalPreferences with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct EffectiveUserRequest {
   model_alias : String
   deadline_ms : Int64
   max_output_units : Int32
   global_generation : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend EffectiveUserRequest with Debug::{to_repr}
@@ -271,13 +283,14 @@ pub extend EffectiveUserRequest with ToJson::{to_json}
 pub extend EffectiveUserRequest with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct PublicSettingsView {
   schema_version : String
   global_generation : Int64
   request_budgets : RequestBudgetSettings
   control_timing : ControlTimingSettings
   authorities : Array[SettingDescriptor]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend PublicSettingsView with Debug::{to_repr}
@@ -292,11 +305,12 @@ pub extend PublicSettingsView with ToJson::{to_json}
 pub extend PublicSettingsView with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson)
 pub(all) suberror SettingsError {
   InvalidGlobalSetting(String)
   UserPreferenceExceedsGlobalPolicy(String)
   InvalidLocalPreference(String)
-} derive(Debug, Eq, ToJson)
+}
 
 ///|
 pub extend SettingsError with Debug::{to_repr}

@@ -85,11 +85,11 @@ test "reference multipart preserves binary PNG bytes and rejects unqualified fil
   let header = "multipart/form-data; boundary=reference"
   let image = b"\x89PNG\r\n\x1a\n\xff\x00\xfe"
   let body = Buffer()
-  body.write_bytes(
+  body.write_bytesview(
     b"--reference\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nRef2VA\r\n--reference\r\nContent-Disposition: form-data; name=\"input_reference\"; filename=\"image.png\"\r\nContent-Type: image/png\r\n\r\n",
   )
-  body.write_bytes(image)
-  body.write_bytes(b"\r\n--reference--\r\n")
+  body.write_bytesview(image)
+  body.write_bytesview(b"\r\n--reference--\r\n")
   guard multipart_fields(header, body.to_bytes()) is Some(fields) else {
     fail("binary reference was lost")
   }
@@ -99,11 +99,11 @@ test "reference multipart preserves binary PNG bytes and rejects unqualified fil
     "data:image/png;base64," + @base64.encode(image),
   )
   let mime = Buffer()
-  mime.write_bytes(
+  mime.write_bytesview(
     b"--reference\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nRef2VA\r\n--reference\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Disposition: form-data; name=\"vae_use_slicing\"\r\n\r\nFalse\r\n--reference\r\nContent-Type: image/png\r\nContent-Disposition: form-data; name=\"input_reference\"; filename=\"image.png\"\r\n\r\n",
   )
-  mime.write_bytes(image)
-  mime.write_bytes(b"\r\n--reference--\r\n")
+  mime.write_bytesview(image)
+  mime.write_bytesview(b"\r\n--reference--\r\n")
   guard multipart_fields(header, mime.to_bytes()) is Some(mime_fields) else {
     fail("pinned aiohttp header order was rejected")
   }

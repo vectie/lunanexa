@@ -1,11 +1,13 @@
 ///|
 /// Analyst-authored candidate rates. This is not a quote or a ledger mutation.
+#derive(Eq, ToJson, FromJson)
 pub(all) struct UsagePriceScenario {
   schema_version : Int32
   rates : Array[RateCard]
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Eq, ToJson)
 pub(all) enum UsagePriceStatus {
   Compared
   EstimatedUnpriced
@@ -14,9 +16,10 @@ pub(all) enum UsagePriceStatus {
   AmbiguousRate
   MoneyUnitMismatch
   RecordedAdjustment
-} derive(Eq, ToJson)
+}
 
 ///|
+#derive(Eq, ToJson)
 pub(all) struct UsagePriceRow {
   recorded : UsageReportRow
   status : UsagePriceStatus
@@ -25,11 +28,12 @@ pub(all) struct UsagePriceRow {
   candidate_rate_card_version : String
   hypothetical_amount : FixedMoney?
   delta : FixedMoney?
-} derive(Eq, ToJson)
+}
 
 ///|
 /// Each group has one status and exact recorded/hypothetical money dimensions.
 /// Delta is present only for comparable recorded charges, never for unknowns.
+#derive(Eq, ToJson)
 pub(all) struct UsagePriceGroup {
   group_id : String
   meter : String
@@ -41,15 +45,16 @@ pub(all) struct UsagePriceGroup {
   recorded_amount : FixedMoney?
   hypothetical_amount : FixedMoney?
   delta : FixedMoney?
-} derive(Eq, ToJson)
+}
 
 ///|
+#derive(Eq, ToJson)
 pub(all) struct UsagePriceReport {
   query : UsageQuery
   scenario : UsagePriceScenario
   rows : Array[UsagePriceRow]
   groups : Array[UsagePriceGroup]
-} derive(Eq, ToJson)
+}
 
 ///|
 pub extend UsagePriceScenario with Eq::{not_equal, equal}

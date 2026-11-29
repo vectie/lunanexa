@@ -1,11 +1,12 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct AdmissionLimits {
   max_running : Int32
   max_queued : Int32
   max_tenant_running : Int32
   max_tenant_queued : Int32
   max_payload_bytes : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend AdmissionLimits with Debug::{to_repr}
@@ -20,6 +21,7 @@ pub extend AdmissionLimits with ToJson::{to_json}
 pub extend AdmissionLimits with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct AdmissionSnapshot {
   running : Int32
   queued : Int32
@@ -29,7 +31,7 @@ pub(all) struct AdmissionSnapshot {
   deadline_unix_ms : Int64
   now_unix_ms : Int64
   lease_valid : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend AdmissionSnapshot with Debug::{to_repr}
@@ -44,6 +46,7 @@ pub extend AdmissionSnapshot with ToJson::{to_json}
 pub extend AdmissionSnapshot with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum AdmissionRejection {
   InvalidLimits
   InvalidSnapshot
@@ -54,7 +57,7 @@ pub(all) enum AdmissionRejection {
   TenantQueueLimit
   RunningCapacity
   QueueCapacity
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend AdmissionRejection with Debug::{to_repr}
@@ -69,11 +72,12 @@ pub extend AdmissionRejection with ToJson::{to_json}
 pub extend AdmissionRejection with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum BackpressureDecision {
   StartImmediately
   Queue(position~ : Int32)
   Reject(reason~ : AdmissionRejection, retryable~ : Bool)
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend BackpressureDecision with Debug::{to_repr}

@@ -5,6 +5,7 @@ import {
   "moonbit-community/rabbita/cmd",
   "moonbit-community/rabbita/html",
   "moonbitlang/core/debug",
+  "moonbitlang/core/json",
   "vectie/lunanexa/ui/i18n",
   "vectie/lunanexa/workspace",
 }
@@ -14,7 +15,7 @@ pub fn active_file(WorkbenchState) -> DraftFile?
 
 pub fn can_send(WorkbenchState) -> Bool
 
-pub fn decode_drafts(Json) -> Result[Array[DraftFile], DraftImportError]
+pub fn decode_drafts(@json.Json) -> Result[Array[DraftFile], DraftImportError]
 
 pub fn default_state(Int64) -> WorkbenchState
 
@@ -33,25 +34,28 @@ pub fn view(WorkbenchState) -> @html.Html
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub(all) struct DraftEdit {
   operation : DraftOperation
   name : String
   language : String
   error : String?
-} derive(Eq, @debug.Debug)
+}
 pub fn DraftEdit::equal(Self, Self) -> Bool
 pub fn DraftEdit::not_equal(Self, Self) -> Bool
 pub fn DraftEdit::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) struct DraftFile {
   path : String
   language : String
   content : String
-} derive(Eq, @debug.Debug)
+}
 pub fn DraftFile::equal(Self, Self) -> Bool
 pub fn DraftFile::not_equal(Self, Self) -> Bool
 pub fn DraftFile::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) enum DraftImportError {
   ReadCancelled
   ReadFailed
@@ -60,40 +64,44 @@ pub(all) enum DraftImportError {
   InvalidFiles
   DuplicatePath
   LimitExceeded
-} derive(Eq, @debug.Debug)
+}
 pub fn DraftImportError::equal(Self, Self) -> Bool
 pub fn DraftImportError::not_equal(Self, Self) -> Bool
 pub fn DraftImportError::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) enum DraftOperation {
   Create
   Duplicate(String)
   Rename(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn DraftOperation::equal(Self, Self) -> Bool
 pub fn DraftOperation::not_equal(Self, Self) -> Bool
 pub fn DraftOperation::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) struct IntegrationSummary {
   provider : @workspace.IntegrationProvider
   state : @workspace.ConnectionState
   description : String
-} derive(Eq, @debug.Debug)
+}
 pub fn IntegrationSummary::equal(Self, Self) -> Bool
 pub fn IntegrationSummary::not_equal(Self, Self) -> Bool
 pub fn IntegrationSummary::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) struct UsageSummary {
-  requests_used : Int
-  requests_limit : Int
-  input_units : Int
-  output_units : Int
+  requests_used : Int32
+  requests_limit : Int32
+  input_units : Int32
+  output_units : Int32
   accelerator_ms : Int64
-} derive(Eq, @debug.Debug)
+}
 pub fn UsageSummary::equal(Self, Self) -> Bool
 pub fn UsageSummary::not_equal(Self, Self) -> Bool
 pub fn UsageSummary::to_repr(Self) -> @debug.Repr
 
+#derive(Eq)
 pub(all) enum WorkbenchMessage {
   LocaleChanged(@i18n.Locale)
   SelectFile(String)
@@ -117,10 +125,11 @@ pub(all) enum WorkbenchMessage {
   CancelDraftImport
   ReplaceDrafts
   CopyDiagnostic(String)
-} derive(Eq)
+}
 pub fn WorkbenchMessage::equal(Self, Self) -> Bool
 pub fn WorkbenchMessage::not_equal(Self, Self) -> Bool
 
+#derive(Eq)
 pub(all) struct WorkbenchState {
   locale : @i18n.Locale
   lease : @workspace.WorkspaceLease?
@@ -144,7 +153,7 @@ pub(all) struct WorkbenchState {
   draft_import_preview : Array[DraftFile]?
   draft_edit : DraftEdit?
   draft_revision : Int64
-} derive(Eq)
+}
 pub fn WorkbenchState::equal(Self, Self) -> Bool
 pub fn WorkbenchState::not_equal(Self, Self) -> Bool
 pub fn WorkbenchState::update(Self, WorkbenchMessage) -> Self

@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum StreamEvent {
   Opened
   Chunk(sequence~ : Int32, output~ : Json)
@@ -6,7 +7,7 @@ pub(all) enum StreamEvent {
   Completed(receipt~ : String)
   Failed(@contracts.PublicError)
   Cancelled
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend StreamEvent with Debug::{to_repr}
@@ -21,10 +22,11 @@ pub extend StreamEvent with ToJson::{to_json}
 pub extend StreamEvent with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror StreamError {
   Backpressure
   StreamClosed
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend StreamError with Debug::{to_repr}

@@ -1,27 +1,31 @@
 ///|
 /// An explicit coverage target, not an instruction to execute a benchmark.
+#derive(Eq, ToJson, FromJson)
 pub(all) struct SweepTarget {
   tested_concurrency : Int32
   memory_total_mib : Int32
   expected_repeats : Int32
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Eq, ToJson, FromJson)
 pub(all) struct SweepPlan {
   schema_version : Int32
   targets : Array[SweepTarget]
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
 /// Range of independently computed per-run statistics, never pooled percentiles.
+#derive(Eq, ToJson)
 pub(all) struct SweepRange {
   metric : String
   unit : String
   minimum : Int32
   maximum : Int32
-} derive(Eq, ToJson)
+}
 
 ///|
+#derive(Eq, ToJson)
 pub(all) struct SweepRun {
   run_id : String
   source_ref : String
@@ -31,10 +35,11 @@ pub(all) struct SweepRun {
   memory_peak_mib : Int32
   exact_count_objective_met : Bool
   meets_declared_envelope : Bool
-} derive(Eq, ToJson)
+}
 
 ///|
 /// Empty runs/ranges mean no observation, never zero latency or zero failures.
+#derive(Eq, ToJson)
 pub(all) struct SweepGroup {
   tested_concurrency : Int32
   memory_total_mib : Int32
@@ -48,10 +53,11 @@ pub(all) struct SweepGroup {
   failed_count : Int32
   ranges : Array[SweepRange]
   runs : Array[SweepRun]
-} derive(Eq, ToJson)
+}
 
 ///|
 /// Read-only projection; keep the packet and plan for raw samples and reproduction.
+#derive(Eq, ToJson)
 pub(all) struct SweepReport {
   schema_version : String
   packet_id : String
@@ -61,7 +67,7 @@ pub(all) struct SweepReport {
   objective : @benchmark.ServiceObjective
   interpretation : String
   groups : Array[SweepGroup]
-} derive(Eq, ToJson)
+}
 
 ///|
 fn validate_sweep_plan(plan : SweepPlan) -> Unit raise PlanningError {

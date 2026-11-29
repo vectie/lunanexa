@@ -1,5 +1,6 @@
 ///|
 /// Exact header names for all eight observed metrics. Units are never inferred.
+#derive(Eq, ToJson, FromJson)
 pub(all) struct CsvColumns {
   latency_ms : String
   queue_ms : String
@@ -9,9 +10,10 @@ pub(all) struct CsvColumns {
   duration_ms : String
   utilization_per_mille : String
   failed : String
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Eq, ToJson, FromJson)
 pub(all) struct CsvImportSpec {
   schema_version : Int32
   run_id : String
@@ -23,14 +25,15 @@ pub(all) struct CsvImportSpec {
   concurrency : Int32
   metadata : RecordedMetadata
   columns : CsvColumns
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Eq)
 pub(all) struct CsvPreview {
   headers : Array[String]
   sample_count : Int32
   first_rows : Array[Array[String]]
-} derive(Eq)
+}
 
 ///|
 fn csv_rows(text : String) -> Array[Array[String]] raise PlanningError {
@@ -159,7 +162,7 @@ fn csv_integer(
       "CSV record \{record}, column \{header}: expected nonnegative whole decimal integer",
     )
   }
-  @string.parse_int(text, base=10) catch {
+  @string.parse_int(text, radix=10) catch {
     _ =>
       raise InvalidInput(
         "CSV record \{record}, column \{header}: integer exceeds supported range",

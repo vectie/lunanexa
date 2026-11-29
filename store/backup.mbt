@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct BackupBundle {
   version : String
   created_unix_ms : Int64
@@ -6,7 +7,7 @@ pub(all) struct BackupBundle {
   registry_snapshot : String
   audit_tail_hash : String
   signature_ref : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend BackupBundle with Debug::{to_repr}
@@ -21,11 +22,12 @@ pub extend BackupBundle with ToJson::{to_json}
 pub extend BackupBundle with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror BackupError {
   UnsignedBackup
   UnsupportedBackupVersion(String)
   ManifestDigestMismatch
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend BackupError with Debug::{to_repr}
@@ -94,6 +96,7 @@ pub fn audit_event_hash(event : @contracts.AuditEvent) -> String {
 }
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct FullBackupBundle {
   version : String
   created_unix_ms : Int64
@@ -105,7 +108,7 @@ pub(all) struct FullBackupBundle {
   audit_tail_hash : String
   manifest_digest : String
   signature_ref : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend FullBackupBundle with Debug::{to_repr}

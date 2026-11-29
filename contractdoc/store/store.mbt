@@ -7,6 +7,7 @@ enum ContractPersistence {
 ///|
 /// The v1 packet shape is retained only for deterministic on-open migration.
 /// No migration code writes this representation.
+#derive(FromJson)
 struct LegacyContractPacketV1 {
   packet_id : String
   idempotency_key : String
@@ -27,17 +28,18 @@ struct LegacyContractPacketV1 {
   revision : Int64
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
 pub extend LegacyContractPacketV1 with FromJson::{from_json}
 
 ///|
+#derive(FromJson)
 struct LegacyContractDocumentSnapshotV1 {
   schema_version : String
   packets : Array[LegacyContractPacketV1]
   events : Array[@contractdoc.ContractPacketEvent]
-} derive(FromJson)
+}
 
 ///|
 pub extend LegacyContractDocumentSnapshotV1 with FromJson::{from_json}
@@ -47,6 +49,7 @@ pub extend LegacyContractDocumentSnapshotV1 with FromJson::{from_json}
 /// It predates the full lifecycle: execution, closure, supersession, the
 /// preceding-packet link, and the generation-failure reason all default to
 /// `None` when migrating forward.
+#derive(FromJson)
 struct LegacyContractPacketV2 {
   packet_id : String
   idempotency_key : String
@@ -68,17 +71,18 @@ struct LegacyContractPacketV2 {
   revision : Int64
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
 pub extend LegacyContractPacketV2 with FromJson::{from_json}
 
 ///|
+#derive(FromJson)
 struct LegacyContractDocumentSnapshotV2 {
   schema_version : String
   packets : Array[LegacyContractPacketV2]
   events : Array[@contractdoc.ContractPacketEvent]
-} derive(FromJson)
+}
 
 ///|
 pub extend LegacyContractDocumentSnapshotV2 with FromJson::{from_json}
@@ -87,23 +91,25 @@ pub extend LegacyContractDocumentSnapshotV2 with FromJson::{from_json}
 /// The v3 snapshot shape is retained only for deterministic on-open migration
 /// to v4. Its packets already use the current shape; v4 adds the durable
 /// four-eyes approval records, which default to empty when migrating forward.
+#derive(FromJson)
 struct LegacyContractDocumentSnapshotV3 {
   schema_version : String
   packets : Array[@contractdoc.ContractPacket]
   events : Array[@contractdoc.ContractPacketEvent]
-} derive(FromJson)
+}
 
 ///|
 pub extend LegacyContractDocumentSnapshotV3 with FromJson::{from_json}
 
 ///|
 /// v4 added durable approvals; v5 adds governance projections.
+#derive(FromJson)
 struct LegacyContractDocumentSnapshotV4 {
   schema_version : String
   packets : Array[@contractdoc.ContractPacket]
   events : Array[@contractdoc.ContractPacketEvent]
   approvals : Array[@contractdoc.ContractApproval]
-} derive(FromJson)
+}
 
 ///|
 pub extend LegacyContractDocumentSnapshotV4 with FromJson::{from_json}

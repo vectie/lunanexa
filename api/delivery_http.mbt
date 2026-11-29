@@ -1,6 +1,7 @@
 ///|
 /// Deployment-owned offering, paired with a pinned terminal gateway profile.
 /// Image selection never comes from a customer request.
+#derive(FromJson, ToJson)
 pub(all) struct GpuContainerOffering {
   template_id : String
   version : String
@@ -9,7 +10,7 @@ pub(all) struct GpuContainerOffering {
   image_digest : String
   cpu_millis : Int32
   memory_mib : Int32
-} derive(FromJson, ToJson)
+}
 
 ///|
 pub extend GpuContainerOffering with FromJson::{from_json}
@@ -90,6 +91,7 @@ pub fn ApiService::with_delivery_store(
 }
 
 ///|
+#derive(FromJson)
 priv struct DeliveryRequest {
   project_id : String
   idempotency_key : String
@@ -97,12 +99,13 @@ priv struct DeliveryRequest {
   template_id : String
   template_version : String
   kind : @delivery.DeliveryKind
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct DeliveryAction {
   generation : Int64
-} derive(FromJson)
+}
 
 ///|
 fn delivery_path(path : String) -> Bool {

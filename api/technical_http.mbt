@@ -4,39 +4,45 @@ fn technical_management_path(path : String) -> Bool {
 }
 
 ///|
+#derive(FromJson)
 priv struct PrewarmBeginRequest {
   intent : @technical.PrewarmIntent
   now_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct PrewarmAdvanceRequest {
   operation : @technical.PrewarmOperation
   event : @technical.PrewarmEvent
   now_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ProbeEvaluationRequest {
   state : @technical.ProbeState
   observation : @technical.ProbeObservation
   policy : @technical.ProbePolicy
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct CacheEvaluationRequest {
   telemetry : @technical.CacheEntryTelemetry
   now_unix_ms : Int64
   high_water_bytes : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct BackpressureEvaluationRequest {
   limits : @technical.AdmissionLimits
   snapshot : @technical.AdmissionSnapshot
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct TransferGrantValidationRequest {
   grant : @technical.TransferGrant
   grant_use : @technical.TransferGrantUse
@@ -44,13 +50,14 @@ priv struct TransferGrantValidationRequest {
   consumed_nonces : Array[String]
   now_unix_ms : Int64
   maximum_clock_skew_ms : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct SidecarSelectionRequest {
   requests : Array[@technical.SidecarRequest]
   allowed : Array[@technical.ReviewedSidecar]
-} derive(FromJson)
+}
 
 ///|
 fn decode_prewarm_begin(body : String) -> PrewarmBeginRequest? {

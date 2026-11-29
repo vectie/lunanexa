@@ -24,6 +24,7 @@ pub impl ToJson for NodeHeartbeat with fn to_json(self) {
 
 ///|
 /// Node-attested location of one runtime incarnation, never a customer URL.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RuntimeEndpoint {
   assignment_id : String
   deployment_id : String
@@ -35,7 +36,7 @@ pub(all) struct RuntimeEndpoint {
   artifact_digest : String
   image_digest : String
   observed_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RuntimeEndpoint with Debug::{to_repr}
@@ -51,11 +52,12 @@ pub extend RuntimeEndpoint with FromJson::{from_json}
 
 ///|
 /// Administrator-owned per-node private IPv4 route boundary.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RuntimeRoutePolicy {
   network : String
   prefix_length : Int32
   port : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RuntimeRoutePolicy with Debug::{to_repr}

@@ -1,11 +1,12 @@
 ///|
+#derive(Eq)
 pub(all) struct ChangeState {
   run_id : String
   baseline_packet : @planning.Packet?
   baseline_run_id : String
   report : @planning.ChangeReport?
   error : String?
-} derive(Eq)
+}
 
 ///|
 pub extend ChangeState with Eq::{equal, not_equal}

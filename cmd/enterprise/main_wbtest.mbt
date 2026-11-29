@@ -447,9 +447,7 @@ test "signed-out enterprise gate hides application navigation and actions" {
     registering: false,
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
-  let html = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(app_view(model, emit))
-  })
+  let html = app_view(model, emit).render_to_string()
   // The gate is now the customer's own form; organization sign-in stays as a
   // second option, and the development fallback stays hidden on public HTTP.
   assert_true(html.contains("portal-login-email"))
@@ -871,9 +869,7 @@ test "authenticated users without a company reach organization self-service" {
     registering: false,
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
-  let html = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(app_view(model, emit))
-  })
+  let html = app_view(model, emit).render_to_string()
   assert_true(html.contains("Create company"))
   assert_true(html.contains("Join company"))
   assert_true(html.contains("能源谷“创未来”生态街区"))
@@ -1222,9 +1218,7 @@ test "signed-in shell shows a human status instead of internal tenant ids" {
     portal: @enterprise_ui.demo_state(),
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
-  let html = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(app_view(model, emit))
-  })
+  let html = app_view(model, emit).render_to_string()
   assert_true(html.contains("<strong>Alice Chen</strong>"))
   assert_false(html.contains("browser session; ends on logout or expiry"))
   assert_false(html.contains("<strong>subject-"))
@@ -1335,29 +1329,22 @@ test "switching between sign-in and registration clears the other form's secret"
 #warnings("-alert_unstable")
 test "the registration form asks for a display name the sign-in form does not" {
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
-  let html = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(app_view(gateway_auth_test_model(), emit))
-  })
+  let html = app_view(gateway_auth_test_model(), emit).render_to_string()
   assert_true(html.contains("portal-login-email"))
   assert_false(html.contains("portal-register-name"))
   assert_false(html.contains("12 characters"))
   assert_false(html.contains("platform stores only a salted"))
   // Without a deployment opt-in the page still renders the form, but says why
   // it cannot be used yet instead of leaving a dead button unexplained.
-  let blocked = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(
-      app_view(
-        { ..gateway_auth_test_model(), endpoint: "http://203.0.113.10:5002", },
-        emit,
-      ),
-    )
-  })
+  let blocked = app_view(
+    { ..gateway_auth_test_model(), endpoint: "http://203.0.113.10:5002", },
+    emit,
+  ).render_to_string()
   assert_true(blocked.contains("blocked on public plain HTTP"))
-  let registering = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(
-      app_view({ ..gateway_auth_test_model(), registering: true, }, emit),
-    )
-  })
+  let registering = app_view(
+    { ..gateway_auth_test_model(), registering: true, },
+    emit,
+  ).render_to_string()
   assert_true(registering.contains("portal-register-name"))
   assert_true(registering.contains("Create account"))
   // The realm's password policy is stated before the customer picks one.

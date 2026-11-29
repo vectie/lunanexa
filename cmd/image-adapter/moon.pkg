@@ -1,6 +1,5 @@
 import {
   "vectie/lunanexa/media/image/service",
-  "moonbitlang/async",
   "moonbitlang/async/fs",
   "moonbitlang/async/http",
   "moonbitlang/async/socket",

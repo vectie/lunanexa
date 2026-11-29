@@ -1,8 +1,9 @@
 ///|
+#derive(FromJson)
 priv struct OfflineGenerationPlanRequest {
   request : @offline.ArtifactGenerationRequest
   markers : Array[String]
-} derive(FromJson)
+}
 
 ///|
 fn offline_generation_packet(

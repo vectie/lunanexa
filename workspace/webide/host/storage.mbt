@@ -28,8 +28,8 @@ fn storage_cas_version(path : String, body : Json?) -> String? {
             ..
           },
           ..,
-        ]
-      )
+        ],
+      ),
     ) => Some(version)
     _ => None
   }

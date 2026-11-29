@@ -1,7 +1,8 @@
 ///|
+#derive(Debug, Eq)
 pub(all) suberror DurableStoreError {
   InvalidState(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend DurableStoreError with Debug::{to_repr}

@@ -1,17 +1,19 @@
 ///|
 /// Each path names an existing saved GET /v1/nodes response. Import is pure;
 /// only the native command resolves and reads paths relative to the manifest.
+#derive(Eq, ToJson, FromJson)
 pub(all) struct HistorySource {
   capture_id : String
   captured_unix_ms : Int64
   path : String
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Eq, ToJson, FromJson)
 pub(all) struct HistoryManifest {
   schema_version : String
   captures : Array[HistorySource]
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
 pub(all) struct HistoryCapture {
@@ -21,11 +23,12 @@ pub(all) struct HistoryCapture {
 }
 
 ///|
+#derive(Eq, ToJson, FromJson)
 pub(all) struct HistoryQuery {
   node_id : String
   scope : String
   field : String
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
 fn history_fields(

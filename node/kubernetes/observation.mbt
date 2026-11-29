@@ -2,6 +2,7 @@
 /// Expected immutable identity of a runtime Pod created for a signed assignment.
 /// The Kubernetes UID must be bound when creation succeeds, never inferred from
 /// a later unrelated Pod that happens to reuse the same name.
+#derive(Debug, Eq)
 pub(all) struct PodIdentity {
   namespace_name : String
   pod_name : String
@@ -13,7 +14,7 @@ pub(all) struct PodIdentity {
   image_ref : String
   image_digest : String
   container_name : String
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend PodIdentity with Debug::{to_repr}
@@ -22,11 +23,12 @@ pub extend PodIdentity with Debug::{to_repr}
 pub extend PodIdentity with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror ObservationError {
   InvalidIdentity
   IdentityMismatch
   InvalidObservation
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ObservationError with Debug::{to_repr}

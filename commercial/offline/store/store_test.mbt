@@ -980,7 +980,7 @@ async test "generation claims fence stale order state and exhaust bounded retrie
   for attempt in 1..<5 {
     assert_eq(
       store
-      .claim_generation_requests(1450L + Int64::from_int(attempt) * 60000L)
+      .claim_generation_requests(1450L + attempt.to_int64() * 60000L)
       .length(),
       1,
     )

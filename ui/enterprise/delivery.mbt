@@ -1,4 +1,5 @@
 ///|
+#derive(Eq, FromJson)
 pub(all) struct DeliveryView {
   operation_id : String
   project_id : String
@@ -14,9 +15,10 @@ pub(all) struct DeliveryView {
   failure_code : String?
   expires_at_ms : Int64
   can_manage : Bool
-} derive(Eq, FromJson)
+}
 
 ///|
+#derive(Eq)
 pub(all) struct ExternalModelServiceView {
   service_id : String
   model_alias : String
@@ -24,7 +26,7 @@ pub(all) struct ExternalModelServiceView {
   can_stop : Bool
   ready : Bool
   context_window_tokens : Int32?
-} derive(Eq)
+}
 
 ///|
 /// Accept both nullable JSON metadata and the native controller's optional
@@ -87,14 +89,16 @@ extern "js" fn browser_public_origin() -> String =
   #| () => globalThis.location?.origin || ""
 
 ///|
+#derive(Eq, FromJson)
 pub(all) struct DeliveryReservationOption {
   reservation_id : String
   label : String
   node_count : Int32
   expires_at_ms : Int64
-} derive(Eq, FromJson)
+}
 
 ///|
+#derive(Eq, FromJson)
 pub(all) struct SharedTrialSlotOption {
   node_id : String
   node_label : String
@@ -106,7 +110,7 @@ pub(all) struct SharedTrialSlotOption {
   public_url : String
   shared : Bool
   request_limit : String
-} derive(Eq, FromJson)
+}
 
 ///|
 pub extend SharedTrialSlotOption with Eq::{equal, not_equal}
@@ -115,6 +119,7 @@ pub extend SharedTrialSlotOption with Eq::{equal, not_equal}
 pub extend SharedTrialSlotOption with FromJson::{from_json}
 
 ///|
+#derive(Eq, FromJson)
 pub(all) struct DeliveryTemplateOption {
   template_id : String
   template_version : String
@@ -122,14 +127,15 @@ pub(all) struct DeliveryTemplateOption {
   label : String
   model_selector : String
   client_id : String?
-} derive(Eq, FromJson)
+}
 
 ///|
+#derive(Eq)
 pub(all) struct DeliveryOptions {
   reservations : Array[DeliveryReservationOption]
   templates : Array[DeliveryTemplateOption]
   shared_trials : Array[SharedTrialSlotOption]
-} derive(Eq)
+}
 
 ///|
 /// Keep the customer bundle compatible with a controller that has not yet
@@ -154,10 +160,11 @@ pub impl @json.FromJson for DeliveryOptions with fn from_json(value, path) {
 }
 
 ///|
+#derive(Eq, FromJson)
 pub(all) struct CompanyWorkspaceStatus {
   status : String
   expires_unix_ms : Int64?
-} derive(Eq, FromJson)
+}
 
 ///|
 pub extend CompanyWorkspaceStatus with Eq::{equal, not_equal}
@@ -168,6 +175,7 @@ pub extend CompanyWorkspaceStatus with FromJson::{from_json}
 ///|
 /// Returned once by the delivery-bound access endpoint. Never persisted in
 /// browser storage or included in progress polling responses.
+#derive(Eq, FromJson)
 pub(all) struct DeliveryApiAccess {
   delivery_id : String
   key_id : String
@@ -177,9 +185,10 @@ pub(all) struct DeliveryApiAccess {
   expires_unix_ms : Int64
   maximum_requests : Int64
   one_time : Bool
-} derive(Eq, FromJson)
+}
 
 ///|
+#derive(Eq)
 pub(all) struct DeliveryPanel {
   operations : Array[DeliveryView]
   external_model : ExternalModelServiceView?
@@ -198,9 +207,10 @@ pub(all) struct DeliveryPanel {
   external_start_confirmation : Bool
   poll_generation : Int64
   api_access : DeliveryApiAccess?
-} derive(Eq)
+}
 
 ///|
+#derive(Eq)
 pub(all) enum DeliveryMessage {
   Refresh
   ActivateCompanyWorkspace
@@ -219,7 +229,7 @@ pub(all) enum DeliveryMessage {
   OpenWorkspace(String)
   IssueApiAccess(String)
   DismissApiAccess
-} derive(Eq)
+}
 
 ///|
 pub fn default_delivery_panel() -> DeliveryPanel {

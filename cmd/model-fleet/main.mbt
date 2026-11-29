@@ -44,7 +44,7 @@ fn main {
   let output = execute() catch {
     error => {
       write_diagnostic(@utf8.encode("lunanexa-model-fleet: \{error}\n"))
-      @sys.exit(1)
+      @env.exit(1)
       return
     }
   }

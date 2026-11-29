@@ -1,6 +1,5 @@
 import {
   "vectie/lunanexa/contracts",
-  "moonbitlang/core/json",
 }
 
 supported_targets = "js+native"
@@ -8,3 +7,7 @@ supported_targets = "js+native"
 options(
   link: { "native": { "cc-link-flags": "-pthread -ldl" } },
 )
+
+import {
+  "moonbitlang/core/json",
+} for "test"

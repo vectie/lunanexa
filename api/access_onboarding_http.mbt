@@ -10,6 +10,7 @@ fn access_onboarding_path(path : String) -> Bool {
 }
 
 ///|
+#derive(FromJson)
 priv struct WebIdeAccessPackageIntent {
   identity_issuer : String
   identity_subject : String
@@ -21,7 +22,7 @@ priv struct WebIdeAccessPackageIntent {
   lifetime_days : Int32
   lifetime_minutes : Int32?
   identity_verified : Bool
-} derive(FromJson)
+}
 
 ///|
 /// Legacy day-based callers remain unchanged. A sub-day preset is explicit;

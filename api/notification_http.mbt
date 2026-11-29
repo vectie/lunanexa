@@ -7,34 +7,39 @@ fn notification_path(path : String) -> Bool {
 }
 
 ///|
+#derive(FromJson)
 priv struct NotificationGenerationRequest {
   expected_generation : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct NotificationSilenceRequest {
   expected_generation : Int64
   silenced_until_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct NotificationAssignmentRequest {
   expected_generation : Int64
   assignee_ref : String?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct NotificationPreferenceRequest {
   topic : @notifications.NotificationTopic
   channels : Array[@notifications.NotificationChannel]
   minimum_severity : @notifications.NotificationSeverity
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct NotificationRedriveRequest {
   expected_attempt_count : Int32
   expected_updated_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
 fn decode_notification_generation(

@@ -1,10 +1,11 @@
 ///|
+#derive(Debug, Eq)
 pub(all) suberror WorkerVerificationError {
   InvalidInput(String)
   UnsupportedKind(@offline.DocumentArtifactKind)
   MoonLeafRejected(String)
   FormulaErrors(Int32)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend WorkerVerificationError with Debug::{to_repr}
@@ -13,13 +14,14 @@ pub extend WorkerVerificationError with Debug::{to_repr}
 pub extend WorkerVerificationError with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct OoxmlVerification {
   moonleaf_verified : Bool
   diagnostic_codes : Array[String]
   formula_error_count : Int32
   active_content_detected : Bool
   reopened_byte_count : Int32
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend OoxmlVerification with Debug::{to_repr}
@@ -28,10 +30,11 @@ pub extend OoxmlVerification with Debug::{to_repr}
 pub extend OoxmlVerification with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct TextReplacement {
   placeholder : String
   value : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend TextReplacement with Debug::{to_repr}
@@ -46,12 +49,13 @@ pub extend TextReplacement with ToJson::{to_json}
 pub extend TextReplacement with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CellReplacement {
   sheet_name : String
   row : Int32
   column : Int32
   value : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CellReplacement with Debug::{to_repr}
@@ -66,11 +70,12 @@ pub extend CellReplacement with ToJson::{to_json}
 pub extend CellReplacement with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct CustomizedOoxml {
   bytes : FixedArray[Byte]
   replacement_count : Int32
   verification : OoxmlVerification
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend CustomizedOoxml with Debug::{to_repr}

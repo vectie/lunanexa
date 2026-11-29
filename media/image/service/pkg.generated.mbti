@@ -13,6 +13,7 @@ import {
 // Errors
 
 // Types and methods
+#derive(@json.FromJson)
 pub(all) struct Config {
   origin : String
   model : String
@@ -23,23 +24,26 @@ pub(all) struct Config {
   bearer_file : String
   qualification_file : String
   qualification_sha256 : String
-  maximum_requests : Int
-} derive(@json.FromJson)
-pub fn Config::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+  maximum_requests : Int32
+}
+pub fn Config::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 
-type Job derive(ToJson, @json.FromJson)
-pub fn Job::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn Job::to_json(Self) -> Json
+#derive(@json.FromJson, @json.ToJson)
+type Job
+pub fn Job::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn Job::to_json(Self) -> @json.Json
 
-type JobState derive(Eq, ToJson, @json.FromJson)
+#derive(Eq, @json.FromJson, @json.ToJson)
+type JobState
 pub fn JobState::equal(Self, Self) -> Bool
-pub fn JobState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn JobState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn JobState::not_equal(Self, Self) -> Bool
-pub fn JobState::to_json(Self) -> Json
+pub fn JobState::to_json(Self) -> @json.Json
 
-type Journal derive(ToJson, @json.FromJson)
-pub fn Journal::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn Journal::to_json(Self) -> Json
+#derive(@json.FromJson, @json.ToJson)
+type Journal
+pub fn Journal::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn Journal::to_json(Self) -> @json.Json
 
 pub struct Service {
   config : Config

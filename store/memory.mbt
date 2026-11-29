@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct StoreSnapshot {
   schema_version : String
   assignments : Array[@contracts.DesiredAssignment]
@@ -7,7 +8,7 @@ pub(all) struct StoreSnapshot {
   workload_results : Array[WorkloadResultRecord]
   node_directives : Array[@contracts.NodeDirective]
   controller_epoch : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend StoreSnapshot with Debug::{to_repr}
@@ -22,10 +23,11 @@ pub extend StoreSnapshot with ToJson::{to_json}
 pub extend StoreSnapshot with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct WorkloadResultRecord {
   idempotency_key : String
   response : @contracts.WorkloadResponse
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend WorkloadResultRecord with Debug::{to_repr}

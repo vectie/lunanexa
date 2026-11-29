@@ -1,5 +1,6 @@
 ///|
 /// Admission evidence must supply these limits; this is not hardware qualification.
+#derive(Eq, ToJson, FromJson)
 pub(all) struct Profile {
   model : String
   provider_model : String
@@ -11,7 +12,7 @@ pub(all) struct Profile {
   sound_supported : Bool
   image_reference_supported : Bool?
   image_reference_required : Bool?
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend Profile with Eq::{not_equal, equal}
@@ -30,11 +31,12 @@ pub struct VideoRequest {
 }
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct Observation {
   id : String
   state : @jobs.State
   progress : Int32?
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend Observation with Debug::{to_repr}
@@ -43,13 +45,14 @@ pub extend Observation with Debug::{to_repr}
 pub extend Observation with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror ProviderError {
   InvalidConfiguration
   InvalidRequest
   Unavailable
   InvalidResponse
   ContentUnavailable
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ProviderError with Debug::{to_repr}

@@ -1,9 +1,10 @@
 ///|
+#derive(Eq, Debug)
 pub(all) enum DraftOperation {
   Create
   Duplicate(String)
   Rename(String)
-} derive(Eq, Debug)
+}
 
 ///|
 pub extend DraftOperation with Eq::{not_equal, equal}
@@ -12,12 +13,13 @@ pub extend DraftOperation with Eq::{not_equal, equal}
 pub extend DraftOperation with Debug::{to_repr}
 
 ///|
+#derive(Eq, Debug)
 pub(all) struct DraftEdit {
   operation : DraftOperation
   name : String
   language : String
   error : String?
-} derive(Eq, Debug)
+}
 
 ///|
 pub extend DraftEdit with Eq::{not_equal, equal}

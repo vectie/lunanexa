@@ -1,6 +1,5 @@
 import {
   "moonbitlang/core/encoding/utf8",
-  "moonbitlang/core/json",
   "moonbitlang/x/crypto",
 }
 
@@ -9,3 +8,7 @@ supported_targets = "js+native"
 options(
   link: { "native": { "cc-link-flags": "-pthread -ldl" } },
 )
+
+import {
+  "moonbitlang/core/json",
+} for "test"

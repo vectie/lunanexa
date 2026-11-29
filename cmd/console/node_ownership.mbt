@@ -1,10 +1,11 @@
 ///|
+#derive(FromJson)
 priv struct NodeOwnershipRead {
   node_id : String
   tenant_ref : String
   organization_id : String
   display_name : String
-} derive(FromJson)
+}
 
 ///|
 fn node_ownership_labels(

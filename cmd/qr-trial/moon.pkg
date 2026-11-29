@@ -1,6 +1,5 @@
 import {
   "PaiGack/moonbitqrcode/src/lib" @qr,
-  "moonbitlang/async",
   "moonbitlang/async/fs",
   "moonbitlang/core/env",
 }

@@ -1,10 +1,11 @@
 ///|
+#derive(Eq, FromJson)
 pub(all) struct ModelTuning {
   prefix_caching : Bool?
   cache_aware_routing : Bool
   chunked_prefill : Bool?
   max_num_batched_tokens : Int32
-} derive(Eq, FromJson)
+}
 
 ///|
 pub extend ModelTuning with Eq::{equal, not_equal}

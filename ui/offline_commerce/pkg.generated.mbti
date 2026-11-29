@@ -32,11 +32,12 @@ pub fn view(OfflineCommerceState) -> @html.Html
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub(all) struct OfflineArtifactSummary {
   artifact_id : String
   order_id : String
   kind : @offline.DocumentArtifactKind
-  revision : Int
+  revision : Int32
   media_type : String
   byte_count : Int64
   sha256 : String
@@ -44,28 +45,31 @@ pub(all) struct OfflineArtifactSummary {
   review_state : @offline.ArtifactReviewState
   submitted_by : String
   created_unix_ms : Int64
-} derive(Eq, @debug.Debug)
+}
 pub fn OfflineArtifactSummary::equal(Self, Self) -> Bool
 pub fn OfflineArtifactSummary::not_equal(Self, Self) -> Bool
 pub fn OfflineArtifactSummary::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) enum OfflineCommerceAudience {
   CustomerCommerce
   OperatorCommerce
-} derive(Eq, @debug.Debug)
+}
 pub fn OfflineCommerceAudience::equal(Self, Self) -> Bool
 pub fn OfflineCommerceAudience::not_equal(Self, Self) -> Bool
 pub fn OfflineCommerceAudience::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) struct OfflineCommerceConfirmation {
   action : OfflineCommerceConsequentialAction
   title : String
   evidence : String
-} derive(Eq, @debug.Debug)
+}
 pub fn OfflineCommerceConfirmation::equal(Self, Self) -> Bool
 pub fn OfflineCommerceConfirmation::not_equal(Self, Self) -> Bool
 pub fn OfflineCommerceConfirmation::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) enum OfflineCommerceConsequentialAction {
   PrepareTechnicalWorkspace(String, Int64)
   AuthorizeTechnicalOrder(String, Int64, String, String, String, Int64)
@@ -80,11 +84,12 @@ pub(all) enum OfflineCommerceConsequentialAction {
   CancelOrder(String, Int64)
   RequestEntitlementReversal(String, Int64)
   RecoverFailedReversal(String, String, Int64, @offline.ReversalRecoveryDecision)
-} derive(Eq, @debug.Debug)
+}
 pub fn OfflineCommerceConsequentialAction::equal(Self, Self) -> Bool
 pub fn OfflineCommerceConsequentialAction::not_equal(Self, Self) -> Bool
 pub fn OfflineCommerceConsequentialAction::to_repr(Self) -> @debug.Repr
 
+#derive(Eq)
 pub(all) enum OfflineCommerceMessage {
   OpenContractDocuments(String)
   OpenAllocation(String)
@@ -110,10 +115,11 @@ pub(all) enum OfflineCommerceMessage {
   TechnicalTargetChanged(String)
   Refresh
   ClearNotice
-} derive(Eq)
+}
 pub fn OfflineCommerceMessage::equal(Self, Self) -> Bool
 pub fn OfflineCommerceMessage::not_equal(Self, Self) -> Bool
 
+#derive(Eq)
 pub(all) struct OfflineCommerceState {
   locale : @i18n.Locale
   audience : OfflineCommerceAudience
@@ -142,7 +148,7 @@ pub(all) struct OfflineCommerceState {
   readiness_status : @offline.OfflineCommerceReadinessStatus
   readiness_capabilities : Array[@offline.OfflineCommerceCapabilityEvidence]
   readiness_blocker_codes : Array[String]
-} derive(Eq)
+}
 pub fn OfflineCommerceState::equal(Self, Self) -> Bool
 pub fn OfflineCommerceState::not_equal(Self, Self) -> Bool
 pub fn OfflineCommerceState::update(Self, OfflineCommerceMessage) -> Self

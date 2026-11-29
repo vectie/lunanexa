@@ -1,10 +1,11 @@
 ///|
 /// Separate signed material preserves v2 catalog/operation snapshot signatures.
+#derive(ToJson, FromJson)
 priv struct ServicesSnapshot {
   schema_version : String
   instances : Array[@deployment.ModelServiceInstance]
   signature : String
-} derive(ToJson, FromJson)
+}
 
 ///|
 fn services_signature(snapshot : ServicesSnapshot, secret : String) -> String {

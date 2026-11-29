@@ -1,18 +1,20 @@
 ///|
+#derive(FromJson)
 priv struct GroupTarget {
   host : String
   unit : String?
   container : String?
   image : String?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct RuntimeGroup {
   runtime : String
   targets : Array[GroupTarget]
   start_order : Array[Int32]
   stop_order : Array[Int32]
-} derive(FromJson)
+}
 
 ///|
 fn validate_group(group : RuntimeGroup) -> Unit raise {

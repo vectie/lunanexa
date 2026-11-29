@@ -2,11 +2,12 @@
 let admission_schema_version : String = "lunanexa.workspace.admissions.v1"
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 enum WorkloadReservationState {
   ReservationHeld
   ReservationReleased
   ReservationRecovered
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend WorkloadReservationState with Debug::{to_repr}
@@ -21,6 +22,7 @@ pub extend WorkloadReservationState with ToJson::{to_json}
 pub extend WorkloadReservationState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 struct WorkloadReservation {
   version : String
   workload_id : String
@@ -33,7 +35,7 @@ struct WorkloadReservation {
   expires_unix_ms : Int64
   state : WorkloadReservationState
   released_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend WorkloadReservation with Debug::{to_repr}
@@ -48,10 +50,11 @@ pub extend WorkloadReservation with ToJson::{to_json}
 pub extend WorkloadReservation with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 struct WorkspaceAdmissionSnapshot {
   schema_version : String
   reservations : Array[WorkloadReservation]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend WorkspaceAdmissionSnapshot with Debug::{to_repr}

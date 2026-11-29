@@ -159,7 +159,7 @@ async fn main {
         code +
         ": verify deployment configuration and private service connectivity",
       )
-      @sys.exit(1)
+      @env.exit(1)
     }
   }
 }

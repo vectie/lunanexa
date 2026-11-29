@@ -26,7 +26,7 @@ fn decode_component(value : String) -> String raise {
       if c == '+' {
         bytes.write_byte(b' ')
       } else {
-        bytes.write_bytes(@utf8.encode(value[index:index + 1].to_owned()))
+        bytes.write_bytesview(@utf8.encode(value[index:index + 1].to_owned()))
       }
       index += 1
     }

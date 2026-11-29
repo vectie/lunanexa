@@ -65,9 +65,7 @@ fn authored() -> @capacity_planner.State {
 ///|
 #warnings("-alert_unstable")
 fn render(state : @capacity_planner.State) -> String {
-  @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(@capacity_planner.view(state, English, None))
-  })
+  @capacity_planner.view(state, English, None).render_to_string()
 }
 
 ///|

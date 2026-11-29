@@ -1,9 +1,10 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ClientConfig {
   endpoint : String
   inference_credential_ref : String
   timeout_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ClientConfig with Debug::{to_repr}
@@ -18,13 +19,14 @@ pub extend ClientConfig with ToJson::{to_json}
 pub extend ClientConfig with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CapabilityDescriptor {
   capability : @contracts.Capability
   selectors : Array[String]
   streaming : Bool
   cancellation : Bool
   healthy : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CapabilityDescriptor with Debug::{to_repr}
@@ -39,12 +41,13 @@ pub extend CapabilityDescriptor with ToJson::{to_json}
 pub extend CapabilityDescriptor with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ClientErrorCode {
   Transport
   Contract
   ProviderRejected
   ProviderUnavailable
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ClientErrorCode with Debug::{to_repr}
@@ -59,9 +62,10 @@ pub extend ClientErrorCode with ToJson::{to_json}
 pub extend ClientErrorCode with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror ClientError {
   ClientError(code~ : ClientErrorCode, message~ : String, retryable~ : Bool)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ClientError with Debug::{to_repr}
@@ -339,13 +343,14 @@ pub impl ProviderTransport for FixtureTransport with fn stream(
 }
 
 ///|
+#derive(FromJson)
 priv struct CapabilityResponse {
   contract_version : String
   capabilities : Array[String]
   selectors : Array[String]
   streaming : Bool
   cancellation : Bool
-} derive(FromJson)
+}
 
 ///|
 pub struct HttpTransport {

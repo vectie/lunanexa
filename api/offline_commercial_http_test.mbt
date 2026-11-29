@@ -23,6 +23,7 @@ fn offline_ready_capabilities() -> Array[
 }
 
 ///|
+#derive(ToJson)
 priv struct OfflineTestReversalRecoveryAction {
   recovery_id : String
   idempotency_key : String
@@ -33,7 +34,7 @@ priv struct OfflineTestReversalRecoveryAction {
   replacement_reversal_id : String?
   authority_receipt : String
   reason_code : String
-} derive(ToJson)
+}
 
 ///|
 extend OfflineTestReversalRecoveryAction with ToJson::{to_json}

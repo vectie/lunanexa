@@ -1,8 +1,9 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct TemplateRef {
   template_id : String
   version : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend TemplateRef with Debug::{to_repr}
@@ -17,12 +18,13 @@ pub extend TemplateRef with ToJson::{to_json}
 pub extend TemplateRef with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RolloutPolicy {
   canary_replicas : Int32
   automatic_promotion : Bool
   automatic_rollback : Bool
   readiness_timeout_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RolloutPolicy with Debug::{to_repr}
@@ -37,6 +39,7 @@ pub extend RolloutPolicy with ToJson::{to_json}
 pub extend RolloutPolicy with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ModelServiceTemplate {
   template_id : String
   version : String
@@ -57,7 +60,7 @@ pub(all) struct ModelServiceTemplate {
   rollout : RolloutPolicy
   approval_receipt : String
   signature : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ModelServiceTemplate with Debug::{to_repr}
@@ -72,6 +75,7 @@ pub extend ModelServiceTemplate with ToJson::{to_json}
 pub extend ModelServiceTemplate with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ModelServiceIntent {
   version : String
   idempotency_key : String
@@ -85,7 +89,7 @@ pub(all) struct ModelServiceIntent {
   /// other value LunaNexa admits is the validated CX7 pair, because that is the
   /// one multi-node shape whose membership rule is verifiable.
   topology_profile : String?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ModelServiceIntent with Debug::{to_repr}
@@ -100,6 +104,7 @@ pub extend ModelServiceIntent with ToJson::{to_json}
 pub extend ModelServiceIntent with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RegistryEvidence {
   model_id : String
   model_version : String
@@ -114,7 +119,7 @@ pub(all) struct RegistryEvidence {
   runtime_verified : Bool
   evaluation_passed : Bool
   alias_points_to_model : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RegistryEvidence with Debug::{to_repr}
@@ -129,6 +134,7 @@ pub extend RegistryEvidence with ToJson::{to_json}
 pub extend RegistryEvidence with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ManagementNode {
   node_id : String
   state : @contracts.NodeState
@@ -145,7 +151,7 @@ pub(all) struct ManagementNode {
   /// pair needs both ends addressed, because rank coordination happens over
   /// that link and not over the management network.
   cx7_address : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ManagementNode with Debug::{to_repr}
@@ -160,11 +166,12 @@ pub extend ManagementNode with ToJson::{to_json}
 pub extend ManagementNode with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct PlanningContext {
   registry : Array[RegistryEvidence]
   nodes : Array[ManagementNode]
   available_secret_refs : Array[String]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend PlanningContext with Debug::{to_repr}
@@ -179,11 +186,12 @@ pub extend PlanningContext with ToJson::{to_json}
 pub extend PlanningContext with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum FindingSeverity {
   Blocking
   Warning
   Information
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend FindingSeverity with Debug::{to_repr}
@@ -198,6 +206,7 @@ pub extend FindingSeverity with ToJson::{to_json}
 pub extend FindingSeverity with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum FindingCode {
   InvalidIntent
   TemplateNotFound
@@ -222,7 +231,7 @@ pub(all) enum FindingCode {
   /// The pair was asked for but no two compatible nodes name each other, or one
   /// end declared no fabric address.
   NoCx7Pair
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend FindingCode with Debug::{to_repr}
@@ -237,11 +246,12 @@ pub extend FindingCode with ToJson::{to_json}
 pub extend FindingCode with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct PreflightFinding {
   code : FindingCode
   severity : FindingSeverity
   message : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend PreflightFinding with Debug::{to_repr}
@@ -256,6 +266,7 @@ pub extend PreflightFinding with ToJson::{to_json}
 pub extend PreflightFinding with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct PlannedReplica {
   replica_id : String
   node_id : String
@@ -263,7 +274,7 @@ pub(all) struct PlannedReplica {
   /// Present only when this replica is one member of a paired placement, in
   /// which case the group carries its rank and its peer's fabric address.
   group : @contracts.AssignmentGroup?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend PlannedReplica with Debug::{to_repr}
@@ -278,10 +289,11 @@ pub extend PlannedReplica with ToJson::{to_json}
 pub extend PlannedReplica with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ServiceEndpoint {
   canonical_path : String
   model_selector : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ServiceEndpoint with Debug::{to_repr}
@@ -296,6 +308,7 @@ pub extend ServiceEndpoint with ToJson::{to_json}
 pub extend ServiceEndpoint with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct DeploymentPlan {
   plan_id : String
   intent : ModelServiceIntent
@@ -304,7 +317,7 @@ pub(all) struct DeploymentPlan {
   findings : Array[PreflightFinding]
   executable : Bool
   endpoint : ServiceEndpoint?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend DeploymentPlan with Debug::{to_repr}
@@ -319,6 +332,7 @@ pub extend DeploymentPlan with ToJson::{to_json}
 pub extend DeploymentPlan with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum DeploymentOperationState {
   Submitted
   Blocked
@@ -330,7 +344,7 @@ pub(all) enum DeploymentOperationState {
   RolledBack
   Failed
   Deleted
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend DeploymentOperationState with Debug::{to_repr}
@@ -345,6 +359,7 @@ pub extend DeploymentOperationState with ToJson::{to_json}
 pub extend DeploymentOperationState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct DeploymentOperation {
   operation_id : String
   deployment_id : String
@@ -357,7 +372,7 @@ pub(all) struct DeploymentOperation {
   audit_receipt : String
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend DeploymentOperation with Debug::{to_repr}
@@ -372,12 +387,13 @@ pub extend DeploymentOperation with ToJson::{to_json}
 pub extend DeploymentOperation with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct DeploymentSnapshot {
   schema_version : String
   templates : Array[ModelServiceTemplate]
   operations : Array[DeploymentOperation]
   signature : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend DeploymentSnapshot with Debug::{to_repr}
@@ -392,13 +408,14 @@ pub extend DeploymentSnapshot with ToJson::{to_json}
 pub extend DeploymentSnapshot with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror DeploymentError {
   InvalidTemplate(String)
   InvalidIntent(String)
   InvalidState(String)
   IdempotencyConflict(String)
   NotFound(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend DeploymentError with Debug::{to_repr}

@@ -17,11 +17,12 @@ pub struct ObservabilityStore {
 }
 
 ///|
+#derive(FromJson)
 priv struct LegacyObservabilitySnapshot {
   schema_version : String
   events : Array[OperationalEvent]
   counters : Array[OperationalCounter]
-} derive(FromJson)
+}
 
 ///|
 fn decode_snapshot(payload : String) -> ObservabilitySnapshot raise {

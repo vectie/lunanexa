@@ -1,4 +1,5 @@
 ///|
+#derive(FromJson)
 priv struct TrialApiTestResult {
   ok : Bool
   status : Int32
@@ -6,13 +7,13 @@ priv struct TrialApiTestResult {
   input_tokens : Int32
   output_tokens : Int32
   content : String
-} derive(FromJson)
+}
 
 ///|
 extern "js" fn trial_api_test_promise(
   secret : String,
   model : String,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| async (secret, model) => {
   #|   const started = performance.now();
   #|   const controller = new AbortController();

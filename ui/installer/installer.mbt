@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq)
 pub(all) enum RunState {
   Idle
   RunningPreview
@@ -6,7 +7,7 @@ pub(all) enum RunState {
   Succeeded
   Failed
   OutcomeUnknown
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend RunState with Debug::{to_repr}
@@ -15,6 +16,7 @@ pub extend RunState with Debug::{to_repr}
 pub extend RunState with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct DeploymentForm {
   deployment_target : @install_contract.DeploymentTarget
   companion_endpoint : String
@@ -33,7 +35,7 @@ pub(all) struct DeploymentForm {
   secret_directory : String
   cli_path : String
   confirmation : String
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend DeploymentForm with Debug::{to_repr}
@@ -42,6 +44,7 @@ pub extend DeploymentForm with Debug::{to_repr}
 pub extend DeploymentForm with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct InstallerState {
   locale : @i18n.Locale
   form : DeploymentForm
@@ -49,7 +52,7 @@ pub(all) struct InstallerState {
   preview_verified : Bool
   terminal_lines : Array[String]
   error_message : String?
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend InstallerState with Debug::{to_repr}
@@ -58,6 +61,7 @@ pub extend InstallerState with Debug::{to_repr}
 pub extend InstallerState with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum InstallerMessage {
   LocaleChanged(@i18n.Locale)
   DeploymentTargetChanged(String)
@@ -85,7 +89,7 @@ pub(all) enum InstallerMessage {
   RunOutcomeUnknown
   RecoveryReviewed
   ClearTerminal
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend InstallerMessage with Debug::{to_repr}
@@ -491,7 +495,7 @@ fn field(
         input_type=if secret { Password } else { Text },
         value~,
         placeholder~,
-        auto_complete=Off,
+        auto_complete="off",
         attrs=@html.Attrs::build().disabled(disabled),
         on_input~,
       ),
@@ -1119,7 +1123,5 @@ pub fn interactive_view(
 ///|
 #warnings("-alert_unstable")
 pub fn render(state : InstallerState) -> String {
-  @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(interactive_view(state, _ => @rabbita.none))
-  })
+  interactive_view(state, _ => @rabbita.none).render_to_string()
 }

@@ -158,13 +158,14 @@ pub let offline_readiness_maximum_validity_ms : Int64 = 2678400000L
 /// The signed offline-commerce production readiness document. It is the only
 /// carrier that can turn the ten capability gates from pending to ready, so a
 /// document that fails its signature or bounds must stop startup.
+#derive(FromJson, ToJson, Debug, Eq)
 pub(all) struct OfflineReadinessEvidenceDocument {
   schema_version : String
   issued_unix_ms : Int64
   expires_unix_ms : Int64
   capabilities : Array[OfflineCommerceCapabilityEvidence]
   signature : String
-} derive(FromJson, ToJson, Debug, Eq)
+}
 
 ///|
 pub extend OfflineReadinessEvidenceDocument with Debug::{to_repr}

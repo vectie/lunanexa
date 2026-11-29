@@ -1,6 +1,7 @@
 ///|
 /// Missing measurement context must be explicitly declared, never inferred from
 /// a telemetry summary, node counters, run name or apparent hardware identity.
+#derive(Eq, ToJson, FromJson)
 pub(all) struct RecordedMetadata {
   origin : Origin
   source_ref : String
@@ -8,7 +9,7 @@ pub(all) struct RecordedMetadata {
   output_unit : String
   memory_total_mib : Int32
   memory_peak_mib : Int32
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RecordedMetadata with Eq::{equal, not_equal}

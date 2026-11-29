@@ -433,7 +433,7 @@ async fn exercise_event_trial(
       guard @json.parse(summary.body)
         is {
           "participants": Array(
-            [{ "requests": "10", "display_name": "Visitor", .. }]
+            [{ "requests": "10", "display_name": "Visitor", .. }],
           ),
           ..
         } else {

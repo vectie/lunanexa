@@ -35,10 +35,11 @@ pub async fn Pool::set_speculative_tokens(self : Pool, tokens : Int32) -> Unit {
 }
 
 ///|
+#derive(Eq, ToJson)
 pub(all) struct ReplicaConfiguration {
   speculative_tokens : Int32
   ready : Bool
-} derive(Eq, ToJson)
+}
 
 ///|
 pub extend ReplicaConfiguration with Eq::{equal, not_equal}
@@ -102,7 +103,7 @@ fn configuration_observation(
         "command": ["vllm"],
         "image": String(actual_image),
         ..
-      }
+      },
     ) else {
     return unknown
   }

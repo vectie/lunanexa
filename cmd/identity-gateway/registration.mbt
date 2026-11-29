@@ -37,6 +37,7 @@ priv suberror RegistrationError {
 ///|
 /// Exactly one real contact is used as the provider username. A phone account
 /// has no fabricated email and does not claim SMS ownership verification.
+#derive(FromJson)
 priv struct RegistrationRequest {
   email : String?
   phone : String?
@@ -44,7 +45,7 @@ priv struct RegistrationRequest {
   password : String
   audience : String
   acquisition : Json?
-} derive(FromJson)
+}
 
 ///|
 fn registration_phone(value : String) -> String? {
@@ -84,10 +85,11 @@ const MaximumRegistrationRequestBytes : Int32 = 4096
 ///|
 /// The provider's client-credentials answer. It carries no ID token, so it
 /// cannot reuse the browser-facing token record.
+#derive(FromJson)
 priv struct AdminTokenResponse {
   access_token : String
   token_type : String
-} derive(FromJson)
+}
 
 ///|
 /// One line naming the stage that refused a registration. The provider's own

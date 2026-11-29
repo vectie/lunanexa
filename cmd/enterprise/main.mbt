@@ -1,4 +1,5 @@
 ///|
+#derive(Eq)
 priv struct AppModel {
   endpoint : String
   token : String
@@ -20,62 +21,70 @@ priv struct AppModel {
   login_password : String
   register_display_name : String
   registering : Bool
-} derive(Eq)
+}
 
 ///|
+#derive(FromJson)
 priv struct GatewayBrowserBootstrap {
   session_token : String
   csrf_token : String
   expires_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
 /// What the gateway's username/password and registration routes answered. The
 /// status is kept apart from the body so a refusal can be reported without
 /// echoing anything the gateway did not deliberately send.
+#derive(FromJson)
 priv struct GatewayAuthOutcome {
   status : Int32
   body : String
-} derive(FromJson)
+}
 
 ///|
 /// The gateway's refusal body. Its `error` code is the only thing the browser
 /// is told, so the copy below is driven by that code and never by upstream text.
+#derive(FromJson)
 priv struct GatewayAuthError {
   error : String
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct SelfServiceOrganizationsResponse {
   version : String
   organizations : Array[@enterprise_ui.SelfServiceOrganizationView]
-} derive(FromJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct SelfServiceOrganizationCreateIntent {
   idempotency_key : String
   display_name : String
   legal_profile : @commercial.OrganizationLegalProfile
-} derive(ToJson)
+}
 
 ///|
 extend SelfServiceOrganizationCreateIntent with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct SelfServiceInvitationAcceptIntent {
   invitation_secret : String
-} derive(ToJson)
+}
 
 ///|
 extend SelfServiceInvitationAcceptIntent with ToJson::{to_json}
 
 ///|
+#derive(FromJson)
 priv struct SelfServiceInvitationAcceptView {
   invitation : Json
   membership : @portal.EnterpriseMembership
-} derive(FromJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct SelfServiceMachineQuoteIntent {
   quote_id : String
   idempotency_key : String
@@ -86,32 +95,35 @@ priv struct SelfServiceMachineQuoteIntent {
   unix_username : String?
   requested_model_selector : String?
   model_template_ref : String?
-} derive(ToJson)
+}
 
 ///|
 extend SelfServiceMachineQuoteIntent with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct SelfServiceMachineOrderIntent {
   order_id : String
   idempotency_key : String
   quote_id : String
-} derive(ToJson)
+}
 
 ///|
 extend SelfServiceMachineOrderIntent with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct SelfServiceMachineOrderAction {
   idempotency_key : String
   expected_generation : Int64
   reason : String
-} derive(ToJson)
+}
 
 ///|
 extend SelfServiceMachineOrderAction with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct SelfServiceMachineTermsAcceptanceIntent {
   idempotency_key : String
   template_version : String
@@ -119,19 +131,21 @@ priv struct SelfServiceMachineTermsAcceptanceIntent {
   document_uri : String
   presentation_context_hash : String
   network_context_hash : String
-} derive(ToJson)
+}
 
 ///|
 extend SelfServiceMachineTermsAcceptanceIntent with ToJson::{to_json}
 
 ///|
+#derive(FromJson)
 priv struct SelfServiceMachineOrderResponse {
   order : @machinecommerce.MachineOrder
   checkout : @commercial_integrations.ExternalRecordView
   entitlement_transaction_ref : String
-} derive(FromJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct PortalApiKeyIssueIntent {
   key_id : String
   project_id : String
@@ -141,7 +155,7 @@ priv struct PortalApiKeyIssueIntent {
   expires_unix_ms : Int64
   lifetime_days : Int32
   maximum_requests : Int64
-} derive(ToJson)
+}
 
 ///|
 extend PortalApiKeyIssueIntent with ToJson::{to_json}
@@ -153,15 +167,17 @@ priv struct PortalApiKeyRevokeView {
 }
 
 ///|
+#derive(ToJson)
 priv struct PaymentCheckoutIntent {
   idempotency_key : String
   period_id : String
-} derive(ToJson)
+}
 
 ///|
 extend PaymentCheckoutIntent with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct OfflineOrderIntent {
   order_id : String
   idempotency_key : String
@@ -172,12 +188,13 @@ priv struct OfflineOrderIntent {
   /// The tier the customer chose, from the same list the operator's tariff
   /// picker renders. It is a request the operator quotes, not a price.
   requested_undertaking_term : String?
-} derive(ToJson)
+}
 
 ///|
 extend OfflineOrderIntent with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct SelfUploadIntent {
   grant_id : String
   idempotency_key : String
@@ -188,36 +205,40 @@ priv struct SelfUploadIntent {
   allowed_media_types : Array[String]
   maximum_byte_count : Int64
   expires_unix_ms : Int64
-} derive(ToJson)
+}
 
 ///|
 extend SelfUploadIntent with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct SelfDownloadIntent {
   session_id : String
   idempotency_key : String
-} derive(ToJson)
+}
 
 ///|
 extend SelfDownloadIntent with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct SelfOfflineOrderAction {
   order_id : String
   expected_generation : Int64
-} derive(ToJson)
+}
 
 ///|
 extend SelfOfflineOrderAction with ToJson::{to_json}
 
 ///|
+#derive(FromJson)
 priv struct OfflineUploadTransferView {
   evidence : @offline.OfflineUploadGrantView
   transfer : @offline.OfflineTransferGrant
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct OfflineArtifactView {
   artifact_id : String
   order_id : String
@@ -231,55 +252,61 @@ priv struct OfflineArtifactView {
   scan_state : @offline.ArtifactScanState
   review_state : @offline.ArtifactReviewState
   created_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct ContractInformationUpdate {
   expected_revision : Int64
   changes : Array[@contractdoc.ContractFieldValue]
-} derive(ToJson)
+}
 
 ///|
 extend ContractInformationUpdate with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct ContractRevisionAction {
   expected_revision : Int64
   expected_values_sha256 : String?
-} derive(ToJson)
+}
 
 ///|
 extend ContractRevisionAction with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct ContractPreviewIntent {
   expected_revision : Int64
   form : @contractdoc.ContractFormKind
   changes : Array[@contractdoc.ContractFieldValue]
-} derive(ToJson)
+}
 
 ///|
 extend ContractPreviewIntent with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 priv struct ContractRenewalIntent {
   packet_id : String
   idempotency_key : String
-} derive(ToJson)
+}
 
 ///|
 extend ContractRenewalIntent with ToJson::{to_json}
 
 ///|
+#derive(FromJson)
 priv struct ContractSelfGovernance {
   approvals : Array[@contractdoc.ContractApproval]
   obligations : Array[@contractdoc.ContractObligation]
   amendments : Array[@contractdoc.ContractAmendment]
   closure_proposals : Array[@contractdoc.ContractClosureProposal]
   numbers : Array[@contractdoc.ContractNumber]
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct DesktopClientResponse {
   client_id : String
   display_name : String
@@ -292,7 +319,7 @@ priv struct DesktopClientResponse {
   blocker_codes : Array[String]
   approved_model_aliases : Array[String]
   handoffs : Array[Json]
-} derive(FromJson)
+}
 
 ///|
 /// The PaaS entry should open the personal workspace first. ComfyUI stays
@@ -308,6 +335,7 @@ fn preferred_personal_webide(
 }
 
 ///|
+#derive(FromJson)
 priv struct DesktopClientHandoffLaunch {
   client_id : String
   display_name : String
@@ -315,7 +343,7 @@ priv struct DesktopClientHandoffLaunch {
   handoff_code : String
   handoff_expires_unix_ms : Int64
   one_time : Bool
-} derive(FromJson)
+}
 
 ///|
 priv enum Outcome {
@@ -324,7 +352,7 @@ priv enum Outcome {
     Int64,
     Array[@enterprise_ui.SelfServiceOrganizationView],
     String?,
-    @enterprise_ui.AccountView?
+    @enterprise_ui.AccountView?,
   )
   OrganizationCreated(@enterprise_ui.SelfServiceOrganizationView)
   OrganizationJoined(String)
@@ -332,7 +360,7 @@ priv enum Outcome {
     Array[@machinecommerce.MachineOfferingView],
     Array[@machinecommerce.MachineOrder],
     @commercial.AgreementTemplate?,
-    Array[@commercial_integrations.ExternalRecordView]
+    Array[@commercial_integrations.ExternalRecordView],
   )
   MachineQuoteLoaded(@machinecommerce.MachineQuote)
   MachineTermsAccepted
@@ -359,11 +387,11 @@ priv enum Outcome {
     Array[@enterprise_ui.EnterpriseDesktopClient],
     Array[@enterprise_ui.ApiCredentialView],
     Array[@commercial_integrations.ExternalRecordView],
-    @enterprise_ui.PaymentCheckoutQuote?
+    @enterprise_ui.PaymentCheckoutQuote?,
   )
   AgreementUpdated(
     @portal.PortalAgreement,
-    Array[@commercial_integrations.ExternalRecordView]
+    Array[@commercial_integrations.ExternalRecordView],
   )
   ProviderRequestsLoaded(Array[@commercial_integrations.ExternalRecordView])
   PaymentCheckoutCreated(@commercial_integrations.ExternalRecordView)
@@ -401,9 +429,10 @@ priv enum KeySecretPurpose {
 }
 
 ///|
+#derive(FromJson)
 priv struct IssuedMemberInvitationResponse {
   secret : String
-} derive(FromJson)
+}
 
 ///|
 priv enum AppMessage {
@@ -412,7 +441,7 @@ priv enum AppMessage {
     Int64,
     String?,
     Int64,
-    Result[@enterprise_ui.DeliveryApiAccess, String]
+    Result[@enterprise_ui.DeliveryApiAccess, String],
   )
   DeliveriesLoaded(
     Int64,
@@ -428,7 +457,7 @@ priv enum AppMessage {
         String?,
       ),
       String,
-    ]
+    ],
   )
   DeliveryPollDue(Int64, String?, Int64)
   EndpointChanged(String)
@@ -460,7 +489,7 @@ priv enum AppMessage {
     Int64,
     String,
     Int32,
-    Result[Array[@contractdoc.ContractPacket], String]
+    Result[Array[@contractdoc.ContractPacket], String],
   )
   Outcome(Outcome)
 }
@@ -598,7 +627,7 @@ fn apply_enterprise_locale(locale : @i18n.Locale) -> Unit {
 extern "js" fn current_unix_ms() -> Int64 = "() => BigInt(Date.now())"
 
 ///|
-extern "js" fn copy_text_promise(value : String) -> @js.Promise =
+extern "js" fn copy_text_promise(value : String) -> @js.Promise[@js.Value] =
   #| async value => {
   #|   if (!globalThis.navigator?.clipboard?.writeText) {
   #|     throw new Error("Clipboard API is unavailable; select and copy the secret manually.");
@@ -607,7 +636,9 @@ extern "js" fn copy_text_promise(value : String) -> @js.Promise =
   #| }
 
 ///|
-extern "js" fn machine_clock_promise(expires_unix_ms : Int64) -> @js.Promise =
+extern "js" fn machine_clock_promise(
+  expires_unix_ms : Int64,
+) -> @js.Promise[@js.Value] =
   #| expires => new Promise(resolve => {
   #|   const remaining = expires - BigInt(Date.now());
   #|   const delay = remaining <= 0n ? 0 : Number(remaining > 60000n ? 60000n : remaining);
@@ -617,14 +648,14 @@ extern "js" fn machine_clock_promise(expires_unix_ms : Int64) -> @js.Promise =
 ///|
 extern "js" fn contract_preview_delay_promise(
   milliseconds : Int32,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
 
 ///|
 /// Loads only the checked, field-free MoonLeaf scene shipped with demo assets.
 extern "js" fn demo_contract_preview_promise(
   template_id : String,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| async templateId => {
   #|   const path = templateId === "youthpolicy-device-undertaking-ofl-v2" ? "/user/assets/contracts/youthpolicy/undertaking-ofl-v2/moonleaf-preview-template.v2.json" : templateId === "youthpolicy-device-undertaking-v1" ? "/user/assets/contracts/youthpolicy/undertaking-v1/moonleaf-preview-template.v1.json" : "/user/assets/contracts/youthpolicy/v1/moonleaf-preview-template.v1.json";
   #|   const response = await fetch(path, {
@@ -715,7 +746,7 @@ extern "js" fn request_promise(
   token : String,
   subject_ref : String,
   body : String,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| async (verb, url, token, subject, body) => {
   #|   const headers = {
   #|     "Accept": "application/json",
@@ -753,7 +784,7 @@ extern "js" fn request_promise(
   #| }
 
 ///|
-extern "js" fn gateway_session_promise() -> @js.Promise =
+extern "js" fn gateway_session_promise() -> @js.Promise[@js.Value] =
   #| async () => {
   #|   const prefix = globalThis.location?.pathname?.startsWith("/user/") ? "/user" : "";
   #|   const response = await fetch(`${prefix}/auth/session`, {
@@ -768,7 +799,9 @@ extern "js" fn gateway_session_promise() -> @js.Promise =
   #| }
 
 ///|
-extern "js" fn gateway_logout_promise(csrf_token : String) -> @js.Promise =
+extern "js" fn gateway_logout_promise(
+  csrf_token : String,
+) -> @js.Promise[@js.Value] =
   #| async csrfToken => {
   #|   const prefix = globalThis.location?.pathname?.startsWith("/user/") ? "/user" : "";
   #|   const response = await fetch(`${prefix}/auth/logout`, {
@@ -792,7 +825,7 @@ extern "js" fn gateway_logout_promise(csrf_token : String) -> @js.Promise =
 extern "js" fn password_login_promise(
   username : String,
   password : String,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| async (username, password) => {
   #|   if (!username || !password) return JSON.stringify({ status: 0, body: "" });
   #|   const prefix = globalThis.location?.pathname?.startsWith("/user/") ? "/user" : "";
@@ -816,7 +849,7 @@ extern "js" fn registration_promise(
   email : String,
   display_name : String,
   password : String,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| async (email, displayName, password) => {
   #|   if (!email || !displayName || !password) return JSON.stringify({ status: 0, body: "" });
   #|   const prefix = globalThis.location?.pathname?.startsWith("/user/") ? "/user" : "";
@@ -841,7 +874,7 @@ extern "js" fn upload_file_promise(
   session_token : String,
   accepted_media_types : String,
   maximum_byte_count : Int64,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| (url, sessionToken, acceptedMediaTypes, maximumByteCount) => new Promise((resolve, reject) => {
   #|   const input = document.createElement("input");
   #|   input.type = "file";
@@ -883,7 +916,7 @@ extern "js" fn download_file_promise(
   expected_sha256 : String,
   filename : String,
   digest_bytes : (Bytes) -> String,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| async (url, sessionToken, maximumByteCount, expectedSha256, filename, digestBytes) => {
   #|   const headers = { "Authorization": `Bearer ${sessionToken}` };
   #|   const organization = globalThis.LUNANEXA_ACTIVE_ORGANIZATION || "";
@@ -3663,7 +3696,7 @@ fn contract_packet_command(
           |> ContractPacketUpdated
         }
         ConfirmAction(
-          SubmitUndertaking(packet_id, revision, artifact_id, signed_on)
+          SubmitUndertaking(packet_id, revision, artifact_id, signed_on),
         ) => {
           let intent : Json = {
             "expected_revision": Json(revision),
@@ -4172,7 +4205,7 @@ fn update(
             shared_models,
             company_workspace,
             error,
-          )
+          ),
         ) =>
           {
             ..panel,
@@ -5214,7 +5247,7 @@ fn update(
         (model, notification_preference_command(model, topic, enabled, emit))
       }
     Portal(
-      MachineAccess(ConfirmTermination(lease_ref, generation, confirmation))
+      MachineAccess(ConfirmTermination(lease_ref, generation, confirmation)),
     ) => {
       let portal = model.portal.update(
         MachineAccess(ConfirmTermination(lease_ref, generation, confirmation)),
@@ -5899,7 +5932,7 @@ fn update(
         )
       }
     Outcome(
-      OrganizationsLoaded(generation, organizations, preferred_id, account)
+      OrganizationsLoaded(generation, organizations, preferred_id, account),
     ) => {
       if generation != model.session_generation {
         return (model, @rabbita.none)
@@ -6044,8 +6077,8 @@ fn update(
         raw_offerings,
         raw_orders,
         raw_terms,
-        provider_requests
-      )
+        provider_requests,
+      ),
     ) => {
       let offerings = raw_offerings.map(machine_offering_view)
       let orders = raw_orders.map(order => machine_order_view(order, offerings))
@@ -6230,8 +6263,8 @@ fn update(
         desktop_client,
         api_keys,
         provider_requests,
-        payment_checkout_quote
-      )
+        payment_checkout_quote,
+      ),
     ) => {
       if dispatched_session_generation != model.session_generation {
         return (model, @rabbita.none)
@@ -6435,8 +6468,8 @@ fn update(
         generation,
         organization,
         delivery_generation,
-        result
-      )
+        result,
+      ),
     ) => {
       if generation != model.session_generation ||
         organization != model.portal.selected_organization_id ||
@@ -7092,7 +7125,7 @@ fn app_view(
                 @html.input(
                   id="portal-login-email",
                   value=model.login_email,
-                  auto_complete=On,
+                  auto_complete="on",
                   maxlength=320,
                   attrs=@html.Attrs::build().disabled(
                     !transport_allowed || model.connecting,
@@ -7111,7 +7144,7 @@ fn app_view(
                   @html.input(
                     id="portal-register-name",
                     value=model.register_display_name,
-                    auto_complete=On,
+                    auto_complete="on",
                     maxlength=128,
                     attrs=@html.Attrs::build().disabled(
                       !transport_allowed || model.connecting,
@@ -7131,7 +7164,7 @@ fn app_view(
                   id="portal-login-password",
                   input_type=Password,
                   value=model.login_password,
-                  auto_complete=On,
+                  auto_complete="on",
                   maxlength=256,
                   attrs={
                     let attrs = @html.Attrs::build().disabled(
@@ -7268,7 +7301,7 @@ fn app_view(
                     id="portal-token",
                     input_type=Password,
                     value=model.token,
-                    auto_complete=Off,
+                    auto_complete="off",
                     on_input=emit.map(value => TokenChanged(value)),
                   ),
                 ]),
@@ -7283,7 +7316,7 @@ fn app_view(
                     id="portal-subject",
                     value=model.subject_ref,
                     maxlength=256,
-                    auto_complete=Off,
+                    auto_complete="off",
                     on_input=emit.map(value => SubjectChanged(value)),
                   ),
                 ]),

@@ -7,23 +7,26 @@ priv struct OperatorPageRead {
 }
 
 ///|
+#derive(FromJson)
 priv struct WorkspacePersonChoice {
   user_id : String
   subject_ref : String
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct OperatorAccessContext {
   people : Array[@ui.AccountChoice]
   workspace_people : Array[WorkspacePersonChoice]
   leases : Array[@workspace.WorkspaceLease]
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct OperatorWorkspaceRow {
   user : @workspace.WorkspaceUser
   grant_count : Int32
-} derive(FromJson)
+}
 
 ///|
 fn operator_page_query(
@@ -51,7 +54,7 @@ extern "js" fn operator_page_promise(
   body : String,
   key : String,
   delay : Int32,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| async (url, token, body, key, delay) => {
   #|   const pending = globalThis.__lunanexaListReads ??= new Map();
   #|   pending.get(key)?.abort();
@@ -115,7 +118,7 @@ extern "js" fn operator_pages_prefetch(
   token : String,
   bodies : FixedArray[String],
   keys : FixedArray[String],
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| async (url, token, bodies, keys) => JSON.stringify(await Promise.all(bodies.map(async body => {
   #|   const response = await fetch(url, {method:'POST', credentials:'same-origin', cache:'no-store', redirect:'error',
   #|     headers:{Accept:'application/json', 'Content-Type':'application/json', Authorization:`Bearer ${token}`}, body});

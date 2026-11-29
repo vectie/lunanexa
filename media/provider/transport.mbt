@@ -57,7 +57,7 @@ async fn limited(reader : &@io.Reader, limit : Int32) -> Bytes {
     if size > limit {
       raise InvalidResponse
     }
-    output.write_bytes(bytes)
+    output.write_bytesview(bytes)
   }
   output.to_bytes()
 }
@@ -166,7 +166,7 @@ pub async fn Provider::submit(
     let keys = checked.fields.keys().to_array()
     keys.sort()
     for key in keys {
-      body.write_bytes(
+      body.write_bytesview(
         @utf8.encode(
           "--" +
           boundary +
@@ -176,16 +176,16 @@ pub async fn Provider::submit(
         ),
       )
       if key == "input_reference" {
-        body.write_bytes(
+        body.write_bytesview(
           b"; filename=\"reference.png\"\r\nContent-Type: image/png\r\n\r\n",
         )
-        body.write_bytes(reference_image(image))
+        body.write_bytesview(reference_image(image))
       } else {
-        body.write_bytes(@utf8.encode("\r\n\r\n" + checked.fields[key]))
+        body.write_bytesview(@utf8.encode("\r\n\r\n" + checked.fields[key]))
       }
-      body.write_bytes(b"\r\n")
+      body.write_bytesview(b"\r\n")
     }
-    body.write_bytes(@utf8.encode("--" + boundary + "--\r\n"))
+    body.write_bytesview(@utf8.encode("--" + boundary + "--\r\n"))
     self.request(
       Post,
       "/v1/videos",

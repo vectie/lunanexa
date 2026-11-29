@@ -1,11 +1,12 @@
 ///|
+#derive(ToJson)
 priv struct OperatorEvidenceDownloadIntent {
   tenant_ref : String
   organization_id : String
   order_id : String
   session_id : String
   idempotency_key : String
-} derive(ToJson)
+}
 
 ///|
 extern "js" fn operator_download_file(
@@ -15,7 +16,7 @@ extern "js" fn operator_download_file(
   digest : String,
   filename : String,
   digest_bytes : (Bytes) -> String,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| async (path, token, limit, digest, filename, digestBytes) => {
   #|   const target = new URL(path, window.location.href);
   #|   if (target.origin !== window.location.origin || target.username || target.password) throw new Error("Evidence transfer must use the configured same-origin ingress");

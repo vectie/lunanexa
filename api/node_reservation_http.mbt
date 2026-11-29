@@ -1,14 +1,16 @@
 ///|
+#derive(FromJson)
 priv struct ResourceReservationSubmission {
   request : @scheduler.NodeReservationRequest
   readiness_confirmation : String
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct IdleReservationRelease {
   generation : Int64
   readiness_confirmation : String
-} derive(FromJson)
+}
 
 ///|
 fn resource_reservation_path(path : String) -> Bool {

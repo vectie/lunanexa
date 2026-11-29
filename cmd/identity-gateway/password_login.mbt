@@ -16,11 +16,12 @@ priv suberror PasswordLoginError {
 }
 
 ///|
+#derive(FromJson)
 priv struct PasswordLoginRequest {
   username : String
   password : String
   audience : String
-} derive(FromJson)
+}
 
 ///|
 /// The most a password login body may occupy. The credential fields are bounded

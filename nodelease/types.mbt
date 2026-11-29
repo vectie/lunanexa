@@ -5,10 +5,11 @@ pub let contract_version : String = "lunanexa.exclusive-node-lease.v1"
 pub let snapshot_schema_version : String = "lunanexa.exclusive-node-lease.snapshot.v1"
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum NodeOperatingMode {
   ManagedService
   ExclusiveLease
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend NodeOperatingMode with Debug::{to_repr}
@@ -23,6 +24,7 @@ pub extend NodeOperatingMode with ToJson::{to_json}
 pub extend NodeOperatingMode with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ExclusiveLeaseState {
   Requested
   Reserved
@@ -35,7 +37,7 @@ pub(all) enum ExclusiveLeaseState {
   Completed
   Cancelled
   Quarantined
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ExclusiveLeaseState with Debug::{to_repr}
@@ -50,6 +52,7 @@ pub extend ExclusiveLeaseState with ToJson::{to_json}
 pub extend ExclusiveLeaseState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ExclusiveNodeLeaseIntent {
   version : String
   idempotency_key : String
@@ -60,7 +63,7 @@ pub(all) struct ExclusiveNodeLeaseIntent {
   access_credential_ref : String
   starts_unix_ms : Int64
   expires_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ExclusiveNodeLeaseIntent with Debug::{to_repr}
@@ -75,6 +78,7 @@ pub extend ExclusiveNodeLeaseIntent with ToJson::{to_json}
 pub extend ExclusiveNodeLeaseIntent with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ExclusiveNodeLease {
   intent : ExclusiveNodeLeaseIntent
   state : ExclusiveLeaseState
@@ -83,7 +87,7 @@ pub(all) struct ExclusiveNodeLease {
   updated_unix_ms : Int64
   evidence_receipt : String
   authority_receipt : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ExclusiveNodeLease with Debug::{to_repr}
@@ -98,11 +102,12 @@ pub extend ExclusiveNodeLease with ToJson::{to_json}
 pub extend ExclusiveNodeLease with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ExclusiveLeaseTransitionRequest {
   expected_generation : Int64
   state : ExclusiveLeaseState
   evidence_receipt : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ExclusiveLeaseTransitionRequest with Debug::{to_repr}
@@ -117,10 +122,11 @@ pub extend ExclusiveLeaseTransitionRequest with ToJson::{to_json}
 pub extend ExclusiveLeaseTransitionRequest with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ExclusiveLeaseTerminationRequest {
   expected_generation : Int64
   reason : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ExclusiveLeaseTerminationRequest with Debug::{to_repr}
@@ -135,10 +141,11 @@ pub extend ExclusiveLeaseTerminationRequest with ToJson::{to_json}
 pub extend ExclusiveLeaseTerminationRequest with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ExclusiveLeaseSnapshot {
   schema_version : String
   leases : Array[ExclusiveNodeLease]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ExclusiveLeaseSnapshot with Debug::{to_repr}
@@ -153,13 +160,14 @@ pub extend ExclusiveLeaseSnapshot with ToJson::{to_json}
 pub extend ExclusiveLeaseSnapshot with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct LeaseAgentObservation {
   lease_id : String
   observed_generation : Int64
   action : String
   receipt : String
   observed_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LeaseAgentObservation with Debug::{to_repr}
@@ -174,12 +182,13 @@ pub extend LeaseAgentObservation with ToJson::{to_json}
 pub extend LeaseAgentObservation with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror ExclusiveLeaseError {
   UnsupportedVersion(String)
   InvalidIntent(String)
   InvalidTransition(ExclusiveLeaseState, ExclusiveLeaseState)
   StaleGeneration
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ExclusiveLeaseError with Debug::{to_repr}

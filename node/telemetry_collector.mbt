@@ -1,9 +1,10 @@
 ///|
+#derive(Debug, Eq)
 pub(all) suberror TelemetryCollectorError {
   UnsupportedBinary(String)
   CommandFailed(Int32)
   MalformedSample(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend TelemetryCollectorError with Debug::{to_repr}
@@ -12,6 +13,7 @@ pub extend TelemetryCollectorError with Debug::{to_repr}
 pub extend TelemetryCollectorError with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct AcceleratorSensorSnapshot {
   accelerator_count : Int32
   memory_used_mib : Double
@@ -25,7 +27,7 @@ pub(all) struct AcceleratorSensorSnapshot {
   utilization_per_mille : Double
   maximum_temperature_celsius : Double
   power_watts : Double
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend AcceleratorSensorSnapshot with Debug::{to_repr}

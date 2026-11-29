@@ -1,7 +1,8 @@
 ///|
+#derive(FromJson)
 priv struct JwtHeader {
   alg : String
-} derive(FromJson)
+}
 
 ///|
 fn endpoint_origin_and_path(

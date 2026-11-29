@@ -1,6 +1,7 @@
 ///|
 /// Operator-owned event admission policy. Enabling registration never allocates
 /// machines. All selected nodes must already serve the approved text model.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct Policy {
   event_id : String
   title : String
@@ -21,7 +22,7 @@ pub(all) struct Policy {
   // A positive value is an explicit operator-selected per-replica limit.
   per_node_concurrency : Int32
   registration_open : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend Policy with Debug::{to_repr}
@@ -107,12 +108,13 @@ pub fn Policy::overlaps(self : Policy, other : Policy) -> Bool {
 
 ///|
 /// Topology is visible to operators only, never to registration responses.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct View {
   policy : Policy
   registered_users : Int32
   ready_nodes : Array[String]
   blockers : Array[String]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend View with Debug::{to_repr}

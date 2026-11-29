@@ -1,8 +1,9 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct HostResources {
   cpu_count : Int32
   memory_total_mib : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend HostResources with Debug::{to_repr}
@@ -181,13 +182,14 @@ pub fn inventory_host_resources(
 /// CPU load is a capacity claim. Keeping them apart is what stops a static
 /// descriptor from being republished as a measurement — the failure this
 /// codebase shipped with.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct HostUtilization {
   memory_total_mib : Int64
   /// `None` when the kernel does not expose `MemAvailable`. Callers must omit
   /// the metric rather than substitute a number.
   memory_available_mib : Int64?
   cpu_utilization_per_mille : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend HostUtilization with Debug::{to_repr}

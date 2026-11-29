@@ -2,12 +2,13 @@
 pub type JournalCommit = async (String) -> Unit
 
 ///|
+#derive(ToJson, FromJson)
 struct ResourceRecord {
   collection : String
   resource : Json
   mut uid : String?
   mut gone : Bool
-} derive(ToJson, FromJson)
+}
 
 ///|
 pub extend ResourceRecord with ToJson::{to_json}
@@ -16,11 +17,12 @@ pub extend ResourceRecord with ToJson::{to_json}
 pub extend ResourceRecord with FromJson::{from_json}
 
 ///|
+#derive(ToJson, FromJson, Eq)
 struct ObservedContainer {
   pod_uid : String
   container_id : String
   termination_observed_unix_ms : Int64?
-} derive(ToJson, FromJson, Eq)
+}
 
 ///|
 pub extend ObservedContainer with ToJson::{to_json}
@@ -32,6 +34,7 @@ pub extend ObservedContainer with FromJson::{from_json}
 pub extend ObservedContainer with Eq::{not_equal, equal}
 
 ///|
+#derive(ToJson, FromJson)
 struct RuntimeRecord {
   name : String
   assignment_id : String
@@ -45,7 +48,7 @@ struct RuntimeRecord {
   mut stopping : Bool
   mut observed_containers : Array[ObservedContainer]?
   mut original_assignment : @contracts.DesiredAssignment?
-} derive(ToJson, FromJson)
+}
 
 ///|
 pub extend RuntimeRecord with ToJson::{to_json}
@@ -54,13 +57,14 @@ pub extend RuntimeRecord with ToJson::{to_json}
 pub extend RuntimeRecord with FromJson::{from_json}
 
 ///|
+#derive(ToJson, FromJson)
 struct RuntimeJournal {
   version : String
   settings : RuntimeSettings
   owner : String
   mut runtimes : Array[RuntimeRecord]
   mut pending_terminations : Array[@contracts.RuntimeTermination]?
-} derive(ToJson, FromJson)
+}
 
 ///|
 pub extend RuntimeJournal with ToJson::{to_json}
@@ -80,13 +84,14 @@ pub struct RuntimeSupervisor {
 }
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct RuntimeObservation {
   assignment_id : String
   pod_name : String
   state : @contracts.DeploymentState
   address : String
   endpoint : @contracts.RuntimeEndpoint?
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend RuntimeObservation with Debug::{to_repr}

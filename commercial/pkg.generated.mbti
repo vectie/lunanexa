@@ -35,13 +35,14 @@ pub fn import_usage_query(String) -> UsageQuery raise CommercialError
 
 pub fn import_usage_snapshot(String) -> CommercialSnapshot raise CommercialError
 
-pub fn money(Int64, String, Int) -> FixedMoney raise CommercialError
+pub fn money(Int64, String, Int32) -> FixedMoney raise CommercialError
 
 pub fn role_allows(OrganizationRole, CommercialPermission) -> Bool
 
 pub let snapshot_schema_version : String
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror CommercialError {
   InvalidInput(String)
   NotFound(String)
@@ -55,34 +56,37 @@ pub(all) suberror CommercialError {
   PermissionDenied(String)
   SeparationOfDuties(String)
   AdmissionDenied(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn CommercialError::equal(Self, Self) -> Bool
 pub fn CommercialError::not_equal(Self, Self) -> Bool
 pub fn CommercialError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct AdmissionDecision {
   kind : AdmissionDecisionKind
   reasons : Array[String]
   matching_commitment_id : String?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AdmissionDecision::equal(Self, Self) -> Bool
-pub fn AdmissionDecision::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AdmissionDecision::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AdmissionDecision::not_equal(Self, Self) -> Bool
-pub fn AdmissionDecision::to_json(Self) -> Json
+pub fn AdmissionDecision::to_json(Self) -> @json.Json
 pub fn AdmissionDecision::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum AdmissionDecisionKind {
   Allowed
   ApprovalRequired
   Blocked
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AdmissionDecisionKind::equal(Self, Self) -> Bool
-pub fn AdmissionDecisionKind::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AdmissionDecisionKind::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AdmissionDecisionKind::not_equal(Self, Self) -> Bool
-pub fn AdmissionDecisionKind::to_json(Self) -> Json
+pub fn AdmissionDecisionKind::to_json(Self) -> @json.Json
 pub fn AdmissionDecisionKind::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct AdmissionRequest {
   organization_id : String
   project_id : String
@@ -92,13 +96,14 @@ pub(all) struct AdmissionRequest {
   required_capacity_units : Int64
   required_agreement_types : Array[String]
   now_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AdmissionRequest::equal(Self, Self) -> Bool
-pub fn AdmissionRequest::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AdmissionRequest::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AdmissionRequest::not_equal(Self, Self) -> Bool
-pub fn AdmissionRequest::to_json(Self) -> Json
+pub fn AdmissionRequest::to_json(Self) -> @json.Json
 pub fn AdmissionRequest::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Agreement {
   agreement_id : String
   organization_id : String
@@ -113,13 +118,14 @@ pub(all) struct Agreement {
   state : AgreementState
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn Agreement::equal(Self, Self) -> Bool
-pub fn Agreement::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Agreement::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Agreement::not_equal(Self, Self) -> Bool
-pub fn Agreement::to_json(Self) -> Json
+pub fn Agreement::to_json(Self) -> @json.Json
 pub fn Agreement::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum AgreementState {
   DraftAgreement
   InternalReview
@@ -132,13 +138,14 @@ pub(all) enum AgreementState {
   ExpiredAgreement
   Voided
   SupersededAgreement
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AgreementState::equal(Self, Self) -> Bool
-pub fn AgreementState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AgreementState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AgreementState::not_equal(Self, Self) -> Bool
-pub fn AgreementState::to_json(Self) -> Json
+pub fn AgreementState::to_json(Self) -> @json.Json
 pub fn AgreementState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct AgreementTemplate {
   template_id : String
   agreement_type : String
@@ -149,64 +156,69 @@ pub(all) struct AgreementTemplate {
   document_uri : String?
   state : AgreementTemplateState
   created_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AgreementTemplate::equal(Self, Self) -> Bool
-pub fn AgreementTemplate::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AgreementTemplate::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AgreementTemplate::not_equal(Self, Self) -> Bool
-pub fn AgreementTemplate::to_json(Self) -> Json
+pub fn AgreementTemplate::to_json(Self) -> @json.Json
 pub fn AgreementTemplate::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum AgreementTemplateState {
   DraftTemplate
   ReadyTemplate
   SupersededTemplate
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AgreementTemplateState::equal(Self, Self) -> Bool
-pub fn AgreementTemplateState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AgreementTemplateState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AgreementTemplateState::not_equal(Self, Self) -> Bool
-pub fn AgreementTemplateState::to_json(Self) -> Json
+pub fn AgreementTemplateState::to_json(Self) -> @json.Json
 pub fn AgreementTemplateState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct BillingContact {
   display_name : String
   email : String
   phone : String?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn BillingContact::equal(Self, Self) -> Bool
-pub fn BillingContact::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn BillingContact::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn BillingContact::not_equal(Self, Self) -> Bool
-pub fn BillingContact::to_json(Self) -> Json
+pub fn BillingContact::to_json(Self) -> @json.Json
 pub fn BillingContact::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Budget {
   budget_id : String
   organization_id : String
   project_id : String?
   limit : FixedMoney
-  warning_percent : Int
+  warning_percent : Int32
   warning_action : BudgetAction
   hard_stop : Bool
   grace_minor_units : Int64
   effective_from_unix_ms : Int64
   effective_until_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn Budget::equal(Self, Self) -> Bool
-pub fn Budget::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Budget::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Budget::not_equal(Self, Self) -> Bool
-pub fn Budget::to_json(Self) -> Json
+pub fn Budget::to_json(Self) -> @json.Json
 pub fn Budget::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum BudgetAction {
   Notify
   RequireApproval
   BlockNewWork
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn BudgetAction::equal(Self, Self) -> Bool
-pub fn BudgetAction::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn BudgetAction::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn BudgetAction::not_equal(Self, Self) -> Bool
-pub fn BudgetAction::to_json(Self) -> Json
+pub fn BudgetAction::to_json(Self) -> @json.Json
 pub fn BudgetAction::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct CapacityCommitment {
   commitment_id : String
   organization_id : String
@@ -219,13 +231,14 @@ pub(all) struct CapacityCommitment {
   created_by : String
   approved_by : String?
   state : CommitmentState
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn CapacityCommitment::equal(Self, Self) -> Bool
-pub fn CapacityCommitment::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn CapacityCommitment::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn CapacityCommitment::not_equal(Self, Self) -> Bool
-pub fn CapacityCommitment::to_json(Self) -> Json
+pub fn CapacityCommitment::to_json(Self) -> @json.Json
 pub fn CapacityCommitment::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ClickwrapAcceptance {
   acceptance_id : String
   idempotency_key : String
@@ -238,24 +251,26 @@ pub(all) struct ClickwrapAcceptance {
   presentation_context_hash : String
   network_context_hash : String
   accepted_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ClickwrapAcceptance::equal(Self, Self) -> Bool
-pub fn ClickwrapAcceptance::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ClickwrapAcceptance::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ClickwrapAcceptance::not_equal(Self, Self) -> Bool
-pub fn ClickwrapAcceptance::to_json(Self) -> Json
+pub fn ClickwrapAcceptance::to_json(Self) -> @json.Json
 pub fn ClickwrapAcceptance::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct CommercialDurableSnapshot {
   schema_version : String
   commercial : CommercialSnapshot
   signature_callbacks : Array[SignatureCallback]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn CommercialDurableSnapshot::equal(Self, Self) -> Bool
-pub fn CommercialDurableSnapshot::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn CommercialDurableSnapshot::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn CommercialDurableSnapshot::not_equal(Self, Self) -> Bool
-pub fn CommercialDurableSnapshot::to_json(Self) -> Json
+pub fn CommercialDurableSnapshot::to_json(Self) -> @json.Json
 pub fn CommercialDurableSnapshot::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct CommercialExport {
   schema_version : String
   organization_id : String
@@ -263,14 +278,15 @@ pub(all) struct CommercialExport {
   filter_project_id : String?
   csv_content : String
   content_sha256 : String
-  row_count : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  row_count : Int32
+}
 pub fn CommercialExport::equal(Self, Self) -> Bool
-pub fn CommercialExport::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn CommercialExport::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn CommercialExport::not_equal(Self, Self) -> Bool
-pub fn CommercialExport::to_json(Self) -> Json
+pub fn CommercialExport::to_json(Self) -> @json.Json
 pub fn CommercialExport::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum CommercialPermission {
   ManageOrganization
   ManageCostCenters
@@ -282,13 +298,14 @@ pub(all) enum CommercialPermission {
   DeployWorkload
   AdministerLease
   OperatePlatform
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn CommercialPermission::equal(Self, Self) -> Bool
-pub fn CommercialPermission::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn CommercialPermission::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn CommercialPermission::not_equal(Self, Self) -> Bool
-pub fn CommercialPermission::to_json(Self) -> Json
+pub fn CommercialPermission::to_json(Self) -> @json.Json
 pub fn CommercialPermission::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct CommercialSnapshot {
   schema_version : String
   organizations : Array[Organization]
@@ -305,11 +322,11 @@ pub(all) struct CommercialSnapshot {
   clickwrap_acceptances : Array[ClickwrapAcceptance]
   agreements : Array[Agreement]
   role_grants : Array[RoleGrant]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn CommercialSnapshot::equal(Self, Self) -> Bool
-pub fn CommercialSnapshot::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn CommercialSnapshot::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn CommercialSnapshot::not_equal(Self, Self) -> Bool
-pub fn CommercialSnapshot::to_json(Self) -> Json
+pub fn CommercialSnapshot::to_json(Self) -> @json.Json
 pub fn CommercialSnapshot::to_repr(Self) -> @debug.Repr
 
 pub struct CommercialStore {
@@ -347,7 +364,7 @@ pub fn CommercialStore::consume_entitlement(Self, EntitlementConsumption) -> Ide
 pub fn CommercialStore::create_agreement(Self, Agreement) -> Unit raise CommercialError
 pub fn CommercialStore::durable_snapshot(Self) -> CommercialDurableSnapshot
 pub fn CommercialStore::export_ledger_csv(Self, String, String, String?, Int64) -> CommercialExport raise CommercialError
-pub fn CommercialStore::finalize_period(Self, String, String, Int64, Int64, String, String, Int, String, Int64) -> FinalizedPeriod raise CommercialError
+pub fn CommercialStore::finalize_period(Self, String, String, Int64, Int64, String, String, Int32, String, Int64) -> FinalizedPeriod raise CommercialError
 pub fn CommercialStore::from_durable_snapshot(CommercialDurableSnapshot) -> Self raise CommercialError
 pub fn CommercialStore::grant_role(Self, RoleGrant) -> Unit raise CommercialError
 pub fn CommercialStore::has_permission(Self, String, String, CommercialPermission, Int64) -> Bool
@@ -364,29 +381,31 @@ pub fn CommercialStore::replace_from_durable_snapshot(Self, CommercialDurableSna
 pub fn CommercialStore::revoke_offline_commitment(Self, String, String) -> CapacityCommitment raise CommercialError
 pub fn CommercialStore::set_template_state(Self, String, String, AgreementTemplateState) -> AgreementTemplate raise CommercialError
 pub fn CommercialStore::snapshot(Self, String) -> CommercialSnapshot raise CommercialError
-pub fn CommercialStore::summary(Self, String, String, Int, Int64) -> CommercialSummary raise CommercialError
+pub fn CommercialStore::summary(Self, String, String, Int32, Int64) -> CommercialSummary raise CommercialError
 pub fn CommercialStore::transition_agreement(Self, String, String, String, AgreementState, Int64) -> Agreement raise CommercialError
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct CommercialSummary {
   organization_id : String
-  organization_count : Int
-  cost_center_count : Int
-  project_count : Int
-  usage_event_count : Int
-  ledger_entry_count : Int
-  finalized_period_count : Int
-  active_budget_count : Int
-  active_commitment_count : Int
-  pending_agreement_count : Int
-  executed_agreement_count : Int
+  organization_count : Int32
+  cost_center_count : Int32
+  project_count : Int32
+  usage_event_count : Int32
+  ledger_entry_count : Int32
+  finalized_period_count : Int32
+  active_budget_count : Int32
+  active_commitment_count : Int32
+  pending_agreement_count : Int32
+  executed_agreement_count : Int32
   provisional_total : FixedMoney
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn CommercialSummary::equal(Self, Self) -> Bool
-pub fn CommercialSummary::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn CommercialSummary::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn CommercialSummary::not_equal(Self, Self) -> Bool
-pub fn CommercialSummary::to_json(Self) -> Json
+pub fn CommercialSummary::to_json(Self) -> @json.Json
 pub fn CommercialSummary::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum CommitmentState {
   Proposed
   Approved
@@ -394,26 +413,28 @@ pub(all) enum CommitmentState {
   Exhausted
   Expired
   CancelledCommitment
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn CommitmentState::equal(Self, Self) -> Bool
-pub fn CommitmentState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn CommitmentState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn CommitmentState::not_equal(Self, Self) -> Bool
-pub fn CommitmentState::to_json(Self) -> Json
+pub fn CommitmentState::to_json(Self) -> @json.Json
 pub fn CommitmentState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct CostCenter {
   cost_center_id : String
   organization_id : String
   parent_cost_center_id : String?
   display_name : String
   created_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn CostCenter::equal(Self, Self) -> Bool
-pub fn CostCenter::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn CostCenter::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn CostCenter::not_equal(Self, Self) -> Bool
-pub fn CostCenter::to_json(Self) -> Json
+pub fn CostCenter::to_json(Self) -> @json.Json
 pub fn CostCenter::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct EntitlementConsumption {
   consumption_id : String
   commitment_id : String
@@ -421,13 +442,14 @@ pub(all) struct EntitlementConsumption {
   workload_id : String
   quantity : Int64
   consumed_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn EntitlementConsumption::equal(Self, Self) -> Bool
-pub fn EntitlementConsumption::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn EntitlementConsumption::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn EntitlementConsumption::not_equal(Self, Self) -> Bool
-pub fn EntitlementConsumption::to_json(Self) -> Json
+pub fn EntitlementConsumption::to_json(Self) -> @json.Json
 pub fn EntitlementConsumption::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct FinalizedPeriod {
   period_id : String
   organization_id : String
@@ -438,36 +460,39 @@ pub(all) struct FinalizedPeriod {
   total : FixedMoney
   finalized_unix_ms : Int64
   finalized_by : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn FinalizedPeriod::equal(Self, Self) -> Bool
-pub fn FinalizedPeriod::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn FinalizedPeriod::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn FinalizedPeriod::not_equal(Self, Self) -> Bool
-pub fn FinalizedPeriod::to_json(Self) -> Json
+pub fn FinalizedPeriod::to_json(Self) -> @json.Json
 pub fn FinalizedPeriod::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct FixedMoney {
   minor_units : Int64
   currency : String
-  scale : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  scale : Int32
+}
 pub fn FixedMoney::add(Self, Self) -> Self raise CommercialError
 pub fn FixedMoney::equal(Self, Self) -> Bool
-pub fn FixedMoney::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn FixedMoney::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn FixedMoney::negate(Self) -> Self raise CommercialError
 pub fn FixedMoney::not_equal(Self, Self) -> Bool
-pub fn FixedMoney::to_json(Self) -> Json
+pub fn FixedMoney::to_json(Self) -> @json.Json
 pub fn FixedMoney::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum IdempotencyResult {
   Created
   Replayed
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn IdempotencyResult::equal(Self, Self) -> Bool
-pub fn IdempotencyResult::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn IdempotencyResult::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn IdempotencyResult::not_equal(Self, Self) -> Bool
-pub fn IdempotencyResult::to_json(Self) -> Json
+pub fn IdempotencyResult::to_json(Self) -> @json.Json
 pub fn IdempotencyResult::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct LedgerEntry {
   entry_id : String
   organization_id : String
@@ -489,25 +514,27 @@ pub(all) struct LedgerEntry {
   service_ended_unix_ms : Int64
   recorded_unix_ms : Int64
   reason : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LedgerEntry::equal(Self, Self) -> Bool
-pub fn LedgerEntry::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LedgerEntry::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LedgerEntry::not_equal(Self, Self) -> Bool
-pub fn LedgerEntry::to_json(Self) -> Json
+pub fn LedgerEntry::to_json(Self) -> @json.Json
 pub fn LedgerEntry::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum LedgerEntryKind {
   Charge
   Adjustment
   Credit
   Debit
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn LedgerEntryKind::equal(Self, Self) -> Bool
-pub fn LedgerEntryKind::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LedgerEntryKind::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LedgerEntryKind::not_equal(Self, Self) -> Bool
-pub fn LedgerEntryKind::to_json(Self) -> Json
+pub fn LedgerEntryKind::to_json(Self) -> @json.Json
 pub fn LedgerEntryKind::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Organization {
   organization_id : String
   display_name : String
@@ -515,13 +542,14 @@ pub(all) struct Organization {
   verification_ref : String?
   legal_profile : OrganizationLegalProfile?
   created_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn Organization::equal(Self, Self) -> Bool
-pub fn Organization::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Organization::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Organization::not_equal(Self, Self) -> Bool
-pub fn Organization::to_json(Self) -> Json
+pub fn Organization::to_json(Self) -> @json.Json
 pub fn Organization::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct OrganizationLegalProfile {
   subject_kind : OrganizationSubjectKind
   legal_name : String
@@ -530,13 +558,14 @@ pub(all) struct OrganizationLegalProfile {
   tax_identifier : String?
   registered_address : String
   billing_contact : BillingContact
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn OrganizationLegalProfile::equal(Self, Self) -> Bool
-pub fn OrganizationLegalProfile::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn OrganizationLegalProfile::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn OrganizationLegalProfile::not_equal(Self, Self) -> Bool
-pub fn OrganizationLegalProfile::to_json(Self) -> Json
+pub fn OrganizationLegalProfile::to_json(Self) -> @json.Json
 pub fn OrganizationLegalProfile::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum OrganizationRole {
   OrganizationOwner
   BillingAdministrator
@@ -547,13 +576,14 @@ pub(all) enum OrganizationRole {
   LeaseAdministrator
   Auditor
   PlatformOperator
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn OrganizationRole::equal(Self, Self) -> Bool
-pub fn OrganizationRole::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn OrganizationRole::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn OrganizationRole::not_equal(Self, Self) -> Bool
-pub fn OrganizationRole::to_json(Self) -> Json
+pub fn OrganizationRole::to_json(Self) -> @json.Json
 pub fn OrganizationRole::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum OrganizationState {
   Draft
   PendingVerification
@@ -561,36 +591,39 @@ pub(all) enum OrganizationState {
   Rejected
   Suspended
   Closed
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn OrganizationState::equal(Self, Self) -> Bool
-pub fn OrganizationState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn OrganizationState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn OrganizationState::not_equal(Self, Self) -> Bool
-pub fn OrganizationState::to_json(Self) -> Json
+pub fn OrganizationState::to_json(Self) -> @json.Json
 pub fn OrganizationState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum OrganizationSubjectKind {
   Individual
   Company
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn OrganizationSubjectKind::equal(Self, Self) -> Bool
-pub fn OrganizationSubjectKind::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn OrganizationSubjectKind::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn OrganizationSubjectKind::not_equal(Self, Self) -> Bool
-pub fn OrganizationSubjectKind::to_json(Self) -> Json
+pub fn OrganizationSubjectKind::to_json(Self) -> @json.Json
 pub fn OrganizationSubjectKind::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Project {
   project_id : String
   organization_id : String
   cost_center_id : String
   display_name : String
   created_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn Project::equal(Self, Self) -> Bool
-pub fn Project::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Project::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Project::not_equal(Self, Self) -> Bool
-pub fn Project::to_json(Self) -> Json
+pub fn Project::to_json(Self) -> @json.Json
 pub fn Project::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Quota {
   quota_id : String
   organization_id : String
@@ -599,13 +632,14 @@ pub(all) struct Quota {
   maximum_quantity : Int64
   period_started_unix_ms : Int64
   period_ended_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn Quota::equal(Self, Self) -> Bool
-pub fn Quota::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Quota::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Quota::not_equal(Self, Self) -> Bool
-pub fn Quota::to_json(Self) -> Json
+pub fn Quota::to_json(Self) -> @json.Json
 pub fn Quota::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct RateCard {
   rate_card_id : String
   version : String
@@ -614,13 +648,14 @@ pub(all) struct RateCard {
   unit_price : FixedMoney
   effective_from_unix_ms : Int64
   effective_until_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn RateCard::equal(Self, Self) -> Bool
-pub fn RateCard::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn RateCard::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn RateCard::not_equal(Self, Self) -> Bool
-pub fn RateCard::to_json(Self) -> Json
+pub fn RateCard::to_json(Self) -> @json.Json
 pub fn RateCard::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct RoleGrant {
   grant_id : String
   organization_id : String
@@ -629,13 +664,14 @@ pub(all) struct RoleGrant {
   granted_by : String
   granted_unix_ms : Int64
   expires_unix_ms : Int64?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn RoleGrant::equal(Self, Self) -> Bool
-pub fn RoleGrant::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn RoleGrant::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn RoleGrant::not_equal(Self, Self) -> Bool
-pub fn RoleGrant::to_json(Self) -> Json
+pub fn RoleGrant::to_json(Self) -> @json.Json
 pub fn RoleGrant::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct SignatureCallback {
   callback_id : String
   organization_id : String
@@ -649,36 +685,38 @@ pub(all) struct SignatureCallback {
   executed_artifact_hash : String?
   verified : Bool
   received_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn SignatureCallback::equal(Self, Self) -> Bool
-pub fn SignatureCallback::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn SignatureCallback::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn SignatureCallback::not_equal(Self, Self) -> Bool
-pub fn SignatureCallback::to_json(Self) -> Json
+pub fn SignatureCallback::to_json(Self) -> @json.Json
 pub fn SignatureCallback::to_repr(Self) -> @debug.Repr
 
+#derive(@json.ToJson)
 pub(all) struct UsageCaptureSource {
-  source_index : Int
+  source_index : Int32
   snapshot_sha256 : String
-  selected_row_count : Int
-  usage_count : Int
-  ledger_count : Int
-} derive(ToJson)
-pub fn UsageCaptureSource::to_json(Self) -> Json
+  selected_row_count : Int32
+  usage_count : Int32
+  ledger_count : Int32
+}
+pub fn UsageCaptureSource::to_json(Self) -> @json.Json
 
+#derive(@json.ToJson)
 pub(all) struct UsageChange {
   identity_kind : String
   identity : String
   status : String
   before : UsageReportRow?
   after : UsageReportRow?
-} derive(ToJson)
-pub fn UsageChange::to_json(Self) -> Json
+}
+pub fn UsageChange::to_json(Self) -> @json.Json
 
 pub(all) struct UsageChanges {
   query : UsageQuery
-  baseline_row_count : Int
-  candidate_row_count : Int
-  unchanged_count : Int
+  baseline_row_count : Int32
+  candidate_row_count : Int32
+  unchanged_count : Int32
   changes : Array[UsageChange]
 }
 pub fn UsageChanges::json_text(Self) -> String
@@ -688,63 +726,68 @@ pub(all) struct UsageConsolidation {
   report : UsageReport
   sources : Array[UsageCaptureSource]
   row_sources : Array[UsageRowSources]
-  unique_usage_count : Int
-  unique_ledger_count : Int
-  duplicate_usage_count : Int
-  duplicate_ledger_count : Int
+  unique_usage_count : Int32
+  unique_ledger_count : Int32
+  duplicate_usage_count : Int32
+  duplicate_ledger_count : Int32
 }
 pub fn UsageConsolidation::json_text(Self) -> String
 pub fn UsageConsolidation::rows_csv(Self) -> String
 pub fn UsageConsolidation::summary_csv(Self) -> String
 
+#derive(Eq, @debug.Debug)
 pub(all) struct UsageCorrelationGroup {
   external_ref : String
   links : Array[UsageCorrelationMatch]
   report : UsageReport
-} derive(Eq, @debug.Debug)
+}
 pub fn UsageCorrelationGroup::equal(Self, Self) -> Bool
 pub fn UsageCorrelationGroup::not_equal(Self, Self) -> Bool
 pub fn UsageCorrelationGroup::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct UsageCorrelationLink {
   external_ref : String
   project_id : String
   event_id : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn UsageCorrelationLink::equal(Self, Self) -> Bool
-pub fn UsageCorrelationLink::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn UsageCorrelationLink::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn UsageCorrelationLink::not_equal(Self, Self) -> Bool
-pub fn UsageCorrelationLink::to_json(Self) -> Json
+pub fn UsageCorrelationLink::to_json(Self) -> @json.Json
 pub fn UsageCorrelationLink::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct UsageCorrelationManifest {
   schema_version : String
   organization_id : String
   links : Array[UsageCorrelationLink]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn UsageCorrelationManifest::equal(Self, Self) -> Bool
-pub fn UsageCorrelationManifest::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn UsageCorrelationManifest::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn UsageCorrelationManifest::not_equal(Self, Self) -> Bool
-pub fn UsageCorrelationManifest::to_json(Self) -> Json
+pub fn UsageCorrelationManifest::to_json(Self) -> @json.Json
 pub fn UsageCorrelationManifest::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct UsageCorrelationMatch {
   link : UsageCorrelationLink
   status : String
-  row_count : Int
+  row_count : Int32
   source_row_ids : Array[String]
-} derive(Eq, ToJson, @debug.Debug)
+}
 pub fn UsageCorrelationMatch::equal(Self, Self) -> Bool
 pub fn UsageCorrelationMatch::not_equal(Self, Self) -> Bool
-pub fn UsageCorrelationMatch::to_json(Self) -> Json
+pub fn UsageCorrelationMatch::to_json(Self) -> @json.Json
 pub fn UsageCorrelationMatch::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) struct UsageCorrelationReport {
   query : UsageQuery
-  duplicate_link_count : Int
+  duplicate_link_count : Int32
   references : Array[UsageCorrelationGroup]
   unassigned : UsageReport
-} derive(Eq, @debug.Debug)
+}
 pub fn UsageCorrelationReport::equal(Self, Self) -> Bool
 pub fn UsageCorrelationReport::json_text(Self) -> String
 pub fn UsageCorrelationReport::not_equal(Self, Self) -> Bool
@@ -752,6 +795,7 @@ pub fn UsageCorrelationReport::rows_csv(Self) -> String
 pub fn UsageCorrelationReport::summary_csv(Self) -> String
 pub fn UsageCorrelationReport::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct UsageObservation {
   event_id : String
   organization_id : String
@@ -766,64 +810,69 @@ pub(all) struct UsageObservation {
   started_unix_ms : Int64
   ended_unix_ms : Int64
   observed_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn UsageObservation::equal(Self, Self) -> Bool
-pub fn UsageObservation::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn UsageObservation::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn UsageObservation::not_equal(Self, Self) -> Bool
-pub fn UsageObservation::to_json(Self) -> Json
+pub fn UsageObservation::to_json(Self) -> @json.Json
 pub fn UsageObservation::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @json.ToJson)
 pub(all) struct UsagePriceGroup {
   group_id : String
   meter : String
   unit : String
   status : UsagePriceStatus
-  row_count : Int
+  row_count : Int32
   quantity : Int64
-  crossing_window_count : Int
+  crossing_window_count : Int32
   recorded_amount : FixedMoney?
   hypothetical_amount : FixedMoney?
   delta : FixedMoney?
-} derive(Eq, ToJson)
+}
 pub fn UsagePriceGroup::equal(Self, Self) -> Bool
 pub fn UsagePriceGroup::not_equal(Self, Self) -> Bool
-pub fn UsagePriceGroup::to_json(Self) -> Json
+pub fn UsagePriceGroup::to_json(Self) -> @json.Json
 
+#derive(Eq, @json.ToJson)
 pub(all) struct UsagePriceReport {
   query : UsageQuery
   scenario : UsagePriceScenario
   rows : Array[UsagePriceRow]
   groups : Array[UsagePriceGroup]
-} derive(Eq, ToJson)
+}
 pub fn UsagePriceReport::equal(Self, Self) -> Bool
 pub fn UsagePriceReport::json_text(Self) -> String raise CommercialError
 pub fn UsagePriceReport::not_equal(Self, Self) -> Bool
 pub fn UsagePriceReport::rows_csv(Self) -> String raise CommercialError
 pub fn UsagePriceReport::summary_csv(Self) -> String raise CommercialError
-pub fn UsagePriceReport::to_json(Self) -> Json
+pub fn UsagePriceReport::to_json(Self) -> @json.Json
 
+#derive(Eq, @json.ToJson)
 pub(all) struct UsagePriceRow {
   recorded : UsageReportRow
   status : UsagePriceStatus
-  matched_rate_count : Int
+  matched_rate_count : Int32
   candidate_rate_card_id : String
   candidate_rate_card_version : String
   hypothetical_amount : FixedMoney?
   delta : FixedMoney?
-} derive(Eq, ToJson)
+}
 pub fn UsagePriceRow::equal(Self, Self) -> Bool
 pub fn UsagePriceRow::not_equal(Self, Self) -> Bool
-pub fn UsagePriceRow::to_json(Self) -> Json
+pub fn UsagePriceRow::to_json(Self) -> @json.Json
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct UsagePriceScenario {
-  schema_version : Int
+  schema_version : Int32
   rates : Array[RateCard]
-} derive(Eq, ToJson, @json.FromJson)
+}
 pub fn UsagePriceScenario::equal(Self, Self) -> Bool
-pub fn UsagePriceScenario::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn UsagePriceScenario::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn UsagePriceScenario::not_equal(Self, Self) -> Bool
-pub fn UsagePriceScenario::to_json(Self) -> Json
+pub fn UsagePriceScenario::to_json(Self) -> @json.Json
 
+#derive(Eq, @json.ToJson)
 pub(all) enum UsagePriceStatus {
   Compared
   EstimatedUnpriced
@@ -832,11 +881,12 @@ pub(all) enum UsagePriceStatus {
   AmbiguousRate
   MoneyUnitMismatch
   RecordedAdjustment
-} derive(Eq, ToJson)
+}
 pub fn UsagePriceStatus::equal(Self, Self) -> Bool
 pub fn UsagePriceStatus::not_equal(Self, Self) -> Bool
-pub fn UsagePriceStatus::to_json(Self) -> Json
+pub fn UsagePriceStatus::to_json(Self) -> @json.Json
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct UsageQuery {
   organization_id : String
   started_unix_ms : Int64
@@ -844,43 +894,46 @@ pub(all) struct UsageQuery {
   project_id : String
   meter : String
   group_by : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn UsageQuery::equal(Self, Self) -> Bool
-pub fn UsageQuery::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn UsageQuery::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn UsageQuery::not_equal(Self, Self) -> Bool
-pub fn UsageQuery::to_json(Self) -> Json
+pub fn UsageQuery::to_json(Self) -> @json.Json
 pub fn UsageQuery::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct UsageReport {
   query : UsageQuery
   rows : Array[UsageReportRow]
   groups : Array[UsageReportGroup]
-} derive(Eq, ToJson, @debug.Debug)
+}
 pub fn UsageReport::equal(Self, Self) -> Bool
 pub fn UsageReport::json_text(Self) -> String
 pub fn UsageReport::not_equal(Self, Self) -> Bool
 pub fn UsageReport::rows_csv(Self) -> String
 pub fn UsageReport::summary_csv(Self) -> String
-pub fn UsageReport::to_json(Self) -> Json
+pub fn UsageReport::to_json(Self) -> @json.Json
 pub fn UsageReport::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct UsageReportGroup {
   group_id : String
   meter : String
   unit : String
   quantity : Int64
   amount : FixedMoney?
-  row_count : Int
-  ledger_entry_count : Int
-  unpriced_usage_count : Int
-  missing_observation_count : Int
-  crossing_window_count : Int
-} derive(Eq, ToJson, @debug.Debug)
+  row_count : Int32
+  ledger_entry_count : Int32
+  unpriced_usage_count : Int32
+  missing_observation_count : Int32
+  crossing_window_count : Int32
+}
 pub fn UsageReportGroup::equal(Self, Self) -> Bool
 pub fn UsageReportGroup::not_equal(Self, Self) -> Bool
-pub fn UsageReportGroup::to_json(Self) -> Json
+pub fn UsageReportGroup::to_json(Self) -> @json.Json
 pub fn UsageReportGroup::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct UsageReportRow {
   cost_center_id : String
   cost_center_name : String
@@ -903,24 +956,25 @@ pub(all) struct UsageReportRow {
   recorded_unix_ms : Int64
   observation_available : Bool
   crosses_window : Bool
-} derive(Eq, ToJson, @debug.Debug)
+}
 pub fn UsageReportRow::equal(Self, Self) -> Bool
 pub fn UsageReportRow::not_equal(Self, Self) -> Bool
-pub fn UsageReportRow::to_json(Self) -> Json
+pub fn UsageReportRow::to_json(Self) -> @json.Json
 pub fn UsageReportRow::to_repr(Self) -> @debug.Repr
 
+#derive(@json.ToJson)
 pub(all) struct UsageRowSources {
   event_id : String
   entry_id : String
-  observation_sources : Array[Int]
-  ledger_sources : Array[Int]
-} derive(ToJson)
-pub fn UsageRowSources::to_json(Self) -> Json
+  observation_sources : Array[Int32]
+  ledger_sources : Array[Int32]
+}
+pub fn UsageRowSources::to_json(Self) -> @json.Json
 
 pub(all) struct UsageTimeBucket {
   started_unix_ms : Int64
   ended_unix_ms : Int64
-  crossing_bucket_count : Int
+  crossing_bucket_count : Int32
   report : UsageReport
 }
 

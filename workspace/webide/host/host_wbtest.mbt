@@ -292,7 +292,7 @@ async test "workspace initialization preserves user edits and refuses symlink di
   guard generator
     is {
       "widgets_values": Array(
-        [String("http://127.0.0.1:8189/v1"), String("video.h3"), ..]
+        [String("http://127.0.0.1:8189/v1"), String("video.h3"), ..],
       ),
       ..
     } else {
@@ -335,7 +335,7 @@ async test "workspace initialization preserves user edits and refuses symlink di
             String("http://127.0.0.1:8189/v1"),
             String("video.another-approved-model"),
             ..,
-          ]
+          ],
         ),
         ..
       }

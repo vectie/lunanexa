@@ -1,4 +1,5 @@
 ///|
+#derive(Eq, FromJson)
 pub(all) struct ModelPoolReplica {
   node_id : String
   deployment : String
@@ -12,7 +13,7 @@ pub(all) struct ModelPoolReplica {
   selected : Bool?
   display_name : String?
   paused : Bool?
-} derive(Eq, FromJson)
+}
 
 ///|
 pub extend ModelPoolReplica with Eq::{equal, not_equal}
@@ -21,6 +22,7 @@ pub extend ModelPoolReplica with Eq::{equal, not_equal}
 pub extend ModelPoolReplica with FromJson::{from_json}
 
 ///|
+#derive(Eq, FromJson)
 pub(all) struct ModelPoolView {
   tuning : ModelTuning
   adopted : Bool
@@ -32,7 +34,7 @@ pub(all) struct ModelPoolView {
   benchmark : ModelBenchmarkView?
   baseline_benchmark : ModelBenchmarkView?
   speculative_tokens : Int32
-} derive(Eq, FromJson)
+}
 
 ///|
 pub extend ModelPoolView with Eq::{equal, not_equal}
@@ -110,12 +112,13 @@ pub fn decode_model_pool_view(value : Json) -> ModelPoolView raise {
 }
 
 ///|
+#derive(Eq)
 pub(all) struct ModelPoolPanel {
   tuning_draft : Map[String, String]
   view : ModelPoolView?
   model : String
   speculative_tokens : String
-} derive(Eq)
+}
 
 ///|
 pub extend ModelPoolPanel with Eq::{equal, not_equal}
@@ -422,6 +425,7 @@ fn model_pool_panel(
 }
 
 ///|
+#derive(Eq, FromJson)
 pub(all) struct ModelBenchmarkSample {
   status : Int32?
   error : String?
@@ -436,7 +440,7 @@ pub(all) struct ModelBenchmarkSample {
   end_to_end_tokens_per_second : Double
   valid : Bool
   timings : Map[String, Int64]
-} derive(Eq, FromJson)
+}
 
 ///|
 pub extend ModelBenchmarkSample with Eq::{equal, not_equal}
@@ -445,6 +449,7 @@ pub extend ModelBenchmarkSample with Eq::{equal, not_equal}
 pub extend ModelBenchmarkSample with FromJson::{from_json}
 
 ///|
+#derive(Eq, FromJson)
 pub(all) struct ModelBenchmarkView {
   tuning : ModelTuning?
   quality_samples : Array[ModelBenchmarkSample]
@@ -466,7 +471,7 @@ pub(all) struct ModelBenchmarkView {
   node_ids : Array[String]?
   quality_suite_digest : String?
   quality_node_counts : Map[String, Int32]?
-} derive(Eq, FromJson)
+}
 
 ///|
 pub extend ModelBenchmarkView with Eq::{equal, not_equal}

@@ -19,57 +19,62 @@ pub fn exact_docx_markers(FixedArray[Byte]) -> Array[String] raise WorkerVerific
 pub fn verify_ooxml(String, @offline.DocumentArtifactKind, FixedArray[Byte]) -> OoxmlVerification raise WorkerVerificationError
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror WorkerVerificationError {
   InvalidInput(String)
   UnsupportedKind(@offline.DocumentArtifactKind)
   MoonLeafRejected(String)
-  FormulaErrors(Int)
-} derive(Eq, @debug.Debug)
+  FormulaErrors(Int32)
+}
 pub fn WorkerVerificationError::equal(Self, Self) -> Bool
 pub fn WorkerVerificationError::not_equal(Self, Self) -> Bool
 pub fn WorkerVerificationError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct CellReplacement {
   sheet_name : String
-  row : Int
-  column : Int
+  row : Int32
+  column : Int32
   value : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn CellReplacement::equal(Self, Self) -> Bool
-pub fn CellReplacement::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn CellReplacement::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn CellReplacement::not_equal(Self, Self) -> Bool
-pub fn CellReplacement::to_json(Self) -> Json
+pub fn CellReplacement::to_json(Self) -> @json.Json
 pub fn CellReplacement::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) struct CustomizedOoxml {
   bytes : FixedArray[Byte]
-  replacement_count : Int
+  replacement_count : Int32
   verification : OoxmlVerification
-} derive(Eq, @debug.Debug)
+}
 pub fn CustomizedOoxml::equal(Self, Self) -> Bool
 pub fn CustomizedOoxml::not_equal(Self, Self) -> Bool
 pub fn CustomizedOoxml::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) struct OoxmlVerification {
   moonleaf_verified : Bool
   diagnostic_codes : Array[String]
-  formula_error_count : Int
+  formula_error_count : Int32
   active_content_detected : Bool
-  reopened_byte_count : Int
-} derive(Eq, @debug.Debug)
+  reopened_byte_count : Int32
+}
 pub fn OoxmlVerification::equal(Self, Self) -> Bool
 pub fn OoxmlVerification::not_equal(Self, Self) -> Bool
 pub fn OoxmlVerification::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct TextReplacement {
   placeholder : String
   value : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn TextReplacement::equal(Self, Self) -> Bool
-pub fn TextReplacement::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn TextReplacement::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn TextReplacement::not_equal(Self, Self) -> Bool
-pub fn TextReplacement::to_json(Self) -> Json
+pub fn TextReplacement::to_json(Self) -> @json.Json
 pub fn TextReplacement::to_repr(Self) -> @debug.Repr
 
 // Type aliases

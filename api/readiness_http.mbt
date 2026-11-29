@@ -6,6 +6,7 @@
 
 ///|
 /// verified configuration.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ManagementReadiness {
   version : String
   ready : Bool
@@ -24,7 +25,7 @@ pub(all) struct ManagementReadiness {
   artifact_signature_verifier_configured : Bool
   guide_diagnostics_configured : Bool
   exclusive_lease_expiry_reconciler_healthy : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ManagementReadiness with Debug::{to_repr}

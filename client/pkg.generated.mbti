@@ -11,25 +11,27 @@ import {
 pub fn canonical_http_loopback_endpoint(String) -> Bool
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror ClientError {
   ClientError(code~ : ClientErrorCode, message~ : String, retryable~ : Bool)
-} derive(Eq, @debug.Debug)
+}
 pub fn ClientError::equal(Self, Self) -> Bool
 pub fn ClientError::not_equal(Self, Self) -> Bool
 pub fn ClientError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct CapabilityDescriptor {
   capability : @contracts.Capability
   selectors : Array[String]
   streaming : Bool
   cancellation : Bool
   healthy : Bool
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn CapabilityDescriptor::equal(Self, Self) -> Bool
-pub fn CapabilityDescriptor::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn CapabilityDescriptor::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn CapabilityDescriptor::not_equal(Self, Self) -> Bool
-pub fn CapabilityDescriptor::to_json(Self) -> Json
+pub fn CapabilityDescriptor::to_json(Self) -> @json.Json
 pub fn CapabilityDescriptor::to_repr(Self) -> @debug.Repr
 
 pub struct Client[T] {
@@ -43,27 +45,29 @@ pub async fn[T : ProviderTransport] Client::invoke(Self[T], @contracts.WorkloadE
 pub fn[T] Client::new(ClientConfig, T) -> Self[T]
 pub async fn[T : ProviderTransport] Client::stream(Self[T], @contracts.WorkloadEnvelope, async (@contracts.WorkloadStreamEvent) -> Unit noraise) -> Unit raise ClientError
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ClientConfig {
   endpoint : String
   inference_credential_ref : String
   timeout_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ClientConfig::equal(Self, Self) -> Bool
-pub fn ClientConfig::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ClientConfig::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ClientConfig::not_equal(Self, Self) -> Bool
-pub fn ClientConfig::to_json(Self) -> Json
+pub fn ClientConfig::to_json(Self) -> @json.Json
 pub fn ClientConfig::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum ClientErrorCode {
   Transport
   Contract
   ProviderRejected
   ProviderUnavailable
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ClientErrorCode::equal(Self, Self) -> Bool
-pub fn ClientErrorCode::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ClientErrorCode::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ClientErrorCode::not_equal(Self, Self) -> Bool
-pub fn ClientErrorCode::to_json(Self) -> Json
+pub fn ClientErrorCode::to_json(Self) -> @json.Json
 pub fn ClientErrorCode::to_repr(Self) -> @debug.Repr
 
 pub struct FixtureTransport {

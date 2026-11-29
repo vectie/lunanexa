@@ -20,7 +20,7 @@ async fn read_bounded(reader : &@io.Reader, limit : Int32) -> Bytes {
     if size > limit {
       raise BridgeError::RequestTooLarge
     }
-    output.write_bytes(bytes)
+    output.write_bytesview(bytes)
   }
   output.to_bytes()
 }
@@ -173,9 +173,10 @@ async fn Bridge::connect_page(
 }
 
 ///|
+#derive(FromJson)
 priv struct ConnectRequest {
   handoff_code : String
-} derive(FromJson)
+}
 
 ///|
 async fn Bridge::connect(

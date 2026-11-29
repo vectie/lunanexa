@@ -10,63 +10,69 @@ import {
 }
 
 // Values
-pub fn authenticated_transport(String, String, String) -> (async (String, String, Json?) -> (Int, Json)) raise LifecycleError
+pub fn authenticated_transport(String, String, String) -> (async (String, String, @json.Json?) -> (Int32, @json.Json)) raise LifecycleError
 
-pub fn observe_container_termination(PodIdentity, String, Json) -> Bool raise ObservationError
+pub fn observe_container_termination(PodIdentity, String, @json.Json) -> Bool raise ObservationError
 
-pub fn observe_pod(PodIdentity, Json) -> @contracts.DeploymentState raise ObservationError
+pub fn observe_pod(PodIdentity, @json.Json) -> @contracts.DeploymentState raise ObservationError
 
 pub fn render_runtime(RuntimeSettings, @contracts.DesiredAssignment, String, String, Int64, Int64) -> RuntimeResources raise LifecycleError
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror LifecycleError {
-  ApiRejected(Int)
+  ApiRejected(Int32)
   InvalidResource
   OwnershipConflict
   LeaseExpired
-} derive(Eq, @debug.Debug)
+}
 pub fn LifecycleError::equal(Self, Self) -> Bool
 pub fn LifecycleError::not_equal(Self, Self) -> Bool
 pub fn LifecycleError::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) suberror ObservationError {
   InvalidIdentity
   IdentityMismatch
   InvalidObservation
-} derive(Eq, @debug.Debug)
+}
 pub fn ObservationError::equal(Self, Self) -> Bool
 pub fn ObservationError::not_equal(Self, Self) -> Bool
 pub fn ObservationError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct AuxiliaryIdentity {
   kind : AuxiliaryKind
   namespace_name : String
   name : String
   uid : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AuxiliaryIdentity::equal(Self, Self) -> Bool
-pub fn AuxiliaryIdentity::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AuxiliaryIdentity::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AuxiliaryIdentity::not_equal(Self, Self) -> Bool
-pub fn AuxiliaryIdentity::to_json(Self) -> Json
+pub fn AuxiliaryIdentity::to_json(Self) -> @json.Json
 pub fn AuxiliaryIdentity::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum AuxiliaryKind {
   NetworkPolicy
   ClaimTemplate
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AuxiliaryKind::equal(Self, Self) -> Bool
-pub fn AuxiliaryKind::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AuxiliaryKind::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AuxiliaryKind::not_equal(Self, Self) -> Bool
-pub fn AuxiliaryKind::to_json(Self) -> Json
+pub fn AuxiliaryKind::to_json(Self) -> @json.Json
 pub fn AuxiliaryKind::to_repr(Self) -> @debug.Repr
 
-type ObservedContainer derive(Eq, ToJson, @json.FromJson)
+#derive(Eq, @json.FromJson, @json.ToJson)
+type ObservedContainer
 pub fn ObservedContainer::equal(Self, Self) -> Bool
-pub fn ObservedContainer::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ObservedContainer::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ObservedContainer::not_equal(Self, Self) -> Bool
-pub fn ObservedContainer::to_json(Self) -> Json
+pub fn ObservedContainer::to_json(Self) -> @json.Json
 
+#derive(Eq, @debug.Debug)
 pub(all) struct PodIdentity {
   namespace_name : String
   pod_name : String
@@ -78,74 +84,81 @@ pub(all) struct PodIdentity {
   image_ref : String
   image_digest : String
   container_name : String
-} derive(Eq, @debug.Debug)
+}
 pub fn PodIdentity::equal(Self, Self) -> Bool
 pub fn PodIdentity::not_equal(Self, Self) -> Bool
 pub fn PodIdentity::to_repr(Self) -> @debug.Repr
 
 pub struct PodManager {
-  transport : async (String, String, Json?) -> (Int, Json)
+  transport : async (String, String, @json.Json?) -> (Int32, @json.Json)
   namespace_name : String
 }
-pub async fn PodManager::create(Self, Json) -> String
-pub async fn PodManager::create_auxiliary(Self, Json) -> AuxiliaryIdentity
-pub fn PodManager::new(String, async (String, String, Json?) -> (Int, Json)) -> Self raise LifecycleError
+pub async fn PodManager::create(Self, @json.Json) -> String
+pub async fn PodManager::create_auxiliary(Self, @json.Json) -> AuxiliaryIdentity
+pub fn PodManager::new(String, async (String, String, @json.Json?) -> (Int32, @json.Json)) -> Self raise LifecycleError
 pub async fn PodManager::observe(Self, PodIdentity) -> @contracts.DeploymentState
 pub async fn PodManager::remove_auxiliary(Self, AuxiliaryIdentity) -> @contracts.DeploymentState
 pub async fn PodManager::stop(Self, PodIdentity) -> @contracts.DeploymentState
 
-type ResourceRecord derive(ToJson, @json.FromJson)
-pub fn ResourceRecord::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn ResourceRecord::to_json(Self) -> Json
+#derive(@json.FromJson, @json.ToJson)
+type ResourceRecord
+pub fn ResourceRecord::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn ResourceRecord::to_json(Self) -> @json.Json
 
-type RuntimeJournal derive(ToJson, @json.FromJson)
-pub fn RuntimeJournal::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn RuntimeJournal::to_json(Self) -> Json
+#derive(@json.FromJson, @json.ToJson)
+type RuntimeJournal
+pub fn RuntimeJournal::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn RuntimeJournal::to_json(Self) -> @json.Json
 
+#derive(Eq, @debug.Debug)
 pub(all) struct RuntimeObservation {
   assignment_id : String
   pod_name : String
   state : @contracts.DeploymentState
   address : String
   endpoint : @contracts.RuntimeEndpoint?
-} derive(Eq, @debug.Debug)
+}
 pub fn RuntimeObservation::equal(Self, Self) -> Bool
 pub fn RuntimeObservation::not_equal(Self, Self) -> Bool
 pub fn RuntimeObservation::to_repr(Self) -> @debug.Repr
 
-type RuntimeRecord derive(ToJson, @json.FromJson)
-pub fn RuntimeRecord::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn RuntimeRecord::to_json(Self) -> Json
+#derive(@json.FromJson, @json.ToJson)
+type RuntimeRecord
+pub fn RuntimeRecord::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn RuntimeRecord::to_json(Self) -> @json.Json
 
+#derive(Eq, @debug.Debug)
 pub(all) struct RuntimeResources {
   name : String
-  pod : Json
-  claim_template : Json?
-  network_policy : Json
-} derive(Eq, @debug.Debug)
+  pod : @json.Json
+  claim_template : @json.Json?
+  network_policy : @json.Json
+}
 pub fn RuntimeResources::equal(Self, Self) -> Bool
 pub fn RuntimeResources::not_equal(Self, Self) -> Bool
 pub fn RuntimeResources::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct RuntimeSecretBinding {
   image_ref : String
   environment_name : String
   secret_name : String
   secret_key : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn RuntimeSecretBinding::equal(Self, Self) -> Bool
-pub fn RuntimeSecretBinding::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn RuntimeSecretBinding::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn RuntimeSecretBinding::not_equal(Self, Self) -> Bool
-pub fn RuntimeSecretBinding::to_json(Self) -> Json
+pub fn RuntimeSecretBinding::to_json(Self) -> @json.Json
 pub fn RuntimeSecretBinding::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct RuntimeSettings {
   namespace_name : String
   node_name : String
   node_id : String
   model_cache_root : String
-  runtime_port : Int
-  run_as_user : Int
+  runtime_port : Int32
+  run_as_user : Int32
   device_class_name : String
   controller_addresses : Array[String]
   device_plugin_resource : String?
@@ -153,16 +166,16 @@ pub(all) struct RuntimeSettings {
   controller_namespace : String?
   runtime_secrets : Array[RuntimeSecretBinding]?
   fabric_address : String?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn RuntimeSettings::equal(Self, Self) -> Bool
-pub fn RuntimeSettings::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn RuntimeSettings::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn RuntimeSettings::not_equal(Self, Self) -> Bool
-pub fn RuntimeSettings::to_json(Self) -> Json
+pub fn RuntimeSettings::to_json(Self) -> @json.Json
 pub fn RuntimeSettings::to_repr(Self) -> @debug.Repr
 
 pub struct RuntimeSupervisor {
   journal : RuntimeJournal
-  transport : async (String, String, Json?) -> (Int, Json)
+  transport : async (String, String, @json.Json?) -> (Int32, @json.Json)
   commit : async (String) -> Unit
   mutex : @async.Mutex
   file_lock : @fs.File?
@@ -172,12 +185,12 @@ pub struct RuntimeSupervisor {
 pub async fn RuntimeSupervisor::acknowledge_terminations(Self, Array[@contracts.RuntimeTermination]) -> Unit
 pub fn RuntimeSupervisor::close(Self) -> Unit
 pub async fn RuntimeSupervisor::ensure_started(Self, @contracts.DesiredAssignment, String, String, Int64, Int64) -> RuntimeObservation
-pub async fn RuntimeSupervisor::open_file(RuntimeSettings, async (String, String, Json?) -> (Int, Json), String) -> Self
+pub async fn RuntimeSupervisor::open_file(RuntimeSettings, async (String, String, @json.Json?) -> (Int32, @json.Json), String) -> Self
 pub async fn RuntimeSupervisor::pending_terminations(Self) -> Array[@contracts.RuntimeTermination]
 pub async fn RuntimeSupervisor::probe_assignments(Self, Array[@contracts.DesiredAssignment]) -> Array[RuntimeObservation]
 pub async fn RuntimeSupervisor::reap_expired(Self, Int64) -> Unit
 pub async fn RuntimeSupervisor::remove_absent(Self, Array[String]) -> Unit
-pub fn RuntimeSupervisor::restore(RuntimeSettings, async (String, String, Json?) -> (Int, Json), async (String) -> Unit, String?, String, clock? : () -> Int64) -> Self raise
+pub fn RuntimeSupervisor::restore(RuntimeSettings, async (String, String, @json.Json?) -> (Int32, @json.Json), async (String) -> Unit, String?, String, clock? : () -> Int64) -> Self raise
 pub fn RuntimeSupervisor::retained_artifact_digests(Self) -> Array[String]
 pub fn RuntimeSupervisor::snapshot(Self) -> String
 pub async fn RuntimeSupervisor::stop(Self, String) -> @contracts.DeploymentState
@@ -185,6 +198,6 @@ pub async fn RuntimeSupervisor::stop(Self, String) -> @contracts.DeploymentState
 // Type aliases
 pub type JournalCommit = async (String) -> Unit
 
-pub type Transport = async (String, String, Json?) -> (Int, Json)
+pub type Transport = async (String, String, @json.Json?) -> (Int32, @json.Json)
 
 // Traits

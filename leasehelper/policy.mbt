@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CleanupEvidence {
   account_absent : Bool
   processes_absent : Bool
@@ -7,7 +8,7 @@ pub(all) struct CleanupEvidence {
   home_absent : Bool
   lease_state_absent : Bool
   access_material_absent : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CleanupEvidence with Debug::{to_repr}

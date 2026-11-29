@@ -54,7 +54,7 @@ fn valid_stop_patch(path : String, body : Json?) -> Bool {
     [
       { "op": "test", "path": "/metadata/uid", "value": String(uid), .. },
       { "op": "add", "path": "/spec/activeDeadlineSeconds", "value": 1, .. },
-    ]
+    ],
   ) &&
   uid != "" &&
   uid.length() <= 256

@@ -2,6 +2,7 @@
 pub let scheduler_state_version : String = "lunanexa.guide-probe-scheduler.v1"
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror GuideProbeError {
   InvalidConfiguration(String)
   InvalidSchedulerState
@@ -10,7 +11,7 @@ pub(all) suberror GuideProbeError {
   ResponseTooLarge
   MalformedResponse
   UntrustedResponse
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend GuideProbeError with Debug::{to_repr}
@@ -22,6 +23,7 @@ pub extend GuideProbeError with Eq::{not_equal, equal}
 /// serialization or diagnostics cannot expose them.
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct GuideProbeConfig {
   origin : String
   allow_https : Bool
@@ -29,7 +31,7 @@ pub(all) struct GuideProbeConfig {
   role : String
   maximum_response_bytes : Int32
   request_timeout_ms : Int32
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend GuideProbeConfig with Debug::{to_repr}
@@ -38,11 +40,12 @@ pub extend GuideProbeConfig with Debug::{to_repr}
 pub extend GuideProbeConfig with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct GuideProbeSchedulerState {
   schema_version : String
   sequence : Int64
   last_scheduled_unix_ms : Int64?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend GuideProbeSchedulerState with Debug::{to_repr}
@@ -57,12 +60,13 @@ pub extend GuideProbeSchedulerState with ToJson::{to_json}
 pub extend GuideProbeSchedulerState with FromJson::{from_json}
 
 ///|
+#derive(Debug, ToJson)
 pub(all) struct GuideProbeRunResult {
   was_due : Bool
   probe_ok : Bool
   failure_code : String?
   monitor_result : @guide_monitor.GuideMonitorResult?
-} derive(Debug, ToJson)
+}
 
 ///|
 pub extend GuideProbeRunResult with Debug::{to_repr}
@@ -92,41 +96,47 @@ pub struct GuideProbeWorker {
 }
 
 ///|
+#derive(FromJson)
 priv struct HealthDependency {
   ok : Bool
   enabled : Bool?
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct HealthDependencies {
   coursebook : HealthDependency
   admin_diagnostics : HealthDependency
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct HealthEnvelope {
   ok : Bool
   dependencies : HealthDependencies
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct KnowledgeProjection {
   revision : String
   age_ms : Double
   stale : Bool
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct DiagnosticsProjection {
   contract_version : String
   generated_unix_ms : Double
   knowledge : KnowledgeProjection
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct DiagnosticsEnvelope {
   ok : Bool
   category : String
   correlation_receipt : String
   diagnostics : DiagnosticsProjection
-} derive(FromJson)
+}

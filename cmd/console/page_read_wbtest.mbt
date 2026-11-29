@@ -62,15 +62,11 @@ test "deferred page loading and errors never masquerade as empty leases" {
   let (pending, _) = schedule_deferred_reads(initial, Leases, emit)
   assert_true(console_page_read_state(pending) is Loading)
   let render = fn(model : AppModel) {
-    @rabbita.render_to_string(() => {
-      @rabbita.Val::constant(
-        @ui.interactive_view(
-          model.console,
-          emit.map(message => Console(message)),
-          page_read_state=console_page_read_state(model),
-        ),
-      )
-    })
+    @ui.interactive_view(
+      model.console,
+      emit.map(message => Console(message)),
+      page_read_state=console_page_read_state(model),
+    ).render_to_string()
   }
   let loading = render(pending)
   assert_true(loading.contains("Loading this page"))

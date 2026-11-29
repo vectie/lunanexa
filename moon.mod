@@ -13,9 +13,9 @@ license = "Apache-2.0"
 preferred_target = "native"
 
 import {
-  "moonbit-community/rabbita@0.14.0",
-  "moonbitlang/async@0.22.4",
-  "moonbitlang/x@0.5.5",
-  "vectie/moonleaf@0.1.15",
+  "moonbit-community/rabbita@0.17.2",
+  "moonbitlang/async@0.22.11",
+  "moonbitlang/x@0.5.9",
+  "vectie/moonleaf@0.1.53",
   "PaiGack/moonbitqrcode@0.1.0",
 }

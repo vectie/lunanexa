@@ -4,9 +4,7 @@ test "application launcher shows authorized applications without unavailable pla
   let base = demo_state()
   let desktop = base.desktop_client.unwrap()
   let state = { ..base, route: DesktopIde, desktop_clients: [desktop], }
-  let cards = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(application_cards(state, None))
-  })
+  let cards = application_cards(state, None).render_to_string()
   assert_eq(cards.split("<article ").to_array().length(), 2)
   assert_true(cards.contains("src=\"./apps/moondesk.svg\""))
   assert_true(cards.contains("Open " + desktop.display_name))
@@ -16,9 +14,7 @@ test "application launcher shows authorized applications without unavailable pla
   let robo = { ..desktop, client_id: "moonrobo", display_name: "MoonRobo", }
   let configured = render({ ..state, desktop_clients: [desktop, robo], })
   assert_true(configured.contains("Open MoonRobo"))
-  let busy = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(application_cards({ ..state, loading: true, }, None))
-  })
+  let busy = application_cards({ ..state, loading: true, }, None).render_to_string()
   assert_eq(busy.split(" disabled").to_array().length(), 3)
 }
 
@@ -70,9 +66,7 @@ test "switching to a trial video app clears an incompatible reserved model and o
     webide_launch_selection(selected),
     Some((None, base.project_id, ["video.shared"])),
   )
-  let cards = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(application_cards(state, None))
-  })
+  let cards = application_cards(state, None).render_to_string()
   assert_true(cards.contains("Open ComfyUI"))
 }
 
@@ -164,9 +158,7 @@ test "a shared ComfyUI outage never launches a reserved GPU delivery" {
       ],
     },
   }
-  let cards = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(application_cards(state, None))
-  })
+  let cards = application_cards(state, None).render_to_string()
   assert_false(cards.contains("Open ComfyUI"))
   assert_true(cards.contains("View access requirements"))
 }

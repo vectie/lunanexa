@@ -21,12 +21,13 @@ pub struct NotificationStore {
 
 ///|
 /// redrive receipts became durable readiness evidence.
+#derive(FromJson)
 priv struct LegacyNotificationSnapshot {
   schema_version : String
   records : Array[@notifications.NotificationRecord]
   deliveries : Array[@notifications.NotificationDelivery]
   preferences : Array[@notifications.NotificationPreference]
-} derive(FromJson)
+}
 
 ///|
 fn empty_worker_health() -> @notifications.NotificationWorkerHealth {

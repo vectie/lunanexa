@@ -1,10 +1,11 @@
 ///|
 /// One deployment-approved authority identifier for one fixed promotion
 /// subject. This policy is inert input; it cannot mint routing authority.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct LunaFluxPromotionVerifierAuthority {
   subject : LunaFluxPromotionAuthoritySubject
   authority_id : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LunaFluxPromotionVerifierAuthority with Debug::{to_repr}
@@ -21,12 +22,13 @@ pub extend LunaFluxPromotionVerifierAuthority with FromJson::{from_json}
 ///|
 /// Public non-secret policy for one rollout-scoped verifier. The constructor
 /// independently copies and validates this policy before accepting key bytes.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct LunaFluxPromotionVerifierPolicy {
   schema_version : String
   rollout_digest : String
   verifier_key_id : String
   authorities : Array[LunaFluxPromotionVerifierAuthority]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LunaFluxPromotionVerifierPolicy with Debug::{to_repr}
@@ -43,6 +45,7 @@ pub extend LunaFluxPromotionVerifierPolicy with FromJson::{from_json}
 ///|
 /// Caller-constructible signed evidence remains inert until an opaque verifier
 /// authenticates all ten fixed subjects against its deployment-owned policy.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct LunaFluxSignedEvidenceApproval {
   schema_version : String
   subject : LunaFluxPromotionAuthoritySubject
@@ -52,7 +55,7 @@ pub(all) struct LunaFluxSignedEvidenceApproval {
   authority_id : String
   verifier_key_id : String
   signature : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LunaFluxSignedEvidenceApproval with Debug::{to_repr}
@@ -67,6 +70,7 @@ pub extend LunaFluxSignedEvidenceApproval with ToJson::{to_json}
 pub extend LunaFluxSignedEvidenceApproval with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror LunaFluxPromotionVerifierError {
   UnsupportedPromotionVerifierPolicySchema
   InvalidPromotionVerifierRolloutDigest
@@ -76,7 +80,7 @@ pub(all) suberror LunaFluxPromotionVerifierError {
   MissingPromotionVerifierAuthority(LunaFluxPromotionAuthoritySubject)
   DuplicatePromotionVerifierAuthority(LunaFluxPromotionAuthoritySubject)
   InvalidPromotionVerifierAuthority(LunaFluxPromotionAuthoritySubject)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend LunaFluxPromotionVerifierError with Debug::{to_repr}

@@ -1,6 +1,7 @@
 ///|
 /// Deployment-owned configuration, not a customer supplied endpoint. Keep old
 /// bindings until their durable jobs have been reconciled and removed upstream.
+#derive(FromJson)
 pub(all) struct MediaBinding {
   deployment_id : String
   deployment_generation : Int64
@@ -9,7 +10,7 @@ pub(all) struct MediaBinding {
   bearer : String?
   profile : @media_provider.Profile
   instance_id : String?
-} derive(FromJson)
+}
 
 ///|
 pub extend MediaBinding with FromJson::{from_json}
@@ -75,6 +76,7 @@ fn select_media_replica(
 ///|
 /// One operator-qualified template/node profile serves every subsequent order;
 /// customers never configure endpoints or wait for per-order config edits.
+#derive(FromJson)
 pub(all) struct MediaTemplateBinding {
   template_id : String
   template_version : String
@@ -83,7 +85,7 @@ pub(all) struct MediaTemplateBinding {
   bearer : String?
   profile : @media_provider.Profile
   runtime_route : @contracts.RuntimeRoutePolicy?
-} derive(FromJson)
+}
 
 ///|
 pub extend MediaTemplateBinding with FromJson::{from_json}
@@ -1199,11 +1201,12 @@ pub async fn ApiService::reconcile_media_jobs(
 }
 
 ///|
+#derive(FromJson)
 priv struct MediaReconciliationIntent {
   provider_job_id : String
   expected_request_digest : String
   evidence_ref : String
-} derive(FromJson)
+}
 
 ///|
 async fn ApiService::handle_media_operator(

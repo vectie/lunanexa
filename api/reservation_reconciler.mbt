@@ -1,4 +1,5 @@
 ///|
+#derive(FromJson)
 priv struct ReservationHostConfig {
   kubernetes_origin : String
   token_file : String
@@ -7,7 +8,7 @@ priv struct ReservationHostConfig {
   workload_namespaces : Array[String]?
   node_names : Map[String, String]
   infrastructure : Array[@reservation_host.InfrastructurePod]
-} derive(FromJson)
+}
 
 ///|
 pub fn ApiService::with_reservation_host(

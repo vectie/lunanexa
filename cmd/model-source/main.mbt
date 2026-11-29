@@ -2,29 +2,33 @@
 const MaximumRequestBytes : Int32 = 16384
 
 ///|
+#derive(FromJson)
 priv struct SearchRequest {
   query : String
   page_number : Int32
   page_size : Int32
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct DetailRequest {
   model_id : String
-} derive(FromJson)
+}
 
 ///|
 /// A revision the operator already placed inside the managed model store. The
 /// adapter re-derives every digest from ModelScope; `directory` is only a
 /// location claim, never an integrity claim.
+#derive(FromJson)
 priv struct LocalRegistrationRequest {
   model_id : String
   revision : String
   directory : String
   component : String
-} derive(FromJson)
+}
 
 ///|
+#derive(ToJson)
 priv struct VerifiedManifest {
   schema_version : String
   source : String
@@ -33,7 +37,7 @@ priv struct VerifiedManifest {
   observed_revision : String
   generated_unix_ms : Int64
   files : Array[@modelsource.ModelScopeFile]
-} derive(ToJson)
+}
 
 ///|
 extend VerifiedManifest with ToJson::{to_json}

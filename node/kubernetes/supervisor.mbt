@@ -92,10 +92,10 @@ async fn RuntimeSupervisor::ensure_resource(
     raise LifecycleError::ApiRejected(status)
   }
   let uid = {
-    errdefer {
+    errdefer @async.protect_from_cancel(() => {
       record.stopping = true
       self.persist()
-    }
+    })
     validate_owned_resource(self.journal, record, resource, observed)
   }
   resource.uid = Some(uid)

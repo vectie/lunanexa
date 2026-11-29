@@ -1,11 +1,12 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum BenchmarkKind {
   Concurrency
   Saturation
   ColdStart
   LongStream
   MixedWorkload
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend BenchmarkKind with Debug::{to_repr}
@@ -20,6 +21,7 @@ pub extend BenchmarkKind with ToJson::{to_json}
 pub extend BenchmarkKind with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct BenchmarkSample {
   latency_ms : Int32
   queue_ms : Int32
@@ -29,7 +31,7 @@ pub(all) struct BenchmarkSample {
   duration_ms : Int32
   utilization_per_mille : Int32
   failed : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend BenchmarkSample with Debug::{to_repr}
@@ -44,6 +46,7 @@ pub extend BenchmarkSample with ToJson::{to_json}
 pub extend BenchmarkSample with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct BenchmarkRun {
   run_id : String
   profile : String
@@ -53,7 +56,7 @@ pub(all) struct BenchmarkRun {
   kind : BenchmarkKind
   concurrency : Int32
   samples : Array[BenchmarkSample]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend BenchmarkRun with Debug::{to_repr}
@@ -68,6 +71,7 @@ pub extend BenchmarkRun with ToJson::{to_json}
 pub extend BenchmarkRun with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct BenchmarkSummary {
   run_id : String
   profile : String
@@ -80,7 +84,7 @@ pub(all) struct BenchmarkSummary {
   throughput_units_per_second : Int32
   failure_per_mille : Int32
   peak_utilization_per_mille : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend BenchmarkSummary with Debug::{to_repr}
@@ -95,11 +99,12 @@ pub extend BenchmarkSummary with ToJson::{to_json}
 pub extend BenchmarkSummary with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror BenchmarkError {
   EmptyRun
   InvalidDuration
   InvalidEvidence(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend BenchmarkError with Debug::{to_repr}
@@ -154,12 +159,13 @@ pub fn summarize(run : BenchmarkRun) -> BenchmarkSummary raise BenchmarkError {
 }
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ServiceObjective {
   profile : String
   maximum_p95_ms : Int32
   minimum_throughput_units_per_second : Int32
   maximum_failure_per_mille : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ServiceObjective with Debug::{to_repr}
@@ -186,13 +192,14 @@ pub fn meets_objective(
 }
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CapacityRecommendation {
   profile : String
   recommended_concurrency : Int32
   memory_headroom_mib : Int32
   evidence_run_id : String
   statement : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CapacityRecommendation with Debug::{to_repr}
@@ -227,6 +234,7 @@ pub fn recommend_capacity(
 }
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct EvidenceBundle {
   release_version : String
   benchmark_summaries : Array[BenchmarkSummary]
@@ -247,7 +255,7 @@ pub(all) struct EvidenceBundle {
   sanitization_report_ref : String
   browser_report_ref : String
   accepted_by : String?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend EvidenceBundle with Debug::{to_repr}
@@ -262,6 +270,7 @@ pub extend EvidenceBundle with ToJson::{to_json}
 pub extend EvidenceBundle with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct EvidenceBundleInput {
   release_version : String
   scenario_passed : Bool
@@ -281,7 +290,7 @@ pub(all) struct EvidenceBundleInput {
   sanitization_report_ref : String
   browser_report_ref : String
   accepted_by : String?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend EvidenceBundleInput with Debug::{to_repr}
@@ -324,13 +333,14 @@ pub fn build_evidence_bundle(
 }
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RecommendationInput {
   run_id : String
   objective : ServiceObjective
   tested_concurrency : Int32
   memory_total_mib : Int32
   memory_peak_mib : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RecommendationInput with Debug::{to_repr}
@@ -345,12 +355,13 @@ pub extend RecommendationInput with ToJson::{to_json}
 pub extend RecommendationInput with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RecommendationEvidence {
   summary : BenchmarkSummary
   objective : ServiceObjective
   objective_met : Bool
   capacity : CapacityRecommendation
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RecommendationEvidence with Debug::{to_repr}

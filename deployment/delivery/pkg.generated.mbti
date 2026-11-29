@@ -12,6 +12,7 @@ import {
 pub fn model_service_scope_matches(Operation, Operation) -> Bool
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror DeliveryError {
   InvalidIntent
   IdempotencyConflict
@@ -20,21 +21,22 @@ pub(all) suberror DeliveryError {
   UnexpectedObservation
   AuthorizationExpired
   InvalidSnapshot
-} derive(Eq, @debug.Debug)
+}
 pub fn DeliveryError::equal(Self, Self) -> Bool
 pub fn DeliveryError::not_equal(Self, Self) -> Bool
 pub fn DeliveryError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum DeliveryKind {
   GpuContainer
   ModelApi
   Workspace
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn DeliveryKind::equal(Self, Self) -> Bool
-pub fn DeliveryKind::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn DeliveryKind::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn DeliveryKind::not_equal(Self, Self) -> Bool
-pub fn DeliveryKind::to_json(Self) -> Json
+pub fn DeliveryKind::to_json(Self) -> @json.Json
 pub fn DeliveryKind::to_repr(Self) -> @debug.Repr
 
 pub struct DeliveryStore {
@@ -58,6 +60,7 @@ pub async fn DeliveryStore::release_model_service(Self, String, Int64, Int64) ->
 pub async fn DeliveryStore::retry(Self, String, Int64, Int64) -> Operation
 pub async fn DeliveryStore::stop(Self, String, Int64, Int64) -> Operation
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Intent {
   tenant_id : String
   organization_id : String
@@ -69,15 +72,16 @@ pub(all) struct Intent {
   template_id : String
   template_version : String
   model_digest : String?
-  node_count : Int
+  node_count : Int32
   expires_at_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn Intent::equal(Self, Self) -> Bool
-pub fn Intent::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Intent::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Intent::not_equal(Self, Self) -> Bool
-pub fn Intent::to_json(Self) -> Json
+pub fn Intent::to_json(Self) -> @json.Json
 pub fn Intent::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ModelReplica {
   assignment_id : String
   node_id : String
@@ -85,22 +89,24 @@ pub(all) struct ModelReplica {
   prepared : Bool
   ready : Bool
   stopped : Bool
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ModelReplica::equal(Self, Self) -> Bool
-pub fn ModelReplica::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ModelReplica::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ModelReplica::not_equal(Self, Self) -> Bool
-pub fn ModelReplica::to_json(Self) -> Json
+pub fn ModelReplica::to_json(Self) -> @json.Json
 pub fn ModelReplica::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct ModelService {
   runtime : Operation
   consumer_ids : Array[String]
-} derive(Eq, ToJson, @json.FromJson)
+}
 pub fn ModelService::equal(Self, Self) -> Bool
-pub fn ModelService::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ModelService::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ModelService::not_equal(Self, Self) -> Bool
-pub fn ModelService::to_json(Self) -> Json
+pub fn ModelService::to_json(Self) -> @json.Json
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum Observation {
   Reserved(reservation_id~ : String, node_ids~ : Array[String])
   TransferProgress(transferred_bytes~ : Int64, total_bytes~ : Int64?)
@@ -114,13 +120,14 @@ pub(all) enum Observation {
   ContainerResponded(instance_id~ : String)
   WorkloadsStopped
   Failure(code~ : String)
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn Observation::equal(Self, Self) -> Bool
-pub fn Observation::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Observation::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Observation::not_equal(Self, Self) -> Bool
-pub fn Observation::to_json(Self) -> Json
+pub fn Observation::to_json(Self) -> @json.Json
 pub fn Observation::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Operation {
   operation_id : String
   intent : Intent
@@ -139,19 +146,21 @@ pub(all) struct Operation {
   failure_code : String?
   stop_requested_at_ms : Int64?
   updated_at_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn Operation::equal(Self, Self) -> Bool
-pub fn Operation::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Operation::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Operation::not_equal(Self, Self) -> Bool
-pub fn Operation::to_json(Self) -> Json
+pub fn Operation::to_json(Self) -> @json.Json
 pub fn Operation::to_repr(Self) -> @debug.Repr
 
 type Persistence
 
-type Snapshot derive(ToJson, @json.FromJson)
-pub fn Snapshot::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn Snapshot::to_json(Self) -> Json
+#derive(@json.FromJson, @json.ToJson)
+type Snapshot
+pub fn Snapshot::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn Snapshot::to_json(Self) -> @json.Json
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum Stage {
   Reserving
   PreparingModel
@@ -162,11 +171,11 @@ pub(all) enum Stage {
   Stopping
   Stopped
   Expired
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn Stage::equal(Self, Self) -> Bool
-pub fn Stage::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Stage::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Stage::not_equal(Self, Self) -> Bool
-pub fn Stage::to_json(Self) -> Json
+pub fn Stage::to_json(Self) -> @json.Json
 pub fn Stage::to_repr(Self) -> @debug.Repr
 
 // Type aliases

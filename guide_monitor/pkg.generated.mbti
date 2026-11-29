@@ -30,17 +30,19 @@ pub fn verify_observation(GuideMonitorPolicy, GuideHealthObservation, String, In
 pub fn verify_planned_observation(GuideMonitorPolicy, GuideProbePlan, GuideHealthObservation, String, Int64) -> Unit raise GuideMonitorError
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror GuideMonitorError {
   InvalidPolicy(String)
   InvalidObservation(String)
   InvalidSignature
   StaleObservation
-} derive(Eq, @debug.Debug)
+}
 pub fn GuideMonitorError::equal(Self, Self) -> Bool
 pub fn GuideMonitorError::not_equal(Self, Self) -> Bool
 pub fn GuideMonitorError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct GuideHealthObservation {
   version : String
   observation_id : String
@@ -55,39 +57,42 @@ pub(all) struct GuideHealthObservation {
   knowledge_stale : Bool
   knowledge_age_ms : Int64
   signature : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn GuideHealthObservation::equal(Self, Self) -> Bool
-pub fn GuideHealthObservation::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn GuideHealthObservation::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn GuideHealthObservation::not_equal(Self, Self) -> Bool
-pub fn GuideHealthObservation::to_json(Self) -> Json
+pub fn GuideHealthObservation::to_json(Self) -> @json.Json
 pub fn GuideHealthObservation::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct GuideMonitorPolicy {
   target_ref : String
   probe_interval_ms : Int64
   observation_max_age_ms : Int64
   future_skew_ms : Int64
   knowledge_max_age_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn GuideMonitorPolicy::equal(Self, Self) -> Bool
-pub fn GuideMonitorPolicy::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn GuideMonitorPolicy::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn GuideMonitorPolicy::not_equal(Self, Self) -> Bool
-pub fn GuideMonitorPolicy::to_json(Self) -> Json
+pub fn GuideMonitorPolicy::to_json(Self) -> @json.Json
 pub fn GuideMonitorPolicy::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct GuideMonitorResult {
   observation_id : String
   adapter_alert_active : Bool
   knowledge_alert_active : Bool
   adapter_record : @notifications.NotificationRecord?
   knowledge_record : @notifications.NotificationRecord?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn GuideMonitorResult::equal(Self, Self) -> Bool
-pub fn GuideMonitorResult::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn GuideMonitorResult::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn GuideMonitorResult::not_equal(Self, Self) -> Bool
-pub fn GuideMonitorResult::to_json(Self) -> Json
+pub fn GuideMonitorResult::to_json(Self) -> @json.Json
 pub fn GuideMonitorResult::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct GuideProbePlan {
   version : String
   target_ref : String
@@ -95,11 +100,11 @@ pub(all) struct GuideProbePlan {
   scheduled_unix_ms : Int64
   health_path : String
   diagnostics_path : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn GuideProbePlan::equal(Self, Self) -> Bool
-pub fn GuideProbePlan::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn GuideProbePlan::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn GuideProbePlan::not_equal(Self, Self) -> Bool
-pub fn GuideProbePlan::to_json(Self) -> Json
+pub fn GuideProbePlan::to_json(Self) -> @json.Json
 pub fn GuideProbePlan::to_repr(Self) -> @debug.Repr
 
 // Type aliases

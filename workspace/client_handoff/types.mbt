@@ -6,6 +6,7 @@ pub let snapshot_schema_version : String = "lunanexa.client-handoff.snapshot.v1"
 
 ///|
 /// Deployment-owned description of one supported local workspace client.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ClientLaunchConfig {
   client_id : String
   display_name : String
@@ -14,7 +15,7 @@ pub(all) struct ClientLaunchConfig {
   handoff_lifetime_ms : Int64
   maximum_requests : Int64
   allowed_organization_ids : Array[String]?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ClientLaunchConfig with Debug::{to_repr}
@@ -30,6 +31,7 @@ pub extend ClientLaunchConfig with FromJson::{from_json}
 
 ///|
 /// Subject-scoped intent created by the enterprise portal.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ClientHandoffIssueIntent {
   request_id : String
   client_id : String
@@ -42,7 +44,7 @@ pub(all) struct ClientHandoffIssueIntent {
   handoff_expires_unix_ms : Int64
   credential_expires_unix_ms : Int64
   maximum_requests : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ClientHandoffIssueIntent with Debug::{to_repr}
@@ -58,6 +60,7 @@ pub extend ClientHandoffIssueIntent with FromJson::{from_json}
 
 ///|
 /// Persisted one-time handoff. Neither the handoff code nor API secret is stored.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ClientHandoffRecord {
   delivery_id : String?
   version : String
@@ -78,7 +81,7 @@ pub(all) struct ClientHandoffRecord {
   maximum_requests : Int64
   redeemed_unix_ms : Int64?
   revoked_unix_ms : Int64?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ClientHandoffRecord with Debug::{to_repr}
@@ -94,6 +97,7 @@ pub extend ClientHandoffRecord with FromJson::{from_json}
 
 ///|
 /// Credential created with the handoff and revealed only during redemption.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ClientCredential {
   delivery_id : String?
   key_id : String
@@ -110,7 +114,7 @@ pub(all) struct ClientCredential {
   maximum_requests : Int64
   consumed_requests : Int64
   revoked_unix_ms : Int64?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ClientCredential with Debug::{to_repr}
@@ -126,6 +130,7 @@ pub extend ClientCredential with FromJson::{from_json}
 
 ///|
 /// Portal response. The code is short-lived and is not a bearer credential.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct IssuedClientHandoff {
   handoff_id : String
   client_id : String
@@ -134,7 +139,7 @@ pub(all) struct IssuedClientHandoff {
   credential_expires_unix_ms : Int64
   redemption_path : String
   one_time : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend IssuedClientHandoff with Debug::{to_repr}
@@ -150,6 +155,7 @@ pub extend IssuedClientHandoff with FromJson::{from_json}
 
 ///|
 /// Secret-bearing response returned exactly once to the local client.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ClientHandoffRedemption {
   handoff_id : String
   client_id : String
@@ -163,7 +169,7 @@ pub(all) struct ClientHandoffRedemption {
   expires_unix_ms : Int64
   maximum_requests : Int64
   one_time : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ClientHandoffRedemption with Debug::{to_repr}
@@ -179,6 +185,7 @@ pub extend ClientHandoffRedemption with FromJson::{from_json}
 
 ///|
 /// Secret-free connection status shown to the owning enterprise subject.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ClientHandoffView {
   handoff_id : String
   request_id : String
@@ -193,7 +200,7 @@ pub(all) struct ClientHandoffView {
   consumed_requests : Int64
   redeemed_unix_ms : Int64?
   revoked_unix_ms : Int64?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ClientHandoffView with Debug::{to_repr}
@@ -208,11 +215,12 @@ pub extend ClientHandoffView with ToJson::{to_json}
 pub extend ClientHandoffView with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ClientHandoffSnapshot {
   schema_version : String
   handoffs : Array[ClientHandoffRecord]
   credentials : Array[ClientCredential]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ClientHandoffSnapshot with Debug::{to_repr}
@@ -227,13 +235,14 @@ pub extend ClientHandoffSnapshot with ToJson::{to_json}
 pub extend ClientHandoffSnapshot with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ClientAuthorization {
   key_id : String
   tenant_ref : String
   subject_ref : String
   organization_id : String
   project_id : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ClientAuthorization with Debug::{to_repr}
@@ -248,6 +257,7 @@ pub extend ClientAuthorization with ToJson::{to_json}
 pub extend ClientAuthorization with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror ClientHandoffError {
   InvalidInput(String)
   InvalidSnapshot(String)
@@ -260,7 +270,7 @@ pub(all) suberror ClientHandoffError {
   Expired
   Revoked
   QuotaExceeded
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ClientHandoffError with Debug::{to_repr}

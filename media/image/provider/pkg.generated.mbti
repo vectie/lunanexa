@@ -17,22 +17,24 @@ pub(all) suberror ImageError {
 }
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub(all) enum Observation {
   Pending
   Failed
   Complete(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn Observation::equal(Self, Self) -> Bool
 pub fn Observation::not_equal(Self, Self) -> Bool
 pub fn Observation::to_repr(Self) -> @debug.Repr
 
+#derive(@json.FromJson, @json.ToJson)
 pub(all) struct Profile {
   diffusion : String
   text_encoder : String
   vae : String
-} derive(ToJson, @json.FromJson)
-pub fn Profile::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn Profile::to_json(Self) -> Json
+}
+pub fn Profile::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn Profile::to_json(Self) -> @json.Json
 
 pub struct Provider {
   origin : String
@@ -42,8 +44,8 @@ pub async fn Provider::content(Self, String) -> Bytes
 pub async fn Provider::lookup(Self, String) -> String?
 pub fn Provider::new(String, Profile) -> Self raise
 pub async fn Provider::observe(Self, String, String) -> Observation
-pub async fn Provider::submit(Self, String, UInt, String) -> String
-pub fn Provider::workflow(Self, String, UInt, String) -> Json raise
+pub async fn Provider::submit(Self, String, UInt32, String) -> String
+pub fn Provider::workflow(Self, String, UInt32, String) -> @json.Json raise
 
 // Type aliases
 

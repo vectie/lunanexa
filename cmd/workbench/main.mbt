@@ -6,17 +6,19 @@ priv struct RequestResult {
 }
 
 ///|
+#derive(FromJson)
 priv struct ClientPublicError {
   status : Int32
   code : String
   message : String
   retryable : Bool
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct ClientErrorEnvelope {
   public_error : ClientPublicError
-} derive(FromJson)
+}
 
 ///|
 suberror WorkbenchClientError {
@@ -36,7 +38,7 @@ priv enum ClientOutcome {
   WorkspaceLoaded(
     @workspace.WorkspaceSelfContract,
     @settings.PublicSettingsView,
-    Array[String]
+    Array[String],
   )
   RequestCompleted(RequestResult)
   PublicFailure(PublicFailureKind, String, Bool)
@@ -47,6 +49,7 @@ priv enum ClientOutcome {
 }
 
 ///|
+#derive(Eq)
 priv struct AppModel {
   endpoint : String
   scoped_token : String
@@ -57,7 +60,7 @@ priv struct AppModel {
   global_policy_generation : Int64
   global_max_output_units : Int32
   workbench : @workbench_ui.WorkbenchState
-} derive(Eq)
+}
 
 ///|
 priv enum AppMessage {
@@ -191,7 +194,9 @@ fn optional_subject_is_valid(value : String) -> Bool {
 extern "js" fn current_unix_ms() -> Int64 = "() => BigInt(Date.now())"
 
 ///|
-extern "js" fn lease_clock_promise(expires_unix_ms : Int64) -> @js.Promise =
+extern "js" fn lease_clock_promise(
+  expires_unix_ms : Int64,
+) -> @js.Promise[@js.Value] =
   #| expires => new Promise(resolve => {
   #|   const remaining = expires - BigInt(Date.now());
   #|   const delay = remaining <= 0n ? 0 : Number(remaining > 60000n ? 60000n : remaining);
@@ -237,7 +242,7 @@ extern "js" fn request_promise(
   subject_ref : String,
   body : String,
   csrf : String,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| async (verb, url, token, subject, body, csrf) => {
   #|   const headers = {
   #|     "Accept": "application/json",
@@ -276,7 +281,7 @@ extern "js" fn workload_promise(
   subject_ref : String,
   body : String,
   csrf : String,
-) -> @js.Promise =
+) -> @js.Promise[@js.Value] =
   #| async (url, token, subject, body, csrf) => {
   #|   const headers = {
   #|     "Accept": "application/json",
@@ -823,7 +828,7 @@ fn connect_command(
         message,
         receipt,
         stale,
-        retryable
+        retryable,
       ) => PublicFailure(PublicDetail(code, message, retryable), receipt, stale)
       _ => PublicFailure(WorkspaceLoadUnavailable, "", true)
     } noraise {
@@ -852,7 +857,7 @@ fn send_command(
         message,
         receipt,
         stale,
-        retryable
+        retryable,
       ) => PublicFailure(PublicDetail(code, message, retryable), receipt, stale)
       _ => PublicFailure(WorkloadResponseInvalid, "", false)
     } noraise {
@@ -1450,7 +1455,7 @@ fn app_view(
                   placeholder=app_copy(
                     locale, "Paste your expiring token", "粘贴有时效的令牌",
                   ),
-                  auto_complete=Off,
+                  auto_complete="off",
                   attrs=@html.Attrs::build().disabled(
                     !transport_allowed ||
                     model.connecting ||
@@ -1527,7 +1532,7 @@ fn app_view(
                   id="workspace-subject",
                   value=model.subject_ref,
                   placeholder="subject-opaque",
-                  auto_complete=Off,
+                  auto_complete="off",
                   attrs=@html.Attrs::build().disabled(
                     model.connecting || model.workbench.loading,
                   ),

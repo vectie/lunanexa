@@ -1,8 +1,9 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum AuxiliaryKind {
   NetworkPolicy
   ClaimTemplate
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend AuxiliaryKind with Debug::{to_repr}
@@ -17,12 +18,13 @@ pub extend AuxiliaryKind with ToJson::{to_json}
 pub extend AuxiliaryKind with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct AuxiliaryIdentity {
   kind : AuxiliaryKind
   namespace_name : String
   name : String
   uid : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend AuxiliaryIdentity with Debug::{to_repr}

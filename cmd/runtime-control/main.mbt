@@ -50,7 +50,7 @@ fn inspected_container(
           "State": { "Running": running_state, .. },
           ..
         },
-      ]
+      ],
     ) &&
     name == "/" + target.container &&
     id.length() == 64 &&

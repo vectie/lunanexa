@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq)
 pub(all) enum ContractDocumentConfirmation {
   ConfirmInformation(String, Int64)
   RequestGeneration(String, Int64, String)
@@ -11,7 +12,7 @@ pub(all) enum ContractDocumentConfirmation {
   SubmitUndertaking(String, Int64, String, String)
   ReviseUndertaking(String, Int64)
   WithdrawUndertaking(String, String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ContractDocumentConfirmation with Debug::{to_repr}
@@ -23,6 +24,7 @@ pub extend ContractDocumentConfirmation with Eq::{not_equal, equal}
 /// The actions a packet offers to a given role in its current state. The
 /// action bar renders exactly this list, so both browser surfaces stay
 /// consistent with the lifecycle rules by construction.
+#derive(Debug, Eq)
 pub(all) enum ContractPacketCapability {
   SaveInformation
   ConfirmInformation
@@ -34,7 +36,7 @@ pub(all) enum ContractPacketCapability {
   RequestRenewal
   SubmitUndertaking
   ReviseUndertaking
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ContractPacketCapability with Debug::{to_repr}
@@ -96,6 +98,7 @@ pub fn contract_packet_capabilities(
 }
 
 ///|
+#derive(Eq)
 pub(all) struct ContractDocumentsState {
   locale : @i18n.Locale
   actor_owner : @contractdoc.ContractFieldOwner
@@ -127,12 +130,13 @@ pub(all) struct ContractDocumentsState {
   loading : Bool
   success_message : String?
   error_message : String?
-} derive(Eq)
+}
 
 ///|
 pub extend ContractDocumentsState with Eq::{not_equal, equal}
 
 ///|
+#derive(Eq)
 pub(all) enum ContractDocumentsMessage {
   OpenOrder(String)
   ClearOrderContext
@@ -147,7 +151,7 @@ pub(all) enum ContractDocumentsMessage {
     String,
     Int64,
     @contractdoc.ContractFormKind,
-    Array[@contractdoc.ContractFieldValue]
+    Array[@contractdoc.ContractFieldValue],
   )
   PreviewLoaded(@contractdoc.ContractPreviewDocument)
   PreviewFailed(String)
@@ -174,7 +178,7 @@ pub(all) enum ContractDocumentsMessage {
   BeginWithdrawUndertaking(String)
   UploadUndertakingEvidence(String)
   DownloadDocument(String)
-} derive(Eq)
+}
 
 ///|
 pub extend ContractDocumentsMessage with Eq::{not_equal, equal}
@@ -183,6 +187,7 @@ pub extend ContractDocumentsMessage with Eq::{not_equal, equal}
 /// The editable inputs of the operator action dialogs. Values are kept inside
 /// the pending confirmation so `ConfirmAction` always carries the complete,
 /// typed payload the shell needs for its HTTP call.
+#derive(Debug, Eq)
 pub(all) enum ContractConfirmationField {
   EvidenceDigest
   SignedOn
@@ -191,7 +196,7 @@ pub(all) enum ContractConfirmationField {
   SuccessorReference
   SupersessionReason
   RejectionReason
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ContractConfirmationField with Debug::{to_repr}
@@ -591,13 +596,14 @@ fn short_digest(digest : String) -> String {
 ///|
 /// Lifecycle steps for the progress bar. Terminal states that sit outside the
 /// happy path (superseded) are rendered as a badge instead of a step.
+#derive(Eq)
 priv enum ContractStep {
   FillInformation
   ReviewConfirm
   GenerateDocuments
   SignedEffective
   ClosedArchived
-} derive(Eq)
+}
 
 ///|
 fn step_index(state : @contractdoc.ContractPacketState) -> Int32 {
@@ -3166,5 +3172,5 @@ pub fn interactive_view(
 ///|
 #warnings("-alert_unstable")
 pub fn render(state : ContractDocumentsState) -> String {
-  @rabbita.render_to_string(() => @rabbita.Val::constant(view(state)))
+  view(state).render_to_string()
 }

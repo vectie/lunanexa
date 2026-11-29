@@ -5,6 +5,7 @@ pub let contract_version : String = "lunanexa.offline-commerce.v1"
 pub let snapshot_schema_version : String = "lunanexa.offline-commerce.snapshot.v6"
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror OfflineCommerceError {
   InvalidInput(String)
   NotFound(String)
@@ -17,7 +18,7 @@ pub(all) suberror OfflineCommerceError {
   SeparationOfDuties
   EvidenceMissing(Array[OfflineEvidenceKind])
   ArtifactUnavailable(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend OfflineCommerceError with Debug::{to_repr}
@@ -26,6 +27,7 @@ pub extend OfflineCommerceError with Debug::{to_repr}
 pub extend OfflineCommerceError with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum OfflineOrderState {
   Draft
   Quoted
@@ -42,7 +44,7 @@ pub(all) enum OfflineOrderState {
   Rejected
   Cancelled
   Expired
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OfflineOrderState with Debug::{to_repr}
@@ -57,10 +59,11 @@ pub extend OfflineOrderState with ToJson::{to_json}
 pub extend OfflineOrderState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum OfflineCommerceReadinessStatus {
   OfflineCommerceAdaptersPending
   OfflineCommerceReady
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OfflineCommerceReadinessStatus with Debug::{to_repr}
@@ -75,6 +78,7 @@ pub extend OfflineCommerceReadinessStatus with ToJson::{to_json}
 pub extend OfflineCommerceReadinessStatus with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum OfflineCommerceCapability {
   ApprovedLegalTemplates
   ObjectStorage
@@ -86,7 +90,7 @@ pub(all) enum OfflineCommerceCapability {
   MachineCallbackIdentity
   EntitlementAuthority
   FinanceLegalPolicy
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OfflineCommerceCapability with Debug::{to_repr}
@@ -101,12 +105,13 @@ pub extend OfflineCommerceCapability with ToJson::{to_json}
 pub extend OfflineCommerceCapability with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct OfflineCommerceCapabilityEvidence {
   capability : OfflineCommerceCapability
   configured : Bool
   verified : Bool
   evidence_ref : String?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OfflineCommerceCapabilityEvidence with Debug::{to_repr}
@@ -121,12 +126,13 @@ pub extend OfflineCommerceCapabilityEvidence with ToJson::{to_json}
 pub extend OfflineCommerceCapabilityEvidence with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct OfflineCommerceReadiness {
   status : OfflineCommerceReadinessStatus
   capabilities : Array[OfflineCommerceCapabilityEvidence]
   blocker_codes : Array[String]
   evaluated_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OfflineCommerceReadiness with Debug::{to_repr}
@@ -141,11 +147,12 @@ pub extend OfflineCommerceReadiness with ToJson::{to_json}
 pub extend OfflineCommerceReadiness with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum EntitlementKind {
   CapacityCommitment
   WorkspaceLease
   ExclusiveMachineLease
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend EntitlementKind with Debug::{to_repr}
@@ -160,11 +167,12 @@ pub extend EntitlementKind with ToJson::{to_json}
 pub extend EntitlementKind with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum EntitlementActivationState {
   EntitlementActivationRequested
   EntitlementActivationConfirmed
   EntitlementActivationRejected
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend EntitlementActivationState with Debug::{to_repr}
@@ -179,6 +187,7 @@ pub extend EntitlementActivationState with ToJson::{to_json}
 pub extend EntitlementActivationState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct EntitlementActivation {
   activation_id : String
   idempotency_key : String
@@ -195,7 +204,7 @@ pub(all) struct EntitlementActivation {
   requested_by : String
   requested_unix_ms : Int64
   completed_unix_ms : Int64?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend EntitlementActivation with Debug::{to_repr}
@@ -210,6 +219,7 @@ pub extend EntitlementActivation with ToJson::{to_json}
 pub extend EntitlementActivation with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum CommercialReversalReason {
   CustomerCancellation
   ContractExpired
@@ -217,7 +227,7 @@ pub(all) enum CommercialReversalReason {
   PaymentVoided
   InvoiceVoided
   PolicyRevoked
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CommercialReversalReason with Debug::{to_repr}
@@ -232,11 +242,12 @@ pub extend CommercialReversalReason with ToJson::{to_json}
 pub extend CommercialReversalReason with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum CommercialReversalState {
   ReversalRequested
   ReversalConfirmed
   ReversalFailed
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CommercialReversalState with Debug::{to_repr}
@@ -251,6 +262,7 @@ pub extend CommercialReversalState with ToJson::{to_json}
 pub extend CommercialReversalState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CommercialReversal {
   reversal_id : String
   idempotency_key : String
@@ -265,7 +277,7 @@ pub(all) struct CommercialReversal {
   requested_by : String
   requested_unix_ms : Int64
   completed_unix_ms : Int64?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CommercialReversal with Debug::{to_repr}
@@ -281,11 +293,12 @@ pub extend CommercialReversal with FromJson::{from_json}
 
 ///|
 /// Operator decision after an authenticated entitlement authority failure.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ReversalRecoveryDecision {
   RetryReversal
   ConfirmRevoked
   ConfirmStillActive
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ReversalRecoveryDecision with Debug::{to_repr}
@@ -301,6 +314,7 @@ pub extend ReversalRecoveryDecision with FromJson::{from_json}
 
 ///|
 /// Durable, generation-fenced evidence for resolving manual intervention.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ReversalRecovery {
   recovery_id : String
   idempotency_key : String
@@ -314,7 +328,7 @@ pub(all) struct ReversalRecovery {
   reason_code : String
   recovered_by : String
   recovered_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ReversalRecovery with Debug::{to_repr}
@@ -334,10 +348,11 @@ pub extend ReversalRecovery with FromJson::{from_json}
 
 ///|
 /// behind the deployment adapter.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum OfflineTransferDirection {
   UploadTransfer
   DownloadTransfer
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OfflineTransferDirection with Debug::{to_repr}
@@ -352,11 +367,12 @@ pub extend OfflineTransferDirection with ToJson::{to_json}
 pub extend OfflineTransferDirection with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum OfflineTransferState {
   TransferIssued
   TransferConsumed
   TransferExpired
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OfflineTransferState with Debug::{to_repr}
@@ -371,6 +387,7 @@ pub extend OfflineTransferState with ToJson::{to_json}
 pub extend OfflineTransferState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct OfflineTransferSession {
   session_id : String
   idempotency_key : String
@@ -387,7 +404,7 @@ pub(all) struct OfflineTransferSession {
   issued_unix_ms : Int64
   expires_unix_ms : Int64
   consumed_unix_ms : Int64?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OfflineTransferSession with Debug::{to_repr}
@@ -405,6 +422,7 @@ pub extend OfflineTransferSession with FromJson::{from_json}
 
 ///|
 /// route and raw one-time token, never the object-store key.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct OfflineTransferGrant {
   session_id : String
   transfer_path : String
@@ -414,7 +432,7 @@ pub(all) struct OfflineTransferGrant {
   maximum_byte_count : Int64
   expected_sha256 : String?
   expires_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OfflineTransferGrant with Debug::{to_repr}
@@ -432,6 +450,7 @@ pub extend OfflineTransferGrant with FromJson::{from_json}
 
 ///|
 /// is deliberately absent.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct OfflineTransferEvidence {
   session_id : String
   media_type : String
@@ -439,7 +458,7 @@ pub(all) struct OfflineTransferEvidence {
   sha256 : String
   provider_receipt : String
   completed_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OfflineTransferEvidence with Debug::{to_repr}
@@ -454,11 +473,12 @@ pub extend OfflineTransferEvidence with ToJson::{to_json}
 pub extend OfflineTransferEvidence with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum InvoiceTiming {
   InvoiceBeforeFulfillment
   InvoiceAfterFulfillment
   InvoiceNotRequired
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend InvoiceTiming with Debug::{to_repr}
@@ -473,13 +493,14 @@ pub extend InvoiceTiming with ToJson::{to_json}
 pub extend InvoiceTiming with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct FulfillmentPolicy {
   require_executed_agreement : Bool
   require_payment : Bool
   invoice_timing : InvoiceTiming
   require_identity_verification : Bool
   require_internal_approval : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend FulfillmentPolicy with Debug::{to_repr}
@@ -494,6 +515,7 @@ pub extend FulfillmentPolicy with ToJson::{to_json}
 pub extend FulfillmentPolicy with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct QuoteLine {
   line_id : String
   description : String
@@ -501,7 +523,7 @@ pub(all) struct QuoteLine {
   unit : String
   unit_price : @commercial.FixedMoney
   line_total : @commercial.FixedMoney
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend QuoteLine with Debug::{to_repr}
@@ -516,6 +538,7 @@ pub extend QuoteLine with ToJson::{to_json}
 pub extend QuoteLine with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ImmutableQuote {
   quote_id : String
   version : String
@@ -529,7 +552,7 @@ pub(all) struct ImmutableQuote {
   valid_until_unix_ms : Int64
   terms_digest : String
   created_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ImmutableQuote with Debug::{to_repr}
@@ -544,10 +567,11 @@ pub extend ImmutableQuote with ToJson::{to_json}
 pub extend ImmutableQuote with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum DocumentTemplateKind {
   ContractTemplate
   QuoteScheduleTemplate
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend DocumentTemplateKind with Debug::{to_repr}
@@ -562,6 +586,7 @@ pub extend DocumentTemplateKind with ToJson::{to_json}
 pub extend DocumentTemplateKind with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct DocumentTemplate {
   template_id : String
   version : String
@@ -574,7 +599,7 @@ pub(all) struct DocumentTemplate {
   active_content_allowed : Bool
   created_unix_ms : Int64
   superseded_unix_ms : Int64?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend DocumentTemplate with Debug::{to_repr}
@@ -589,6 +614,7 @@ pub extend DocumentTemplate with ToJson::{to_json}
 pub extend DocumentTemplate with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum DocumentArtifactKind {
   EditableContractDocx
   QuoteScheduleXlsx
@@ -598,7 +624,7 @@ pub(all) enum DocumentArtifactKind {
   IssuedInvoice
   InternalApprovalEvidence
   IdentityVerificationEvidence
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend DocumentArtifactKind with Debug::{to_repr}
@@ -613,12 +639,13 @@ pub extend DocumentArtifactKind with ToJson::{to_json}
 pub extend DocumentArtifactKind with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ArtifactGenerationState {
   GenerationRequested
   ArtifactGenerated
   GenerationFailed
   UserUploaded
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ArtifactGenerationState with Debug::{to_repr}
@@ -633,11 +660,12 @@ pub extend ArtifactGenerationState with ToJson::{to_json}
 pub extend ArtifactGenerationState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ArtifactScanState {
   AwaitingScan
   ScanPassed
   ScanRejected
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ArtifactScanState with Debug::{to_repr}
@@ -652,12 +680,13 @@ pub extend ArtifactScanState with ToJson::{to_json}
 pub extend ArtifactScanState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ArtifactReviewState {
   ReviewNotRequired
   AwaitingReview
   ReviewAccepted
   ReviewRejected
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ArtifactReviewState with Debug::{to_repr}
@@ -672,6 +701,7 @@ pub extend ArtifactReviewState with ToJson::{to_json}
 pub extend ArtifactReviewState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct DocumentArtifact {
   artifact_id : String
   order_id : String
@@ -691,7 +721,7 @@ pub(all) struct DocumentArtifact {
   submitted_by : String
   creator_receipt : String
   created_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend DocumentArtifact with Debug::{to_repr}
@@ -706,6 +736,7 @@ pub extend DocumentArtifact with ToJson::{to_json}
 pub extend DocumentArtifact with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ArtifactGenerationRequest {
   request_id : String
   order_id : String
@@ -719,7 +750,7 @@ pub(all) struct ArtifactGenerationRequest {
   input_snapshot_sha256 : String
   requested_by : String
   requested_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ArtifactGenerationRequest with Debug::{to_repr}
@@ -734,10 +765,11 @@ pub extend ArtifactGenerationRequest with ToJson::{to_json}
 pub extend ArtifactGenerationRequest with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum OfflineWorkerKind {
   ArtifactDispatcher
   EntitlementDispatcher
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OfflineWorkerKind with Debug::{to_repr}
@@ -755,6 +787,7 @@ pub extend OfflineWorkerKind with FromJson::{from_json}
 
 ///|
 /// never creates a second attempt, and a terminal callback completes it.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct OfflineWorkClaim {
   work_id : String
   worker_kind : OfflineWorkerKind
@@ -763,7 +796,7 @@ pub(all) struct OfflineWorkClaim {
   claimed_unix_ms : Int64
   retry_after_unix_ms : Int64
   completed_unix_ms : Int64?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OfflineWorkClaim with Debug::{to_repr}
@@ -781,6 +814,7 @@ pub extend OfflineWorkClaim with FromJson::{from_json}
 
 ///|
 /// cannot synthesize any of these timestamps.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct OfflineWorkerHealth {
   artifact_dispatcher_heartbeat_unix_ms : Int64?
   artifact_dispatcher_success_unix_ms : Int64?
@@ -789,7 +823,7 @@ pub(all) struct OfflineWorkerHealth {
   reconciler_attempt_unix_ms : Int64?
   reconciler_success_unix_ms : Int64?
   reconciler_failure_code : String?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OfflineWorkerHealth with Debug::{to_repr}
@@ -817,12 +851,13 @@ pub fn empty_offline_worker_health() -> OfflineWorkerHealth {
 }
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct OfflineAuthorityWorkBatch {
   activations : Array[EntitlementActivation]
   reversals : Array[CommercialReversal]
   claims : Array[OfflineWorkClaim]
   heartbeat_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OfflineAuthorityWorkBatch with Debug::{to_repr}
@@ -837,6 +872,7 @@ pub extend OfflineAuthorityWorkBatch with ToJson::{to_json}
 pub extend OfflineAuthorityWorkBatch with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ArtifactGenerationResult {
   /// Actual independently rasterized page count; absent legacy results cannot
   /// complete the contract-document bridge.
@@ -855,7 +891,7 @@ pub(all) struct ArtifactGenerationResult {
   formula_error_count : Int32
   visual_evidence_sha256 : String
   completed_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ArtifactGenerationResult with Debug::{to_repr}
@@ -870,12 +906,13 @@ pub extend ArtifactGenerationResult with ToJson::{to_json}
 pub extend ArtifactGenerationResult with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum UploadGrantState {
   UploadGranted
   UploadCompleted
   UploadExpired
   UploadRejected
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend UploadGrantState with Debug::{to_repr}
@@ -890,6 +927,7 @@ pub extend UploadGrantState with ToJson::{to_json}
 pub extend UploadGrantState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct EvidenceUploadGrant {
   grant_id : String
   idempotency_key : String
@@ -905,7 +943,7 @@ pub(all) struct EvidenceUploadGrant {
   expires_unix_ms : Int64
   state : UploadGrantState
   created_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend EvidenceUploadGrant with Debug::{to_repr}
@@ -923,6 +961,7 @@ pub extend EvidenceUploadGrant with FromJson::{from_json}
 
 ///|
 /// idempotency authority remain management-plane details.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct OfflineUploadGrantView {
   grant_id : String
   order_id : String
@@ -934,7 +973,7 @@ pub(all) struct OfflineUploadGrantView {
   expires_unix_ms : Int64
   state : UploadGrantState
   created_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OfflineUploadGrantView with Debug::{to_repr}
@@ -949,6 +988,7 @@ pub extend OfflineUploadGrantView with ToJson::{to_json}
 pub extend OfflineUploadGrantView with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct EvidenceUploadCallback {
   callback_id : String
   grant_id : String
@@ -961,7 +1001,7 @@ pub(all) struct EvidenceUploadCallback {
   scanner_receipt : String
   verified : Bool
   completed_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend EvidenceUploadCallback with Debug::{to_repr}
@@ -976,13 +1016,14 @@ pub extend EvidenceUploadCallback with ToJson::{to_json}
 pub extend EvidenceUploadCallback with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum OfflineEvidenceKind {
   ExecutedAgreementEvidence
   PaymentEvidence
   InvoiceEvidence
   InternalApproval
   IdentityVerification
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OfflineEvidenceKind with Debug::{to_repr}
@@ -997,6 +1038,7 @@ pub extend OfflineEvidenceKind with ToJson::{to_json}
 pub extend OfflineEvidenceKind with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct EvidenceReview {
   review_id : String
   order_id : String
@@ -1007,7 +1049,7 @@ pub(all) struct EvidenceReview {
   reason_code : String
   audit_receipt : String
   reviewed_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend EvidenceReview with Debug::{to_repr}
@@ -1022,6 +1064,7 @@ pub extend EvidenceReview with ToJson::{to_json}
 pub extend EvidenceReview with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CommercialOrder {
   order_id : String
   idempotency_key : String
@@ -1047,7 +1090,7 @@ pub(all) struct CommercialOrder {
   created_unix_ms : Int64
   updated_unix_ms : Int64
   expires_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CommercialOrder with Debug::{to_repr}
@@ -1062,6 +1105,7 @@ pub extend CommercialOrder with ToJson::{to_json}
 pub extend CommercialOrder with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct OfflineCommerceSnapshot {
   schema_version : String
   templates : Array[DocumentTemplate]
@@ -1079,7 +1123,7 @@ pub(all) struct OfflineCommerceSnapshot {
   transfer_evidence : Array[OfflineTransferEvidence]
   work_claims : Array[OfflineWorkClaim]
   worker_health : OfflineWorkerHealth
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend OfflineCommerceSnapshot with Debug::{to_repr}

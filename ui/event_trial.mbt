@@ -1,4 +1,5 @@
 ///|
+#derive(Eq)
 pub(all) struct EventTrialDraft {
   event_id : String
   title : String
@@ -11,19 +12,20 @@ pub(all) struct EventTrialDraft {
   model : String
   nodes : Array[String]
   per_node_concurrency : String
-} derive(Eq)
+}
 
 ///|
 pub extend EventTrialDraft with Eq::{equal, not_equal}
 
 ///|
+#derive(Eq)
 pub(all) struct EventTrialPanel {
   draft : EventTrialDraft
   events : Array[@event_trial.View]?
   public_origin : String
   now_unix_ms : Int64
   editing : Bool
-} derive(Eq)
+}
 
 ///|
 pub extend EventTrialPanel with Eq::{equal, not_equal}
@@ -52,6 +54,7 @@ pub fn empty_event_trial_panel() -> EventTrialPanel {
 }
 
 ///|
+#derive(Eq)
 pub(all) enum EventTrialMessage {
   Field(String, String)
   ToggleNode(String)
@@ -59,7 +62,7 @@ pub(all) enum EventTrialMessage {
   Edit(String)
   Save
   SetRegistration(String, Bool)
-} derive(Eq)
+}
 
 ///|
 pub extend EventTrialMessage with Eq::{equal, not_equal}

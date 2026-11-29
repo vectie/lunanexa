@@ -33,9 +33,7 @@ test "operator denial has a customer portal exit and does not modify credential 
     emit,
   )
   assert_eq(denied.credential, model.credential)
-  let html = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(login_view(denied, emit))
-  })
+  let html = login_view(denied, emit).render_to_string()
   assert_true(html.contains("href=\"/user/\""))
   assert_true(html.contains("没有平台运维权限"))
   assert_true(html.contains("注册邮箱／登录名"))

@@ -95,7 +95,7 @@ async fn exchange(
       if count > maximum {
         raise Failure("dispatcher response exceeds limit")
       }
-      chunks.write_bytes(chunk)
+      chunks.write_bytesview(chunk)
     }
     (response.code, chunks.to_bytes())
   })

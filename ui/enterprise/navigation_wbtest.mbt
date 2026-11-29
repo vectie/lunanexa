@@ -17,9 +17,7 @@ test "simplified navigation keeps every destination and reveals the active secon
   ]
   for route in routes {
     let state = { ..demo_state(), route, }
-    let html = @rabbita.render_to_string(() => {
-      @rabbita.Val::constant(navigation(state, None))
-    })
+    let html = navigation(state, None).render_to_string()
     for destination in routes {
       assert_true(
         html.contains(

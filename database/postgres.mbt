@@ -1,10 +1,11 @@
 ///|
+#derive(Debug, Eq)
 pub(all) suberror DatabaseError {
   ConnectionUnavailable(String)
   MigrationFailed(String)
   QueryFailed(String)
   UnsupportedSnapshot(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend DatabaseError with Debug::{to_repr}

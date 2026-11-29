@@ -2,6 +2,7 @@
 /// Fixed approval subjects accepted by the local LunaFlux promotion catalog.
 /// Subject position, rather than caller-provided labels, binds each approval
 /// to its evidence class.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum LunaFluxPromotionAuthoritySubject {
   CandidateManifestAuthority
   OciImageAuthority
@@ -13,7 +14,7 @@ pub(all) enum LunaFluxPromotionAuthoritySubject {
   BenchmarkAuthority
   ControlContractAuthority
   InvocationContractAuthority
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LunaFluxPromotionAuthoritySubject with Debug::{to_repr}
@@ -59,12 +60,13 @@ priv struct LunaFluxPromotionAuthorityInput {
 ///|
 /// Untrusted facts checked against one immutable local authority catalog.
 /// Unlike `LunaFluxPromotionSubmission`, this type carries no caller claims.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct LunaFluxPromotionVerificationRequest {
   schema_version : String
   candidate : LunaFluxCandidateManifest
   serving : LunaFluxServingContract
   benchmark_evidence_digest : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend LunaFluxPromotionVerificationRequest with Debug::{to_repr}
@@ -79,11 +81,12 @@ pub extend LunaFluxPromotionVerificationRequest with ToJson::{to_json}
 pub extend LunaFluxPromotionVerificationRequest with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror LunaFluxPromotionCatalogError {
   UnsupportedPromotionAuthoritySchema
   InvalidPromotionAuthority(LunaFluxPromotionAuthoritySubject)
   ReusedPromotionAuthorityReceipt(LunaFluxPromotionAuthoritySubject)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend LunaFluxPromotionCatalogError with Debug::{to_repr}
@@ -100,6 +103,7 @@ pub struct LunaFluxPromotionCatalog {
 }
 
 ///|
+#derive(ToJson)
 priv struct LunaFluxControlDigestMaterial {
   target_profile_digest : String
   target_architecture : String
@@ -113,7 +117,7 @@ priv struct LunaFluxControlDigestMaterial {
   drain_path : String
   health_protocol : LunaFluxHealthProtocol
   drain_protocol : LunaFluxDrainProtocol
-} derive(ToJson)
+}
 
 ///|
 fn lunaflux_promotion_sha256(domain : String, material : String) -> String {

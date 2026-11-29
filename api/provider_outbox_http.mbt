@@ -1,8 +1,9 @@
 ///|
+#derive(FromJson)
 priv struct ProviderPaymentCheckoutIntent {
   idempotency_key : String
   period_id : String
-} derive(FromJson)
+}
 
 ///|
 fn commercial_provider_adapter_path(path : String) -> Bool {

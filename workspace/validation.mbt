@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq)
 pub(all) suberror WorkspaceContractError {
   UnsupportedVersion(String)
   MissingField(String)
@@ -9,7 +10,7 @@ pub(all) suberror WorkspaceContractError {
   LeaseMismatch(String)
   LeaseUnavailable(WorkspaceLeaseState)
   TransitionDenied(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend WorkspaceContractError with Debug::{to_repr}
@@ -18,6 +19,7 @@ pub extend WorkspaceContractError with Debug::{to_repr}
 pub extend WorkspaceContractError with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror WorkspaceDirectoryError {
   DuplicateRecord(String)
   RecordNotFound(String)
@@ -26,7 +28,7 @@ pub(all) suberror WorkspaceDirectoryError {
   AccessDenied(WorkspaceReadiness)
   ConcurrentRequestLimitExceeded(String)
   HourlyRequestLimitExceeded(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend WorkspaceDirectoryError with Debug::{to_repr}

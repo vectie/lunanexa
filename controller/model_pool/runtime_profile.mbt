@@ -1,12 +1,13 @@
 ///|
 /// Reviewed runtime data binds exact artifacts to execution options. The
 /// controller never chooses a parser or decoding algorithm by model name.
+#derive(Eq, ToJson, FromJson)
 pub(all) struct RuntimeProfile {
   artifact_digests : Array[String]
   architecture : String
   arguments : Array[String]
   speculative : Json?
-} derive(Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RuntimeProfile with Eq::{equal, not_equal}

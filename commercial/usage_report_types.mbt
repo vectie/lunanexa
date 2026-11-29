@@ -2,6 +2,7 @@
 /// Read-only, half-open service window. Empty project/meter selects all values.
 /// Grouping is project, cost-center, or meter. Intersecting records are included
 /// in full, never prorated; rows that cross a boundary are counted explicitly.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct UsageQuery {
   organization_id : String
   started_unix_ms : Int64
@@ -9,7 +10,7 @@ pub(all) struct UsageQuery {
   project_id : String
   meter : String
   group_by : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend UsageQuery with Debug::{to_repr}
@@ -24,6 +25,7 @@ pub extend UsageQuery with ToJson::{to_json}
 pub extend UsageQuery with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson)
 pub(all) struct UsageReportRow {
   cost_center_id : String
   cost_center_name : String
@@ -46,7 +48,7 @@ pub(all) struct UsageReportRow {
   recorded_unix_ms : Int64
   observation_available : Bool
   crosses_window : Bool
-} derive(Debug, Eq, ToJson)
+}
 
 ///|
 pub extend UsageReportRow with Debug::{to_repr}
@@ -59,6 +61,7 @@ pub extend UsageReportRow with ToJson::{to_json}
 
 ///|
 /// Different meters, units, currencies, scales and unpriced usage never merge.
+#derive(Debug, Eq, ToJson)
 pub(all) struct UsageReportGroup {
   group_id : String
   meter : String
@@ -70,7 +73,7 @@ pub(all) struct UsageReportGroup {
   unpriced_usage_count : Int32
   missing_observation_count : Int32
   crossing_window_count : Int32
-} derive(Debug, Eq, ToJson)
+}
 
 ///|
 pub extend UsageReportGroup with Debug::{to_repr}
@@ -82,11 +85,12 @@ pub extend UsageReportGroup with Eq::{not_equal, equal}
 pub extend UsageReportGroup with ToJson::{to_json}
 
 ///|
+#derive(Debug, Eq, ToJson)
 pub(all) struct UsageReport {
   query : UsageQuery
   rows : Array[UsageReportRow]
   groups : Array[UsageReportGroup]
-} derive(Debug, Eq, ToJson)
+}
 
 ///|
 pub extend UsageReport with Debug::{to_repr}

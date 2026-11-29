@@ -1,7 +1,7 @@
 ///|
 #warnings("-alert_unstable")
 fn render_governance_visual(value : @rabbita.Html) -> String {
-  @rabbita.render_to_string(() => @rabbita.Val::constant(value))
+  value.render_to_string()
 }
 
 ///|

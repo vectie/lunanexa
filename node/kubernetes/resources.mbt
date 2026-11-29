@@ -1,5 +1,6 @@
 ///|
 /// Deployment-owned settings, not fields accepted from an inference client.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RuntimeSettings {
   namespace_name : String
   node_name : String
@@ -25,7 +26,7 @@ pub(all) struct RuntimeSettings {
   /// node that is not part of one; a paired assignment on such a node is
   /// refused rather than started unable to reach its peer.
   fabric_address : String?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RuntimeSettings with Debug::{to_repr}
@@ -42,12 +43,13 @@ pub extend RuntimeSettings with FromJson::{from_json}
 ///|
 /// Resources must be installed in order: network policy, claim template, Pod.
 /// Artifact verification and assignment signature verification precede rendering.
+#derive(Debug, Eq)
 pub(all) struct RuntimeResources {
   name : String
   pod : Json
   claim_template : Json?
   network_policy : Json
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend RuntimeResources with Debug::{to_repr}

@@ -1,9 +1,10 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ReviewedSidecar {
   InferenceGateway
   TelemetryExporter
   CertificateReloader
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ReviewedSidecar with Debug::{to_repr}
@@ -18,11 +19,12 @@ pub extend ReviewedSidecar with ToJson::{to_json}
 pub extend ReviewedSidecar with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum SidecarEgress {
   ControllerOnly
   TelemetrySinkOnly
   Disabled
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend SidecarEgress with Debug::{to_repr}
@@ -37,6 +39,7 @@ pub extend SidecarEgress with ToJson::{to_json}
 pub extend SidecarEgress with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct SidecarProfile {
   name : ReviewedSidecar
   profile_version : String
@@ -47,7 +50,7 @@ pub(all) struct SidecarProfile {
   read_only_root : Bool
   drops_all_capabilities : Bool
   host_network : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend SidecarProfile with Debug::{to_repr}
@@ -62,10 +65,11 @@ pub extend SidecarProfile with ToJson::{to_json}
 pub extend SidecarProfile with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct SidecarRequest {
   profile : ReviewedSidecar
   configuration_ref : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend SidecarRequest with Debug::{to_repr}
@@ -80,11 +84,12 @@ pub extend SidecarRequest with ToJson::{to_json}
 pub extend SidecarRequest with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum SidecarRejection {
   ProfileNotAllowed
   DuplicateProfile
   InvalidConfigurationReference
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend SidecarRejection with Debug::{to_repr}
@@ -99,10 +104,11 @@ pub extend SidecarRejection with ToJson::{to_json}
 pub extend SidecarRejection with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum SidecarDecision {
   Accepted(Array[SidecarProfile])
   Rejected(SidecarRejection)
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend SidecarDecision with Debug::{to_repr}

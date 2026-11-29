@@ -21,9 +21,7 @@ test "operator secondary destinations remain reachable and expand on direct navi
     Audit,
   ]
   for route in routes {
-    let html = @rabbita.render_to_string(() => {
-      @rabbita.Val::constant(navigation(English, route, None))
-    })
+    let html = navigation(English, route, None).render_to_string()
     for destination in routes {
       assert_true(
         html.contains(

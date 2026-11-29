@@ -16,17 +16,20 @@ fn account_path(path : String) -> Bool {
 }
 
 ///|
+#derive(FromJson)
 priv struct SessionExchangeIntent {
   lifetime_ms : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct RegistrationIntent {
   invitation_secret : String?
   lifetime_ms : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct AccountInvitationIssueIntent {
   invitation_id : String
   email : String
@@ -34,9 +37,10 @@ priv struct AccountInvitationIssueIntent {
   tenant_ref : String
   project_id : String
   expires_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct AccountCreateIntent {
   account_id : String
   subject_ref : String
@@ -47,12 +51,13 @@ priv struct AccountCreateIntent {
   identity_receipt : String
   roles : Array[@account.AccountRole]
   state : @account.AccountState
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct AccountRolesIntent {
   roles : Array[@account.AccountRole]
-} derive(FromJson)
+}
 
 ///|
 fn decode_session_exchange(body : String) -> SessionExchangeIntent? {

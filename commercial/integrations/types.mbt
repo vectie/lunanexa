@@ -2,6 +2,7 @@
 pub let integration_schema_version : String = "lunanexa.commercial.integration.v1"
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror IntegrationError {
   InvalidInput(String)
   NotFound(String)
@@ -11,7 +12,7 @@ pub(all) suberror IntegrationError {
   InvalidTransition(String)
   EvidenceMismatch(String)
   UnverifiedCallback
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend IntegrationError with Debug::{to_repr}
@@ -20,10 +21,11 @@ pub extend IntegrationError with Debug::{to_repr}
 pub extend IntegrationError with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ReconciliationResult {
   Applied
   Replayed
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ReconciliationResult with Debug::{to_repr}
@@ -38,6 +40,7 @@ pub extend ReconciliationResult with ToJson::{to_json}
 pub extend ReconciliationResult with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ExternalRecordKind {
   IdentityVerification
   Payment
@@ -46,7 +49,7 @@ pub(all) enum ExternalRecordKind {
   PaymentRefund
   TaxInvoice
   QualifiedSignature
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ExternalRecordKind with Debug::{to_repr}
@@ -61,6 +64,7 @@ pub extend ExternalRecordKind with ToJson::{to_json}
 pub extend ExternalRecordKind with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum ExternalRecordState {
   Pending
   Submitted
@@ -73,7 +77,7 @@ pub(all) enum ExternalRecordState {
   Voided
   Credited
   Refunded
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ExternalRecordState with Debug::{to_repr}
@@ -88,6 +92,7 @@ pub extend ExternalRecordState with ToJson::{to_json}
 pub extend ExternalRecordState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ExternalRecord {
   record_id : String
   organization_id : String
@@ -103,7 +108,7 @@ pub(all) struct ExternalRecord {
   entitlement_transaction_ref : String?
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ExternalRecord with Debug::{to_repr}
@@ -118,6 +123,7 @@ pub extend ExternalRecord with ToJson::{to_json}
 pub extend ExternalRecord with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ExternalCallback {
   callback_id : String
   record_id : String
@@ -133,7 +139,7 @@ pub(all) struct ExternalCallback {
   provider_event_unix_ms : Int64
   received_unix_ms : Int64
   signature_verified : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ExternalCallback with Debug::{to_repr}
@@ -148,6 +154,7 @@ pub extend ExternalCallback with ToJson::{to_json}
 pub extend ExternalCallback with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ExternalRecordView {
   record_id : String
   organization_id : String
@@ -164,7 +171,7 @@ pub(all) struct ExternalRecordView {
   action_url : String?
   action_expires_unix_ms : Int64?
   updated_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ExternalRecordView with Debug::{to_repr}
@@ -181,6 +188,7 @@ pub extend ExternalRecordView with FromJson::{from_json}
 ///|
 /// Minimal machine-only intent claimed by the configured provider adapter.
 /// Tenant and human identity are deliberately absent.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ExternalProviderIntent {
   record_id : String
   kind : ExternalRecordKind
@@ -192,7 +200,7 @@ pub(all) struct ExternalProviderIntent {
   money_scale : Int32?
   expected_document_hash : String?
   created_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ExternalProviderIntent with Debug::{to_repr}
@@ -209,6 +217,7 @@ pub extend ExternalProviderIntent with FromJson::{from_json}
 ///|
 /// Adapter acknowledgement of a browser action. It cannot settle payment or
 /// execute a signature; only the independently signed provider callback can.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ExternalDispatchReceipt {
   record_id : String
   provider : String
@@ -217,7 +226,7 @@ pub(all) struct ExternalDispatchReceipt {
   action_url : String
   action_expires_unix_ms : Int64
   accepted_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend ExternalDispatchReceipt with Debug::{to_repr}
@@ -232,12 +241,13 @@ pub extend ExternalDispatchReceipt with ToJson::{to_json}
 pub extend ExternalDispatchReceipt with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct IntegrationSnapshot {
   schema_version : String
   organization_id : String
   records : Array[ExternalRecordView]
   reconciliation_exception_count : Int32
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend IntegrationSnapshot with Debug::{to_repr}
@@ -252,6 +262,7 @@ pub extend IntegrationSnapshot with ToJson::{to_json}
 pub extend IntegrationSnapshot with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct IntegrationDurableSnapshot {
   schema_version : String
   records : Array[ExternalRecord]
@@ -260,7 +271,7 @@ pub(all) struct IntegrationDurableSnapshot {
   /// Retired browser-action receipts retained for audit and replay rejection.
   dispatch_receipt_history : Array[ExternalDispatchReceipt]?
   reconciliation_exception_counts : Map[String, Int32]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend IntegrationDurableSnapshot with Debug::{to_repr}

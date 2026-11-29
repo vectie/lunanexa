@@ -1,7 +1,8 @@
 ///|
+#derive(Debug, Eq)
 pub(all) suberror DeliveryWorkerError {
   InvalidConfiguration(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend DeliveryWorkerError with Debug::{to_repr}
@@ -15,7 +16,7 @@ enum DeliveryAdapterConfig {
   AdapterConfigured(
     endpoint~ : String,
     bearer_token~ : String,
-    request_timeout_ms~ : Int32
+    request_timeout_ms~ : Int32,
   )
 }
 
@@ -251,10 +252,10 @@ pub async fn NotificationDeliveryWorker::run_forever(
   for ;; {
     let now = @async.now()
     {
-      errdefer (ignore(
-        self.store.record_worker_failure(now, "WorkerPassFailed"),
-      ) catch {
-        _ => ()
+      errdefer @async.protect_from_cancel(() => {
+        ignore(self.store.record_worker_failure(now, "WorkerPassFailed")) catch {
+          _ => ()
+        }
       })
       ignore(self.run_once(now))
     }
@@ -333,7 +334,7 @@ async fn call_adapter(
   let content_type = head.headers
     .get("content-type")
     .map(value => value.to_lower())
-  let buffer = @buffer.Buffer(size_hint=4096)
+  let buffer = @buffer.Buffer(capacity=4096)
   for total = 0 {
     let remaining = 4097 - total
     match stream.read_some(max_len=remaining.min(4096)) {
@@ -343,7 +344,7 @@ async fn call_adapter(
         if next > 4096 {
           return AdapterRejected("AdapterResponseTooLarge")
         }
-        buffer.write_bytes(chunk)
+        buffer.write_bytesview(chunk)
         continue next
       }
     }

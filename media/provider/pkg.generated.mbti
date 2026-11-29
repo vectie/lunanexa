@@ -10,53 +10,56 @@ import {
 // Values
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror ProviderError {
   InvalidConfiguration
   InvalidRequest
   Unavailable
   InvalidResponse
   ContentUnavailable
-} derive(Eq, @debug.Debug)
+}
 pub fn ProviderError::equal(Self, Self) -> Bool
 pub fn ProviderError::not_equal(Self, Self) -> Bool
 pub fn ProviderError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub(all) struct Observation {
   id : String
   state : @jobs.State
-  progress : Int?
-} derive(Eq, @debug.Debug)
+  progress : Int32?
+}
 pub fn Observation::equal(Self, Self) -> Bool
 pub fn Observation::not_equal(Self, Self) -> Bool
 pub fn Observation::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct Profile {
   model : String
   provider_model : String
-  widths : Array[Int]
-  heights : Array[Int]
-  maximum_frames : Int
-  maximum_fps : Int
-  maximum_steps : Int
+  widths : Array[Int32]
+  heights : Array[Int32]
+  maximum_frames : Int32
+  maximum_fps : Int32
+  maximum_steps : Int32
   sound_supported : Bool
   image_reference_supported : Bool?
   image_reference_required : Bool?
-} derive(Eq, ToJson, @json.FromJson)
+}
 pub fn Profile::equal(Self, Self) -> Bool
-pub fn Profile::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Profile::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Profile::not_equal(Self, Self) -> Bool
-pub fn Profile::to_json(Self) -> Json
+pub fn Profile::to_json(Self) -> @json.Json
 
 pub struct Provider {
   origin : String
   bearer : String?
   profile : Profile
-  timeout_ms : Int
+  timeout_ms : Int32
 }
 pub async fn Provider::content(Self, String, Int64, async (Bytes) -> Unit) -> Int64
 pub async fn Provider::delete(Self, String) -> Bool
-pub fn Provider::new(String, Profile, bearer? : String, timeout_ms? : Int) -> Self raise ProviderError
+pub fn Provider::new(String, Profile, bearer? : String, timeout_ms? : Int32) -> Self raise ProviderError
 pub async fn Provider::poll(Self, String) -> Observation
 pub async fn Provider::submit(Self, VideoRequest) -> Observation
 
@@ -67,7 +70,7 @@ pub struct VideoRequest {
 pub fn VideoRequest::decode(Profile, String, String) -> Self raise ProviderError
 pub fn VideoRequest::digest(Self) -> String
 pub fn VideoRequest::model(Self) -> String
-pub fn VideoRequest::within_workspace_budget(Self, Int, Int) -> Bool
+pub fn VideoRequest::within_workspace_budget(Self, Int32, Int32) -> Bool
 
 // Type aliases
 

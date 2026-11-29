@@ -26,7 +26,7 @@ async fn load_runtime_supervisor(
         if size > 65536 {
           fail("Kubernetes runtime configuration exceeds limit")
         }
-        buffer.write_bytes(bytes)
+        buffer.write_bytesview(bytes)
       }
       let settings : @kubernetes.RuntimeSettings = @json.from_json(
         @json.parse(@utf8.decode(buffer.to_bytes())),

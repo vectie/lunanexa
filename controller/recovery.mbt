@@ -1,10 +1,11 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum RecoveryAction {
   StartMissing(String)
   StopOrphan(String)
   ExpireLease(String)
   MarkNodeUnreachable(String)
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RecoveryAction with Debug::{to_repr}
@@ -19,10 +20,11 @@ pub extend RecoveryAction with ToJson::{to_json}
 pub extend RecoveryAction with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RecoveryPlan {
   controller_epoch : Int64
   actions : Array[RecoveryAction]
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend RecoveryPlan with Debug::{to_repr}

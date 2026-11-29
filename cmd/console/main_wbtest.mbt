@@ -568,9 +568,7 @@ test "Simplified Chinese connection drawer localizes security copy" {
     login_password: "",
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
-  let html = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(app_view(model, emit))
-  })
+  let html = app_view(model, emit).render_to_string()
   for
     value in [
       "控制器连接", "需要凭据", "账户会话", "推理令牌（可选）",
@@ -606,9 +604,7 @@ test "unauthenticated operator sees login gate instead of console shell" {
     login_password: "",
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
-  let html = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(app_view(model, emit))
-  })
+  let html = app_view(model, emit).render_to_string()
   assert_true(html.contains("Operator login"))
   assert_false(html.contains("Operator access starts here."))
   assert_false(html.contains("login-endpoint"))
@@ -648,9 +644,7 @@ test "unconfigured public HTTP origin renders login landing but blocks credentia
     login_password: "",
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
-  let html = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(app_view(model, emit))
-  })
+  let html = app_view(model, emit).render_to_string()
   assert_true(
     html.contains("This address is not the configured Operator origin"),
   )
@@ -688,9 +682,7 @@ test "remote HTTPS login offers OIDC and never renders static token fallback" {
     login_password: "",
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
-  let html = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(app_view(model, emit))
-  })
+  let html = app_view(model, emit).render_to_string()
   assert_true(html.contains("/auth/oidc/start?audience=operator"))
   assert_true(html.contains("Organization sign-in"))
   assert_true(html.contains("login-username"))
@@ -898,9 +890,7 @@ test "demo mode presents a read-only cluster snapshot" {
     login_password: "",
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
-  let html = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(app_view(model, emit))
-  })
+  let html = app_view(model, emit).render_to_string()
   assert_true(html.contains("Read-only demo snapshot"))
   assert_true(html.contains("4/4 machines running"))
 }
@@ -2631,31 +2621,23 @@ test "the alerts page renders its day calendar for the selected window" {
       alerts_window_test_row("alert-yesterday", 1789745400000L, Acknowledged),
     ],
   }
-  let today_html = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(
-      @ui.interactive_view(
-        state,
-        emit,
-        alerts_window=Today,
-        now_unix_ms=alerts_window_now_ms,
-      ),
-    )
-  })
+  let today_html = @ui.interactive_view(
+    state,
+    emit,
+    alerts_window=Today,
+    now_unix_ms=alerts_window_now_ms,
+  ).render_to_string()
   // The window picker is present and the counter follows the filtered set.
   assert_true(today_html.contains("alerts-window"))
   assert_true(today_html.contains("2026-09-19"))
   assert_false(today_html.contains("2026-09-18"))
   assert_true(today_html.contains("1 of 2 incidents shown"))
-  let all_html = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(
-      @ui.interactive_view(
-        state,
-        emit,
-        alerts_window=AllAlerts,
-        now_unix_ms=alerts_window_now_ms,
-      ),
-    )
-  })
+  let all_html = @ui.interactive_view(
+    state,
+    emit,
+    alerts_window=AllAlerts,
+    now_unix_ms=alerts_window_now_ms,
+  ).render_to_string()
   assert_true(all_html.contains("2026-09-19"))
   assert_true(all_html.contains("2026-09-18"))
   assert_true(all_html.contains("2 of 2 incidents shown"))
@@ -3283,9 +3265,7 @@ test "the interactive catalog view renders the template form for a live operator
     },
     operator_authenticated: true,
   }
-  let html = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(@ui.interactive_view(state, emit))
-  })
+  let html = @ui.interactive_view(state, emit).render_to_string()
   // The form is drawn beside the picker it feeds, and the operator's own draft
   // is what every control carries.
   assert_true(html.contains("id=\"template-model-picker\""))

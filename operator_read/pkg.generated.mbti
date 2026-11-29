@@ -10,27 +10,29 @@ import {
 // Errors
 
 // Types and methods
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct PageQuery {
   list : String
   query : String
   account_id : String
   cursor : String
-} derive(Eq, ToJson, @json.FromJson)
+}
 pub fn PageQuery::equal(Self, Self) -> Bool
-pub fn PageQuery::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn PageQuery::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn PageQuery::not_equal(Self, Self) -> Bool
-pub fn PageQuery::to_json(Self) -> Json
+pub fn PageQuery::to_json(Self) -> @json.Json
 
+#derive(@json.FromJson, @json.ToJson)
 pub(all) struct ReadPage {
-  items : Array[Json]
-  total : Int
-  page : Int
+  items : Array[@json.Json]
+  total : Int32
+  page : Int32
   previous_cursor : String
   next_cursor : String
-  summary : Map[String, Int]
-} derive(ToJson, @json.FromJson)
-pub fn ReadPage::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn ReadPage::to_json(Self) -> Json
+  summary : Map[String, Int32]
+}
+pub fn ReadPage::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn ReadPage::to_json(Self) -> @json.Json
 
 // Type aliases
 

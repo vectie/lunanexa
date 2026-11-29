@@ -10,15 +10,20 @@ import {
 // Errors
 
 // Types and methods
-type FontConfiguration derive(ToJson, @json.FromJson)
+#derive(@json.FromJson, @json.ToJson)
+type FontConfiguration
 
-type FontFile derive(ToJson, @json.FromJson)
+#derive(@json.FromJson, @json.ToJson)
+type FontFile
 
-type Manifest derive(ToJson)
+#derive(@json.ToJson)
+type Manifest
 
-type RenderJob derive(@json.FromJson)
+#derive(@json.FromJson)
+type RenderJob
 
-type VisualEvidence derive(ToJson)
+#derive(@json.ToJson)
+type VisualEvidence
 
 // Type aliases
 

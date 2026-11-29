@@ -2,6 +2,7 @@
 /// A deployment-owned, organization-scoped description of shared trial
 /// capacity. It does not reserve a node. Text offerings authorize unlimited
 /// organization-scoped keys only while the exact trial model binding remains.
+#derive(FromJson)
 pub(all) struct SharedTrialOffering {
   organization_id : String
   tenant_ref : String
@@ -12,7 +13,7 @@ pub(all) struct SharedTrialOffering {
   kind : String
   health_url : String
   public_url : String
-} derive(FromJson)
+}
 
 ///|
 pub extend SharedTrialOffering with FromJson::{from_json}

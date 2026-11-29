@@ -42,6 +42,7 @@ async fn send_json(
 }
 
 ///|
+#derive(Eq)
 priv enum ResponseMode {
   Healthy
   Redirect
@@ -51,7 +52,7 @@ priv enum ResponseMode {
   Forged
   KnowledgeStale
   PrivateFields
-} derive(Eq)
+}
 
 ///|
 fn diagnostics_body(mode : ResponseMode, correlation : String) -> String {

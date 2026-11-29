@@ -66,11 +66,12 @@ extern "c" fn native_value(
 extern "c" fn native_affected_rows(result : NativeResult) -> Int64 = "lunanexa_pg_affected_rows"
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror PostgresError {
   ConnectionFailed(String)
   QueryFailed(String)
   InvalidParameter(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend PostgresError with Debug::{to_repr}

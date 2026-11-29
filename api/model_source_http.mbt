@@ -35,13 +35,14 @@ fn model_source_signature_ref(uri : String) -> String {
 }
 
 ///|
+#derive(FromJson)
 priv struct AdoptVerifiedImportIntent {
   model_id : String
   version : String
   license_id : String
   compatible_architectures : Array[String]
   minimum_memory_mib : Int32
-} derive(FromJson)
+}
 
 ///|
 fn decode_adopt_verified_import(body : String) -> AdoptVerifiedImportIntent? {

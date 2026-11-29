@@ -1,7 +1,8 @@
 ///|
+#derive(Debug)
 suberror FontInspectError {
   InvalidFont(String)
-} derive(Debug)
+}
 
 ///|
 fn u16_be(data : Bytes, offset : Int32) -> Int32 raise FontInspectError {

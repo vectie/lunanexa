@@ -1,8 +1,9 @@
 ///|
+#derive(Debug, Eq, ToJson)
 pub(all) struct ModelScopeTree {
   revision : String
   files : Array[ModelScopeFile]
-} derive(Debug, Eq, ToJson)
+}
 
 ///|
 pub extend ModelScopeTree with Debug::{to_repr}

@@ -4,14 +4,16 @@ fn commercial_management_path(path : String) -> Bool {
 }
 
 ///|
+#derive(FromJson)
 priv struct CommercialRateRequest {
   event_id : String
   entry_id : String
   rate : @commercial.RateCard
   recorded_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct CommercialFinalizeRequest {
   period_id : String
   organization_id : String
@@ -22,9 +24,10 @@ priv struct CommercialFinalizeRequest {
   scale : Int32
   finalized_by : String
   finalized_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct CommercialAdjustmentRequest {
   adjustment_id : String
   organization_id : String
@@ -33,32 +36,35 @@ priv struct CommercialAdjustmentRequest {
   amount : @commercial.FixedMoney
   reason : String
   recorded_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct CommercialCommitmentApprovalRequest {
   organization_id : String
   commitment_id : String
   approver : String
   now_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct CommercialAgreementTransitionRequest {
   organization_id : String
   agreement_id : String
   actor_user_id : String
   next : @commercial.AgreementState
   updated_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
+#derive(FromJson)
 priv struct CommercialExportRequest {
   organization_id : String
   actor_user_id : String
   filter_project_id : String?
   generated_unix_ms : Int64
-} derive(FromJson)
+}
 
 ///|
 fn decode_organization(body : String) -> @commercial.Organization? {
@@ -307,9 +313,10 @@ fn commercial_organization_approval_path(path : String) -> String? {
 }
 
 ///|
+#derive(FromJson)
 priv struct OperatorOrganizationApprovalIntent {
   expected_legal_name : String
-} derive(FromJson)
+}
 
 ///|
 fn decode_operator_organization_approval(

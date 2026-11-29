@@ -1,7 +1,8 @@
 ///|
+#derive(FromJson)
 priv struct LoginStatusUser {
   id : String
-} derive(FromJson)
+}
 
 ///|
 async fn login_status_get(

@@ -24,17 +24,19 @@ pub fn validate_global_admin_settings(GlobalAdminSettings) -> Unit raise Setting
 pub fn validate_user_local_preferences(UserLocalPreferences) -> Unit raise SettingsError
 
 // Errors
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) suberror SettingsError {
   InvalidGlobalSetting(String)
   UserPreferenceExceedsGlobalPolicy(String)
   InvalidLocalPreference(String)
-} derive(Eq, ToJson, @debug.Debug)
+}
 pub fn SettingsError::equal(Self, Self) -> Bool
 pub fn SettingsError::not_equal(Self, Self) -> Bool
-pub fn SettingsError::to_json(Self) -> Json
+pub fn SettingsError::to_json(Self) -> @json.Json
 pub fn SettingsError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ControlTimingSettings {
   heartbeat_timeout_ms : Int64
   heartbeat_replay_window_ms : Int64
@@ -44,29 +46,31 @@ pub(all) struct ControlTimingSettings {
   bootstrap_token_max_lifetime_ms : Int64
   node_certificate_lifetime_ms : Int64
   node_certificate_renewal_lead_ms : Int64
-  node_reconcile_interval_ms : Int
-  materialization_heartbeat_interval_ms : Int
+  node_reconcile_interval_ms : Int32
+  materialization_heartbeat_interval_ms : Int32
   lease_receipt_stale_after_ms : Int64
   workspace_reservation_max_lifetime_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ControlTimingSettings::equal(Self, Self) -> Bool
-pub fn ControlTimingSettings::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ControlTimingSettings::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ControlTimingSettings::not_equal(Self, Self) -> Bool
-pub fn ControlTimingSettings::to_json(Self) -> Json
+pub fn ControlTimingSettings::to_json(Self) -> @json.Json
 pub fn ControlTimingSettings::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct EffectiveUserRequest {
   model_alias : String
   deadline_ms : Int64
-  max_output_units : Int
+  max_output_units : Int32
   global_generation : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn EffectiveUserRequest::equal(Self, Self) -> Bool
-pub fn EffectiveUserRequest::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn EffectiveUserRequest::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn EffectiveUserRequest::not_equal(Self, Self) -> Bool
-pub fn EffectiveUserRequest::to_json(Self) -> Json
+pub fn EffectiveUserRequest::to_json(Self) -> @json.Json
 pub fn EffectiveUserRequest::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct GlobalAdminSettings {
   schema_version : String
   generation : Int64
@@ -76,143 +80,153 @@ pub(all) struct GlobalAdminSettings {
   retention : RetentionSettings
   node_runtime : NodeRuntimeSettings
   telemetry_safety : TelemetrySafetySettings
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn GlobalAdminSettings::equal(Self, Self) -> Bool
-pub fn GlobalAdminSettings::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn GlobalAdminSettings::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn GlobalAdminSettings::not_equal(Self, Self) -> Bool
-pub fn GlobalAdminSettings::to_json(Self) -> Json
+pub fn GlobalAdminSettings::to_json(Self) -> @json.Json
 pub fn GlobalAdminSettings::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NodeRuntimeSettings {
-  container_pid_limit : Int
-  artifact_io_chunk_bytes : Int
+  container_pid_limit : Int32
+  artifact_io_chunk_bytes : Int32
   signature_artifact_maximum_bytes : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NodeRuntimeSettings::equal(Self, Self) -> Bool
-pub fn NodeRuntimeSettings::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NodeRuntimeSettings::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NodeRuntimeSettings::not_equal(Self, Self) -> Bool
-pub fn NodeRuntimeSettings::to_json(Self) -> Json
+pub fn NodeRuntimeSettings::to_json(Self) -> @json.Json
 pub fn NodeRuntimeSettings::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct PublicSettingsView {
   schema_version : String
   global_generation : Int64
   request_budgets : RequestBudgetSettings
   control_timing : ControlTimingSettings
   authorities : Array[SettingDescriptor]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn PublicSettingsView::equal(Self, Self) -> Bool
-pub fn PublicSettingsView::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn PublicSettingsView::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn PublicSettingsView::not_equal(Self, Self) -> Bool
-pub fn PublicSettingsView::to_json(Self) -> Json
+pub fn PublicSettingsView::to_json(Self) -> @json.Json
 pub fn PublicSettingsView::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct RequestBudgetSettings {
-  maximum_request_body_bytes : Int
-  response_cache_entries : Int
+  maximum_request_body_bytes : Int32
+  response_cache_entries : Int32
   openai_default_deadline_ms : Int64
   openai_max_deadline_ms : Int64
-  openai_default_output_units : Int
-  openai_max_output_units : Int
-  openai_max_input_units : Int
-  openai_max_accelerator_memory_mib : Int
-  runtime_stream_event_bytes : Int
-  runtime_stream_total_bytes : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  openai_default_output_units : Int32
+  openai_max_output_units : Int32
+  openai_max_input_units : Int32
+  openai_max_accelerator_memory_mib : Int32
+  runtime_stream_event_bytes : Int32
+  runtime_stream_total_bytes : Int32
+}
 pub fn RequestBudgetSettings::equal(Self, Self) -> Bool
-pub fn RequestBudgetSettings::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn RequestBudgetSettings::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn RequestBudgetSettings::not_equal(Self, Self) -> Bool
-pub fn RequestBudgetSettings::to_json(Self) -> Json
+pub fn RequestBudgetSettings::to_json(Self) -> @json.Json
 pub fn RequestBudgetSettings::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct RetentionSettings {
-  scheduler_decision_entries : Int
-  telemetry_sample_entries : Int
-  benchmark_run_entries : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  scheduler_decision_entries : Int32
+  telemetry_sample_entries : Int32
+  benchmark_run_entries : Int32
+}
 pub fn RetentionSettings::equal(Self, Self) -> Bool
-pub fn RetentionSettings::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn RetentionSettings::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn RetentionSettings::not_equal(Self, Self) -> Bool
-pub fn RetentionSettings::to_json(Self) -> Json
+pub fn RetentionSettings::to_json(Self) -> @json.Json
 pub fn RetentionSettings::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct SchedulerPolicySettings {
-  admission_capacity : Int
-  runtime_concurrency : Int
-  retry_attempts : Int
-  background_capacity_percent : Int
-  normal_capacity_percent : Int
-  warm_model_weight : Int
-  headroom_weight : Int
-  queue_weight : Int
-  reliability_weight : Int
-  utilization_weight : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  admission_capacity : Int32
+  runtime_concurrency : Int32
+  retry_attempts : Int32
+  background_capacity_percent : Int32
+  normal_capacity_percent : Int32
+  warm_model_weight : Int32
+  headroom_weight : Int32
+  queue_weight : Int32
+  reliability_weight : Int32
+  utilization_weight : Int32
+}
 pub fn SchedulerPolicySettings::equal(Self, Self) -> Bool
-pub fn SchedulerPolicySettings::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn SchedulerPolicySettings::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn SchedulerPolicySettings::not_equal(Self, Self) -> Bool
-pub fn SchedulerPolicySettings::to_json(Self) -> Json
+pub fn SchedulerPolicySettings::to_json(Self) -> @json.Json
 pub fn SchedulerPolicySettings::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum SettingAuthority {
   GlobalAdministrator
   EnterpriseUser
   LocalClient
   FixedSafetyBoundary
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn SettingAuthority::equal(Self, Self) -> Bool
-pub fn SettingAuthority::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn SettingAuthority::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn SettingAuthority::not_equal(Self, Self) -> Bool
-pub fn SettingAuthority::to_json(Self) -> Json
+pub fn SettingAuthority::to_json(Self) -> @json.Json
 pub fn SettingAuthority::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct SettingDescriptor {
   key : String
   authority : SettingAuthority
   restart_required : Bool
   description : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn SettingDescriptor::equal(Self, Self) -> Bool
-pub fn SettingDescriptor::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn SettingDescriptor::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn SettingDescriptor::not_equal(Self, Self) -> Bool
-pub fn SettingDescriptor::to_json(Self) -> Json
+pub fn SettingDescriptor::to_json(Self) -> @json.Json
 pub fn SettingDescriptor::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct TelemetrySafetySettings {
-  maximum_sensor_rows : Int
-  maximum_sensor_row_characters : Int
+  maximum_sensor_rows : Int32
+  maximum_sensor_row_characters : Int32
   maximum_memory_mib : Double
   maximum_accelerator_count : Double
   maximum_temperature_celsius : Double
   maximum_power_watts : Double
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn TelemetrySafetySettings::equal(Self, Self) -> Bool
-pub fn TelemetrySafetySettings::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn TelemetrySafetySettings::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn TelemetrySafetySettings::not_equal(Self, Self) -> Bool
-pub fn TelemetrySafetySettings::to_json(Self) -> Json
+pub fn TelemetrySafetySettings::to_json(Self) -> @json.Json
 pub fn TelemetrySafetySettings::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct UserLocalPreferences {
   locale : String
   default_model_alias : String
-  output_display_characters : Int
+  output_display_characters : Int32
   remember_last_model : Bool
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn UserLocalPreferences::equal(Self, Self) -> Bool
-pub fn UserLocalPreferences::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn UserLocalPreferences::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn UserLocalPreferences::not_equal(Self, Self) -> Bool
-pub fn UserLocalPreferences::to_json(Self) -> Json
+pub fn UserLocalPreferences::to_json(Self) -> @json.Json
 pub fn UserLocalPreferences::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct UserRequestPreferences {
   model_alias : String
   deadline_ms : Int64
-  max_output_units : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  max_output_units : Int32
+}
 pub fn UserRequestPreferences::equal(Self, Self) -> Bool
-pub fn UserRequestPreferences::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn UserRequestPreferences::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn UserRequestPreferences::not_equal(Self, Self) -> Bool
-pub fn UserRequestPreferences::to_json(Self) -> Json
+pub fn UserRequestPreferences::to_json(Self) -> @json.Json
 pub fn UserRequestPreferences::to_repr(Self) -> @debug.Repr
 
 // Type aliases

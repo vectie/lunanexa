@@ -47,7 +47,7 @@ extern "js" fn draft_host_json() -> String =
   #| }
 
 ///|
-extern "js" fn downloaded_draft_text() -> @js.Promise =
+extern "js" fn downloaded_draft_text() -> @js.Promise[@js.Value] =
   #| () => globalThis.__lunaDraftReopenFixture.blob.text()
 
 ///|
@@ -226,15 +226,11 @@ async fn verify_delayed_draft_read() -> Unit {
 }
 
 ///|
-test "compiled local file effects roundtrip errors cancellation repeats and delayed navigation" {
-  // Rabbita's supplied JS runner propagates any async assertion failure as a
-  // failing process. One sequential operation avoids overlapping global hosts.
-  @js.async_test(() => {
-    verify_draft_roundtrip()
-    verify_draft_read_errors()
-    verify_delayed_draft_read()
-    verify_created_drafts_file_boundary()
-  })
+async test "compiled local file effects roundtrip errors cancellation repeats and delayed navigation" {
+  verify_draft_roundtrip()
+  verify_draft_read_errors()
+  verify_delayed_draft_read()
+  verify_created_drafts_file_boundary()
 }
 
 ///|

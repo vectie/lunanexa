@@ -10,6 +10,7 @@ pub let issuer_readiness_contract_version : String = "lunanexa.machine-credentia
 ///|
 /// Retained evidence from a deployment-owned credential issuer health check.
 /// The controller does not infer issuer readiness from its local handoff store.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CredentialIssuerReadinessEvidence {
   version : String
   adapter_id : String
@@ -19,7 +20,7 @@ pub(all) struct CredentialIssuerReadinessEvidence {
   expires_unix_ms : Int64
   healthy : Bool
   signature : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CredentialIssuerReadinessEvidence with Debug::{to_repr}
@@ -34,6 +35,7 @@ pub extend CredentialIssuerReadinessEvidence with ToJson::{to_json}
 pub extend CredentialIssuerReadinessEvidence with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CredentialHandoffIssueIntent {
   request_id : String
   lease_id : String
@@ -42,7 +44,7 @@ pub(all) struct CredentialHandoffIssueIntent {
   ssh_port : Int32
   host_key_fingerprint : String
   issuer_redirect_url : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CredentialHandoffIssueIntent with Debug::{to_repr}
@@ -59,6 +61,7 @@ pub extend CredentialHandoffIssueIntent with FromJson::{from_json}
 ///|
 /// Operator intent before an external credential issuer has created its
 /// browser ceremony. Node and human subject are derived from the active lease.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CredentialIssuerRequestIntent {
   request_id : String
   lease_id : String
@@ -66,7 +69,7 @@ pub(all) struct CredentialIssuerRequestIntent {
   host_alias : String
   ssh_port : Int32
   host_key_fingerprint : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CredentialIssuerRequestIntent with Debug::{to_repr}
@@ -82,6 +85,7 @@ pub extend CredentialIssuerRequestIntent with FromJson::{from_json}
 
 ///|
 /// Durable minimal-disclosure issuer outbox record.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CredentialIssuerRequest {
   request_id : String
   lease_id : String
@@ -94,7 +98,7 @@ pub(all) struct CredentialIssuerRequest {
   expires_unix_ms : Int64
   issuer_redirect_url : String?
   dispatched_unix_ms : Int64?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CredentialIssuerRequest with Debug::{to_repr}
@@ -111,11 +115,12 @@ pub extend CredentialIssuerRequest with FromJson::{from_json}
 ///|
 /// Machine adapter receipt. It acknowledges ceremony creation only; it does
 /// not contain an SSH key, certificate, password, or node identity.
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CredentialIssuerDispatchReceipt {
   request_id : String
   issuer_redirect_url : String
   accepted_unix_ms : Int64
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CredentialIssuerDispatchReceipt with Debug::{to_repr}
@@ -130,6 +135,7 @@ pub extend CredentialIssuerDispatchReceipt with ToJson::{to_json}
 pub extend CredentialIssuerDispatchReceipt with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CredentialHandoffRecord {
   version : String
   handoff_ref : String
@@ -147,7 +153,7 @@ pub(all) struct CredentialHandoffRecord {
   expires_unix_ms : Int64
   redeemed_unix_ms : Int64?
   revoked_unix_ms : Int64?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CredentialHandoffRecord with Debug::{to_repr}
@@ -162,6 +168,7 @@ pub extend CredentialHandoffRecord with ToJson::{to_json}
 pub extend CredentialHandoffRecord with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CustomerCredentialHandoffView {
   handoff_ref : String
   lease_ref : String
@@ -174,7 +181,7 @@ pub(all) struct CustomerCredentialHandoffView {
   valid_until_unix_ms : Int64
   can_redeem : Bool
   can_recover : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CustomerCredentialHandoffView with Debug::{to_repr}
@@ -189,6 +196,7 @@ pub extend CustomerCredentialHandoffView with ToJson::{to_json}
 pub extend CustomerCredentialHandoffView with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CredentialHandoffRedemption {
   version : String
   handoff_ref : String
@@ -203,7 +211,7 @@ pub(all) struct CredentialHandoffRedemption {
   redemption_receipt : String
   one_time : Bool
   raw_secret_included : Bool
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CredentialHandoffRedemption with Debug::{to_repr}
@@ -218,11 +226,12 @@ pub extend CredentialHandoffRedemption with ToJson::{to_json}
 pub extend CredentialHandoffRedemption with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CredentialHandoffSnapshot {
   schema_version : String
   records : Array[CredentialHandoffRecord]
   issuer_requests : Array[CredentialIssuerRequest]?
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 pub extend CredentialHandoffSnapshot with Debug::{to_repr}
@@ -237,6 +246,7 @@ pub extend CredentialHandoffSnapshot with ToJson::{to_json}
 pub extend CredentialHandoffSnapshot with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror CredentialHandoffError {
   InvalidInput(String)
   InvalidSnapshot(String)
@@ -247,7 +257,7 @@ pub(all) suberror CredentialHandoffError {
   Revoked
   StaleGeneration
   IdempotencyConflict
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend CredentialHandoffError with Debug::{to_repr}

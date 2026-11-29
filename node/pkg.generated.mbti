@@ -34,7 +34,7 @@ pub fn inventory_without_host_resources(@contracts.NodeInventory) -> @contracts.
 
 pub fn parse_linux_cpu_times(String) -> (Int64, Int64) raise
 
-pub fn parse_linux_cpu_utilization_per_mille((Int64, Int64), (Int64, Int64)) -> Int raise
+pub fn parse_linux_cpu_utilization_per_mille((Int64, Int64), (Int64, Int64)) -> Int32 raise
 
 pub fn parse_linux_host_resources(String, String) -> HostResources raise
 
@@ -49,6 +49,7 @@ pub fn private_runtime_container_address(String) -> String raise RuntimeSupervis
 pub fn termination_report_signature(@contracts.RuntimeTerminationReport, String) -> String
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror ArtifactMaterializationError {
   InvalidConfiguration
   UnsupportedArtifactReference(String)
@@ -58,11 +59,12 @@ pub(all) suberror ArtifactMaterializationError {
   ArtifactSizeMismatch
   ArtifactDigestMismatch
   ArtifactSignatureInvalid
-} derive(Eq, @debug.Debug)
+}
 pub fn ArtifactMaterializationError::equal(Self, Self) -> Bool
 pub fn ArtifactMaterializationError::not_equal(Self, Self) -> Bool
 pub fn ArtifactMaterializationError::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) suberror NodeError {
   InvalidBootstrapToken
   BootstrapTokenExpired
@@ -73,43 +75,46 @@ pub(all) suberror NodeError {
   InvalidCertificateLifetime
   InvalidCertificateRenewal
   InvalidStateSchema
-} derive(Eq, @debug.Debug)
+}
 pub fn NodeError::equal(Self, Self) -> Bool
 pub fn NodeError::not_equal(Self, Self) -> Bool
 pub fn NodeError::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) suberror RuntimeSupervisorError {
   UnsupportedEngine(String)
   InvalidAssignmentIdentity(String)
   RuntimeCommandFailed(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn RuntimeSupervisorError::equal(Self, Self) -> Bool
 pub fn RuntimeSupervisorError::not_equal(Self, Self) -> Bool
 pub fn RuntimeSupervisorError::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) suberror TelemetryCollectorError {
   UnsupportedBinary(String)
-  CommandFailed(Int)
+  CommandFailed(Int32)
   MalformedSample(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn TelemetryCollectorError::equal(Self, Self) -> Bool
 pub fn TelemetryCollectorError::not_equal(Self, Self) -> Bool
 pub fn TelemetryCollectorError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct AcceleratorSensorSnapshot {
-  accelerator_count : Int
+  accelerator_count : Int32
   memory_used_mib : Double
   memory_total_mib : Double
   memory_measured : Bool
   utilization_per_mille : Double
   maximum_temperature_celsius : Double
   power_watts : Double
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AcceleratorSensorSnapshot::equal(Self, Self) -> Bool
-pub fn AcceleratorSensorSnapshot::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AcceleratorSensorSnapshot::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AcceleratorSensorSnapshot::not_equal(Self, Self) -> Bool
-pub fn AcceleratorSensorSnapshot::to_json(Self) -> Json
+pub fn AcceleratorSensorSnapshot::to_json(Self) -> @json.Json
 pub fn AcceleratorSensorSnapshot::to_repr(Self) -> @debug.Repr
 
 pub struct ArtifactMaterializer {
@@ -118,7 +123,7 @@ pub struct ArtifactMaterializer {
   credential : String
   node_id : String
   maximum_artifact_size_bytes : Int64
-  io_chunk_bytes : Int
+  io_chunk_bytes : Int32
   signature_maximum_bytes : Int64
   allow_http_loopback : Bool
   s3_sigv4 : S3SigV4Configuration?
@@ -127,24 +132,25 @@ pub struct ArtifactMaterializer {
 }
 pub async fn ArtifactMaterializer::cache_inventory(Self, @contracts.NodeInventory) -> @contracts.NodeInventory
 pub async fn[V : ArtifactSignatureVerifier] ArtifactMaterializer::materialize(Self, @contracts.DesiredAssignment, V) -> MaterializedArtifact
-pub async fn ArtifactMaterializer::open(String, String, String, node_id? : String, maximum_artifact_size_bytes? : Int64, io_chunk_bytes? : Int, signature_maximum_bytes? : Int64, allow_http_loopback? : Bool) -> Self
-pub async fn ArtifactMaterializer::open_s3(String, String, String, String, String, String, String?, maximum_artifact_size_bytes? : Int64, io_chunk_bytes? : Int, signature_maximum_bytes? : Int64, allow_http_loopback? : Bool) -> Self
+pub async fn ArtifactMaterializer::open(String, String, String, node_id? : String, maximum_artifact_size_bytes? : Int64, io_chunk_bytes? : Int32, signature_maximum_bytes? : Int64, allow_http_loopback? : Bool) -> Self
+pub async fn ArtifactMaterializer::open_s3(String, String, String, String, String, String, String?, maximum_artifact_size_bytes? : Int64, io_chunk_bytes? : Int32, signature_maximum_bytes? : Int64, allow_http_loopback? : Bool) -> Self
 pub fn ArtifactMaterializer::preparation_samples(Self, String, String, Int64) -> Array[@contracts.TelemetrySample]
 pub async fn ArtifactMaterializer::prune_unassigned(Self, Array[String], now_unix_ms? : Int64, idle_retention_ms? : Int64, high_watermark_bytes? : Int64, low_watermark_bytes? : Int64, pinned_digests? : Array[String]) -> Unit
 pub async fn ArtifactMaterializer::verified_cache_digests(Self) -> Array[String]
 
 type ArtifactPreparationProgress
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct BootstrapToken {
   token_id : String
   secret : String
   expires_unix_ms : Int64
   used : Bool
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn BootstrapToken::equal(Self, Self) -> Bool
-pub fn BootstrapToken::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn BootstrapToken::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn BootstrapToken::not_equal(Self, Self) -> Bool
-pub fn BootstrapToken::to_json(Self) -> Json
+pub fn BootstrapToken::to_json(Self) -> @json.Json
 pub fn BootstrapToken::to_repr(Self) -> @debug.Repr
 
 pub struct CosignArtifactSignatureVerifier {
@@ -173,16 +179,17 @@ pub fn EnrollmentService::restore(String) -> Self raise
 pub fn EnrollmentService::rotate(Self, String, String, Int64, certificate_lifetime_ms? : Int64) -> NodeCertificate raise NodeError
 pub fn EnrollmentService::snapshot(Self) -> String
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct EnrollmentSnapshot {
   schema_version : String
   tokens : Array[BootstrapToken]
   certificates : Array[NodeCertificate]
   authorities : Array[NodeAuthority]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn EnrollmentSnapshot::equal(Self, Self) -> Bool
-pub fn EnrollmentSnapshot::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn EnrollmentSnapshot::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn EnrollmentSnapshot::not_equal(Self, Self) -> Bool
-pub fn EnrollmentSnapshot::to_json(Self) -> Json
+pub fn EnrollmentSnapshot::to_json(Self) -> @json.Json
 pub fn EnrollmentSnapshot::to_repr(Self) -> @debug.Repr
 
 pub struct FileEnrollmentService {
@@ -200,33 +207,37 @@ pub async fn FileEnrollmentService::renew(Self, String, String, String, Int64, I
 pub async fn FileEnrollmentService::rotate(Self, String, String, Int64, certificate_lifetime_ms? : Int64) -> NodeCertificate
 pub async fn FileEnrollmentService::snapshot(Self) -> String
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct HostResources {
-  cpu_count : Int
+  cpu_count : Int32
   memory_total_mib : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn HostResources::equal(Self, Self) -> Bool
-pub fn HostResources::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn HostResources::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn HostResources::inventory(Self, @contracts.NodeInventory) -> @contracts.NodeInventory
 pub fn HostResources::not_equal(Self, Self) -> Bool
-pub fn HostResources::to_json(Self) -> Json
+pub fn HostResources::to_json(Self) -> @json.Json
 pub fn HostResources::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct HostUtilization {
   memory_total_mib : Int64
   memory_available_mib : Int64?
-  cpu_utilization_per_mille : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  cpu_utilization_per_mille : Int32
+}
 pub fn HostUtilization::equal(Self, Self) -> Bool
-pub fn HostUtilization::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn HostUtilization::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn HostUtilization::not_equal(Self, Self) -> Bool
-pub fn HostUtilization::to_json(Self) -> Json
+pub fn HostUtilization::to_json(Self) -> @json.Json
 pub fn HostUtilization::to_repr(Self) -> @debug.Repr
 
-type ManagedRevisionFile derive(@json.FromJson)
-pub fn ManagedRevisionFile::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+#derive(@json.FromJson)
+type ManagedRevisionFile
+pub fn ManagedRevisionFile::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 
-type ManagedRevisionManifest derive(@json.FromJson)
-pub fn ManagedRevisionManifest::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+#derive(@json.FromJson)
+type ManagedRevisionManifest
+pub fn ManagedRevisionManifest::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 
 pub(all) enum ManagedRuntimeSupervisor {
   Oci(OciRuntimeSupervisor)
@@ -260,7 +271,7 @@ pub struct NodeAgent {
 }
 pub fn NodeAgent::activate(Self) -> Unit
 pub fn NodeAgent::apply_directive(Self, @contracts.NodeDirective) -> Unit raise NodeError
-pub fn NodeAgent::assignment_count(Self) -> Int
+pub fn NodeAgent::assignment_count(Self) -> Int32
 pub fn NodeAgent::controller_epoch(Self) -> Int64
 pub fn NodeAgent::cordon(Self) -> Unit
 pub fn NodeAgent::drain(Self) -> Unit
@@ -278,6 +289,7 @@ pub fn NodeAgent::runtime_endpoints(Self, Int64) -> Array[@contracts.RuntimeEndp
 pub fn NodeAgent::snapshot(Self) -> NodeAgentSnapshot
 pub fn NodeAgent::state(Self) -> @contracts.NodeState
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NodeAgentSnapshot {
   schema_version : String
   node_id : String
@@ -287,46 +299,49 @@ pub(all) struct NodeAgentSnapshot {
   assignments : Array[@contracts.DesiredAssignment]
   ready_assignment_ids : Array[String]?
   directive_generation : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NodeAgentSnapshot::equal(Self, Self) -> Bool
-pub fn NodeAgentSnapshot::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NodeAgentSnapshot::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NodeAgentSnapshot::not_equal(Self, Self) -> Bool
-pub fn NodeAgentSnapshot::to_json(Self) -> Json
+pub fn NodeAgentSnapshot::to_json(Self) -> @json.Json
 pub fn NodeAgentSnapshot::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NodeAuthority {
   node_id : String
   secret_digest : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NodeAuthority::equal(Self, Self) -> Bool
-pub fn NodeAuthority::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NodeAuthority::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NodeAuthority::not_equal(Self, Self) -> Bool
-pub fn NodeAuthority::to_json(Self) -> Json
+pub fn NodeAuthority::to_json(Self) -> @json.Json
 pub fn NodeAuthority::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NodeCertificate {
   node_id : String
   serial : Int64
   issued_unix_ms : Int64
   expires_unix_ms : Int64
   public_key_ref : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NodeCertificate::equal(Self, Self) -> Bool
-pub fn NodeCertificate::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NodeCertificate::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NodeCertificate::not_equal(Self, Self) -> Bool
-pub fn NodeCertificate::to_json(Self) -> Json
+pub fn NodeCertificate::to_json(Self) -> @json.Json
 pub fn NodeCertificate::to_repr(Self) -> @debug.Repr
 
 pub struct OciRuntimeSupervisor {
   engine : String
   network : String
   engine_endpoint : String
-  pid_limit : Int
+  pid_limit : Int32
 }
 pub async fn OciRuntimeSupervisor::ensure_started(Self, @contracts.DesiredAssignment, MaterializedArtifact) -> RuntimeInstance
-pub fn OciRuntimeSupervisor::new(String, String, String, pid_limit? : Int) -> Self raise
+pub fn OciRuntimeSupervisor::new(String, String, String, pid_limit? : Int32) -> Self raise
 pub async fn OciRuntimeSupervisor::stop(Self, String) -> Unit
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct RuntimeInstance {
   assignment_id : String
   container_name : String
@@ -335,11 +350,11 @@ pub(all) struct RuntimeInstance {
   observed_state : @contracts.DeploymentState
   container_address : String
   endpoint : @contracts.RuntimeEndpoint?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn RuntimeInstance::equal(Self, Self) -> Bool
-pub fn RuntimeInstance::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn RuntimeInstance::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn RuntimeInstance::not_equal(Self, Self) -> Bool
-pub fn RuntimeInstance::to_json(Self) -> Json
+pub fn RuntimeInstance::to_json(Self) -> @json.Json
 pub fn RuntimeInstance::to_repr(Self) -> @debug.Repr
 
 type S3SigV4Configuration

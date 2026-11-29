@@ -21,6 +21,7 @@ pub impl ToJson for Owner with fn to_json(self) {
 }
 
 ///|
+#derive(FromJson)
 priv struct OwnerWire {
   tenant_ref : String
   subject_ref : String
@@ -28,7 +29,7 @@ priv struct OwnerWire {
   project_id : String
   order_id : String?
   workspace_lease_id : String?
-} derive(FromJson)
+}
 
 ///|
 pub extend Owner with FromJson::{from_json}

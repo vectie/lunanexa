@@ -1,6 +1,5 @@
 import {
   "vectie/lunanexa/telemetry",
-  "moonbitlang/async",
   "moonbitlang/async/fs",
   "moonbitlang/core/env",
   "moonbitlang/core/json",

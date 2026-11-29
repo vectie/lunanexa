@@ -1,12 +1,13 @@
 ///|
 /// Deployment approval is exact-template scoped, not a legal certification.
+#derive(FromJson)
 pub(all) struct OfflineTemplateApproval {
   template_id : String
   version : String
   locale : String
   sha256 : String
   approval_ref : String
-} derive(FromJson)
+}
 
 ///|
 pub extend OfflineTemplateApproval with FromJson::{from_json}

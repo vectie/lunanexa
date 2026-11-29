@@ -2,15 +2,17 @@
 /// Deployment-owned configuration for four independently operated replicas.
 /// This does not claim that they are signed managed deployments. Each pinned
 /// loopback proxy must target exactly one node, never a load-balanced service.
+#derive(FromJson)
 pub(all) struct EventTextReplica {
   node_id : String
   origin : String
-} derive(FromJson)
+}
 
 ///|
 pub extend EventTextReplica with FromJson::{from_json}
 
 ///|
+#derive(FromJson)
 pub(all) struct EventTextPool {
   model_alias : String
   served_model : String
@@ -18,7 +20,7 @@ pub(all) struct EventTextPool {
   image_digest : String
   artifact_digest : String
   replicas : Array[EventTextReplica]
-} derive(FromJson)
+}
 
 ///|
 pub extend EventTextPool with FromJson::{from_json}

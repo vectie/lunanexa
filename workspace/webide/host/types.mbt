@@ -1,4 +1,5 @@
 ///|
+#derive(FromJson)
 pub(all) struct HostConfig {
   namespace_name : String
   controller_namespace : String
@@ -21,13 +22,14 @@ pub(all) struct HostConfig {
   kubernetes_origin : String
   kubernetes_ca_file : String
   kubernetes_token_file : String
-} derive(FromJson)
+}
 
 ///|
 pub extend HostConfig with FromJson::{from_json}
 
 ///|
 /// Never derive a printable instance: API secrets must not reach diagnostics.
+#derive(FromJson, ToJson)
 struct ModelProxyConfig {
   delivery_id : String?
   client_id : String
@@ -40,7 +42,7 @@ struct ModelProxyConfig {
   expires_unix_ms : Int64
   controller_origin : String
   model_gateway_origin : String
-} derive(FromJson, ToJson)
+}
 
 ///|
 pub extend ModelProxyConfig with FromJson::{from_json}
@@ -76,11 +78,12 @@ pub struct WorkspaceHost {
 }
 
 ///|
+#derive(Debug, Eq)
 pub(all) suberror HostError {
   InvalidConfiguration
   ControllerRejected
   WorkspaceUnavailable
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend HostError with Debug::{to_repr}

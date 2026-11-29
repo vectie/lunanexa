@@ -1,8 +1,9 @@
 ///|
+#derive(Debug, Eq)
 pub(all) enum OfflineCommerceAudience {
   CustomerCommerce
   OperatorCommerce
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend OfflineCommerceAudience with Debug::{to_repr}
@@ -11,6 +12,7 @@ pub extend OfflineCommerceAudience with Debug::{to_repr}
 pub extend OfflineCommerceAudience with Eq::{not_equal, equal}
 
 ///|
+#derive(Eq)
 pub(all) struct OfflineCommerceState {
   locale : @i18n.Locale
   audience : OfflineCommerceAudience
@@ -43,12 +45,13 @@ pub(all) struct OfflineCommerceState {
   readiness_status : @offline.OfflineCommerceReadinessStatus
   readiness_capabilities : Array[@offline.OfflineCommerceCapabilityEvidence]
   readiness_blocker_codes : Array[String]
-} derive(Eq)
+}
 
 ///|
 pub extend OfflineCommerceState with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum OfflineCommerceConsequentialAction {
   PrepareTechnicalWorkspace(String, Int64)
   AuthorizeTechnicalOrder(String, Int64, String, String, String, Int64)
@@ -66,9 +69,9 @@ pub(all) enum OfflineCommerceConsequentialAction {
     String,
     String,
     Int64,
-    @offline.ReversalRecoveryDecision
+    @offline.ReversalRecoveryDecision,
   )
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend OfflineCommerceConsequentialAction with Debug::{to_repr}
@@ -77,11 +80,12 @@ pub extend OfflineCommerceConsequentialAction with Debug::{to_repr}
 pub extend OfflineCommerceConsequentialAction with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct OfflineCommerceConfirmation {
   action : OfflineCommerceConsequentialAction
   title : String
   evidence : String
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend OfflineCommerceConfirmation with Debug::{to_repr}
@@ -90,6 +94,7 @@ pub extend OfflineCommerceConfirmation with Debug::{to_repr}
 pub extend OfflineCommerceConfirmation with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct OfflineArtifactSummary {
   artifact_id : String
   order_id : String
@@ -102,7 +107,7 @@ pub(all) struct OfflineArtifactSummary {
   review_state : @offline.ArtifactReviewState
   submitted_by : String
   created_unix_ms : Int64
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend OfflineArtifactSummary with Debug::{to_repr}
@@ -111,6 +116,7 @@ pub extend OfflineArtifactSummary with Debug::{to_repr}
 pub extend OfflineArtifactSummary with Eq::{not_equal, equal}
 
 ///|
+#derive(Eq)
 pub(all) enum OfflineCommerceMessage {
   OpenContractDocuments(String)
   OpenAllocation(String)
@@ -136,7 +142,7 @@ pub(all) enum OfflineCommerceMessage {
   TechnicalTargetChanged(String)
   Refresh
   ClearNotice
-} derive(Eq)
+}
 
 ///|
 pub extend OfflineCommerceMessage with Eq::{not_equal, equal}
@@ -467,7 +473,7 @@ fn confirmation_for_action(
       target,
       grant,
       reference,
-      expires
+      expires,
     ) => {
       let deadline = if expires == 0L {
         "existing resource expiry (maximum one hour)"
@@ -2075,5 +2081,5 @@ pub fn interactive_view(
 ///|
 #warnings("-alert_unstable")
 pub fn render(state : OfflineCommerceState) -> String {
-  @rabbita.render_to_string(() => @rabbita.Val::constant(view(state)))
+  view(state).render_to_string()
 }

@@ -25,6 +25,7 @@ pub fn view(ContractDocumentsState) -> @html.Html
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub(all) enum ContractConfirmationField {
   EvidenceDigest
   SignedOn
@@ -33,11 +34,12 @@ pub(all) enum ContractConfirmationField {
   SuccessorReference
   SupersessionReason
   RejectionReason
-} derive(Eq, @debug.Debug)
+}
 pub fn ContractConfirmationField::equal(Self, Self) -> Bool
 pub fn ContractConfirmationField::not_equal(Self, Self) -> Bool
 pub fn ContractConfirmationField::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) enum ContractDocumentConfirmation {
   ConfirmInformation(String, Int64)
   RequestGeneration(String, Int64, String)
@@ -50,11 +52,12 @@ pub(all) enum ContractDocumentConfirmation {
   SubmitUndertaking(String, Int64, String, String)
   ReviseUndertaking(String, Int64)
   WithdrawUndertaking(String, String)
-} derive(Eq, @debug.Debug)
+}
 pub fn ContractDocumentConfirmation::equal(Self, Self) -> Bool
 pub fn ContractDocumentConfirmation::not_equal(Self, Self) -> Bool
 pub fn ContractDocumentConfirmation::to_repr(Self) -> @debug.Repr
 
+#derive(Eq)
 pub(all) enum ContractDocumentsMessage {
   OpenOrder(String)
   ClearOrderContext
@@ -91,10 +94,11 @@ pub(all) enum ContractDocumentsMessage {
   BeginWithdrawUndertaking(String)
   UploadUndertakingEvidence(String)
   DownloadDocument(String)
-} derive(Eq)
+}
 pub fn ContractDocumentsMessage::equal(Self, Self) -> Bool
 pub fn ContractDocumentsMessage::not_equal(Self, Self) -> Bool
 
+#derive(Eq)
 pub(all) struct ContractDocumentsState {
   locale : @i18n.Locale
   actor_owner : @contractdoc.ContractFieldOwner
@@ -126,7 +130,7 @@ pub(all) struct ContractDocumentsState {
   loading : Bool
   success_message : String?
   error_message : String?
-} derive(Eq)
+}
 pub fn ContractDocumentsState::current_manifest(Self) -> @contractdoc.ContractTemplateManifest?
 pub fn ContractDocumentsState::current_order(Self) -> String?
 pub fn ContractDocumentsState::equal(Self, Self) -> Bool
@@ -138,6 +142,7 @@ pub fn ContractDocumentsState::restore_order_context(Self) -> Self
 pub fn ContractDocumentsState::select_only_signed_scan(Self) -> Self
 pub fn ContractDocumentsState::update(Self, ContractDocumentsMessage) -> Self
 
+#derive(Eq, @debug.Debug)
 pub(all) enum ContractPacketCapability {
   SaveInformation
   ConfirmInformation
@@ -149,7 +154,7 @@ pub(all) enum ContractPacketCapability {
   RequestRenewal
   SubmitUndertaking
   ReviseUndertaking
-} derive(Eq, @debug.Debug)
+}
 pub fn ContractPacketCapability::equal(Self, Self) -> Bool
 pub fn ContractPacketCapability::not_equal(Self, Self) -> Bool
 pub fn ContractPacketCapability::to_repr(Self) -> @debug.Repr

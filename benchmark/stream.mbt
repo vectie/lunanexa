@@ -1,6 +1,7 @@
 ///|
 /// Sanitized evidence from a real streaming model request; never stores text
 /// or credentials. Token counts come from usage, not SSE chunk counts.
+#derive(ToJson, FromJson)
 pub(all) struct Sample {
   user : Int32
   concurrency : Int32
@@ -18,7 +19,7 @@ pub(all) struct Sample {
   timings : Map[String, Int64]
   cached_input_tokens : Int32?
   input_tokens : Int32?
-} derive(ToJson, FromJson)
+}
 
 ///|
 pub extend Sample with ToJson::{to_json}

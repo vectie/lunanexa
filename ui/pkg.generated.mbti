@@ -36,7 +36,7 @@ pub fn data_class_name(@contracts.DataClass) -> String
 
 pub fn data_class_options() -> Array[@contracts.DataClass]
 
-pub fn decode_model_pool_view(Json) -> ModelPoolView raise
+pub fn decode_model_pool_view(@json.Json) -> ModelPoolView raise
 
 pub fn default_model_tuning() -> ModelTuning
 
@@ -82,7 +82,7 @@ pub fn model_license_draft_valid(ModelLicenseDraft) -> Bool
 
 pub fn model_local_registration_valid(ConsoleState, ModelLocalRegistrationDraft) -> Bool
 
-pub fn open_alert_count(Array[NotificationRow]) -> Int
+pub fn open_alert_count(Array[NotificationRow]) -> Int32
 
 pub fn parse_alerts_window(String) -> AlertsWindow
 
@@ -130,11 +130,11 @@ pub fn template_flag_label(@i18n.Locale, TemplateFlag) -> String
 
 pub fn template_flag_value(TemplateDraft, TemplateFlag) -> Bool
 
-pub fn template_identifier_list(String, maximum~ : Int, identifier_length? : Int) -> Array[String]?
+pub fn template_identifier_list(String, maximum~ : Int32, identifier_length? : Int32) -> Array[String]?
 
 pub fn template_int64_field(String, maximum~ : Int64) -> Int64?
 
-pub fn template_int_field(String, maximum~ : Int) -> Int?
+pub fn template_int_field(String, maximum~ : Int32) -> Int32?
 
 pub fn template_readiness_path_valid(String) -> Bool
 
@@ -149,14 +149,16 @@ pub fn undertaking_allocation_available(ResourceDeliveryPanel) -> Bool
 pub fn view(ConsoleState) -> @html.Html
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror WorkflowError {
   InvalidSequence(OperatorCommand)
-} derive(Eq, @debug.Debug)
+}
 pub fn WorkflowError::equal(Self, Self) -> Bool
 pub fn WorkflowError::not_equal(Self, Self) -> Bool
 pub fn WorkflowError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct AccessGrantRow {
   grant_id : String
   user_id : String
@@ -164,23 +166,25 @@ pub(all) struct AccessGrantRow {
   scope : String
   expires_at : String
   state : @workspace.WorkspaceAccessGrantState
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AccessGrantRow::equal(Self, Self) -> Bool
-pub fn AccessGrantRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AccessGrantRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AccessGrantRow::not_equal(Self, Self) -> Bool
-pub fn AccessGrantRow::to_json(Self) -> Json
+pub fn AccessGrantRow::to_json(Self) -> @json.Json
 pub fn AccessGrantRow::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct AccessOrganizationOption {
   organization_id : String
   display_name : String
   tenant_ref : String
-} derive(Eq, ToJson, @json.FromJson)
+}
 pub fn AccessOrganizationOption::equal(Self, Self) -> Bool
-pub fn AccessOrganizationOption::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AccessOrganizationOption::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AccessOrganizationOption::not_equal(Self, Self) -> Bool
-pub fn AccessOrganizationOption::to_json(Self) -> Json
+pub fn AccessOrganizationOption::to_json(Self) -> @json.Json
 
+#derive(Eq)
 pub(all) struct AccessPackageDraft {
   identity_issuer : String
   identity_subject : String
@@ -188,12 +192,13 @@ pub(all) struct AccessPackageDraft {
   email : String
   organization_id : String
   tenant_ref : String
-  lifetime_days : Int
+  lifetime_days : Int32
   identity_verified : Bool
-} derive(Eq)
+}
 pub fn AccessPackageDraft::equal(Self, Self) -> Bool
 pub fn AccessPackageDraft::not_equal(Self, Self) -> Bool
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct AccessPackageView {
   package_id : String
   account_id : String
@@ -218,13 +223,14 @@ pub(all) struct AccessPackageView {
   ready : Bool
   can_enable : Bool
   state : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AccessPackageView::equal(Self, Self) -> Bool
-pub fn AccessPackageView::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AccessPackageView::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AccessPackageView::not_equal(Self, Self) -> Bool
-pub fn AccessPackageView::to_json(Self) -> Json
+pub fn AccessPackageView::to_json(Self) -> @json.Json
 pub fn AccessPackageView::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @json.FromJson)
 pub(all) struct AccountChoice {
   account_id : String
   subject_ref : String
@@ -232,11 +238,12 @@ pub(all) struct AccountChoice {
   email : String
   roles : Array[UiAccountRole]
   state : UiAccountState
-} derive(Eq, @json.FromJson)
+}
 pub fn AccountChoice::equal(Self, Self) -> Bool
-pub fn AccountChoice::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AccountChoice::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AccountChoice::not_equal(Self, Self) -> Bool
 
+#derive(Eq)
 pub(all) struct AccountInviteDraft {
   account_id : String
   subject_ref : String
@@ -246,10 +253,11 @@ pub(all) struct AccountInviteDraft {
   email : String
   identity_receipt : String
   roles : Array[UiAccountRole]
-} derive(Eq)
+}
 pub fn AccountInviteDraft::equal(Self, Self) -> Bool
 pub fn AccountInviteDraft::not_equal(Self, Self) -> Bool
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct AccountView {
   account_id : String
   subject_ref : String
@@ -261,13 +269,14 @@ pub(all) struct AccountView {
   state : UiAccountState
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AccountView::equal(Self, Self) -> Bool
-pub fn AccountView::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AccountView::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AccountView::not_equal(Self, Self) -> Bool
-pub fn AccountView::to_json(Self) -> Json
+pub fn AccountView::to_json(Self) -> @json.Json
 pub fn AccountView::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct AgreementRow {
   agreement_id : String
   agreement_type : String
@@ -275,51 +284,55 @@ pub(all) struct AgreementRow {
   organization_id : String
   state : String
   evidence_receipt : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AgreementRow::equal(Self, Self) -> Bool
-pub fn AgreementRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AgreementRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AgreementRow::not_equal(Self, Self) -> Bool
-pub fn AgreementRow::to_json(Self) -> Json
+pub fn AgreementRow::to_json(Self) -> @json.Json
 pub fn AgreementRow::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum AlertsWindow {
   Today
   Last7Days
   Last30Days
   AllAlerts
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AlertsWindow::equal(Self, Self) -> Bool
-pub fn AlertsWindow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AlertsWindow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AlertsWindow::label(Self, @i18n.Locale) -> String
 pub fn AlertsWindow::not_equal(Self, Self) -> Bool
 pub fn AlertsWindow::storage_value(Self) -> String
-pub fn AlertsWindow::to_json(Self) -> Json
+pub fn AlertsWindow::to_json(Self) -> @json.Json
 pub fn AlertsWindow::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) struct AnnouncementDraft {
   announcement_id : String
   tenant_ref : String
   title : String
   body : String
   expires_unix_ms : String
-} derive(Eq, @debug.Debug)
+}
 pub fn AnnouncementDraft::equal(Self, Self) -> Bool
 pub fn AnnouncementDraft::not_equal(Self, Self) -> Bool
 pub fn AnnouncementDraft::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct AuditRow {
   actor : String
   decision : String
   evidence : String
   result : String
   receipt : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn AuditRow::equal(Self, Self) -> Bool
-pub fn AuditRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn AuditRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn AuditRow::not_equal(Self, Self) -> Bool
-pub fn AuditRow::to_json(Self) -> Json
+pub fn AuditRow::to_json(Self) -> @json.Json
 pub fn AuditRow::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct BrowserSessionView {
   session_id : String
   account_id : String
@@ -327,13 +340,14 @@ pub(all) struct BrowserSessionView {
   expires_unix_ms : Int64
   last_used_unix_ms : Int64
   revoked_unix_ms : Int64?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn BrowserSessionView::equal(Self, Self) -> Bool
-pub fn BrowserSessionView::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn BrowserSessionView::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn BrowserSessionView::not_equal(Self, Self) -> Bool
-pub fn BrowserSessionView::to_json(Self) -> Json
+pub fn BrowserSessionView::to_json(Self) -> @json.Json
 pub fn BrowserSessionView::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ComputeLeaseRow {
   lease_id : String
   user_id : String
@@ -343,25 +357,27 @@ pub(all) struct ComputeLeaseRow {
   started_at : String
   expires_at : String
   state : @workspace.WorkspaceLeaseState
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ComputeLeaseRow::equal(Self, Self) -> Bool
-pub fn ComputeLeaseRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ComputeLeaseRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ComputeLeaseRow::not_equal(Self, Self) -> Bool
-pub fn ComputeLeaseRow::to_json(Self) -> Json
+pub fn ComputeLeaseRow::to_json(Self) -> @json.Json
 pub fn ComputeLeaseRow::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Confirmation {
   action : DestructiveAction
   scope : String
   receipt : String
   confirmed : Bool
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn Confirmation::equal(Self, Self) -> Bool
-pub fn Confirmation::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Confirmation::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Confirmation::not_equal(Self, Self) -> Bool
-pub fn Confirmation::to_json(Self) -> Json
+pub fn Confirmation::to_json(Self) -> @json.Json
 pub fn Confirmation::to_repr(Self) -> @debug.Repr
 
+#derive(Eq)
 pub(all) enum ConsoleMessage {
   ModelPoolSelect(String)
   ModelPoolSpeculativeSelect(String)
@@ -454,7 +470,7 @@ pub(all) enum ConsoleMessage {
   AssignAlertToSelf(String, Int64)
   SilenceAlert(String, Int64)
   ResolveAlert(String, Int64)
-  BeginRedriveNotificationDelivery(String, Int, Int64)
+  BeginRedriveNotificationDelivery(String, Int32, Int64)
   AccountInviteIdChanged(String)
   AccountInviteSubjectRefChanged(String)
   AccountInviteIssuerChanged(String)
@@ -469,13 +485,13 @@ pub(all) enum ConsoleMessage {
   AnnouncementTitleChanged(String)
   AnnouncementBodyChanged(String)
   AnnouncementExpiryChanged(String)
-  AnnouncementLifetimeChosen(Int)
+  AnnouncementLifetimeChosen(Int32)
   SubmitAnnouncement
   AccessPackageIssuerChanged(String)
   RegisteredAccessAccountChanged(String)
   AccessRecordAccountChanged(String)
   ListQueryChanged(OperatorList, String)
-  ListPageChanged(OperatorList, Int)
+  ListPageChanged(OperatorList, Int32)
   CopyReference(String)
   SubmitRegisteredAccess
   AccessPackageSubjectChanged(String)
@@ -483,7 +499,7 @@ pub(all) enum ConsoleMessage {
   AccessPackageEmailChanged(String)
   AccessPackageOrganizationChanged(String)
   AccessPackageTenantChanged(String)
-  AccessPackageLifetimeChanged(Int)
+  AccessPackageLifetimeChanged(Int32)
   ToggleAccessPackageIdentityVerified
   SubmitAccessPackage
   EnableAccessPackage(String)
@@ -493,10 +509,11 @@ pub(all) enum ConsoleMessage {
   BeginSetAccountRoles(String, Array[UiAccountRole])
   OfflineCommerce(@offline_commerce.OfflineCommerceMessage)
   ContractDocuments(@contract_documents.ContractDocumentsMessage)
-} derive(Eq)
+}
 pub fn ConsoleMessage::equal(Self, Self) -> Bool
 pub fn ConsoleMessage::not_equal(Self, Self) -> Bool
 
+#derive(Eq)
 pub(all) struct ConsoleState {
   remote_list_pages : Map[OperatorList, RemoteListPage]
   account_choices : Array[AccountChoice]?
@@ -572,26 +589,28 @@ pub(all) struct ConsoleState {
   quick_deployment_id : String
   quick_template : String
   quick_topology : QuickTopology
-} derive(Eq)
+}
 pub fn ConsoleState::equal(Self, Self) -> Bool
 pub fn ConsoleState::not_equal(Self, Self) -> Bool
 pub fn ConsoleState::open_access_step(Self, String, String, OperatorRoute) -> Self
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct CostCenterRow {
   cost_center_id : String
   organization_id : String
   display_name : String
   parent_cost_center_id : String
-  project_count : Int
+  project_count : Int32
   provisional_spend : String
   budget_posture : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn CostCenterRow::equal(Self, Self) -> Bool
-pub fn CostCenterRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn CostCenterRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn CostCenterRow::not_equal(Self, Self) -> Bool
-pub fn CostCenterRow::to_json(Self) -> Json
+pub fn CostCenterRow::to_json(Self) -> @json.Json
 pub fn CostCenterRow::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct DeploymentRow {
   model_digest : String
   node_id : String
@@ -601,13 +620,14 @@ pub(all) struct DeploymentRow {
   desired : @contracts.DeploymentState
   observed : @contracts.DeploymentState
   placement_reason : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn DeploymentRow::equal(Self, Self) -> Bool
-pub fn DeploymentRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn DeploymentRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn DeploymentRow::not_equal(Self, Self) -> Bool
-pub fn DeploymentRow::to_json(Self) -> Json
+pub fn DeploymentRow::to_json(Self) -> @json.Json
 pub fn DeploymentRow::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum DestructiveAction {
   CordonNode(String)
   UncordonNode(String)
@@ -622,18 +642,19 @@ pub(all) enum DestructiveAction {
   RevokeEnterpriseMembership(String)
   EndComputeLease(String)
   TerminateExclusiveNodeLease(String, Int64)
-  RedriveNotificationDelivery(String, Int, Int64)
+  RedriveNotificationDelivery(String, Int32, Int64)
   ActivateAccount(String)
   SuspendAccount(String)
   RevokeAccount(String)
   SetAccountRoles(String, Array[UiAccountRole])
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn DestructiveAction::equal(Self, Self) -> Bool
-pub fn DestructiveAction::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn DestructiveAction::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn DestructiveAction::not_equal(Self, Self) -> Bool
-pub fn DestructiveAction::to_json(Self) -> Json
+pub fn DestructiveAction::to_json(Self) -> @json.Json
 pub fn DestructiveAction::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct EnterpriseLeaseRequestRow {
   request_id : String
   organization_id : String
@@ -644,13 +665,14 @@ pub(all) struct EnterpriseLeaseRequestRow {
   state : String
   generation : Int64
   assigned_node_id : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn EnterpriseLeaseRequestRow::equal(Self, Self) -> Bool
-pub fn EnterpriseLeaseRequestRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn EnterpriseLeaseRequestRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn EnterpriseLeaseRequestRow::not_equal(Self, Self) -> Bool
-pub fn EnterpriseLeaseRequestRow::to_json(Self) -> Json
+pub fn EnterpriseLeaseRequestRow::to_json(Self) -> @json.Json
 pub fn EnterpriseLeaseRequestRow::to_repr(Self) -> @debug.Repr
 
+#derive(Eq)
 pub(all) struct EventTrialDraft {
   event_id : String
   title : String
@@ -663,10 +685,11 @@ pub(all) struct EventTrialDraft {
   model : String
   nodes : Array[String]
   per_node_concurrency : String
-} derive(Eq)
+}
 pub fn EventTrialDraft::equal(Self, Self) -> Bool
 pub fn EventTrialDraft::not_equal(Self, Self) -> Bool
 
+#derive(Eq)
 pub(all) enum EventTrialMessage {
   Field(String, String)
   ToggleNode(String)
@@ -674,20 +697,22 @@ pub(all) enum EventTrialMessage {
   Edit(String)
   Save
   SetRegistration(String, Bool)
-} derive(Eq)
+}
 pub fn EventTrialMessage::equal(Self, Self) -> Bool
 pub fn EventTrialMessage::not_equal(Self, Self) -> Bool
 
+#derive(Eq)
 pub(all) struct EventTrialPanel {
   draft : EventTrialDraft
   events : Array[@event_trial.View]?
   public_origin : String
   now_unix_ms : Int64
   editing : Bool
-} derive(Eq)
+}
 pub fn EventTrialPanel::equal(Self, Self) -> Bool
 pub fn EventTrialPanel::not_equal(Self, Self) -> Bool
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ExclusiveNodeLeaseRow {
   lease_id : String
   node_id : String
@@ -696,20 +721,22 @@ pub(all) struct ExclusiveNodeLeaseRow {
   expires_at : String
   state : String
   generation : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ExclusiveNodeLeaseRow::equal(Self, Self) -> Bool
-pub fn ExclusiveNodeLeaseRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ExclusiveNodeLeaseRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ExclusiveNodeLeaseRow::not_equal(Self, Self) -> Bool
-pub fn ExclusiveNodeLeaseRow::to_json(Self) -> Json
+pub fn ExclusiveNodeLeaseRow::to_json(Self) -> @json.Json
 pub fn ExclusiveNodeLeaseRow::to_repr(Self) -> @debug.Repr
 
+#derive(Eq)
 pub(all) struct ListPage {
   query : String
-  page : Int
-} derive(Eq)
+  page : Int32
+}
 pub fn ListPage::equal(Self, Self) -> Bool
 pub fn ListPage::not_equal(Self, Self) -> Bool
 
+#derive(Eq, @debug.Debug)
 pub(all) struct ModelAdoptionDraft {
   import_id : String
   model_id : String
@@ -717,52 +744,55 @@ pub(all) struct ModelAdoptionDraft {
   license_id : String
   compatible_architectures : String
   minimum_memory_mib : String
-} derive(Eq, @debug.Debug)
+}
 pub fn ModelAdoptionDraft::equal(Self, Self) -> Bool
 pub fn ModelAdoptionDraft::not_equal(Self, Self) -> Bool
 pub fn ModelAdoptionDraft::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) struct ModelAliasDraft {
   model_id : String
   version : String
   alias_name : String
-} derive(Eq, @debug.Debug)
+}
 pub fn ModelAliasDraft::equal(Self, Self) -> Bool
 pub fn ModelAliasDraft::not_equal(Self, Self) -> Bool
 pub fn ModelAliasDraft::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @json.FromJson)
 pub(all) struct ModelBenchmarkSample {
-  status : Int?
+  status : Int32?
   error : String?
-  cached_input_tokens : Int?
-  input_tokens : Int?
-  user : Int
-  concurrency : Int
-  round : Int
-  output_tokens : Int
+  cached_input_tokens : Int32?
+  input_tokens : Int32?
+  user : Int32
+  concurrency : Int32
+  round : Int32
+  output_tokens : Int32
   ttft_ms : Int64
   decode_tokens_per_second : Double
   end_to_end_tokens_per_second : Double
   valid : Bool
   timings : Map[String, Int64]
-} derive(Eq, @json.FromJson)
+}
 pub fn ModelBenchmarkSample::equal(Self, Self) -> Bool
-pub fn ModelBenchmarkSample::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ModelBenchmarkSample::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ModelBenchmarkSample::not_equal(Self, Self) -> Bool
 
+#derive(Eq, @json.FromJson)
 pub(all) struct ModelBenchmarkView {
   tuning : ModelTuning?
   quality_samples : Array[ModelBenchmarkSample]
   status : String
   phase : String
-  prepared_users : Int
-  cleaned_users : Int
+  prepared_users : Int32
+  cleaned_users : Int32
   samples : Array[ModelBenchmarkSample]
-  node_counts : Map[String, Int]
+  node_counts : Map[String, Int32]
   wall_ms : Int64
   error : String
   warmup_samples : Array[ModelBenchmarkSample]
-  speculative_tokens : Int
+  speculative_tokens : Int32
   model : String
   artifact_digest : String
   runtime_image : String
@@ -770,20 +800,21 @@ pub(all) struct ModelBenchmarkView {
   run_id : String
   node_ids : Array[String]?
   quality_suite_digest : String?
-  quality_node_counts : Map[String, Int]?
-} derive(Eq, @json.FromJson)
+  quality_node_counts : Map[String, Int32]?
+}
 pub fn ModelBenchmarkView::equal(Self, Self) -> Bool
-pub fn ModelBenchmarkView::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ModelBenchmarkView::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ModelBenchmarkView::not_equal(Self, Self) -> Bool
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ModelImportRow {
   import_id : String
   source : String
   model_id : String
   revision : String
   state : ModelImportState
-  files_total : Int
-  files_completed : Int
+  files_total : Int32
+  files_completed : Int32
   bytes_total : Int64
   bytes_completed : Int64
   manifest_digest : String
@@ -794,13 +825,14 @@ pub(all) struct ModelImportRow {
   cancel_requested : Bool
   created_unix_ms : Int64
   updated_unix_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ModelImportRow::equal(Self, Self) -> Bool
-pub fn ModelImportRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ModelImportRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ModelImportRow::not_equal(Self, Self) -> Bool
-pub fn ModelImportRow::to_json(Self) -> Json
+pub fn ModelImportRow::to_json(Self) -> @json.Json
 pub fn ModelImportRow::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum ModelImportState {
   Queued
   Downloading
@@ -808,64 +840,70 @@ pub(all) enum ModelImportState {
   Verified
   Failed
   Cancelled
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ModelImportState::equal(Self, Self) -> Bool
-pub fn ModelImportState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ModelImportState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ModelImportState::not_equal(Self, Self) -> Bool
-pub fn ModelImportState::to_json(Self) -> Json
+pub fn ModelImportState::to_json(Self) -> @json.Json
 pub fn ModelImportState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) struct ModelLicenseDraft {
   model_id : String
   version : String
   license_id : String
   evidence_ref : String
-} derive(Eq, @debug.Debug)
+}
 pub fn ModelLicenseDraft::equal(Self, Self) -> Bool
 pub fn ModelLicenseDraft::not_equal(Self, Self) -> Bool
 pub fn ModelLicenseDraft::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ModelLocalDirectoryListing {
   directories : Array[ModelLocalDirectoryRow]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ModelLocalDirectoryListing::equal(Self, Self) -> Bool
-pub fn ModelLocalDirectoryListing::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ModelLocalDirectoryListing::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ModelLocalDirectoryListing::not_equal(Self, Self) -> Bool
-pub fn ModelLocalDirectoryListing::to_json(Self) -> Json
+pub fn ModelLocalDirectoryListing::to_json(Self) -> @json.Json
 pub fn ModelLocalDirectoryListing::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ModelLocalDirectoryRow {
   directory : String
-  files : Int
+  files : Int32
   bytes : Int64
   registered : Bool
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ModelLocalDirectoryRow::equal(Self, Self) -> Bool
-pub fn ModelLocalDirectoryRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ModelLocalDirectoryRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ModelLocalDirectoryRow::not_equal(Self, Self) -> Bool
-pub fn ModelLocalDirectoryRow::to_json(Self) -> Json
+pub fn ModelLocalDirectoryRow::to_json(Self) -> @json.Json
 pub fn ModelLocalDirectoryRow::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ModelLocalRegistrationDraft {
   directory : String
   repository : String
   revision : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ModelLocalRegistrationDraft::equal(Self, Self) -> Bool
-pub fn ModelLocalRegistrationDraft::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ModelLocalRegistrationDraft::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ModelLocalRegistrationDraft::not_equal(Self, Self) -> Bool
-pub fn ModelLocalRegistrationDraft::to_json(Self) -> Json
+pub fn ModelLocalRegistrationDraft::to_json(Self) -> @json.Json
 pub fn ModelLocalRegistrationDraft::to_repr(Self) -> @debug.Repr
 
+#derive(Eq)
 pub(all) struct ModelPoolPanel {
   tuning_draft : Map[String, String]
   view : ModelPoolView?
   model : String
   speculative_tokens : String
-} derive(Eq)
+}
 pub fn ModelPoolPanel::equal(Self, Self) -> Bool
 pub fn ModelPoolPanel::not_equal(Self, Self) -> Bool
 
+#derive(Eq, @json.FromJson)
 pub(all) struct ModelPoolReplica {
   node_id : String
   deployment : String
@@ -874,16 +912,17 @@ pub(all) struct ModelPoolReplica {
   switched : Bool
   ready : Bool
   progress : String
-  speculative_tokens : Int
+  speculative_tokens : Int32
   configuration_ready : Bool
   selected : Bool?
   display_name : String?
   paused : Bool?
-} derive(Eq, @json.FromJson)
+}
 pub fn ModelPoolReplica::equal(Self, Self) -> Bool
-pub fn ModelPoolReplica::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ModelPoolReplica::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ModelPoolReplica::not_equal(Self, Self) -> Bool
 
+#derive(Eq, @json.FromJson)
 pub(all) struct ModelPoolView {
   tuning : ModelTuning
   adopted : Bool
@@ -894,12 +933,13 @@ pub(all) struct ModelPoolView {
   replicas : Array[ModelPoolReplica]
   benchmark : ModelBenchmarkView?
   baseline_benchmark : ModelBenchmarkView?
-  speculative_tokens : Int
-} derive(Eq, @json.FromJson)
+  speculative_tokens : Int32
+}
 pub fn ModelPoolView::equal(Self, Self) -> Bool
-pub fn ModelPoolView::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ModelPoolView::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ModelPoolView::not_equal(Self, Self) -> Bool
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ModelRow {
   model_id : String
   version : String
@@ -911,25 +951,27 @@ pub(all) struct ModelRow {
   license_id : String
   artifact_uri : String
   artifact_digest : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ModelRow::equal(Self, Self) -> Bool
-pub fn ModelRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ModelRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ModelRow::not_equal(Self, Self) -> Bool
-pub fn ModelRow::to_json(Self) -> Json
+pub fn ModelRow::to_json(Self) -> @json.Json
 pub fn ModelRow::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ModelSourceCatalogPage {
   models : Array[ModelSourceCatalogRow]
   total_count : Int64
-  page_number : Int
-  page_size : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  page_number : Int32
+  page_size : Int32
+}
 pub fn ModelSourceCatalogPage::equal(Self, Self) -> Bool
-pub fn ModelSourceCatalogPage::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ModelSourceCatalogPage::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ModelSourceCatalogPage::not_equal(Self, Self) -> Bool
-pub fn ModelSourceCatalogPage::to_json(Self) -> Json
+pub fn ModelSourceCatalogPage::to_json(Self) -> @json.Json
 pub fn ModelSourceCatalogPage::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ModelSourceCatalogRow {
   id : String
   display_name : String
@@ -945,64 +987,68 @@ pub(all) struct ModelSourceCatalogRow {
   tags : Array[String]
   private : Bool
   gated : Bool
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ModelSourceCatalogRow::equal(Self, Self) -> Bool
-pub fn ModelSourceCatalogRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ModelSourceCatalogRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ModelSourceCatalogRow::not_equal(Self, Self) -> Bool
-pub fn ModelSourceCatalogRow::to_json(Self) -> Json
+pub fn ModelSourceCatalogRow::to_json(Self) -> @json.Json
 pub fn ModelSourceCatalogRow::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @json.FromJson)
 pub(all) struct ModelTuning {
   prefix_caching : Bool?
   cache_aware_routing : Bool
   chunked_prefill : Bool?
-  max_num_batched_tokens : Int
-} derive(Eq, @json.FromJson)
+  max_num_batched_tokens : Int32
+}
 pub fn ModelTuning::equal(Self, Self) -> Bool
-pub fn ModelTuning::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ModelTuning::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ModelTuning::not_equal(Self, Self) -> Bool
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NodeRow {
   node_id : String
   state : @contracts.NodeState
   architecture : String
   usage_pool : String
   accelerators : Array[@contracts.AcceleratorInventory]
-  total_memory_mib : Int
-  free_memory_mib : Int
-  used_memory_mib : Int
+  total_memory_mib : Int32
+  free_memory_mib : Int32
+  used_memory_mib : Int32
   memory_measured : Bool
-  utilization_per_mille : Int
-  cpu_per_mille : Int
+  utilization_per_mille : Int32
+  cpu_per_mille : Int32
   cpu_measured : Bool
-  temperature_celsius : Int
+  temperature_celsius : Int32
   power_watts : Double
-  workloads : Int
+  workloads : Int32
   lease_holder : String
   active_assignment : String
   last_seen : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NodeRow::equal(Self, Self) -> Bool
-pub fn NodeRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NodeRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NodeRow::not_equal(Self, Self) -> Bool
-pub fn NodeRow::to_json(Self) -> Json
+pub fn NodeRow::to_json(Self) -> @json.Json
 pub fn NodeRow::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationDeliveryRow {
   delivery_id : String
   notification_id : String
   channel : @notifications.NotificationChannel
   state : @notifications.DeliveryState
-  attempt_count : Int
+  attempt_count : Int32
   updated_unix_ms : Int64
   last_error_code : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationDeliveryRow::equal(Self, Self) -> Bool
-pub fn NotificationDeliveryRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationDeliveryRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationDeliveryRow::not_equal(Self, Self) -> Bool
-pub fn NotificationDeliveryRow::to_json(Self) -> Json
+pub fn NotificationDeliveryRow::to_json(Self) -> @json.Json
 pub fn NotificationDeliveryRow::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationRow {
   notification_id : String
   code : String
@@ -1014,13 +1060,14 @@ pub(all) struct NotificationRow {
   node_ref : String
   assigned_to : String
   silenced_until_unix_ms : Int64?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn NotificationRow::equal(Self, Self) -> Bool
-pub fn NotificationRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn NotificationRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn NotificationRow::not_equal(Self, Self) -> Bool
-pub fn NotificationRow::to_json(Self) -> Json
+pub fn NotificationRow::to_json(Self) -> @json.Json
 pub fn NotificationRow::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum OperatorCommand {
   EnrollNode
   RegisterModel
@@ -1034,13 +1081,14 @@ pub(all) enum OperatorCommand {
   DrainNode
   ObserveReroute
   RollbackModel
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn OperatorCommand::equal(Self, Self) -> Bool
-pub fn OperatorCommand::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn OperatorCommand::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn OperatorCommand::not_equal(Self, Self) -> Bool
-pub fn OperatorCommand::to_json(Self) -> Json
+pub fn OperatorCommand::to_json(Self) -> @json.Json
 pub fn OperatorCommand::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, Hash)
 pub(all) enum OperatorList {
   Accounts
   WorkspaceProfiles
@@ -1051,13 +1099,14 @@ pub(all) enum OperatorList {
   ModelRegistry
   ServiceCatalog
   WorkspaceLeases
-} derive(Eq, Hash)
+}
 pub fn OperatorList::equal(Self, Self) -> Bool
-pub fn OperatorList::hash(Self) -> Int
+pub fn OperatorList::hash(Self) -> Int32
 pub fn OperatorList::hash_combine(Self, Hasher) -> Unit
 pub fn OperatorList::not_equal(Self, Self) -> Bool
 pub fn OperatorList::read_key(Self) -> String
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum OperatorRoute {
   Overview
   Alerts
@@ -1077,13 +1126,14 @@ pub(all) enum OperatorRoute {
   Policies
   Audit
   Blank
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn OperatorRoute::equal(Self, Self) -> Bool
-pub fn OperatorRoute::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn OperatorRoute::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn OperatorRoute::not_equal(Self, Self) -> Bool
-pub fn OperatorRoute::to_json(Self) -> Json
+pub fn OperatorRoute::to_json(Self) -> @json.Json
 pub fn OperatorRoute::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct OperatorWorkflow {
   node_state : @contracts.NodeState
   model_state : @contracts.ModelState
@@ -1091,27 +1141,28 @@ pub(all) struct OperatorWorkflow {
   workload_state : @contracts.WorkloadState
   rerouted : Bool
   receipts : Array[String]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn OperatorWorkflow::apply(Self, OperatorCommand) -> Self raise WorkflowError
 pub fn OperatorWorkflow::equal(Self, Self) -> Bool
-pub fn OperatorWorkflow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn OperatorWorkflow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn OperatorWorkflow::initial() -> Self
 pub fn OperatorWorkflow::not_equal(Self, Self) -> Bool
-pub fn OperatorWorkflow::to_json(Self) -> Json
+pub fn OperatorWorkflow::to_json(Self) -> @json.Json
 pub fn OperatorWorkflow::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct OverviewMetrics {
-  active_nodes : Int
-  total_nodes : Int
-  active_models : Int
-  queue_depth : Int
-  alerts : Int
-  recent_changes : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  active_nodes : Int32
+  total_nodes : Int32
+  active_models : Int32
+  queue_depth : Int32
+  alerts : Int32
+  recent_changes : Int32
+}
 pub fn OverviewMetrics::equal(Self, Self) -> Bool
-pub fn OverviewMetrics::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn OverviewMetrics::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn OverviewMetrics::not_equal(Self, Self) -> Bool
-pub fn OverviewMetrics::to_json(Self) -> Json
+pub fn OverviewMetrics::to_json(Self) -> @json.Json
 pub fn OverviewMetrics::to_repr(Self) -> @debug.Repr
 
 pub(all) enum PageReadState {
@@ -1120,6 +1171,7 @@ pub(all) enum PageReadState {
   Failed
 }
 
+#derive(Eq)
 pub(all) struct PendingOrganizationRow {
   organization_id : String
   display_name : String
@@ -1128,34 +1180,37 @@ pub(all) struct PendingOrganizationRow {
   registration_number : String
   registered_address : String
   contact_email : String
-} derive(Eq)
+}
 pub fn PendingOrganizationRow::equal(Self, Self) -> Bool
 pub fn PendingOrganizationRow::not_equal(Self, Self) -> Bool
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct PolicySummary {
-  quota_count : Int
-  data_class_count : Int
+  quota_count : Int32
+  data_class_count : Int32
   default_retention : @contracts.RetentionPolicy
   allowed_runtimes : Array[String]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn PolicySummary::equal(Self, Self) -> Bool
-pub fn PolicySummary::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn PolicySummary::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn PolicySummary::not_equal(Self, Self) -> Bool
-pub fn PolicySummary::to_json(Self) -> Json
+pub fn PolicySummary::to_json(Self) -> @json.Json
 pub fn PolicySummary::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ProductionReadinessState {
   ready : Bool
   loading : Bool
   blocker_codes : Array[String]
   error : String?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn ProductionReadinessState::equal(Self, Self) -> Bool
-pub fn ProductionReadinessState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ProductionReadinessState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ProductionReadinessState::not_equal(Self, Self) -> Bool
-pub fn ProductionReadinessState::to_json(Self) -> Json
+pub fn ProductionReadinessState::to_json(Self) -> @json.Json
 pub fn ProductionReadinessState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct QualifiedServiceRow {
   provider : String
   capability : String
@@ -1163,17 +1218,18 @@ pub(all) struct QualifiedServiceRow {
   state : String
   evidence_policy : String
   production_ready : Bool
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn QualifiedServiceRow::equal(Self, Self) -> Bool
-pub fn QualifiedServiceRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn QualifiedServiceRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn QualifiedServiceRow::not_equal(Self, Self) -> Bool
-pub fn QualifiedServiceRow::to_json(Self) -> Json
+pub fn QualifiedServiceRow::to_json(Self) -> @json.Json
 pub fn QualifiedServiceRow::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) enum QuickTopology {
   SingleMachine
   Cx7Pair
-} derive(Eq, @debug.Debug)
+}
 pub fn QuickTopology::equal(Self, Self) -> Bool
 pub fn QuickTopology::label(Self, @i18n.Locale) -> String
 pub fn QuickTopology::not_equal(Self, Self) -> Bool
@@ -1181,44 +1237,48 @@ pub fn QuickTopology::storage_value(Self) -> String
 pub fn QuickTopology::to_repr(Self) -> @debug.Repr
 pub fn QuickTopology::topology_profile(Self) -> String?
 
+#derive(Eq)
 pub(all) struct RemoteListPage {
-  total : Int
-  page : Int
+  total : Int32
+  page : Int32
   cursor : String
   previous_cursor : String
   next_cursor : String
   generation : Int64
   loading : Bool
   failed : Bool
-} derive(Eq)
+}
 pub fn RemoteListPage::equal(Self, Self) -> Bool
 pub fn RemoteListPage::not_equal(Self, Self) -> Bool
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct RequestDetail {
   timestamp_unix_ms : Int64
   action : String
   model_selector : String
   result : String
   receipt : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn RequestDetail::equal(Self, Self) -> Bool
-pub fn RequestDetail::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn RequestDetail::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn RequestDetail::not_equal(Self, Self) -> Bool
-pub fn RequestDetail::to_json(Self) -> Json
+pub fn RequestDetail::to_json(Self) -> @json.Json
 pub fn RequestDetail::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct RequestMetrics {
-  count : Int
-  p95_ms : Int
-  throughput_per_second : Int
-  errors : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  count : Int32
+  p95_ms : Int32
+  throughput_per_second : Int32
+  errors : Int32
+}
 pub fn RequestMetrics::equal(Self, Self) -> Bool
-pub fn RequestMetrics::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn RequestMetrics::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn RequestMetrics::not_equal(Self, Self) -> Bool
-pub fn RequestMetrics::to_json(Self) -> Json
+pub fn RequestMetrics::to_json(Self) -> @json.Json
 pub fn RequestMetrics::to_repr(Self) -> @debug.Repr
 
+#derive(Eq)
 pub(all) enum ResourceDeliveryMessage {
   RefreshResources
   SelectResourceLease(String)
@@ -1229,10 +1289,11 @@ pub(all) enum ResourceDeliveryMessage {
   ReserveResources
   SelectUndertakingOrder(String)
   AllocateUndertaking
-} derive(Eq)
+}
 pub fn ResourceDeliveryMessage::equal(Self, Self) -> Bool
 pub fn ResourceDeliveryMessage::not_equal(Self, Self) -> Bool
 
+#derive(Eq)
 pub(all) struct ResourceDeliveryPanel {
   leases : Array[ResourceLeaseOption]
   reservations : Array[ResourceReservationRow]
@@ -1250,27 +1311,29 @@ pub(all) struct ResourceDeliveryPanel {
   loaded : Bool
   error : String?
   checked_unix_ms : Int64
-} derive(Eq)
+}
 pub fn ResourceDeliveryPanel::equal(Self, Self) -> Bool
 pub fn ResourceDeliveryPanel::not_equal(Self, Self) -> Bool
 pub fn ResourceDeliveryPanel::update(Self, ResourceDeliveryMessage) -> Self
 
+#derive(Eq, @json.FromJson)
 pub(all) struct ResourceDeliveryRow {
   operation_id : String
   template_id : String
   template_version : String
   kind : String
-  node_count : Int
+  node_count : Int32
   stage : String
   failure_code : String?
   cache_hit : Bool
   transferred_bytes : Int64
   expires_at_ms : Int64
-} derive(Eq, @json.FromJson)
+}
 pub fn ResourceDeliveryRow::equal(Self, Self) -> Bool
-pub fn ResourceDeliveryRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ResourceDeliveryRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ResourceDeliveryRow::not_equal(Self, Self) -> Bool
 
+#derive(Eq)
 pub(all) struct ResourceLeaseOption {
   key : String
   label : String
@@ -1279,10 +1342,11 @@ pub(all) struct ResourceLeaseOption {
   authority_ref : String
   lease_id : String
   expires_unix_ms : Int64
-} derive(Eq)
+}
 pub fn ResourceLeaseOption::equal(Self, Self) -> Bool
 pub fn ResourceLeaseOption::not_equal(Self, Self) -> Bool
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct ResourceReservationRequest {
   reservation_id : String
   idempotency_key : String
@@ -1293,24 +1357,26 @@ pub(all) struct ResourceReservationRequest {
   node_ids : Array[String]
   starts_unix_ms : Int64
   expires_unix_ms : Int64
-  memory_mib_per_node : Int
-  gpu_memory_mib_per_node : Int
-  max_concurrency_per_node : Int
-} derive(Eq, ToJson, @json.FromJson)
+  memory_mib_per_node : Int32
+  gpu_memory_mib_per_node : Int32
+  max_concurrency_per_node : Int32
+}
 pub fn ResourceReservationRequest::equal(Self, Self) -> Bool
-pub fn ResourceReservationRequest::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ResourceReservationRequest::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ResourceReservationRequest::not_equal(Self, Self) -> Bool
-pub fn ResourceReservationRequest::to_json(Self) -> Json
+pub fn ResourceReservationRequest::to_json(Self) -> @json.Json
 
+#derive(Eq, @json.FromJson)
 pub(all) struct ResourceReservationRow {
   request : ResourceReservationRequest
   state : String
   generation : Int64
-} derive(Eq, @json.FromJson)
+}
 pub fn ResourceReservationRow::equal(Self, Self) -> Bool
-pub fn ResourceReservationRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ResourceReservationRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ResourceReservationRow::not_equal(Self, Self) -> Bool
 
+#derive(Eq, @debug.Debug)
 pub(all) struct RuntimeProfileDraft {
   name : String
   version : String
@@ -1319,11 +1385,12 @@ pub(all) struct RuntimeProfileDraft {
   capability : @contracts.Capability
   supports_batching : Bool
   supports_multi_node : Bool
-} derive(Eq, @debug.Debug)
+}
 pub fn RuntimeProfileDraft::equal(Self, Self) -> Bool
 pub fn RuntimeProfileDraft::not_equal(Self, Self) -> Bool
 pub fn RuntimeProfileDraft::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @json.FromJson)
 pub(all) struct StorageNodeRow {
   node_id : String
   state : String
@@ -1333,20 +1400,22 @@ pub(all) struct StorageNodeRow {
   total_inodes : Int64?
   available_inodes : Int64?
   sampled_at_ms : Int64
-} derive(Eq, @json.FromJson)
+}
 pub fn StorageNodeRow::equal(Self, Self) -> Bool
-pub fn StorageNodeRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn StorageNodeRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn StorageNodeRow::not_equal(Self, Self) -> Bool
 
+#derive(Eq)
 pub(all) struct StreamEventView {
-  sequence : Int
+  sequence : Int32
   kind : String
   text : String
   receipt : String
-} derive(Eq)
+}
 pub fn StreamEventView::equal(Self, Self) -> Bool
 pub fn StreamEventView::not_equal(Self, Self) -> Bool
 
+#derive(Eq, @debug.Debug)
 pub(all) struct TemplateDraft {
   template_id : String
   version : String
@@ -1384,11 +1453,12 @@ pub(all) struct TemplateDraft {
   automatic_promotion : Bool
   automatic_rollback : Bool
   readiness_timeout_ms : String
-} derive(Eq, @debug.Debug)
+}
 pub fn TemplateDraft::equal(Self, Self) -> Bool
 pub fn TemplateDraft::not_equal(Self, Self) -> Bool
 pub fn TemplateDraft::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) enum TemplateField {
   TemplateId
   TemplateVersion
@@ -1416,11 +1486,12 @@ pub(all) enum TemplateField {
   TemplateSecretRefs
   TemplateCanaryReplicas
   TemplateReadinessTimeoutMs
-} derive(Eq, @debug.Debug)
+}
 pub fn TemplateField::equal(Self, Self) -> Bool
 pub fn TemplateField::not_equal(Self, Self) -> Bool
 pub fn TemplateField::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) enum TemplateFlag {
   RuntimeMultiNode
   CaptureForEvaluation
@@ -1428,64 +1499,69 @@ pub(all) enum TemplateFlag {
   AllowTrainingReuse
   AutomaticPromotion
   AutomaticRollback
-} derive(Eq, @debug.Debug)
+}
 pub fn TemplateFlag::equal(Self, Self) -> Bool
 pub fn TemplateFlag::not_equal(Self, Self) -> Bool
 pub fn TemplateFlag::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct TrialParticipantUsage {
   account_id : String
   display_name : String
   starts_unix_ms : Int64
   expires_unix_ms : Int64
   requests : Int64
-  metered_requests : Int
+  metered_requests : Int32
   input_units : Int64
   output_units : Int64
   accelerator_ms : Int64
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn TrialParticipantUsage::equal(Self, Self) -> Bool
-pub fn TrialParticipantUsage::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn TrialParticipantUsage::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn TrialParticipantUsage::not_equal(Self, Self) -> Bool
-pub fn TrialParticipantUsage::to_json(Self) -> Json
+pub fn TrialParticipantUsage::to_json(Self) -> @json.Json
 pub fn TrialParticipantUsage::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct TrialSummary {
-  registered_trials : Int
-  active_trials : Int
-  expired_trials : Int
-  converted_trials : Int
+  registered_trials : Int32
+  active_trials : Int32
+  expired_trials : Int32
+  converted_trials : Int32
   participants : Array[TrialParticipantUsage]?
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn TrialSummary::equal(Self, Self) -> Bool
-pub fn TrialSummary::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn TrialSummary::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn TrialSummary::not_equal(Self, Self) -> Bool
-pub fn TrialSummary::to_json(Self) -> Json
+pub fn TrialSummary::to_json(Self) -> @json.Json
 pub fn TrialSummary::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum UiAccountRole {
   PlatformOperator
   AuditReader
   EnterpriseUser
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn UiAccountRole::equal(Self, Self) -> Bool
-pub fn UiAccountRole::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn UiAccountRole::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn UiAccountRole::not_equal(Self, Self) -> Bool
-pub fn UiAccountRole::to_json(Self) -> Json
+pub fn UiAccountRole::to_json(Self) -> @json.Json
 pub fn UiAccountRole::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum UiAccountState {
   Invited
   Active
   Suspended
   Revoked
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn UiAccountState::equal(Self, Self) -> Bool
-pub fn UiAccountState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn UiAccountState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn UiAccountState::not_equal(Self, Self) -> Bool
-pub fn UiAccountState::to_json(Self) -> Json
+pub fn UiAccountState::to_json(Self) -> @json.Json
 pub fn UiAccountState::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @json.FromJson)
 pub(all) struct UndertakingAllocationRow {
   order_id : String
   organization_id : String
@@ -1494,23 +1570,24 @@ pub(all) struct UndertakingAllocationRow {
   expires_unix_ms : Int64?
   status : String
   node_ids : Array[String]
-} derive(Eq, @json.FromJson)
+}
 pub fn UndertakingAllocationRow::equal(Self, Self) -> Bool
-pub fn UndertakingAllocationRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn UndertakingAllocationRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn UndertakingAllocationRow::not_equal(Self, Self) -> Bool
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct UserAccessRow {
   user_id : String
   display_name : String
   email : String
   state : @workspace.WorkspaceUserState
   last_active : String
-  grant_count : Int
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+  grant_count : Int32
+}
 pub fn UserAccessRow::equal(Self, Self) -> Bool
-pub fn UserAccessRow::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn UserAccessRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn UserAccessRow::not_equal(Self, Self) -> Bool
-pub fn UserAccessRow::to_json(Self) -> Json
+pub fn UserAccessRow::to_json(Self) -> @json.Json
 pub fn UserAccessRow::to_repr(Self) -> @debug.Repr
 
 // Type aliases

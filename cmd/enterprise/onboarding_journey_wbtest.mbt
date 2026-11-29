@@ -119,9 +119,7 @@ test "initial authenticated loading does not offer a new order before authority 
   let base = gateway_auth_test_model()
   let model = { ..base, token: "lnxs_test", connecting: true, }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
-  let html = @rabbita.render_to_string(() => {
-    @rabbita.Val::constant(app_view(model, emit))
-  })
+  let html = app_view(model, emit).render_to_string()
   assert_true(html.contains("Loading your account and applications"))
   assert_false(html.contains("Pay online"))
   assert_false(html.contains("Request managed"))
