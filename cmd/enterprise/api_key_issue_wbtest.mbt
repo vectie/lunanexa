@@ -151,4 +151,41 @@ async test "API key submission recovers an accepted receipt and reuses the exact
     emit,
   )
   assert_true(late == signed_out)
+  let first_company = model.portal.organizations[0]
+  let other_company = {
+    ..first_company,
+    organization: {
+      ..first_company.organization,
+      organization_id: "another-company",
+    },
+    membership: {
+      ..first_company.membership,
+      organization_id: "another-company",
+      tenant_ref: "another-tenant",
+    },
+  }
+  let pending = {
+    ..pending,
+    portal: { ..pending.portal, organizations: [first_company, other_company], },
+  }
+  let (switched, _) = update(
+    pending,
+    Portal(SelfService(SelectOrganization("another-company"))),
+    emit,
+  )
+  assert_true(switched.pending_api_key_issue is None)
+  let late_receipt = KeyIssueAccepted({
+    credential,
+    secret,
+    api_base_url: None,
+    trial_id: None,
+  })
+  let (ignored, _) = update(
+    switched,
+    scoped_outcome(pending, ApiKeyIssueCompleted(intent.key_id, late_receipt)),
+    emit,
+  )
+  assert_true(ignored == switched)
+  assert_true(ignored.portal.one_time_api_key_secret is None)
+  assert_true(ignored.portal.api_keys.is_empty())
 }
