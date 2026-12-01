@@ -142,6 +142,7 @@ pub(all) enum ContractDocumentsMessage {
   ClearOrderContext
   CopyPublicIdentifier(String)
   SelectPacket(String)
+  FollowSuccessor(String)
   SelectTenant(String)
   SearchChanged(String)
   ExportGovernance(String)
@@ -348,6 +349,24 @@ pub fn ContractDocumentsState::update(
       }
     }
     OpenOrder(_) => self
+    FollowSuccessor(predecessor_id) => {
+      guard self.selected_packet() is Some(predecessor) &&
+        predecessor.packet_id == predecessor_id &&
+        self.successor_packet(predecessor) is Some(successor) else {
+        return self
+      }
+      let next = self.update(SelectPacket(successor.packet_id))
+      if self.order_context is Some(_) {
+        next.focus_order(
+          successor.order_ref,
+          successor.tenant_ref,
+          successor.template_id,
+          keep_history=true,
+        )
+      } else {
+        next
+      }
+    }
     ClearOrderContext => { ..self, order_context: None, }
     SelectTenant(tenant_ref) => {
       let packet = self.packets
@@ -416,13 +435,20 @@ pub fn ContractDocumentsState::update(
         preview_loading: true,
         error_message: None,
       }
-    PreviewLoaded(preview) =>
+    PreviewLoaded(preview) => {
+      guard self.selected_packet() is Some(packet) &&
+        packet.packet_id == preview.packet_id &&
+        packet.revision == preview.packet_revision &&
+        self.form_for_packet(packet) == Some(preview.form) else {
+        return self
+      }
       {
         ..self,
         preview: Some(preview),
         preview_loading: false,
         error_message: None,
       }
+    }
     PreviewFailed(message) =>
       { ..self, preview_loading: false, error_message: Some(message), }
     FieldChanged(field_id, value) =>
@@ -638,13 +664,6 @@ fn step_bar(
         class="contract-step-badge is-superseded",
         copy(locale, "Superseded packet", "已替代的资料包"),
       ),
-      @html.span(
-        copy(
-          locale,
-          "Replaced by \{packet.supersession.map_or("", item => item.successor_ref)}",
-          "由 \{packet.supersession.map_or("", item => item.successor_ref)} 替代",
-        ),
-      ),
     ])
   }
   let steps = [
@@ -789,8 +808,8 @@ fn state_guidance(
     Superseded =>
       copy(
         locale,
-        "Superseded by \{packet.supersession.map_or("", item => item.successor_ref)}: \{packet.supersession.map_or("", item => item.reason)}. Continue in the successor packet.",
-        "已被 \{packet.supersession.map_or("", item => item.successor_ref)} 替代：\{packet.supersession.map_or("", item => item.reason)}。请在后续资料包中继续。",
+        "Superseded by \{packet.supersession.map_or("", item => item.successor_ref)} · \{packet.supersession.map_or("", item => item.reason)}",
+        "由 \{packet.supersession.map_or("", item => item.successor_ref)} 替代 · \{packet.supersession.map_or("", item => item.reason)}",
       )
   }
 }
@@ -3039,6 +3058,9 @@ fn contract_documents_view(
   state : ContractDocumentsState,
   emit : @rabbita.Emit[ContractDocumentsMessage]?,
 ) -> @rabbita.Html {
+  let successor_from = state
+    .selected_packet()
+    .bind(packet => state.successor_packet(packet).map(_ => packet.packet_id))
   let state = state.order_view()
   let selected = state.selected_packet()
   @html.div(class="contract-documents", [
@@ -3062,7 +3084,7 @@ fn contract_documents_view(
       ),
     ]),
     match selected.map(packet => packet.order_ref) {
-      Some(order) => rental_order_link(state, emit, order, selected)
+      Some(order) => rental_order_link(state, emit, order, successor_from)
       None =>
         match state.order_context {
           Some(order) => rental_order_link(state, emit, order, None)

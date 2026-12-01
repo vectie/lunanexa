@@ -3610,13 +3610,24 @@ fn schedule_contract_preview_only(
   delay_ms : Int32,
   emit : @rabbita.Emit[AppMessage],
 ) -> (AppModel, @rabbita.Cmd) {
+  let generation = model.contract_preview_generation + 1L
   guard documents.preview_request() is Some(request) else {
     return (
-      { ..model, portal: { ..model.portal, contract_documents: documents, }, },
+      {
+        ..model,
+        contract_preview_generation: generation,
+        portal: {
+          ..model.portal,
+          contract_documents: {
+            ..documents,
+            preview: None,
+            preview_loading: false,
+          },
+        },
+      },
       @rabbita.none,
     )
   }
-  let generation = model.contract_preview_generation + 1L
   let pending = documents.update(request)
   let next = {
     ..model,
@@ -4205,7 +4216,14 @@ fn update_message(
       let portal = model.portal.update(
         OfflineCommerce(OpenContractDocuments(order_id)),
       )
-      let next = { ..model, portal, }
+      if portal == model.portal {
+        return (model, @rabbita.none)
+      }
+      let next = {
+        ..model,
+        portal,
+        contract_preview_generation: model.contract_preview_generation + 1L,
+      }
       if model.demo_mode {
         schedule_contract_preview(next, portal.contract_documents, 0, emit)
       } else {
@@ -5484,6 +5502,15 @@ fn update_message(
       let documents = model.portal.contract_documents.update(
         SelectPacket(packet_id),
       )
+      schedule_contract_preview(model, documents, 0, emit)
+    }
+    Portal(ContractDocuments(FollowSuccessor(packet_id))) => {
+      let documents = model.portal.contract_documents.update(
+        FollowSuccessor(packet_id),
+      )
+      guard documents != model.portal.contract_documents else {
+        return (model, @rabbita.none)
+      }
       schedule_contract_preview(model, documents, 0, emit)
     }
     Portal(ContractDocuments(SelectTenant(tenant_ref))) => {

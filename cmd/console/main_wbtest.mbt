@@ -1195,6 +1195,19 @@ test "contract tab and field changes schedule one generation-fenced preview" {
     after_stale.console.contract_documents.draft_values,
     changed.console.contract_documents.draft_values,
   )
+  let (empty, _) = update(
+    changed,
+    Console(ContractDocuments(SelectTenant("empty-tenant"))),
+    emit,
+  )
+  assert_eq(empty.contract_preview_generation, 3L)
+  assert_false(empty.console.contract_documents.preview_loading)
+  let (late_failure, _) = update(
+    empty,
+    Outcome(ContractPreviewFailed(2L, empty.console.locale, "old preview")),
+    emit,
+  )
+  assert_true(late_failure == empty)
 }
 
 ///|

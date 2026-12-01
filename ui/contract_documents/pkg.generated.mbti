@@ -63,6 +63,7 @@ pub(all) enum ContractDocumentsMessage {
   ClearOrderContext
   CopyPublicIdentifier(String)
   SelectPacket(String)
+  FollowSuccessor(String)
   SelectTenant(String)
   SearchChanged(String)
   ExportGovernance(String)

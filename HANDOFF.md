@@ -16,6 +16,12 @@ After a failed resource read, refresh before allowing allocation from the
 cached panel. A customer machine link must still match a fulfilled order in
 the selected company when the click is processed.
 
+Entering a rental order prefers a current packet. Keep the selected historical
+packet during ordinary refresh, and offer the recorded successor only when it
+is visible in the same tenant and company. The successor can belong to a renewal
+order. A selection without a preview must still invalidate in-flight preview
+requests. Check packet, revision, and form before displaying a completed preview.
+
 Existing model assignments remain observable while draining; new assignments
 still go through admission. Compare a heartbeat's observation time with its
 own freshness window. Confirm Kubernetes stop only after the current scale

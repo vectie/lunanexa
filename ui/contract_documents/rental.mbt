@@ -7,6 +7,17 @@ pub fn ContractDocumentsState::open_order(
   tenant_ref : String,
   template_id : String,
 ) -> ContractDocumentsState {
+  self.focus_order(order_ref, tenant_ref, template_id, keep_history=false)
+}
+
+///|
+fn ContractDocumentsState::focus_order(
+  self : ContractDocumentsState,
+  order_ref : String,
+  tenant_ref : String,
+  template_id : String,
+  keep_history~ : Bool,
+) -> ContractDocumentsState {
   let packets = self.packets.filter(packet => {
     packet.order_ref == order_ref && packet.tenant_ref == tenant_ref
   })
@@ -14,15 +25,18 @@ pub fn ContractDocumentsState::open_order(
     .iter()
     .find_first(packet => Some(packet.packet_id) == self.selected_packet_id)
   let selected = match retained {
-    Some(_) => retained
-    None =>
-      packets
-      .iter()
-      .find_first(packet => packet.state != Superseded && packet.state != Closed)
-  }
-  let selected = match selected {
-    Some(_) => selected
-    None => packets.get(0)
+    Some(packet) if keep_history ||
+      (packet.state != Superseded && packet.state != Closed) => retained
+    _ =>
+      match
+        packets
+        .iter()
+        .find_first(packet => {
+          packet.state != Superseded && packet.state != Closed
+        }) {
+        Some(packet) => Some(packet)
+        None => retained.map_or(packets.get(0), packet => Some(packet))
+      }
   }
   let same = selected.map_or(false, packet => {
     Some(packet.packet_id) == self.selected_packet_id
@@ -48,6 +62,7 @@ pub fn ContractDocumentsState::open_order(
     } else {
       None
     },
+    preview_loading: same && self.preview_loading,
     confirmation: if same {
       self.confirmation
     } else {
@@ -72,10 +87,11 @@ pub fn ContractDocumentsState::restore_order_context(
 ) -> ContractDocumentsState {
   match self.order_context {
     Some(order) =>
-      self.open_order(
+      self.focus_order(
         order,
         self.selected_tenant_ref.unwrap_or(""),
         self.creation_template_id,
+        keep_history=true,
       )
     None => self
   }
@@ -113,11 +129,29 @@ fn ContractDocumentsState::order_view(
 }
 
 ///|
+fn ContractDocumentsState::successor_packet(
+  self : ContractDocumentsState,
+  packet : @contractdoc.ContractPacket,
+) -> @contractdoc.ContractPacket? {
+  guard packet.state == Superseded && packet.supersession is Some(link) else {
+    return None
+  }
+  self.packets
+  .iter()
+  .find_first(successor => {
+    successor.packet_id == link.successor_ref &&
+    successor.packet_id != packet.packet_id &&
+    successor.tenant_ref == packet.tenant_ref &&
+    successor.organization_id == packet.organization_id
+  })
+}
+
+///|
 fn rental_order_link(
   state : ContractDocumentsState,
   emit : @rabbita.Emit[ContractDocumentsMessage]?,
   order : String,
-  _packet : @contractdoc.ContractPacket?,
+  successor_from : String?,
 ) -> @rabbita.Html {
   @html.div(class="contract-form-navigation", [
     @html.button(
@@ -127,6 +161,17 @@ fn rental_order_link(
       copy(state.locale, "Back to rental order", "返回租赁订单"),
     ),
     @html.small(order),
+    if successor_from is Some(packet_id) {
+      @html.button(
+        type_="button",
+        class="primary-button",
+        disabled=state.loading,
+        on_click=command(emit, FollowSuccessor(packet_id)),
+        copy(state.locale, "Open successor packet", "打开后续资料包"),
+      )
+    } else {
+      @html.nothing
+    },
     if state.order_context is Some(_) {
       @html.button(
         type_="button",

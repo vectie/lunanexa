@@ -3589,13 +3589,24 @@ fn schedule_contract_preview(
   delay_ms : Int32,
   emit : @rabbita.Emit[AppMessage],
 ) -> (AppModel, @rabbita.Cmd) {
+  let generation = model.contract_preview_generation + 1L
   guard documents.preview_request() is Some(request) else {
     return (
-      { ..model, console: { ..model.console, contract_documents: documents, }, },
+      {
+        ..model,
+        contract_preview_generation: generation,
+        console: {
+          ..model.console,
+          contract_documents: {
+            ..documents,
+            preview: None,
+            preview_loading: false,
+          },
+        },
+      },
       @rabbita.none,
     )
   }
-  let generation = model.contract_preview_generation + 1L
   let pending = documents.update(request)
   let next = {
     ..model,
@@ -9847,6 +9858,15 @@ fn update_live(
       let documents = model.console.contract_documents.update(
         SelectPacket(packet_id),
       )
+      schedule_contract_preview(model, documents, 0, emit)
+    }
+    Console(ContractDocuments(FollowSuccessor(packet_id))) => {
+      let documents = model.console.contract_documents.update(
+        FollowSuccessor(packet_id),
+      )
+      guard documents != model.console.contract_documents else {
+        return (model, @rabbita.none)
+      }
       schedule_contract_preview(model, documents, 0, emit)
     }
     Console(ContractDocuments(SelectTenant(tenant_ref))) => {

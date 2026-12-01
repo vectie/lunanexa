@@ -227,6 +227,19 @@ test "enterprise contract preview is reactive and generation fenced" {
     after_stale.portal.contract_documents.draft_values,
     changed.portal.contract_documents.draft_values,
   )
+  let (empty, _) = update(
+    changed,
+    Portal(ContractDocuments(SelectTenant("empty-tenant"))),
+    emit,
+  )
+  assert_eq(empty.contract_preview_generation, 3L)
+  assert_false(empty.portal.contract_documents.preview_loading)
+  let (late_failure, _) = update(
+    empty,
+    Outcome(ContractPreviewFailed(2L, empty.portal.locale, "old preview")),
+    emit,
+  )
+  assert_true(late_failure == empty)
   let packet = changed.portal.contract_documents.packets[0]
   let (saved, _) = update(
     changed,
