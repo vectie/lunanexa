@@ -37,10 +37,17 @@ again. A failed refresh leaves the normal page retry available.
 
 During the r21 browser rollout, the enterprise HTML briefly referenced the
 new query version while the script response contained the previous bundle.
-After the transition, the old query version also returned the new bytes.
-Version query parameters on the shared filename do not bind the served bytes.
-Check bundle hashes during rollout as well as HTTP status. Matching a new
-HTML document and its asset across old and new replicas remains open.
+The r22 portal images resolve the query digest to verified bytes. Future
+releases preload both scripts without changing the HTML, verify them on all
+replicas, and then publish the new HTML. Rollback targets the preload image so
+both versions stay available. Check bytes during rollout as well as status.
+
+The documentation site still serves the current script for an arbitrary
+query version and returns HTML with status 200 for a missing asset. Fresh
+Chrome with only the English or Chinese startup JSON replaced by its actual
+previous release failed article initialization. Tie scripts, styles, both
+guide datasets and the evidence index to one release, along with classroom
+and manuscript assets fetched after startup.
 
 Keep the API-key issue request ID and payload when the browser loses the
 reply. Read the exact saved key in its originating company, then recover its
