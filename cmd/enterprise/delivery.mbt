@@ -4,6 +4,13 @@ fn delivery_command(
   action : @enterprise_ui.DeliveryMessage?,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
+  // MaaS waits for the submitted model action's authoritative follow-up.
+  // IaaS and PaaS reads can continue while that model action settles.
+  if model.portal.route == Models &&
+    model.company_model_action_pending() is Some(_) &&
+    !(action is Some(ConfirmStartExternal | ConfirmStopExternal)) {
+    return @rabbita.none
+  }
   let generation = model.session_generation
   let organization = model.portal.selected_organization_id
   @rabbita.perform(
@@ -20,6 +27,13 @@ fn delivery_command(
     async fn() noraise {
       try {
         let panel = model.portal.deliveries
+        let shared_model_failure = match action {
+          Some(ConfirmStopExternal) =>
+            request_company_model_action(model, false)
+          Some(ConfirmStartExternal) =>
+            request_company_model_action(model, true)
+          _ => None
+        }
         match action {
           Some(ActivateCompanyWorkspace) =>
             ignore(
@@ -71,26 +85,6 @@ fn delivery_command(
               ),
             )
           }
-          Some(ConfirmStopExternal) =>
-            ignore(
-              model.request(
-                "POST",
-                "/v1/portal/self/model-services/" +
-                panel.external_model.unwrap().service_id +
-                ":stop",
-                body="{}",
-              ),
-            )
-          Some(ConfirmStartExternal) =>
-            ignore(
-              model.request(
-                "POST",
-                "/v1/portal/self/model-services/" +
-                panel.external_model.unwrap().service_id +
-                ":start",
-                body="{}",
-              ),
-            )
           _ => ()
         }
         // Enterprise model control belongs to the organization administrator;
@@ -117,7 +111,11 @@ fn delivery_command(
           error if error.to_string().contains("HTTP 401") => raise error
           _ =>
             (
-              { reservations: [], templates: [], shared_trials: [], },
+              if shared_model_failure is Some(_) {
+                panel.options
+              } else {
+                { reservations: [], templates: [], shared_trials: [], }
+              },
               Some(
                 portal_copy(
                   model.portal.locale,
@@ -143,6 +141,12 @@ fn delivery_command(
                 model.request("GET", "/v1/portal/self/model-services"),
               ),
             )
+            let (services, action_error) = company_model_action_observation(
+              services,
+              shared_model_failure,
+              true,
+              model.portal.locale,
+            )
             let previous = match panel.external_model {
               Some(previous) =>
                 services
@@ -158,25 +162,34 @@ fn delivery_command(
                   None => services.get(0)
                 }
             }
-            (selected, services, None)
+            (selected, services, action_error)
           } catch {
             error if error.to_string().contains("HTTP 401") => raise error
+            _ if shared_model_failure is Some(failure) => {
+              let (services, action_error) = company_model_action_observation(
+                panel.shared_models,
+                shared_model_failure,
+                false,
+                model.portal.locale,
+              )
+              (
+                panel.external_model.map(service => {
+                  if service.service_id == failure.service_id {
+                    company_model_unavailable(service)
+                  } else {
+                    service
+                  }
+                }),
+                services,
+                action_error,
+              )
+            }
             error if error.to_string().contains("HTTP 404 NotFound") =>
               (None, [], None)
             _ =>
               (
-                panel.external_model.map(service => {
-                  ..service,
-                  state: "Unavailable",
-                  ready: false,
-                  can_stop: false,
-                }),
-                panel.shared_models.map(service => {
-                  ..service,
-                  state: "Unavailable",
-                  ready: false,
-                  can_stop: false,
-                }),
+                panel.external_model.map(company_model_unavailable),
+                panel.shared_models.map(company_model_unavailable),
                 Some(
                   portal_copy(
                     model.portal.locale,
@@ -205,7 +218,12 @@ fn delivery_command(
           )
         catch {
           error if error.to_string().contains("HTTP 401") => raise error
-          _ => None
+          _ =>
+            if shared_model_failure is Some(_) {
+              panel.company_workspace
+            } else {
+              None
+            }
         } noraise {
           value => value
         }

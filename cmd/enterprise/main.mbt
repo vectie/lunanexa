@@ -14,6 +14,7 @@ priv struct AppModel {
   contract_preview_generation : Int64
   contract_poll_generation : Int64
   pending_application_launch : (String, ApplicationLaunchKind)?
+  pending_company_model_action : PendingCompanyModelAction?
   portal : @enterprise_ui.EnterpriseState
   /// The customer sign-in and registration draft. The password stays in memory
   /// only: it is sent to the same-origin gateway and never written to a URL or
@@ -3697,6 +3698,7 @@ fn signed_out_model(model : AppModel) -> AppModel {
     contract_preview_generation: model.contract_preview_generation + 1L,
     contract_poll_generation: model.contract_poll_generation + 1L,
     pending_application_launch: None,
+    pending_company_model_action: None,
     portal: {
       ..@enterprise_ui.default_state(current_unix_ms()),
       locale,
@@ -3723,6 +3725,12 @@ fn update(
   emit : @rabbita.Emit[AppMessage],
 ) -> (AppModel, @rabbita.Cmd) {
   let (next, cmd) = update_message(model, message, emit)
+  let next = if next.pending_company_model_action is Some(_) &&
+    next.company_model_action_pending() is None {
+    { ..next, pending_company_model_action: None, }
+  } else {
+    next
+  }
   let next = if model.pending_application_launch is Some(_) &&
     model.pending_application_launch == next.pending_application_launch &&
     (
@@ -4041,10 +4049,25 @@ fn update_message(
       (next, delivery_command(next, None, emit))
     }
     DeliveriesLoaded(generation, organization, poll_generation, result) => {
+      let action_pending = model.company_model_action_pending()
+      let settling_action = action_pending.filter(action => {
+        action.poll_generation == poll_generation
+      })
       if generation != model.session_generation ||
         organization != model.portal.selected_organization_id ||
-        poll_generation != model.portal.deliveries.poll_generation {
+        (
+          settling_action is None &&
+          (
+            (model.portal.route == Models && action_pending is Some(_)) ||
+            poll_generation != model.portal.deliveries.poll_generation
+          )
+        ) {
         return (model, @rabbita.none)
+      }
+      // A completed model action no longer owns a different route's delivery
+      // snapshot. On the next MaaS entry the ordinary scoped read refreshes it.
+      if settling_action is Some(_) && model.portal.route != Models {
+        return ({ ..model, pending_company_model_action: None, }, @rabbita.none)
       }
       // An expired browser session is not a runtime outage. Recover the shared
       // cookie without replaying a start, stop, activation or delivery request.
@@ -4100,15 +4123,50 @@ fn update_message(
             }),
             external_stop_confirmation: panel.external_stop_confirmation &&
             external_model.map_or(false, service => {
-              service.state == "Running" || service.state == "Partial"
+              service.can_stop &&
+              panel.external_model.map(service => service.service_id) ==
+              Some(service.service_id) &&
+              (service.state == "Running" || service.state == "Partial")
             }),
             external_start_confirmation: panel.external_start_confirmation &&
-            external_model.map_or(false, service => service.state == "Stopped"),
+            external_model.map_or(false, service => {
+              service.can_stop &&
+              panel.external_model.map(service => service.service_id) ==
+              Some(service.service_id) &&
+              service.state == "Stopped"
+            }),
           }
-        Err(error) => { ..panel, loading: false, error: Some(error), }
+        Err(error) =>
+          if settling_action is Some(action) {
+            let mark_unknown = fn(
+              service : @enterprise_ui.ExternalModelServiceView,
+            ) {
+              if service.service_id == action.service_id {
+                company_model_unavailable(service)
+              } else {
+                service
+              }
+            }
+            {
+              ..panel,
+              external_model: panel.external_model.map(mark_unknown),
+              shared_models: panel.shared_models.map(mark_unknown),
+              external_stop_confirmation: false,
+              external_start_confirmation: false,
+              loading: false,
+              error: Some(error),
+            }
+          } else {
+            { ..panel, loading: false, error: Some(error), }
+          }
       }
       let next = {
         ..model,
+        pending_company_model_action: if settling_action is Some(_) {
+          None
+        } else {
+          model.pending_company_model_action
+        },
         portal: {
           ..model.portal,
           deliveries: deliveries.for_route(model.portal.route),
@@ -4155,7 +4213,19 @@ fn update_message(
       ({ ..model, portal: { ..model.portal, deliveries, }, }, @rabbita.none)
     }
     Portal(Delivery(message)) => {
-      if model.portal.deliveries.loading {
+      if model.portal.deliveries.loading ||
+        (
+          model.portal.route == Models &&
+          model.company_model_action_pending() is Some(_)
+        ) {
+        return (model, @rabbita.none)
+      }
+      if message
+        is (RequestStopExternal
+        | ConfirmStopExternal
+        | RequestStartExternal
+        | ConfirmStartExternal) &&
+        !model.company_model_action_allowed(message) {
         return (model, @rabbita.none)
       }
       let next = { ..model, portal: model.portal.update(Delivery(message)), }
@@ -4189,6 +4259,18 @@ fn update_message(
         | DismissApiAccess
         | CancelStop => (next, @rabbita.none)
         _ if model.demo_mode => (model, @rabbita.none)
+        ConfirmStartExternal | ConfirmStopExternal => {
+          let next = {
+            ..next,
+            pending_company_model_action: Some({
+              session_generation: next.session_generation,
+              organization_id: next.portal.selected_organization_id,
+              poll_generation: next.portal.deliveries.poll_generation,
+              service_id: next.portal.deliveries.external_model.unwrap().service_id,
+            }),
+          }
+          (next, delivery_command(next, Some(message), emit))
+        }
         Start if !@enterprise_ui.delivery_start_available(
             model.portal.deliveries,
           ) => (model, @rabbita.none)
@@ -4255,7 +4337,8 @@ fn update_message(
         deliveries: {
           ..portal.deliveries,
           api_access: None,
-          loading: false,
+          loading: portal.route == Models &&
+          model.company_model_action_pending() is Some(_),
           stop_confirmation: None,
           external_stop_confirmation: false,
           external_start_confirmation: false,
@@ -7496,6 +7579,7 @@ fn main {
       contract_preview_generation: 0L,
       contract_poll_generation: 0L,
       pending_application_launch: None,
+      pending_company_model_action: None,
       portal: {
         ..@enterprise_ui.default_state(current_unix_ms()),
         docs_base_url: if configured_docs_url() == "" {

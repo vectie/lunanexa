@@ -14,6 +14,7 @@ test "failed contract operation clears loading so a corrected submission can ret
     contract_preview_generation: 0L,
     contract_poll_generation: 0L,
     pending_application_launch: None,
+    pending_company_model_action: None,
     portal: {
       ..@enterprise_ui.demo_state(),
       contract_documents: {

@@ -74,6 +74,16 @@ replica is ready. Require current updated, ready and available replica counts
 for both managed lifecycle and model-pool configuration. `Partial` confirms
 neither readiness nor stop; company status and handoff copy should reflect that.
 
+For a lost company model mutation reply, reconcile the exact service before
+offering another write. The in-flight command owns the MaaS result across route
+changes. If it settles on IaaS or PaaS, keep that route's delivery draft and read
+in flight. Bind a confirmation to its service and current company authority.
+
+After the r11 portal releases, the management image had 126 layers at 420.9 MB
+compressed and the customer image had 114 at 403.0 MB. The seven previous layers
+sampled per image each contained only the HTML and JS already replaced by the
+newest same-site layer. Account for shadowed assets when reviewing image size.
+
 Run release scans from a clean source snapshot when ignored
 `output/glm-tools-release-20261125/prior-source` contains a preserved source tree.
 Keep scan coverage and rollback evidence separate. Preserve nested `moon.mod`
