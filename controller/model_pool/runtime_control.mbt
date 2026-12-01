@@ -77,13 +77,16 @@ pub fn kubernetes_runtime_control(
       raise PoolError::Unavailable
     }
     match observed {
-      { "spec": { "replicas": 0, .. }, "status": Object(status), .. } if status.get(
-          "replicas",
-        )
-        is None ||
-        status.get("replicas") == Some(0) => {
-        // A scaled-to-zero Deployment can still have terminating pods holding
-        // the accelerator. Release only after the owned selector is empty.
+      {
+        "metadata": { "generation": Number(generation, ..), .. },
+        "spec": { "replicas": 0, .. },
+        "status": Object(status),
+        ..
+      } if status.get("observedGeneration") is Some(Number(seen, ..)) &&
+        seen >= generation &&
+        (status.get("replicas") is None || status.get("replicas") == Some(0)) => {
+        // The Deployment must first acknowledge the current zero scale.
+        // Matching pods can still hold the accelerator while terminating.
         guard observed
           is {
             "spec": { "selector": { "matchLabels": Object(selector), .. }, .. },

@@ -12,6 +12,17 @@ struct ExternalTextRoute {
 }
 
 ///|
+fn ExternalTextRoute::service_scope_matches(
+  self : ExternalTextRoute,
+  instance : @deployment.ModelServiceInstance,
+) -> Bool {
+  instance.runtime_kind != NodeAssignment &&
+  instance.model_alias == self.model_alias &&
+  instance.owner.tenant_ref == self.tenant_ref &&
+  instance.node_ids.contains(self.node_id)
+}
+
+///|
 fn external_text_control_path(path : String) -> Bool {
   path == "/v1/portal/self/external-model-service" ||
   path == "/v1/portal/self/external-model-service:stop" ||
@@ -59,8 +70,8 @@ async fn ApiService::handle_external_text_control(
       .services()
       .iter()
       .find_first(s => {
-        s.model_alias == route.model_alias &&
-        s.owner.tenant_ref == view.membership.tenant_ref &&
+        route.service_scope_matches(s) &&
+        s.artifact_digest == route.runtime.artifact_digest() &&
         s.owner.organization_id == view.membership.organization_id
       })
     None => None

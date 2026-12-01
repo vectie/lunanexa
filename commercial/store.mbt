@@ -13,7 +13,7 @@ pub struct CommercialStore {
   mut consumptions : Map[String, EntitlementConsumption]
   mut templates : Map[String, AgreementTemplate]
   mut acceptances : Map[String, ClickwrapAcceptance]
-  mut acceptance_keys : Map[String, String]
+  mut acceptance_keys : Map[(String, String), String]
   mut agreements : Map[String, Agreement]
   mut signature_callbacks : Map[String, SignatureCallback]
   mut grants : Map[String, RoleGrant]
@@ -127,12 +127,13 @@ pub fn CommercialStore::from_durable_snapshot(
     store.templates[key] = value
   }
   for value in durable.commercial.clickwrap_acceptances {
+    let key = (value.organization_id, value.idempotency_key)
     if store.acceptances.contains(value.acceptance_id) ||
-      store.acceptance_keys.contains(value.idempotency_key) {
+      store.acceptance_keys.contains(key) {
       raise InvalidInput("duplicate clickwrap acceptance")
     }
     store.acceptances[value.acceptance_id] = value
-    store.acceptance_keys[value.idempotency_key] = value.acceptance_id
+    store.acceptance_keys[key] = value.acceptance_id
   }
   for value in durable.commercial.agreements {
     if store.agreements.contains(value.agreement_id) {

@@ -312,12 +312,13 @@ async fn ApiService::create_self_service_organization(
   let grant_id = "role-grant-\{fingerprint}"
   let profile = normalized_legal_profile(intent.legal_profile)
   let display_name = intent.display_name.trim().to_owned()
+  self.commercial_mutex.acquire()
+  defer self.commercial_mutex.release()
+  // A duplicate must observe the membership and commercial state together.
   let portal_snapshot = portal.snapshot()
   let existing_membership = portal_snapshot.memberships
     .iter()
     .find_first(value => value.membership_id == membership_id)
-  self.commercial_mutex.acquire()
-  defer self.commercial_mutex.release()
   let before = self.commercial_store.durable_snapshot()
   let existing_organization = self.commercial_store.organization(
     organization_id,
@@ -545,6 +546,7 @@ async fn ApiService::accept_self_service_invitation(
     value => value
   }
   self.commercial_mutex.acquire()
+  defer self.commercial_mutex.release()
   let target_exists = self.commercial_store
     .organization(invitation.organization_id)
     .map(organization => organization.state == Active)
@@ -554,7 +556,6 @@ async fn ApiService::accept_self_service_invitation(
       invitation.project_id,
     )
     is Some(_)
-  self.commercial_mutex.release()
   if !target_exists {
     return api_error(
       409, "InvitationTargetUnavailable", "the invited organization or project is not active",

@@ -272,3 +272,80 @@ async test "runtime failure persists an unknown claim before another service may
     _ => fail("failed start lost its claim")
   }
 }
+
+///|
+async test "adoption bounds an unreachable status probe and keeps durable intent" {
+  let root = @fs.tmpdir(prefix="service-adoption-timeout-")
+  defer @fs.rmdir(root, recursive=true)
+  let path = root + "/deployments.json"
+  let deployments = @deployment_store.FileDeploymentStore::open(
+    path, "fixture-secret",
+  )
+  let model : @deployment.ModelServiceInstance = {
+    service_id: "existing",
+    model_alias: "model-a",
+    artifact_digest: "sha256:" + "a".repeat(64),
+    owner: { tenant_ref: "", organization_id: "", reservation_id: None, },
+    node_ids: ["node-a"],
+    runtime_kind: ProcessGroup,
+    binding_ref: "unreachable",
+    exclusive: true,
+    generation: 4L,
+    desired_running: false,
+    observed: Stopped,
+    updated_unix_ms: 1L,
+  }
+  deployments.adopt_service(model)
+  let healthy = {
+    ..model,
+    service_id: "other",
+    model_alias: "model-b",
+    node_ids: ["node-b"],
+    binding_ref: "healthy",
+  }
+  let runtime = @runtimes.OpenAiTextRuntime::new(
+    "https://fixture.invalid/v1/responses",
+    "",
+    "v1",
+    "sha256:" + "b".repeat(64),
+    model.artifact_digest,
+  )
+  let calls : Array[(String, String)] = []
+  let service = ApiService::new(
+      @store.FileStore::open(root + "/state.json"),
+      runtime,
+      "operator",
+      "inference",
+      "node",
+      "test",
+    )
+    .with_deployment_store(deployments)
+    .with_runtime_controls({
+      "unreachable": action => {
+        calls.push(("unreachable", action))
+        @async.sleep(15000)
+        "Stopped"
+      },
+      "healthy": action => {
+        calls.push(("healthy", action))
+        "Running"
+      },
+    })
+  ignore(
+    @async.with_timeout(8000, () => {
+      service.adopt_model_services_json(
+        Some(Json([model, healthy]).stringify()),
+      )
+    }),
+  )
+  assert_eq(calls, [("unreachable", "status"), ("healthy", "status")])
+  let reopened = @deployment_store.FileDeploymentStore::open(
+    path, "fixture-secret",
+  )
+  let retained = reopened.service(model.service_id).unwrap()
+  assert_eq(retained.generation, model.generation)
+  assert_false(retained.desired_running)
+  assert_eq(retained.observed, Unknown)
+  assert_true(retained.holds_resources())
+  assert_eq(reopened.service(healthy.service_id).unwrap().observed, Running)
+}

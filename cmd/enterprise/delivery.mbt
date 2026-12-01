@@ -23,12 +23,9 @@ fn delivery_command(
         match action {
           Some(ActivateCompanyWorkspace) =>
             ignore(
-              request(
+              model.request(
                 "POST",
-                model.endpoint,
                 "/v1/portal/self/undertaking-workspace",
-                model.token,
-                model.subject_ref,
                 body="{}",
               ),
             )
@@ -46,12 +43,9 @@ fn delivery_command(
               "kind": template.kind,
             }
             ignore(
-              request(
+              model.request(
                 "POST",
-                model.endpoint,
                 "/v1/portal/self/deliveries",
-                model.token,
-                model.subject_ref,
                 body=body.stringify(),
               ),
             )
@@ -70,39 +64,30 @@ fn delivery_command(
             }
             let body : Json = { "generation": operation.generation.to_string() }
             ignore(
-              request(
+              model.request(
                 "POST",
-                model.endpoint,
                 "/v1/portal/self/deliveries/\{id}\{suffix}",
-                model.token,
-                model.subject_ref,
                 body=body.stringify(),
               ),
             )
           }
           Some(ConfirmStopExternal) =>
             ignore(
-              request(
+              model.request(
                 "POST",
-                model.endpoint,
                 "/v1/portal/self/model-services/" +
                 panel.external_model.unwrap().service_id +
                 ":stop",
-                model.token,
-                model.subject_ref,
                 body="{}",
               ),
             )
           Some(ConfirmStartExternal) =>
             ignore(
-              request(
+              model.request(
                 "POST",
-                model.endpoint,
                 "/v1/portal/self/model-services/" +
                 panel.external_model.unwrap().service_id +
                 ":start",
-                model.token,
-                model.subject_ref,
                 body="{}",
               ),
             )
@@ -113,15 +98,7 @@ fn delivery_command(
         // lease must not hide the shared model's status or stop action.
         let operations : Array[@enterprise_ui.DeliveryView] = try
           @json.from_json(
-            @json.parse(
-              request(
-                "GET",
-                model.endpoint,
-                "/v1/portal/self/deliveries",
-                model.token,
-                model.subject_ref,
-              ),
-            ),
+            @json.parse(model.request("GET", "/v1/portal/self/deliveries")),
           )
         catch {
           error if error.to_string().contains("HTTP 401") => raise error
@@ -132,13 +109,7 @@ fn delivery_command(
         let (options, option_error) : (@enterprise_ui.DeliveryOptions, String?) = (
           @json.from_json(
             @json.parse(
-              request(
-                "GET",
-                model.endpoint,
-                "/v1/portal/self/delivery-options",
-                model.token,
-                model.subject_ref,
-              ),
+              model.request("GET", "/v1/portal/self/delivery-options"),
             ),
           ),
           None,
@@ -169,13 +140,7 @@ fn delivery_command(
           try {
             let services : Array[@enterprise_ui.ExternalModelServiceView] = @json.from_json(
               @json.parse(
-                request(
-                  "GET",
-                  model.endpoint,
-                  "/v1/portal/self/model-services",
-                  model.token,
-                  model.subject_ref,
-                ),
+                model.request("GET", "/v1/portal/self/model-services"),
               ),
             )
             let previous = match panel.external_model {
@@ -234,13 +199,7 @@ fn delivery_command(
           Some(
             @json.from_json(
               @json.parse(
-                request(
-                  "GET",
-                  model.endpoint,
-                  "/v1/portal/self/undertaking-workspace",
-                  model.token,
-                  model.subject_ref,
-                ),
+                model.request("GET", "/v1/portal/self/undertaking-workspace"),
               ),
             ),
           )
@@ -353,15 +312,7 @@ fn delivery_workspace_command(
           raise Failure("delivery unavailable")
         }
         let clients : Array[DesktopClientResponse] = @json.from_json(
-          @json.parse(
-            request(
-              "GET",
-              model.endpoint,
-              "/v1/portal/self/clients",
-              model.token,
-              model.subject_ref,
-            ),
-          ),
+          @json.parse(model.request("GET", "/v1/portal/self/clients")),
         )
         guard clients.iter().find_first(client => client.client_id == client_id)
           is Some(client) else {
@@ -382,12 +333,9 @@ fn delivery_workspace_command(
         }
         let launch : DesktopClientHandoffLaunch = @json.from_json(
           @json.parse(
-            request(
+            model.request(
               "POST",
-              model.endpoint,
               "/v1/portal/self/client-handoffs",
-              model.token,
-              model.subject_ref,
               body=body.stringify(),
             ),
           ),
@@ -457,12 +405,9 @@ fn delivery_api_access_command(
         let body : Json = { "request_id": random_identifier("delivery-key") }
         let access : @enterprise_ui.DeliveryApiAccess = @json.from_json(
           @json.parse(
-            request(
+            model.request(
               "POST",
-              model.endpoint,
               "/v1/portal/self/deliveries/\{operation_id}/access-key",
-              model.token,
-              model.subject_ref,
               body=body.stringify(),
             ),
           ),

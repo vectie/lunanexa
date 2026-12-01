@@ -25,7 +25,7 @@ for required in \
   'startOptimized: false' \
   'tlsSecret: lunanexa-platform-idp-internal-tls' \
   'registrationAllowed: true' \
-  'registrationEmailAsUsername: true' \
+  'registrationEmailAsUsername: false' \
   'verifyEmail: true' \
   'duplicateEmailsAllowed: false' \
   'bruteForceProtected: true' \

@@ -1,5 +1,6 @@
-///|
-import { "moonbitlang/async@0.22.4", "moonbitlang/async@0.22.4/fs", "moonbitlang/async@0.22.4/shell", "moonbitlang/core/json", "moonbitlang/core/env" }
+----
+import { "moonbitlang/async@0.22.11", "moonbitlang/async@0.22.11/fs", "moonbitlang/async@0.22.11/shell", "moonbitlang/core/json", "moonbitlang/core/env" }
+----
 
 ///|
 fn label(value : Json, language : String) -> String raise {
@@ -86,6 +87,9 @@ async fn main {
     guard source is Object(fields) && fields.get("path") is Some(String(path)) && !path.has_prefix("/") && !path.contains("..") else { fail("Source") }
     let result=@shell.Cmd("shasum",["-a","256",path]).output();result.check();fields["digest"]=Json::string("sha256:"+result.stdout().split(" ").next().unwrap().to_owned())
   }
+  // These new digests refer to the current review inputs, not the previous
+  // retained snapshot. Record the next snapshot when its sources are committed.
+  review.remove("source_snapshot_commit")
   review["pages"]=Json::array(pages.map(page=>{ guard page is {"id":String(id),"source_ids":ids,..} else { fail("Review page") };let row : Json={"page_id":id,"locales":["en","zh-CN"],"source_ids":ids,"classification":if id.has_prefix("ai-") { "educational-concept" } else if ["production-ui-validation","future-expansion"].contains(id) { "dated-historical-evidence" } else { "current-source-review" }};row }))
   review["reviewed_at"]=Json::string(timestamp);repository["inspected_at"]=Json::string(timestamp);review["lecture"]={"source_id":"integrated-authoring","minutes":120,"content_slides":46,"break_minutes":10,"questions_minutes":5,"curriculum":curriculum,"audience_trial":"not-performed"}
   review["speaking_script"]={"source_id":"speaker-authoring","pages":48,"language":"zh-CN","content_pages":46,"complete_animation_step_coverage":149,"audience_trial":"not-performed"}

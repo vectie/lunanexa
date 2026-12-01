@@ -587,8 +587,14 @@ async fn ApiService::handle_machine_commerce(
         )
       }
       let before = self.commercial_store.durable_snapshot()
-      let now = @async.now()
       let acceptance_id = "machine-terms-\{provider_request_digest(view.membership.organization_id, "\{subject_ref}:\{request.idempotency_key}")}"
+      // The timestamp belongs to the original receipt. An exact retry must
+      // present the same evidence to the store, even after clock advancement.
+      let accepted_unix_ms = before.commercial.clickwrap_acceptances
+        .iter()
+        .find_first(acceptance => acceptance.acceptance_id == acceptance_id)
+        .map(acceptance => acceptance.accepted_unix_ms)
+        .unwrap_or(@async.now())
       let acceptance : @commercial.ClickwrapAcceptance = {
         acceptance_id,
         idempotency_key: request.idempotency_key,
@@ -600,7 +606,7 @@ async fn ApiService::handle_machine_commerce(
         intent: "accept-machine-self-service-terms",
         presentation_context_hash: request.presentation_context_hash,
         network_context_hash: request.network_context_hash,
-        accepted_unix_ms: now,
+        accepted_unix_ms,
       }
       let result = try
         self.commercial_store.accept_clickwrap(acceptance)
@@ -613,6 +619,9 @@ async fn ApiService::handle_machine_commerce(
       } noraise {
         value => value
       }
+      if result == Replayed {
+        return json_reply(200, acceptance.to_json())
+      }
       self.persist_commercial_state() catch {
         _ => {
           ignore(self.commercial_store.replace_from_durable_snapshot(before))
@@ -622,14 +631,7 @@ async fn ApiService::handle_machine_commerce(
           )
         }
       }
-      return json_reply(
-        if result == Created {
-          201
-        } else {
-          200
-        },
-        acceptance.to_json(),
-      )
+      return json_reply(201, acceptance.to_json())
     }
     (Get, "/v1/portal/self/machine-offerings") => {
       let now = @async.now()
@@ -738,38 +740,52 @@ async fn ApiService::handle_machine_commerce(
           403, "TenantMismatch", "quote is outside the selected organization", false,
         )
       }
-      guard machine_store.snapshot().offerings
-        .iter()
-        .find_first(offering => offering.offering_id == quote.offering_id)
-        is Some(offering) else {
-        return api_error(
-          404, "NotFound", "machine offering was not found", false,
+      // An exact retry resumes the order that already passed admission. In
+      // particular, its own allocation may have removed the last free node.
+      let replay = machine_store
+        .order(request.order_id)
+        .map_or(false, existing => {
+          existing.idempotency_key == request.idempotency_key &&
+          existing.quote_id == quote.quote_id &&
+          existing.tenant_ref == quote.tenant_ref &&
+          existing.organization_id == quote.organization_id &&
+          existing.project_id == quote.project_id &&
+          existing.purchaser_subject_ref == subject_ref
+        })
+      if !replay {
+        guard machine_store.snapshot().offerings
+          .iter()
+          .find_first(offering => offering.offering_id == quote.offering_id)
+          is Some(offering) else {
+          return api_error(
+            404, "NotFound", "machine offering was not found", false,
+          )
+        }
+        let checkout_availability = try
+          self.live_machine_availability(machine_store, offering, @async.now())
+        catch {
+          error => return machine_commerce_error_reply(error)
+        } noraise {
+          value => value
+        }
+        if checkout_availability.capacity_available < 1L {
+          return api_error(
+            409, "CapacityUnavailable", "live machine capacity changed; request a new quote",
+            true,
+          )
+        }
+        self.commercial_mutex.acquire()
+        let clickwrap_satisfied = self.machine_terms_satisfied(
+          view.membership.organization_id,
         )
-      }
-      let checkout_availability = try
-        self.live_machine_availability(machine_store, offering, @async.now())
-      catch {
-        error => return machine_commerce_error_reply(error)
-      } noraise {
-        value => value
-      }
-      if checkout_availability.capacity_available < 1L {
-        return api_error(
-          409, "CapacityUnavailable", "live machine capacity changed; request a new quote",
-          true,
-        )
-      }
-      self.commercial_mutex.acquire()
-      let clickwrap_satisfied = self.machine_terms_satisfied(
-        view.membership.organization_id,
-      )
-      self.commercial_mutex.release()
-      if !clickwrap_satisfied &&
-        !view.agreements.any(agreement => agreement.state == Executed) {
-        return api_error(
-          409, "AgreementRequired", "an executed machine agreement is required before checkout",
-          false,
-        )
+        self.commercial_mutex.release()
+        if !clickwrap_satisfied &&
+          !view.agreements.any(agreement => agreement.state == Executed) {
+          return api_error(
+            409, "AgreementRequired", "an executed machine agreement is required before checkout",
+            false,
+          )
+        }
       }
       if !self.commercial_provider_adapter_ready() {
         return api_error(

@@ -16,7 +16,19 @@ test "changing company clears old scoped projections but same-company refresh ke
     },
     default_project_id: Some("other-project"),
   }
-  let state = { ..base, organizations: [first, second], }
+  let state = {
+    ..base,
+    organizations: [first, second],
+    self_service: {
+      ..base.self_service,
+      step: ContractPayment,
+      selected_product: Some(BareGpu),
+      selected_offering_id: "previous-offer",
+      region: "previous-region",
+      action_loading: true,
+      offerings_loading: true,
+    },
+  }
   let refreshed = state.update(
     SelfService(SelectOrganization(first.organization.organization_id)),
   )
@@ -24,6 +36,15 @@ test "changing company clears old scoped projections but same-company refresh ke
   assert_eq(refreshed.self_service.order, state.self_service.order)
   let changed = state.update(SelfService(SelectOrganization("other-company")))
   assert_eq(changed.project_id, "other-project")
+  assert_eq(changed.self_service.project_id, "other-project")
+  assert_eq(changed.self_service.step, Capacity)
+  assert_eq(changed.self_service.selected_product, Some(BareGpu))
+  assert_eq(changed.self_service.selected_offering_id, "")
+  assert_eq(changed.self_service.region, "")
+  assert_true(changed.self_service.terms is None)
+  assert_false(changed.self_service.action_loading)
+  assert_false(changed.self_service.offerings_loading)
+  assert_true(changed.self_service.order is None)
   assert_true(changed.api_keys.is_empty())
   assert_true(changed.agreements.is_empty())
   assert_true(changed.cost_centers.is_empty())
@@ -44,6 +65,9 @@ test "changing company clears old scoped projections but same-company refresh ke
   assert_true(invalid.api_keys.is_empty())
   assert_true(invalid.machine_access.machines.is_empty())
   assert_eq(invalid.membership, None)
+  assert_eq(invalid.self_service.step, Organization)
+  assert_eq(invalid.self_service.project_id, "")
+  assert_false(invalid.self_service.action_loading)
 }
 
 ///|

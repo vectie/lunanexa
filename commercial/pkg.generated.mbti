@@ -343,7 +343,7 @@ pub struct CommercialStore {
   mut consumptions : Map[String, EntitlementConsumption]
   mut templates : Map[String, AgreementTemplate]
   mut acceptances : Map[String, ClickwrapAcceptance]
-  mut acceptance_keys : Map[String, String]
+  mut acceptance_keys : Map[(String, String), String]
   mut agreements : Map[String, Agreement]
   mut signature_callbacks : Map[String, SignatureCallback]
   mut grants : Map[String, RoleGrant]

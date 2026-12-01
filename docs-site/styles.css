@@ -345,7 +345,7 @@ tr:last-child td { border-bottom: 0; }
 .search-field { padding: 0 22px 16px; }
 .search-field input { width: 100%; min-height: 50px; padding: 0 15px; border: 1px solid #ccd5d0; border-radius: 11px; background: var(--surface); color: var(--ink); }
 .search-results { overflow: auto; display: grid; gap: 7px; padding: 4px 14px 20px; }
-.search-result { min-height: 68px; display: grid; gap: 4px; padding: 12px 14px; color: inherit; background: transparent; border: 0; border-radius: 10px; text-align: left; cursor: pointer; }
+.search-result { min-height: 68px; display: grid; gap: 4px; padding: 12px 14px; color: inherit; background: transparent; border: 0; border-radius: 10px; text-align: left; text-decoration: none; }
 .search-result:hover, .search-result:focus { background: var(--surface-soft); }
 .search-result small { color: var(--muted); }
 .search-empty { padding: 28px 14px; color: var(--muted); text-align: center; }

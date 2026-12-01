@@ -275,6 +275,7 @@ fn access_package_state(
   workspace_user_ready : Bool,
   grant_ready : Bool,
   lease_state : @workspace.WorkspaceLeaseState?,
+  lease_can_enable : Bool,
   models_ready : Bool,
 ) -> String {
   if !account_active ||
@@ -289,10 +290,39 @@ fn access_package_state(
   } else {
     match lease_state {
       Some(Active) => "Ready"
-      Some(Requested) => "ReadyToEnable"
+      Some(Requested) if lease_can_enable => "ReadyToEnable"
       _ => "AttentionRequired"
     }
   }
+}
+
+///|
+fn access_package_lease_current(
+  lease : @workspace.WorkspaceLease,
+  membership : @portal.EnterpriseMembership,
+  now : Int64,
+) -> Bool {
+  lease.subject_ref == membership.subject_ref &&
+  lease.tenant_ref == membership.tenant_ref &&
+  lease.access == Developer &&
+  lease.starts_unix_ms <= now &&
+  lease.expires_unix_ms > now &&
+  (lease.state == Requested || lease.state == Active)
+}
+
+///|
+fn access_package_record_matches(
+  record : @onboarding.AccessOnboardingRecord,
+  account : @account.AccountView,
+  membership : @portal.EnterpriseMembership,
+  now : Int64,
+) -> Bool {
+  (record.step == Prepared || record.step == Enabled) &&
+  record.intent.account_id == account.account_id &&
+  record.intent.subject_ref == account.subject_ref &&
+  record.intent.organization_id == membership.organization_id &&
+  record.intent.tenant_ref == membership.tenant_ref &&
+  record.intent.expires_unix_ms > now
 }
 
 ///|
@@ -322,14 +352,27 @@ async fn ApiService::access_package_view_for_membership(
   }
   let lease = workspace.leases
     .iter()
-    .find_first(value => {
-      value.subject_ref == account.subject_ref &&
-      value.tenant_ref == membership.tenant_ref &&
-      value.access == Developer &&
-      value.starts_unix_ms <= now &&
-      value.expires_unix_ms > now &&
-      (value.state == Requested || value.state == Active)
-    })
+    .find_first(value => access_package_lease_current(value, membership, now))
+  // Directly granted active access remains visible. A requested lease only
+  // offers this action when it belongs to this membership's onboarding journal.
+  let prepared_lease = match (lease, self.access_onboarding_store) {
+    (Some({ state: Requested, .. }), Some(journal)) =>
+      journal
+      .record("access-\{account.account_id}")
+      .filter(record => {
+        access_package_record_matches(record, account, membership, now)
+      })
+      .bind(record => {
+        workspace.leases
+        .iter()
+        .find_first(value => {
+          value.lease_id == record.intent.lease_id &&
+          access_package_lease_current(value, membership, now)
+        })
+      })
+    _ => None
+  }
+  let lease = if prepared_lease is Some(_) { prepared_lease } else { lease }
   let contract_ready = self.private_cloud_workspace_access ||
     (match self.contract_document_store {
       Some(contracts) =>
@@ -357,6 +400,16 @@ async fn ApiService::access_package_view_for_membership(
   let grant_ready = grant is Some(_)
   let lease_state = lease.map(value => value.state)
   let models_ready = aliases.length() > 0
+  let state = access_package_state(
+    account_active,
+    membership_ready,
+    contract_ready,
+    workspace_user_ready,
+    grant_ready,
+    lease_state,
+    prepared_lease is Some(_),
+    models_ready,
+  )
   {
     "package_id": "access-\{account.account_id}",
     "account_id": account.account_id,
@@ -394,20 +447,9 @@ async fn ApiService::access_package_view_for_membership(
     "contract_ready": contract_ready,
     "workspace_ready": workspace_user_ready && grant_ready,
     "models_ready": models_ready,
-    "ready": access_package_state(
-      account_active, membership_ready, contract_ready, workspace_user_ready, grant_ready,
-      lease_state, models_ready,
-    ) ==
-    "Ready",
-    "can_enable": access_package_state(
-      account_active, membership_ready, contract_ready, workspace_user_ready, grant_ready,
-      lease_state, models_ready,
-    ) ==
-    "ReadyToEnable",
-    "state": access_package_state(
-      account_active, membership_ready, contract_ready, workspace_user_ready, grant_ready,
-      lease_state, models_ready,
-    ),
+    "ready": state == "Ready",
+    "can_enable": state == "ReadyToEnable",
+    "state": state,
   }
 }
 
@@ -952,6 +994,7 @@ async fn ApiService::enable_webide_access_package(
   self : ApiService,
   operator_id : String,
   account_id : String,
+  organization_id? : String,
 ) -> HttpReply {
   guard self.account_store is Some(accounts) &&
     self.portal_store is Some(portal) &&
@@ -977,6 +1020,13 @@ async fn ApiService::enable_webide_access_package(
       false,
     )
   }
+  if organization_id is Some(selected) &&
+    selected != record.intent.organization_id {
+    return api_error(
+      409, "AccessPackageScopeChanged", "the prepared access package belongs to a different organization",
+      false,
+    )
+  }
   let membership = try
     portal.self_view_for_organization(
       account.subject_ref,
@@ -992,6 +1042,12 @@ async fn ApiService::enable_webide_access_package(
     value => value
   }
   let now = @async.now()
+  guard access_package_record_matches(record, account, membership, now) else {
+    return api_error(
+      409, "AccessPackageNotReady", "the onboarding journal no longer matches an active access scope",
+      false,
+    )
+  }
   guard account.state == Active &&
     @account.role_allows(account.roles, EnterpriseUser) &&
     membership.active &&
@@ -1058,12 +1114,8 @@ async fn ApiService::enable_webide_access_package(
   guard workspace.leases
     .iter()
     .find_first(lease => {
-      lease.subject_ref == account.subject_ref &&
-      lease.tenant_ref == membership.tenant_ref &&
-      lease.access == Developer &&
-      lease.starts_unix_ms <= now &&
-      lease.expires_unix_ms > now &&
-      (lease.state == Requested || lease.state == Active)
+      lease.lease_id == record.intent.lease_id &&
+      access_package_lease_current(lease, membership, now)
     })
     is Some(lease) else {
     return api_error(
@@ -1155,7 +1207,26 @@ async fn ApiService::handle_access_onboarding(
         is Some(account_id) else {
         return api_error(404, "NotFound", "route was not found", false)
       }
-      self.enable_webide_access_package(operator_id, account_id)
+      let scope = if body.trim().is_empty() {
+        None
+      } else {
+        match (@json.parse(body) catch { _ => Json::null() }) {
+          { "organization_id": String(value), .. } if @contracts.valid_identifier(
+              value,
+            ) => Some(value)
+          Object(fields) if !fields.contains("organization_id") => None
+          _ =>
+            return api_error(
+              400, "InvalidRequest", "a valid organization identifier is required",
+              false,
+            )
+        }
+      }
+      self.enable_webide_access_package(
+        operator_id,
+        account_id,
+        organization_id?=scope,
+      )
     }
     _ => api_error(405, "MethodNotAllowed", "method is not allowed", false)
   }

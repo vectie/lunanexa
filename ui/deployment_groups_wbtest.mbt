@@ -75,4 +75,31 @@ test "stopped managed service offers start as a normal action while stop stays d
   let assignment = { ..stopped, assignment_id: "assignment:old", }
   let legacy = deployment_item(ChineseSimplified, assignment, None).render_to_string()
   assert_false(legacy.contains(">启动</button>"))
+  assert_false(legacy.contains(">停止…</button>"))
+}
+
+///|
+#warnings("-alert_unstable")
+test "managed status distinguishes unknown observations from commanded stop" {
+  let row = {
+    ..demo_state().deployments[0],
+    assignment_id: "service:existing-service",
+    desired: Stopped,
+    observed: Preparing,
+  }
+  let unknown = deployment_item(English, row, None).render_to_string()
+  assert_true(unknown.contains("Status unconfirmed"))
+  assert_true(unknown.contains("Stop requested"))
+  assert_true(unknown.contains(">Refresh</button>"))
+  assert_false(unknown.contains(">Stop…</button>"))
+  assert_false(unknown.contains(">Start</button>"))
+  let still_running = deployment_item(
+    English,
+    { ..row, observed: Ready, },
+    None,
+    busy=true,
+  ).render_to_string()
+  assert_true(still_running.contains("Still running"))
+  assert_true(still_running.contains("Stop requested"))
+  assert_true(still_running.contains("disabled"))
 }

@@ -106,15 +106,7 @@ fn rental_wait_request(
         Ok(
           Applications(
             @json.from_json(
-              @json.parse(
-                request(
-                  "GET",
-                  model.endpoint,
-                  "/v1/portal/self/clients",
-                  model.token,
-                  model.subject_ref,
-                ),
-              ),
+              @json.parse(model.request("GET", "/v1/portal/self/clients")),
             ),
           ),
         )
@@ -124,29 +116,13 @@ fn rental_wait_request(
         Ok(
           Access(
             @json.from_json(
-              @json.parse(
-                request(
-                  "GET",
-                  model.endpoint,
-                  "/v1/portal/self",
-                  model.token,
-                  model.subject_ref,
-                ),
-              ),
+              @json.parse(model.request("GET", "/v1/portal/self")),
             ),
           ),
         )
       } else {
         let orders : Array[@offline.CommercialOrder] = @json.from_json(
-          @json.parse(
-            request(
-              "GET",
-              model.endpoint,
-              "/v1/offline-commerce/self/orders",
-              model.token,
-              model.subject_ref,
-            ),
-          ),
+          @json.parse(model.request("GET", "/v1/offline-commerce/self/orders")),
         )
         let packet = model.portal.contract_documents.packets
           .iter()
@@ -162,12 +138,9 @@ fn rental_wait_request(
           for id in order.artifact_ids {
             let value : OfflineArtifactView = @json.from_json(
               @json.parse(
-                request(
+                model.request(
                   "GET",
-                  model.endpoint,
                   "/v1/offline-commerce/self/artifacts/\{id}",
-                  model.token,
-                  model.subject_ref,
                 ),
               ),
             )

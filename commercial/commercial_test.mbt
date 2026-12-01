@@ -648,6 +648,31 @@ test "clickwrap and signature evidence are version and tenant bound" {
   }
   assert_eq(store.accept_clickwrap(acceptance), Created)
   assert_eq(store.accept_clickwrap(acceptance), Replayed)
+  store.add_organization({
+    ..store.organization("org-a").unwrap(),
+    organization_id: "org-b",
+  })
+  store.grant_role({
+    grant_id: "grant-owner-b",
+    organization_id: "org-b",
+    user_id: "owner-b",
+    role: OrganizationOwner,
+    granted_by: "owner-b",
+    granted_unix_ms: 1000L,
+    expires_unix_ms: None,
+  })
+  let other_acceptance = {
+    ..acceptance,
+    acceptance_id: "acceptance-b",
+    organization_id: "org-b",
+    user_id: "owner-b",
+  }
+  assert_eq(store.accept_clickwrap(other_acceptance), Created)
+  let restored = @commercial.CommercialStore::from_durable_snapshot(
+    store.durable_snapshot(),
+  )
+  assert_eq(restored.accept_clickwrap(acceptance), Replayed)
+  assert_eq(restored.accept_clickwrap(other_acceptance), Replayed)
   let allowed = store.admit({
     organization_id: "org-a",
     project_id: "project-a",

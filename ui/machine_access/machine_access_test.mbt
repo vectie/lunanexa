@@ -209,6 +209,35 @@ test "empty machine access state is understandable" {
     @machine_access.default_state(ChineseSimplified),
   )
   assert_true(chinese.contains("尚未获分配独占机器访问权限"))
+  assert_false(english.contains("0 records"))
+  let loading = @machine_access.render({
+    ..@machine_access.default_state(English),
+    loading: true,
+  })
+  assert_true(loading.contains("Updating machine access…"))
+  assert_false(loading.contains("No exclusive machine access"))
+}
+
+///|
+test "machine state shows only relevant actions before provisioning and after expiry" {
+  let base = @machine_access.default_state(English)
+  let pending = @machine_access.render({
+    ..base,
+    now_unix_ms: 5000L,
+    machines: [machine_view(Provisioning, Pending)],
+  })
+  assert_true(pending.contains("Preparing access"))
+  assert_false(pending.contains("Redeem SSH access"))
+  assert_false(pending.contains("Access is closing or closed"))
+  assert_false(pending.contains("Download your files before expiry"))
+  let expired = @machine_access.render({
+    ..base,
+    now_unix_ms: 10000L,
+    machines: [machine_view(Active, Available)],
+  })
+  assert_true(expired.contains("class=\"machine-state\">Expired</span>"))
+  assert_false(expired.contains("Redeem SSH access"))
+  assert_false(expired.contains("End access early"))
 }
 
 ///|

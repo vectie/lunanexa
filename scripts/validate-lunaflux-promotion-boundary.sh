@@ -16,7 +16,7 @@ BenchmarkAuthority
 ControlContractAuthority
 InvocationContractAuthority'
 actual_subjects=$(sed -n \
-  '/enum LunaFluxPromotionAuthoritySubject {/,/} derive/p' \
+  '/enum LunaFluxPromotionAuthoritySubject {/,/^}/p' \
   runtimes/lunaflux_promotion_catalog.mbt | \
   sed -n '/Authority$/p' | sed 's/^[[:space:]]*//')
 if [ "$actual_subjects" != "$expected_subjects" ]; then
@@ -24,9 +24,23 @@ if [ "$actual_subjects" != "$expected_subjects" ]; then
   exit 1
 fi
 
-authority_blocks=$(sed -n \
-  -e '/struct LunaFluxEvidenceApproval {/,/^}/p' \
-  -e '/struct LunaFluxPromotionAuthorityInput {/,/^}/p' \
+# Include the attributes before the declaration and the legacy trailing derive.
+declaration_blocks() {
+  awk -v name_pattern="$1" '
+    function flush() {
+      if (matched) printf "%s", block
+      matched = 0
+      block = ""
+    }
+    /^\/\/\/\|$/ { flush(); next }
+    { block = block $0 "\n" }
+    $0 ~ name_pattern { matched = 1 }
+    END { flush() }
+  ' "$2"
+}
+
+authority_blocks=$(declaration_blocks \
+  'struct (LunaFluxEvidenceApproval|LunaFluxPromotionAuthorityInput) [{]' \
   runtimes/lunaflux_promotion_catalog.mbt)
 if printf '%s\n' "$authority_blocks" | rg -n 'ToJson|FromJson' ||
   rg -n 'signature[[:space:]]*:|verified[[:space:]]*:|decision[[:space:]]*:' \
@@ -50,8 +64,8 @@ if rg -n \
   exit 1
 fi
 
-verifier_block=$(sed -n \
-  '/struct LunaFluxPromotionVerifier {/,/^}/p' \
+verifier_block=$(declaration_blocks \
+  'struct LunaFluxPromotionVerifier [{]' \
   runtimes/lunaflux_promotion_verifier_types.mbt)
 if printf '%s\n' "$verifier_block" | \
   rg -n 'Debug|ToJson|FromJson|String[[:space:]]*$' ||
@@ -69,11 +83,10 @@ if rg -n \
   exit 1
 fi
 
-signed_receipt_interface=$(sed -n \
-  '/pub(all) struct LunaFluxSignedEvidenceApproval {/,/derive/p' \
-  runtimes/pkg.generated.mbti)
-if ! printf '%s\n' "$signed_receipt_interface" | \
-  rg -n 'ToJson.*FromJson' >/dev/null; then
+if ! rg -q '^pub fn LunaFluxSignedEvidenceApproval::to_json\(' \
+  runtimes/pkg.generated.mbti ||
+  ! rg -q '^pub fn LunaFluxSignedEvidenceApproval::from_json\(' \
+    runtimes/pkg.generated.mbti; then
   printf '%s\n' 'inert signed LunaFlux receipts stopped being serializable' >&2
   exit 1
 fi
@@ -142,6 +155,7 @@ done
 if rg -n 'HttpGracefulDrainV1|vectie/lunaflux' \
   runtimes/lunaflux_candidate.mbt \
   runtimes/lunaflux_promotion.mbt \
+  runtimes/lunaflux_promotion_endpoint.mbt \
   runtimes/lunaflux_promotion_catalog.mbt \
   runtimes/lunaflux_adapter.mbt; then
   printf '%s\n' 'LunaFlux promotion boundary gained a false drain, source dependency, or credential' >&2
@@ -151,6 +165,7 @@ fi
 for source_file in \
   runtimes/lunaflux_candidate.mbt \
   runtimes/lunaflux_promotion.mbt \
+  runtimes/lunaflux_promotion_endpoint.mbt \
   runtimes/lunaflux_promotion_catalog.mbt \
   runtimes/lunaflux_promotion_verifier_types.mbt \
   runtimes/lunaflux_promotion_verifier.mbt \

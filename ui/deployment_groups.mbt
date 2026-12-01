@@ -49,6 +49,7 @@ fn pool_model_options(
 fn deployment_family_groups(
   state : ConsoleState,
   emit : @rabbita.Emit[ConsoleMessage]?,
+  refreshing : Bool,
 ) -> @rabbita.Html {
   @html.div(
     class="model-registry-groups",
@@ -106,7 +107,12 @@ fn deployment_family_groups(
                       @html.tbody(
                         [
                           ..g.1.map(row => {
-                            deployment_item(state.locale, row, emit)
+                            deployment_item(
+                              state.locale,
+                              row,
+                              emit,
+                              busy=state.loading || refreshing,
+                            )
                           }),
                         ],
                       ),

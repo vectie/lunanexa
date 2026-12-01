@@ -148,7 +148,11 @@ async fn ApiService::prepare_registered_access(
     is { "can_enable": true, .. } {
     // This explicit operator action approves opening access; all existing
     // contract, model and workspace gates still run in enablement.
-    self.enable_webide_access_package(operator_id, account.account_id)
+    self.enable_webide_access_package(
+      operator_id,
+      account.account_id,
+      organization_id=request.organization_id,
+    )
   } else {
     reply
   }

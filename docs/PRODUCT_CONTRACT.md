@@ -87,6 +87,13 @@ cannot use this registered-account path. Machine lease approval still requires
 an explicit operator decision and current request generation; the UI selects an
 enrolled machine instead of requiring a typed node ID.
 
+To continue a prepared WebIDE approval, the operator portal sends
+`{"organization_id":"…"}` to
+`POST /v1/onboarding/access-packages/{account_id}:enable`. The controller checks
+the selected account, subject, organization, tenant and prepared lease together.
+An empty request from an older client continues the account's existing approval
+journal. A request for a different company cannot enable that journal's lease.
+
 ## Exclusive delivery revision — 2026-09-23
 
 [`EXCLUSIVE_NODE_DELIVERY.md`](EXCLUSIVE_NODE_DELIVERY.md) supersedes the legacy

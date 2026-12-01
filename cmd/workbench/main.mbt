@@ -44,6 +44,7 @@ priv enum ClientOutcome {
   PublicFailure(PublicFailureKind, String, Bool)
   ClockAdvanced(Int64, Int64)
   LocalActionFinished(Bool, Bool)
+  ConnectionBoundOutcome(Int64, ClientOutcome)
   DraftBoundOutcome(Int64, ClientOutcome)
   InputBoundOutcome(Int64, ClientOutcome)
 }
@@ -448,12 +449,9 @@ fn state_from_workspace(
   current : @workbench_ui.WorkbenchState,
   contract : @workspace.WorkspaceSelfContract,
 ) -> @workbench_ui.WorkbenchState {
-  let lease = contract.active_lease
   let ready = contract.authorized && contract.readiness == WorkspaceReady
-  let text_ready = match lease {
-    Some(value) => @workspace.capability_limit(value, TextGenerate) is Some(_)
-    None => false
-  }
+  let lease = if ready { contract.active_lease } else { None }
+  let now = current_unix_ms()
   let selector = if current.model_selector == "" {
     "text.default"
   } else {
@@ -467,25 +465,18 @@ fn state_from_workspace(
       }
     None => 0
   }
-  {
+  let loaded = {
     ..current,
     lease,
-    now_unix_ms: current_unix_ms(),
+    now_unix_ms: now,
     model_selector: selector,
     usage: { ..current.usage, requests_limit: request_limit, },
     loading: false,
-    success_message: if ready && text_ready {
-      Some(
-        app_copy(
-          current.locale,
-          "Scoped workspace authorization loaded.",
-          "已加载限定范围的工作区访问权限。",
-        ),
-      )
-    } else {
-      None
-    },
-    error_message: if ready && text_ready {
+    success_message: None,
+  }
+  {
+    ..loaded,
+    error_message: if @workbench_ui.lease_ready(loaded) {
       None
     } else {
       Some(
@@ -495,6 +486,37 @@ fn state_from_workspace(
           "此主体没有已就绪的文本生成租约。",
         ),
       )
+    },
+  }
+}
+
+///|
+fn clear_connection_scope(model : AppModel) -> AppModel {
+  let workbench = model.workbench
+    .update(CancelDraftImport)
+    .update(CancelDraftEdit)
+  {
+    ..model,
+    connecting: false,
+    clock_generation: model.clock_generation + 1L,
+    global_policy_generation: 0L,
+    global_max_output_units: 0,
+    workbench: {
+      ..workbench,
+      lease: None,
+      allowed_models: [],
+      output_text: "",
+      receipt: "",
+      usage: {
+        requests_used: 0,
+        requests_limit: 0,
+        input_units: 0,
+        output_units: 0,
+        accelerator_ms: 0L,
+      },
+      loading: false,
+      success_message: None,
+      error_message: None,
     },
   }
 }
@@ -809,7 +831,10 @@ fn connect_command(
   model : AppModel,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
+  let complete = (outcome : ClientOutcome) => {
+    emit(Outcome(ConnectionBoundOutcome(model.clock_generation, outcome)))
+  }
+  @rabbita.perform(complete, async fn() noraise {
     try {
       let contract = load_workspace(
         model.endpoint,
@@ -843,7 +868,10 @@ fn send_command(
   model : AppModel,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
+  let complete = (outcome : ClientOutcome) => {
+    emit(Outcome(ConnectionBoundOutcome(model.clock_generation, outcome)))
+  }
+  @rabbita.perform(complete, async fn() noraise {
     let outcome = try
       send_workload(
         model.endpoint,
@@ -920,6 +948,12 @@ fn update(
   emit : @rabbita.Emit[AppMessage],
 ) -> (AppModel, @rabbita.Cmd) {
   match message {
+    Outcome(ConnectionBoundOutcome(generation, outcome)) =>
+      if generation == model.clock_generation {
+        update(model, Outcome(outcome), emit)
+      } else {
+        (model, @rabbita.none)
+      }
     Outcome(InputBoundOutcome(revision, outcome)) => {
       let (next, cmd) = update(model, Outcome(outcome), emit)
       if revision == model.workbench.draft_revision {
@@ -1041,54 +1075,15 @@ fn update(
         @rabbita.none,
       )
     EndpointChanged(value) =>
-      (
-        {
-          ..model,
-          endpoint: value,
-          connecting: false,
-          clock_generation: model.clock_generation + 1L,
-          workbench: {
-            ..model.workbench.update(CancelDraftImport).update(CancelDraftEdit),
-            lease: None,
-            success_message: None,
-            error_message: None,
-          },
-        },
-        @rabbita.none,
-      )
+      ({ ..clear_connection_scope(model), endpoint: value, }, @rabbita.none)
     TokenChanged(value) =>
-      (
-        {
-          ..model,
-          scoped_token: value,
-          connecting: false,
-          clock_generation: model.clock_generation + 1L,
-          workbench: {
-            ..model.workbench.update(CancelDraftImport).update(CancelDraftEdit),
-            lease: None,
-            success_message: None,
-            error_message: None,
-          },
-        },
-        @rabbita.none,
-      )
+      ({ ..clear_connection_scope(model), scoped_token: value, }, @rabbita.none)
     SubjectChanged(value) =>
-      (
-        {
-          ..model,
-          subject_ref: value,
-          connecting: false,
-          clock_generation: model.clock_generation + 1L,
-          workbench: {
-            ..model.workbench.update(CancelDraftImport).update(CancelDraftEdit),
-            lease: None,
-            success_message: None,
-            error_message: None,
-          },
-        },
-        @rabbita.none,
-      )
+      ({ ..clear_connection_scope(model), subject_ref: value, }, @rabbita.none)
     Connect => {
+      if model.connecting || model.workbench.loading {
+        return (model, @rabbita.none)
+      }
       let model = {
         ..model,
         workbench: model.workbench
@@ -1276,6 +1271,8 @@ fn update(
         @rabbita.none,
       )
     Outcome(WorkspaceLoaded(contract, policy, aliases)) => {
+      let workbench = state_from_workspace(model.workbench, contract)
+      let ready = @workbench_ui.lease_ready(workbench)
       let next = {
         ..model,
         connecting: false,
@@ -1283,9 +1280,14 @@ fn update(
         global_policy_generation: policy.global_generation,
         global_max_output_units: policy.request_budgets.openai_max_output_units,
         workbench: {
-          ..state_from_workspace(model.workbench, contract),
-          allowed_models: aliases,
-          model_selector: if aliases.contains(model.workbench.model_selector) {
+          ..workbench,
+          allowed_models: if ready {
+            aliases
+          } else {
+            []
+          },
+          model_selector: if !ready ||
+            aliases.contains(model.workbench.model_selector) {
             model.workbench.model_selector
           } else {
             aliases.get(0).unwrap_or("")

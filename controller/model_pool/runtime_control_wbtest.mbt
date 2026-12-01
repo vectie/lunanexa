@@ -9,9 +9,14 @@ async test "generic Kubernetes adoption and retries preserve the runtime specifi
   let replicas = Ref(1)
   let writes : Array[Json] = []
   let identity = Ref("existing-uid")
+  let generation = Ref(1)
+  let seen = Ref(1)
+  let pods : Ref[Array[Json]] = Ref([])
+  let pod_reads = Ref(0)
   let transport : Transport = (verb, path, body) => {
     if path.has_suffix("/pods") {
-      return (200, { "items": [] })
+      pod_reads.val += 1
+      return (200, { "items": Json(pods.val) })
     }
     if verb == "PATCH" {
       guard body is Some(Array(patch)) &&
@@ -31,6 +36,7 @@ async test "generic Kubernetes adoption and retries preserve the runtime specifi
       }
       writes.push(Json(patch))
       replicas.val = n.to_int()
+      generation.val += 1
     }
     (
       200,
@@ -38,7 +44,7 @@ async test "generic Kubernetes adoption and retries preserve the runtime specifi
         "metadata": {
           "uid": identity.val,
           "resourceVersion": "1",
-          "generation": 1,
+          "generation": generation.val,
         },
         "spec": {
           "selector": { "matchLabels": { "app": "existing" } },
@@ -51,7 +57,7 @@ async test "generic Kubernetes adoption and retries preserve the runtime specifi
           },
         },
         "status": {
-          "observedGeneration": 1,
+          "observedGeneration": seen.val,
           "replicas": replicas.val,
           "readyReplicas": replicas.val,
           "availableReplicas": replicas.val,
@@ -66,8 +72,23 @@ async test "generic Kubernetes adoption and retries preserve the runtime specifi
   assert_true(writes.is_empty())
   assert_eq(control("start"), "Running")
   assert_true(writes.is_empty())
+  assert_eq(control("stop"), "Partial")
+  assert_eq(control("status"), "Partial")
+  assert_eq(pod_reads.val, 0)
+  seen.val = generation.val
+  pods.val = [
+    {
+      "metadata": {
+        "labels": { "app": "existing" },
+        "deletionTimestamp": "now",
+      },
+      "status": { "phase": "Running" },
+    },
+  ]
+  assert_eq(control("status"), "Partial")
+  pods.val = []
   assert_eq(control("stop"), "Stopped")
-  assert_eq(control("stop"), "Stopped")
+  assert_eq(pod_reads.val, 2)
   assert_eq(writes.length(), 1)
   identity.val = "foreign-uid"
   try control("start") catch {

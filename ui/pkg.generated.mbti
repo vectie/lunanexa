@@ -410,6 +410,8 @@ pub(all) enum ConsoleMessage {
   DismissConfirmation
   ConfirmAction(DestructiveAction)
   Refresh
+  RetryPageRead
+  RefreshModelServices
   ModelSourceQueryChanged(String)
   SearchModelSource
   DownloadModelSource(String)
@@ -502,7 +504,7 @@ pub(all) enum ConsoleMessage {
   AccessPackageLifetimeChanged(Int32)
   ToggleAccessPackageIdentityVerified
   SubmitAccessPackage
-  EnableAccessPackage(String)
+  EnableAccessPackage(String, String)
   BeginActivateAccount(String)
   BeginSuspendAccount(String)
   BeginRevokeAccount(String)
@@ -621,9 +623,12 @@ pub(all) struct DeploymentRow {
   observed : @contracts.DeploymentState
   placement_reason : String
 }
+pub fn DeploymentRow::can_start(Self) -> Bool
+pub fn DeploymentRow::can_stop(Self) -> Bool
 pub fn DeploymentRow::equal(Self, Self) -> Bool
 pub fn DeploymentRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn DeploymentRow::not_equal(Self, Self) -> Bool
+pub fn DeploymentRow::runtime_status_unknown(Self) -> Bool
 pub fn DeploymentRow::to_json(Self) -> @json.Json
 pub fn DeploymentRow::to_repr(Self) -> @debug.Repr
 
@@ -1168,6 +1173,7 @@ pub fn OverviewMetrics::to_repr(Self) -> @debug.Repr
 pub(all) enum PageReadState {
   Ready
   Loading
+  Refreshing
   Failed
 }
 

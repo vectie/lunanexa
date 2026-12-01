@@ -1,12 +1,13 @@
-///|
+----
 import {
-  "moonbitlang/async@0.22.4",
-  "moonbitlang/async@0.22.4/fs",
-  "moonbitlang/async@0.22.4/shell",
+  "moonbitlang/async@0.22.11",
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/shell",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
   "moonbitlang/core/string",
 }
+----
 
 ///|
 async fn digest(path : String) -> String {
@@ -103,7 +104,15 @@ async fn main {
         ] {
         @shell.Cmd("cp", [dist + "/docs/" + name, staging + "/" + name]).run()
       }
-      for name in ["lecture.js", "lecture.css", "lecture-studio.js", "lecture-studio.css", "whiteboard-studio.js", "ai-lecture.json", "ai-speaker-script.html", "ai-speaker-script.md", "speaker-script.css", "speaker-script.js"] {
+      // Optional files replace the corresponding assets in the base image.
+      // A content-only release can retain the base lecture and admin bundles.
+      for
+        name in [
+          "lecture.js", "lecture.css", "lecture-studio.js", "lecture-studio.css",
+          "whiteboard-studio.js", "ai-lecture.json", "ai-speaker-script.html",
+          "ai-speaker-script.md", "speaker-script.css", "speaker-script.js",
+          "admin.html", "admin.js", "admin.css", "admin-report.js",
+        ] {
         if @fs.exists(dist + "/docs/" + name) {
           @shell.Cmd("cp", [dist + "/docs/" + name, staging + "/" + name]).run()
         }

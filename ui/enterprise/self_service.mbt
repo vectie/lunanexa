@@ -164,6 +164,8 @@ pub(all) struct SelfServiceState {
   tax_identifier : String
   billing_contact_name : String
   billing_email : String
+  // In-memory key and normalized intent digest for an uncertain submission.
+  company_creation_retry : (String, String)?
   invitation_code : String
   offerings : Array[SelfServiceOfferingView]
   offerings_loading : Bool
@@ -245,6 +247,7 @@ pub fn default_self_service_state() -> SelfServiceState {
     tax_identifier: "",
     billing_contact_name: "",
     billing_email: "",
+    company_creation_retry: None,
     invitation_code: "",
     offerings: [],
     offerings_loading: false,
@@ -498,6 +501,42 @@ fn SelfServiceState::update(
         terms: self.terms,
       }
     DismissSelfServiceError => { ..self, action_error: None, }
+  }
+}
+
+///|
+fn SelfServiceState::with_new_organization(
+  self : SelfServiceState,
+  project_id : String,
+  active : Bool,
+) -> SelfServiceState {
+  {
+    ..self,
+    step: match self.step {
+      ChooseService => ChooseService
+      Organization => Organization
+      _ if !active => Organization
+      _ if self.selected_product is Some(_) => Capacity
+      _ => ChooseService
+    },
+    project_id,
+    offerings: [],
+    offerings_loaded: false,
+    offerings_loading: false,
+    offerings_error: None,
+    selected_offering_id: "",
+    region: "",
+    model_selector: "",
+    model_template_ref: "",
+    quote: None,
+    order: None,
+    orders: [],
+    checkout: None,
+    terms: None,
+    terms_accepted: false,
+    terms_reviewed: false,
+    action_loading: false,
+    action_error: None,
   }
 }
 

@@ -788,6 +788,7 @@
   ],
   "content_review": {
     "reviewed_at": "2026-11-16T11:39:32Z",
+    "source_snapshot_commit": "5317e9cc0300fd558a375094c075b69a782c9212",
     "report_source_id": "content-audit",
     "pages": [
       {

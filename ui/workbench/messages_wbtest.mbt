@@ -34,9 +34,7 @@ test "typed messages preserve identifiers and numeric arguments in both language
   assert_eq(local_drafts_message(ChineseSimplified, 3), "3 个本地草稿")
   for locale in [@i18n.Locale::English, ChineseSimplified] {
     assert_true(
-      handoff_requested_message(locale, "client-opaque").contains(
-        "client-opaque",
-      ),
+      client_setup_message(locale, "client-opaque").contains("client-opaque"),
     )
   }
 }

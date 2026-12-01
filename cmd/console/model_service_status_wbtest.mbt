@@ -45,20 +45,170 @@ test "startup refresh prevents overlapping reads and stops when the service is r
   let model = {
     ..base,
     console: { ..base.console, deployments: [row], },
-    console_read_groups: Map([(DeploymentReads, true)]),
+    console_read_groups: Map([(DeploymentReads, ReadReady)]),
   }
-  let (loading, _) = refresh_starting_model_services(model, _ => @rabbita.none)
-  assert_eq(loading.console_read_groups.get(DeploymentReads), Some(false))
-  let (overlap, _) = refresh_starting_model_services(loading, _ => @rabbita.none)
+  let (loading, _) = refresh_transitioning_model_services(model, _ => {
+    @rabbita.none
+  })
+  assert_true(console_page_read_state(loading) is Refreshing)
+  assert_true(
+    loading.console_read_groups.get(DeploymentReads) is Some(ReadRefreshing(_)),
+  )
+  let (overlap, _) = refresh_transitioning_model_services(loading, _ => {
+    @rabbita.none
+  })
   assert_true(overlap == loading)
   for state in [@contracts.DeploymentState::Ready, Stopped] {
     let settled = {
       ..model,
       console: { ..model.console, deployments: [{ ..row, observed: state, }], },
     }
-    let (unchanged, _) = refresh_starting_model_services(settled, _ => {
+    let (unchanged, _) = refresh_transitioning_model_services(settled, _ => {
       @rabbita.none
     })
     assert_true(unchanged == settled)
   }
+}
+
+///|
+test "confirmed managed stop retains the observed transition and rejects stale outcomes" {
+  let base = deferred_read_test_model(Deployments)
+  let row : @ui.DeploymentRow = {
+    ..@ui.demo_state().deployments[0],
+    assignment_id: "service:company-model",
+    desired: Ready,
+    observed: Ready,
+  }
+  let model = {
+    ..base,
+    console: { ..base.console, deployments: [row], },
+    console_read_groups: Map([(DeploymentReads, ReadReady)]),
+  }
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let confirm = Console(ConfirmAction(StopDeployment(row.assignment_id)))
+  let (unconfirmed, _) = update_live(model, confirm, emit)
+  assert_true(unconfirmed == model)
+  let (reviewing, _) = update_live(
+    model,
+    Console(BeginStopDeployment(row.assignment_id)),
+    emit,
+  )
+  let (pending, _) = update_live(reviewing, confirm, emit)
+  assert_true(pending.console.confirmation is None)
+  guard pending.console_read_groups.get(DeploymentReads)
+    is Some(ReadRefreshing(id)) else {
+    fail("expected a managed stop")
+  }
+  assert_true(pending.console.deployments[0] == row)
+  let (duplicate, _) = update_live(pending, confirm, emit)
+  assert_true(duplicate == pending)
+  let stopping = { ..row, desired: Stopped, observed: Degraded, }
+  let (loaded, _) = update_live(
+    pending,
+    Outcome(ModelServiceUpdated(id, ModelServiceChanged(stopping))),
+    emit,
+  )
+  assert_true(loaded.console.deployments[0] == stopping)
+  assert_true(loaded.console.success_message is None)
+  assert_eq(loaded.cluster_poll_generation, model.cluster_poll_generation)
+  let (checking, _) = refresh_transitioning_model_services(loaded, emit)
+  assert_true(console_page_read_state(checking) is Refreshing)
+  let (stale, _) = update_live(
+    checking,
+    Outcome(
+      ModelServiceUpdated(
+        id,
+        ModelServiceUpdateFailed(
+          authentication_rejected=true,
+          state_change=true,
+          conflict=false,
+        ),
+      ),
+    ),
+    emit,
+  )
+  assert_true(stale == checking)
+  guard checking.console_read_groups.get(DeploymentReads)
+    is Some(ReadRefreshing(check_id)) else {
+    fail("expected a status request")
+  }
+  let (settled, _) = update_live(
+    checking,
+    Outcome(
+      ModelServiceUpdated(
+        check_id,
+        ModelServicesObserved([{ ..stopping, observed: Stopped, }]),
+      ),
+    ),
+    emit,
+  )
+  assert_true(settled.console.deployments[0].observed == Stopped)
+  assert_true(settled.console.deployments[0].can_start())
+}
+
+///|
+test "an uncertain start checks status before exposing another action" {
+  let base = deferred_read_test_model(Deployments)
+  let row : @ui.DeploymentRow = {
+    ..@ui.demo_state().deployments[0],
+    assignment_id: "service:test-model",
+    desired: Stopped,
+    observed: Stopped,
+  }
+  let model = {
+    ..base,
+    console: { ..base.console, deployments: [row], },
+    console_read_groups: Map([(DeploymentReads, ReadReady)]),
+  }
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let (pending, _) = update_live(
+    model,
+    Console(ModelPoolAction("service-start/test-model")),
+    emit,
+  )
+  guard pending.console_read_groups.get(DeploymentReads)
+    is Some(ReadRefreshing(id)) else {
+    fail("expected a managed start")
+  }
+  let (checking, _) = update_live(
+    pending,
+    Outcome(
+      ModelServiceUpdated(
+        id,
+        ModelServiceUpdateFailed(
+          authentication_rejected=false,
+          state_change=true,
+          conflict=false,
+        ),
+      ),
+    ),
+    emit,
+  )
+  guard checking.console_read_groups.get(DeploymentReads)
+    is Some(ReadRefreshing(check_id)) else {
+    fail("expected verification after uncertain start")
+  }
+  assert_not_eq(check_id, id)
+  assert_true(checking.console.error_message is Some(_))
+  let (failed, _) = update_live(
+    checking,
+    Outcome(
+      ModelServiceUpdated(
+        check_id,
+        ModelServiceUpdateFailed(
+          authentication_rejected=false,
+          state_change=false,
+          conflict=false,
+        ),
+      ),
+    ),
+    emit,
+  )
+  assert_true(failed.console.deployments[0].runtime_status_unknown())
+  let (retry, _) = update_live(
+    failed,
+    Console(ModelPoolAction("service-start/test-model")),
+    emit,
+  )
+  assert_true(retry == failed)
 }

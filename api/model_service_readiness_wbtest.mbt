@@ -53,4 +53,27 @@ async test "operator readiness requires the published model endpoint, not only a
     service.model_service_operator_view({ ..instance, observed: Stopped, })
     is { "observed": "Stopped", "ready": False, .. },
   )
+  // An independently running service can use the same public alias. Only the
+  // configured route's exact tenant and node use its readiness decision.
+  for
+    alternate in [
+      {
+        ..instance,
+        owner: { ..instance.owner, tenant_ref: "another-company", },
+      },
+      { ..instance, node_ids: ["another-node"], },
+      { ..instance, runtime_kind: NodeAssignment, },
+    ] {
+    assert_true(
+      service.model_service_operator_view(alternate)
+      is { "observed": "Running", "ready": True, .. },
+    )
+  }
+  assert_true(
+    service.model_service_operator_view({
+      ..instance,
+      artifact_digest: "sha256:" + "c".repeat(64),
+    })
+    is { "observed": "Running", "ready": False, .. },
+  )
 }

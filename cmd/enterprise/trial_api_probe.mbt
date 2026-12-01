@@ -146,40 +146,40 @@ fn saved_trial_api_test_command(
     ..model,
     portal: model.portal.update(TestSavedTrialApiKey(key_id)),
   }
-  let command = @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
-    let result = try {
-      let reply = request(
-        "POST",
-        model.endpoint,
-        "/v1/portal/self/api-keys/" + key_id + ":secret",
-        model.token,
-        model.subject_ref,
-        body="{}",
-      )
-      let key : SavedApiKeySecret = @json.from_json(@json.parse(reply))
-      guard key.key_id == key_id &&
-        key.secret.has_prefix("lnx_") &&
-        key.secret.length() == 68 else {
-        raise Failure("invalid saved key")
-      }
-      let value = trial_api_test_promise(key.secret, model_alias).wait()
-      let text : String = value.cast()
-      trial_api_test_summary(
-        @json.from_json(@json.parse(text)),
-        model.portal.locale,
-      )
-    } catch {
-      _ =>
-        Err(
-          portal_copy(
-            model.portal.locale,
-            "Could not test this saved key. Refresh and retry.",
-            "无法测试此密钥，请刷新后重试。",
-          ),
+  let command = @rabbita.perform(
+    result => emit(scoped_outcome(model, result)),
+    async fn() noraise {
+      let result = try {
+        let reply = model.request(
+          "POST",
+          "/v1/portal/self/api-keys/" + key_id + ":secret",
+          body="{}",
         )
-    }
-    TrialApiTested(model.session_generation, result)
-  })
+        let key : SavedApiKeySecret = @json.from_json(@json.parse(reply))
+        guard key.key_id == key_id &&
+          key.secret.has_prefix("lnx_") &&
+          key.secret.length() == 68 else {
+          raise Failure("invalid saved key")
+        }
+        let value = trial_api_test_promise(key.secret, model_alias).wait()
+        let text : String = value.cast()
+        trial_api_test_summary(
+          @json.from_json(@json.parse(text)),
+          model.portal.locale,
+        )
+      } catch {
+        _ =>
+          Err(
+            portal_copy(
+              model.portal.locale,
+              "Could not test this saved key. Refresh and retry.",
+              "无法测试此密钥，请刷新后重试。",
+            ),
+          )
+      }
+      TrialApiTested(model.session_generation, result)
+    },
+  )
   (next, command)
 }
 
@@ -202,25 +202,28 @@ fn trial_api_test_command(
     return (model, @rabbita.none)
   }
   let next = { ..model, portal: model.portal.update(TestPersonalTrialApiKey), }
-  let command = @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
-    let result = try {
-      let value = trial_api_test_promise(key.secret, model_alias).wait()
-      let text : String = value.cast()
-      trial_api_test_summary(
-        @json.from_json(@json.parse(text)),
-        model.portal.locale,
-      )
-    } catch {
-      _ =>
-        Err(
-          portal_copy(
-            model.portal.locale,
-            "Could not complete the API test. Please retry.",
-            "无法完成 API 测试，请重试。",
-          ),
+  let command = @rabbita.perform(
+    result => emit(scoped_outcome(model, result)),
+    async fn() noraise {
+      let result = try {
+        let value = trial_api_test_promise(key.secret, model_alias).wait()
+        let text : String = value.cast()
+        trial_api_test_summary(
+          @json.from_json(@json.parse(text)),
+          model.portal.locale,
         )
-    }
-    TrialApiTested(model.session_generation, result)
-  })
+      } catch {
+        _ =>
+          Err(
+            portal_copy(
+              model.portal.locale,
+              "Could not complete the API test. Please retry.",
+              "无法完成 API 测试，请重试。",
+            ),
+          )
+      }
+      TrialApiTested(model.session_generation, result)
+    },
+  )
   (next, command)
 }

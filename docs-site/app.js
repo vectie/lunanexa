@@ -173,11 +173,16 @@
     return `${url.pathname}${url.search}${url.hash}`;
   }
 
+  function sectionIdFromHash(hash) {
+    try { return decodeURIComponent(hash.slice(1)); }
+    catch { return ""; }
+  }
+
   function requestedPageId() {
     const url = new URL(window.location.href);
     const candidate = url.searchParams.get("page");
     const alias=state.book.page_aliases?.[candidate];
-    const routed=alias?(state.book.concept_pages?.[decodeURIComponent(url.hash.slice(1))]||alias):candidate;
+    const routed=alias?(state.book.concept_pages?.[sectionIdFromHash(url.hash)]||alias):candidate;
     const page = state.pageById.get(routed);
     if(alias&&page){url.searchParams.set("page",page.id);history.replaceState({},"",url);}
     state.advancedVisible = url.searchParams.get("view") === "advanced" || page?.visibility === "advanced";
@@ -540,7 +545,7 @@
     closeMobileNav();
     if (focusMain) $("#coursebook-main").focus({ preventScroll: true });
 
-    const section = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+    const section = sectionIdFromHash(window.location.hash);
     if (section) window.requestAnimationFrame(() => document.getElementById(section)?.scrollIntoView());
     else window.scrollTo({ top: 0, behavior: "auto" });
   }
@@ -564,37 +569,59 @@
     return collect([page.title, page.summary, page.tags, array(page.blocks).filter(blockIsVisible)]).toLocaleLowerCase();
   }
 
+  let searchIndex;
+  function searchEntries() {
+    if (searchIndex?.locale === state.locale && searchIndex.advanced === state.advancedVisible) {
+      return searchIndex.entries;
+    }
+    const entries = state.book.pages.filter(pageIsVisible).map((page) => {
+      const localizedPage = pageData(page);
+      return {
+        page: localizedPage,
+        title: localizedPage.title.toLocaleLowerCase(),
+        haystack: pageSearchText(localizedPage),
+      };
+    });
+    searchIndex = { locale: state.locale, advanced: state.advancedVisible, entries };
+    return entries;
+  }
+
   function renderSearch(query) {
     const results = $("[data-search-results]");
     clear(results);
     const words = text(query).trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
-    const ranked = state.book.pages.filter(pageIsVisible).map((page) => pageData(page)).map((page) => {
-      const haystack = pageSearchText(page);
+    if (!words.length) return;
+    const ranked = searchEntries().map(({ page, title, haystack }) => {
       const score = words.reduce((total, word) => total + (haystack.includes(word) ? 1 : 0), 0);
-      return { page, score };
-    }).filter((item) => !words.length || item.score > 0).sort((a, b) => b.score - a.score).slice(0, 20);
+      const titleScore = words.reduce((total, word) => total + (title.includes(word) ? 1 : 0), 0);
+      return { page, score, titleScore };
+    }).filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score || b.titleScore - a.titleScore).slice(0, 20);
     if (!ranked.length) {
       results.append(element("div", { className: "search-empty", text: t("search_empty", "No matching page. Try a component name, command, error code, or shorter phrase.") }));
       return;
     }
     for (const { page } of ranked) {
-      const button = element("button", { className: "search-result", attrs: { type: "button", role: "option" } });
-      button.append(element("strong", { text: page.title }), element("small", { text: page.summary }));
-      button.addEventListener("click", () => {
+      const link = element("a", { className: "search-result", attrs: { href: pageHref(page.id) } });
+      link.append(element("strong", { text: page.title }), element("small", { text: page.summary }));
+      link.addEventListener("click", (event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
         $("[data-search-dialog]").close();
         navigate(page.id);
       });
-      results.append(button);
+      results.append(link);
     }
   }
 
   function openSearch() {
     const dialog = $("[data-search-dialog]");
-    if (!dialog.open) dialog.showModal();
+    if (dialog.open) return;
     const input = $("[data-search-input]");
     input.value = "";
     renderSearch("");
-    window.setTimeout(() => input.focus(), 0);
+    dialog.showModal();
+    input.focus();
   }
 
   function openMobileNav() {
@@ -736,6 +763,18 @@
   function wireEvents() {
     $("[data-open-lecture]").addEventListener("click", () => lectureController.open(state.page.id).catch(() => showToast(state.locale === "en" ? "Unable to load the class. Please retry." : "课程加载失败，请重试。")));
     $("[data-open-search]").addEventListener("click", openSearch);
+    const searchDialog = $("[data-search-dialog]");
+    $("[data-close-search]").addEventListener("click", () => searchDialog.close());
+    searchDialog.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      searchDialog.close();
+    });
+    $("[data-search-form]").addEventListener("submit", (event) => {
+      event.preventDefault();
+      $(".search-result", $("[data-search-results]"))?.click();
+    });
     $("[data-locale-select]").addEventListener("change", (event) => changeLocale(event.target.value));
     $("[data-search-input]").addEventListener("input", (event) => renderSearch(event.target.value));
     $("[data-open-pet]").addEventListener("click", openPet);
@@ -769,7 +808,7 @@
       wireEvents();
       const pageId = requestedPageId();
       const requested = new URL(window.location.href);
-      if (requested.searchParams.get("view") !== "lecture") history.replaceState({ page: pageId }, "", pageHref(pageId, window.location.hash.replace(/^#/, "")));
+      if (requested.searchParams.get("view") !== "lecture") history.replaceState({ page: pageId }, "", pageHref(pageId, sectionIdFromHash(window.location.hash)));
       renderPage(pageId);
       if (requested.searchParams.get("view") === "lecture") await lectureController.open(pageId, requested.searchParams.get("slide"), false);
     } catch (error) {

@@ -1286,17 +1286,10 @@ pub fn EnterpriseState::update(
               artifacts: [],
               selected_order_id: None,
             },
-            self_service: {
-              ..self.self_service,
+            self_service: self.self_service.with_new_organization(
               project_id,
-              quote: None,
-              order: None,
-              orders: [],
-              checkout: None,
-              terms_accepted: false,
-              terms_reviewed: false,
-              action_error: None,
-            },
+              value.organization.state == Active,
+            ),
             success_message: None,
             error_message: None,
           }
@@ -1313,13 +1306,7 @@ pub fn EnterpriseState::update(
             member_invite_email: "",
             member_invite_secret: None,
             self_service: {
-              ..self.self_service,
-              quote: None,
-              order: None,
-              orders: [],
-              checkout: None,
-              terms_accepted: false,
-              terms_reviewed: false,
+              ..self.self_service.with_new_organization("", false),
               action_error: Some(
                 enterprise_copy(
                   self.locale,

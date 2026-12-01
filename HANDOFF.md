@@ -1,5 +1,35 @@
 # Product simplification — 2026-11-04
 
+## 2026-12-02 · Workflow and lifecycle review
+
+See [portal review ledger](docs/PORTAL_SIMPLIFICATION.md#2026-12-02-全面复审).
+Customer async requests previously read an ambient organization at each fetch.
+Capture it from the initiating model instead, including file pickers and
+download grants, and fence results after organization or session changes.
+Reset scoped rental state when switching companies. Preserve retries for the
+same normalized company, terms and quote intent.
+
+Existing model assignments remain observable while draining; new assignments
+still go through admission. Compare a heartbeat's observation time with its
+own freshness window. Confirm Kubernetes stop only after the current scale
+generation is acknowledged and matching nonterminal pods exit. Both adoption
+and refresh bound each status probe to five seconds. The console reads service
+state after an ambiguous write before offering another mutation.
+
+The registry TLS certificate expired 2026-11-28. Existing cache-import
+maintenance can release verified immutable images to the pinned node `ubuntu`
+for `IfNotPresent` deployments. Require the active base, verify every candidate
+blob, and check the exact repository digest in containerd before patching.
+The importer mounts the reviewed archive, k3s executable and containerd socket,
+uses no service-account token, and is removed after import. Ordinary verified
+registry pulls still require certificate renewal.
+
+Run release scans from a clean source snapshot when ignored
+`output/glm-tools-release-20261125/prior-source` contains a preserved source tree.
+Keep scan coverage and rollback evidence separate. Preserve nested `moon.mod`
+files in controller source archives; dropping the desktop module boundary lets
+the planner treat its separate Lepusa wrapper as a controller package.
+
 ## 2026-11-27 · MoonBit 1.0 RC on Mac and all five cluster machines
 
 - Installed the official November 26 release candidate: `moonc v1.0.0-rc1+3c0520448`, `moon` / `moonrun 0.1.20261126 (ccd306a)`. This is 1.0 RC1, not the final 1.0 release. Official announcement: https://www.moonbitlang.com/blog/moonbit-1-0-rc.

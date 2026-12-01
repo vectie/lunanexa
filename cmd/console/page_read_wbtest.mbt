@@ -74,20 +74,89 @@ test "deferred page loading and errors never masquerade as empty leases" {
   assert_false(loading.contains("No compute or workspace leases"))
   let (failed, _) = update_live(
     pending,
-    Outcome(DeferredReadFailed(AccessReads, false)),
+    Outcome(
+      DeferredReadFailed(
+        AccessReads,
+        pending_read_id(pending, AccessReads),
+        false,
+      ),
+    ),
     emit,
   )
   assert_true(console_page_read_state(failed) is Failed)
   let failure = render(failed)
   assert_true(failure.contains("Retry loading"))
   assert_false(failure.contains("0 machines leased"))
-  let (retry, _) = schedule_deferred_reads(failed, Leases, emit)
+  let (retry, _) = update_live(failed, Console(RetryPageRead), emit)
   assert_true(console_page_read_state(retry) is Loading)
+  assert_eq(retry.cluster_poll_generation, failed.cluster_poll_generation)
+  assert_not_eq(
+    pending_read_id(retry, AccessReads),
+    pending_read_id(pending, AccessReads),
+  )
+  let (overlap, _) = update_live(retry, Console(RetryPageRead), emit)
+  assert_true(overlap == retry)
   let groups = retry.console_read_groups.copy()
-  groups.set(AccessReads, true)
+  groups[AccessReads] = ReadReady
   let ready = { ..retry, console_read_groups: groups, }
   assert_true(console_page_read_state(ready) is Ready)
   assert_true(render(ready).contains("0 machines leased"))
   assert_true(console_page_read_state({ ..initial, demo_mode: true, }) is Ready)
   assert_true(console_page_read_state(deferred_read_test_model(Nodes)) is Ready)
+}
+
+///|
+fn pending_read_id(model : AppModel, group : ConsoleReadGroup) -> String raise {
+  guard model.console_read_groups.get(group) is Some(ReadPending(id)) else {
+    fail("expected an in-flight page read")
+  }
+  id
+}
+
+///|
+test "invalidated commerce reads cannot replace the new organization or expire the session" {
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let initial = deferred_read_test_model(CostCenters)
+  let (old, _) = schedule_deferred_reads(initial, CostCenters, emit)
+  let old_id = pending_read_id(old, CommerceReads)
+  let (changed, _) = update_live(
+    old,
+    CommercialOrganizationChanged("new-organization"),
+    emit,
+  )
+  let (pending, _) = schedule_deferred_reads(changed, CostCenters, emit)
+  let new_id = pending_read_id(pending, CommerceReads)
+  assert_not_eq(old_id, new_id)
+  let payload : CommerceReadPayload = {
+    cost_centers: [],
+    agreements: [],
+    qualified_services: [],
+    enterprise_lease_requests: [],
+    offline_commerce: @offline_commerce.default_state(English, OperatorCommerce),
+    node_lease_holders: [],
+  }
+  for
+    outcome in [
+      DeferredReadLoaded(English, CommerceReads, old_id, GroupCommerce(payload)),
+      DeferredReadFailed(CommerceReads, old_id, true),
+      DeferredReadFailed(CommerceReads, old_id, false),
+    ] {
+    let (unchanged, _) = update_live(pending, Outcome(outcome), emit)
+    assert_true(unchanged == pending)
+  }
+  let (loaded, _) = update_live(
+    pending,
+    Outcome(
+      DeferredReadLoaded(English, CommerceReads, new_id, GroupCommerce(payload)),
+    ),
+    emit,
+  )
+  assert_true(console_page_read_state(loaded) is Ready)
+  assert_eq(loaded.commercial_organization, "new-organization")
+  let (unchanged, _) = update_live(
+    loaded,
+    Outcome(DeferredReadFailed(CommerceReads, new_id, true)),
+    emit,
+  )
+  assert_true(unchanged == loaded)
 }

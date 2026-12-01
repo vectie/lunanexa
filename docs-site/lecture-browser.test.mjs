@@ -3,6 +3,48 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import test from "node:test";
 
+test("guide search opens the first result with Enter and tolerates malformed legacy anchors", {
+  skip: process.env.LUNANEXA_BROWSER_TEST !== "1", timeout: 30_000,
+}, async () => {
+  const require = createRequire(import.meta.url);
+  const { chromium } = require(process.env.LUNANEXA_PLAYWRIGHT || "playwright");
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.LUNANEXA_CHROME || undefined });
+  const origin = (process.env.COURSEBOOK_PREVIEW_ORIGIN || "http://127.0.0.1:4396").replace(/\/$/, "");
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "zh-CN" });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto(`${origin}/?page=ai-board-models#%zz`);
+    await page.locator("[data-article]").waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("page"), "ai-start");
+    assert.equal(new URL(page.url()).hash, "");
+    assert.equal(await page.locator("[data-error]").isVisible(), false);
+
+    const openSearch = page.locator("[data-open-search]");
+    const search = page.getByRole("searchbox");
+    const dialog = page.getByRole("dialog");
+    await openSearch.click();
+    await search.fill("ComfyUI");
+    const result = dialog.getByRole("link", { name: /ComfyUI/ }).first();
+    const expected = await result.getAttribute("href");
+    assert.equal(new URL(expected, page.url()).searchParams.get("page"), "comfyui-quickstart");
+    await search.press("Enter");
+    assert.equal(page.url(), new URL(expected, page.url()).href);
+    assert.equal(await dialog.isVisible(), false);
+    assert.equal(await page.locator("#coursebook-main").evaluate(node => document.activeElement === node), true);
+
+    await openSearch.click();
+    await search.fill("unmatched-0210661-search-fixture");
+    await search.press("Enter");
+    assert.equal(await dialog.isVisible(), true);
+    await search.press("Escape");
+    assert.equal(await dialog.isVisible(), false);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
 // Opt-in browser integration checks against the actual docs server. No account
 // or shared browser profile is used. Start server.mjs before enabling the test.
 test("speaker manuscripts follow the complete class and drive its real diagrams",{

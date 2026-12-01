@@ -17,19 +17,7 @@ async fn load_onboarding_account(
   if model.portal.account is Some(account) {
     return Some(account)
   }
-  Some(
-    @json.from_json(
-      @json.parse(
-        request(
-          "GET",
-          model.endpoint,
-          "/v1/auth/self",
-          model.token,
-          model.subject_ref,
-        ),
-      ),
-    ),
-  )
+  Some(@json.from_json(@json.parse(model.request("GET", "/v1/auth/self"))))
 }
 
 ///|

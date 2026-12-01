@@ -448,10 +448,20 @@ fn connection_label(
 
 ///|
 fn lease_is_denied(state : WorkbenchState) -> Bool {
-  match state.lease {
-    Some(lease) => lease.state is (Expired | Revoked)
-    None => false
-  }
+  visible_lease_state(state) is Some(Expired | Revoked)
+}
+
+///|
+fn visible_lease_state(
+  state : WorkbenchState,
+) -> @workspace.WorkspaceLeaseState? {
+  state.lease.map(lease => {
+    if lease.state == Active && state.now_unix_ms >= lease.expires_unix_ms {
+      Expired
+    } else {
+      lease.state
+    }
+  })
 }
 
 ///|
@@ -459,9 +469,9 @@ fn access_status_label(state : WorkbenchState) -> String {
   if lease_ready(state) {
     static_message(state.locale, WorkspaceReady)
   } else {
-    match state.lease {
-      Some(lease) =>
-        match lease.state {
+    match visible_lease_state(state) {
+      Some(lease_state) =>
+        match lease_state {
           Expired => static_message(state.locale, LeaseExpired)
           Revoked => static_message(state.locale, LeaseRevoked)
           Suspended => static_message(state.locale, LeaseSuspended)
@@ -474,10 +484,13 @@ fn access_status_label(state : WorkbenchState) -> String {
 }
 
 ///|
-fn lease_gate(state : WorkbenchState) -> @rabbita.Html {
-  let gate_message = match state.lease {
-    Some(lease) =>
-      match lease.state {
+fn lease_gate(
+  state : WorkbenchState,
+  emit : @rabbita.Emit[WorkbenchMessage]?,
+) -> @rabbita.Html {
+  let gate_message = match visible_lease_state(state) {
+    Some(lease_state) =>
+      match lease_state {
         Expired => static_message(state.locale, ThisCapacityLeaseHasExpiredAsk)
         Revoked => static_message(state.locale, ThisCapacityLeaseWasRevokedAnd)
         Suspended =>
@@ -495,8 +508,21 @@ fn lease_gate(state : WorkbenchState) -> @rabbita.Html {
       @html.a(
         class="primary-action",
         href="/user/",
-        @i18n.copy(state.locale, "Open my workspace", "前往我的工作台"),
+        @i18n.copy(state.locale, "Open customer portal", "前往用户门户"),
       ),
+      if state.draft_revision > 0 && !state.files.is_empty() {
+        @html.div(class="blocked-draft-export", [
+          @html.button(
+            type_="button",
+            class="secondary-action",
+            on_click=command(emit, ExportDrafts),
+            message_text(state.locale, ExportDraftsLabel),
+          ),
+          @html.p(message_text(state.locale, LocalDraftWarning)),
+        ])
+      } else {
+        @html.nothing
+      },
       @html.details(class="gate-steps", [
         @html.summary(
           @i18n.copy(state.locale, "Access requirements", "查看开通条件"),
@@ -577,9 +603,8 @@ fn topbar(
 ) -> @rabbita.Html {
   let lease_copy = match state.lease {
     Some(lease) => {
-      let minutes = ((lease.expires_unix_ms - state.now_unix_ms) / 60000L).max(
-        0L,
-      )
+      let remaining_ms = (lease.expires_unix_ms - state.now_unix_ms).max(0L)
+      let minutes = (remaining_ms + 59999L) / 60000L
       lease_remaining_message(state.locale, lease.lease_id, minutes)
     }
     None => static_message(state.locale, AuthorizationNotLoaded)
@@ -999,6 +1024,12 @@ fn integrations(
   state : WorkbenchState,
   emit : @rabbita.Emit[WorkbenchMessage]?,
 ) -> @rabbita.Html {
+  let selected_client = match
+    (state.selected_editor, state.selected_integration) {
+    (Some(editor), _) => Some(editor_label(editor))
+    (_, Some(provider)) => Some(provider_label(state.locale, provider))
+    _ => None
+  }
   let cards = [
     @html.article(class="integration-card featured", [
       @html.div(class="integration-heading", [
@@ -1067,23 +1098,19 @@ fn integrations(
         ),
       ]),
       @html.div(class="integration-grid", cards),
-      match (state.selected_editor, state.selected_integration) {
-        (Some(editor), _) =>
-          @html.p(
-            class="notice",
-            attrs=@html.Attrs::build().role("status").aria_live("polite"),
-            handoff_requested_message(state.locale, editor_label(editor)),
-          )
-        (_, Some(provider)) =>
-          @html.p(
-            class="notice",
-            attrs=@html.Attrs::build().role("status").aria_live("polite"),
-            handoff_requested_message(
-              state.locale,
-              provider_label(state.locale, provider),
+      match selected_client {
+        Some(client) =>
+          @html.div(class="notice", [
+            @html.p(
+              attrs=@html.Attrs::build().role("status").aria_live("polite"),
+              client_setup_message(state.locale, client),
             ),
-          )
-        _ => @html.nothing
+            @html.a(
+              href="/docs/?page=developer-workbench#external-editors",
+              @i18n.copy(state.locale, "Open setup guide", "打开配置指南"),
+            ),
+          ])
+        None => @html.nothing
       },
     ],
   )
@@ -1225,6 +1252,7 @@ fn workbench_view(
           #|.gate-copy{max-width:42rem}
           #|.entry-gate h1{max-width:11ch;margin:.35rem 0 1rem;font-size:clamp(2.5rem,5vw,4.8rem);line-height:.98;letter-spacing:-.055em}
           #|.gate-lede{max-width:37rem;margin:0;color:var(--muted-strong);font-size:1rem;line-height:1.7}
+          #|.blocked-draft-export{margin-top:1rem;color:var(--muted);font-size:.78rem;line-height:1.5}
           #|.gate-steps{display:grid;gap:.55rem;margin:1.8rem 0}
           #|.gate-step{display:grid;grid-template-columns:2.4rem minmax(0,1fr);gap:.8rem;align-items:start;padding:.72rem 0;border-top:1px solid var(--line)}
           #|.step-number{display:grid;place-items:center;width:2rem;height:2rem;border:1px solid var(--line-strong);border-radius:.55rem;background:var(--panel);color:var(--accent);font:700 .64rem/1 ui-monospace,SFMono-Regular,Menlo,monospace}
@@ -1280,17 +1308,13 @@ fn workbench_view(
           ]),
           @html.details(class="client-options", [
             @html.summary(
-              @i18n.copy(
-                state.locale,
-                "Connect another client",
-                "连接其他客户端",
-              ),
+              @i18n.copy(state.locale, "Client setup", "客户端配置"),
             ),
             integrations(state, emit),
           ]),
         ])
       } else {
-        lease_gate(state)
+        lease_gate(state, emit)
       },
     ],
   )

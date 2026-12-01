@@ -14,14 +14,11 @@ fn saved_api_key_secret_command(
 ) -> @rabbita.Cmd {
   let generation = model.session_generation
   let nonce = model.portal.api_key_secret_generation
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try {
-      let reply = request(
+      let reply = model.request(
         "POST",
-        model.endpoint,
         "/v1/portal/self/api-keys/" + key_id + ":secret",
-        model.token,
-        model.subject_ref,
         body="{}",
       )
       let value : SavedApiKeySecret = @json.from_json(@json.parse(reply))

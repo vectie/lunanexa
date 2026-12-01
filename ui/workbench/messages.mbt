@@ -57,13 +57,10 @@ fn local_drafts_message(locale : @i18n.Locale, count : Int32) -> String {
 }
 
 ///|
-fn handoff_requested_message(
-  locale : @i18n.Locale,
-  client_label : String,
-) -> String {
+fn client_setup_message(locale : @i18n.Locale, client_label : String) -> String {
   @i18n.copy(
     locale,
-    "\{client_label} handoff requested. Only opaque, expiring client metadata may leave this browser; no node access was created.",
-    "已请求 \{client_label} 交接。只有不透明且有时效的客户端元数据可离开此浏览器；未创建任何节点访问权限。",
+    "Configure \{client_label} on your device using the connection settings from your organization.",
+    "请在本机打开 \{client_label}，使用组织提供的连接信息完成配置。",
   )
 }

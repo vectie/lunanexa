@@ -6,13 +6,13 @@
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="通过概念、快速入门、运维和故障排查教程了解算力平台。">
   <title>能源谷“创未来”生态街区 | 使用指南</title>
-  <link rel="stylesheet" href="./styles.css?v=20261104-simple">
+  <link rel="stylesheet" href="./styles.css?v=20261202-search">
   <link rel="stylesheet" href="./lecture.css?v=20261116-script2">
   <link rel="stylesheet" href="./lecture-studio.css?v=20261111-course5-3">
   <script src="./whiteboard-studio.js?v=20261114-board2" defer></script>
   <script src="./lecture-studio.js?v=20261111-course5-3" defer></script>
   <script src="./lecture.js?v=20261116-script1" defer></script>
-  <script src="./app.js?v=20261116-script1" defer></script>
+  <script src="./app.js?v=20261202-search2" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#coursebook-main" data-skip-label>跳转到正文</a>
@@ -90,18 +90,19 @@
   </div>
 
   <dialog class="search-dialog" data-search-dialog aria-labelledby="search-title">
-    <form method="dialog" class="dialog-frame">
+    <form class="dialog-frame" data-search-form>
       <header>
         <div>
           <h2 id="search-title" data-search-title>搜索</h2>
         </div>
-        <button class="icon-button" value="close" aria-label="关闭搜索" data-close-search>关闭</button>
+        <button class="icon-button" type="button" aria-label="关闭搜索" data-close-search>关闭</button>
       </header>
       <label class="search-field">
         <span class="visually-hidden" data-search-field-label>搜索教程</span>
         <input type="search" data-search-input placeholder="试试搜索“节点注册”或错误代码" autocomplete="off">
       </label>
-      <div class="search-results" data-search-results role="listbox"></div>
+      <div class="search-results" data-search-results></div>
+      <button type="submit" hidden tabindex="-1">搜索</button>
     </form>
   </dialog>
 

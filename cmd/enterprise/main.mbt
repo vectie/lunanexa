@@ -400,6 +400,7 @@ priv enum Outcome {
   NotificationPreferenceUpdated(@notifications.NotificationPreferenceView)
   MachineTerminated(@nodelease.CustomerExclusiveMachineView)
   CredentialRedeemed(@credential.CredentialHandoffRedemption)
+  MachineAccessFailed(String)
   MachineClockAdvanced(Int64, Int64)
   OfflineOrderCreated(@offline.CommercialOrder)
   OfflineOrderCancelled(@offline.CommercialOrder)
@@ -541,9 +542,8 @@ extern "js" fn stored_organization_preference() -> String =
   #| }
 
 ///|
-extern "js" fn commit_enterprise_organization(organization_id : String) -> Unit =
+extern "js" fn store_organization_preference(organization_id : String) -> Unit =
   #| organizationId => {
-  #|   globalThis.LUNANEXA_ACTIVE_ORGANIZATION = organizationId || "";
   #|   try {
   #|     if (organizationId) globalThis.localStorage?.setItem("lunanexa.organization", organizationId);
   #|     else globalThis.localStorage?.removeItem("lunanexa.organization");
@@ -745,16 +745,16 @@ extern "js" fn request_promise(
   url : String,
   token : String,
   subject_ref : String,
+  organization_id : String,
   body : String,
 ) -> @js.Promise[@js.Value] =
-  #| async (verb, url, token, subject, body) => {
+  #| async (verb, url, token, subject, organization, body) => {
   #|   const headers = {
   #|     "Accept": "application/json",
   #|     "Content-Type": "application/json",
   #|     "Authorization": `Bearer ${token}`
   #|   };
   #|   if (subject) headers["X-LunaNexa-Subject"] = subject;
-  #|   const organization = globalThis.LUNANEXA_ACTIVE_ORGANIZATION || "";
   #|   if (organization) headers["X-LunaNexa-Organization"] = organization;
   #|   const response = await fetch(url, {
   #|     method: verb,
@@ -872,10 +872,11 @@ extern "js" fn registration_promise(
 extern "js" fn upload_file_promise(
   url : String,
   session_token : String,
+  organization_id : String,
   accepted_media_types : String,
   maximum_byte_count : Int64,
 ) -> @js.Promise[@js.Value] =
-  #| (url, sessionToken, acceptedMediaTypes, maximumByteCount) => new Promise((resolve, reject) => {
+  #| (url, sessionToken, organization, acceptedMediaTypes, maximumByteCount) => new Promise((resolve, reject) => {
   #|   const input = document.createElement("input");
   #|   input.type = "file";
   #|   input.accept = acceptedMediaTypes;
@@ -890,7 +891,6 @@ extern "js" fn upload_file_promise(
   #|         "Authorization": `Bearer ${sessionToken}`,
   #|         "Content-Type": file.type,
   #|       };
-  #|       const organization = globalThis.LUNANEXA_ACTIVE_ORGANIZATION || "";
   #|       if (organization) headers["X-LunaNexa-Organization"] = organization;
   #|       const response = await fetch(url, {
   #|         method: "PUT",
@@ -912,14 +912,14 @@ extern "js" fn upload_file_promise(
 extern "js" fn download_file_promise(
   url : String,
   session_token : String,
+  organization_id : String,
   maximum_byte_count : Int64,
   expected_sha256 : String,
   filename : String,
   digest_bytes : (Bytes) -> String,
 ) -> @js.Promise[@js.Value] =
-  #| async (url, sessionToken, maximumByteCount, expectedSha256, filename, digestBytes) => {
+  #| async (url, sessionToken, organization, maximumByteCount, expectedSha256, filename, digestBytes) => {
   #|   const headers = { "Authorization": `Bearer ${sessionToken}` };
-  #|   const organization = globalThis.LUNANEXA_ACTIVE_ORGANIZATION || "";
   #|   if (organization) headers["X-LunaNexa-Organization"] = organization;
   #|   const response = await fetch(url, {
   #|     method: "GET",
@@ -944,20 +944,28 @@ extern "js" fn download_file_promise(
   #| }
 
 ///|
-async fn request(
+/// Use the initiating model snapshot for every request in a command, including
+/// requests issued after an earlier fetch or a file selection has completed.
+async fn AppModel::request(
+  self : AppModel,
   verb : String,
-  endpoint : String,
   path : String,
-  token : String,
-  subject_ref : String,
   body~ : String = "",
 ) -> String {
+  let endpoint = self.endpoint
   let base = if endpoint.has_suffix("/") {
     endpoint[:-1].to_owned()
   } else {
     endpoint
   }
-  let value = request_promise(verb, "\{base}\{path}", token, subject_ref, body).wait()
+  let value = request_promise(
+    verb,
+    "\{base}\{path}",
+    self.token,
+    self.subject_ref,
+    @enterprise_ui.selected_organization_header(self.portal).unwrap_or(""),
+    body,
+  ).wait()
   value.cast()
 }
 
@@ -966,15 +974,7 @@ async fn load_self_service_organizations(
   model : AppModel,
 ) -> Array[@enterprise_ui.SelfServiceOrganizationView] {
   let response : SelfServiceOrganizationsResponse = @json.from_json(
-    @json.parse(
-      request(
-        "GET",
-        model.endpoint,
-        "/v1/portal/self/organizations",
-        model.token,
-        model.subject_ref,
-      ),
-    ),
+    @json.parse(model.request("GET", "/v1/portal/self/organizations")),
   )
   if response.version == "" {
     raise Failure("organization response omitted its contract version")
@@ -1047,12 +1047,12 @@ fn optional_trimmed(value : String) -> String? {
 }
 
 ///|
-async fn create_self_service_organization(
-  model : AppModel,
-) -> @enterprise_ui.SelfServiceOrganizationView {
-  let draft = model.portal.self_service
+fn company_creation_intent(
+  draft : @enterprise_ui.SelfServiceState,
+  fresh_key : () -> String,
+) -> (SelfServiceOrganizationCreateIntent, (String, String)) {
   let intent : SelfServiceOrganizationCreateIntent = {
-    idempotency_key: random_identifier("organization-create"),
+    idempotency_key: "",
     display_name: draft.display_name.trim().to_owned(),
     legal_profile: {
       subject_kind: if draft.subject_kind == "Individual" {
@@ -1072,12 +1072,22 @@ async fn create_self_service_organization(
       },
     },
   }
-  let response = request(
+  let digest = sha256_label(intent.to_json().stringify())
+  let key = match draft.company_creation_retry {
+    Some((key, previous)) if previous == digest => key
+    _ => fresh_key()
+  }
+  ({ ..intent, idempotency_key: key, }, (key, digest))
+}
+
+///|
+async fn create_self_service_organization(
+  model : AppModel,
+  intent : SelfServiceOrganizationCreateIntent,
+) -> @enterprise_ui.SelfServiceOrganizationView {
+  let response = model.request(
     "POST",
-    model.endpoint,
     "/v1/portal/self/organizations",
-    model.token,
-    model.subject_ref,
     body=intent.to_json().stringify(),
   )
   @json.from_json(@json.parse(response))
@@ -1087,12 +1097,9 @@ async fn create_self_service_organization(
 async fn join_self_service_organization(
   model : AppModel,
 ) -> @portal.EnterpriseMembership {
-  let response = request(
+  let response = model.request(
     "POST",
-    model.endpoint,
     "/v1/portal/self/invitations:accept",
-    model.token,
-    model.subject_ref,
     body=SelfServiceInvitationAcceptIntent::{
         invitation_secret: model.portal.self_service.invitation_code
         .trim()
@@ -1111,10 +1118,11 @@ async fn join_self_service_organization(
 ///|
 fn organization_create_command(
   model : AppModel,
+  intent : SelfServiceOrganizationCreateIntent,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
   @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
-    try create_self_service_organization(model) catch {
+    try create_self_service_organization(model, intent) catch {
       error =>
         Failed(
           model.portal.locale,
@@ -1329,10 +1337,10 @@ fn machine_terms_acceptance_intent(
   terms : @enterprise_ui.SelfServiceTermsView,
   endpoint : String,
   organization_id : String,
-  idempotency_key : String,
+  subject_ref : String,
 ) -> SelfServiceMachineTermsAcceptanceIntent {
-  {
-    idempotency_key,
+  let intent : SelfServiceMachineTermsAcceptanceIntent = {
+    idempotency_key: "",
     template_version: terms.version,
     rendered_document_hash: terms.rendered_document_hash,
     document_uri: terms.document_uri,
@@ -1348,6 +1356,10 @@ fn machine_terms_acceptance_intent(
       "browser-session:" + endpoint + ":" + organization_id,
     ),
   }
+  let fingerprint = sha256_label(
+    Json([Json(subject_ref), intent.to_json()]).stringify(),
+  )
+  { ..intent, idempotency_key: "machine-terms-" + fingerprint, }
 }
 
 ///|
@@ -1382,16 +1394,13 @@ async fn accept_machine_terms(
     terms,
     model.endpoint,
     organization_id,
-    random_identifier("machine-terms"),
+    model.subject_ref,
   )
   @json.from_json(
     @json.parse(
-      request(
+      model.request(
         "POST",
-        model.endpoint,
         "/v1/portal/self/machine-terms/accept",
-        model.token,
-        model.subject_ref,
         body=intent.to_json().stringify(),
       ),
     ),
@@ -1403,7 +1412,7 @@ fn machine_terms_acceptance_command(
   model : AppModel,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try accept_machine_terms(model) catch {
       error =>
         Failed(
@@ -1431,15 +1440,7 @@ async fn load_machine_commerce(
 ) {
   let terms : @commercial.AgreementTemplate? = try {
     let value : @commercial.AgreementTemplate = @json.from_json(
-      @json.parse(
-        request(
-          "GET",
-          model.endpoint,
-          "/v1/portal/self/machine-terms",
-          model.token,
-          model.subject_ref,
-        ),
-      ),
+      @json.parse(model.request("GET", "/v1/portal/self/machine-terms")),
     )
     value
   } catch {
@@ -1448,26 +1449,10 @@ async fn load_machine_commerce(
     value => Some(value)
   }
   let offerings : Array[@machinecommerce.MachineOfferingView] = @json.from_json(
-    @json.parse(
-      request(
-        "GET",
-        model.endpoint,
-        "/v1/portal/self/machine-offerings",
-        model.token,
-        model.subject_ref,
-      ),
-    ),
+    @json.parse(model.request("GET", "/v1/portal/self/machine-offerings")),
   )
   let orders : Array[@machinecommerce.MachineOrder] = @json.from_json(
-    @json.parse(
-      request(
-        "GET",
-        model.endpoint,
-        "/v1/portal/self/machine-orders",
-        model.token,
-        model.subject_ref,
-      ),
-    ),
+    @json.parse(model.request("GET", "/v1/portal/self/machine-orders")),
   )
   let provider_requests = request_provider_requests(model)
   (offerings, orders, terms, provider_requests)
@@ -1538,12 +1523,9 @@ async fn request_machine_quote(
   )
   @json.from_json(
     @json.parse(
-      request(
+      model.request(
         "POST",
-        model.endpoint,
         "/v1/portal/self/machine-quotes",
-        model.token,
-        model.subject_ref,
         body=intent.to_json().stringify(),
       ),
     ),
@@ -1555,7 +1537,7 @@ fn machine_quote_command(
   model : AppModel,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try request_machine_quote(model) catch {
       error =>
         Failed(
@@ -1573,25 +1555,31 @@ fn machine_quote_command(
 }
 
 ///|
+fn machine_order_creation_intent(
+  quote_id : String,
+) -> SelfServiceMachineOrderIntent {
+  // The quote already has a unique immutable ID and permits one order.
+  let fingerprint = sha256_label(quote_id)
+  {
+    order_id: "machine-order-" + fingerprint[7:39].to_owned(),
+    idempotency_key: "order-create-" + fingerprint[7:].to_owned(),
+    quote_id,
+  }
+}
+
+///|
 async fn create_machine_order(
   model : AppModel,
 ) -> SelfServiceMachineOrderResponse {
   guard model.portal.self_service.quote is Some(quote) else {
     fail("machine quote is unavailable")
   }
-  let intent : SelfServiceMachineOrderIntent = {
-    order_id: random_identifier("machine-order"),
-    idempotency_key: random_identifier("order-create"),
-    quote_id: quote.quote_id,
-  }
+  let intent = machine_order_creation_intent(quote.quote_id)
   let response : SelfServiceMachineOrderResponse = @json.from_json(
     @json.parse(
-      request(
+      model.request(
         "POST",
-        model.endpoint,
         "/v1/portal/self/machine-orders",
-        model.token,
-        model.subject_ref,
         body=intent.to_json().stringify(),
       ),
     ),
@@ -1608,7 +1596,7 @@ fn machine_order_create_command(
   model : AppModel,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try create_machine_order(model) catch {
       error =>
         Failed(
@@ -1643,12 +1631,9 @@ async fn update_machine_order(
   }
   @json.from_json(
     @json.parse(
-      request(
+      model.request(
         "POST",
-        model.endpoint,
         "/v1/portal/self/machine-orders/" + order_id + "/" + action,
-        model.token,
-        model.subject_ref,
         body=intent.to_json().stringify(),
       ),
     ),
@@ -1663,7 +1648,7 @@ fn machine_order_action_command(
   action : String,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try update_machine_order(model, order_id, generation, action) catch {
       error =>
         Failed(
@@ -1697,12 +1682,9 @@ async fn launch_desktop_client(model : AppModel, controls : Bool) -> String {
     is Some((order_id, project_id, allowed_models)) else {
     raise Failure("the selected WebIDE model source is not active and ready")
   }
-  let response = request(
+  let response = model.request(
     "POST",
-    model.endpoint,
     "/v1/portal/self/client-handoffs",
-    model.token,
-    model.subject_ref,
     body=desktop_handoff_payload(
       random_identifier("desktop-handoff"),
       client.client_id,
@@ -1768,7 +1750,7 @@ fn workspace_control_command(
   model : AppModel,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try launch_desktop_client(model, true) catch {
       error =>
         Failed(
@@ -1833,15 +1815,7 @@ async fn request_provider_requests(
   model : AppModel,
 ) -> Array[@commercial_integrations.ExternalRecordView] {
   let snapshot : @commercial_integrations.IntegrationSnapshot = @json.from_json(
-    @json.parse(
-      request(
-        "GET",
-        model.endpoint,
-        "/v1/portal/self/provider-requests",
-        model.token,
-        model.subject_ref,
-      ),
-    ),
+    @json.parse(model.request("GET", "/v1/portal/self/provider-requests")),
   )
   snapshot.records
 }
@@ -1871,28 +1845,14 @@ async fn load_self(
   Array[@commercial_integrations.ExternalRecordView],
   @enterprise_ui.PaymentCheckoutQuote?,
 ) {
-  let body = request(
-    "GET",
-    model.endpoint,
-    "/v1/portal/self",
-    model.token,
-    model.subject_ref,
-  )
+  let body = model.request("GET", "/v1/portal/self")
   let view : @portal.EnterpriseSelfView = @json.from_json(@json.parse(body))
   let account = load_onboarding_account(model)
   let trial : @enterprise_ui.TrialEntitlementView? = if model.token.has_prefix(
       "lnxs_",
     ) {
     @enterprise_ui.decode_trial_projection(
-      @json.parse(
-        request(
-          "GET",
-          model.endpoint,
-          "/v1/auth/trial",
-          model.token,
-          model.subject_ref,
-        ),
-      ),
+      @json.parse(model.request("GET", "/v1/auth/trial")),
     )
   } else {
     None
@@ -1900,45 +1860,19 @@ async fn load_self(
   let browser_sessions : Array[@enterprise_ui.BrowserSessionView] = if model.token.has_prefix(
       "lnxs_",
     ) {
-    @json.from_json(
-      @json.parse(
-        request(
-          "GET",
-          model.endpoint,
-          "/v1/auth/sessions",
-          model.token,
-          model.subject_ref,
-        ),
-      ),
-    )
+    @json.from_json(@json.parse(model.request("GET", "/v1/auth/sessions")))
   } else {
     []
   }
   // API keys are authority-bearing account state. A failed fetch must fail the
   // connection instead of presenting a misleading empty list.
   let api_keys : Array[@enterprise_ui.ApiCredentialView] = @json.from_json(
-    @json.parse(
-      request(
-        "GET",
-        model.endpoint,
-        "/v1/portal/self/api-keys",
-        model.token,
-        model.subject_ref,
-      ),
-    ),
+    @json.parse(model.request("GET", "/v1/portal/self/api-keys")),
   )
   let commercial : @commercial.CommercialSnapshot? = try
     Some(
       @json.from_json(
-        @json.parse(
-          request(
-            "GET",
-            model.endpoint,
-            "/v1/portal/self/commercial",
-            model.token,
-            model.subject_ref,
-          ),
-        ),
+        @json.parse(model.request("GET", "/v1/portal/self/commercial")),
       ),
     )
   catch {
@@ -1949,34 +1883,14 @@ async fn load_self(
   let provider_requests = request_provider_requests(model)
   let payment_checkout_quote = derive_payment_checkout_quote(commercial)
   let models : Array[@portal.EnterpriseModelSummary] = try
-    @json.from_json(
-      @json.parse(
-        request(
-          "GET",
-          model.endpoint,
-          "/v1/portal/self/models",
-          model.token,
-          model.subject_ref,
-        ),
-      ),
-    )
+    @json.from_json(@json.parse(model.request("GET", "/v1/portal/self/models")))
   catch {
     _ => []
   } noraise {
     value => value
   }
   let notifications : Array[@notifications.NotificationRecord] = try
-    @json.from_json(
-      @json.parse(
-        request(
-          "GET",
-          model.endpoint,
-          "/v1/notifications/self",
-          model.token,
-          model.subject_ref,
-        ),
-      ),
-    )
+    @json.from_json(@json.parse(model.request("GET", "/v1/notifications/self")))
   catch {
     _ => []
   } noraise {
@@ -1985,51 +1899,24 @@ async fn load_self(
   let notification_preferences : Array[
     @notifications.NotificationPreferenceView,
   ] = @json.from_json(
-    @json.parse(
-      request(
-        "GET",
-        model.endpoint,
-        "/v1/notifications/self/preferences",
-        model.token,
-        model.subject_ref,
-      ),
-    ),
+    @json.parse(model.request("GET", "/v1/notifications/self/preferences")),
   )
   let machines : Array[@nodelease.CustomerExclusiveMachineView] = @json.from_json(
-    @json.parse(
-      request(
-        "GET",
-        model.endpoint,
-        "/v1/machine-access/self",
-        model.token,
-        model.subject_ref,
-      ),
-    ),
+    @json.parse(model.request("GET", "/v1/machine-access/self")),
   )
   // Orders and referenced evidence are authority-bearing. A partial response
   // must remain an error instead of looking like an empty commercial record.
   let orders : Array[@offline.CommercialOrder] = @json.from_json(
-    @json.parse(
-      request(
-        "GET",
-        model.endpoint,
-        "/v1/offline-commerce/self/orders",
-        model.token,
-        model.subject_ref,
-      ),
-    ),
+    @json.parse(model.request("GET", "/v1/offline-commerce/self/orders")),
   )
   let artifacts : Array[@offline_commerce.OfflineArtifactSummary] = []
   for order in orders {
     for artifact_id in order.artifact_ids {
       let value : OfflineArtifactView = @json.from_json(
         @json.parse(
-          request(
+          model.request(
             "GET",
-            model.endpoint,
             "/v1/offline-commerce/self/artifacts/\{artifact_id}",
-            model.token,
-            model.subject_ref,
           ),
         ),
       )
@@ -2051,60 +1938,20 @@ async fn load_self(
     }
   }
   let contract_manifest : Array[@contractdoc.ContractTemplateManifest] = @json.from_json(
-    @json.parse(
-      request(
-        "GET",
-        model.endpoint,
-        "/v1/contract-documents/manifest/catalog",
-        model.token,
-        model.subject_ref,
-      ),
-    ),
+    @json.parse(model.request("GET", "/v1/contract-documents/manifest/catalog")),
   )
   let contract_packets : Array[@contractdoc.ContractPacket] = @json.from_json(
-    @json.parse(
-      request(
-        "GET",
-        model.endpoint,
-        "/v1/contract-documents/self",
-        model.token,
-        model.subject_ref,
-      ),
-    ),
+    @json.parse(model.request("GET", "/v1/contract-documents/self")),
   )
   let contract_events : Array[@contractdoc.ContractPacketEvent] = @json.from_json(
-    @json.parse(
-      request(
-        "GET",
-        model.endpoint,
-        "/v1/contract-documents/self/events",
-        model.token,
-        model.subject_ref,
-      ),
-    ),
+    @json.parse(model.request("GET", "/v1/contract-documents/self/events")),
   )
   let contract_governance : ContractSelfGovernance = @json.from_json(
-    @json.parse(
-      request(
-        "GET",
-        model.endpoint,
-        "/v1/contract-documents/self/governance",
-        model.token,
-        model.subject_ref,
-      ),
-    ),
+    @json.parse(model.request("GET", "/v1/contract-documents/self/governance")),
   )
   let desktop_client : Array[@enterprise_ui.EnterpriseDesktopClient] = try {
     let responses : Array[DesktopClientResponse] = @json.from_json(
-      @json.parse(
-        request(
-          "GET",
-          model.endpoint,
-          "/v1/portal/self/clients",
-          model.token,
-          model.subject_ref,
-        ),
-      ),
+      @json.parse(model.request("GET", "/v1/portal/self/clients")),
     )
     responses.map(response => {
       (
@@ -2206,14 +2053,7 @@ async fn request_signature(
     }
     .to_json()
     .stringify()
-  let response = request(
-    "POST",
-    model.endpoint,
-    "/v1/portal/signature-requests",
-    model.token,
-    model.subject_ref,
-    body~,
-  )
+  let response = model.request("POST", "/v1/portal/signature-requests", body~)
   let agreement : @portal.PortalAgreement = @json.from_json(
     @json.parse(response),
   )
@@ -2233,14 +2073,7 @@ async fn request_payment_checkout(
     }
     .to_json()
     .stringify()
-  let response = request(
-    "POST",
-    model.endpoint,
-    "/v1/portal/payment-checkouts",
-    model.token,
-    model.subject_ref,
-    body~,
-  )
+  let response = model.request("POST", "/v1/portal/payment-checkouts", body~)
   @json.from_json(@json.parse(response))
 }
 
@@ -2273,14 +2106,7 @@ async fn submit_lease(model : AppModel) -> @portal.EnterpriseLeaseRequest {
     }
     .to_json()
     .stringify()
-  let response = request(
-    "POST",
-    model.endpoint,
-    "/v1/portal/lease-requests",
-    model.token,
-    model.subject_ref,
-    body~,
-  )
+  let response = model.request("POST", "/v1/portal/lease-requests", body~)
   @json.from_json(@json.parse(response))
 }
 
@@ -2291,12 +2117,9 @@ async fn mark_notification_read(
   generation : Int64,
 ) -> @notifications.NotificationRecord {
   let body = "{\"expected_generation\":\"\{generation}\"}"
-  let response = request(
+  let response = model.request(
     "POST",
-    model.endpoint,
     "/v1/notifications/self/\{notification_id}:read",
-    model.token,
-    model.subject_ref,
     body~,
   )
   @json.from_json(@json.parse(response))
@@ -2319,12 +2142,9 @@ async fn update_notification_preference(
     },
     "minimum_severity": @notifications.NotificationSeverity::Information.to_json(),
   }).stringify()
-  let response = request(
+  let response = model.request(
     "PUT",
-    model.endpoint,
     "/v1/notifications/self/preferences",
-    model.token,
-    model.subject_ref,
     body~,
   )
   @json.from_json(@json.parse(response))
@@ -2344,12 +2164,9 @@ async fn terminate_machine_access(
     }
     .to_json()
     .stringify()
-  let response = request(
+  let response = model.request(
     "POST",
-    model.endpoint,
     "/v1/machine-access/self/\{lease_ref}:terminate",
-    model.token,
-    model.subject_ref,
     body~,
   )
   @json.from_json(@json.parse(response))
@@ -2361,12 +2178,9 @@ async fn redeem_machine_credential(
   lease_ref : String,
   generation : Int64,
 ) -> @credential.CredentialHandoffRedemption {
-  let response = request(
+  let response = model.request(
     "POST",
-    model.endpoint,
     "/v1/machine-access/self/\{lease_ref}/credential:redeem",
-    model.token,
-    model.subject_ref,
     body=({ "expected_generation": generation } : Json).stringify(),
   )
   @json.from_json(@json.parse(response))
@@ -2399,12 +2213,9 @@ async fn create_offline_order(model : AppModel) -> @offline.CommercialOrder {
       None => None
     },
   }
-  let response = request(
+  let response = model.request(
     "POST",
-    model.endpoint,
     "/v1/offline-commerce/self/orders",
-    model.token,
-    model.subject_ref,
     body=intent.to_json().stringify(),
   )
   @json.from_json(@json.parse(response))
@@ -2449,12 +2260,9 @@ async fn request_offline_upload_grant(
     maximum_byte_count: 26214400L,
     expires_unix_ms: current_unix_ms() + 3600000L,
   }
-  let response = request(
+  let response = model.request(
     "POST",
-    model.endpoint,
     "/v1/offline-commerce/self/upload-grants",
-    model.token,
-    model.subject_ref,
     body=intent.to_json().stringify(),
   )
   let grant : OfflineUploadTransferView = @json.from_json(@json.parse(response))
@@ -2467,11 +2275,13 @@ async fn request_offline_upload_grant(
 
 ///|
 async fn upload_offline_evidence(
+  model : AppModel,
   transfer : @offline.OfflineTransferGrant,
 ) -> String {
   let value = upload_file_promise(
     transfer.transfer_path,
     transfer.session_token,
+    @enterprise_ui.selected_organization_header(model.portal).unwrap_or(""),
     transfer.media_types.join(","),
     transfer.maximum_byte_count,
   ).wait()
@@ -2487,12 +2297,9 @@ async fn request_and_download_offline_artifact(
     session_id: random_identifier("offline-download"),
     idempotency_key: random_identifier("offline-download-idempotency"),
   }
-  let response = request(
+  let response = model.request(
     "POST",
-    model.endpoint,
     "/v1/offline-commerce/self/artifacts/\{artifact_id}:download",
-    model.token,
-    model.subject_ref,
     body=intent.to_json().stringify(),
   )
   let transfer : @offline.OfflineTransferGrant = @json.from_json(
@@ -2504,6 +2311,7 @@ async fn request_and_download_offline_artifact(
   let value = download_file_promise(
     transfer.transfer_path,
     transfer.session_token,
+    @enterprise_ui.selected_organization_header(model.portal).unwrap_or(""),
     transfer.maximum_byte_count,
     expected_sha256,
     artifact_id,
@@ -2551,12 +2359,9 @@ async fn issue_api_key(model : AppModel) -> @enterprise_ui.IssuedApiKeyView {
       draft.maximum_requests
     },
   }
-  let response = request(
+  let response = model.request(
     "POST",
-    model.endpoint,
     "/v1/portal/self/api-keys",
-    model.token,
-    model.subject_ref,
     body=intent.to_json().stringify(),
   )
   @json.from_json(@json.parse(response))
@@ -2589,12 +2394,9 @@ async fn revoke_api_key(
   model : AppModel,
   key_id : String,
 ) -> PortalApiKeyRevokeView {
-  let response = request(
+  let response = model.request(
     "POST",
-    model.endpoint,
     "/v1/portal/self/api-keys/\{key_id}:revoke",
-    model.token,
-    model.subject_ref,
     body="{}",
   )
   @json.from_json(@json.parse(response))
@@ -2606,7 +2408,7 @@ fn api_key_revoke_command(
   key_id : String,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try revoke_api_key(model, key_id) catch {
       error =>
         Failed(
@@ -2634,7 +2436,7 @@ fn copy_api_key_secret_command(
   secret : String,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try copy_text_promise(secret).wait() catch {
       error =>
         Failed(
@@ -2691,16 +2493,13 @@ fn wifi_trial_command(
     try {
       let trial : @enterprise_ui.TrialEntitlementView = @json.from_json(
         @json.parse(
-          request(
+          model.request(
             "POST",
-            model.endpoint,
             if event {
               "/v1/auth/event-trial:redeem"
             } else {
               "/v1/auth/wifi-trial:redeem"
             },
-            model.token,
-            model.subject_ref,
             body="{}",
           ),
         ),
@@ -2864,16 +2663,7 @@ fn logout_command(
   let generation = model.session_generation + 1L
   @rabbita.perform(value => emit(LogoutCompleted(value)), async fn() noraise {
     try {
-      ignore(
-        request(
-          "POST",
-          model.endpoint,
-          "/v1/auth/logout",
-          model.token,
-          model.subject_ref,
-          body="{}",
-        ),
-      )
+      ignore(model.request("POST", "/v1/auth/logout", body="{}"))
       if model.csrf_token != "" {
         ignore(gateway_logout_promise(model.csrf_token).wait())
       }
@@ -2966,7 +2756,7 @@ fn offline_order_command(
   model : AppModel,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try create_offline_order(model) catch {
       error =>
         Failed(
@@ -2990,18 +2780,15 @@ fn offline_order_cancellation_command(
   generation : Int64,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try {
       let body : SelfOfflineOrderAction = {
         order_id,
         expected_generation: generation,
       }
-      let response = request(
+      let response = model.request(
         "POST",
-        model.endpoint,
         "/v1/offline-commerce/self/orders/\{order_id}:cancel",
-        model.token,
-        model.subject_ref,
         body=body.to_json().stringify(),
       )
       let order : @offline.CommercialOrder = @json.from_json(
@@ -3029,10 +2816,10 @@ fn offline_upload_grant_command(
   kind : @offline.DocumentArtifactKind,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try {
       let grant = request_offline_upload_grant(model, order_id, kind)
-      upload_offline_evidence(grant.transfer)
+      upload_offline_evidence(model, grant.transfer)
     } catch {
       error =>
         Failed(
@@ -3055,7 +2842,7 @@ fn offline_artifact_download_command(
   artifact_id : String,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try request_and_download_offline_artifact(model, artifact_id) catch {
       error =>
         Failed(
@@ -3079,7 +2866,7 @@ fn notification_read_command(
   generation : Int64,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try mark_notification_read(model, notification_id, generation) catch {
       error =>
         Failed(
@@ -3103,7 +2890,7 @@ fn notification_preference_command(
   email_enabled : Bool,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try update_notification_preference(model, topic, email_enabled) catch {
       error =>
         Failed(
@@ -3128,19 +2915,11 @@ fn machine_termination_command(
   confirmation : String,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try
       terminate_machine_access(model, lease_ref, generation, confirmation)
     catch {
-      error =>
-        Failed(
-          model.portal.locale,
-          portal_copy(
-            model.portal.locale,
-            "Unable to terminate machine access: \{error.to_string()}",
-            "无法终止机器访问：\{error.to_string()}",
-          ),
-        )
+      error => MachineAccessFailed(error.to_string())
     } noraise {
       value => MachineTerminated(value)
     }
@@ -3154,17 +2933,9 @@ fn credential_redemption_command(
   generation : Int64,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try redeem_machine_credential(model, lease_ref, generation) catch {
-      error =>
-        Failed(
-          model.portal.locale,
-          portal_copy(
-            model.portal.locale,
-            "Unable to redeem machine access: \{error.to_string()}",
-            "无法领取机器访问凭据：\{error.to_string()}",
-          ),
-        )
+      error => MachineAccessFailed(error.to_string())
     } noraise {
       value => CredentialRedeemed(value)
     }
@@ -3261,7 +3032,7 @@ fn signature_command(
   agreement_id : String,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try request_signature(model, agreement_id) catch {
       error =>
         Failed(
@@ -3284,7 +3055,7 @@ fn provider_requests_command(
   model : AppModel,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try request_provider_requests(model) catch {
       error =>
         Failed(
@@ -3306,7 +3077,7 @@ fn payment_checkout_command(
   model : AppModel,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try request_payment_checkout(model) catch {
       error =>
         Failed(
@@ -3396,12 +3167,9 @@ async fn update_contract_information(
   expected_revision : Int64,
   changes : Array[@contractdoc.ContractFieldValue],
 ) -> @contractdoc.ContractPacket {
-  let response = request(
+  let response = model.request(
     "PUT",
-    model.endpoint,
     "/v1/contract-documents/self/\{packet_id}:information",
-    model.token,
-    model.subject_ref,
     body=ContractInformationUpdate::{ expected_revision, changes, }
       .to_json()
       .stringify(),
@@ -3417,12 +3185,9 @@ async fn contract_revision_action(
   expected_values_sha256 : String?,
   suffix : String,
 ) -> @contractdoc.ContractPacket {
-  let response = request(
+  let response = model.request(
     "POST",
-    model.endpoint,
     "/v1/contract-documents/self/\{packet_id}:\{suffix}",
-    model.token,
-    model.subject_ref,
     body=ContractRevisionAction::{ expected_revision, expected_values_sha256, }
       .to_json()
       .stringify(),
@@ -3435,12 +3200,9 @@ async fn renew_contract_packet(
   model : AppModel,
   source_packet_id : String,
 ) -> @contractdoc.ContractPacket {
-  let response = request(
+  let response = model.request(
     "POST",
-    model.endpoint,
     "/v1/contract-documents/self/\{source_packet_id}:renew",
-    model.token,
-    model.subject_ref,
     body=ContractRenewalIntent::{
         packet_id: random_identifier("contract-renewal"),
         idempotency_key: random_identifier("contract-renewal-idempotency"),
@@ -3459,12 +3221,9 @@ async fn contract_preview(
   form : @contractdoc.ContractFormKind,
   changes : Array[@contractdoc.ContractFieldValue],
 ) -> @contractdoc.ContractPreviewDocument {
-  let response = request(
+  let response = model.request(
     "POST",
-    model.endpoint,
     "/v1/contract-documents/self/\{packet_id}:preview",
-    model.token,
-    model.subject_ref,
     body=ContractPreviewIntent::{ expected_revision, form, changes, }
       .to_json()
       .stringify(),
@@ -3670,7 +3429,7 @@ fn contract_packet_command(
   message : @contract_documents.ContractDocumentsMessage,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try {
       match message {
         CreatePacket(template_id, order_ref) => {
@@ -3683,12 +3442,9 @@ fn contract_packet_command(
           }
           @json.from_json(
             @json.parse(
-              request(
+              model.request(
                 "POST",
-                model.endpoint,
                 "/v1/contract-documents/self",
-                model.token,
-                model.subject_ref,
                 body=intent.stringify(),
               ),
             ),
@@ -3704,12 +3460,9 @@ fn contract_packet_command(
             "signed_on": signed_on,
           }
           ignore(
-            request(
+            model.request(
               "POST",
-              model.endpoint,
               "/v1/contract-documents/self/\{packet_id}:undertaking-submit",
-              model.token,
-              model.subject_ref,
               body=intent.stringify(),
             ),
           )
@@ -3724,12 +3477,9 @@ fn contract_packet_command(
         ConfirmAction(WithdrawUndertaking(approval_id, reason)) => {
           let intent : Json = { "reason": reason }
           ignore(
-            request(
+            model.request(
               "POST",
-              model.endpoint,
               "/v1/contract-documents/self/approvals/\{approval_id}:withdraw",
-              model.token,
-              model.subject_ref,
               body=intent.stringify(),
             ),
           )
@@ -3782,15 +3532,12 @@ fn contract_approval_nudge_command(
   approval_id : String,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try {
       ignore(
-        request(
+        model.request(
           "POST",
-          model.endpoint,
           "/v1/contract-documents/self/approvals/\{approval_id}:nudge",
-          model.token,
-          model.subject_ref,
           body="{}",
         ),
       )
@@ -3877,7 +3624,7 @@ fn upsert_provider_request(
 
 ///|
 fn signed_out_model(model : AppModel) -> AppModel {
-  commit_enterprise_organization("")
+  store_organization_preference("")
   let locale = model.portal.locale
   {
     ..model,
@@ -4048,7 +3795,7 @@ fn update(
       if generation != model.session_generation {
         (model, @rabbita.none)
       } else if trial_organization is Some(organization_id) {
-        commit_enterprise_organization(organization_id)
+        store_organization_preference(organization_id)
         let next = {
           ..model,
           connecting: false,
@@ -4440,16 +4187,16 @@ fn update(
       }
       match @enterprise_ui.selected_organization_header(portal) {
         Some(selected) if !model.demo_mode => {
-          commit_enterprise_organization(selected)
+          store_organization_preference(selected)
           let loading = { ..next, connecting: true, }
           (loading, load_command(loading, emit))
         }
         Some(selected) => {
-          commit_enterprise_organization(selected)
+          store_organization_preference(selected)
           (next, @rabbita.none)
         }
         None => {
-          commit_enterprise_organization("")
+          store_organization_preference("")
           (next, @rabbita.none)
         }
       }
@@ -4485,7 +4232,21 @@ fn update(
           @rabbita.none,
         )
       } else {
-        (next, organization_create_command(next, emit))
+        let (intent, retry) = company_creation_intent(
+          next.portal.self_service,
+          () => random_identifier("organization-create"),
+        )
+        let next = {
+          ..next,
+          portal: {
+            ..next.portal,
+            self_service: {
+              ..next.portal.self_service,
+              company_creation_retry: Some(retry),
+            },
+          },
+        }
+        (next, organization_create_command(next, intent, emit))
       }
     }
     Portal(SelfService(SubmitJoinCompany)) => {
@@ -4804,35 +4565,31 @@ fn update(
       let next = { ..model, portal: model.portal.update(SubmitMemberInvite), }
       let body = Json({ "email": Json(email) }).stringify()
       let generation = model.session_generation
-      let cmd = @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
-        try
-          @json.from_json(
-            @json.parse(
-              request(
-                "POST",
-                model.endpoint,
-                "/v1/portal/self/invitations",
-                model.token,
-                model.subject_ref,
-                body~,
-              ),
-            ),
-          )
-        catch {
-          error =>
-            Failed(
-              model.portal.locale,
-              portal_copy(
-                model.portal.locale,
-                "Could not create the invitation: \{error.to_string()}",
-                "无法创建邀请：\{error.to_string()}",
+      let cmd = @rabbita.perform(
+        result => emit(scoped_outcome(model, result)),
+        async fn() noraise {
+          try
+            @json.from_json(
+              @json.parse(
+                model.request("POST", "/v1/portal/self/invitations", body~),
               ),
             )
-        } noraise {
-          (issued : IssuedMemberInvitationResponse) =>
-            MemberInvitationIssued(generation, issued.secret)
-        }
-      })
+          catch {
+            error =>
+              Failed(
+                model.portal.locale,
+                portal_copy(
+                  model.portal.locale,
+                  "Could not create the invitation: \{error.to_string()}",
+                  "无法创建邀请：\{error.to_string()}",
+                ),
+              )
+          } noraise {
+            (issued : IssuedMemberInvitationResponse) =>
+              MemberInvitationIssued(generation, issued.secret)
+          }
+        },
+      )
       (next, cmd)
     }
     Portal(ConfirmRevokeApiKey(key_id)) => {
@@ -4954,7 +4711,7 @@ fn update(
           RequestPreview(packet_id, _, form, changes) =>
             (
               model,
-              @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
+              @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
                 try
                   demo_contract_preview(model, packet_id, form, changes)
                 catch {
@@ -5945,7 +5702,7 @@ fn update(
       match preferred_organization(organizations, requested_id) {
         Some(selection) => {
           let organization_id = selection.organization.organization_id
-          commit_enterprise_organization(organization_id)
+          store_organization_preference(organization_id)
           let base = {
             ..model.portal,
             organizations,
@@ -5969,7 +5726,7 @@ fn update(
           (next, load_command(next, emit))
         }
         None => {
-          commit_enterprise_organization("")
+          store_organization_preference("")
           let empty = organizations.length() == 0
           let cleared = model.portal.update(SelfService(SelectOrganization("")))
           let next = {
@@ -6019,7 +5776,7 @@ fn update(
           value.organization.organization_id != organization_id
         }),
       ]
-      commit_enterprise_organization(organization_id)
+      store_organization_preference(organization_id)
       let base = {
         ..model.portal,
         organizations,
@@ -6029,6 +5786,7 @@ fn update(
           step: Organization,
           action_loading: false,
           action_error: None,
+          company_creation_retry: None,
         },
       }
       let portal = base.update(SelfService(SelectOrganization(organization_id)))
@@ -6053,7 +5811,7 @@ fn update(
     }
     Outcome(OrganizationJoined(organization_id)) => {
       let cleared = model.portal.update(SelfService(SelectOrganization("")))
-      commit_enterprise_organization(organization_id)
+      store_organization_preference(organization_id)
       let next = {
         ..model,
         session_generation: model.session_generation + 1L,
@@ -6443,8 +6201,8 @@ fn update(
       } else {
         start_rental_wait(next, emit)
       }
-      let (next, delivery_refresh) = if next.portal.route == Overview &&
-        !next.demo_mode {
+      let (next, delivery_refresh) = if !next.demo_mode &&
+        next.portal.route is (Overview | DesktopIde | MachineAccess | Models) {
         let refreshed = {
           ..next,
           portal: next.portal.update(Delivery(Refresh)),
@@ -6902,6 +6660,25 @@ fn update(
         },
         @rabbita.none,
       )
+    Outcome(MachineAccessFailed(error)) => {
+      if model.token.has_prefix("lnxs_") && error.contains("HTTP 401") {
+        return update(model, Outcome(Failed(model.portal.locale, error)), emit)
+      }
+      (
+        {
+          ..model,
+          portal: {
+            ..model.portal,
+            machine_access: { ..model.portal.machine_access, loading: false, },
+            success_message: None,
+            error_message: Some(
+              portal_failure_message(model.portal.locale, error),
+            ),
+          },
+        },
+        @rabbita.none,
+      )
+    }
     Outcome(MachineClockAdvanced(now_unix_ms, generation)) =>
       if generation != model.machine_clock_generation {
         (model, @rabbita.none)
@@ -7485,7 +7262,6 @@ fn subscriptions(
 fn main {
   install_dialog_focus()
   let initial_locale = @i18n.parse_locale(stored_locale_preference())
-  commit_enterprise_organization(stored_organization_preference())
   apply_enterprise_locale(initial_locale)
   @rabbita.elmish(
     model={

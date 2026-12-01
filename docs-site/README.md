@@ -127,7 +127,10 @@ moon run scripts/audit-coursebook.mbtx /ABSOLUTE/REPOSITORY recipes
 The test verifies the coursebook, localization and evidence contracts,
 navigation, supported block shapes, real screenshot files, source existence
 and digests, secret/placeholder scans, pet request boundaries, and citation
-validation.
+validation. When a review has a retained `content_review.source_snapshot_commit`,
+the digest test reads its source blobs from Git. The `drift` command separately
+compares the published digests with the current worktree and identifies sources
+to recheck during the next content review.
 
 ## Static preview
 

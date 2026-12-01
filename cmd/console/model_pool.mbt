@@ -5,9 +5,10 @@ fn update_model_pool(
   emit : @rabbita.Emit[AppMessage],
 ) -> (AppModel, @rabbita.Cmd) {
   if action.has_prefix("service-start/") {
-    return start_model_service(
+    return model_service_change(
       model,
-      action["service-start/".length():].to_owned(),
+      "service:" + action["service-start/".length():].to_owned(),
+      true,
       emit,
     )
   }
@@ -151,48 +152,4 @@ fn update_model_pool(
     },
     command,
   )
-}
-
-///|
-fn start_model_service(
-  model : AppModel,
-  id : String,
-  emit : @rabbita.Emit[AppMessage],
-) -> (AppModel, @rabbita.Cmd) {
-  guard model.console.operator_authenticated &&
-    !model.demo_mode &&
-    !model.console.loading else {
-    return (model, @rabbita.none)
-  }
-  let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
-    try
-      request(
-        "POST",
-        model.endpoint,
-        "/v1/model-services/" + id + ":start",
-        model.credential,
-      )
-    catch {
-      _ =>
-        ActionFailed(
-          model.console.locale,
-          console_copy(
-            model.console.locale,
-            "Service start was rejected. Check resource ownership and refresh.",
-            "启动未完成，请检查资源归属并刷新状态。",
-          ),
-        )
-    } noraise {
-      _ =>
-        ActionComplete(
-          model.console.locale,
-          console_copy(
-            model.console.locale,
-            "Start requested. Waiting for runtime readiness.",
-            "已请求启动，等待运行实例就绪。",
-          ),
-        )
-    }
-  })
-  ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
 }

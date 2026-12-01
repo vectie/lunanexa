@@ -103,12 +103,25 @@ async test "self-service organizations are session-bound idempotent and multi-or
   )
   assert_eq(unauthenticated.status, 401)
   let headers = { "Authorization": "Bearer \{session.secret}" }
-  let created = service.handle(
-    Post,
-    "/v1/portal/self/organizations",
-    headers,
-    body,
-  )
+  let (created, replay) = @async.with_task_group(group => {
+    // Queue two real portal requests behind the same commercial lock before
+    // either has a chance to commit a membership.
+    service.commercial_mutex.acquire()
+    let create = () => {
+      service.handle(Post, "/v1/portal/self/organizations", headers, body)
+    }
+    let first = group.spawn(create)
+    let second = group.spawn(create)
+    @async.pause()
+    service.commercial_mutex.release()
+    let first = first.wait()
+    let second = second.wait()
+    if first.status == 201 {
+      (first, second)
+    } else {
+      (second, first)
+    }
+  })
   assert_eq(created.status, 201)
   let first : TestSelfServiceOrganizationView = @json.from_json(
     @json.parse(created.body),
@@ -141,12 +154,6 @@ async test "self-service organizations are session-bound idempotent and multi-or
       grant.user_id == "subject-self-organization" &&
       grant.role == OrganizationOwner
     }),
-  )
-  let replay = service.handle(
-    Post,
-    "/v1/portal/self/organizations",
-    headers,
-    body,
   )
   assert_eq(replay.status, 200)
   assert_eq(replay.body, created.body)

@@ -2207,6 +2207,8 @@ pub(all) enum ConsoleMessage {
   DismissConfirmation
   ConfirmAction(DestructiveAction)
   Refresh
+  RetryPageRead
+  RefreshModelServices
   ModelSourceQueryChanged(String)
   SearchModelSource
   DownloadModelSource(String)
@@ -2301,7 +2303,7 @@ pub(all) enum ConsoleMessage {
   AccessPackageLifetimeChanged(Int32)
   ToggleAccessPackageIdentityVerified
   SubmitAccessPackage
-  EnableAccessPackage(String)
+  EnableAccessPackage(String, String)
   BeginActivateAccount(String)
   BeginSuspendAccount(String)
   BeginRevokeAccount(String)
@@ -4379,7 +4381,10 @@ fn access_package_card(
           type_="button",
           class="primary-button",
           disabled=state.loading,
-          on_click=command(emit, EnableAccessPackage(item.account_id)),
+          on_click=command(
+            emit,
+            EnableAccessPackage(item.account_id, item.organization_id),
+          ),
           localized(state.locale, "Enable WebIDE", "启用 WebIDE"),
         )
       } else if !item.contract_ready {
@@ -9414,6 +9419,7 @@ fn catalog_view(
 fn deployments_view(
   state : ConsoleState,
   emit : @rabbita.Emit[ConsoleMessage]?,
+  refreshing : Bool,
 ) -> @rabbita.Html {
   @html.section(
     attrs=@html.Attrs::build().aria_labelledby("deployments-title"),
@@ -9455,7 +9461,7 @@ fn deployments_view(
           ),
         ])
       } else {
-        deployment_family_groups(state, emit)
+        deployment_family_groups(state, emit, refreshing)
       },
       @controls.advanced(
         localized(state.locale, "Runtime settings", "运行设置"),
@@ -9466,13 +9472,55 @@ fn deployments_view(
 }
 
 ///|
+pub fn DeploymentRow::runtime_status_unknown(self : DeploymentRow) -> Bool {
+  // Preparing is the generic assignment state used to carry an unconfirmed
+  // runtime observation. Managed services are identified separately.
+  self.assignment_id.has_prefix("service:") && self.observed == Preparing
+}
+
+///|
+pub fn DeploymentRow::can_start(self : DeploymentRow) -> Bool {
+  self.assignment_id.has_prefix("service:") && self.observed == Stopped
+}
+
+///|
+pub fn DeploymentRow::can_stop(self : DeploymentRow) -> Bool {
+  !self.runtime_status_unknown() &&
+  self.observed != Draining &&
+  self.observed != Stopped
+}
+
+///|
 fn deployment_item(
   locale : @i18n.Locale,
   deployment : DeploymentRow,
   emit : @rabbita.Emit[ConsoleMessage]?,
+  busy~ : Bool = false,
 ) -> @rabbita.Html {
-  let can_start = deployment.assignment_id.has_prefix("service:") &&
-    deployment.observed == Stopped
+  let managed = deployment.assignment_id.has_prefix("service:")
+  let can_start = deployment.can_start()
+  let status = if deployment.runtime_status_unknown() {
+    status_badge(
+      localized(locale, "Status unconfirmed", "状态未确认"),
+      "warning",
+    )
+  } else if managed && deployment.desired == Stopped {
+    match deployment.observed {
+      Ready | Starting =>
+        status_badge(
+          localized(locale, "Still running", "仍在运行"),
+          "warning",
+        )
+      Degraded =>
+        status_badge(
+          localized(locale, "Stop unconfirmed", "停止未确认"),
+          "warning",
+        )
+      _ => deployment_state_badge(locale, deployment.observed)
+    }
+  } else {
+    deployment_state_badge(locale, deployment.observed)
+  }
   @html.tr([
     @html.td([
       @html.strong(deployment.deployment_id),
@@ -9481,7 +9529,11 @@ fn deployment_item(
         @html.p(class="mono", deployment.assignment_id),
         @html.p(deployment.placement_reason),
         @html.p(localized(locale, "Desired state", "期望状态")),
-        deployment_state_badge(locale, deployment.desired),
+        if managed && deployment.desired == Ready {
+          @html.p(localized(locale, "Running", "运行"))
+        } else {
+          deployment_state_badge(locale, deployment.desired)
+        },
         if deployment.resource_owner != "" {
           @html.p(deployment.resource_owner)
         } else {
@@ -9489,7 +9541,25 @@ fn deployment_item(
         },
       ]),
     ]),
-    @html.td(deployment_state_badge(locale, deployment.observed)),
+    @html.td([
+      status,
+      if managed &&
+        deployment.observed != Stopped &&
+        deployment.observed != Degraded &&
+        deployment.desired == Stopped {
+        @html.span(
+          class="secondary",
+          localized(locale, "Stop requested", "已请求停止"),
+        )
+      } else if can_start && deployment.desired == Ready {
+        @html.span(
+          class="secondary",
+          localized(locale, "Start incomplete", "启动未完成"),
+        )
+      } else {
+        @html.nothing
+      },
+    ]),
     @html.td([
       @html.strong(deployment.node_id),
       @html.span(
@@ -9502,25 +9572,38 @@ fn deployment_item(
       ),
     ]),
     @html.td(
-      @html.button(
-        type_="button",
-        class=if can_start { "primary-button" } else { "danger-secondary" },
-        on_click=command(
-          emit,
-          if can_start {
+      if can_start {
+        @html.button(
+          type_="button",
+          class="primary-button",
+          disabled=busy,
+          on_click=command(
+            emit,
             ModelPoolAction(
               "service-start/" + deployment.assignment_id[8:].to_owned(),
-            )
-          } else {
-            BeginStopDeployment(deployment.assignment_id)
-          },
-        ),
-        if can_start {
-          localized(locale, "Start", "启动")
-        } else {
-          localized(locale, "Stop…", "停止…")
-        },
-      ),
+            ),
+          ),
+          localized(locale, "Start", "启动"),
+        )
+      } else if deployment.can_stop() {
+        @html.button(
+          type_="button",
+          class="danger-secondary",
+          disabled=busy,
+          on_click=command(emit, BeginStopDeployment(deployment.assignment_id)),
+          localized(locale, "Stop…", "停止…"),
+        )
+      } else if deployment.runtime_status_unknown() {
+        @html.button(
+          type_="button",
+          class="quiet-button",
+          disabled=busy,
+          on_click=command(emit, RefreshModelServices),
+          localized(locale, "Refresh", "刷新"),
+        )
+      } else {
+        @html.nothing
+      },
     ),
   ])
 }
@@ -12660,7 +12743,7 @@ fn console_view(
     Nodes => nodes_view(state, emit)
     Models => models_view(state, emit)
     Catalog => catalog_view(state, emit)
-    Deployments => deployments_view(state, emit)
+    Deployments => deployments_view(state, emit, page_read_state is Refreshing)
     Requests => requests_view(state, emit)
     Benchmarks => benchmarks_view(state, emit)
     Policies => policies_view(state, emit)
@@ -12835,6 +12918,19 @@ fn console_view(
         },
         match page_read_state {
           Ready => content
+          Refreshing =>
+            @html.div([
+              @html.p(
+                class="secondary",
+                attrs=@html.Attrs::build().role("status"),
+                localized(
+                  state.locale,
+                  "Checking model service status…",
+                  "正在核对模型服务状态…",
+                ),
+              ),
+              content,
+            ])
           Loading =>
             @html.p(
               class="loading-state",
@@ -12856,14 +12952,14 @@ fn console_view(
                 @html.p(
                   localized(
                     state.locale,
-                    "This page’s records could not be loaded. This does not mean there are no records.",
-                    "此页面的数据未能加载，不代表没有记录。",
+                    "Could not load this page.",
+                    "页面加载失败。",
                   ),
                 ),
                 @html.button(
                   type_="button",
                   disabled=state.loading,
-                  on_click=command(emit, Refresh),
+                  on_click=command(emit, RetryPageRead),
                   localized(state.locale, "Retry loading", "重新加载"),
                 ),
               ],
@@ -12884,6 +12980,7 @@ pub fn view(state : ConsoleState) -> @rabbita.Html {
 pub(all) enum PageReadState {
   Ready
   Loading
+  Refreshing
   Failed
 }
 

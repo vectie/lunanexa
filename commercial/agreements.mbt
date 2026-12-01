@@ -114,7 +114,7 @@ pub fn CommercialStore::accept_clickwrap(
     }) {
     raise PermissionDenied("active organization membership required")
   }
-  let scoped_key = "\{acceptance.organization_id}:\{acceptance.idempotency_key}"
+  let scoped_key = (acceptance.organization_id, acceptance.idempotency_key)
   match self.acceptance_keys.get(scoped_key) {
     Some(existing_id) =>
       match self.acceptances.get(existing_id) {

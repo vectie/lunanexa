@@ -1064,6 +1064,65 @@ test "machine terms acceptance request binds the immutable document and hashed c
   assert_eq(intent.presentation_context_hash.length(), 71)
   assert_true(intent.network_context_hash.has_prefix("sha256:"))
   assert_eq(intent.network_context_hash.length(), 71)
+  assert_eq(
+    machine_terms_acceptance_intent(
+      terms, "https://controller.example.test", "org-test", "terms-request-test",
+    ).idempotency_key,
+    intent.idempotency_key,
+  )
+  for
+    changed in [
+      machine_terms_acceptance_intent(
+        terms, "https://controller.example.test", "another-company", "terms-request-test",
+      ),
+      machine_terms_acceptance_intent(
+        terms, "https://controller.example.test", "org-test", "another-signer",
+      ),
+      machine_terms_acceptance_intent(
+        { ..terms, document_uri: "/docs/legal/revised.html", },
+        "https://controller.example.test",
+        "org-test",
+        "terms-request-test",
+      ),
+    ] {
+    assert_not_eq(changed.idempotency_key, intent.idempotency_key)
+  }
+}
+
+///|
+test "company retry keeps its id only for the same normalized draft" {
+  let draft = {
+    ..@enterprise_ui.default_self_service_state(),
+    display_name: "Research Company",
+    legal_name: "Research Company Ltd",
+    country_region: "CN",
+    billing_email: "finance@example.invalid",
+  }
+  let (initial, retry) = company_creation_intent(draft, () => "first-intent")
+  let normalized = {
+    ..draft,
+    display_name: "  Research Company ",
+    country_region: "cn",
+    billing_email: "Finance@Example.Invalid ",
+    company_creation_retry: Some(retry),
+  }
+  let (retried, _) = company_creation_intent(normalized, () => "wrong-intent")
+  assert_eq(retried.to_json(), initial.to_json())
+  let (edited, _) = company_creation_intent(
+    { ..normalized, legal_name: "Different Company Ltd", },
+    () => "next-intent",
+  )
+  assert_eq(edited.idempotency_key, "next-intent")
+}
+
+///|
+test "machine order retry is bound to the immutable quote" {
+  let initial = machine_order_creation_intent("quote-first")
+  let retry = machine_order_creation_intent("quote-first")
+  assert_eq(retry.to_json(), initial.to_json())
+  let new_order = machine_order_creation_intent("quote-reconfigured")
+  assert_not_eq(new_order.order_id, initial.order_id)
+  assert_not_eq(new_order.idempotency_key, initial.idempotency_key)
 }
 
 ///|

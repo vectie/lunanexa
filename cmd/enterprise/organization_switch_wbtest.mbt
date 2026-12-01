@@ -89,3 +89,57 @@ test "new company and removed membership discard previous scoped data before loa
   assert_true(removed.portal.self_service.order is None)
   assert_true(removed.portal.self_service.quote is None)
 }
+
+///|
+extern "js" fn install_scope_echo_fetch() -> () -> Unit =
+  #| () => {
+  #|   const previous = globalThis.fetch;
+  #|   globalThis.fetch = async (_url, options) => ({
+  #|     ok: true,
+  #|     text: async () => options.headers["X-LunaNexa-Organization"] || "",
+  #|   });
+  #|   return () => { globalThis.fetch = previous; };
+  #| }
+
+///|
+async test "a follow-up request keeps the initiating company after the portal switches" {
+  let portal = @enterprise_ui.demo_state()
+  let first = portal.organizations[0]
+  let second = {
+    ..first,
+    organization: { ..first.organization, organization_id: "company-b", },
+    membership: {
+      ..first.membership,
+      organization_id: "company-b",
+      tenant_ref: "tenant-b",
+    },
+  }
+  let model = {
+    ..gateway_auth_test_model(),
+    token: "lnxs_fixture",
+    portal: { ..portal, organizations: [first, second], },
+  }
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let restore = install_scope_echo_fetch()
+  defer restore()
+  assert_eq(
+    model.request("GET", "/v1/portal/self"),
+    first.organization.organization_id,
+  )
+  let (switched, _) = update(
+    model,
+    Portal(SelfService(SelectOrganization("company-b"))),
+    emit,
+  )
+  assert_eq(switched.request("GET", "/v1/portal/self"), "company-b")
+  assert_eq(
+    model.request("POST", "/v1/offline-commerce/self/upload-grants", body="{}"),
+    first.organization.organization_id,
+  )
+  let (late, _) = update(
+    switched,
+    scoped_outcome(model, EvidenceUploaded("a-company-document.pdf")),
+    emit,
+  )
+  assert_true(late == switched)
+}

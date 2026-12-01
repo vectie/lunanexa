@@ -199,6 +199,79 @@ async test "one access package intent is resumable and enables only after contra
   assert_eq(private_without_models.status, 409)
   assert_true(private_without_models.body.contains("ApprovedModelRequired"))
   seed_access_package_model(registry)
+  // Both companies have the prerequisites portrayed by an access card.
+  // Only the company whose prepared journal owns the lease may enable it.
+  let workspace = directory.snapshot(@async.now())
+  ignore(
+    portal.put_membership({
+      ..existing_member,
+      membership_id: "second-company-membership",
+      organization_id: "second-company",
+      tenant_ref: "second-tenant",
+    }),
+  )
+  ignore(
+    directory.issue_access_grant(
+      {
+        ..workspace.access_grants[0],
+        grant_id: "second-grant",
+        tenant_ref: "second-tenant",
+      },
+      @async.now(),
+    ),
+  )
+  ignore(
+    directory.issue_lease(
+      {
+        ..workspace.leases[0],
+        lease_id: "second-lease",
+        tenant_ref: "second-tenant",
+      },
+      @async.now(),
+    ),
+  )
+  let choices = private_service.handle(
+    Get,
+    "/v1/onboarding/access-packages",
+    headers,
+    "",
+  )
+  assert_eq(choices.status, 200)
+  guard @json.parse(choices.body) is Array(rows) else {
+    fail("expected membership access cards")
+  }
+  assert_true(
+    rows.any(row => {
+      row is { "organization_id": "org-friendly", "can_enable": True, .. }
+    }),
+  )
+  assert_true(
+    rows.any(row => {
+      row is { "organization_id": "second-company", "can_enable": False, .. }
+    }),
+  )
+  let wrong_scope = private_service.handle(
+    Post,
+    "/v1/onboarding/access-packages/\{account.account_id}:enable",
+    headers,
+    "{\"organization_id\":\"second-company\"}",
+  )
+  assert_eq(wrong_scope.status, 409)
+  assert_true(wrong_scope.body.contains("AccessPackageScopeChanged"))
+  assert_true(
+    directory.snapshot(@async.now()).leases.all(lease => {
+      lease.state == Requested
+    }),
+  )
+  assert_eq(
+    private_service.handle(
+      Post,
+      "/v1/onboarding/access-packages/\{account.account_id}:enable",
+      headers,
+      "{\"organization_id\":null}",
+    ).status,
+    400,
+  )
   assert_false(
     private_service.private_workspace_authorized(
       "tenant-friendly",
@@ -219,10 +292,21 @@ async test "one access package intent is resumable and enables only after contra
     Post,
     "/v1/onboarding/access-packages/\{account.account_id}:enable",
     headers,
-    "",
+    "{\"organization_id\":\"org-friendly\"}",
   )
   assert_eq(private_enabled.status, 200)
   assert_true(private_enabled.body.contains("\"ready\":true"))
+  let after_enable = directory.snapshot(@async.now())
+  assert_true(
+    after_enable.leases.any(lease => {
+      lease.tenant_ref == "tenant-friendly" && lease.state == Active
+    }),
+  )
+  assert_true(
+    after_enable.leases.any(lease => {
+      lease.lease_id == "second-lease" && lease.state == Requested
+    }),
+  )
   assert_true(
     private_service.private_workspace_authorized(
       "tenant-friendly",
@@ -249,6 +333,7 @@ async test "one access package intent is resumable and enables only after contra
   let key_headers = {
     "Authorization": "Bearer inference-token",
     "X-LunaNexa-Subject": account.subject_ref,
+    "X-LunaNexa-Organization": "org-friendly",
   }
   let key_intent : Json = {
     "key_id": "private-key",
@@ -416,7 +501,7 @@ async test "one access package intent is resumable and enables only after contra
   }
   assert_false(
     private_service.private_workspace_authorized(
-      "another-tenant",
+      "second-tenant",
       account.subject_ref,
       @async.now(),
     ),
@@ -475,7 +560,11 @@ async test "one access package intent is resumable and enables only after contra
   assert_true(enabled.body.contains("\"state\":\"Ready\""))
   assert_true(enabled.body.contains("qwen.default"))
   let workspace = directory.snapshot(@async.now())
-  assert_eq(workspace.leases[0].state, Active)
+  assert_true(
+    workspace.leases.any(lease => {
+      lease.tenant_ref == "tenant-friendly" && lease.state == Active
+    }),
+  )
   let listed = service.handle(
     Get,
     "/v1/onboarding/access-packages",

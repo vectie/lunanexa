@@ -274,9 +274,9 @@ fn static_message(locale : @i18n.Locale, key : StaticMessage) -> String {
         "在本地 VS Code 扩展中打开同一限定范围且不绑定特定提供商的契约。",
       )
     PrepareVsCodeHandoff =>
-      @i18n.copy(locale, "Prepare VS Code handoff", "准备 VS Code 交接")
+      @i18n.copy(locale, "Set up VS Code", "配置 VS Code")
     PrepareClientHandoff =>
-      @i18n.copy(locale, "Prepare client handoff", "准备客户端交接")
+      @i18n.copy(locale, "View setup", "查看配置方法")
     ClientIntegrations =>
       @i18n.copy(locale, "CLIENT INTEGRATIONS", "客户端集成")
     ContinueInYourPreferredClient =>

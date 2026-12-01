@@ -100,8 +100,9 @@ test "empty, output, loading, narrow, and accessible states are rendered" {
 test "client handoff copy preserves the managed-node boundary" {
   let selected = @workbench.demo_state().update(SelectIntegration(Trae))
   let html = @workbench.render(selected)
-  assert_true(html.contains("Trae handoff requested"))
-  assert_true(html.contains("Only opaque, expiring client metadata"))
+  assert_true(html.contains("Configure Trae on your device"))
+  assert_true(html.contains("/docs/?page=developer-workbench#external-editors"))
+  assert_false(html.contains("handoff requested"))
   assert_true(html.contains("never install credentials, repositories, shells"))
 }
 
@@ -111,9 +112,9 @@ test "VS Code handoff uses the typed editor selection path" {
   assert_true(selected.selected_editor is Some(VSCode))
   assert_true(selected.selected_integration is None)
   let html = @workbench.render(selected)
-  assert_true(html.contains("Prepare VS Code handoff"))
-  assert_true(html.contains("VS Code handoff requested"))
-  assert_true(html.contains("Only opaque, expiring client metadata"))
+  assert_true(html.contains("Set up VS Code"))
+  assert_true(html.contains("Configure VS Code on your device"))
+  assert_true(html.contains("Open setup guide"))
 }
 
 ///|
@@ -192,10 +193,34 @@ test "Simplified Chinese localizes chrome without changing drafts or identifiers
   )
   let blocked_html = @workbench.render(blocked)
   assert_true(blocked_html.contains("工作区尚未就绪"))
-  assert_true(blocked_html.contains("前往我的工作台"))
+  assert_true(blocked_html.contains("前往用户门户"))
   assert_true(blocked_html.contains("id=\"workbench-locale\""))
   let missing = state.update(SelectFile("missing.mbt"))
   assert_true(
     missing.error_message.unwrap().contains("浏览器草稿不可用"),
+  )
+}
+
+///|
+test "the lease clock closes inference but edited drafts remain exportable" {
+  let edited = @workbench.demo_state().update(
+    DraftChanged("keep this local draft"),
+  )
+  let clock_expired = {
+    ..edited,
+    now_unix_ms: edited.lease.unwrap().expires_unix_ms,
+  }
+  let expired_html = @workbench.render(clock_expired)
+  assert_false(@workbench.can_send(clock_expired))
+  assert_true(expired_html.contains("Lease expired"))
+  assert_true(expired_html.contains("Export drafts"))
+  assert_false(expired_html.contains("id=\"code-editor\""))
+  let denied = { ..edited, lease: None, }
+  assert_true(@workbench.render(denied).contains("Export drafts"))
+  assert_true(
+    @workbench.export_drafts(denied).contains("keep this local draft"),
+  )
+  assert_false(
+    @workbench.render(@workbench.default_state(0L)).contains("Export drafts"),
   )
 }

@@ -52,11 +52,13 @@ priv enum MachineMessage {
   HandoffUnavailableExplanation
   AccessClosingExplanation
   LabelMymachineaccess
+  UpdatingAccess
   NoAssignedMachine
   MachineTime
   HandoffTime
   HandoffLimit
   ExpiryConsequences
+  LeaseHelp
   ContinuedAccess
   CopyFingerprint
   CopyHost
@@ -157,6 +159,8 @@ fn machine_message(locale : @i18n.Locale, message : MachineMessage) -> String {
         "访问正在关闭或已关闭。机器将在撤销访问并验证清理完成前保持隔离。",
       )
     LabelMymachineaccess => ("My machine access", "我的机器访问")
+    UpdatingAccess =>
+      ("Updating machine access…", "正在更新机器访问…")
     NoAssignedMachine =>
       (
         "No exclusive machine access has been assigned to your identity.", "您的身份尚未获分配独占机器访问权限。",
@@ -176,6 +180,7 @@ fn machine_message(locale : @i18n.Locale, message : MachineMessage) -> String {
         "Download your files before expiry. Access then ends and data cleanup begins; files may not be recoverable.",
         "请在到期前下载文件。到期后访问关闭并开始清理数据，文件可能无法恢复。",
       )
+    LeaseHelp => ("Expiry and renewal", "到期和延期")
     ContinuedAccess =>
       (
         "To extend access, contact your operator before expiry. The extension must be approved and appear in your lease.",

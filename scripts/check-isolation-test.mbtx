@@ -1,8 +1,10 @@
+----
 import {
-  "moonbitlang/async@0.22.4",
-  "moonbitlang/async@0.22.4/fs",
-  "moonbitlang/async@0.22.4/shell",
+  "moonbitlang/async@0.22.11",
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/shell",
 }
+----
 
 async fn main {
   let script = @fs.read_file("scripts/check-isolation.sh")

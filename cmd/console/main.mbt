@@ -1643,22 +1643,46 @@ fn schedule_deferred_reads(
   emit : @rabbita.Emit[AppMessage],
 ) -> (AppModel, @rabbita.Cmd) {
   match deferred_read_pending(model, route) {
-    Some(group) => {
-      let groups = model.console_read_groups.copy()
-      groups.set(group, false)
-      (
-        { ..model, console_read_groups: groups, },
-        deferred_read_command(model, group, emit),
-      )
-    }
+    Some(group) => begin_deferred_read(model, group, emit)
     None => (model, @rabbita.none)
   }
+}
+
+///|
+fn schedule_console_route_reads(
+  model : AppModel,
+  route : @ui.OperatorRoute,
+  emit : @rabbita.Emit[AppMessage],
+) -> (AppModel, @rabbita.Cmd) {
+  let (next, page) = schedule_deferred_reads(model, route, emit)
+  let (next, related) = match route {
+    OfflineCommerce => schedule_deferred_reads(next, ContractDocuments, emit)
+    ContractDocuments => schedule_deferred_reads(next, OfflineCommerce, emit)
+    _ => (next, @rabbita.none)
+  }
+  (next, @rabbita.batch([page, related]))
+}
+
+///|
+fn begin_deferred_read(
+  model : AppModel,
+  group : ConsoleReadGroup,
+  emit : @rabbita.Emit[AppMessage],
+) -> (AppModel, @rabbita.Cmd) {
+  let read_id = random_identifier("page-read")
+  let groups = model.console_read_groups.copy()
+  groups[group] = ReadPending(read_id)
+  (
+    { ..model, console_read_groups: groups, },
+    deferred_read_command(model, group, read_id, emit),
+  )
 }
 
 ///|
 fn deferred_read_command(
   model : AppModel,
   group : ConsoleReadGroup,
+  read_id : String,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
   let endpoint = model.endpoint
@@ -1671,6 +1695,7 @@ fn deferred_read_command(
       DeferredReadLoaded(
         locale,
         group,
+        read_id,
         load_console_group_reads(
           endpoint,
           token,
@@ -1682,7 +1707,7 @@ fn deferred_read_command(
         ),
       )
     catch {
-      error => DeferredReadFailed(group, http_status_is(error, 401))
+      error => DeferredReadFailed(group, read_id, http_status_is(error, 401))
     } noraise {
       value => value
     }
@@ -2006,9 +2031,7 @@ async fn load_console_deployment_reads(
       request("GET", endpoint, "/v1/service-deployments", token),
     ),
   )
-  let instances : Array[Json] = @json.from_json(
-    parse_console_json(request("GET", endpoint, "/v1/model-services", token)),
-  )
+  let services = load_model_service_rows(endpoint, token)
   let now = current_unix_ms()
   {
     model_pool: Some(
@@ -2018,18 +2041,7 @@ async fn load_console_deployment_reads(
     ) catch {
       _ => None
     },
-    deployments: [
-      ..instances
-      .map(value => {
-        let instance : @deployment.ModelServiceInstance = @json.from_json(value)
-        (instance, model_service_deployment_row(value))
-      })
-      .filter(s => {
-        s.0.runtime_kind != NodeAssignment &&
-        (s.0.holds_resources() || s.0.reserves_company_node())
-      })
-      .map(s => s.1),
-    ] +
+    deployments: services +
     [
       for assignment in assignments if assignment.runtime.name !=
       "lunanexa-artifact-preparation" => {
@@ -2687,8 +2699,9 @@ priv enum LoadOutcome {
   ModelImportPollFailed(Int64, @i18n.Locale)
   ClusterPolled(Int64, Array[@ui.NodeRow], Array[@ui.StorageNodeRow])
   ClusterPollFailed(Int64, Bool)
-  DeferredReadLoaded(@i18n.Locale, ConsoleReadGroup, ConsoleGroupRead)
-  DeferredReadFailed(ConsoleReadGroup, Bool)
+  DeferredReadLoaded(@i18n.Locale, ConsoleReadGroup, String, ConsoleGroupRead)
+  DeferredReadFailed(ConsoleReadGroup, String, Bool)
+  ModelServiceUpdated(String, ModelServiceUpdate)
   ModelAdopted(@i18n.Locale, String, String)
   StreamComplete(Array[@ui.StreamEventView])
   ActionFailed(@i18n.Locale, String)
@@ -2721,6 +2734,14 @@ priv enum ConsoleReadGroup {
 
 ///|
 #derive(Eq)
+priv enum ConsoleReadStatus {
+  ReadPending(String)
+  ReadRefreshing(String)
+  ReadReady
+}
+
+///|
+#derive(Eq)
 priv struct AppModel {
   endpoint : String
   credential : String
@@ -2732,11 +2753,9 @@ priv struct AppModel {
   demo_mode : Bool
   alerts_window : @ui.AlertsWindow
   console : @ui.ConsoleState
-  /// Read groups already scheduled or merged. A key is absent until a route
-  /// needs the group, `false` while its read is in flight, and `true` once its
-  /// fields were merged. A failed read removes the key so the next visit
-  /// retries it.
-  console_read_groups : Map[ConsoleReadGroup, Bool]
+  /// An in-flight read owns its group until it is superseded or merged.
+  /// An absent group can be requested again.
+  console_read_groups : Map[ConsoleReadGroup, ConsoleReadStatus]
   next_directive_generation : Int64
   contract_preview_generation : Int64
   model_import_poll_generation : Int64
@@ -5274,7 +5293,17 @@ fn update_live(
         cmd,
       )
     }
-    Console(EnableAccessPackage(account_id)) => {
+    Console(EnableAccessPackage(account_id, organization_id)) => {
+      guard model.console.operator_authenticated &&
+        !model.console.loading &&
+        model.console.access_packages.any(item => {
+          item.account_id == account_id &&
+          item.organization_id == organization_id &&
+          item.can_enable
+        }) else {
+        return (model, @rabbita.none)
+      }
+      let body : Json = { "organization_id": organization_id }
       let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
         try
           ignore(
@@ -5283,6 +5312,7 @@ fn update_live(
               model.endpoint,
               "/v1/onboarding/access-packages/\{account_id}:enable",
               model.credential,
+              body=body.stringify(),
             ),
           )
         catch {
@@ -5556,19 +5586,11 @@ fn update_live(
         model_import_poll_generation: generation,
         cluster_poll_generation: cluster_generation,
       }
-      let (scheduled, deferred) = schedule_deferred_reads(
+      let (scheduled, route_reads) = schedule_console_route_reads(
         next,
         next.console.route,
         emit,
       )
-      let (scheduled, rental_reads) = if scheduled.console.route ==
-        ContractDocuments {
-        schedule_deferred_reads(scheduled, OfflineCommerce, emit)
-      } else if scheduled.console.route == OfflineCommerce {
-        schedule_deferred_reads(scheduled, ContractDocuments, emit)
-      } else {
-        (scheduled, @rabbita.none)
-      }
       let (scheduled, resources) = if scheduled.console.route == Overview &&
         !scheduled.demo_mode {
         resource_delivery_read(scheduled, emit)
@@ -5588,8 +5610,7 @@ fn update_live(
           } else {
             cluster_poll_delay_command(cluster_generation, emit)
           },
-          deferred,
-          rental_reads,
+          route_reads,
           resources,
         ]),
       )
@@ -5834,7 +5855,7 @@ fn update_live(
         } else {
           (next, @rabbita.none)
         }
-        let (next, services) = refresh_starting_model_services(next, emit)
+        let (next, services) = refresh_transitioning_model_services(next, emit)
         (
           next,
           @rabbita.batch([
@@ -5894,21 +5915,19 @@ fn update_live(
         )
       }
     }
-    Outcome(DeferredReadLoaded(dispatched_locale, group, read)) => {
+    Outcome(DeferredReadLoaded(dispatched_locale, group, read_id, read)) => {
+      guard model.console.operator_authenticated &&
+        model.console_read_groups.get(group) == Some(ReadPending(read_id)) else {
+        return (model, @rabbita.none)
+      }
       let groups = model.console_read_groups.copy()
-      if !groups.contains(group) {
-        // The read was invalidated (sign-out, credential or organization
-        // change) before it finished. Drop it rather than merge state the
-        // current session did not ask for.
-        (model, @rabbita.none)
-      } else if dispatched_locale != model.console.locale ||
-        !model.console.operator_authenticated {
+      if dispatched_locale != model.console.locale {
         // Locale- or session-bound labels came back stale. Drop the read and
         // let the next visit reload it.
         groups.remove(group)
         ({ ..model, console_read_groups: groups, }, @rabbita.none)
       } else {
-        groups.set(group, true)
+        groups[group] = ReadReady
         let next = {
           ..model,
           console_read_groups: groups,
@@ -5944,10 +5963,12 @@ fn update_live(
         }
       }
     }
-    Outcome(DeferredReadFailed(group, unauthorized)) => {
-      if unauthorized &&
-        model.console.operator_authenticated &&
-        model.console_read_groups.contains(group) {
+    Outcome(DeferredReadFailed(group, read_id, unauthorized)) => {
+      guard model.console.operator_authenticated &&
+        model.console_read_groups.get(group) == Some(ReadPending(read_id)) else {
+        return (model, @rabbita.none)
+      }
+      if unauthorized {
         return (console_session_lost(model), @rabbita.none)
       }
       // Preserve the session, but never present failed reads as empty records.
@@ -5956,6 +5977,8 @@ fn update_live(
       groups.remove(group)
       ({ ..model, console_read_groups: groups, }, @rabbita.none)
     }
+    Outcome(ModelServiceUpdated(read_id, result)) =>
+      apply_model_service_status(model, read_id, result, emit)
     Outcome(ModelAdopted(dispatched_locale, import_id, message)) => {
       let adopted_imports = model.console.model_adopted_imports.filter(value => {
         value != import_id
@@ -6430,14 +6453,9 @@ fn update_live(
           success_message: None,
         },
       }
-      let (scheduled, deferred) = schedule_deferred_reads(next, route, emit)
-      let (scheduled, contracts) = if route == OfflineCommerce {
-        schedule_deferred_reads(scheduled, ContractDocuments, emit)
-      } else if route == ContractDocuments {
-        schedule_deferred_reads(scheduled, OfflineCommerce, emit)
-      } else {
-        (scheduled, @rabbita.none)
-      }
+      let (scheduled, route_reads) = schedule_console_route_reads(
+        next, route, emit,
+      )
       let (previewed, preview) = match route {
         ContractDocuments =>
           schedule_contract_preview(
@@ -6454,7 +6472,7 @@ fn update_live(
       } else {
         (previewed, @rabbita.none)
       }
-      (previewed, @rabbita.batch([deferred, contracts, preview, resources]))
+      (previewed, @rabbita.batch([route_reads, preview, resources]))
     }
     Console(BeginDrain(node_id)) =>
       (
@@ -6508,7 +6526,17 @@ fn update_live(
         },
         @rabbita.none,
       )
-    Console(BeginStopDeployment(assignment_id)) =>
+    Console(BeginStopDeployment(assignment_id)) => {
+      if !model.demo_mode &&
+        assignment_id.has_prefix("service:") &&
+        (
+          model.console_read_groups.get(DeploymentReads) != Some(ReadReady) ||
+          !model.console.deployments.any(row => {
+            row.assignment_id == assignment_id && row.can_stop()
+          })
+        ) {
+        return (model, @rabbita.none)
+      }
       (
         {
           ..model,
@@ -6524,6 +6552,7 @@ fn update_live(
         },
         @rabbita.none,
       )
+    }
     Console(BeginRollbackServiceDeployment(deployment_id)) =>
       (
         {
@@ -6943,6 +6972,10 @@ fn update_live(
       ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
     }
     Console(Refresh) => (model, load_command(model, emit))
+    Console(RetryPageRead) =>
+      schedule_console_route_reads(model, model.console.route, emit)
+    Console(RefreshModelServices) =>
+      read_model_service_status(model, emit, clear_error=true)
     Console(ApproveOrganization(organization_id, legal_name)) => {
       let body = Json({ "expected_legal_name": Json(legal_name) }).stringify()
       let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
@@ -8726,16 +8759,20 @@ fn update_live(
       ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
     }
     Console(ConfirmAction(StopDeployment(assignment_id))) => {
+      if assignment_id.has_prefix("service:") {
+        guard model.console.confirmation.map_or(false, value => {
+          value.action == StopDeployment(assignment_id)
+        }) else {
+          return (model, @rabbita.none)
+        }
+        return model_service_change(model, assignment_id, false, emit)
+      }
       let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
         try
           request(
             "POST",
             model.endpoint,
-            if assignment_id.has_prefix("service:") {
-              "/v1/model-services/" + assignment_id[8:].to_owned() + ":stop"
-            } else {
-              "/v1/assignments/\{assignment_id}/stop"
-            },
+            "/v1/assignments/\{assignment_id}/stop",
             model.credential,
           )
         catch {
@@ -10426,8 +10463,9 @@ fn console_page_read_state(model : AppModel) -> @ui.PageReadState {
     None => Ready
     Some(group) =>
       match model.console_read_groups.get(group) {
-        Some(true) => Ready
-        Some(false) => Loading
+        Some(ReadReady) => Ready
+        Some(ReadPending(_)) => Loading
+        Some(ReadRefreshing(_)) => Refreshing
         None => if model.console.loading { Loading } else { Failed }
       }
   }

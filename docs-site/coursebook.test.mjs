@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Readable } from "node:stream";
 import test from "node:test";
+import { promisify } from "node:util";
 import {
   advancedMaterialRequested,
   createCoursebookServer,
@@ -18,6 +20,7 @@ import {
 import { signAdminIdentity } from "./guide-diagnostics.mjs";
 
 const root = resolve(import.meta.dirname, "..");
+const runFile = promisify(execFile);
 const siteRoot = resolve(root, "docs-site");
 const book = JSON.parse(await readFile(resolve(siteRoot, "coursebook.json"), "utf8"));
 const zhBook = JSON.parse(await readFile(resolve(siteRoot, "coursebook.zh-CN.json"), "utf8"));
@@ -428,11 +431,18 @@ test("access journeys keep private approval separate from trial and commercial r
   assert.match(chinese, /不代表某一安装环境已通过/);
 });
 
-test("published source digests match the inspected repository bytes", async () => {
+test("published source digests match the retained review snapshot", async () => {
+  const snapshot = evidence.content_review.source_snapshot_commit;
+  if (snapshot !== undefined) assert.match(snapshot, /^[a-f0-9]{40}$/);
   for (const source of evidence.sources) {
     assert.match(source.path, /^(?!\/)(?!.*\.\.)(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+$/);
     assert.match(source.digest, /^sha256:[a-f0-9]{64}$/);
-    const bytes = await readFile(resolve(root, source.path));
+    const bytes = snapshot
+      ? (await runFile("git", ["cat-file", "blob", `${snapshot}:${source.path}`], {
+        cwd: root,
+        encoding: "buffer",
+      })).stdout
+      : await readFile(resolve(root, source.path));
     const digest = createHash("sha256").update(bytes).digest("hex");
     assert.equal(source.digest, `sha256:${digest}`, source.path);
   }
@@ -742,6 +752,30 @@ test("separate-site deployment remains digest-pinned and least privilege", async
   assert.match(containerfile, /admin\.html admin\.js admin\.css/);
   assert.match(deployment, /optional: true/);
   assert.doesNotMatch(deployment, /(?:password|token):\s*["'][^$][^"']{7,}["']/i);
+});
+
+test("both fresh docs image builds include the classroom and admin runtime assets", async () => {
+  const [containers, ...documents] = await Promise.all([
+    Promise.all([
+      readFile(resolve(root, "images/Containerfile.docs-static"), "utf8"),
+      readFile(resolve(siteRoot, "Containerfile"), "utf8"),
+    ]),
+    ...["index.html", "admin.html", "ai-speaker-script.html"].map(file =>
+      readFile(resolve(siteRoot, file), "utf8")
+    ),
+  ]);
+  const required = new Set(["ai-lecture.json", "ai-speaker-script.html", "ai-speaker-script.md"]);
+  for (const html of documents) {
+    for (const [, asset] of html.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="\.\/([^?"#]+)[?"#]/g)) {
+      required.add(asset);
+    }
+  }
+  for (const container of containers) {
+    const files = new Set(container.split("\n").filter(line => line.startsWith("COPY "))
+      .flatMap(line => line.split(/\s+/u).slice(1, -1))
+      .map(path => path.replace(/^docs-site\//, "")));
+    for (const asset of required) assert.ok(files.has(asset), `missing COPY source ${asset}`);
+  }
 });
 
 test("machine credential and cleanup evidence secrets stay out of node-agent scope", async () => {

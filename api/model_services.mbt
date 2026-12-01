@@ -141,13 +141,64 @@ async fn ApiService::retire_assignment_service(
 }
 
 ///|
+fn assignment_service_observation(
+  instance : @deployment.ModelServiceInstance,
+  assignment : @contracts.DesiredAssignment?,
+  heartbeat : @contracts.NodeHeartbeat?,
+  now : Int64,
+  timing : @settings.ControlTimingSettings,
+) -> @deployment.ServiceRuntimeState {
+  if assignment is None &&
+    !instance.desired_running &&
+    instance.observed == Stopped {
+    // Termination was already established. An idle node can stop reporting
+    // later, and a new assignment can legitimately reuse its deployment name.
+    return Stopped
+  }
+  guard heartbeat is Some(heartbeat) &&
+    event_heartbeat_time_blocker(heartbeat.timestamp_unix_ms, now, timing)
+    is None else {
+    return Unknown
+  }
+  match assignment {
+    Some(assignment) if heartbeat.controller_epoch ==
+      assignment.controller_epoch &&
+      heartbeat.observed_generation >= assignment.generation &&
+      heartbeat.running_deployments.contains(assignment.deployment_id) =>
+      Running
+    None if !instance.desired_running &&
+      heartbeat.timestamp_unix_ms >= instance.updated_unix_ms &&
+      heartbeat.timestamp_unix_ms <= now &&
+      !heartbeat.running_deployments.contains(instance.model_alias) => Stopped
+    _ => Unknown
+  }
+}
+
+///|
 /// Observation only: recovery never replays a start, scale or switch request.
 pub async fn ApiService::reconcile_model_services(self : ApiService) -> Unit {
   guard self.deployment_store is Some(store) else { return }
-  {
+  let (assignments, instances) = {
     self.resource_mutex.acquire()
     defer self.resource_mutex.release()
-    for assignment in self.store.assignments() {
+    let assignments = self.store.assignments()
+    let assignment_by_id = Map::from_array(
+      assignments.map(assignment => (assignment.assignment_id, assignment)),
+    )
+    for assignment in assignments {
+      if store.service(assignment.assignment_id) is Some(instance) &&
+        instance.runtime_kind == NodeAssignment &&
+        instance.binding_ref == assignment.assignment_id &&
+        instance.node_ids == [assignment.node_id] &&
+        instance.owner.reservation_id ==
+        assignment.reservation.map(value => value.reservation_id) &&
+        instance.owner.tenant_ref ==
+        assignment.reservation.map_or("", value => value.tenant_ref) {
+        // Already-published work must remain observable during drain. New
+        // publication still checks reservation, ownership and conflicts.
+        // Do not undo a durable stop if assignment removal was interrupted.
+        continue
+      }
       let owner : @deployment.ServiceOwner = match
         (assignment.reservation, self.scheduler) {
         (Some(authority), Some(scheduler)) => {
@@ -167,46 +218,33 @@ pub async fn ApiService::reconcile_model_services(self : ApiService) -> Unit {
     for instance in store.services() {
       if instance.runtime_kind == NodeAssignment &&
         instance.desired_running &&
-        !self.store
-        .assignments()
-        .any(a => a.assignment_id == instance.binding_ref) {
+        !assignment_by_id.contains(instance.binding_ref) {
         self.retire_assignment_service(instance.service_id)
       }
     }
+    (assignment_by_id, store.services())
   }
+  let heartbeats = Map::from_array(
+    self.store.heartbeats().map(heartbeat => (heartbeat.node_id, heartbeat)),
+  )
   // Read-only adapter calls never hold global resource admission hostage.
   // Generation guards discard an observation overtaken by a new intent.
-  for instance in store.services() {
+  for instance in instances {
     let observed : @deployment.ServiceRuntimeState = if instance.runtime_kind ==
       NodeAssignment {
-      let assigned = self.store
-        .assignments()
-        .any(a => a.assignment_id == instance.binding_ref)
-      let now = @async.now()
-      let heartbeat = self.store
-        .heartbeats()
-        .iter()
-        .find_first(h => {
-          instance.node_ids.contains(h.node_id) &&
-          h.timestamp_unix_ms >= instance.updated_unix_ms &&
-          h.timestamp_unix_ms <= now &&
-          now - h.timestamp_unix_ms <=
-          self.global_settings.control_timing.heartbeat_timeout_ms
-        })
-      match heartbeat {
-        Some(h) if h.running_deployments.contains(instance.model_alias) =>
-          Running
-        Some(_) if !assigned => Stopped
-        _ => Unknown
-      }
+      assignment_service_observation(
+        instance,
+        assignments.get(instance.binding_ref),
+        instance.node_ids.get(0).bind(node => heartbeats.get(node)),
+        @async.now(),
+        self.global_settings.control_timing,
+      )
     } else {
       runtime_state(
-        @async.with_timeout(5000, () => {
-          self.observe_service_binding(
-            instance.runtime_kind,
-            instance.binding_ref,
-          )
-        }) catch {
+        self.observe_service_binding(
+          instance.runtime_kind,
+          instance.binding_ref,
+        ) catch {
           _ => "Unknown"
         },
       )
@@ -305,7 +343,9 @@ async fn ApiService::observe_service_binding(
   guard self.runtime_controls.get(binding) is Some(control) else {
     raise Failure("runtime adapter unavailable")
   }
-  control("status")
+  // Startup adopts existing instances using the same bounded read as the
+  // periodic reconciler. An unreachable adapter must not stall startup.
+  @async.with_timeout(5000, () => control("status"))
 }
 
 ///|
@@ -528,8 +568,12 @@ async fn ApiService::model_service_readiness(
     return (false, None)
   }
   if self.external_text_route is Some(route) &&
-    route.model_alias == instance.model_alias {
-    self.external_text_observation()
+    route.service_scope_matches(instance) {
+    if instance.artifact_digest == route.runtime.artifact_digest() {
+      self.external_route_observation(route)
+    } else {
+      (false, None)
+    }
   } else {
     (true, None)
   }

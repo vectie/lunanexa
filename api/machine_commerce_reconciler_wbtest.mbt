@@ -548,20 +548,49 @@ async test "settled bare order provisions internally without leaking its node" {
   assert_eq(terms.status, 200)
   assert_true(terms.body.contains(terms_hash))
   assert_true(terms.body.contains("/docs/machine-self-service/v1"))
+  let terms_intent : TestMachineTermsAcceptanceRequest = {
+    idempotency_key: "accept-machine-terms-a",
+    template_version: "v1",
+    rendered_document_hash: terms_hash,
+    document_uri: "/docs/machine-self-service/v1",
+    presentation_context_hash: "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    network_context_hash: "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  }
   let accepted_terms = service.handle(
     Post,
     "/v1/portal/self/machine-terms/accept",
     customer_headers,
-    ToJson::to_json(TestMachineTermsAcceptanceRequest::{
-      idempotency_key: "accept-machine-terms-a",
-      template_version: "v1",
-      rendered_document_hash: terms_hash,
-      document_uri: "/docs/machine-self-service/v1",
-      presentation_context_hash: "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-      network_context_hash: "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-    }).stringify(),
+    ToJson::to_json(terms_intent).stringify(),
   )
   assert_eq(accepted_terms.status, 201)
+  let advanced_clock = @async.now()
+  while @async.now() == advanced_clock {
+    @async.sleep(1)
+  }
+  let reloaded = {
+    ..service,
+    commercial_store: @commercial.CommercialStore::from_durable_snapshot(
+      service.commercial_store.durable_snapshot(),
+    ),
+  }
+  let replayed_terms = reloaded.handle(
+    Post,
+    "/v1/portal/self/machine-terms/accept",
+    customer_headers,
+    ToJson::to_json(terms_intent).stringify(),
+  )
+  assert_eq(replayed_terms.status, 200)
+  assert_eq(replayed_terms.body, accepted_terms.body)
+  let changed_terms = reloaded.handle(
+    Post,
+    "/v1/portal/self/machine-terms/accept",
+    customer_headers,
+    ToJson::to_json({
+      ..terms_intent,
+      network_context_hash: terms_intent.presentation_context_hash,
+    }).stringify(),
+  )
+  assert_eq(changed_terms.status, 409)
   let paid_offering = machine_store
     .active_offerings()
     .iter()
@@ -659,15 +688,16 @@ async test "settled bare order provisions internally without leaking its node" {
   )
   assert_eq(unavailable_quote.status, 409)
   assert_true(unavailable_quote.body.contains("CapacityUnavailable"))
+  let self_order_intent = ToJson::to_json(TestMachineOrderRequest::{
+    order_id: "self-order-b",
+    idempotency_key: "self-order-b",
+    quote_id: "self-quote-b",
+  }).stringify()
   let self_order = service.handle(
     Post,
     "/v1/portal/self/machine-orders",
     customer_headers,
-    ToJson::to_json(TestMachineOrderRequest::{
-      order_id: "self-order-b",
-      idempotency_key: "self-order-b",
-      quote_id: "self-quote-b",
-    }).stringify(),
+    self_order_intent,
   )
   assert_eq(self_order.status, 202)
   assert_true(self_order.body.contains("checkout"))
@@ -777,6 +807,34 @@ async test "settled bare order provisions internally without leaking its node" {
   )
   assert_eq(callback_replay.status, 200)
   assert_true(callback_replay.body.contains("Replayed"))
+  assert_eq(
+    service.live_machine_availability(
+      machine_store,
+      paid_offering,
+      @async.now(),
+    ).capacity_available,
+    0L,
+  )
+  let order_replay = service.handle(
+    Post,
+    "/v1/portal/self/machine-orders",
+    customer_headers,
+    self_order_intent,
+  )
+  assert_eq(order_replay.status, 200)
+  assert_true(order_replay.body.contains("\"result\":\"Replayed\""))
+  assert_true(order_replay.body.contains("\"state\":\"PaymentSettled\""))
+  let changed_order = service.handle(
+    Post,
+    "/v1/portal/self/machine-orders",
+    customer_headers,
+    self_order_intent.replace(
+      old="\"idempotency_key\":\"self-order-b\"",
+      new="\"idempotency_key\":\"new-order-key\"",
+    ),
+  )
+  assert_eq(changed_order.status, 409)
+  assert_true(changed_order.body.contains("CapacityUnavailable"))
   service.reconcile_machine_commerce()
   let refund_record = service.commercial_integrations.durable_snapshot().records
     .iter()

@@ -2044,7 +2044,13 @@ test "page-scoped reads map routes to groups and load each group once" {
   // visit retries it.
   let (failed, _) = update_live(
     returned,
-    Outcome(DeferredReadFailed(AuditReads, false)),
+    Outcome(
+      DeferredReadFailed(
+        AuditReads,
+        pending_read_id(returned, AuditReads),
+        false,
+      ),
+    ),
     emit,
   )
   assert_false(failed.console_read_groups.contains(AuditReads))
@@ -2056,7 +2062,13 @@ test "page-scoped reads map routes to groups and load each group once" {
 
   let (expired, _) = update_live(
     returned,
-    Outcome(DeferredReadFailed(AuditReads, true)),
+    Outcome(
+      DeferredReadFailed(
+        AuditReads,
+        pending_read_id(returned, AuditReads),
+        true,
+      ),
+    ),
     emit,
   )
   assert_false(expired.console.operator_authenticated)
@@ -2110,13 +2122,16 @@ test "a merged page-scoped read touches only its own group" {
     recent_changes: 1,
   }
   let (opened, _) = update_live(model, Console(Navigate(Audit)), emit)
+  let read_id = pending_read_id(opened, AuditReads)
   let (merged, _) = update_live(
     opened,
-    Outcome(DeferredReadLoaded(English, AuditReads, GroupAudit(payload))),
+    Outcome(
+      DeferredReadLoaded(English, AuditReads, read_id, GroupAudit(payload)),
+    ),
     emit,
   )
   assert_true(merged.console_read_groups.contains(AuditReads))
-  assert_eq(merged.console_read_groups.get(AuditReads), Some(true))
+  assert_true(merged.console_read_groups.get(AuditReads) == Some(ReadReady))
   assert_eq(merged.console.audit.length(), 1)
   assert_eq(merged.console.request_details.length(), 1)
   assert_eq(merged.console.requests.count, 7)
@@ -2137,7 +2152,9 @@ test "a merged page-scoped read touches only its own group" {
   )
   let (fenced, _) = update_live(
     chinese,
-    Outcome(DeferredReadLoaded(English, AuditReads, GroupAudit(payload))),
+    Outcome(
+      DeferredReadLoaded(English, AuditReads, read_id, GroupAudit(payload)),
+    ),
     emit,
   )
   assert_eq(fenced.console.audit.length(), 0)
@@ -2151,7 +2168,9 @@ test "a merged page-scoped read touches only its own group" {
   assert_eq(signed_out.console_read_groups.length(), 0)
   let (dropped, _) = update_live(
     signed_out,
-    Outcome(DeferredReadLoaded(English, AuditReads, GroupAudit(payload))),
+    Outcome(
+      DeferredReadLoaded(English, AuditReads, read_id, GroupAudit(payload)),
+    ),
     emit,
   )
   assert_eq(dropped.console.audit.length(), 0)
@@ -2183,7 +2202,14 @@ test "the commerce group carries node lessee labels without refetching nodes" {
   assert_true(opened.console_read_groups.contains(CommerceReads))
   let (merged, _) = update_live(
     opened,
-    Outcome(DeferredReadLoaded(English, CommerceReads, GroupCommerce(payload))),
+    Outcome(
+      DeferredReadLoaded(
+        English,
+        CommerceReads,
+        pending_read_id(opened, CommerceReads),
+        GroupCommerce(payload),
+      ),
+    ),
     emit,
   )
   assert_true(merged.console_read_groups.contains(CommerceReads))
@@ -2241,7 +2267,14 @@ test "the alerts group replaces only the notification projections" {
   }
   let (merged, _) = update_live(
     opened,
-    Outcome(DeferredReadLoaded(English, AlertsReads, GroupAlerts(payload))),
+    Outcome(
+      DeferredReadLoaded(
+        English,
+        AlertsReads,
+        pending_read_id(opened, AlertsReads),
+        GroupAlerts(payload),
+      ),
+    ),
     emit,
   )
   assert_true(merged.console_read_groups.contains(AlertsReads))
@@ -2322,7 +2355,14 @@ test "the models group replaces only the model-import list" {
   }
   let (merged, _) = update_live(
     opened,
-    Outcome(DeferredReadLoaded(English, ModelsReads, GroupModels(payload))),
+    Outcome(
+      DeferredReadLoaded(
+        English,
+        ModelsReads,
+        pending_read_id(opened, ModelsReads),
+        GroupModels(payload),
+      ),
+    ),
     emit,
   )
   assert_true(merged.console_read_groups.contains(ModelsReads))
@@ -2429,7 +2469,12 @@ test "the deployment group replaces the deployment rows and their operations" {
   let (merged, _) = update_live(
     opened,
     Outcome(
-      DeferredReadLoaded(English, DeploymentReads, GroupDeployment(payload)),
+      DeferredReadLoaded(
+        English,
+        DeploymentReads,
+        pending_read_id(opened, DeploymentReads),
+        GroupDeployment(payload),
+      ),
     ),
     emit,
   )
@@ -2549,7 +2594,14 @@ test "the access group replaces only the account and workspace rows" {
   }
   let (merged, _) = update_live(
     opened,
-    Outcome(DeferredReadLoaded(English, AccessReads, GroupAccess(payload))),
+    Outcome(
+      DeferredReadLoaded(
+        English,
+        AccessReads,
+        pending_read_id(opened, AccessReads),
+        GroupAccess(payload),
+      ),
+    ),
     emit,
   )
   assert_true(merged.console_read_groups.contains(AccessReads))

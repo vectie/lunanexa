@@ -191,8 +191,10 @@ fn termination_panel(
   emit : @rabbita.Emit[MachineAccessMessage]?,
   machine : @nodelease.CustomerExclusiveMachineView,
 ) -> @rabbita.Html {
-  guard state.confirmation_lease_ref == Some(machine.lease_ref) &&
-    machine.termination_confirmation is Some(expected) else {
+  guard machine.termination_confirmation is Some(expected) else {
+    return @html.nothing
+  }
+  if state.confirmation_lease_ref != Some(machine.lease_ref) {
     return @html.button(
       type_="button",
       class="danger-button",
@@ -213,12 +215,14 @@ fn termination_panel(
       id="machine-termination-confirmation",
       value=state.confirmation_text,
       auto_complete="off",
+      attrs=@html.Attrs::build().disabled(state.loading),
       on_input=text_command(emit),
     ),
     @html.div(class="termination-actions", [
       @html.button(
         type_="button",
         class="quiet-button",
+        disabled=state.loading,
         on_click=command(emit, CancelTermination),
         machine_message(state.locale, LabelCancel),
       ),
@@ -248,6 +252,9 @@ fn machine_card(
       value.lease_ref == machine.lease_ref &&
       value.generation == machine.generation
     })
+  let expired = machine.expires_unix_ms <= state.now_unix_ms
+  let active_access = machine.state == Active && !expired
+  let awaiting_access = machine.state is (Requested | Reserved | Provisioning)
   @html.article(class="machine-access-card", [
     @html.div(class="machine-heading", [
       @html.div([
@@ -259,7 +266,11 @@ fn machine_card(
       ]),
       @html.span(
         class="machine-state",
-        state_label(state.locale, machine.state),
+        if machine.state == Active && expired {
+          machine_message(state.locale, LabelExpired)
+        } else {
+          state_label(state.locale, machine.state)
+        },
       ),
     ]),
     @html.dl(class="machine-facts", [
@@ -309,17 +320,17 @@ fn machine_card(
         @html.dd(cleanup_label(state.locale, machine.state)),
       ]),
     ]),
-    @html.p(
-      class="machine-muted",
-      machine_message(state.locale, ExpiryConsequences),
-    ),
-    @html.p(
-      class="machine-muted",
-      machine_message(state.locale, ContinuedAccess),
-    ),
+    if active_access {
+      @html.details(class="machine-next-steps", [
+        @html.summary(machine_message(state.locale, LeaseHelp)),
+        @html.p(machine_message(state.locale, ExpiryConsequences)),
+        @html.p(machine_message(state.locale, ContinuedAccess)),
+      ])
+    } else {
+      @html.nothing
+    },
     if redeemed is Some(access) &&
-      machine.state == Active &&
-      machine.expires_unix_ms > state.now_unix_ms &&
+      active_access &&
       access.valid_until_unix_ms > state.now_unix_ms &&
       !access.raw_secret_included &&
       (
@@ -401,8 +412,7 @@ fn machine_card(
         ),
         next_steps(state, emit, machine, access),
       ])
-    } else if machine.state == Active &&
-      machine.expires_unix_ms > state.now_unix_ms &&
+    } else if active_access &&
       machine.credential_handoff.valid_until_unix_ms > state.now_unix_ms &&
       (
         redeemed is None ||
@@ -448,19 +458,31 @@ fn machine_card(
           },
         ),
       ])
-    } else {
+    } else if active_access || awaiting_access {
       @html.p(
         class="machine-muted",
-        machine_message(state.locale, HandoffUnavailableExplanation),
+        machine_message(
+          state.locale,
+          if awaiting_access || machine.credential_handoff.state == Pending {
+            CredentialPreparation
+          } else {
+            HandoffUnavailableExplanation
+          },
+        ),
       )
-    },
-    if machine.can_terminate {
-      termination_panel(state, emit, machine)
     } else {
+      @html.nothing
+    },
+    if machine.can_terminate && !(machine.state == Active && expired) {
+      termination_panel(state, emit, machine)
+    } else if machine.state
+      is (Expiring | Draining | RevokingAccess | Sanitizing) {
       @html.p(
         class="machine-muted",
         machine_message(state.locale, AccessClosingExplanation),
       )
+    } else {
+      @html.nothing
     },
   ])
 }
@@ -477,20 +499,25 @@ fn machine_access_view(
     @html.style_tag(@controls.styles()),
     @html.header(class="machine-access-intro", [
       @html.div([@html.h2(machine_message(state.locale, LabelMymachineaccess))]),
-      @html.span(
-        class="machine-count",
-        copy(
-          state.locale,
-          "\{state.machines.length()} records",
-          "\{state.machines.length()} 条记录",
-        ),
-      ),
     ]),
-    if state.machines.length() == 0 {
+    if state.loading {
       @html.p(
-        class="machine-empty",
-        machine_message(state.locale, NoAssignedMachine),
+        class="machine-muted",
+        attrs=@html.Attrs::build().role("status").aria_live("polite"),
+        machine_message(state.locale, UpdatingAccess),
       )
+    } else {
+      @html.nothing
+    },
+    if state.machines.length() == 0 {
+      if state.loading {
+        @html.nothing
+      } else {
+        @html.p(
+          class="machine-empty",
+          machine_message(state.locale, NoAssignedMachine),
+        )
+      }
     } else {
       @html.div(
         class="machine-access-list",
