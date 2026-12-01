@@ -71,6 +71,76 @@ test "startup refresh prevents overlapping reads and stops when the service is r
 }
 
 ///|
+test "a failed cluster tick preserves node history and still observes transitioning deployments" {
+  let base = deferred_read_test_model(Deployments)
+  let state = @ui.demo_state()
+  let row = {
+    ..state.deployments[0],
+    assignment_id: "service:company-model",
+    desired: Ready,
+    observed: Starting,
+  }
+  let model = {
+    ..base,
+    console: { ..base.console, nodes: state.nodes, deployments: [row], },
+    console_read_groups: Map([(DeploymentReads, ReadReady)]),
+  }
+  let generation = model.cluster_poll_generation
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let (failed, _) = update_live(
+    model,
+    Outcome(ClusterPollFailed(generation, false)),
+    emit,
+  )
+  assert_true(failed.console.cluster_snapshot_stale)
+  assert_eq(failed.console.nodes, state.nodes)
+  assert_eq(failed.cluster_poll_generation, generation)
+  guard failed.console_read_groups.get(DeploymentReads)
+    is Some(ReadRefreshing(service_read)) else {
+    fail("expected a service status read even though node data failed")
+  }
+  let (repeated, _) = update_live(
+    failed,
+    Outcome(ClusterPollFailed(generation, false)),
+    emit,
+  )
+  assert_true(
+    repeated.console_read_groups.get(DeploymentReads) ==
+    Some(ReadRefreshing(service_read)),
+  )
+  let (nodes_page, _) = update_live(model, Console(Navigate(Nodes)), emit)
+  let (stale, _) = update_live(
+    nodes_page,
+    Outcome(ClusterPollFailed(generation, false)),
+    emit,
+  )
+  assert_true(stale.console.cluster_snapshot_stale)
+  assert_true(stale.console_read_groups.get(DeploymentReads) == Some(ReadReady))
+  let (refreshed, _) = update_live(stale, Console(Refresh), emit)
+  assert_true(refreshed.console.loading)
+  let (duplicate, _) = update_live(refreshed, Console(Refresh), emit)
+  assert_true(duplicate == refreshed)
+  let (recovered, _) = update_live(
+    stale,
+    Outcome(ClusterPolled(generation, state.nodes, [])),
+    emit,
+  )
+  assert_false(recovered.console.cluster_snapshot_stale)
+  let (out_of_date, _) = update_live(
+    recovered,
+    Outcome(ClusterPollFailed(generation - 1L, true)),
+    emit,
+  )
+  assert_true(out_of_date == recovered)
+  let (expired, _) = update_live(
+    recovered,
+    Outcome(ClusterPollFailed(generation, true)),
+    emit,
+  )
+  assert_false(expired.console.operator_authenticated)
+}
+
+///|
 test "confirmed managed stop retains the observed transition and rejects stale outcomes" {
   let base = deferred_read_test_model(Deployments)
   let row : @ui.DeploymentRow = {

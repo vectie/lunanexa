@@ -1461,6 +1461,7 @@ async fn load_console(
     },
     nodes,
     node_ownership,
+    cluster_snapshot_stale: false,
     storage_nodes,
     models,
     // Owned by the deployment read group.
@@ -5634,6 +5635,7 @@ fn update_live(
           console: {
             ..model.console,
             loading: false,
+            cluster_snapshot_stale: true,
             operator_authenticated: model.console.operator_authenticated &&
             !authentication_rejected,
             error_message: Some(
@@ -5921,6 +5923,7 @@ fn update_live(
           console: {
             ..model.console,
             nodes,
+            cluster_snapshot_stale: false,
             storage_nodes,
             overview: {
               ..model.console.overview,
@@ -5955,7 +5958,20 @@ fn update_live(
       } else if unauthorized {
         (console_session_lost(model), @rabbita.none)
       } else {
-        (model, cluster_poll_delay_command(generation, emit))
+        let next = {
+          ..model,
+          console: { ..model.console, cluster_snapshot_stale: true, },
+        }
+        // A failed cluster read cannot stop an independent service
+        // observation on the same polling cadence.
+        let (next, services) = refresh_transitioning_model_services(next, emit)
+        (
+          next,
+          @rabbita.batch([
+            cluster_poll_delay_command(generation, emit),
+            services,
+          ]),
+        )
       }
     Outcome(OperatorPageLoaded(token, read)) => {
       let expected = if read.kind == AuditEvents || read.kind == RequestReceipts {
@@ -7056,7 +7072,16 @@ fn update_live(
       })
       ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
     }
-    Console(Refresh) => (model, load_command(model, emit))
+    Console(Refresh) => {
+      if model.console.loading {
+        return (model, @rabbita.none)
+      }
+      let next = {
+        ..model,
+        console: { ..model.console, loading: true, error_message: None, },
+      }
+      (next, load_command(next, emit))
+    }
     Console(RetryPageRead) =>
       schedule_console_route_reads(model, model.console.route, emit)
     Console(RefreshModelServices) =>

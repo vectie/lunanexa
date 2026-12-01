@@ -275,6 +275,7 @@ test "paid WebIDE selection pins project and model and never silently falls back
     order_id: "paid-endpoint-a",
     kind: DedicatedMaaS,
     status: ActiveOrder,
+    payment_confirmed: true,
     project_id: "paid-project",
     gpu_sku: "DGX Spark",
     region: "test",

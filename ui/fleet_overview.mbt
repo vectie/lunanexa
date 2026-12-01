@@ -7,6 +7,15 @@ fn fleet_node_posture(
   now_unix_ms : Int64,
 ) -> (String, String, String) {
   let locale = state.locale
+  if state.cluster_snapshot_stale {
+    return (
+      "unknown",
+      localized(locale, "Last known snapshot", "上次记录"),
+      localized(
+        locale, "Current node capacity could not be verified.", "暂无法核实当前节点容量。",
+      ),
+    )
+  }
   if node.state == Unreachable {
     return (
       "unknown",
@@ -232,7 +241,13 @@ fn fleet_node_card(
       ]),
       @html.div([
         @html.dt(localized(state.locale, "Last heartbeat", "最近心跳")),
-        @html.dd(node.last_seen),
+        @html.dd(
+          if state.cluster_snapshot_stale {
+            localized(state.locale, "Unverified", "未核实")
+          } else {
+            node.last_seen
+          },
+        ),
       ]),
       @html.div([
         @html.dt(localized(state.locale, "Open alerts", "未解决告警")),
@@ -357,7 +372,9 @@ fn fleet_overview(
           localized(state.locale, "All node details", "全部节点详情"),
         ),
       ]),
-      if state.nodes.is_empty() {
+      if state.nodes.is_empty() && state.cluster_snapshot_stale {
+        @html.nothing
+      } else if state.nodes.is_empty() {
         @html.p(
           class="empty-state",
           localized(

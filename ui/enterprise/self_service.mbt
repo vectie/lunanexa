@@ -114,6 +114,7 @@ pub(all) struct SelfServiceOrderView {
   order_id : String
   kind : SelfServiceProduct
   status : MachineOrderStatus
+  payment_confirmed : Bool
   project_id : String
   gpu_sku : String
   region : String
@@ -278,6 +279,7 @@ fn demo_self_service_state(now_unix_ms : Int64) -> SelfServiceState {
     order_id: "machine-order-demo",
     kind: DedicatedMaaS,
     status: ProvisioningOrder,
+    payment_confirmed: true,
     project_id: "project-vision-lab",
     gpu_sku: "NVIDIA RTX 5060 Ti",
     region: "cn-north-1",
@@ -1989,6 +1991,14 @@ fn contract_payment_step(
 ) -> @rabbita.Html {
   let agreements_ready = state.agreements.any(value => value.state == Executed) ||
     state.self_service.terms_accepted
+  let refreshing = state.self_service.action_loading ||
+    state.self_service.offerings_loading
+  let checkout_url = match state.self_service.checkout {
+    Some(checkout) if checkout.action_expires_unix_ms.map_or(true, expiry => {
+        expiry > state.machine_access.now_unix_ms
+      }) => checkout.action_url
+    _ => None
+  }
   @html.section(class="guided-panel", [
     @html.h2(enterprise_copy(state.locale, CompleteCommercialGates)),
     match state.self_service.order {
@@ -2026,12 +2036,12 @@ fn contract_payment_step(
           ]),
           @html.div(class="gate-row", [
             @html.span(
-              class=if order.status != AwaitingPayment {
+              class=if order.payment_confirmed {
                 "gate-mark ready"
               } else {
                 "gate-mark"
               },
-              if order.status != AwaitingPayment {
+              if order.payment_confirmed {
                 "✓"
               } else {
                 "2"
@@ -2040,36 +2050,45 @@ fn contract_payment_step(
             @html.div([
               @html.h3(enterprise_copy(state.locale, SecurePayment)),
               @html.p(
-                if order.status == AwaitingPayment {
+                if order.payment_confirmed {
+                  enterprise_copy(state.locale, PaymentEvidenceReceived)
+                } else if order.status == AwaitingPayment {
                   enterprise_copy(
                     state.locale,
                     PaymentSettlementIsVerifiedIndependentlyBefore,
                   )
                 } else {
-                  enterprise_copy(state.locale, PaymentEvidenceReceived)
+                  copy(
+                    state.locale,
+                    "Payment was not confirmed.",
+                    "付款未确认。",
+                  )
                 },
               ),
             ]),
-            match state.self_service.checkout {
-              Some(checkout) if checkout.action_url is Some(url) &&
-                order.status == AwaitingPayment =>
-                @html.a(
-                  class="primary-button action-link",
-                  href=url,
-                  target=Blank,
-                  rel="noopener noreferrer",
-                  escape=true,
-                  [
-                    @html.span(
-                      enterprise_copy(state.locale, OpenSecureCheckout),
-                    ),
-                    @html.span(" · \{checkout.provider}"),
-                  ],
-                )
+            match checkout_url {
+              Some(url) if order.status == AwaitingPayment =>
+                @html.div(class="gate-actions", [
+                  @html.a(
+                    class="primary-button action-link",
+                    href=url,
+                    target=Blank,
+                    rel="noopener noreferrer",
+                    escape=true,
+                    enterprise_copy(state.locale, OpenSecureCheckout),
+                  ),
+                  @controls.icon_button(
+                    Refresh,
+                    enterprise_copy(state.locale, RefreshPaymentStatus),
+                    self_service_command(emit, RefreshMachineOrders),
+                    busy=refreshing,
+                  ),
+                ])
               _ =>
                 @html.button(
                   type_="button",
                   class="primary-button",
+                  disabled=refreshing,
                   on_click=self_service_command(emit, RefreshMachineOrders),
                   if order.status == AwaitingPayment {
                     enterprise_copy(state.locale, RefreshPaymentStatus)
@@ -2078,19 +2097,6 @@ fn contract_payment_step(
                   },
                 )
             },
-            match state.self_service.checkout {
-              Some(checkout) =>
-                @html.p(
-                  class="provider-checkout-state",
-                  attrs=@html.Attrs::build().role("status").aria_live("polite"),
-                  copy(
-                    state.locale,
-                    "Provider checkout state: " + checkout.state,
-                    "支付服务商状态：" + checkout.state,
-                  ),
-                )
-              None => @html.nothing
-            },
           ]),
           @html.div(class="order-reference", [
             @html.strong(
@@ -2098,13 +2104,16 @@ fn contract_payment_step(
             ),
             copy_detail(state, emit, order.order_id),
           ]),
-          @html.button(
-            type_="button",
-            class="primary-button",
-            disabled=order.status == AwaitingPayment,
-            on_click=self_service_command(emit, ViewProvisioning),
-            enterprise_copy(state.locale, TrackProvisioning),
-          ),
+          if order.status != AwaitingPayment {
+            @html.button(
+              type_="button",
+              class="primary-button",
+              on_click=self_service_command(emit, ViewProvisioning),
+              enterprise_copy(state.locale, TrackProvisioning),
+            )
+          } else {
+            @html.nothing
+          },
           if order.status == AwaitingPayment {
             @html.button(
               type_="button",
@@ -2182,12 +2191,26 @@ fn provisioning_step(
               @html.strong(enterprise_copy(state.locale, OrderAccepted)),
             ]),
             @html.li(
-              class=if order.status == AwaitingPayment {
+              class=if order.payment_confirmed {
+                "is-complete"
+              } else if order.status == AwaitingPayment {
                 "is-current"
               } else {
-                "is-complete"
+                ""
               },
-              [@html.strong(enterprise_copy(state.locale, PaymentSettled462))],
+              [
+                @html.strong(
+                  if order.payment_confirmed || order.status == AwaitingPayment {
+                    enterprise_copy(state.locale, PaymentSettled462)
+                  } else {
+                    copy(
+                      state.locale,
+                      "Payment not confirmed",
+                      "付款未确认",
+                    )
+                  },
+                ),
+              ],
             ),
             @html.li(
               class=if order.status == ProvisioningOrder {
@@ -2438,8 +2461,9 @@ fn recent_orders(
 ///|
 fn self_service_styles() -> String {
   let styles =
-    #|.service-entry,.guided-panel{padding:1.35rem;border:1px solid var(--line);border-radius:.85rem;background:linear-gradient(145deg,rgba(17,31,41,.96),rgba(10,22,29,.96))}.service-choice-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.85rem;margin-top:1rem}.service-choice{display:flex;min-width:0;flex-direction:column;padding:1rem;border:1px solid var(--line);border-radius:.75rem;background:var(--panel)}.service-choice h3{margin:.15rem 0 .45rem;font-size:1.15rem}.service-choice>p:not(.eyebrow){color:var(--muted)}.service-choice .service-outcome{margin-top:auto;padding-top:.75rem;color:var(--ink)!important;font-weight:750}.service-choice button{width:100%}.purchase-progress{overflow-x:auto;padding:.8rem 1rem;border:1px solid var(--line);border-radius:.75rem;background:rgba(7,16,22,.7)}.purchase-progress ol{min-width:46rem;display:grid;grid-template-columns:repeat(6,1fr);gap:.5rem;margin:0;padding:0;list-style:none}.purchase-progress li{display:flex;align-items:center;gap:.45rem;color:var(--muted);font-size:.72rem}.purchase-progress li span{width:1.75rem;height:1.75rem;display:grid;flex:0 0 auto;place-items:center;border:1px solid var(--line);border-radius:50%;font-weight:850}.purchase-progress li.is-complete{color:var(--mint)}.purchase-progress li.is-complete span{background:var(--mint);color:#06251a}.purchase-progress li.is-current{color:var(--amber)}.purchase-progress li.is-current span{border-color:var(--amber)}.guided-panel>h2{margin:.15rem 0 .45rem}.guided-panel>p:not(.eyebrow){max-width:54rem;color:var(--muted)}.segmented-control{display:flex;width:fit-content;gap:.35rem;margin:1rem 0;padding:.25rem;border:1px solid var(--line);border-radius:.65rem}.segment{min-height:44px;padding:.55rem .85rem;border:0;border-radius:.45rem;background:transparent;color:var(--muted);font:inherit;font-weight:750;cursor:pointer}.segment.is-selected{background:rgba(126,224,189,.12);color:var(--mint)}.guided-form{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--line)}.guided-form>.primary-button{margin-left:auto;display:block}.wizard-actions{display:flex;justify-content:space-between;gap:.6rem;margin-top:1rem}.selection-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin:1rem 0}.selection-summary>div{min-width:0;padding:.75rem;border:1px solid var(--line);border-radius:.55rem;background:rgba(7,16,22,.45)}.selection-summary dt{color:var(--muted);font-size:.68rem}.selection-summary dd{margin:.2rem 0 0}.integration-contract{margin-top:1rem;padding:.7rem;border:1px dashed #51636d;border-radius:.55rem;color:var(--muted)}.integration-contract summary{min-height:44px;display:flex;align-items:center;color:var(--ink);font-weight:750;cursor:pointer}.integration-contract p{overflow-wrap:anywhere}.offering-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin-top:1rem}.offering-card{padding:1rem;border:1px solid var(--line);border-radius:.75rem;background:var(--panel)}.offering-card.is-selected{border-color:var(--mint2);box-shadow:0 0 0 1px rgba(126,224,189,.18)}.offering-heading{display:flex;justify-content:space-between;gap:1rem}.offering-heading h3{margin:0}.offering-heading p{margin:.2rem 0;color:var(--muted)}.availability{height:fit-content;padding:.25rem .45rem;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.67rem}.availability.available{color:var(--mint)}.price-summary{font-size:1.05rem;font-weight:800;color:var(--ink)!important}.offering-card>button{width:100%}.capacity-configuration{margin-top:1.2rem}.capacity-configuration select{width:100%;min-height:44px;padding:.6rem .75rem;border:1px solid #35505f;border-radius:.5rem;background:#09151c;color:var(--ink);font:inherit}.read-only-value{min-height:44px;margin:0;padding:.65rem .75rem;border:1px solid var(--line);border-radius:.5rem;color:var(--muted)}.inline-state{padding:1rem;border:1px dashed var(--line);border-radius:.65rem;background:rgba(7,16,22,.35);color:var(--muted)}.inline-state.is-error{border-color:#7f4148;color:#ffb2b8}.inline-state h3{margin-top:0}.quote-review{margin-top:1rem}.quote-facts{grid-template-columns:repeat(4,minmax(0,1fr))}.quote-total{color:var(--mint);font-size:1.3rem;font-weight:850}.trust-callout{padding:.8rem;border-left:3px solid var(--mint);background:rgba(126,224,189,.06);color:var(--muted)}.quote-review>code{display:block;margin:.75rem 0}.quote-review>.primary-button{display:block;margin-left:auto}.terms-acceptance,.recent-machine-orders{display:grid;gap:.6rem;margin:1rem 0;padding:1rem;border:1px solid var(--line);border-radius:.65rem;background:rgba(7,16,22,.45)}.terms-acceptance p,.recent-machine-orders h3{margin:0}.recent-machine-orders ul{display:grid;gap:.5rem;margin:0;padding:0;list-style:none}.recent-machine-orders li{display:grid;grid-template-columns:minmax(10rem,1fr) auto minmax(12rem,1fr);gap:.75rem;align-items:center;padding:.7rem;border-top:1px solid var(--line)}.action-link{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}.provider-checkout-state{font-size:.72rem}.order-gates{display:grid;gap:.75rem;margin-top:1rem}.gate-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.8rem;padding:1rem;border:1px solid var(--line);border-radius:.7rem;background:var(--panel)}.gate-row h3,.gate-row p{margin:.1rem 0}.gate-row p{color:var(--muted)}.gate-mark{width:2rem;height:2rem;display:grid;place-items:center;border:1px solid var(--amber);border-radius:50%;color:var(--amber);font-weight:850}.gate-mark.ready{border-color:var(--mint2);background:var(--mint);color:#06251a}.order-reference{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;padding:.8rem;border-left:3px solid var(--mint);background:rgba(126,224,189,.06)}.order-gates>.primary-button{justify-self:end}.order-status-heading{display:flex;justify-content:space-between;gap:1rem}.order-status-heading p{margin:.25rem 0;color:var(--muted)}.provisioning-timeline{display:grid;gap:0;margin:1rem 0;padding:0;list-style:none}.provisioning-timeline li{position:relative;padding:0 0 1.2rem 2rem;color:var(--muted)}.provisioning-timeline li:before{content:"";position:absolute;left:.35rem;top:.25rem;width:.65rem;height:.65rem;border:2px solid var(--line);border-radius:50%;background:var(--bg)}.provisioning-timeline li:after{content:"";position:absolute;left:.7rem;top:1rem;bottom:0;width:1px;background:var(--line)}.provisioning-timeline li:last-child:after{display:none}.provisioning-timeline li.is-current:before{border-color:var(--amber)}.provisioning-timeline li.is-complete:before{border-color:var(--mint2);background:var(--mint)}.provisioning-timeline strong{color:var(--ink)}.provisioning-timeline p{margin:.2rem 0}.self-service-page>.notice{margin:0}@media(max-width:74rem){.service-choice-grid{grid-template-columns:1fr}.quote-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:52rem){.offering-grid,.selection-summary,.quote-facts{grid-template-columns:1fr}.gate-row{grid-template-columns:auto minmax(0,1fr)}.gate-row button{grid-column:1/-1;width:100%}.wizard-actions{display:grid}.wizard-actions>*{width:100%}.segmented-control{width:100%}.segment{flex:1}.guided-form>.primary-button,.quote-review>.primary-button,.order-gates>.primary-button{width:100%;margin-left:0}.order-status-heading{flex-direction:column}.purchase-progress{margin-inline:-1rem;border-left:0;border-right:0;border-radius:0}.recent-machine-orders li{grid-template-columns:1fr}.action-link{width:100%}}@media(max-width:32rem){.segmented-control{display:grid}.offering-heading{flex-direction:column}.availability{width:fit-content}}
+    #|.service-entry,.guided-panel{padding:1.35rem;border:1px solid var(--line);border-radius:.85rem;background:linear-gradient(145deg,rgba(17,31,41,.96),rgba(10,22,29,.96))}.service-choice-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.85rem;margin-top:1rem}.service-choice{display:flex;min-width:0;flex-direction:column;padding:1rem;border:1px solid var(--line);border-radius:.75rem;background:var(--panel)}.service-choice h3{margin:.15rem 0 .45rem;font-size:1.15rem}.service-choice>p:not(.eyebrow){color:var(--muted)}.service-choice .service-outcome{margin-top:auto;padding-top:.75rem;color:var(--ink)!important;font-weight:750}.service-choice button{width:100%}.purchase-progress{overflow-x:auto;padding:.8rem 1rem;border:1px solid var(--line);border-radius:.75rem;background:rgba(7,16,22,.7)}.purchase-progress ol{min-width:46rem;display:grid;grid-template-columns:repeat(6,1fr);gap:.5rem;margin:0;padding:0;list-style:none}.purchase-progress li{display:flex;align-items:center;gap:.45rem;color:var(--muted);font-size:.72rem}.purchase-progress li span{width:1.75rem;height:1.75rem;display:grid;flex:0 0 auto;place-items:center;border:1px solid var(--line);border-radius:50%;font-weight:850}.purchase-progress li.is-complete{color:var(--mint)}.purchase-progress li.is-complete span{background:var(--mint);color:#06251a}.purchase-progress li.is-current{color:var(--amber)}.purchase-progress li.is-current span{border-color:var(--amber)}.guided-panel>h2{margin:.15rem 0 .45rem}.guided-panel>p:not(.eyebrow){max-width:54rem;color:var(--muted)}.segmented-control{display:flex;width:fit-content;gap:.35rem;margin:1rem 0;padding:.25rem;border:1px solid var(--line);border-radius:.65rem}.segment{min-height:44px;padding:.55rem .85rem;border:0;border-radius:.45rem;background:transparent;color:var(--muted);font:inherit;font-weight:750;cursor:pointer}.segment.is-selected{background:rgba(126,224,189,.12);color:var(--mint)}.guided-form{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--line)}.guided-form>.primary-button{margin-left:auto;display:block}.wizard-actions{display:flex;justify-content:space-between;gap:.6rem;margin-top:1rem}.selection-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin:1rem 0}.selection-summary>div{min-width:0;padding:.75rem;border:1px solid var(--line);border-radius:.55rem;background:rgba(7,16,22,.45)}.selection-summary dt{color:var(--muted);font-size:.68rem}.selection-summary dd{margin:.2rem 0 0}.integration-contract{margin-top:1rem;padding:.7rem;border:1px dashed #51636d;border-radius:.55rem;color:var(--muted)}.integration-contract summary{min-height:44px;display:flex;align-items:center;color:var(--ink);font-weight:750;cursor:pointer}.integration-contract p{overflow-wrap:anywhere}.offering-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin-top:1rem}.offering-card{padding:1rem;border:1px solid var(--line);border-radius:.75rem;background:var(--panel)}.offering-card.is-selected{border-color:var(--mint2);box-shadow:0 0 0 1px rgba(126,224,189,.18)}.offering-heading{display:flex;justify-content:space-between;gap:1rem}.offering-heading h3{margin:0}.offering-heading p{margin:.2rem 0;color:var(--muted)}.availability{height:fit-content;padding:.25rem .45rem;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.67rem}.availability.available{color:var(--mint)}.price-summary{font-size:1.05rem;font-weight:800;color:var(--ink)!important}.offering-card>button{width:100%}.capacity-configuration{margin-top:1.2rem}.capacity-configuration select{width:100%;min-height:44px;padding:.6rem .75rem;border:1px solid #35505f;border-radius:.5rem;background:#09151c;color:var(--ink);font:inherit}.read-only-value{min-height:44px;margin:0;padding:.65rem .75rem;border:1px solid var(--line);border-radius:.5rem;color:var(--muted)}.inline-state{padding:1rem;border:1px dashed var(--line);border-radius:.65rem;background:rgba(7,16,22,.35);color:var(--muted)}.inline-state.is-error{border-color:#7f4148;color:#ffb2b8}.inline-state h3{margin-top:0}.quote-review{margin-top:1rem}.quote-facts{grid-template-columns:repeat(4,minmax(0,1fr))}.quote-total{color:var(--mint);font-size:1.3rem;font-weight:850}.trust-callout{padding:.8rem;border-left:3px solid var(--mint);background:rgba(126,224,189,.06);color:var(--muted)}.quote-review>code{display:block;margin:.75rem 0}.quote-review>.primary-button{display:block;margin-left:auto}.terms-acceptance,.recent-machine-orders{display:grid;gap:.6rem;margin:1rem 0;padding:1rem;border:1px solid var(--line);border-radius:.65rem;background:rgba(7,16,22,.45)}.terms-acceptance p,.recent-machine-orders h3{margin:0}.recent-machine-orders ul{display:grid;gap:.5rem;margin:0;padding:0;list-style:none}.recent-machine-orders li{display:grid;grid-template-columns:minmax(10rem,1fr) auto minmax(12rem,1fr);gap:.75rem;align-items:center;padding:.7rem;border-top:1px solid var(--line)}.action-link{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}.order-gates{display:grid;gap:.75rem;margin-top:1rem}.gate-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.8rem;padding:1rem;border:1px solid var(--line);border-radius:.7rem;background:var(--panel)}.gate-row h3,.gate-row p{margin:.1rem 0}.gate-row p{color:var(--muted)}.gate-mark{width:2rem;height:2rem;display:grid;place-items:center;border:1px solid var(--amber);border-radius:50%;color:var(--amber);font-weight:850}.gate-mark.ready{border-color:var(--mint2);background:var(--mint);color:#06251a}.order-reference{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;padding:.8rem;border-left:3px solid var(--mint);background:rgba(126,224,189,.06)}.order-gates>.primary-button{justify-self:end}.order-status-heading{display:flex;justify-content:space-between;gap:1rem}.order-status-heading p{margin:.25rem 0;color:var(--muted)}.provisioning-timeline{display:grid;gap:0;margin:1rem 0;padding:0;list-style:none}.provisioning-timeline li{position:relative;padding:0 0 1.2rem 2rem;color:var(--muted)}.provisioning-timeline li:before{content:"";position:absolute;left:.35rem;top:.25rem;width:.65rem;height:.65rem;border:2px solid var(--line);border-radius:50%;background:var(--bg)}.provisioning-timeline li:after{content:"";position:absolute;left:.7rem;top:1rem;bottom:0;width:1px;background:var(--line)}.provisioning-timeline li:last-child:after{display:none}.provisioning-timeline li.is-current:before{border-color:var(--amber)}.provisioning-timeline li.is-complete:before{border-color:var(--mint2);background:var(--mint)}.provisioning-timeline strong{color:var(--ink)}.provisioning-timeline p{margin:.2rem 0}.self-service-page>.notice{margin:0}@media(max-width:74rem){.service-choice-grid{grid-template-columns:1fr}.quote-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:52rem){.offering-grid,.selection-summary,.quote-facts{grid-template-columns:1fr}.gate-row{grid-template-columns:auto minmax(0,1fr)}.gate-row button{grid-column:1/-1;width:100%}.wizard-actions{display:grid}.wizard-actions>*{width:100%}.segmented-control{width:100%}.segment{flex:1}.guided-form>.primary-button,.quote-review>.primary-button,.order-gates>.primary-button{width:100%;margin-left:0}.order-status-heading{flex-direction:column}.purchase-progress{margin-inline:-1rem;border-left:0;border-right:0;border-radius:0}.recent-machine-orders li{grid-template-columns:1fr}.action-link{width:100%}}@media(max-width:32rem){.segmented-control{display:grid}.offering-heading{flex-direction:column}.availability{width:fit-content}}
   let controls =
+    #|.gate-actions{display:flex;align-items:center;gap:.5rem}.gate-actions .action-link{flex:1}.gate-actions button{flex:none}@media(max-width:52rem){.gate-actions{grid-column:1/-1}.gate-actions button{width:44px}}
     #|.organization-control{display:flex;align-items:center;gap:.4rem}.organization-control label{color:var(--muted);font-size:.7rem}.organization-control select,.guided-form .field select{min-height:44px;padding:.5rem 1.8rem .5rem .65rem;border:1px solid #35505f;border-radius:.45rem;background:#09151c;color:var(--ink);font:inherit}.organization-control select{max-width:20rem}@media(max-width:52rem){.organization-control{width:100%;display:grid}.organization-control select{width:100%;max-width:none}}
   styles + controls
 }

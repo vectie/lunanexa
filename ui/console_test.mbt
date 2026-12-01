@@ -12,6 +12,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
       alerts: 1,
       recent_changes: 4,
     },
+    cluster_snapshot_stale: false,
     storage_nodes: [],
     nodes: [
       {

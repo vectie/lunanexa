@@ -1333,6 +1333,63 @@ test "catalog refresh does not replace a new purchase with an older order" {
 }
 
 ///|
+test "payment refresh advances the selected rental and fences duplicate actions" {
+  let portal = @enterprise_ui.demo_state()
+  let unpaid = {
+    ..mock_machine_order(AwaitingPayment),
+    payment_ref: None,
+    payment_event_id: None,
+  }
+  let selected = machine_order_view(unpaid, portal.self_service.offerings)
+  let model = {
+    ..gateway_auth_test_model(),
+    portal: {
+      ..portal,
+      route: SelfService,
+      self_service: {
+        ..portal.self_service,
+        step: ContractPayment,
+        order: Some(selected),
+      },
+    },
+  }
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let (refreshing, _) = update(
+    model,
+    Portal(SelfService(RefreshMachineOrders)),
+    emit,
+  )
+  assert_true(refreshing.portal.self_service.action_loading)
+  assert_false(refreshing.portal.self_service.offerings_loading)
+  let (duplicate, _) = update(
+    refreshing,
+    Portal(SelfService(RefreshMachineOrders)),
+    emit,
+  )
+  assert_true(physical_equal(duplicate, refreshing))
+  let cancel : AppMessage = Portal(
+    SelfService(CancelMachineOrder(unpaid.order_id, unpaid.generation)),
+  )
+  let (queued_cancel, _) = update(refreshing, cancel, emit)
+  assert_true(physical_equal(queued_cancel, refreshing))
+  let paid = { ..mock_machine_order(PaymentSettled), generation: 4L, }
+  let (provisioning, _) = update(
+    refreshing,
+    Outcome(MachineCommerceLoaded([], [paid], None, [])),
+    emit,
+  )
+  let current = provisioning.portal.self_service
+  assert_eq(current.step, Provisioning)
+  assert_true(current.order.unwrap().payment_confirmed)
+  assert_false(current.action_loading)
+  assert_eq(current.checkout, None)
+  let (outdated_cancel, _) = update(provisioning, cancel, emit)
+  assert_true(physical_equal(outdated_cancel, provisioning))
+  let cancelled = machine_order_view({ ..unpaid, state: Cancelled, }, [])
+  assert_false(cancelled.payment_confirmed)
+}
+
+///|
 #warnings("-alert_unstable")
 test "signed-in shell shows a human status instead of internal tenant ids" {
   let base = gateway_auth_test_model()

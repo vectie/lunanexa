@@ -1675,7 +1675,7 @@ test "node rows never present the declared inventory as memory evidence" {
 }
 
 ///|
-test "cluster poll failure retries quietly and stops on authorization loss" {
+test "cluster poll failure marks the snapshot stale and stops on authorization loss" {
   let model : AppModel = {
     endpoint: "http://127.0.0.1:4174",
     credential: "operator-token",
@@ -1706,7 +1706,10 @@ test "cluster poll failure retries quietly and stops on authorization loss" {
     Outcome(ClusterPollFailed(5L, false)),
     emit,
   )
-  assert_true(retried == model)
+  assert_true(
+    retried ==
+    { ..model, console: { ..model.console, cluster_snapshot_stale: true, }, },
+  )
   assert_eq(retried.console.error_message, None)
   let (unauthorized, _) = update_live(
     model,

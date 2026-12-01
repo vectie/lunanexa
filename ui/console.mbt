@@ -2099,6 +2099,7 @@ pub(all) struct ConsoleState {
   navigation_open : Bool
   overview : OverviewMetrics
   nodes : Array[NodeRow]
+  cluster_snapshot_stale : Bool
   node_ownership : Map[String, String]
   storage_nodes : Array[StorageNodeRow]
   models : Array[ModelRow]
@@ -2344,6 +2345,7 @@ pub fn default_state() -> ConsoleState {
       recent_changes: 0,
     },
     nodes: [],
+    cluster_snapshot_stale: false,
     storage_nodes: [],
     models: [],
     deployments: [],
@@ -2821,6 +2823,7 @@ pub fn demo_state() -> ConsoleState {
       recent_changes: 6,
     },
     nodes,
+    cluster_snapshot_stale: false,
     storage_nodes: [],
     models,
     deployments: [
@@ -3617,7 +3620,7 @@ fn overview_view(
   @html.section(attrs=@html.Attrs::build().aria_labelledby("overview-title"), [
     @html.div(class="overview-grid", [
       @html.div(
-        class=if state.overview.total_nodes == 0 {
+        class=if state.cluster_snapshot_stale || state.overview.total_nodes == 0 {
           "health-panel health-panel-unknown"
         } else if state.overview.alerts == 0 &&
           state.overview.active_nodes == state.overview.total_nodes {
@@ -3634,7 +3637,13 @@ fn overview_view(
             ),
             @html.h2(
               id="overview-title",
-              if state.overview.total_nodes == 0 {
+              if state.cluster_snapshot_stale {
+                localized(
+                  state.locale,
+                  "Node status unavailable",
+                  "节点状态暂不可用",
+                )
+              } else if state.overview.total_nodes == 0 {
                 localized(
                   state.locale,
                   "Awaiting cluster telemetry",
@@ -3656,7 +3665,9 @@ fn overview_view(
               },
             ),
           ]),
-          if state.overview.total_nodes == 0 ||
+          if state.cluster_snapshot_stale {
+            node_snapshot_notice(state, emit)
+          } else if state.overview.total_nodes == 0 ||
             state.overview.active_nodes < state.overview.total_nodes ||
             state.overview.alerts > 0 {
             @html.p(
@@ -3715,8 +3726,14 @@ fn overview_view(
     @html.dl(class="stats", [
       stat(
         localized(state.locale, "Active nodes", "活跃节点"),
-        "\{state.overview.active_nodes}/\{state.overview.total_nodes}",
-        if state.overview.total_nodes == 0 {
+        if state.cluster_snapshot_stale && state.nodes.is_empty() {
+          "—"
+        } else {
+          "\{state.overview.active_nodes}/\{state.overview.total_nodes}"
+        },
+        if state.cluster_snapshot_stale && !state.nodes.is_empty() {
+          localized(state.locale, "Last known count", "上次记录")
+        } else if state.overview.total_nodes == 0 {
           localized(state.locale, "Telemetry unavailable", "遥测不可用")
         } else {
           localized(
@@ -3725,7 +3742,7 @@ fn overview_view(
             "心跳活跃 · 放置仍需预检",
           )
         },
-        if state.overview.total_nodes == 0 {
+        if state.cluster_snapshot_stale || state.overview.total_nodes == 0 {
           "neutral"
         } else if state.overview.active_nodes == state.overview.total_nodes {
           "ok"
@@ -6004,12 +6021,43 @@ fn leases_view(
 }
 
 ///|
+fn node_snapshot_notice(
+  state : ConsoleState,
+  emit : @rabbita.Emit[ConsoleMessage]?,
+) -> @rabbita.Html {
+  @html.div(class="notice is-warning", [
+    @html.span(
+      attrs=@html.Attrs::build().role("status"),
+      if state.nodes.is_empty() && state.storage_nodes.is_empty() {
+        localized(
+          state.locale,
+          "Could not load node data.",
+          "未能加载节点数据。",
+        )
+      } else {
+        localized(
+          state.locale,
+          "Could not refresh node data. Showing the last known snapshot.",
+          "未能刷新节点数据，以下为上次记录。",
+        )
+      },
+    ),
+    @html.button(
+      type_="button",
+      disabled=state.loading,
+      on_click=command(emit, Refresh),
+      localized(state.locale, "Retry", "重试"),
+    ),
+  ])
+}
+
+///|
 fn nodes_view(
   state : ConsoleState,
   emit : @rabbita.Emit[ConsoleMessage]?,
 ) -> @rabbita.Html {
   @html.section(attrs=@html.Attrs::build().aria_labelledby("nodes-title"), [
-    cluster_topology(state),
+    cluster_topology(state, emit),
     @html.div(class="section-heading", [
       @html.div([
         @html.h2(
@@ -6017,16 +6065,22 @@ fn nodes_view(
           localized(state.locale, "Node inventory", "节点清单"),
         ),
       ]),
-      @html.span(
-        class="resource-count",
-        localized(
-          state.locale,
-          "\{state.nodes.length()} enrolled",
-          "已注册 \{state.nodes.length()} 个",
-        ),
-      ),
+      if state.cluster_snapshot_stale && state.nodes.is_empty() {
+        @html.nothing
+      } else {
+        @html.span(
+          class="resource-count",
+          localized(
+            state.locale,
+            "\{state.nodes.length()} enrolled",
+            "已注册 \{state.nodes.length()} 个",
+          ),
+        )
+      },
     ]),
-    if state.nodes.length() == 0 {
+    if state.nodes.is_empty() && state.cluster_snapshot_stale {
+      @html.nothing
+    } else if state.nodes.is_empty() {
       @html.div(class="empty-state empty-state-action", [
         @html.strong(
           localized(state.locale, "No nodes enrolled", "尚未注册节点"),
@@ -6058,6 +6112,7 @@ fn nodes_view(
               node,
               emit,
               owner=state.node_ownership.get(node.node_id),
+              snapshot_stale=state.cluster_snapshot_stale,
             )
           }
         ],
@@ -6066,7 +6121,9 @@ fn nodes_view(
     @html.div(class="section-heading storage-heading", [
       @html.h2(localized(state.locale, "Storage nodes", "存储节点")),
     ]),
-    if state.storage_nodes.is_empty() {
+    if state.storage_nodes.is_empty() && state.cluster_snapshot_stale {
+      @html.nothing
+    } else if state.storage_nodes.is_empty() {
       @html.p(
         class="empty-state",
         localized(
@@ -6237,7 +6294,10 @@ fn storage_node_item(
 }
 
 ///|
-fn cluster_topology(state : ConsoleState) -> @rabbita.Html {
+fn cluster_topology(
+  state : ConsoleState,
+  emit : @rabbita.Emit[ConsoleMessage]?,
+) -> @rabbita.Html {
   let active_nodes = state.nodes
     .iter()
     .filter(node => node.state == Active)
@@ -6274,18 +6334,29 @@ fn cluster_topology(state : ConsoleState) -> @rabbita.Html {
               localized(state.locale, " management plane", " 个管理平面"),
             ),
           ]),
-          @html.span(class="topology-summary-item", [
-            @html.strong(state.nodes.length().to_string()),
-            @html.span(
-              localized(state.locale, " compute nodes", " 个计算节点"),
-            ),
-          ]),
-          @html.span(class="topology-summary-item", [
-            @html.strong(active_nodes.to_string()),
-            @html.span(localized(state.locale, " active", " 个正常")),
-          ]),
+          if state.cluster_snapshot_stale {
+            @html.nothing
+          } else {
+            @html.fragment([
+              @html.span(class="topology-summary-item", [
+                @html.strong(state.nodes.length().to_string()),
+                @html.span(
+                  localized(state.locale, " compute nodes", " 个计算节点"),
+                ),
+              ]),
+              @html.span(class="topology-summary-item", [
+                @html.strong(active_nodes.to_string()),
+                @html.span(localized(state.locale, " active", " 个正常")),
+              ]),
+            ])
+          },
         ]),
       ]),
+      if state.cluster_snapshot_stale {
+        node_snapshot_notice(state, emit)
+      } else {
+        @html.nothing
+      },
       @html.figure(class="topology-graph-frame", [
         @html.div(
           class="topology-graph",
@@ -6406,15 +6477,30 @@ fn cluster_topology(state : ConsoleState) -> @rabbita.Html {
                     localized(state.locale, "Compute plane", "计算平面"),
                   ),
                 ]),
-                @html.span(
-                  localized(
-                    state.locale,
-                    "\{state.nodes.length()} enrolled",
-                    "已注册 \{state.nodes.length()} 个",
-                  ),
-                ),
+                if state.cluster_snapshot_stale && state.nodes.is_empty() {
+                  @html.nothing
+                } else {
+                  @html.span(
+                    localized(
+                      state.locale,
+                      "\{state.nodes.length()} enrolled",
+                      "已注册 \{state.nodes.length()} 个",
+                    ),
+                  )
+                },
               ]),
-              if state.nodes.length() == 0 {
+              if state.nodes.is_empty() && state.cluster_snapshot_stale {
+                @html.div(class="topology-missing graph-compute-missing", [
+                  status_badge(
+                    localized(
+                      state.locale,
+                      "Status unavailable",
+                      "状态暂不可用",
+                    ),
+                    "warning",
+                  ),
+                ])
+              } else if state.nodes.is_empty() {
                 @html.div(class="topology-missing graph-compute-missing", [
                   status_badge(
                     localized(
@@ -6557,6 +6643,7 @@ fn node_item(
   node : NodeRow,
   emit : @rabbita.Emit[ConsoleMessage]?,
   owner~ : String? = None,
+  snapshot_stale~ : Bool = false,
 ) -> @rabbita.Html {
   let lease_holder = if owner is Some(value) {
     value
@@ -6646,17 +6733,25 @@ fn node_item(
         @html.div([
           @html.p(
             class="eyebrow",
-            localized(locale, "Live node evidence", "节点实时证据"),
+            if snapshot_stale {
+              localized(locale, "Last known snapshot", "上次记录")
+            } else {
+              localized(locale, "Live node evidence", "节点实时证据")
+            },
           ),
           @html.h3(localized(locale, "Resource telemetry", "资源遥测")),
         ]),
         @html.span(
           class="secondary",
-          localized(
-            locale,
-            "Last heartbeat · \{node.last_seen}",
-            "最近心跳 · \{node.last_seen}",
-          ),
+          if snapshot_stale {
+            localized(locale, "Current heartbeat unknown", "当前心跳未知")
+          } else {
+            localized(
+              locale,
+              "Last heartbeat · \{node.last_seen}",
+              "最近心跳 · \{node.last_seen}",
+            )
+          },
         ),
       ]),
       @html.div(class="node-metrics", [

@@ -524,6 +524,7 @@ pub(all) struct ConsoleState {
   navigation_open : Bool
   overview : OverviewMetrics
   nodes : Array[NodeRow]
+  cluster_snapshot_stale : Bool
   node_ownership : Map[String, String]
   storage_nodes : Array[StorageNodeRow]
   models : Array[ModelRow]

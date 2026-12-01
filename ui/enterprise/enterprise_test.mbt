@@ -779,6 +779,7 @@ test "machine order gates and provisioning remain resumable and fail closed" {
   let unpaid = {
     ..order,
     status: AwaitingPayment,
+    payment_confirmed: false,
     lease_ref: None,
     deployment_ref: None,
   }
@@ -794,7 +795,8 @@ test "machine order gates and provisioning remain resumable and fail closed" {
   assert_true(checkout.contains("Complete contract and payment"))
   assert_true(checkout.contains("Open secure checkout"))
   assert_true(checkout.contains("independently before capacity is reserved"))
-  assert_true(checkout.contains("disabled"))
+  assert_true(checkout.contains("aria-label=\"Refresh payment status\""))
+  assert_false(checkout.contains("Track provisioning"))
   assert_false(checkout.contains("machine-order:&lt;order_id&gt;"))
   let progress = @enterprise.render({
     ..state,
@@ -807,6 +809,19 @@ test "machine order gates and provisioning remain resumable and fail closed" {
   assert_true(progress.contains("exclusive-lease-demo"))
   assert_true(progress.contains("deployment-qwen-demo"))
   assert_true(progress.contains("prefers-reduced-motion:reduce"))
+  let cancelled = @enterprise.render({
+    ..state,
+    route: SelfService,
+    self_service: {
+      ..state.self_service,
+      step: Provisioning,
+      order: Some({ ..unpaid, status: CancelledOrder, }),
+    },
+  })
+  assert_true(cancelled.contains("Payment not confirmed"))
+  assert_false(
+    cancelled.contains("<li class=\"is-complete\"><strong>Payment settled"),
+  )
 }
 
 ///|
@@ -980,18 +995,43 @@ test "machine lifecycle renders payment recovery compensation failure and termin
     self_service: {
       ..state.self_service,
       step: ContractPayment,
-      order: Some({ ..order, status: AwaitingPayment, }),
+      order: Some({
+        ..order,
+        status: AwaitingPayment,
+        payment_confirmed: false,
+      }),
       checkout: Some({
         state: "Submitted",
         provider: "provider-test",
         action_url: Some("https://pay.example.test/resume"),
-        action_expires_unix_ms: Some(900000L),
+        action_expires_unix_ms: Some(state.machine_access.now_unix_ms + 900000L),
       }),
     },
   })
-  assert_true(unpaid.contains("Provider checkout state: Submitted"))
+  assert_true(unpaid.contains("Refresh payment status"))
   assert_true(unpaid.contains("https://pay.example.test/resume"))
   assert_true(unpaid.contains("Cancel unpaid order"))
+  let expired = @enterprise.render({
+    ..state,
+    route: SelfService,
+    self_service: {
+      ..state.self_service,
+      step: ContractPayment,
+      order: Some({
+        ..order,
+        status: AwaitingPayment,
+        payment_confirmed: false,
+      }),
+      checkout: Some({
+        state: "Expired",
+        provider: "provider-test",
+        action_url: Some("https://pay.example.test/resume"),
+        action_expires_unix_ms: Some(state.machine_access.now_unix_ms),
+      }),
+    },
+  })
+  assert_false(expired.contains("https://pay.example.test/resume"))
+  assert_true(expired.contains("Refresh payment status"))
   let compensation = @enterprise.render({
     ..state,
     route: SelfService,

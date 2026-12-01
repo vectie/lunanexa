@@ -73,6 +73,19 @@ On lookup failure, retry only the read. A browser login response can also
 expire between validation and the UI update. Release the pending form and drop
 its password. Fence refusals as well as successful session responses.
 
+Machine-order status alone does not prove payment: cancelling from
+AwaitingPayment reaches Cancelled without a settlement. Render payment from
+the recorded provider payment and event references. Retain the refresh action
+beside the checkout link, and advance the selected order when a refresh
+observes its new state. The order refresh must set the order's busy state,
+which also fences queued cancellation and termination clicks.
+
+Keep the latest cached cluster topology visible on a failed read, with a
+last-known label and an explicit retry. Its relative heartbeat labels were
+computed with that snapshot and must not appear current. A non-auth cluster
+read failure must still trigger the independent model status read for an
+active transition on the current Deployments page.
+
 ## 2026-11-27 · MoonBit 1.0 RC on Mac and all five cluster machines
 
 - Installed the official November 26 release candidate: `moonc v1.0.0-rc1+3c0520448`, `moon` / `moonrun 0.1.20261126 (ccd306a)`. This is 1.0 RC1, not the final 1.0 release. Official announcement: https://www.moonbitlang.com/blog/moonbit-1-0-rc.

@@ -1291,6 +1291,8 @@ fn machine_order_view(
     order_id: order.order_id,
     kind: machine_product(order.offering_kind),
     status: machine_order_status(order.state),
+    payment_confirmed: order.payment_event_id is Some(_) &&
+    order.payment_ref is Some(_),
     project_id: order.project_id,
     gpu_sku: offering.map(value => value.gpu_sku).unwrap_or(order.offering_id),
     region: match offering {
@@ -4421,6 +4423,10 @@ fn update_message(
     }
     Portal(SelfService(RefreshOfferings))
     | Portal(SelfService(RefreshMachineOrders)) => {
+      if model.portal.self_service.action_loading ||
+        model.portal.self_service.offerings_loading {
+        return (model, @rabbita.none)
+      }
       if model.demo_mode {
         let portal = model.portal.update(SelfService(RefreshMachineOrders))
         return (
@@ -4441,7 +4447,13 @@ fn update_message(
       guard @enterprise_ui.selected_organization_header(model.portal) is Some(_) else {
         return (model, @rabbita.none)
       }
-      let portal = model.portal.update(SelfService(RefreshOfferings))
+      let action : @enterprise_ui.SelfServiceMessage = if message
+        is Portal(SelfService(RefreshMachineOrders)) {
+        RefreshMachineOrders
+      } else {
+        RefreshOfferings
+      }
+      let portal = model.portal.update(SelfService(action))
       let next = { ..model, portal, }
       (next, machine_commerce_command(next, emit))
     }
@@ -4496,7 +4508,8 @@ fn update_message(
       }
     }
     Portal(SelfService(AcceptMachineTerms)) => {
-      if !model.portal.self_service.terms_reviewed {
+      if !model.portal.self_service.terms_reviewed ||
+        model.portal.self_service.action_loading {
         return (model, @rabbita.none)
       }
       let portal = model.portal.update(SelfService(AcceptMachineTerms))
@@ -4521,7 +4534,8 @@ fn update_message(
       }
     }
     Portal(SelfService(CreateMachineOrder)) => {
-      guard model.portal.self_service.quote is Some(quote) &&
+      guard !model.portal.self_service.action_loading &&
+        model.portal.self_service.quote is Some(quote) &&
         quote.valid_until_unix_ms > current_unix_ms() &&
         (
           model.portal.self_service.terms_accepted ||
@@ -4547,6 +4561,17 @@ fn update_message(
       }
     }
     Portal(SelfService(CancelMachineOrder(order_id, generation))) => {
+      guard !model.portal.self_service.action_loading &&
+        model.portal.self_service.order is Some(order) &&
+        order.order_id == order_id &&
+        order.generation == generation &&
+        (
+          order.status == AwaitingPayment ||
+          order.status == PaymentSettled ||
+          order.status == ProvisioningOrder
+        ) else {
+        return (model, @rabbita.none)
+      }
       let portal = model.portal.update(
         SelfService(CancelMachineOrder(order_id, generation)),
       )
@@ -4583,6 +4608,13 @@ fn update_message(
       }
     }
     Portal(SelfService(TerminateMachineOrder(order_id, generation))) => {
+      guard !model.portal.self_service.action_loading &&
+        model.portal.self_service.order is Some(order) &&
+        order.order_id == order_id &&
+        order.generation == generation &&
+        order.status == ActiveOrder else {
+        return (model, @rabbita.none)
+      }
       let portal = model.portal.update(
         SelfService(TerminateMachineOrder(order_id, generation)),
       )
@@ -6017,7 +6049,16 @@ fn update_message(
               },
               orders,
               order: current,
-              checkout: checkout_for_order(current, provider_requests),
+              step: if model.portal.self_service.step == ContractPayment &&
+                current.map_or(false, order => order.status != AwaitingPayment) {
+                Provisioning
+              } else {
+                model.portal.self_service.step
+              },
+              checkout: checkout_for_order(
+                current.filter(order => order.status == AwaitingPayment),
+                provider_requests,
+              ),
               action_loading: false,
               action_error: None,
             },
@@ -6127,6 +6168,7 @@ fn update_message(
               order: Some(order),
               orders,
               step: Provisioning,
+              checkout: None,
               action_loading: false,
               action_error: None,
             },
