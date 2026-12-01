@@ -25,9 +25,33 @@ pub(all) struct HostedApiOfferCatalog {
 ///|
 #derive(Eq)
 pub(all) struct HostedApiKeySelection {
-  model_alias : String
+  offer : @commercial.HostedApiOffer
   project_id : String
   previous_draft : ApiKeyIssueDraft
+}
+
+///|
+fn current_hosted_api_offer(
+  state : EnterpriseState,
+  model_alias : String,
+) -> @commercial.HostedApiOffer? {
+  guard state.hosted_api_offers is Offers(catalog) else { return None }
+  catalog.offers
+  .iter()
+  .find_first(offer => {
+    offer.model_alias == model_alias &&
+    hosted_api_offer_effective(offer, state.machine_access.now_unix_ms)
+  })
+}
+
+///|
+fn hosted_api_offer_effective(
+  offer : @commercial.HostedApiOffer,
+  now : Int64,
+) -> Bool {
+  offer.state == Published &&
+  offer.effective_from_unix_ms <= now &&
+  now < offer.effective_until_unix_ms
 }
 
 ///|
@@ -36,7 +60,7 @@ fn hosted_api_billing_projects(
   model_alias : String,
 ) -> Array[HostedApiBillingProject] {
   guard state.hosted_api_offers is Offers(catalog) &&
-    catalog.offers.any(offer => offer.model_alias == model_alias) else {
+    current_hosted_api_offer(state, model_alias) is Some(_) else {
     return []
   }
   catalog.billing_projects.get(model_alias).unwrap_or([])
@@ -55,7 +79,8 @@ fn EnterpriseState::open_hosted_api_key(
   model_alias : String,
 ) -> EnterpriseState {
   let projects = hosted_api_billing_projects(self, model_alias)
-  guard self.route == Models &&
+  guard current_hosted_api_offer(self, model_alias) is Some(offer) &&
+    self.route == Models &&
     !self.loading &&
     can_create_hosted_api_key(self) &&
     !projects.is_empty() else {
@@ -73,7 +98,7 @@ fn EnterpriseState::open_hosted_api_key(
   {
     ..self,
     hosted_api_key: Some({
-      model_alias,
+      offer,
       project_id,
       previous_draft: self.hosted_api_key
       .map(value => value.previous_draft)
@@ -116,19 +141,30 @@ fn hosted_api_key_fields(
   emit : @rabbita.Emit[EnterpriseMessage]?,
 ) -> @rabbita.Html {
   let locale = state.locale
-  let projects = hosted_api_billing_projects(state, selection.model_alias)
+  let offer = selection.offer
+  let projects = hosted_api_billing_projects(state, offer.model_alias)
   @html.div(class="account-form", [
     @html.div(class="field", [
-      @html.label(
-        for_="api-key-hosted-model",
-        copy(locale, "Model ID", "模型 ID"),
-      ),
-      @html.input(
-        id="api-key-hosted-model",
-        value=selection.model_alias,
-        read_only=true,
-      ),
+      @html.strong(offer.display_name),
+      @html.code(offer.model_alias),
+      @html.span(hosted_api_request_price(locale, offer)),
     ]),
+    if current_hosted_api_offer(state, offer.model_alias) != Some(offer) ||
+      (
+        selection.project_id != "" &&
+        !projects.any(project => project.project_id == selection.project_id)
+      ) {
+      @html.p(
+        class="notice is-error",
+        attrs=@html.Attrs::build().role("status"),
+        copy(
+          locale, "This offer or billing project is no longer current. Close this form to review the latest offers.",
+          "报价或计费项目已变更，请关闭表单后查看最新报价。",
+        ),
+      )
+    } else {
+      @html.nothing
+    },
     @html.div(class="field", [
       @html.label(
         for_="api-key-project-id",
@@ -166,8 +202,20 @@ fn hosted_api_key_fields(
         ],
       ),
     ]),
-    api_key_quota_field(state, emit),
+    @html.details(class="api-key-advanced", [
+      @html.summary(enterprise_copy(locale, AdvancedSettings)),
+      api_key_quota_field(state, emit),
+    ]),
   ])
+}
+
+///|
+fn hosted_api_request_price(
+  locale : @i18n.Locale,
+  offer : @commercial.HostedApiOffer,
+) -> String {
+  offer.price_per_request.format() +
+  copy(locale, " / successful request", " / 成功请求")
 }
 
 ///|
@@ -184,10 +232,12 @@ fn hosted_api_offer_row(
         @html.span(class="hosted-api-offer-line", [
           @html.strong(offer.display_name),
           @html.code(offer.model_alias),
-          @html.span(
-            offer.price_per_request.format() +
-            copy(locale, " / request", " / 次"),
-          ),
+          @html.span(hosted_api_request_price(locale, offer)),
+          if offer.effective_until_unix_ms <= state.machine_access.now_unix_ms {
+            @html.span(enterprise_copy(locale, Expired))
+          } else {
+            @html.nothing
+          },
         ]),
       ]),
       @html.dl(class="hosted-api-offer-limits", [
@@ -224,7 +274,8 @@ fn hosted_api_offer_row(
         @html.button(
           type_="button",
           class="quiet-button",
-          disabled=state.loading,
+          disabled=state.loading ||
+            !hosted_api_offer_effective(offer, state.machine_access.now_unix_ms),
           on_click=command(emit, CreateHostedApiKey(offer.model_alias)),
           enterprise_copy(locale, CreateKey),
         )

@@ -15,7 +15,7 @@ test "MaaS renders only available third-party offers and keeps limits collapsed"
   assert_false(catalog.contains("<details open"))
   assert_true(catalog.contains("<strong>Vendor Text</strong>"))
   assert_true(catalog.contains("<code>vendor.text</code>"))
-  assert_true(catalog.contains("CNY 0.005 / request"))
+  assert_true(catalog.contains("CNY 0.005 / successful request"))
   assert_true(catalog.contains("aria-label=\"Copy model ID · vendor.text\""))
   let parts = catalog.split("</summary>").to_array()
   assert_false(parts[0].contains("Concurrent requests"))
@@ -69,8 +69,9 @@ test "a hosted key locks the model and selects granted projects without altering
   assert_eq(api_key_allowed_models(opened), ["vendor.text"])
   assert_eq(opened.api_key_issue_draft.maximum_requests, 100L)
   let dialog = api_key_issue_dialog(opened, None).render_to_string()
-  assert_true(dialog.contains("id=\"api-key-hosted-model\""))
-  assert_true(dialog.contains("readonly"))
+  assert_true(dialog.contains("<code>vendor.text</code>"))
+  assert_true(dialog.contains("CNY 0.005 / successful request"))
+  assert_true(dialog.contains("<details class=\"api-key-advanced\">"))
   assert_true(dialog.contains("Research"))
   assert_true(dialog.contains("Support"))
   assert_false(dialog.contains("api-key-models"))
@@ -143,4 +144,54 @@ test "an active hosted offer read failure offers a local Retry" {
   ).render_to_string()
   assert_true(pending.contains("Refreshing third-party APIs"))
   assert_true(pending.contains("disabled>Retry</button>"))
+}
+
+///|
+#warnings("-alert_unstable")
+test "the hosted key dialog rejects stale price, expiry and revoked project authority" {
+  let state = hosted_api_key_test_state()
+  let opened = state.update(CreateHostedApiKey("vendor.text"))
+  guard opened.hosted_api_offers is Offers(catalog) else {
+    fail("expected hosted catalog")
+  }
+  let offer = catalog.offers[0]
+  let repriced = {
+    ..catalog,
+    offers: [
+      {
+        ..offer,
+        price_per_request: { ..offer.price_per_request, minor_units: 10L, },
+      },
+    ],
+  }
+  let removed_project = { ..catalog, billing_projects: Map([]), }
+  for newer in [repriced, removed_project] {
+    let stale = { ..opened, hosted_api_offers: Offers(newer), }
+    assert_false(api_key_issue_valid(stale))
+    assert_true(
+      api_key_issue_dialog(stale, None)
+      .render_to_string()
+      .contains("no longer current"),
+    )
+  }
+  let expired = {
+    ..opened,
+    machine_access: {
+      ..opened.machine_access,
+      now_unix_ms: offer.effective_until_unix_ms,
+    },
+  }
+  assert_false(api_key_issue_valid(expired))
+  assert_true(
+    hosted_api_offers_view(expired, None).render_to_string().contains("Expired"),
+  )
+  let reopened = { ..state, hosted_api_offers: Offers(repriced), }.update(
+    CreateHostedApiKey("vendor.text"),
+  )
+  assert_true(api_key_issue_valid(reopened))
+  assert_true(
+    api_key_issue_dialog(reopened, None)
+    .render_to_string()
+    .contains("CNY 0.010"),
+  )
 }

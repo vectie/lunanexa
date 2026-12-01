@@ -7,7 +7,6 @@ priv struct PendingApiKeyIssue {
   tenant_ref : String
   subject_ref : String
   route : @enterprise_ui.EnterpriseRoute
-  hosted_output_limit : Int32?
   in_flight : Bool
 }
 
@@ -15,6 +14,7 @@ priv struct PendingApiKeyIssue {
 priv enum ApiKeyIssueResult {
   KeyIssueAccepted(@enterprise_ui.IssuedApiKeyView)
   KeyIssueRejected(String)
+  KeyIssueOfferChanged
   KeyIssueUnconfirmed
 }
 
@@ -47,7 +47,11 @@ fn PendingApiKeyIssue::matches_key(
   key.project_id == Some(self.intent.project_id) &&
   key.display_name == self.intent.display_name &&
   key.scopes == self.intent.scopes &&
-  key.allowed_models == self.intent.allowed_models
+  key.allowed_models == self.intent.allowed_models &&
+  (
+    self.intent.expected_hosted_offer is None ||
+    key.maximum_requests == self.intent.maximum_requests
+  )
 }
 
 ///|
@@ -116,6 +120,15 @@ async fn submit_api_key_issue(
   } catch {
     error => {
       let message = error.to_string()
+      let offer_changed = attempt.intent.expected_hosted_offer is Some(_) &&
+        (
+          message.contains("HTTP 409 HostedApiOfferChanged:") ||
+          message.contains("HTTP 403 HostedApiAccessDenied:") ||
+          message.contains("HTTP 409 CommercialProjectRequired:")
+        )
+      if offer_changed && !retry {
+        return KeyIssueOfferChanged
+      }
       if message.contains("HTTP 401") ||
         (
           !retry &&
@@ -131,6 +144,7 @@ async fn submit_api_key_issue(
         _ => KeyIssueUnconfirmed
       } noraise {
         Some(issued) => KeyIssueAccepted(issued)
+        None if offer_changed => KeyIssueOfferChanged
         None if !retry && message.contains("HTTP 409") =>
           KeyIssueRejected(message)
         None => KeyIssueUnconfirmed
@@ -153,7 +167,12 @@ fn start_api_key_issue(
     !model.pending_api_key_issue.map_or(false, attempt => attempt.in_flight) else {
     return (model, @rabbita.none)
   }
-  let fresh = portal_api_key_issue_intent(model.portal, "", current_unix_ms())
+  let now = current_unix_ms()
+  if model.portal.hosted_api_key is Some(selection) &&
+    now >= selection.offer.effective_until_unix_ms {
+    return refresh_hosted_api_offers(model, emit)
+  }
+  let fresh = portal_api_key_issue_intent(model.portal, "", now)
   let (attempt, retry) = match model.pending_api_key_issue {
     Some(previous) if previous.in_scope(model) &&
       {
@@ -172,7 +191,6 @@ fn start_api_key_issue(
           tenant_ref: membership.tenant_ref,
           subject_ref: membership.subject_ref,
           route: model.portal.route,
-          hosted_output_limit: hosted_api_key_output_limit(model.portal),
           in_flight: true,
         },
         false,
@@ -221,7 +239,9 @@ fn complete_api_key_issue(
           ApiKeyIssued(
             model.session_generation,
             issued,
-            attempt.hosted_output_limit,
+            attempt.intent.expected_hosted_offer.map(offer => {
+              offer.maximum_output_tokens
+            }),
           ),
         ),
         emit,
@@ -246,6 +266,28 @@ fn complete_api_key_issue(
     KeyIssueRejected(error) if model.token.has_prefix("lnxs_") &&
       error.contains("HTTP 401") =>
       update(next, Outcome(Failed(model.portal.locale, error)), emit)
+    KeyIssueOfferChanged => {
+      let portal = {
+        ..model.portal,
+        loading: false,
+        hosted_api_offers: Unavailable,
+      }
+      let portal = if visible {
+        {
+          ..portal.update(CancelApiKeyIssue),
+          error_message: Some(
+            portal_copy(
+              portal.locale,
+              "The API offer or billing project has changed. Review the latest offers to create a key.",
+              "API 报价或计费项目已变更，请查看最新报价后创建密钥。",
+            ),
+          ),
+        }
+      } else {
+        portal
+      }
+      refresh_hosted_api_offers({ ..next, portal, }, emit)
+    }
     KeyIssueRejected(_) | KeyIssueUnconfirmed => {
       let message = match result {
         KeyIssueRejected(error) =>

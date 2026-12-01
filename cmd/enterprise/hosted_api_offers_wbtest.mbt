@@ -126,8 +126,29 @@ test "a hosted key uses its granted project and offers a copyable OpenAI first c
   assert_eq(intent.allowed_models, ["vendor.text"])
   assert_eq(intent.scopes, [ModelList, Inference])
   assert_eq(intent.maximum_requests, 100L)
+  assert_eq(
+    intent.expected_hosted_offer.map(offer => offer.maximum_output_tokens),
+    Some(16),
+  )
   let (submitting, _) = update(opened, Portal(SubmitApiKeyIssue), emit)
   assert_true(submitting.portal.loading)
+  let attempt = submitting.pending_api_key_issue.unwrap()
+  let (quote_changed, _) = update(
+    submitting,
+    scoped_outcome(
+      submitting,
+      ApiKeyIssueCompleted(attempt.intent.key_id, KeyIssueOfferChanged),
+    ),
+    emit,
+  )
+  assert_false(quote_changed.portal.api_key_issue_open)
+  assert_false(quote_changed.portal.loading)
+  assert_true(quote_changed.portal.hosted_api_offers is Retrying)
+  assert_true(
+    quote_changed.portal.error_message
+    .unwrap()
+    .contains("billing project has changed"),
+  )
   let issued : @enterprise_ui.IssuedApiKeyView = {
     credential: { ..portal.api_keys[0], allowed_models: intent.allowed_models, },
     secret: "fixture-only-secret",
@@ -141,11 +162,7 @@ test "a hosted key uses its granted project and offers a copyable OpenAI first c
     },
     scoped_outcome(
       opened,
-      ApiKeyIssued(
-        opened.session_generation,
-        issued,
-        hosted_api_key_output_limit(opened.portal),
-      ),
+      ApiKeyIssueCompleted(attempt.intent.key_id, KeyIssueAccepted(issued)),
     ),
     emit,
   )

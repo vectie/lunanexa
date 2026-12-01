@@ -442,6 +442,14 @@ see the current price and limits, and call the LunaNexa API with a scoped key.
 Downstream callers never receive upstream endpoints, bearer secrets, internal
 provider headers or labels that identify another customer's request.
 
+The customer key form shows the price per successful request and the billing
+project. Its key creation request includes the displayed offer as
+`expected_hosted_offer`. The controller requires that exact published offer
+and current project access at key admission. A change returns
+`409 HostedApiOfferChanged` so the customer can review the updated offer.
+Existing API callers may omit the expectation. The expectation applies to key
+creation. Each inference is rated at the eligible offer price at admission.
+
 The initial commercial path charges a fixed published amount per successful
 completion to the authorized company's billing project. Output limits and
 concurrent admission are enforced before forwarding. Retries of an already

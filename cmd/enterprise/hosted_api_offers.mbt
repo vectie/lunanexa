@@ -1,18 +1,4 @@
 ///|
-fn hosted_api_key_output_limit(
-  portal : @enterprise_ui.EnterpriseState,
-) -> Int32? {
-  guard portal.hosted_api_key is Some(selection) &&
-    portal.hosted_api_offers is Offers(catalog) else {
-    return None
-  }
-  catalog.offers
-  .iter()
-  .find_first(offer => offer.model_alias == selection.model_alias)
-  .map(offer => offer.maximum_output_tokens)
-}
-
-///|
 #derive(FromJson)
 priv struct HostedApiOffersResponse {
   offers : Array[@commercial.HostedApiOffer]
@@ -33,7 +19,7 @@ async fn request_hosted_api_offers(
   model : AppModel,
 ) -> @enterprise_ui.HostedApiOfferCatalog {
   decode_hosted_api_offers(
-    model.request("GET", "/v1/portal/self/hosted-api/offers"),
+    model.request("GET", "/v1/portal/self/hosted-api/offers", timeout_ms=10000),
   )
 }
 
@@ -91,8 +77,10 @@ fn apply_hosted_api_offers(
       return update(model, Outcome(Failed(model.portal.locale, error)), emit)
     Err(_) => Unavailable
   }
-  (
-    { ..model, portal: { ..model.portal, hosted_api_offers: offers, }, },
-    @rabbita.none,
-  )
+  let next = {
+    ..model,
+    portal: { ..model.portal, hosted_api_offers: offers, },
+    machine_clock_generation: model.machine_clock_generation + 1L,
+  }
+  (next, machine_clock_command(next, emit))
 }

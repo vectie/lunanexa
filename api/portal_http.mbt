@@ -91,6 +91,7 @@ priv struct PortalApiKeyIntent {
   expires_unix_ms : Int64
   lifetime_days : Int32?
   maximum_requests : Int64
+  expected_hosted_offer : @commercial.HostedApiOffer?
 }
 
 ///|
@@ -537,6 +538,23 @@ async fn ApiService::handle_enterprise_portal(
         subject_ref,
         organization_id: view.membership.organization_id,
         project_id: intent.project_id,
+      }
+      if intent.expected_hosted_offer is Some(expected) &&
+        (
+          intent.allowed_models != [expected.model_alias] ||
+          self.commercial_store
+          .organization(view.membership.organization_id)
+          .map_or(true, organization => {
+            organization.state != Active ||
+            organization.verification_ref is None
+          }) ||
+          self.hosted_offer_for(expected.model_alias, hosted_authority, now) !=
+          Some(expected)
+        ) {
+        return api_error(
+          409, "HostedApiOfferChanged", "reload the current offer and billing project before issuing a key",
+          false,
+        )
       }
       if has_hosted_model &&
         (

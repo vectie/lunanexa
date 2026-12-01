@@ -266,6 +266,31 @@ async fn exercise_hosted_supplier(
     "allowed_models": Json(intent.allowed_models),
     "expires_unix_ms": Json(intent.expires_unix_ms),
     "maximum_requests": Json(intent.maximum_requests),
+    "expected_hosted_offer": Json({ ..offer, state: Published, }),
+  }
+  let published_terms = { ..offer, state: Published, }
+  let changed_price = {
+    ..published_terms,
+    price_per_request: @commercial.money(2L, "CNY", 2),
+  }
+  guard key_intent is Object(fields) else { fail("expected key intent") }
+  for
+    expected in [
+      { ..published_terms, version: "previous-version", },
+      changed_price,
+      { ..published_terms, state: Paused, },
+      { ..published_terms, maximum_output_tokens: 16, },
+    ] {
+    let stale_intent = fields.copy()
+    stale_intent["expected_hosted_offer"] = Json(expected)
+    let rejected = service.handle(
+      Post,
+      "/v1/portal/self/api-keys",
+      enterprise_headers,
+      Json::object(stale_intent).stringify(),
+    )
+    assert_eq(rejected.status, 409, msg=rejected.body)
+    assert_true(rejected.body.contains("HostedApiOfferChanged"))
   }
   let denied_issue = service.handle(
     Post,
@@ -275,7 +300,8 @@ async fn exercise_hosted_supplier(
     .stringify()
     .replace(old=intent.project_id, new="hosted-ungranted-project"),
   )
-  assert_true(denied_issue.status == 403 || denied_issue.status == 409)
+  assert_eq(denied_issue.status, 409)
+  assert_true(denied_issue.body.contains("HostedApiOfferChanged"))
   let key = service.handle(
     Post,
     "/v1/portal/self/api-keys",
@@ -450,6 +476,14 @@ async fn exercise_hosted_supplier(
       } : Json).stringify(),
   )
   assert_eq(pause.status, 200, msg=pause.body)
+  let old_offer_issue = service.handle(
+    Post,
+    "/v1/portal/self/api-keys",
+    enterprise_headers,
+    key_intent.stringify().replace(old=intent.key_id, new="paused-offer-key"),
+  )
+  assert_eq(old_offer_issue.status, 409, msg=old_offer_issue.body)
+  assert_true(old_offer_issue.body.contains("HostedApiOfferChanged"))
   let hidden = service.handle(
     Get,
     "/v1/portal/self/hosted-api/offers",

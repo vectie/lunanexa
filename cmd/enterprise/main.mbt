@@ -158,6 +158,7 @@ priv struct PortalApiKeyIssueIntent {
   expires_unix_ms : Int64
   lifetime_days : Int32
   maximum_requests : Int64
+  expected_hosted_offer : @commercial.HostedApiOffer?
 }
 
 ///|
@@ -2269,6 +2270,9 @@ fn portal_api_key_issue_intent(
     allowed_models: @enterprise_ui.api_key_allowed_models(portal),
     expires_unix_ms: api_key_issue_expiry(portal, now_unix_ms),
     lifetime_days: draft.lifetime_days,
+    expected_hosted_offer: portal.hosted_api_key.map(selection => {
+      selection.offer
+    }),
     maximum_requests: if @enterprise_ui.api_key_uses_unmetered_model(portal) {
       0L
     } else {
@@ -2802,6 +2806,14 @@ fn machine_clock_deadline(model : AppModel) -> Int64? {
     checkout.action_expires_unix_ms is Some(expiry) &&
     expiry > now {
     expiries.push(expiry)
+  }
+  if model.portal.route == Models &&
+    model.portal.hosted_api_offers is Offers(catalog) {
+    for offer in catalog.offers {
+      if offer.effective_until_unix_ms > now {
+        expiries.push(offer.effective_until_unix_ms)
+      }
+    }
   }
   if @enterprise_ui.selected_organization_header(model.portal)
     is Some(organization_id) {

@@ -40,6 +40,13 @@ the visible price and version. If confirmation is missing, bypass prefetch
 and read the current inventory once. Disable the publish/pause actions during
 both calls. Catalog-only refresh and re-entry should not reload cluster state.
 
+The customer key dialog pins the complete published hosted offer displayed at
+opening. The optional key-issue expectation protects that price and scope even
+when an alias is removed from the hosted catalog. A changed or revoked offer
+requires a fresh catalog read. After an ambiguous first POST, check the exact
+key before treating a later rejection as proof of failure. The first-call
+sample uses the output limit from the pinned offer.
+
 For macOS-to-Linux browser release archives, use `COPYFILE_DISABLE=1` and
 `tar --no-xattrs`. Linux otherwise extracts companion files beside the two
 digest-named bundles and the OCI packer rejects the extra files. Use the

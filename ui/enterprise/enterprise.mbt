@@ -1137,7 +1137,7 @@ pub fn EnterpriseState::update(
     HostedApiBillingProjectChanged(project_id) => {
       guard self.hosted_api_key is Some(selection) &&
         !self.loading &&
-        hosted_api_billing_projects(self, selection.model_alias).any(project => {
+        hosted_api_billing_projects(self, selection.offer.model_alias).any(project => {
           project.project_id == project_id
         }) else {
         return self
@@ -1627,7 +1627,9 @@ pub fn api_key_issue_valid(state : EnterpriseState) -> Bool {
   if state.hosted_api_key is Some(selection) &&
     (
       !state.api_key_issue_open ||
-      !hosted_api_billing_projects(state, selection.model_alias).any(project => {
+      current_hosted_api_offer(state, selection.offer.model_alias) !=
+      Some(selection.offer) ||
+      !hosted_api_billing_projects(state, selection.offer.model_alias).any(project => {
         project.project_id == selection.project_id
       })
     ) {
@@ -1673,7 +1675,7 @@ pub fn api_key_scopes(state : EnterpriseState) -> Array[ApiKeyScope] {
 ///|
 pub fn api_key_allowed_models(state : EnterpriseState) -> Array[String] {
   if state.hosted_api_key is Some(selection) {
-    return [selection.model_alias]
+    return [selection.offer.model_alias]
   }
   state.api_key_issue_draft.allowed_models
   .split(",")

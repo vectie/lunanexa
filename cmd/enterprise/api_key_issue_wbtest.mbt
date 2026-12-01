@@ -4,8 +4,9 @@ extern "js" fn install_key_issue_fetch(
   secret : String,
   lose_receipt : Bool,
   lose_first_read : Bool,
+  retry_error_code : String,
 ) -> (Bool) -> String =
-  #| (credentialJson, secret, loseReceipt, loseFirstRead) => {
+  #| (credentialJson, secret, loseReceipt, loseFirstRead, retryErrorCode) => {
   #|   const previous = globalThis.fetch;
   #|   const credential = JSON.parse(credentialJson);
   #|   const bodies = [];
@@ -21,7 +22,7 @@ extern "js" fn install_key_issue_fetch(
   #|     if (path === "/v1/portal/self/api-keys" && options.method === "POST") {
   #|       bodies.push(options.body);
   #|       if (JSON.parse(options.body).key_id !== credential.key_id) throw new Error("different key identity");
-  #|       if (created) return response(409, { error: { code: "ApiKeyRejected" } });
+  #|       if (created) return response(409, { error: { code: retryErrorCode, message: "fixture refused the retry" } });
   #|       created = true;
   #|       if (loseReceipt) throw new Error("connection reset after commit");
   #|       return response(201, { credential, secret, trial_id: null, api_base_url: null });
@@ -89,6 +90,7 @@ async test "API key submission recovers an accepted receipt and reuses the exact
       secret,
       lost,
       read_failure,
+      "ApiKeyRejected",
     )
     defer ignore(inspect(true))
     let first = submit_api_key_issue(model, attempt, false)
@@ -188,4 +190,62 @@ async test "API key submission recovers an accepted receipt and reuses the exact
   assert_true(ignored == switched)
   assert_true(ignored.portal.one_time_api_key_secret is None)
   assert_true(ignored.portal.api_keys.is_empty())
+}
+
+///|
+async test "a repriced hosted offer does not discard a committed key with a lost receipt" {
+  let demo = @enterprise_ui.demo_state()
+  let offer = hosted_api_test_offer()
+  let project = demo.project_id
+  let portal = {
+    ..demo,
+    route: Models,
+    api_keys: [],
+    hosted_api_offers: Offers({
+      offers: [offer],
+      billing_projects: Map([
+        (offer.model_alias, [{ project_id: project, display_name: "Fixture", }]),
+      ]),
+    }),
+  }.update(CreateHostedApiKey(offer.model_alias))
+  let model = { ..gateway_auth_test_model(), token: "lnxs_fixture", portal, }
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let pending = update(model, Portal(SubmitApiKeyIssue), emit).0
+  let attempt = pending.pending_api_key_issue.unwrap()
+  let membership = portal.membership.unwrap()
+  let intent = attempt.intent
+  let credential = {
+    ..demo.api_keys[0],
+    key_id: intent.key_id,
+    organization_id: Some(membership.organization_id),
+    tenant_ref: membership.tenant_ref,
+    subject_ref: membership.subject_ref,
+    project_id: Some(project),
+    display_name: intent.display_name,
+    maximum_requests: intent.maximum_requests,
+    scopes: intent.scopes,
+    allowed_models: intent.allowed_models,
+    expires_unix_ms: intent.expires_unix_ms,
+    revoked_unix_ms: None,
+  }
+  fetch_fixture_mutex.acquire()
+  defer fetch_fixture_mutex.release()
+  let inspect = install_key_issue_fetch(
+    Json(credential).stringify(),
+    "lnx_" + "a".repeat(64),
+    true,
+    true,
+    "HostedApiOfferChanged",
+  )
+  defer ignore(inspect(true))
+  assert_true(
+    submit_api_key_issue(model, attempt, false) is KeyIssueUnconfirmed,
+  )
+  assert_true(submit_api_key_issue(model, attempt, true) is KeyIssueAccepted(_))
+  guard @json.parse(inspect(false))
+    is { "bodies": [String(first), String(second)], .. } else {
+    fail("expected two attempts")
+  }
+  assert_eq(first, second)
+  assert_eq(intent.expected_hosted_offer, Some(offer))
 }
