@@ -1364,13 +1364,21 @@ pub fn EnterpriseState::update(
           action_error: None,
         },
       }
-    SelfService(ContinueWithOrganization) if self.self_service.return_to_rental &&
-      customer_organization_ready(self) =>
-      {
-        ..self,
-        route: OfflineCommerce,
-        self_service: { ..self.self_service, return_to_rental: false, },
+    SelfService(ContinueWithOrganization) => {
+      guard customer_organization_ready(self) else { return self }
+      if self.self_service.return_to_rental {
+        {
+          ..self,
+          route: OfflineCommerce,
+          self_service: { ..self.self_service, return_to_rental: false, },
+        }
+      } else {
+        {
+          ..self,
+          self_service: self.self_service.update(ContinueWithOrganization),
+        }
       }
+    }
     SelfService(message) =>
       { ..self, self_service: self.self_service.update(message), }
     OpenApiKeyIssue =>

@@ -138,6 +138,71 @@ test "organization approval expires cached access reads after navigating away" {
   assert_true(@ui.render(approving.console).contains("Approving…"))
   let (duplicate, _) = update_live(approving, approve, emit)
   assert_true(duplicate == approving)
+  let (uncertain, _) = update_live(
+    approving,
+    Outcome(
+      OrganizationApprovalFinished(
+        approving.credential,
+        organization.organization_id,
+        RegistrationApprovalFailed,
+      ),
+    ),
+    emit,
+  )
+  assert_true(console_page_read_state(uncertain) is Loading)
+  let (stale_click, _) = update_live(uncertain, approve, emit)
+  assert_true(stale_click == uncertain)
+  let read_id = pending_read_id(uncertain, AccessReads)
+  let (unavailable, _) = update_live(
+    uncertain,
+    Outcome(DeferredReadFailed(AccessReads, read_id, false)),
+    emit,
+  )
+  assert_true(console_page_read_state(unavailable) is Failed)
+  let (failed_read_click, _) = update_live(unavailable, approve, emit)
+  assert_true(failed_read_click == unavailable)
+  let snapshot : AccessReadPayload = {
+    pages: [],
+    people: None,
+    access_organizations: [],
+    accounts: [],
+    pending_organizations: [],
+    trial_summary: None,
+    event_trials: None,
+    access_packages: [],
+    users: [],
+    access_grants: [],
+    compute_leases: [],
+    exclusive_node_leases: [],
+  }
+  let (resolved, _) = update_live(
+    uncertain,
+    Outcome(
+      DeferredReadLoaded(English, AccessReads, read_id, GroupAccess(snapshot)),
+    ),
+    emit,
+  )
+  assert_true(console_page_read_state(resolved) is Ready)
+  assert_true(resolved.console.pending_organizations.is_empty())
+  let (already_reviewed, _) = update_live(resolved, approve, emit)
+  assert_true(already_reviewed == resolved)
+  let (still_pending, _) = update_live(
+    uncertain,
+    Outcome(
+      DeferredReadLoaded(
+        English,
+        AccessReads,
+        read_id,
+        GroupAccess({ ..snapshot, pending_organizations: [organization], }),
+      ),
+    ),
+    emit,
+  )
+  let (retry, _) = update_live(still_pending, approve, emit)
+  assert_eq(
+    retry.console.approving_organization,
+    Some(organization.organization_id),
+  )
   let (away, _) = update_live(approving, Console(Navigate(Nodes)), emit)
   let (stale, _) = update_live(
     away,

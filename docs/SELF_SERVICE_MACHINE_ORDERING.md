@@ -14,7 +14,9 @@ The enterprise portal deliberately presents six meaningful stages:
 2. **Create or join a customer.** Create an `Individual` or `Company` legal
    customer record, or accept an email-bound invitation. The creator receives
    organization-owner portal roles and a default project. If the account belongs
-   to more than one customer, select one explicitly.
+   to more than one customer, select one explicitly. If a membership disappears
+   while the user waits for company approval, the portal drops the old company
+   state and returns to company selection.
 3. **Complete verification and terms.** Follow the external identity-verification
    action when required. A legal signer reviews the immutable machine terms and
    records clickwrap acceptance, or uses an already executed negotiated agreement.

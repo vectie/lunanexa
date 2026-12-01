@@ -227,10 +227,21 @@ fn apply_rental_wait(
         }
         return (model, rental_wait_timer(model, remaining, emit))
       }
-      pending = organizations.any(value => {
-        value.organization.organization_id == organization &&
-        value.organization.state == PendingVerification
-      })
+      guard preferred_organization(organizations, organization) is Some(current) else {
+        return update(
+          model,
+          Outcome(
+            OrganizationsLoaded(
+              model.session_generation,
+              organizations,
+              Some(organization),
+              model.portal.account,
+            ),
+          ),
+          emit,
+        )
+      }
+      pending = current.organization.state == PendingVerification
       { ..model, portal: { ..model.portal, organizations, }, }
     }
     Ok(Scans(artifacts)) if model.portal.route == ContractDocuments => {

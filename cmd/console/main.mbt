@@ -5710,23 +5710,9 @@ fn update_live(
       match result {
         RegistrationSessionExpired =>
           (console_session_lost(model), @rabbita.none)
-        RegistrationApprovalFailed =>
-          (
-            {
-              ..model,
-              console: {
-                ..model.console,
-                approving_organization: None,
-                error_message: Some(
-                  console_copy(
-                    locale, "Could not approve the registration. Try again.", "企业注册审核失败，请重试。",
-                  ),
-                ),
-              },
-            },
-            @rabbita.none,
-          )
-        RegistrationApproved | RegistrationChanged => {
+        RegistrationApproved
+        | RegistrationChanged
+        | RegistrationApprovalFailed => {
           let groups = model.console_read_groups.copy()
           groups.remove(AccessReads)
           let approved = result is RegistrationApproved
@@ -5736,29 +5722,38 @@ fn update_live(
             console: {
               ..model.console,
               approving_organization: None,
-              pending_organizations: model.console.pending_organizations.filter(row => {
+              pending_organizations: if result is RegistrationApprovalFailed {
+                model.console.pending_organizations
+              } else {
+                model.console.pending_organizations.filter(row => {
                   row.organization_id != organization_id
-                },
-              ),
+                })
+              },
               success_message: if approved {
                 Some(
                   console_copy(
-                    locale, "Company registration approved. The customer can refresh and continue.",
-                    "企业注册已审核通过；用户刷新后即可继续。",
+                    locale, "Company registration approved.", "企业注册已审核通过。",
                   ),
                 )
               } else {
                 None
               },
-              error_message: if approved {
-                None
-              } else {
-                Some(
-                  console_copy(
-                    locale, "The company's review status or details changed. Review the latest records.",
-                    "企业的审核状态或资料已变化，请核对最新记录。",
-                  ),
-                )
+              error_message: match result {
+                RegistrationChanged =>
+                  Some(
+                    console_copy(
+                      locale, "The company's review status or details changed. Review the latest records.",
+                      "企业的审核状态或资料已变化，请核对最新记录。",
+                    ),
+                  )
+                RegistrationApprovalFailed =>
+                  Some(
+                    console_copy(
+                      locale, "Approval could not be confirmed. Check the latest review list.",
+                      "暂时无法确认审核结果，请核对最新待审核列表。",
+                    ),
+                  )
+                _ => None
               },
             },
           }
@@ -7103,7 +7098,9 @@ fn update_live(
         model, model_alias, expected_version, expected_state, emit,
       )
     Console(ApproveOrganization(organization_id, legal_name)) => {
-      guard model.console.approving_organization is None &&
+      guard model.console.route == Users &&
+        model.console_read_groups.get(AccessReads) is Some(ReadReady) &&
+        model.console.approving_organization is None &&
         model.console.pending_organizations.any(row => {
           row.organization_id == organization_id && row.legal_name == legal_name
         }) else {

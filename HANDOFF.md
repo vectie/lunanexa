@@ -27,6 +27,14 @@ before offering the next action. Reuse the original identity for an explicit
 checkout retry only after a checkout-persistence error and a fresh read that
 confirms the payment record is missing.
 
+The company approval poll must reconcile lost membership through the same
+scope reset as manual organization loading. An empty organization list does
+not confirm approval. Starting a manual refresh invalidates older approval
+poll responses, and continuing the rental requires a fresh active company.
+An ambiguous operator company-approval reply invalidates the access read
+group. A fresh pending-registration list must arrive before approval is offered
+again. A failed refresh leaves the normal page retry available.
+
 Keep the API-key issue request ID and payload when the browser loses the
 reply. Read the exact saved key in its originating company, then recover its
 secret using the existing owner-only endpoint. An unresolved retry with the

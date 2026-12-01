@@ -277,11 +277,8 @@ test "static enterprise catalog has complete unique bilingual entries" {
     ContractPayment,
     Provisioning,
     OrderProgress,
-    Organization338,
     OrganizationReady,
     OrganizationVerificationPending,
-    ThisOrderWillBeOwnedBy,
-    YourCompanyRecordExistsButMachine,
     VerifyOrganization,
     IdentityVerificationProviderIsUnavailableMachine,
     VerificationDispatchNeedsRetryRefreshingThis,
@@ -289,7 +286,6 @@ test "static enterprise catalog has complete unique bilingual entries" {
     Back,
     RefreshVerification,
     Continue,
-    WaitingForVerification,
     CreateACompanyOrJoinOne,
     CreateCompany,
     JoinCompany,
@@ -437,5 +433,5 @@ test "static enterprise catalog has complete unique bilingual entries" {
     assert_false(seen.contains(pair))
     seen[pair] = true
   }
-  assert_eq(keys.length(), 416)
+  assert_eq(keys.length(), 412)
 }

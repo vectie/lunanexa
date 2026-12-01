@@ -45,6 +45,69 @@ test "company approval updates in place and stale waits cannot cross companies" 
     emit,
   )
   assert_true(other == model)
+  let (refreshing, _) = update(
+    model,
+    Portal(SelfService(RefreshOrganizations)),
+    emit,
+  )
+  let (superseded, _) = apply_rental_wait(
+    refreshing,
+    1L,
+    company.organization.organization_id,
+    5,
+    Ok(Company([])),
+    emit,
+  )
+  assert_true(superseded == refreshing)
+}
+
+///|
+test "company approval polling clears a lost membership without choosing another company" {
+  let base = polling_fixture()
+  let company = base.portal.organizations[0]
+  let organization = company.organization.organization_id
+  let pending = {
+    ..company,
+    organization: { ..company.organization, state: PendingVerification, },
+  }
+  let other = {
+    ..company,
+    organization: { ..company.organization, organization_id: "other-company", },
+    membership: { ..company.membership, organization_id: "other-company", },
+  }
+  let revoked = {
+    ..pending,
+    membership: { ..pending.membership, active: false, },
+  }
+  let model = {
+    ..base,
+    portal: {
+      ..base.portal,
+      route: SelfService,
+      selected_organization_id: Some(organization),
+      membership: Some(company.membership),
+      organizations: [pending],
+      self_service: { ..base.portal.self_service, step: Organization, },
+    },
+  }
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  for incoming in [[], [other], [revoked, other]] {
+    let (next, _) = apply_rental_wait(
+      model,
+      1L,
+      organization,
+      -1,
+      Ok(Company(incoming)),
+      emit,
+    )
+    assert_eq(next.portal.selected_organization_id, None)
+    assert_eq(next.portal.membership, None)
+    assert_true(next.portal.project_id.is_empty())
+    assert_true(next.portal.contract_documents.packets.is_empty())
+    assert_true(next.portal.lease_requests.is_empty())
+    assert_eq(next.portal.self_service.step, Organization)
+    assert_eq(next.session_generation, model.session_generation + 1L)
+  }
 }
 
 ///|

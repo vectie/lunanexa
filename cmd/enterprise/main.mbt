@@ -4539,7 +4539,12 @@ fn update_message(
         return (model, @rabbita.none)
       }
       let portal = model.portal.update(SelfService(RefreshOrganizations))
-      let next = { ..model, portal, connecting: true, }
+      let next = {
+        ..model,
+        portal,
+        connecting: true,
+        contract_poll_generation: model.contract_poll_generation + 1L,
+      }
       if model.demo_mode {
         (
           {
@@ -6201,7 +6206,15 @@ fn update_message(
                 action_error: None,
               },
               success_message: None,
-              error_message: if empty {
+              error_message: if requested_id != "" {
+                Some(
+                  portal_copy(
+                    model.portal.locale,
+                    "Your previously selected company is no longer available to you.",
+                    "你已无法访问此前选择的企业。",
+                  ),
+                )
+              } else if empty {
                 None
               } else {
                 Some(

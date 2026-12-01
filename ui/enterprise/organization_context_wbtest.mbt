@@ -96,3 +96,48 @@ test "existing companies are chosen before creating another and rejected compani
   assert_true(notice.contains("Company unavailable"))
   assert_false(notice.contains("Status updates automatically"))
 }
+
+///|
+test "company access requires the current active membership in the organization list" {
+  let base = demo_state()
+  let company = base.organizations[0]
+  let state = {
+    ..base,
+    route: SelfService,
+    membership: Some(company.membership),
+    selected_organization_id: Some(company.organization.organization_id),
+    self_service: {
+      ..base.self_service,
+      step: Organization,
+      return_to_rental: true,
+    },
+  }
+  assert_true(render(state).contains("Continue to rental order"))
+  assert_eq(
+    state.update(SelfService(ContinueWithOrganization)).route,
+    OfflineCommerce,
+  )
+  let pending = {
+    ..company,
+    organization: { ..company.organization, state: PendingVerification, },
+  }
+  let revoked = {
+    ..company,
+    membership: { ..company.membership, active: false, },
+  }
+  for organizations in [[], [pending], [revoked]] {
+    let stale = { ..state, organizations, }
+    let html = render(stale)
+    assert_false(html.contains("Organization ready"))
+    assert_false(html.contains("Continue to rental order"))
+    assert_true(html.contains("Refresh approval status"))
+    assert_eq(
+      stale.update(SelfService(ContinueWithOrganization)).self_service.step,
+      Organization,
+    )
+    assert_eq(
+      stale.update(SelfService(ContinueWithOrganization)).route,
+      SelfService,
+    )
+  }
+}

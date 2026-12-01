@@ -865,6 +865,7 @@ fn customer_organization_ready(state : EnterpriseState) -> Bool {
   state.membership.map_or(false, membership => {
     state.organizations.any(value => {
       value.organization.organization_id == membership.organization_id &&
+      value.membership.active &&
       value.organization.state == Active
     })
   })
@@ -888,11 +889,7 @@ fn organization_step(
         .find_first(value => {
           value.organization.organization_id == membership.organization_id
         })
-      let organization_active = state.organizations.length() == 0 ||
-        (match selected {
-          Some(value) => value.organization.state == Active
-          None => false
-        })
+      let organization_active = customer_organization_ready(state)
       let review_pending = selected.map_or(false, value => {
         value.organization.state == PendingVerification
       })
@@ -904,7 +901,6 @@ fn organization_step(
         state.self_service.selected_product == Some(SharedMaaS) &&
         state.desktop_clients.any(client => client.ready)
       @html.section(class="guided-panel", [
-        @html.p(class="eyebrow", enterprise_copy(state.locale, Organization338)),
         @html.h2(
           if organization_active {
             enterprise_copy(state.locale, OrganizationReady)
@@ -914,23 +910,16 @@ fn organization_step(
             copy(state.locale, "Company unavailable", "企业未启用")
           },
         ),
-        @html.p(
-          if organization_active {
-            enterprise_copy(state.locale, ThisOrderWillBeOwnedBy)
-          } else {
-            enterprise_copy(state.locale, YourCompanyRecordExistsButMachine)
-          },
-        ),
-        @html.dl(class="selection-summary", [
-          @html.div([
-            @html.dt(enterprise_copy(state.locale, Organization)),
-            @html.dd(
-              selected.map_or(membership.organization_id, value => {
-                value.organization.display_name
-              }),
-            ),
-          ]),
-        ]),
+        if selected is Some(company) {
+          @html.dl(class="selection-summary", [
+            @html.div([
+              @html.dt(enterprise_copy(state.locale, Organization)),
+              @html.dd(company.organization.display_name),
+            ]),
+          ])
+        } else {
+          @html.nothing
+        },
         if !organization_active && review_pending {
           match verification {
             Some(value) if value.record is Some(record) &&
@@ -1032,16 +1021,15 @@ fn organization_step(
           } else {
             @html.nothing
           },
-          @html.button(
-            type_="button",
-            class=if applications_ready {
-              "quiet-button"
-            } else {
-              "primary-button"
-            },
-            disabled=!organization_active,
-            on_click=self_service_command(emit, ContinueWithOrganization),
-            if organization_active {
+          if organization_active {
+            @html.button(
+              type_="button",
+              class=if applications_ready {
+                "quiet-button"
+              } else {
+                "primary-button"
+              },
+              on_click=self_service_command(emit, ContinueWithOrganization),
               if state.self_service.return_to_rental {
                 copy(
                   state.locale,
@@ -1050,17 +1038,16 @@ fn organization_step(
                 )
               } else {
                 enterprise_copy(state.locale, Continue)
-              }
-            } else {
-              enterprise_copy(state.locale, WaitingForVerification)
-            },
-          ),
+              },
+            )
+          } else {
+            @html.nothing
+          },
         ]),
       ])
     }
     _ =>
       @html.section(class="guided-panel", [
-        @html.p(class="eyebrow", enterprise_copy(state.locale, Organization338)),
         @html.h2(copy(state.locale, "Company setup", "企业设置")),
         if !customer_options.is_empty() {
           @html.div(class="field", [

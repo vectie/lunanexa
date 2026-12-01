@@ -268,11 +268,8 @@ priv enum EnterpriseCopyMessage {
   ContractPayment
   Provisioning
   OrderProgress
-  Organization338
   OrganizationReady
   OrganizationVerificationPending
-  ThisOrderWillBeOwnedBy
-  YourCompanyRecordExistsButMachine
   VerifyOrganization
   IdentityVerificationProviderIsUnavailableMachine
   VerificationDispatchNeedsRetryRefreshingThis
@@ -280,7 +277,6 @@ priv enum EnterpriseCopyMessage {
   Back
   RefreshVerification
   Continue
-  WaitingForVerification
   CreateACompanyOrJoinOne
   CreateCompany
   JoinCompany
@@ -1002,20 +998,10 @@ fn enterprise_copy(
       @i18n.copy(locale, "Contract & payment", "合同与支付")
     Provisioning => @i18n.copy(locale, "Provisioning", "开通")
     OrderProgress => @i18n.copy(locale, "Order progress", "订单进度")
-    Organization338 => @i18n.copy(locale, "ORGANIZATION", "组织")
     OrganizationReady =>
       @i18n.copy(locale, "Organization ready", "组织已就绪")
     OrganizationVerificationPending =>
       @i18n.copy(locale, "Company approval pending", "企业审核待完成")
-    ThisOrderWillBeOwnedBy =>
-      @i18n.copy(
-        locale, "This order belongs to the selected company.", "此订单归所选企业所有。",
-      )
-    YourCompanyRecordExistsButMachine =>
-      @i18n.copy(
-        locale, "Company approval is required before ordering machines. You can still use your shared trial.",
-        "企业通过审核后才可订购机器，仍可使用共享试用服务。",
-      )
     VerifyOrganization =>
       @i18n.copy(locale, "Verify organization", "验证组织")
     IdentityVerificationProviderIsUnavailableMachine =>
@@ -1036,8 +1022,6 @@ fn enterprise_copy(
     RefreshVerification =>
       @i18n.copy(locale, "Refresh approval status", "刷新审核状态")
     Continue => @i18n.copy(locale, "Continue", "继续")
-    WaitingForVerification =>
-      @i18n.copy(locale, "Waiting for approval", "等待审核")
     CreateACompanyOrJoinOne =>
       @i18n.copy(
         locale, "Create a company or join one", "创建公司或加入已有公司",
