@@ -56,6 +56,10 @@ blob, and check the exact repository digest in containerd before patching.
 The importer mounts the reviewed archive, k3s executable and containerd socket,
 uses no service-account token, and is removed after import. Ordinary verified
 registry pulls still require certificate renewal.
+Recheck the cache immediately before applying the portal patch if a controller
+build separated staging from rollout. An imported image can be unavailable to
+the scheduler later. If it falls back to the expired registry, import the same
+verified digest again and let the already-patched Deployment reconcile.
 
 Run release scans from a clean source snapshot when ignored
 `output/glm-tools-release-20261125/prior-source` contains a preserved source tree.
