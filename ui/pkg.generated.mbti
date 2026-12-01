@@ -1073,6 +1073,7 @@ pub(all) struct NotificationRow {
   generation : Int64
   node_ref : String
   assigned_to : String
+  assigned_to_me : Bool
   silenced_until_unix_ms : Int64?
 }
 pub fn NotificationRow::equal(Self, Self) -> Bool

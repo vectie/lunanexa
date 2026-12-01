@@ -117,6 +117,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
         generation: 1L,
         node_ref: "node-1",
         assigned_to: "",
+        assigned_to_me: false,
         silenced_until_unix_ms: None,
       },
     ],

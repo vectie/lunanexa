@@ -1872,7 +1872,7 @@ async fn load_console_alerts_reads(
   endpoint : String,
   token : String,
 ) -> AlertsReadPayload {
-  let notification_records : Array[@notifications.NotificationRecord] = @json.from_json(
+  let notification_records : Array[Json] = @json.from_json(
     parse_console_json(
       request("GET", endpoint, "/v1/notifications/operator", token),
     ),
@@ -1884,20 +1884,7 @@ async fn load_console_alerts_reads(
   }
   {
     notifications: [
-      for record in notification_records => {
-        {
-          notification_id: record.event.notification_id,
-          code: record.event.code,
-          severity: record.event.severity,
-          lifecycle: record.lifecycle,
-          topic: record.event.topic,
-          created_unix_ms: record.event.created_unix_ms,
-          generation: record.generation,
-          node_ref: record.event.parameters.get("node_ref").unwrap_or(""),
-          assigned_to: record.assigned_to.unwrap_or(""),
-          silenced_until_unix_ms: record.silenced_until_unix_ms,
-        }
-      }
+      for value in notification_records => decode_operator_alert(value)
     ],
     notification_deliveries,
   }
@@ -2703,6 +2690,7 @@ priv enum LoadOutcome {
     String,
     Result[Array[@ui.NotificationDeliveryRow], Bool],
   )
+  AlertAssigned(String, Result[@ui.NotificationRow, Bool])
   ModelServiceUpdated(String, ModelServiceUpdate)
   HostedApiOfferStateChanged(String, Result[HostedApiOffersReply, Bool])
   ModelAdopted(@i18n.Locale, String, String)
@@ -5614,6 +5602,7 @@ fn update_live(
       let console = if stale_groups.get(AlertsReads) is Some(ReadRefreshing(_)) {
         {
           ..console,
+          notifications: model.console.notifications,
           notification_deliveries: model.console.notification_deliveries,
         }
       } else {
@@ -6107,6 +6096,8 @@ fn update_live(
       apply_model_service_status(model, read_id, result, emit)
     Outcome(NotificationDeliveriesRetried(read_id, result)) =>
       apply_notification_delivery_retry(model, read_id, result)
+    Outcome(AlertAssigned(read_id, result)) =>
+      apply_alert_assignment(model, read_id, result, emit)
     Outcome(HostedApiOfferStateChanged(read_id, result)) =>
       apply_hosted_api_offer_state_change(model, read_id, result, emit)
     Outcome(ModelAdopted(dispatched_locale, import_id, message)) => {
@@ -7012,44 +7003,8 @@ fn update_live(
       })
       ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
     }
-    Console(AssignAlertToSelf(notification_id, generation)) => {
-      let body = Json({
-        "expected_generation": Json(generation),
-        "assignee_ref": Json("platform-operator"),
-      }).stringify()
-      let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
-        try
-          request(
-            "POST",
-            model.endpoint,
-            "/v1/notifications/operator/\{notification_id}:assign",
-            model.credential,
-            body~,
-          )
-        catch {
-          _ =>
-            ActionFailed(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "The alert could not be assigned.",
-                "无法分配该告警。",
-              ),
-            )
-        } noraise {
-          _ =>
-            ActionComplete(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "Alert assigned to you.",
-                "告警已分配给您。",
-              ),
-            )
-        }
-      })
-      ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
-    }
+    Console(AssignAlertToSelf(notification_id, generation)) =>
+      assign_alert_to_self(model, notification_id, generation, emit)
     Console(SilenceAlert(notification_id, generation)) => {
       let body = Json({
         "expected_generation": Json(generation),

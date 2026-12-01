@@ -140,6 +140,7 @@ pub async fn FileDeploymentStore::set_service_desired(
   generation : Int64,
   running : Bool,
   now : Int64,
+  observe_pending_stop~ : Bool = false,
 ) -> @deployment.ModelServiceInstance {
   self.mutex.acquire()
   defer self.mutex.release()
@@ -161,6 +162,13 @@ pub async fn FileDeploymentStore::set_service_desired(
   let value = {
     ..current,
     desired_running: running,
+    // An earlier Stopped receipt may predate the runtime generation now
+    // being stopped. Keep the claim until the new scale is observed.
+    observed: if observe_pending_stop && !running && current.observed == Stopped {
+      Unknown
+    } else {
+      current.observed
+    },
     generation: generation + 1L,
     updated_unix_ms: now,
   }

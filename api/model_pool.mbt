@@ -440,7 +440,6 @@ async fn ApiService::handle_model_pool(
         }
         let nodes : Array[String] = @json.from_json(nodes)
         let names : Map[String, String] = @json.from_json(names)
-        self.claim_pool_services(pool, nodes, true)
         pool.select_nodes(nodes, names)
         let excluded = pool.targets().filter(t => !nodes.contains(t.node_id))
         if excluded.any(t => self.event_trial_router.in_flight(t.node_id) > 0) {
@@ -448,10 +447,9 @@ async fn ApiService::handle_model_pool(
             "路由范围已更新；退出节点仍有请求执行，待其结束后再次应用以释放模型。不会中断回答。",
           )
         }
-        for target in excluded {
-          self.claim_pool_services(pool, [target.node_id], false)
-          pool.pause_excluded(target.node_id)
-        }
+        pool.pause_excluded_replicas(excluded.map(target => target.node_id), before_apply=intents => {
+          self.claim_pool_services(pool, intents)
+        })
       }
       "/v1/model-pool:tuning" => {
         let tuning : @model_pool.Tuning = @json.from_json(@json.parse(body))
@@ -502,11 +500,6 @@ async fn ApiService::handle_model_pool(
         self.prepare_model_pool(pool)
       }
       "/v1/model-pool:switch" => {
-        self.claim_pool_services(
-          pool,
-          pool.selected_targets().map(t => t.node_id),
-          true,
-        )
         guard pool.selection() is Some(selection) else {
           raise Failure("prepare model weights first")
         }
@@ -515,9 +508,10 @@ async fn ApiService::handle_model_pool(
             raise Failure("wait for verified weights on selected nodes")
           }
         }
-        for target in pool.selected_targets() {
-          pool.switch_replica(target.node_id)
-        }
+        pool.switch_replicas(
+          pool.selected_targets().map(target => target.node_id),
+          before_apply=intents => self.claim_pool_services(pool, intents),
+        )
       }
       "/v1/model-pool:activate" => {
         guard pool.selection() is Some(selection) else {
@@ -536,14 +530,10 @@ async fn ApiService::handle_model_pool(
         }
         pool.activate()
       }
-      "/v1/model-pool:rollback" => {
-        self.claim_pool_services(
-          pool,
-          pool.selected_targets().map(t => t.node_id),
-          true,
-        )
-        pool.rollback()
-      }
+      "/v1/model-pool:rollback" =>
+        pool.rollback(before_apply=intents => {
+          self.claim_pool_services(pool, intents)
+        })
       _ => raise Failure("unsupported pool action")
     }
     None

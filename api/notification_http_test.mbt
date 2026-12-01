@@ -70,13 +70,9 @@ async test "notification HTTP surface isolates tenant inbox and operator alerts"
       expires_unix_ms: None,
     }),
   )
+  let durable = @store.FileStore::open("\{directory}/state.json")
   let service = @api.ApiService::new(
-      @store.FileStore::open("\{directory}/state.json"),
-      runtime,
-      "operator-token",
-      "inference-token",
-      "node-token",
-      "0.1.0",
+      durable, runtime, "operator-token", "inference-token", "node-token", "0.1.0",
     )
     .with_portal_store(portal)
     .with_notification_store(notifications)
@@ -239,6 +235,43 @@ async test "notification HTTP surface isolates tenant inbox and operator alerts"
     ).status,
     401,
   )
+  let scoped = service.with_operator_tokens([
+    ("operator-a", "named-token-a"),
+    ("operator-b", "named-token-b"),
+  ])
+  let operator_a = { "Authorization": "Bearer named-token-a" }
+  let operator_b = { "Authorization": "Bearer named-token-b" }
+  let assign = "/v1/notifications/operator/alert-node-a:assign-self"
+  let intent = "{\"expected_generation\":\"2\",\"assignee_ref\":\"wrong-operator\"}"
+  assert_eq(scoped.handle(Post, assign, subject_a, intent).status, 401)
+  let mine = scoped.handle(Post, assign, operator_a, intent)
+  assert_eq(mine.status, 200, msg=mine.body)
+  let record : @notifications.NotificationRecord = @json.from_json(
+    @json.parse(mine.body),
+  )
+  assert_eq(record.assigned_to, Some("operator-a"))
+  let (alice_view, bob_view) = (
+    scoped.handle(Get, "/v1/notifications/operator", operator_a, ""),
+    scoped.handle(Get, "/v1/notifications/operator", operator_b, ""),
+  )
+  assert_true(@json.parse(alice_view.body) is [{ "assigned_to_me": True, .. }])
+  assert_true(@json.parse(bob_view.body) is [{ "assigned_to_me": False, .. }])
+  assert_eq(scoped.handle(Post, assign, operator_b, intent).status, 409)
+  let moved = scoped.handle(
+    Post,
+    assign,
+    operator_b,
+    "{\"expected_generation\":\"3\"}",
+  )
+  assert_eq(moved.status, 200, msg=moved.body)
+  let record : @notifications.NotificationRecord = @json.from_json(
+    @json.parse(moved.body),
+  )
+  assert_eq(record.assigned_to, Some("operator-b"))
+  let events = durable
+    .audit_events()
+    .filter(event => event.action == "notification.assign-self")
+  assert_eq(events.map(event => event.actor), ["operator-a", "operator-b"])
   @fs.rmdir(directory, recursive=true)
 }
 

@@ -54,7 +54,7 @@ test "replica patch changes only model arguments and its read-only mount" {
       cache_root: "/cache",
     },
     fixture_selection(),
-  )
+  ).unwrap()
   guard patch is Array(operations) else { fail("not a JSON patch") }
   assert_eq(operations.length(), 6)
   assert_eq(operations[0], {

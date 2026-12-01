@@ -50,6 +50,8 @@ async test "scope UI action drains routing before pause and retries without inte
     }
   ]
   let writes : Array[String] = []
+  let stopped : Set[String] = Set(["node-0"])
+  let last_replica_replaced = Ref(false)
   let transport : @model_pool.Transport = (verb, path, _) => {
     let target = targets
       .iter()
@@ -57,6 +59,7 @@ async test "scope UI action drains routing before pause and retries without inte
       .unwrap()
     if verb == "PATCH" {
       writes.push(target.node_id)
+      stopped.insert(target.node_id)
       return (200, {})
     }
     (
@@ -64,11 +67,19 @@ async test "scope UI action drains routing before pause and retries without inte
       {
         "metadata": {
           "name": target.deployment,
-          "uid": target.node_id,
+          "uid": if target.node_id == "node-3" && last_replica_replaced.val {
+            "replacement"
+          } else {
+            target.node_id
+          },
           "resourceVersion": "1",
         },
         "spec": {
-          "replicas": 1,
+          "replicas": if stopped.contains(target.node_id) {
+            0
+          } else {
+            1
+          },
           "template": {
             "spec": {
               "nodeSelector": { "kubernetes.io/hostname": target.kube_node },
@@ -127,11 +138,32 @@ async test "scope UI action drains routing before pause and retries without inte
       binding_ref: target.deployment,
       exclusive: true,
       generation: 1L,
-      desired_running: true,
-      observed: Running,
+      desired_running: target.node_id != "node-0",
+      observed: if ["node-0", "node-2"].contains(target.node_id) {
+        Stopped
+      } else {
+        Running
+      },
       updated_unix_ms: @async.now(),
     })
   }
+  let before = deployments.services()
+  let apply = async fn(body : Json) {
+    service.handle(
+      Post,
+      "/v1/model-pool:scope",
+      { "Authorization": "Bearer operator" },
+      body.stringify(),
+    )
+  }
+  let invalid : Json = {
+    "node_ids": ["node-0", "node-1"],
+    "names": { "node-0": "" },
+  }
+  assert_eq(apply(invalid).status, 409)
+  assert_true(pool.selected_targets() == targets)
+  assert_eq(deployments.services(), before)
+  assert_true(writes.is_empty())
   assert_eq(
     service.event_trial_router.reserve("live", ["node-2"], 0),
     Some("node-2"),
@@ -140,28 +172,301 @@ async test "scope UI action drains routing before pause and retries without inte
     "node_ids": ["node-0", "node-1"],
     "names": { "node-0": "176", "node-1": "177" },
   }
-  let first = service.handle(
-    Post,
-    "/v1/model-pool:scope",
-    { "Authorization": "Bearer operator" },
-    body.stringify(),
-  )
+  let first = apply(body)
   assert_eq(first.status, 409)
   assert_true(first.body.contains("不会中断回答"))
   assert_true(writes.is_empty())
+  assert_eq(deployments.services(), before)
   assert_eq(service.active_event_routes().map(r => r.node_id), [
     "node-0", "node-1",
   ])
   service.event_trial_router.release("live")
-  let retry = service.handle(
-    Post,
-    "/v1/model-pool:scope",
-    { "Authorization": "Bearer operator" },
-    body.stringify(),
-  )
+  last_replica_replaced.val = true
+  assert_eq(apply(body).status, 409)
+  assert_true(writes.is_empty())
+  assert_eq(deployments.services(), before)
+  last_replica_replaced.val = false
+  let retry = apply(body)
   assert_eq(retry.status, 200)
   assert_eq(writes, ["node-2", "node-3"])
   assert_true(retry.body.contains("177"))
+  for binding in ["model-0", "model-1"] {
+    assert_eq(
+      deployments.service(binding),
+      before.iter().find_first(s => s.service_id == binding),
+    )
+  }
+  let stopped_request = deployments.service("model-2").unwrap()
+  assert_false(stopped_request.desired_running)
+  assert_true(
+    stopped_request.observed == Unknown && stopped_request.holds_resources(),
+  )
+  let after = deployments.services()
+  assert_eq(apply(body).status, 200)
+  assert_eq(deployments.services(), after)
+  assert_eq(writes, ["node-2", "node-3"])
+}
+
+///|
+fn pool_switch_fixture_spec(
+  target : @model_pool.Target,
+  stopped : Bool,
+  args : Array[Json],
+  mount : String,
+  model : String,
+) -> Json {
+  let spec : Map[String, Json] = {
+    "template": {
+      "spec": {
+        "nodeSelector": { "kubernetes.io/hostname": target.kube_node },
+        "containers": [
+          {
+            "name": "vllm",
+            "command": ["vllm"],
+            "args": args,
+            "volumeMounts": [
+              { "name": "model", "mountPath": mount, "readOnly": true },
+            ],
+          },
+        ],
+        "volumes": [{ "name": "model", "hostPath": { "path": model } }],
+      },
+    },
+  }
+  // Omission exercises the Kubernetes default of one replica on rollback.
+  if stopped {
+    spec["replicas"] = 0
+  }
+  Json(spec)
+}
+
+///|
+async test "pool switch validates all replicas before claims and rollback restores saved scale" {
+  let directory = @fs.tmpdir(prefix="model-pool-lifecycle-api-")
+  defer @fs.rmdir(directory, recursive=true)
+  let targets : Array[@model_pool.Target] = [
+    for i in 0..<4 => {
+      {
+        deployment: "model-\{i}",
+        node_id: "node-\{i}",
+        kube_node: "node-\{i}",
+        cache_root: "/cache",
+      }
+    }
+  ]
+  let specs : Map[String, Json] = Map([])
+  for i, target in targets {
+    specs[target.node_id] = pool_switch_fixture_spec(
+      target,
+      i == 0,
+      ["serve", "/models/old"],
+      "/models/old",
+      "/cache/old",
+    )
+  }
+  let original = specs.copy()
+  let writes : Array[String] = []
+  let reject_last = Ref(false)
+  let invalid_last = Ref(false)
+  let versions : Map[String, Int32] = Map([])
+  let transport : @model_pool.Transport = (verb, path, body) => {
+    let target = targets
+      .iter()
+      .find_first(target => path.has_suffix("/" + target.deployment))
+      .unwrap()
+    let node = target.node_id
+    let revision = versions.get_or_default(node, 1)
+    if verb == "PATCH" {
+      writes.push(node)
+      let version_test : Json = {
+        "op": "test",
+        "path": "/metadata/resourceVersion",
+        "value": revision.to_string(),
+      }
+      guard body is Some(Array(patch)) && patch[1] == version_test else {
+        fail("expected patch against latest resource version")
+      }
+      if node == "node-1" && reject_last.val {
+        return (409, {})
+      }
+      specs[node] = match patch {
+        [_, _, { "path": "/spec", "value": saved, .. }] => saved
+        [
+          _,
+          _,
+          { "value": Array(args), .. },
+          { "value": String(mount), .. },
+          { "value": String(model), .. },
+          ..,
+        ] => pool_switch_fixture_spec(target, false, args, mount, model)
+        _ => fail("expected switch or rollback patch")
+      }
+      versions[node] = revision + 1
+      return (200, {})
+    }
+    let spec : Json = if node == "node-1" && invalid_last.val {
+      {
+        "template": {
+          "spec": {
+            "nodeSelector": { "kubernetes.io/hostname": target.kube_node },
+          },
+        },
+      }
+    } else {
+      specs[node]
+    }
+    (
+      200,
+      {
+        "metadata": {
+          "name": target.deployment,
+          "uid": node,
+          "resourceVersion": revision.to_string(),
+        },
+        "spec": spec,
+      },
+    )
+  }
+  let artifact_digest = "sha256:" + "a".repeat(64)
+  let pool = @model_pool.Pool::open(
+    transport,
+    "models",
+    targets,
+    directory + "/pool.json",
+    profiles=[
+      {
+        artifact_digests: [artifact_digest],
+        architecture: "nvidia-sm120",
+        arguments: [],
+        speculative: None,
+      },
+    ],
+  )
+  pool.adopt()
+  pool.select_nodes(["node-0", "node-1"], {})
+  let store = @store.FileStore::open(directory + "/control.json")
+  let ledger_path = directory + "/deployments.json"
+  let ledger = @deployment_store.FileDeploymentStore::open(
+    ledger_path, "signing",
+  )
+  for target in pool.selected_targets() {
+    let running = target.node_id == "node-1"
+    ledger.adopt_service({
+      service_id: target.deployment,
+      model_alias: "test",
+      artifact_digest,
+      owner: { tenant_ref: "", organization_id: "", reservation_id: None, },
+      node_ids: [target.node_id],
+      runtime_kind: Kubernetes,
+      binding_ref: target.deployment,
+      exclusive: true,
+      generation: 1L,
+      desired_running: running,
+      observed: if running {
+        Running
+      } else {
+        Stopped
+      },
+      updated_unix_ms: @async.now(),
+    })
+  }
+  let runtime = @runtimes.OpenAiTextRuntime::new(
+    "https://runtime.invalid/v1/responses",
+    "",
+    "test",
+    "sha256:" + "b".repeat(64),
+    artifact_digest,
+  )
+  let core = ApiService::new(
+    store, runtime, "operator", "inference", "node", "test",
+  )
+  let service = {
+    ..core.with_deployment_store(ledger),
+    model_pool: Some(pool),
+  }
+  let act = async fn(action : String) {
+    service.handle(
+      Post,
+      "/v1/model-pool:" + action,
+      { "Authorization": "Bearer operator" },
+      "{}",
+    )
+  }
+  let before = ledger.services()
+  assert_eq(act("switch").status, 409)
+  pool.select({
+    model_id: "test",
+    version: "v1",
+    model_alias: "test",
+    served_model: "test",
+    artifact: {
+      digest: artifact_digest,
+      uri: "modelstore://test/model",
+      size_bytes: 1L,
+      signature_ref: "test",
+    },
+  })
+  assert_eq(act("switch").status, 409)
+  for target in pool.selected_targets() {
+    let heartbeat = customer_machine_test_heartbeat(@async.now())
+    store.put_heartbeat({
+      ..heartbeat,
+      node_id: target.node_id,
+      inventory: {
+        ..heartbeat.inventory,
+        node_id: target.node_id,
+        labels: {
+          "lunanexa.io/verified-artifact-digests": Json([artifact_digest]).stringify(),
+        },
+      },
+    })
+  }
+  invalid_last.val = true
+  let rejected = act("switch")
+  assert_eq(rejected.status, 409)
+  assert_true(
+    rejected.body.contains("existing deployment shape"),
+    msg=rejected.body,
+  )
+  assert_eq(ledger.services(), before)
+  assert_true(writes.is_empty())
+  invalid_last.val = false
+  reject_last.val = true
+  assert_eq(act("switch").status, 409)
+  assert_eq(writes, ["node-0", "node-1"])
+  let started = ledger.service("model-0").unwrap()
+  assert_true(started.desired_running)
+  assert_eq(pool.switched(), ["node-0"])
+  reject_last.val = false
+  versions["node-1"] = 3
+  writes.clear()
+  let switched = act("switch")
+  assert_eq(switched.status, 200, msg=switched.body)
+  assert_eq(writes, ["node-1"])
+  assert_eq(ledger.service("model-0"), Some(started))
+
+  writes.clear()
+  reject_last.val = true
+  assert_eq(act("rollback").status, 409)
+  assert_eq(writes, ["node-0", "node-1"])
+  assert_eq(specs["node-0"], original["node-0"])
+  let reopened = @deployment_store.FileDeploymentStore::open(
+    ledger_path, "signing",
+  )
+  let pending = reopened.service("model-0").unwrap()
+  assert_false(pending.desired_running)
+  assert_true(pending.observed == Unknown && pending.holds_resources())
+  assert_true(reopened.service("model-1").unwrap().desired_running)
+  writes.clear()
+  reject_last.val = false
+  let restored = act("rollback")
+  assert_eq(restored.status, 200, msg=restored.body)
+  assert_eq(writes, ["node-1"])
+  assert_eq(specs["node-1"], original["node-1"])
+  assert_eq(ledger.service("model-0"), Some(pending))
+  assert_true(pool.selection() is None)
+  ledger.observe_service("model-0", pending.generation, Stopped, @async.now())
+  assert_false(ledger.service("model-0").unwrap().holds_resources())
 }
 
 ///|

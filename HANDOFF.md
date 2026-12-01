@@ -3,6 +3,19 @@
 ## 2026-12-02 · Workflow and lifecycle review
 
 See [portal review ledger](docs/PORTAL_SIMPLIFICATION.md#2026-12-02-全面复审).
+Resolve alert self-assignment from the authenticated operator. The alert list
+projects ownership relative to that operator. Merge the returned alert into
+the selected row after a confirmed write, and reconcile the alert page before
+retrying an ambiguous response. A core refresh must preserve its incident rows
+and read identity while that result is pending.
+
+Validate model selection, verified cache and adopted Deployment shape before
+recording switch intent. Scope keeps the selected replicas' prior intent and
+drains only excluded replicas. Rollback follows each saved replica count.
+Retain a downscale claim until the new generation is observed stopped, even
+when the previous service observation also happened to be Stopped. A partial
+external write retains authorized intents. Retry skips already-applied specs.
+
 Separate a failed delivery read from a verified empty list. Keep cached rows
 for context, and require a fresh snapshot before starting or acting on a
 delivery. An open stop confirmation belongs to the operation and generation

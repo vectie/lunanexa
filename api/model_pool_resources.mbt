@@ -5,24 +5,40 @@
 async fn ApiService::claim_pool_services(
   self : ApiService,
   pool : @model_pool.Pool,
-  nodes : Array[String],
-  running : Bool,
+  intents : Array[@model_pool.ReplicaIntent],
 ) -> Unit {
-  let selected = self.pool_service_authority(pool, nodes, running)
+  if intents.is_empty() {
+    return
+  }
   guard self.deployment_store is Some(store) else {
     raise Failure("model service authority unavailable")
   }
+  let services = self.pool_service_authority(
+    pool,
+    intents.map(intent => intent.node_id),
+    false,
+  )
   // Validate the complete set before recording any desired state or adapter
   // mutation. A partial external write still retains all requested claims.
-  for service in selected {
-    ignore(
-      store.set_service_desired(
-        service.service_id,
-        service.generation,
-        running,
-        @async.now(),
-      ),
-    )
+  for index, intent in intents {
+    if intent.desired_running {
+      self.check_service_resources(services[index])
+    }
+  }
+  for index, intent in intents {
+    let service = services[index]
+    if intent.changes_runtime ||
+      service.desired_running != intent.desired_running {
+      ignore(
+        store.set_service_desired(
+          service.service_id,
+          service.generation,
+          intent.desired_running,
+          @async.now(),
+          observe_pending_stop=!intent.desired_running,
+        ),
+      )
+    }
   }
 }
 

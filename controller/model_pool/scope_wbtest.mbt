@@ -111,6 +111,8 @@ async test "two-node scope survives restart and never mutates excluded services 
   restored.pause_excluded("node-3")
   assert_true(restored.paused("node-2"))
   assert_true(restored.paused("node-3"))
+  paused["node-0"] = true
+  paused["node-1"] = true
   writes.clear()
   restored.rollback()
   assert_eq(writes, ["node-0", "node-1"])
@@ -132,7 +134,7 @@ test "re-enabling a selected paused service restores its one replica without a s
       cache_root: "/cache",
     },
     fixture_selection(),
-  )
+  ).unwrap()
   guard patch is Array(ops) else { fail("patch") }
   assert_eq(
     ops.last(),

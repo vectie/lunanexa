@@ -46,12 +46,18 @@ async test "notification read keeps incidents when the outbox fails and reports 
     updated_unix_ms: 1789808400000L,
   }
   let endpoint = "https://notification-fixture.invalid"
-  let body = Json([record]).stringify()
+  guard { ..record, assigned_to: Some("fixture-operator"), }.to_json()
+    is Object(fields) else {
+    fail("notification fixture must encode as an object")
+  }
+  fields["assigned_to_me"] = Json(true)
+  let body = Json::array([Json::object(fields)]).stringify()
   for status in [200, 503, 404] {
     let restore = mock_notification_reads(status, body)
     defer restore()
     let read = load_console_alerts_reads(endpoint, "fixture")
     assert_eq(read.notifications[0].notification_id, "fixture-alert")
+    assert_true(read.notifications[0].assigned_to_me)
     assert_eq(
       read.notification_deliveries,
       if status == 200 {
@@ -69,6 +75,94 @@ async test "notification read keeps incidents when the outbox fails and reports 
     _ =>
       fail("expired operator session was mistaken for a delivery read failure")
   }
+}
+
+///|
+#warnings("-alert_unstable")
+test "alert self assignment follows the current operator projection and generation" {
+  let base = deferred_read_test_model(Alerts)
+  let row = {
+    ..alerts_window_test_row("fixture-alert", 1789808400000L, Unread),
+    assigned_to: "platform-operator",
+  }
+  let model = {
+    ..base,
+    console: { ..base.console, notifications: [row], },
+    console_read_groups: Map([(AlertsReads, ReadReady)]),
+  }
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let request = Console(AssignAlertToSelf(row.notification_id, row.generation))
+  let (assigned, _) = update_live(model, request, emit)
+  assert_true(assigned.console.loading)
+  let (duplicate, cmd) = update_live(assigned, request, emit)
+  assert_true(duplicate == assigned)
+  debug_inspect(cmd, content="[]")
+  let stale = Console(
+    AssignAlertToSelf(row.notification_id, row.generation + 1L),
+  )
+  let (rejected, cmd) = update_live(model, stale, emit)
+  assert_true(rejected == model)
+  debug_inspect(cmd, content="[]")
+  guard assigned.console_read_groups.get(AlertsReads)
+    is Some(ReadRefreshing(id)) else {
+    fail("assignment needs a scoped completion")
+  }
+  let (old, cmd) = update_live(
+    assigned,
+    Outcome(AlertAssigned("older", Err(true))),
+    emit,
+  )
+  assert_true(old == assigned)
+  debug_inspect(cmd, content="[]")
+  let (core_refreshed, _) = update_live(
+    assigned,
+    Outcome(Loaded(base.console)),
+    emit,
+  )
+  assert_eq(core_refreshed.console.notifications, [row])
+  let result = {
+    ..row,
+    generation: row.generation + 1L,
+    assigned_to: "fixture-operator",
+    assigned_to_me: true,
+  }
+  let (own, cmd) = update_live(
+    core_refreshed,
+    Outcome(AlertAssigned(id, Ok(result))),
+    emit,
+  )
+  assert_false(own.console.loading)
+  assert_true(own.console.notifications == [result])
+  assert_eq(
+    own.console.notification_deliveries,
+    model.console.notification_deliveries,
+  )
+  debug_inspect(cmd, content="[]")
+  let (ignored, cmd) = update_live(
+    own,
+    Console(AssignAlertToSelf(row.notification_id, result.generation)),
+    emit,
+  )
+  assert_true(ignored == own)
+  debug_inspect(cmd, content="[]")
+  let html = @ui.interactive_view(
+    own.console,
+    emit.map(message => Console(message)),
+  ).render_to_string()
+  assert_true(html.contains(">Me</td>"))
+  assert_true(html.contains("disabled>Assign to me</button>"))
+  assert_false(html.contains("fixture-operator"))
+  let (checking, _) = update_live(
+    assigned,
+    Outcome(AlertAssigned(id, Err(false))),
+    emit,
+  )
+  assert_true(
+    checking.console_read_groups.get(AlertsReads) is Some(ReadPending(_)),
+  )
+  let (blocked, cmd) = update_live(checking, request, emit)
+  assert_true(blocked == checking)
+  debug_inspect(cmd, content="[]")
 }
 
 ///|

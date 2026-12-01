@@ -53,10 +53,7 @@ pub async fn Pool::select_nodes(
 }
 
 ///|
-/// Only the adopted service is scaled down, never a node or another workload.
-pub async fn Pool::pause_excluded(self : Pool, node_id : String) -> Unit {
-  self.mutex.acquire()
-  defer self.mutex.release()
+async fn Pool::plan_pause(self : Pool, node_id : String) -> (Target, Json?) {
   if self.selected_targets().any(t => t.node_id == node_id) {
     raise PoolError::OutsideScope
   }
@@ -71,21 +68,49 @@ pub async fn Pool::pause_excluded(self : Pool, node_id : String) -> Unit {
     raise PoolError::Conflict
   }
   if value is { "spec": { "replicas": 0, .. }, .. } {
-    return
+    return (target, None)
   }
   let patch : Json = [
     { "op": "test", "path": "/metadata/uid", "value": uid },
     { "op": "test", "path": "/metadata/resourceVersion", "value": version },
     { "op": "add", "path": "/spec/replicas", "value": 0 },
   ]
-  let (status, _) = (self.transport)(
-    "PATCH",
-    self.resource_path(target),
-    Some(patch),
-  )
-  if status < 200 || status >= 300 {
-    raise PoolError::Unavailable
+  (target, Some(patch))
+}
+
+///|
+/// Only the adopted services outside the saved routing scope are scaled down.
+pub async fn Pool::pause_excluded_replicas(
+  self : Pool,
+  nodes : Array[String],
+  before_apply~ : async (Array[ReplicaIntent]) -> Unit = _ => (),
+) -> Unit {
+  self.mutex.acquire()
+  defer self.mutex.release()
+  let plans = []
+  for node in nodes {
+    plans.push(self.plan_pause(node))
   }
+  before_apply(
+    plans.map(plan => {
+      let (target, patch) = plan
+      {
+        node_id: target.node_id,
+        desired_running: false,
+        changes_runtime: patch is Some(_),
+      }
+    }),
+  )
+  for plan in plans {
+    if plan is (target, Some(patch)) {
+      self.patch_deployment(target, patch)
+    }
+  }
+}
+
+///|
+pub async fn Pool::pause_excluded(self : Pool, node_id : String) -> Unit {
+  self.pause_excluded_replicas([node_id])
 }
 
 ///|

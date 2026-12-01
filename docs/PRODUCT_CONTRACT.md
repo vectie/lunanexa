@@ -38,6 +38,12 @@ runtime probes. Fixed company claims remain visible when a service is stopped.
 The UI shows actual ownership separately from the node's registered pool label;
 this display never allocates a node or grants access.
 
+The operator alert list includes `assigned_to_me` for the authenticated
+operator. `POST /v1/notifications/operator/{id}:assign-self` takes the alert's
+`expected_generation`. The server selects the assignee and audit actor from
+the authenticated operator. Explicit assignments and clearing an assignee use
+the existing `:assign` action.
+
 ## Unified model services
 
 GLM, Qwen and other model families use the same deployment resource authority.

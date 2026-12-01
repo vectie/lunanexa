@@ -1025,7 +1025,10 @@ fn notification_action_path(
     return None
   }
   let suffix = path[prefix.length():].to_owned()
-  for action in [":read", ":acknowledge", ":resolve", ":silence", ":assign"] {
+  for
+    action in [
+      ":read", ":acknowledge", ":resolve", ":silence", ":assign", ":assign-self",
+    ] {
     if suffix.has_suffix(action) {
       let notification_id = suffix[:suffix.length() - action.length()].to_owned()
       if @contracts.valid_identifier(notification_id) {
@@ -1034,6 +1037,18 @@ fn notification_action_path(
     }
   }
   None
+}
+
+///|
+fn operator_notification_view(
+  record : @notifications.NotificationRecord,
+  operator : String,
+) -> Json {
+  guard record.to_json() is Object(fields) else {
+    abort("notification record must encode as an object")
+  }
+  fields["assigned_to_me"] = Json(record.assigned_to == Some(operator))
+  Json::object(fields)
 }
 
 ///|
@@ -1116,7 +1131,7 @@ async fn ApiService::handle_notifications(
     return json_reply(200, Json(store.snapshot().deliveries))
   }
   if path == "/v1/notifications/operator" {
-    if !self.operator_authorized(headers) {
+    guard self.operator_identity(headers) is Some(actor) else {
       return api_error(
         401, "Unauthorized", "operator authorization is required", false,
       )
@@ -1128,7 +1143,14 @@ async fn ApiService::handle_notifications(
     }
     self.refresh_node_health_notifications(now)
     self.refresh_delivery_health_notifications(now)
-    return json_reply(200, Json(store.records_for_operators(now)))
+    return json_reply(
+      200,
+      Json::array(
+        store
+        .records_for_operators(now)
+        .map(record => operator_notification_view(record, actor)),
+      ),
+    )
   }
   if path == "/v1/notifications/self" {
     guard self.notification_subject_context(headers, allow_asserted_subject)
@@ -1240,7 +1262,7 @@ async fn ApiService::handle_notifications(
   }
   let redrive_prefix = "/v1/notifications/operator/deliveries/"
   if path.has_prefix(redrive_prefix) && path.has_suffix(":redrive") {
-    if !self.operator_authorized(headers) {
+    guard self.operator_identity(headers) is Some(actor) else {
       return api_error(
         401, "Unauthorized", "operator authorization is required", false,
       )
@@ -1263,11 +1285,11 @@ async fn ApiService::handle_notifications(
         delivery_id,
         expected_attempt_count: request.expected_attempt_count,
         expected_updated_unix_ms: request.expected_updated_unix_ms,
-        actor_ref: "platform-operator",
+        actor_ref: actor,
         now_unix_ms: now,
       })
-      self.operator_audit(
-        "notification.delivery_redrive", delivery_id, "accepted",
+      self.operator_audit_as(
+        actor, "notification.delivery_redrive", delivery_id, "accepted",
       )
       json_reply(202, receipt.to_json())
     } catch {
@@ -1276,7 +1298,7 @@ async fn ApiService::handle_notifications(
   }
   if notification_action_path(path, "/v1/notifications/operator/")
     is Some((notification_id, action)) {
-    if !self.operator_authorized(headers) {
+    guard self.operator_identity(headers) is Some(actor) else {
       return api_error(
         401, "Unauthorized", "operator authorization is required", false,
       )
@@ -1297,7 +1319,7 @@ async fn ApiService::handle_notifications(
           store.acknowledge_operator({
             notification_id,
             expected_generation: request.expected_generation,
-            actor_ref: "platform-operator",
+            actor_ref: actor,
             now_unix_ms: now,
           })
         }
@@ -1310,7 +1332,7 @@ async fn ApiService::handle_notifications(
           store.resolve_operator({
             notification_id,
             expected_generation: request.expected_generation,
-            actor_ref: "platform-operator",
+            actor_ref: actor,
             now_unix_ms: now,
           })
         }
@@ -1323,7 +1345,7 @@ async fn ApiService::handle_notifications(
           store.silence_operator({
             notification_id,
             expected_generation: request.expected_generation,
-            actor_ref: "platform-operator",
+            actor_ref: actor,
             now_unix_ms: now,
             silenced_until_unix_ms: request.silenced_until_unix_ms,
           })
@@ -1337,8 +1359,22 @@ async fn ApiService::handle_notifications(
           store.assign_operator({
             notification_id,
             expected_generation: request.expected_generation,
-            actor_ref: "platform-operator",
+            actor_ref: actor,
             assignee_ref: request.assignee_ref,
+            now_unix_ms: now,
+          })
+        }
+        ":assign-self" => {
+          guard decode_notification_generation(body) is Some(request) else {
+            return api_error(
+              400, "InvalidRequest", "expected generation is required", false,
+            )
+          }
+          store.assign_operator({
+            notification_id,
+            expected_generation: request.expected_generation,
+            actor_ref: actor,
+            assignee_ref: Some(actor),
             now_unix_ms: now,
           })
         }
@@ -1347,12 +1383,13 @@ async fn ApiService::handle_notifications(
             404, "NotFound", "notification action was not found", false,
           )
       }
-      self.operator_audit(
+      self.operator_audit_as(
+        actor,
         "notification.\{action[1:]}",
         notification_id,
         "accepted",
       )
-      json_reply(200, record.to_json())
+      json_reply(200, operator_notification_view(record, actor))
     } catch {
       error => notification_error_reply(error)
     }

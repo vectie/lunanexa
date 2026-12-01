@@ -1534,6 +1534,7 @@ pub(all) struct NotificationRow {
   generation : Int64
   node_ref : String
   assigned_to : String
+  assigned_to_me : Bool
   silenced_until_unix_ms : Int64?
 }
 
@@ -10111,7 +10112,15 @@ fn alert_row(
       class="mono secondary",
       @contractdoc.format_unix_ms_beijing(row.created_unix_ms),
     ),
-    @html.td(if row.assigned_to == "" { "—" } else { row.assigned_to }),
+    @html.td(
+      if row.assigned_to_me {
+        localized(state.locale, "Me", "我")
+      } else if row.assigned_to == "" {
+        "—"
+      } else {
+        row.assigned_to
+      },
+    ),
     @html.td(
       @html.div(class="table-actions", [
         @html.button(
@@ -10125,8 +10134,9 @@ fn alert_row(
         ),
         @html.button(
           type_="button",
-          disabled=row.lifecycle == Resolved ||
-            row.assigned_to == "platform-operator",
+          disabled=state.loading ||
+            row.lifecycle == Resolved ||
+            row.assigned_to_me,
           on_click=command(
             emit,
             AssignAlertToSelf(row.notification_id, row.generation),
@@ -12813,7 +12823,7 @@ fn console_view(
         emit,
         alerts_window,
         now_unix_ms,
-        page_read_state is Refreshing,
+        !state.loading && page_read_state is Refreshing,
       )
     Users => users_view(state, emit)
     Leases => leases_view(state, emit)

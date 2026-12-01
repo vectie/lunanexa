@@ -1765,6 +1765,7 @@ fn alerts_window_test_row(
     generation: 1L,
     node_ref: "node-1",
     assigned_to: "",
+    assigned_to_me: false,
     silenced_until_unix_ms: None,
   }
 }

@@ -151,6 +151,10 @@ Deployment names. Routing uses the persisted subset even when the selected
 model route is inactive, so rollback cannot silently reintroduce parked nodes.
 An explicit UI scope action requires zero tracked in-flight streams before
 scaling excluded adopted services to zero, with UID/resourceVersion checks.
+Scope preserves each included service's existing lifecycle intent. Switch
+validates all selected targets and their verified cache before registering
+start intent. Rollback restores each target's saved scale and keeps a claim
+through an unconfirmed stop. Completed runtime changes are skipped on retry.
 Subsequent model/configuration actions touch only selected services. This is
 resource selection, not a per-user or per-node concurrency limiter.
 

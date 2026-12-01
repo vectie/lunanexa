@@ -102,6 +102,13 @@ pub struct Pool {
 }
 
 ///|
+pub(all) struct ReplicaIntent {
+  node_id : String
+  desired_running : Bool
+  changes_runtime : Bool
+}
+
+///|
 fn resource_name(value : String) -> Bool {
   value != "" &&
   value.length() <= 253 &&
@@ -338,7 +345,7 @@ fn switch_patch(
   speculative_tokens~ : Int32 = 0,
   tuning~ : Tuning = default_tuning(),
   profile~ : RuntimeProfile = default_runtime_profile(),
-) -> Json raise PoolError {
+) -> Json? raise PoolError {
   guard value
     is {
       "metadata": { "uid": String(uid), "resourceVersion": String(version), .. },
@@ -394,6 +401,29 @@ fn switch_patch(
     selection.artifact.digest[7:].to_owned() +
     ".revision"
   let args = runtime_args(selection, speculative_tokens, tuning~, profile~)
+  let container = containers[container_index]
+  guard container
+    is { "args": Array(actual_args), "volumeMounts": Array(mounts), .. } &&
+    (runtime_image == "" || container is { "image": String(_), .. }) else {
+    raise InvalidDeployment
+  }
+  let stopped = value is { "spec": { "replicas": 0, .. }, .. }
+  if !stopped &&
+    actual_args == args.map(Json::string) &&
+    container is { "command": ["vllm"], .. } &&
+    mounts[mount_index] is { "mountPath": "/models/lunanexa-model", .. } &&
+    volumes[volume_index]
+    is { "hostPath": { "path": String(actual_path), .. }, .. } &&
+    actual_path == path &&
+    (
+      runtime_image == "" ||
+      (
+        container is { "image": String(actual_image), .. } &&
+        actual_image == runtime_image
+      )
+    ) {
+    return None
+  }
   let patch : Array[Json] = [
     { "op": "test", "path": "/metadata/uid", "value": uid },
     { "op": "test", "path": "/metadata/resourceVersion", "value": version },
@@ -425,10 +455,10 @@ fn switch_patch(
       "value": runtime_image,
     })
   }
-  if value is { "spec": { "replicas": 0, .. }, .. } {
+  if stopped {
     patch.push({ "op": "replace", "path": "/spec/replicas", "value": 1 })
   }
-  Json(patch)
+  Some(Json(patch))
 }
 
 ///|
@@ -462,12 +492,12 @@ fn runtime_args(
 }
 
 ///|
-/// The caller verifies the node's fresh signed cache observation first.
-pub async fn Pool::switch_replica(self : Pool, node_id : String) -> Unit {
-  self.mutex.acquire()
-  defer self.mutex.release()
+async fn Pool::plan_switch(self : Pool, node_id : String) -> (Target, Json?) {
   if !self.selected_targets().any(t => t.node_id == node_id) {
     raise PoolError::OutsideScope
+  }
+  if !self.adopted() {
+    raise PoolError::NotAdopted
   }
   guard self.journal.selection is Some(selection) else {
     raise PoolError::NotAdopted
@@ -478,38 +508,90 @@ pub async fn Pool::switch_replica(self : Pool, node_id : String) -> Unit {
     self.journal.replicas.any(r => r.target == target && r.uid == uid) else {
     raise PoolError::Conflict
   }
+  (
+    target,
+    switch_patch(
+      value,
+      target,
+      selection,
+      runtime_image=self.runtime_image,
+      speculative_tokens=self.speculative_tokens(),
+      tuning=self.tuning(),
+      profile=self.runtime_profile(selection.artifact.digest),
+    ),
+  )
+}
+
+///|
+async fn Pool::patch_deployment(
+  self : Pool,
+  target : Target,
+  patch : Json,
+) -> Unit {
   let (status, _) = (self.transport)(
     "PATCH",
     self.resource_path(target),
-    Some(
-      switch_patch(
-        value,
-        target,
-        selection,
-        runtime_image=self.runtime_image,
-        speculative_tokens=self.speculative_tokens(),
-        tuning=self.tuning(),
-        profile=self.runtime_profile(selection.artifact.digest),
-      ),
-    ),
+    Some(patch),
   )
   if status < 200 || status >= 300 {
     raise PoolError::Unavailable
   }
-  let switched = self.journal.switched.copy()
-  if !switched.contains(node_id) {
-    switched.push(node_id)
-  }
-  self.save({ ..self.journal, switched, })
 }
 
 ///|
-pub async fn Pool::rollback(self : Pool) -> Unit {
+/// Validate every selected template before the service ledger records intent.
+/// The patches remain fenced to the objects observed during validation.
+pub async fn Pool::switch_replicas(
+  self : Pool,
+  nodes : Array[String],
+  before_apply~ : async (Array[ReplicaIntent]) -> Unit = _ => (),
+) -> Unit {
+  self.mutex.acquire()
+  defer self.mutex.release()
+  let plans = []
+  for node in nodes {
+    plans.push(self.plan_switch(node))
+  }
+  before_apply(
+    plans.map(plan => {
+      let (target, patch) = plan
+      {
+        node_id: target.node_id,
+        desired_running: true,
+        changes_runtime: patch is Some(_),
+      }
+    }),
+  )
+  for plan in plans {
+    let (target, patch) = plan
+    if patch is Some(patch) {
+      self.patch_deployment(target, patch)
+    }
+    if !self.journal.switched.contains(target.node_id) {
+      let switched = self.journal.switched.copy()
+      switched.push(target.node_id)
+      self.save({ ..self.journal, switched, })
+    }
+  }
+}
+
+///|
+pub async fn Pool::switch_replica(self : Pool, node_id : String) -> Unit {
+  self.switch_replicas([node_id])
+}
+
+///|
+pub async fn Pool::rollback(
+  self : Pool,
+  before_apply~ : async (Array[ReplicaIntent]) -> Unit = _ => (),
+) -> Unit {
   self.mutex.acquire()
   defer self.mutex.release()
   if !self.adopted() {
     raise PoolError::NotAdopted
   }
+  let plans = []
+  let intents : Array[ReplicaIntent] = []
   for
     saved in self.journal.replicas.filter(r => {
       self.selected_targets().contains(r.target)
@@ -522,6 +604,7 @@ pub async fn Pool::rollback(self : Pool) -> Unit {
           "resourceVersion": String(version),
           ..
         },
+        "spec": actual_spec,
         ..
       } &&
       uid == saved.uid else {
@@ -532,14 +615,27 @@ pub async fn Pool::rollback(self : Pool) -> Unit {
       { "op": "test", "path": "/metadata/resourceVersion", "value": version },
       { "op": "replace", "path": "/spec", "value": saved.spec },
     ]
-    let (status, _) = (self.transport)(
-      "PATCH",
-      self.resource_path(saved.target),
-      Some(patch),
-    )
-    if status < 200 || status >= 300 {
-      raise PoolError::Unavailable
+    guard saved.spec is Object(spec) else { raise PoolError::InvalidDeployment }
+    let desired_running = match spec.get("replicas") {
+      // The Kubernetes default for an omitted replica count is one.
+      None => true
+      Some(Number(replicas, ..)) if replicas >= 0 &&
+        replicas == replicas.round() => replicas > 0
+      _ => raise PoolError::InvalidDeployment
     }
+    intents.push({
+      node_id: saved.target.node_id,
+      desired_running,
+      changes_runtime: actual_spec != saved.spec,
+    })
+    if actual_spec != saved.spec {
+      plans.push((saved.target, patch))
+    }
+  }
+  before_apply(intents)
+  for plan in plans {
+    let (target, patch) = plan
+    self.patch_deployment(target, patch)
   }
   self.save({
     ..self.journal,
