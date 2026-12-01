@@ -55,6 +55,13 @@ The coursebook brand mark receives up to three characters from the localized
 project name. Check the text's line box against the fixed mark at mobile and
 desktop widths. Update the stylesheet URL when serving an updated stylesheet.
 
+Static portal rollouts previously replaced the old endpoint as soon as the
+new replica became ready. The production overlay waits five seconds before
+counting the replacement available, then gives the terminating container five
+seconds to serve stale routes. Sample public HTML and asset paths during the
+rollout as well as checking their final bytes. Kubernetes rollout completion
+alone does not prove that public ingress served throughout the transition.
+
 The separate PostgreSQL integration gate stopped after upgrading v1 because
 its shell assertion still expected schema v5. Assert the installed version
 against `schema_version` in the database contract suite. Copy the migrated
