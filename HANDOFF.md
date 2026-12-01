@@ -51,6 +51,10 @@ the slide deck before caching it and leave the article readable when presentatio
 loading fails. Release evidence and the healthy presentation check are in the
 portal ledger.
 
+The coursebook brand mark receives up to three characters from the localized
+project name. Check the text's line box against the fixed mark at mobile and
+desktop widths. Update the stylesheet URL when serving an updated stylesheet.
+
 The separate PostgreSQL integration gate stopped after upgrading v1 because
 its shell assertion still expected schema v5. Assert the installed version
 against `schema_version` in the database contract suite. Copy the migrated
