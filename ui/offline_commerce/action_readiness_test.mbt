@@ -16,9 +16,15 @@ test "quote controls follow their own blockers and ignore unrelated historical d
       "ApprovedLegalTemplatesPending", "ReadinessEvidenceExpired",
     ],
   })
-  assert_true(blocked.contains("商务配置尚未就绪"))
+  assert_true(blocked.contains("商务验收凭证已过期"))
   assert_true(blocked.contains("disabled>按承诺函价目报价"))
   assert_false(blocked.contains("请在下方确认申请档位报价"))
+  let missing = @offline_commerce.render({
+    ..state,
+    readiness_blocker_codes: ["ReadinessEvidenceMissing"],
+  })
+  assert_true(missing.contains("商务验收凭证未配置"))
+  assert_true(missing.contains("disabled>按承诺函价目报价"))
   let historical = @offline_commerce.render({
     ..state,
     readiness_blocker_codes: [

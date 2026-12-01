@@ -248,9 +248,9 @@ fn constant_time_equal(left : String, right : String) -> Bool {
   difference == 0
 }
 
-///| A missing document is an intentional pending state. A configured document
-
 ///|
+/// Missing and expired proofs leave commerce pending. Validate the signed
+/// content at startup and let commerce evaluate its expiry per operation.
 /// Kubernetes projected Secret files are symlinks. Their resolved target is
 /// accepted only when it stays beneath the configured mount and is regular.
 async fn load_offline_readiness_evidence(
@@ -290,9 +290,9 @@ async fn load_offline_readiness_evidence(
       if document.schema_version != @offline.offline_readiness_schema_version ||
         document.issued_unix_ms <= 0L ||
         document.issued_unix_ms > now_unix_ms ||
-        document.expires_unix_ms <= now_unix_ms ||
-        document.expires_unix_ms >
-        document.issued_unix_ms + @offline.offline_readiness_maximum_validity_ms ||
+        document.expires_unix_ms <= document.issued_unix_ms ||
+        document.expires_unix_ms - document.issued_unix_ms >
+        @offline.offline_readiness_maximum_validity_ms ||
         document.signature.length() != 64 ||
         !constant_time_equal(
           document.signature,

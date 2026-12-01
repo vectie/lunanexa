@@ -245,7 +245,8 @@ async test "offline commerce chain fails closed until every deployment proof exi
   assert_true(readiness.body.contains("MoonLeafPdfRendererPending"))
   assert_true(readiness.body.contains("CjkFontsPending"))
   assert_true(readiness.body.contains("ApprovedLegalTemplatesPending"))
-  assert_true(readiness.body.contains("ReadinessEvidenceExpired"))
+  assert_true(readiness.body.contains("ReadinessEvidenceMissing"))
+  assert_false(readiness.body.contains("ReadinessEvidenceExpired"))
   assert_true(
     readiness.body.contains("ReadinessArtifactDispatcherHeartbeatStale"),
   )
@@ -269,7 +270,7 @@ async test "offline commerce chain fails closed until every deployment proof exi
   // Only the blockers for the capabilities this route requires cross the gate.
   assert_true(blocked.body.contains("ApprovedLegalTemplatesPending"))
   assert_true(blocked.body.contains("FinanceLegalPolicyPending"))
-  assert_true(blocked.body.contains("ReadinessEvidenceExpired"))
+  assert_true(blocked.body.contains("ReadinessEvidenceMissing"))
   assert_false(blocked.body.contains("MoonLeafPdfRendererPending"))
   // A route whose required capability set differs reports its own blockers.
   let unproven_generation : @offline.ArtifactGenerationRequest = {

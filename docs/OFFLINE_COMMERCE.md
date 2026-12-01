@@ -202,8 +202,10 @@ uses mode `0400`. The document has schema
 `lunanexa.offline-commerce-readiness.v1`, an issue/expiry window of at most 31
 days, exactly one entry for every capability, unique retained `evidence_ref`
 values, and an HMAC-SHA256 signature over the canonical material. Omitting both
-variables is supported and intentionally reports `OfflineCommerceAdaptersPending`;
-partial, malformed, expired, ambiguous, or forged configuration stops startup.
+variables reports `ReadinessEvidenceMissing` and leaves commerce pending.
+A correctly signed document that has expired allows controller startup and
+continues to block new commerce actions with `ReadinessEvidenceExpired`.
+Partial, malformed, ambiguous, or forged configuration stops startup.
 Initiating side-effect routes return `503 OfflineCommerceNotReady` with blocker
 codes when required capabilities are unavailable. Terminal callbacks remain
 authenticated and reachable after readiness expiry so issued work can always

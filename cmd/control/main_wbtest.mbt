@@ -230,6 +230,31 @@ async test "signed offline readiness document is bounded and fail closed" {
     load_offline_readiness_evidence(Some(path), Some(secret), now),
     (signed.capabilities, signed.expires_unix_ms),
   )
+  assert_eq(
+    load_offline_readiness_evidence(
+      Some(path),
+      Some(secret),
+      signed.expires_unix_ms,
+    ),
+    (signed.capabilities, signed.expires_unix_ms),
+  )
+  let invalid_window = { ..unsigned, expires_unix_ms: unsigned.issued_unix_ms, }
+  let invalid_window = {
+    ..invalid_window,
+    signature: @offline.offline_readiness_signature(invalid_window, secret),
+  }
+  @fs.write_file(
+    path,
+    invalid_window.to_json().stringify(),
+    create_mode=CreateOrTruncate,
+    permission=0o600,
+  )
+  try load_offline_readiness_evidence(Some(path), Some(secret), now) catch {
+    Failure::Failure(_) => ()
+    error => raise error
+  } noraise {
+    _ => fail("the loader accepted a signed but invalid evidence window")
+  }
   // The signing tool writes `to_json().stringify(indent=2)`. The loader must
   // accept that exact encoding, not only the hand-built fixture above.
   @fs.write_file(

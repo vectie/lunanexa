@@ -118,7 +118,9 @@ async fn ApiService::offline_readiness(
   if self.offline_template_scope_gate(None) is Some(_) {
     blockers.push("ReadinessTemplateApprovalScopeMissing")
   }
-  if self.offline_commerce_capabilities_expires_unix_ms <= now_unix_ms {
+  if self.offline_commerce_capabilities_expires_unix_ms == 0L {
+    blockers.push("ReadinessEvidenceMissing")
+  } else if self.offline_commerce_capabilities_expires_unix_ms <= now_unix_ms {
     blockers.push("ReadinessEvidenceExpired")
   }
   if self.artifact_worker_callback_token is None {

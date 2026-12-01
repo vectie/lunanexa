@@ -1011,7 +1011,9 @@ async test "configured readiness is evaluated rather than inferred" {
     "",
   )
   assert_true(expired.body.contains("ReadinessEvidenceExpired"))
+  assert_false(expired.body.contains("ReadinessEvidenceMissing"))
   assert_true(expired.body.contains("OfflineCommerceAdaptersPending"))
+  assert_eq(expired_service.handle(Get, "/health", {}, "").status, 200)
   let blocked = expired_service.handle(
     Post,
     "/v1/offline-commerce/operator/quotes",

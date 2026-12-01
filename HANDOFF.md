@@ -22,6 +22,11 @@ is visible in the same tenant and company. The successor can belong to a renewal
 order. A selection without a preview must still invalidate in-flight preview
 requests. Check packet, revision, and form before displaying a completed preview.
 
+Treat a normally expired commerce proof the same before and after controller
+restart. Authenticate the document and its original validity window before
+passing expiry to the commerce gate. Distinguish missing proof from expired
+proof and keep terminal callbacks reachable for work already issued.
+
 Existing model assignments remain observable while draining; new assignments
 still go through admission. Compare a heartbeat's observation time with its
 own freshness window. Confirm Kubernetes stop only after the current scale

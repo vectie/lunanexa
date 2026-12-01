@@ -34,6 +34,10 @@ configuration change, order activation or model start was performed during this
 read-only inspection. `PdfRenderer` is the contract enum name;
 `MoonLeafPdfRendererPending` is its diagnostic code, not a schema mismatch.
 
+An absent document reports `ReadinessEvidenceMissing`. An authentic document
+that lapses reports `ReadinessEvidenceExpired` across controller restarts.
+New commerce actions remain paused until fresh evidence is configured.
+
 ## Why each entry says what it says
 
 **Declared true — the artifact exists and was checked.**
