@@ -102,4 +102,12 @@ test "managed status distinguishes unknown observations from commanded stop" {
   assert_true(still_running.contains("Still running"))
   assert_true(still_running.contains("Stop requested"))
   assert_true(still_running.contains("disabled"))
+  let not_ready = deployment_item(
+    English,
+    { ..row, desired: Ready, observed: Degraded, },
+    None,
+  ).render_to_string()
+  assert_true(not_ready.contains("Not ready"))
+  let stopping = deployment_item(English, { ..row, observed: Degraded, }, None).render_to_string()
+  assert_true(stopping.contains("Stop unconfirmed"))
 }

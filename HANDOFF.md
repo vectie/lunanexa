@@ -69,6 +69,11 @@ reservation outcomes invalidate the cached action, while definite reservation
 rejections allow the same attempt to retry. A matching recorded reservation
 consumes the node selection and confirmation, keeping the chosen authorization.
 
+Kubernetes can acknowledge the Deployment generation while only the previous
+replica is ready. Require current updated, ready and available replica counts
+for both managed lifecycle and model-pool configuration. `Partial` confirms
+neither readiness nor stop; company status and handoff copy should reflect that.
+
 Run release scans from a clean source snapshot when ignored
 `output/glm-tools-release-20261125/prior-source` contains a preserved source tree.
 Keep scan coverage and rollback evidence separate. Preserve nested `moon.mod`

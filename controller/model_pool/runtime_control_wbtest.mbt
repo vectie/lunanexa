@@ -11,6 +11,7 @@ async test "generic Kubernetes adoption and retries preserve the runtime specifi
   let identity = Ref("existing-uid")
   let generation = Ref(1)
   let seen = Ref(1)
+  let updated = Ref(1)
   let pods : Ref[Array[Json]] = Ref([])
   let pod_reads = Ref(0)
   let transport : Transport = (verb, path, body) => {
@@ -59,6 +60,7 @@ async test "generic Kubernetes adoption and retries preserve the runtime specifi
         "status": {
           "observedGeneration": seen.val,
           "replicas": replicas.val,
+          "updatedReplicas": updated.val,
           "readyReplicas": replicas.val,
           "availableReplicas": replicas.val,
         },
@@ -70,6 +72,13 @@ async test "generic Kubernetes adoption and retries preserve the runtime specifi
   )
   assert_eq(control("status"), "Running")
   assert_true(writes.is_empty())
+  generation.val += 1
+  seen.val = generation.val
+  updated.val = 0
+  // The controller has seen the new spec, but the old replica still serves.
+  assert_eq(control("status"), "Partial")
+  updated.val = 1
+  assert_eq(control("status"), "Running")
   assert_eq(control("start"), "Running")
   assert_true(writes.is_empty())
   assert_eq(control("stop"), "Partial")

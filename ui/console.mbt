@@ -9614,6 +9614,8 @@ fn deployment_item(
         )
       _ => deployment_state_badge(locale, deployment.observed)
     }
+  } else if managed && deployment.observed == Degraded {
+    status_badge(localized(locale, "Not ready", "尚未就绪"), "warning")
   } else {
     deployment_state_badge(locale, deployment.observed)
   }

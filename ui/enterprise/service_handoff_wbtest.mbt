@@ -23,6 +23,21 @@ test "partial and unavailable model services retain their reference and expose a
     assert_true(html.contains("Copy service reference"))
     assert_true(html.contains("platform operator"))
     assert_true(html.contains("Model: model.chat"))
+    assert_true(
+      html.contains(
+        if status == "Partial" {
+          "Service not ready"
+        } else {
+          "Service status unavailable"
+        },
+      ),
+    )
+    assert_false(html.contains("Partially stopped"))
+    let overview = render({ ..state, route: Overview, })
+    if status == "Partial" {
+      assert_true(overview.contains("Service not ready"))
+    }
+    assert_true(overview.contains("View service"))
     assert_eq(
       state.deliveries.external_model.unwrap().service_id,
       "existing-service",

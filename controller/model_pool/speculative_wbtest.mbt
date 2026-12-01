@@ -104,6 +104,13 @@ test "old healthy replica and submitted arguments are not configuration readines
       },
       {
         "observedGeneration": 10,
+        "replicas": 1,
+        "updatedReplicas": 0,
+        "readyReplicas": 1,
+        "availableReplicas": 1,
+      },
+      {
+        "observedGeneration": 10,
         "replicas": 2,
         "updatedReplicas": 1,
         "readyReplicas": 1,

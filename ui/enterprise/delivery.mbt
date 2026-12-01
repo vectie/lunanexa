@@ -602,9 +602,7 @@ fn delivery_overview(
                           locale, "Starting; inference is not ready yet", "启动中 · 推理尚未就绪",
                         )
                       "Partial" =>
-                        copy(
-                          locale, "Operator attention required", "需管理员处理",
-                        )
+                        copy(locale, "Service not ready", "服务尚未就绪")
                       _ =>
                         copy(locale, "Status unavailable", "状态暂不可用")
                     }
@@ -614,7 +612,11 @@ fn delivery_overview(
                   type_="button",
                   class="primary-button",
                   on_click=command(emit, Navigate(Models)),
-                  copy(locale, "Open model API", "打开模型 API"),
+                  if service.ready {
+                    copy(locale, "Open model API", "打开模型 API")
+                  } else {
+                    copy(locale, "View service", "查看服务状态")
+                  },
                 ),
               ])
             None => @html.nothing
@@ -1040,13 +1042,10 @@ fn delivery_panel_view(
                       locale, "Stopped; model files retained", "已停止 · 模型文件保留",
                     )
                   "Partial" =>
-                    copy(
-                      locale, "Partially stopped; operator attention required", "部分停止 · 需管理员处理",
-                    )
+                    copy(locale, "Service not ready", "服务尚未就绪")
                   "Unavailable" =>
                     copy(
-                      locale, "Control status unavailable; no stop is confirmed",
-                      "控制状态暂不可用 · 尚未确认停止",
+                      locale, "Service status unavailable", "服务状态暂不可用",
                     )
                   _ =>
                     copy(
@@ -1058,8 +1057,8 @@ fn delivery_panel_view(
                 @html.p(
                   class="notice is-warning",
                   copy(
-                    locale, "Ask the platform operator to check this deployment. Keep the current service reference; do not start another service to replace it.",
-                    "请平台管理员检查此部署；保留当前服务记录，避免重复创建服务。",
+                    locale, "If this persists, send the service reference to the platform operator.",
+                    "若持续异常，请复制服务信息并发给平台管理员。",
                   ),
                 )
               } else {

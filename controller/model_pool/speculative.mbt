@@ -86,7 +86,7 @@ fn configuration_observation(
   let unknown : ReplicaConfiguration = { speculative_tokens: -1, ready: false, }
   guard value
     is {
-      "metadata": { "generation": Number(generation, ..), .. },
+      "metadata": { "generation": Number(_, ..), .. },
       "spec": {
         "replicas": 1,
         "template": { "spec": { "containers": Array(containers), .. }, .. },
@@ -111,23 +111,9 @@ fn configuration_observation(
     _ => return unknown
   }
   let observed = observed_speculative_tokens(args)
-  let rolled_out = match value {
-    {
-      "status": {
-        "observedGeneration": Number(seen, ..),
-        "replicas": 1,
-        "updatedReplicas": 1,
-        "readyReplicas": 1,
-        "availableReplicas": 1,
-        ..
-      },
-      ..
-    } => seen >= generation
-    _ => false
-  }
   {
     speculative_tokens: observed,
-    ready: rolled_out &&
+    ready: deployment_single_replica_ready(value) &&
     args == runtime_args(selection, tokens, tuning~, profile~) &&
     (image == "" || actual_image == image),
   }

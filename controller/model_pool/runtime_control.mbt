@@ -109,21 +109,30 @@ pub fn kubernetes_runtime_control(
           "Stopped"
         }
       }
-      {
-        "metadata": { "generation": Number(generation, ..), .. },
-        "spec": { "replicas": 1, .. },
-        "status": {
-          "observedGeneration": Number(seen, ..),
-          "replicas": 1,
-          "readyReplicas": 1,
-          "availableReplicas": 1,
-          ..
-        },
-        ..
-      } if seen >= generation => "Running"
+      _ if deployment_single_replica_ready(observed) => "Running"
       _ => "Partial"
     }
   }
+}
+
+///|
+/// An acknowledged spec and a ready old replica can coexist during rollout.
+fn deployment_single_replica_ready(deployment : Json) -> Bool {
+  deployment
+  is {
+    "metadata": { "generation": Number(generation, ..), .. },
+    "spec": { "replicas": 1, .. },
+    "status": {
+      "observedGeneration": Number(seen, ..),
+      "replicas": 1,
+      "updatedReplicas": 1,
+      "readyReplicas": 1,
+      "availableReplicas": 1,
+      ..
+    },
+    ..
+  } &&
+  seen >= generation
 }
 
 ///|
