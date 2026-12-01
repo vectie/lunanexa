@@ -261,6 +261,18 @@ pub async fn FileWorkspaceDirectory::snapshot(
 }
 
 ///|
+/// Returns the persisted lease by ID without running expiry maintenance.
+/// Observation callers must evaluate the lease's time window themselves.
+pub async fn FileWorkspaceDirectory::observe_lease(
+  self : FileWorkspaceDirectory,
+  lease_id : String,
+) -> @workspace.WorkspaceLease? {
+  self.mutex.acquire()
+  defer self.mutex.release()
+  self.leases.get(lease_id)
+}
+
+///|
 fn user_can_be_created(state : @workspace.WorkspaceUserState) -> Bool {
   state == UserInvited || state == UserActive
 }

@@ -36,6 +36,7 @@ pub async fn FileWorkspaceDirectory::create_user(Self, @workspace.WorkspaceUser)
 pub async fn FileWorkspaceDirectory::invite_user(Self, @workspace.WorkspaceUser) -> @workspace.WorkspaceUser
 pub async fn FileWorkspaceDirectory::issue_access_grant(Self, @workspace.WorkspaceAccessGrant, Int64) -> @workspace.WorkspaceAccessGrant
 pub async fn FileWorkspaceDirectory::issue_lease(Self, @workspace.WorkspaceLease, Int64) -> @workspace.WorkspaceLease
+pub async fn FileWorkspaceDirectory::observe_lease(Self, String) -> @workspace.WorkspaceLease?
 pub async fn FileWorkspaceDirectory::open(String, now_unix_ms? : Int64) -> Self
 pub async fn FileWorkspaceDirectory::open_postgres(@database.PostgresDatabase, now_unix_ms? : Int64) -> Self
 pub async fn FileWorkspaceDirectory::release_workload(Self, String, String, Int64) -> Unit

@@ -8,6 +8,7 @@ enum AccessOnboardingPersistence {
 pub struct AccessOnboardingStore {
   persistence : AccessOnboardingPersistence
   mut operations : Map[String, AccessOnboardingRecord]
+  mut enable_observation_after : String
   mutex : @async.Mutex
 }
 
@@ -129,6 +130,7 @@ pub async fn AccessOnboardingStore::open(
   let store : AccessOnboardingStore = {
     persistence: JournalFile(path),
     operations: Map([]),
+    enable_observation_after: "",
     mutex: Mutex(),
   }
   if @fs.exists(path) {
@@ -151,6 +153,7 @@ pub async fn AccessOnboardingStore::open_postgres(
   let store : AccessOnboardingStore = {
     persistence: JournalPostgres(database),
     operations: Map([]),
+    enable_observation_after: "",
     mutex: Mutex(),
   }
   match database.load_snapshot("access_onboarding", snapshot_schema_version) {
@@ -246,12 +249,35 @@ pub async fn AccessOnboardingStore::snapshot(
 ///|
 pub async fn AccessOnboardingStore::pending(
   self : AccessOnboardingStore,
+  observe_enablements_at? : Int64,
 ) -> Array[AccessOnboardingRecord] {
   self.mutex.acquire()
-  let result = sorted_operations(self.operations).filter(record => {
+  defer self.mutex.release()
+  let operations = sorted_operations(self.operations)
+  let result = operations.filter(record => {
     record.status == Running || record.status == RecoverableFailure
   })
-  self.mutex.release()
+  if observe_enablements_at is Some(now) {
+    let prepared = operations.filter(record => {
+      record.status == PreparedForEnablement &&
+      record.intent.expires_unix_ms > now
+    })
+    if !prepared.is_empty() {
+      // Prepared usually means waiting for an operator. Bound receipt checks
+      // per maintenance tick, advancing through the live records each time.
+      let start = prepared
+        .search_by(record => {
+          record.intent.operation_id > self.enable_observation_after
+        })
+        .unwrap_or(0)
+      let count = prepared.length().min(16)
+      for index in 0..<count {
+        result.push(prepared[(start + index) % prepared.length()])
+      }
+      self.enable_observation_after = prepared[(start + count - 1) %
+        prepared.length()].intent.operation_id
+    }
+  }
   result
 }
 

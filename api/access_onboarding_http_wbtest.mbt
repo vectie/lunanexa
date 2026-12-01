@@ -288,11 +288,69 @@ async test "one access package intent is resumable and enables only after contra
     ).status,
     401,
   )
+  let enable_path = "/v1/onboarding/access-packages/\{account.account_id}:enable"
+  let enable_body = "{\"organization_id\":\"org-friendly\"}"
+  let read_only = private_service.with_reconciliation_only(true)
+  let blocked = read_only.handle(Post, enable_path, headers, enable_body)
+  assert_eq(blocked.status, 503)
+  assert_true(blocked.body.contains("ReconciliationOnly"))
+  let prepared = onboarding.snapshot().operations[0]
+  assert_eq(prepared.status, PreparedForEnablement)
+  assert_eq(read_only.reconcile_access_onboarding(@async.now()), 0)
+  assert_eq(onboarding.snapshot().operations[0], prepared)
+  assert_eq(
+    directory.observe_lease(prepared.intent.lease_id).unwrap().state,
+    Requested,
+  )
+
+  // The lease commits independently. Failing the journal write reproduces a
+  // controller crash between activation and the Enabled checkpoint.
+  @fs.mkdir("\{temp}/onboarding.json.next")
+  let interrupted = private_service.handle(
+    Post,
+    enable_path,
+    headers,
+    enable_body,
+  )
+  assert_eq(interrupted.status, 503)
+  assert_true(interrupted.body.contains("AccessOnboardingJournalUnavailable"))
+  @fs.rmdir("\{temp}/onboarding.json.next")
+  let active = directory.observe_lease(prepared.intent.lease_id).unwrap()
+  assert_eq(active.state, Active)
+  let workspace_before = @fs.read_file("\{temp}/workspace.json").text()
+  let audit_before = service.handle(Get, "/v1/audit", headers, "").body
+  let reopened = @onboarding.AccessOnboardingStore::open(
+    "\{temp}/onboarding.json",
+  )
+  assert_eq(reopened.snapshot().operations[0], prepared)
+  let repairing = read_only.with_access_onboarding_store(reopened)
+  let without_membership = repairing.with_portal_store(
+    @portal_store.FilePortalStore::open("\{temp}/unrelated-portal.json"),
+  )
+  assert_eq(without_membership.reconcile_access_onboarding(@async.now()), 0)
+  assert_eq(reopened.snapshot().operations[0], prepared)
+  assert_eq(
+    repairing.reconcile_access_onboarding(prepared.intent.expires_unix_ms),
+    0,
+  )
+  assert_eq(reopened.snapshot().operations[0], prepared)
+  assert_eq(repairing.reconcile_access_onboarding(@async.now()), 1)
+  let repaired = reopened.snapshot().operations[0]
+  assert_eq(repaired.status, Completed)
+  assert_eq(repaired.step, Enabled)
+  assert_eq(repaired.intent, prepared.intent)
+  assert_eq(repaired.attempts, prepared.attempts)
+  assert_eq(repairing.reconcile_access_onboarding(@async.now()), 0)
+  assert_eq(reopened.snapshot().operations[0], repaired)
+  assert_eq(directory.observe_lease(prepared.intent.lease_id), Some(active))
+  assert_eq(@fs.read_file("\{temp}/workspace.json").text(), workspace_before)
+  assert_eq(service.handle(Get, "/v1/audit", headers, "").body, audit_before)
+  let private_service = private_service.with_access_onboarding_store(reopened)
   let private_enabled = private_service.handle(
     Post,
-    "/v1/onboarding/access-packages/\{account.account_id}:enable",
+    enable_path,
     headers,
-    "{\"organization_id\":\"org-friendly\"}",
+    enable_body,
   )
   assert_eq(private_enabled.status, 200)
   assert_true(private_enabled.body.contains("\"ready\":true"))

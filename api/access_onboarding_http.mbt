@@ -906,6 +906,53 @@ async fn ApiService::execute_webide_access_package(
 }
 
 ///|
+/// Repair an interrupted checkpoint from its already-active lease. A
+/// prepared intent by itself never authorizes the reconciler to enable access.
+async fn ApiService::observe_access_package_enabled(
+  self : ApiService,
+  journal : @onboarding.AccessOnboardingStore,
+  record : @onboarding.AccessOnboardingRecord,
+  now : Int64,
+) -> Bool {
+  let intent = record.intent
+  guard self.workspace_directory is Some(directory) &&
+    directory.observe_lease(intent.lease_id) is Some(lease) &&
+    lease.state == Active &&
+    lease.subject_ref == intent.subject_ref &&
+    lease.tenant_ref == intent.tenant_ref &&
+    lease.access == Developer &&
+    lease.starts_unix_ms <= now &&
+    lease.expires_unix_ms == intent.expires_unix_ms &&
+    lease.expires_unix_ms > now &&
+    lease.policy_receipt == "access-package-\{intent.fingerprint}" &&
+    self.account_store is Some(accounts) &&
+    self.portal_store is Some(portal) &&
+    accounts
+    .views()
+    .iter()
+    .find_first(account => account.account_id == intent.account_id)
+    is Some(account) &&
+    account.state == Active &&
+    @account.role_allows(account.roles, EnterpriseUser) else {
+    return false
+  }
+  let membership = portal.self_view_for_organization(
+      intent.subject_ref,
+      intent.organization_id,
+    ).membership catch {
+      _ => return false
+    }
+  guard access_package_record_matches(record, account, membership, now) &&
+    @portal.role_allows(membership.roles, Developer) else {
+    return false
+  }
+  let completed = journal.advance(intent.operation_id, Enabled, now) catch {
+    _ => return false
+  }
+  completed.status == Completed
+}
+
+///|
 /// Resumes every non-terminal access onboarding operation from its last
 /// durable checkpoint. Deterministic resource identifiers make a crash after
 /// a resource write but before its journal write safe to replay.
@@ -914,9 +961,15 @@ pub async fn ApiService::reconcile_access_onboarding(
   now_unix_ms : Int64,
 ) -> Int32 {
   guard self.access_onboarding_store is Some(journal) else { return 0 }
-  let pending = journal.pending()
+  let pending = journal.pending(observe_enablements_at=now_unix_ms)
   let mut completed = 0
   for record in pending {
+    if record.status == PreparedForEnablement {
+      if self.observe_access_package_enabled(journal, record, now_unix_ms) {
+        completed += 1
+      }
+      continue
+    }
     if record.intent.expires_unix_ms <= now_unix_ms {
       ignore(
         journal.fail(

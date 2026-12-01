@@ -91,6 +91,37 @@ async test "journal survives restart and resumes without skipping steps" {
   let completed = reopened.advance(intent.operation_id, Enabled, 1009L)
   assert_eq(completed.status, Completed)
   assert_eq(reopened.pending().length(), 0)
+  let steps : Array[@onboarding.AccessOnboardingStep] = [
+    AccountReady,
+    MembershipReady,
+    WorkspaceUserReady,
+    GrantReady,
+    LeaseReady,
+    Prepared,
+  ]
+  for index in 0..<18 {
+    let operation_id = "access-awaiting-\{index}"
+    ignore(reopened.begin({ ..intent, operation_id, }, 1010L))
+    for step in steps {
+      ignore(reopened.advance(operation_id, step, 1011L))
+    }
+  }
+  assert_true(reopened.pending().is_empty())
+  let prepared = reopened.snapshot().operations.filter(record => {
+    record.status == PreparedForEnablement
+  })
+  let first = reopened.pending(observe_enablements_at=1012L)
+  ignore(reopened.advance(first[0].intent.operation_id, Enabled, 1012L))
+  let second = reopened.pending(observe_enablements_at=1013L)
+  assert_eq(first.length(), 16)
+  assert_eq(second.length(), 16)
+  assert_eq(second[0], prepared[16])
+  let ids : Set[String] = Set([])
+  for record in first + second {
+    ids.insert(record.intent.operation_id)
+  }
+  assert_eq(ids.length(), 18)
+  assert_true(reopened.pending(observe_enablements_at=200000L).is_empty())
 }
 
 ///|

@@ -116,6 +116,7 @@ pub fn AccessOnboardingStep::to_repr(Self) -> @debug.Repr
 pub struct AccessOnboardingStore {
   persistence : AccessOnboardingPersistence
   mut operations : Map[String, AccessOnboardingRecord]
+  mut enable_observation_after : String
   mutex : @async.Mutex
 }
 pub async fn AccessOnboardingStore::advance(Self, String, AccessOnboardingStep, Int64) -> AccessOnboardingRecord
@@ -123,7 +124,7 @@ pub async fn AccessOnboardingStore::begin(Self, AccessOnboardingIntent, Int64) -
 pub async fn AccessOnboardingStore::fail(Self, String, String, String, Bool, Int64) -> AccessOnboardingRecord
 pub async fn AccessOnboardingStore::open(String) -> Self
 pub async fn AccessOnboardingStore::open_postgres(@database.PostgresDatabase) -> Self
-pub async fn AccessOnboardingStore::pending(Self) -> Array[AccessOnboardingRecord]
+pub async fn AccessOnboardingStore::pending(Self, observe_enablements_at? : Int64) -> Array[AccessOnboardingRecord]
 pub async fn AccessOnboardingStore::record(Self, String) -> AccessOnboardingRecord?
 pub async fn AccessOnboardingStore::retry(Self, String, Int64) -> AccessOnboardingRecord
 pub async fn AccessOnboardingStore::snapshot(Self) -> AccessOnboardingSnapshot
