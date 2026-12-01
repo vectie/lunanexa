@@ -67,6 +67,12 @@ failures with four bounded backoff intervals before exiting. Report a fixed
 failure reason. Authentication, TLS, and migration errors still fail on the
 first attempt.
 
+An already-billed hosted response may still be draining to the client. Keep its
+workload identity until deferred cleanup. Mark its reservation billed while
+holding the commercial lock, after the database commit, so the ledger is the
+only amount counted by admission and bill finalization. Failed writes keep the
+reservation until cleanup transfers it to the durable receipt recovery queue.
+
 A redeemed trial and an accepted invitation can return a target company ID
 before the browser has its membership. Clear the old scope and fence its
 responses before querying the organization list. A requested ID that is absent

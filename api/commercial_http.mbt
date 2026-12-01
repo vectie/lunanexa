@@ -536,6 +536,7 @@ async fn ApiService::handle_commercial_management_unlocked(
           serving.pending
           .values()
           .any(execution => {
+            !execution.billed &&
             execution.admission.organization_id == value.organization_id &&
             value.started_unix_ms <= execution.admission.now_unix_ms &&
             execution.admission.now_unix_ms < value.ended_unix_ms

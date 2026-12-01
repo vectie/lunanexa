@@ -93,6 +93,13 @@ async fn ApiService::apply_hosted_api_charge(
     observation.to_json().stringify(),
     Some(entry.to_json().stringify()),
   )
+  // Keep the request identity until its handler releases it. Durable usage now
+  // accounts for the request, even while a client is still reading its response.
+  if self.hosted_api is Some(serving) &&
+    serving.pending.get(response.workload_id) is Some(execution) &&
+    execution.terms == terms {
+    execution.billed = true
+  }
   ignore(self.pending_hosted_charges.remove(response.workload_id))
 }
 

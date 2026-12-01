@@ -3,6 +3,7 @@ priv struct HostedApiExecution {
   runtime : @runtimes.OpenAiTextRuntime
   terms : @store.HostedApiChargeTerms
   admission : @commercial.AdmissionRequest
+  mut billed : Bool
 }
 
 ///|
@@ -118,7 +119,9 @@ async fn ApiService::reserve_hosted_api(
   if serving.pending.contains(request.workload_id) ||
     serving.pending
     .values()
-    .count_if(execution => execution.terms.offer_id == offer.offer_id) >=
+    .count_if(execution => {
+      !execution.billed && execution.terms.offer_id == offer.offer_id
+    }) >=
     offer.maximum_concurrent_requests {
     return Err(
       api_error(
@@ -128,6 +131,7 @@ async fn ApiService::reserve_hosted_api(
   }
   let pending = serving.pending
     .values()
+    .filter(execution => !execution.billed)
     .map(value => value.admission)
     .to_array()
   for record in self.pending_hosted_charges.values() {
@@ -175,7 +179,12 @@ async fn ApiService::reserve_hosted_api(
     effective_from_unix_ms: offer.effective_from_unix_ms,
     effective_until_unix_ms: offer.effective_until_unix_ms,
   }
-  let execution : HostedApiExecution = { runtime, terms, admission, }
+  let execution : HostedApiExecution = {
+    runtime,
+    terms,
+    admission,
+    billed: false,
+  }
   serving.pending[request.workload_id] = execution
   Ok(execution)
 }

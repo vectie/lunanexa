@@ -151,6 +151,22 @@ async test "hosted API billing pins one successful receipt across price changes 
     failed_write_audit,
     hosted_terms=terms,
   )
+  let pending = service.hosted_api.unwrap().pending
+  pending[not_persisted.workload_id] = {
+    runtime,
+    terms,
+    admission: {
+      organization_id: terms.organization_id,
+      project_id: terms.project_id,
+      meter: @commercial.HOSTED_API_REQUEST_METER,
+      expected_quantity: 1L,
+      expected_cost: entry.amount,
+      required_capacity_units: 0L,
+      required_agreement_types: [],
+      now_unix_ms: not_persisted.timing.accepted_unix_ms,
+    },
+    billed: false,
+  }
   database.close()
   for _ in 0..<2 {
     try
@@ -161,8 +177,13 @@ async test "hosted API billing pins one successful receipt across price changes 
       _ => fail("hosted billing used a closed database")
     }
     assert_eq(commercial.snapshot(authority.organization_id), first)
+    assert_eq(pending.length(), 1)
+    assert_false(pending[not_persisted.workload_id].billed)
+    assert_true(service.pending_hosted_charges.is_empty())
   }
   service.release_hosted_api(not_persisted.workload_id)
+  service.release_hosted_api(not_persisted.workload_id)
+  assert_true(pending.is_empty())
   assert_eq(service.pending_hosted_charges.length(), 1)
   assert_true(
     service.pending_hosted_charges.contains(not_persisted.workload_id),
@@ -251,4 +272,141 @@ async test "hosted API billing pins one successful receipt across price changes 
   )
   assert_eq(statement.entry_ids.length(), 2)
   assert_eq(statement.total, @commercial.money(34L, "CNY", 2))
+  verify_hosted_settled_reservation(recovered, authority, response)
+}
+
+///|
+async fn verify_hosted_settled_reservation(
+  service : ApiService,
+  authority : @access.ApiAuthorization,
+  response : @contracts.WorkloadResponse,
+) -> Unit {
+  let now = @async.now()
+  let offer : @commercial.HostedApiOffer = {
+    offer_id: "hosted-reservation",
+    version: "v1",
+    model_alias: "hosted.reservation",
+    display_name: "Hosted reservation",
+    publisher: "Fixture provider",
+    state: Published,
+    price_per_request: @commercial.money(17L, "CNY", 2),
+    effective_from_unix_ms: now,
+    effective_until_unix_ms: now + 3600000L,
+    maximum_input_bytes: 4096,
+    maximum_output_tokens: 32,
+    maximum_concurrent_requests: 2,
+  }
+  let service = service.with_hosted_api(
+    {
+      offers: [offer],
+      grants: [
+        {
+          offer_id: offer.offer_id,
+          tenant_ref: authority.tenant_ref,
+          organization_id: authority.organization_id,
+          project_id: authority.project_id,
+          expires_unix_ms: offer.effective_until_unix_ms,
+        },
+      ],
+      upstreams: [
+        {
+          model_alias: offer.model_alias,
+          api_base: "https://provider.invalid/v1",
+          provider_model: "chat.fixture",
+          credential_ref: "fixture",
+        },
+      ],
+    },
+    { "fixture": "fixture-token" },
+  )
+  service.commercial_store.add_quota({
+    quota_id: "hosted-exact-two",
+    organization_id: authority.organization_id,
+    project_id: Some(authority.project_id),
+    meter: @commercial.HOSTED_API_REQUEST_METER,
+    maximum_quantity: 2L,
+    period_started_unix_ms: now,
+    period_ended_unix_ms: offer.effective_until_unix_ms,
+  })
+  service.persist_commercial_state()
+  let chat = decode_openai_chat(
+    "{\"model\":\"hosted.reservation\",\"messages\":[{\"role\":\"user\",\"content\":\"test\"}],\"max_tokens\":16}",
+  ).unwrap()
+  let (request, _) = openai_workload(
+    chat,
+    authority,
+    Map([]),
+    true,
+    now,
+    service.global_settings.request_budgets,
+  )
+  guard service.reserve_hosted_api(request, authority) is Ok(first) else {
+    fail("first request was not admitted")
+  }
+  let accepted = first.admission.now_unix_ms
+  let completed = accepted + 1L
+  let response = {
+    ..response,
+    workload_id: request.workload_id,
+    timing: {
+      accepted_unix_ms: accepted,
+      started_unix_ms: accepted,
+      first_output_unix_ms: completed,
+      completed_unix_ms: completed,
+    },
+    audit_receipt: "hosted-reservation-receipt",
+  }
+  service.store.commit_workload(
+    service.workload_result_key(request),
+    response,
+    service.next_audit(
+      authority.subject_ref,
+      "workload.complete",
+      response.workload_id,
+      "running",
+      "succeeded",
+      "accepted",
+      response.audit_receipt,
+      completed,
+    ),
+    hosted_terms=first.terms,
+  )
+  service.record_hosted_api_charge(response, authority, first.terms)
+  assert_true(service.hosted_api.unwrap().pending[request.workload_id].billed)
+  // The first response has yet to flush. Retain its identity, but its
+  // contribution to the commercial quota is now the durable ledger.
+  guard service.reserve_hosted_api(request, authority) is Err(duplicate) else {
+    fail("a duplicate reused the first request's reservation")
+  }
+  assert_true(duplicate.body.contains("HostedApiBusy"))
+  let second = { ..request, workload_id: "hosted-reservation-second", }
+  match service.reserve_hosted_api(second, authority) {
+    Ok(_) => ()
+    Err(reply) => fail("second request was not admitted: \{reply.body}")
+  }
+  let third = { ..request, workload_id: "hosted-reservation-third", }
+  guard service.reserve_hosted_api(third, authority) is Err(limited) else {
+    fail("request exceeded the quota of two")
+  }
+  assert_true(limited.body.contains("HostedApiCommercialLimit"))
+  service.release_hosted_api(second.workload_id)
+  let finalize : Json = {
+    "period_id": "hosted-reservation-statement",
+    "organization_id": authority.organization_id,
+    "started_unix_ms": Json(accepted),
+    "ended_unix_ms": Json(completed),
+    "billing_timezone": "UTC",
+    "currency": "CNY",
+    "scale": 2,
+    "finalized_by": "finance",
+    "finalized_unix_ms": Json(completed + 1L),
+  }
+  let finalized = service.handle(
+    Post,
+    "/v1/commercial/periods:finalize",
+    { "Authorization": "Bearer operator-token" },
+    finalize.stringify(),
+  )
+  assert_eq(finalized.status, 201, msg=finalized.body)
+  service.release_hosted_api(request.workload_id)
 }
