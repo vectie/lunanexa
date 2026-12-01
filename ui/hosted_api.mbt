@@ -141,7 +141,9 @@ fn hosted_api_offers_view(
                       } else {
                         @html.a(
                           href=hosted_api_setup_docs,
-                          localized(locale, "Upstream setup guide", "上游配置指南"),
+                          localized(
+                            locale, "Upstream setup guide", "上游配置指南",
+                          ),
                         )
                       }
                   },
