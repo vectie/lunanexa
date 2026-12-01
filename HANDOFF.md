@@ -51,6 +51,20 @@ the slide deck before caching it and leave the article readable when presentatio
 loading fails. Release evidence and the healthy presentation check are in the
 portal ledger.
 
+The separate PostgreSQL integration gate stopped after upgrading v1 because
+its shell assertion still expected schema v5. Assert the installed version
+against `schema_version` in the database contract suite. Copy the migrated
+fixture for control, registry, pool, and database contract tests. The shared
+leadership advisory lock caused cross-suite interference, and overlapping
+startup DDL blocked active fixture transactions. Serialize executables that
+use the same database and lock shared fixtures within each async test
+executable. Parallel queries within pool tests still exercise concurrent workers.
+
+Controller startup diagnostics distinguish database opening from leadership
+acquisition. Log only fixed reason categories. Repeated production failures
+occurred before leadership but lacked the underlying reason. The next
+controller release will emit the new diagnostics.
+
 ## 2026-11-27 · MoonBit 1.0 RC on Mac and all five cluster machines
 
 - Installed the official November 26 release candidate: `moonc v1.0.0-rc1+3c0520448`, `moon` / `moonrun 0.1.20261126 (ccd306a)`. This is 1.0 RC1, not the final 1.0 release. Official announcement: https://www.moonbitlang.com/blog/moonbit-1-0-rc.

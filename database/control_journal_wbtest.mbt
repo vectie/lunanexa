@@ -7,6 +7,8 @@ async test "receipt journal preserves checkpoints rolls back and restores after 
   guard name.has_suffix("_test") else {
     fail("journal regression requires an isolated *_test database")
   }
+  postgres_fixture_lock.acquire()
+  defer postgres_fixture_lock.release()
   let db = PostgresDatabase::open(url)
   let initial : Json = {
     "controller_epoch": "7",

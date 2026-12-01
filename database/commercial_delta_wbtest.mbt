@@ -7,6 +7,8 @@ async test "inference delta atomically preserves history and replay semantics" {
   guard name.has_suffix("_test") else {
     fail("isolated test database required")
   }
+  postgres_fixture_lock.acquire()
+  defer postgres_fixture_lock.release()
   let db = PostgresDatabase::open(url)
   let original : Json = {
     "schema_version": "test-v1",

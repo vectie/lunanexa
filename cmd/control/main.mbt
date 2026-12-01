@@ -556,7 +556,17 @@ async fn await_controller_leadership(
     )
   }
   for ;; {
-    match database.try_acquire_controller_leadership(holder_id) {
+    let leadership = database.try_acquire_controller_leadership(holder_id) catch {
+      @database.DatabaseError::ConnectionUnavailable(_)
+      | @database.DatabaseError::QueryFailed(_) as error => {
+        eprintln(
+          "[startup] PostgreSQL phase=leadership reason=\{database_startup_failure_reason(error)}",
+        )
+        raise error
+      }
+      error => raise error
+    }
+    match leadership {
       Some(token) => {
         println("[startup] acquired PostgreSQL controller leadership")
         return token
@@ -703,7 +713,18 @@ async fn main {
     "postgres" => {
       let database_url = required_environment("LUNANEXA_DATABASE_URL")
       validate_external_ha_postgres(database_url)
-      Some(@database.PostgresDatabase::open(database_url))
+      let opened = Ok(@database.PostgresDatabase::open(database_url)) catch {
+        error => Err(error)
+      }
+      match opened {
+        Ok(database) => Some(database)
+        Err(error) => {
+          eprintln(
+            "[startup] PostgreSQL phase=open reason=\{database_startup_failure_reason(error)}",
+          )
+          raise error
+        }
+      }
     }
     _ =>
       raise Failure::Failure(

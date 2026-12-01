@@ -58,6 +58,70 @@ test "external HA PostgreSQL URL requires one exact TLS identity parameter" {
 }
 
 ///|
+test "database startup diagnostics classify failures without exposing error details" {
+  let connection_errors = [
+    (
+      "ConnectionFailed(could not translate host name sentinel.internal to address)",
+      "dns_resolution",
+    ),
+    (
+      "FATAL: password authentication failed for user SECRET_SENTINEL", "authentication",
+    ),
+    ("SSL error: certificate verify failed for sentinel.internal", "tls"),
+    (
+      "FATAL: remaining connection slots are reserved for roles", "connection_capacity",
+    ),
+    ("FATAL: the database system is starting up", "database_not_ready"),
+    (
+      "connection to server at sentinel.internal failed: Connection refused", "connection_refused",
+    ),
+    (
+      "connection to server at sentinel.internal failed: No route to host", "network_unreachable",
+    ),
+    (
+      "connection to server at sentinel.internal failed: timeout expired", "timeout",
+    ),
+    (
+      "invalid URI query parameter: SECRET_SENTINEL", "invalid_connection_parameters",
+    ),
+    ("database completion pipe is unavailable", "worker_pool_unavailable"),
+    (
+      "unrecognized failure at postgresql://SECRET_SENTINEL@example.invalid/test",
+      "connection_unavailable",
+    ),
+  ]
+  for pair in connection_errors {
+    let (message, expected) = pair
+    assert_eq(
+      database_startup_failure_reason(
+        @database.DatabaseError::ConnectionUnavailable(message),
+      ),
+      expected,
+    )
+  }
+  assert_eq(
+    database_startup_failure_reason(
+      @database.DatabaseError::QueryFailed(
+        "could not translate host name sentinel.internal",
+      ),
+    ),
+    "dns_resolution",
+  )
+  assert_eq(
+    database_startup_failure_reason(
+      @database.DatabaseError::QueryFailed("SELECT SECRET_SENTINEL"),
+    ),
+    "query_failed",
+  )
+  assert_eq(
+    database_startup_failure_reason(
+      @database.DatabaseError::MigrationFailed("SELECT SECRET_SENTINEL"),
+    ),
+    "schema_migration_failed",
+  )
+}
+
+///|
 async test "signed offline readiness document is bounded and fail closed" {
   let now = @async.now()
   assert_eq(load_offline_readiness_evidence(None, None, now), ([], 0L))

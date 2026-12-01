@@ -1,4 +1,9 @@
 ///|
+/// Tests share the migration tables and snapshot domains. Some fixtures open
+/// another blocking migration connection while another test could hold a row.
+let postgres_fixture_lock : @async.Mutex = Mutex()
+
+///|
 /// The database these tests write to must be a disposable one. They overwrite
 /// snapshot rows and truncate projection tables, so pointing them at a live
 /// deployment silently destroys its state: that is exactly how the production
@@ -38,6 +43,8 @@ fn test_database_url() -> String? {
 ///|
 async test "related opaque snapshots commit and restore as one database operation" {
   guard test_database_url() is Some(url) else { return }
+  postgres_fixture_lock.acquire()
+  defer postgres_fixture_lock.release()
   let database = @database.PostgresDatabase::open(url)
   database.save_opaque_snapshots([
     ("commercial", "commercial-test-v1", "{\"revision\":1}"),
@@ -59,6 +66,8 @@ async test "related opaque snapshots commit and restore as one database operatio
 ///|
 async test "production account and client handoff snapshots are allowlisted" {
   guard test_database_url() is Some(url) else { return }
+  postgres_fixture_lock.acquire()
+  defer postgres_fixture_lock.release()
   let database = @database.PostgresDatabase::open(url)
   database.save_opaque_snapshot(
     "accounts", "account-test-v1", "{\"accounts\":[],\"sessions\":[]}",
@@ -80,6 +89,8 @@ async test "production account and client handoff snapshots are allowlisted" {
 ///|
 async test "controller startup snapshot domains load from a restored PostgreSQL database" {
   guard test_database_url() is Some(url) else { return }
+  postgres_fixture_lock.acquire()
+  defer postgres_fixture_lock.release()
   let database = @database.PostgresDatabase::open(url)
   defer database.close()
   let domains = [
@@ -102,6 +113,8 @@ async test "controller startup snapshot domains load from a restored PostgreSQL 
 ///|
 async test "exclusive delivery snapshot survives database reopen" {
   guard test_database_url() is Some(url) else { return }
+  postgres_fixture_lock.acquire()
+  defer postgres_fixture_lock.release()
   let database = @database.PostgresDatabase::open(url)
   database.save_opaque_snapshot(
     "exclusive_deliveries", "lunanexa.exclusive-deliveries.v1", "{\"operations\":[]}",
@@ -120,6 +133,8 @@ async test "exclusive delivery snapshot survives database reopen" {
 ///|
 async test "failed PostgreSQL batch rolls back and releases its mutex" {
   guard test_database_url() is Some(url) else { return }
+  postgres_fixture_lock.acquire()
+  defer postgres_fixture_lock.release()
   let database = @database.PostgresDatabase::open(url)
   defer database.close()
   database.save_opaque_snapshot(
@@ -152,6 +167,8 @@ async test "failed PostgreSQL batch rolls back and releases its mutex" {
 ///|
 async test "PostgreSQL leadership is exclusive and transfers after connection close" {
   guard test_database_url() is Some(url) else { return }
+  postgres_fixture_lock.acquire()
+  defer postgres_fixture_lock.release()
   let first = @database.PostgresDatabase::open(url)
   let second = @database.PostgresDatabase::open(url)
   defer second.close()

@@ -1,4 +1,8 @@
 ///|
+/// Both tests replace the same control snapshot and take the production lock.
+let postgres_fixture_lock : @async.Mutex = Mutex()
+
+///|
 /// The database these tests write to must be a disposable one. They overwrite
 /// snapshot rows and truncate projection tables, so pointing them at a live
 /// deployment silently destroys its state: that is exactly how the production
@@ -27,6 +31,8 @@ fn test_database_url() -> String? raise {
 ///|
 async test "core control state restores from PostgreSQL under leadership fencing" {
   guard test_database_url() is Some(url) else { return }
+  postgres_fixture_lock.acquire()
+  defer postgres_fixture_lock.release()
   let database = @database.PostgresDatabase::open(url)
   let standby = @database.PostgresDatabase::open(url)
   let migrated = @store.MemoryStore::new()
@@ -86,6 +92,8 @@ async test "core control state restores from PostgreSQL under leadership fencing
 ///|
 async test "incremental workload commits restore both indexes and audit atomically" {
   guard test_database_url() is Some(url) else { return }
+  postgres_fixture_lock.acquire()
+  defer postgres_fixture_lock.release()
   let database = @database.PostgresDatabase::open(url)
   database.save_opaque_snapshot(
     "control",

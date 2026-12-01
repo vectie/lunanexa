@@ -1,0 +1,112 @@
+----
+import {
+  "moonbitlang/async@0.22.11",
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+}
+----
+
+///|
+async fn main {
+  guard @env.args() is [_, directory, port_text] &&
+    @fs.exists(directory + "/data/PG_VERSION") else {
+    fail(
+      "PostgreSQL integration setup requires the temporary cluster from the shell launcher",
+    )
+  }
+  let port = @string.parse_int(port_text)
+  guard port >= 30000 &&
+    port < 50000 &&
+    @fs.exists(directory + "/.s.PGSQL.\{port}") else {
+    fail("PostgreSQL integration socket was not created by the shell launcher")
+  }
+  let scope = @env.get_env_var("LUNANEXA_POSTGRES_TEST_SCOPE").unwrap_or("full")
+  guard scope == "full" || scope == "ha" else {
+    fail("LUNANEXA_POSTGRES_TEST_SCOPE must be full or ha")
+  }
+  let psql = [
+    "-X",
+    "-v",
+    "ON_ERROR_STOP=1",
+    "-h",
+    directory,
+    "-p",
+    port.to_string(),
+    "-U",
+    "lunanexa",
+  ]
+  let template = "lunanexa_fixture_template"
+  guard @process.run(
+      "psql",
+      [..psql, "-d", "postgres", "-c", "CREATE DATABASE \{template}"],
+    ) ==
+    0 else {
+    fail("Could not create the migration fixture database")
+  }
+  guard @process.run(
+      "psql",
+      [..psql, "-d", template, "-f", "database/migrations/001_management.sql"],
+    ) ==
+    0 else {
+    fail("Could not install the legacy schema in the migration fixture")
+  }
+  let base = "postgresql://lunanexa@127.0.0.1:\{port}/"
+  let template_url = base + template + "?sslmode=disable"
+  guard @process.run("moon", ["run", "cmd/database", "--target", "native"], extra_env={
+      "LUNANEXA_DATABASE_URL": template_url,
+    }) ==
+    0 else {
+    fail("The real migration command failed")
+  }
+
+  // Fixtures that replace records or hold the same PostgreSQL advisory lock
+  // need separate databases. Each copy starts from the same upgraded schema.
+  let suites = [
+    ("lunanexa_database_test", ["database"]),
+    ("lunanexa_store_test", ["store"]),
+    ("lunanexa_registry_test", ["registry"]),
+  ]
+  let shared_packages = ["node", "scheduler", "telemetry", "deployment/store"]
+  if scope == "full" {
+    suites.push(("lunanexa_pool_test", ["pgclient"]))
+    shared_packages.append([
+      "internal/postgres", "account", "portal/store", "workspace/directory", "workspace/client_handoff/store",
+      "notifications/store", "observability", "commercial/offline/store", "nodelease/store",
+      "nodelease/credential/store", "api",
+    ])
+  }
+  suites.push(("lunanexa_test", shared_packages))
+  for suite in suites {
+    let (database, packages) = suite
+    guard @process.run(
+        "psql",
+        [
+          ..psql,
+          "-d",
+          "postgres",
+          "-c",
+          "CREATE DATABASE \{database} TEMPLATE \{template}",
+        ],
+      ) ==
+      0 else {
+      fail("Could not isolate PostgreSQL fixtures in \{database}")
+    }
+    // Black-box and white-box executables share each fixture database. Keep
+    // their startup DDL serial, while tests can still exercise concurrent SQL.
+    let args = [
+      "test", "--target", "native", "--deny-warn", "--no-parallelize", ..packages,
+    ]
+    let url = base + database + "?sslmode=disable"
+    guard @process.run("moon", args, extra_env={
+        "LUNANEXA_TEST_DATABASE_URL": url,
+      }) ==
+      0 else {
+      fail("PostgreSQL integration tests failed in \{database}")
+    }
+  }
+  println(
+    "PostgreSQL migration, leadership, pool, persistence, and restart tests passed",
+  )
+}

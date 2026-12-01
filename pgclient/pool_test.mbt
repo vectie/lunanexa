@@ -153,31 +153,17 @@ async test "the pool serves more concurrent statements than it has workers" {
 async test "consecutive statements on one lease report their own results" {
   guard test_url() is Some(url) else { return }
   let pool = @pgclient.PgPool::connect(url, workers=1)
+  defer pool.close()
   let connection = pool.acquire()
+  defer connection.release()
+  let lock_key = "918273646"
   let lock = connection.execute(
     "SELECT pg_try_advisory_lock($1::bigint)::text",
-    parameters=[Some("5496452340495695181")],
+    parameters=[Some(lock_key)],
   )
-  let shown = match lock.value(0, 0) {
-    Some(value) => value
-    None => "<none>"
-  }
-  println("probe lock=" + shown + " rows=" + lock.row_count().to_string())
+  assert_eq(lock.value(0, 0), Some("true"))
   let second = connection.execute("SELECT 2::text")
-  let shown_second = match second.value(0, 0) {
-    Some(value) => value
-    None => "<none>"
-  }
-  println("probe second=" + shown_second)
+  assert_eq(second.value(0, 0), Some("2"))
   let third = connection.execute("SELECT $1::text", parameters=[Some("three")])
-  let shown_third = match third.value(0, 0) {
-    Some(value) => value
-    None => "<none>"
-  }
-  println("probe third=" + shown_third)
-  let _ = connection.execute("SELECT pg_advisory_unlock($1::bigint)", parameters=[
-    Some("5496452340495695181"),
-  ])
-  connection.release()
-  pool.close()
+  assert_eq(third.value(0, 0), Some("three"))
 }

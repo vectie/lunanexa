@@ -247,10 +247,14 @@ With local `initdb`, `psql`, `postgres` and `libpq` installed:
 sh scripts/postgres-integration-test.sh
 ```
 
-The test creates a temporary loopback-only database, installs schema v1, upgrades
-it to v3 through the real MoonBit migration path, and attacks the native binding
-with SQL metacharacters, Unicode, control bytes, excessive statements and
-parameter counts. It also verifies exclusive controller leadership and failover,
-all HA snapshot adapters, tenant-scoped retries, projection allowlists,
-transaction rollback after a forged duplicate identity, registration restart
-recovery, and removal of all temporary state.
+The test starts a temporary loopback-only cluster, installs schema v1, and
+upgrades through the real MoonBit migration command. It copies the migrated
+database for the contract, control store, registry, and pool suites so their
+stored records and advisory locks stay isolated. Test executables sharing a
+database run sequentially, and fixtures that replace shared state acquire a
+test mutex. The database contract tests compare the installed version with the
+current schema constant. The full suite
+covers the native binding, connection pool, exclusive controller leadership and
+failover, HA snapshot adapters, tenant-scoped retries, projection allowlists,
+transaction rollback, and registration restart recovery. The harness removes
+the temporary cluster after the run.

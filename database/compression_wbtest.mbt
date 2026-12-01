@@ -1,4 +1,8 @@
 ///|
+// White-box fixtures run together in their own native executable.
+let postgres_fixture_lock : @async.Mutex = Mutex()
+
+///|
 async test "schema selects lz4 without rewriting existing snapshot values" {
   guard @env.get_env_var("LUNANEXA_TEST_DATABASE_URL") is Some(url) else {
     return
@@ -7,6 +11,8 @@ async test "schema selects lz4 without rewriting existing snapshot values" {
   guard name.has_suffix("_test") else {
     fail("compression regression requires an isolated *_test database")
   }
+  postgres_fixture_lock.acquire()
+  defer postgres_fixture_lock.release()
   let database = PostgresDatabase::open(url)
   defer database.close()
   let operation = database.begin_operation()
@@ -18,7 +24,7 @@ async test "schema selects lz4 without rewriting existing snapshot values" {
   let version = run(
     operation, "SELECT max(version)::text FROM lunanexa.schema_migrations",
   )
-  assert_eq(version.value(0, 0), Some("7"))
+  assert_eq(version.value(0, 0), Some(schema_version.to_string()))
   // A large value exercises TOAST, not just an inline uncompressed fixture.
   ignore(
     run(

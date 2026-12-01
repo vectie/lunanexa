@@ -1,6 +1,8 @@
 ///|
 async test "workload delta is atomic preserves snapshot and rejects stale epoch" {
   guard test_database_url() is Some(url) else { return }
+  postgres_fixture_lock.acquire()
+  defer postgres_fixture_lock.release()
   let database = @database.PostgresDatabase::open(url)
   defer database.close()
   let initial : Json = {
