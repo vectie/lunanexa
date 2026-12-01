@@ -113,6 +113,7 @@ pub struct ApiService {
   runtime : @runtimes.OpenAiTextRuntime
   external_text_route : ExternalTextRoute?
   hosted_api : HostedApiServing?
+  pending_hosted_charges : Map[String, @store.WorkloadResultRecord]
   shared_trial_text_route : ExternalTextRoute?
   shared_trial_offerings : Array[SharedTrialOffering]
   external_media_providers : Array[ExternalMediaProvider]
@@ -233,6 +234,7 @@ pub fn ApiService::new(
     runtime,
     external_text_route: None,
     hosted_api: None,
+    pending_hosted_charges: Map([]),
     shared_trial_text_route: None,
     shared_trial_offerings: [],
     external_media_providers: [],
@@ -352,6 +354,7 @@ pub fn ApiService::with_registry(
     runtime,
     external_text_route: None,
     hosted_api: None,
+    pending_hosted_charges: Map([]),
     shared_trial_text_route: None,
     shared_trial_offerings: [],
     external_media_providers: [],
@@ -472,6 +475,7 @@ pub fn ApiService::with_services(
     runtime,
     external_text_route: None,
     hosted_api: None,
+    pending_hosted_charges: Map([]),
     shared_trial_text_route: None,
     shared_trial_offerings: [],
     external_media_providers: [],
@@ -594,6 +598,7 @@ pub fn ApiService::with_control_plane(
     runtime,
     external_text_route: None,
     hosted_api: None,
+    pending_hosted_charges: Map([]),
     shared_trial_text_route: None,
     shared_trial_offerings: [],
     external_media_providers: [],

@@ -444,6 +444,34 @@ pub async fn FileStore::idempotent_record(
 }
 
 ///|
+/// Reads the durable hosted receipt needed to resolve one budget reservation.
+pub async fn FileStore::hosted_charge_receipt(
+  self : FileStore,
+  workload_id : String,
+) -> WorkloadResultRecord? {
+  self.mutex.acquire()
+  defer self.mutex.release()
+  self.state.workload_by_id.get(workload_id).filter(is_hosted_charge_receipt)
+}
+
+///|
+fn is_hosted_charge_receipt(record : WorkloadResultRecord) -> Bool {
+  record.hosted_terms is Some(_) &&
+  record.response.state == Succeeded &&
+  record.response.error is None
+}
+
+///|
+/// Rebuilds the hosted billing queue at controller startup from successful receipts.
+pub async fn FileStore::hosted_charge_receipts(
+  self : FileStore,
+) -> Array[WorkloadResultRecord] {
+  self.mutex.acquire()
+  defer self.mutex.release()
+  self.state.workload_by_id.values().filter(is_hosted_charge_receipt).to_array()
+}
+
+///|
 pub async fn FileStore::backup_snapshot(self : FileStore) -> String {
   self.mutex.acquire()
   let value = self.state.snapshot()

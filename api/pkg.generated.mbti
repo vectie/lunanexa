@@ -126,6 +126,7 @@ pub struct ApiService {
   runtime : @runtimes.OpenAiTextRuntime
   external_text_route : ExternalTextRoute?
   hosted_api : HostedApiServing?
+  pending_hosted_charges : Map[String, @vectie/lunanexa/store.WorkloadResultRecord]
   shared_trial_text_route : ExternalTextRoute?
   shared_trial_offerings : Array[SharedTrialOffering]
   external_media_providers : Array[ExternalMediaProvider]
@@ -193,8 +194,10 @@ pub async fn ApiService::reconcile_resource_reservations(Self) -> Unit
 pub async fn ApiService::reconcile_trial_api_keys(Self, Int64) -> (Int32, Int32, Int32)
 pub async fn ApiService::record_component_event(Self, String, Int64, @observability.OperationalSeverity, String, String, String, String, String, Int32, Int64) -> Unit
 pub async fn ApiService::record_external_export_proof(Self, @observability.ExternalExportProof, Int64) -> @observability.OperationalEvent
+pub async fn ApiService::restore_hosted_billing(Self) -> Unit
 pub async fn ApiService::run_contract_expiry_reconciler_forever(Self, Int32, Int64) -> Unit
 pub async fn ApiService::run_exclusive_lease_expiry_reconciler_forever(Self, Int32) -> Unit
+pub async fn ApiService::run_hosted_billing_forever(Self) -> Unit
 pub async fn ApiService::run_machine_commerce_reconciler_forever(Self, Int32) -> Unit
 pub async fn ApiService::run_model_benchmark_forever(Self) -> Unit
 pub async fn ApiService::run_notification_reconciler_forever(Self, Int32) -> Unit noraise

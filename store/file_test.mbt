@@ -25,6 +25,7 @@ fn hosted_charge_terms_fixture() -> @store.HostedApiChargeTerms {
     model_alias: "hosted-model",
     organization_id: "organization-test",
     project_id: "project-test",
+    subject_ref: None,
     price_minor_units: 23L,
     currency: "CNY",
     scale: 2,
@@ -219,6 +220,14 @@ async test "failed workload receipt does not poison either idempotency index" {
   guard @json.parse(restored.backup_snapshot()) is Object(fields) else {
     fail("expected a durable store snapshot")
   }
+  guard terms.to_json() is Object(legacy_terms) else {
+    fail("expected terms object")
+  }
+  ignore(legacy_terms.remove("subject_ref"))
+  let previous_terms : @store.HostedApiChargeTerms = @json.from_json(
+    Json::object(legacy_terms),
+  )
+  assert_eq(previous_terms, terms)
   fields["workload_results"] = [
     { "idempotency_key": "legacy-request", "response": legacy.to_json() },
   ]

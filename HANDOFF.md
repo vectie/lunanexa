@@ -96,6 +96,12 @@ internal result. They have no GPU node or accelerator charge. Existing GPU
 receipt replay also rates the original response workload ID instead of the
 new request's synthetic ID. Keep an in-flight budget reservation through
 rating, and wait for in-flight completions before finalizing their bill period.
+On a rating failure, retain the durable success as a budget reservation after
+the request exits. Rebuild outstanding reservations before accepting traffic
+after restart, even if the original offer is disabled. Retain the opaque
+billing subject on new receipts so the reconciler can post the original charge
+without a client retry. Old receipts without a recorded subject still accept
+an authorized replay. Never guess a billing subject from a current offer.
 
 ## 2026-11-27 · MoonBit 1.0 RC on Mac and all five cluster machines
 

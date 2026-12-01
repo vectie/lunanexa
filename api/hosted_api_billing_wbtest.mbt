@@ -47,8 +47,10 @@ async test "hosted API billing pins one successful receipt across price changes 
   )
   let integrations = @commercial_integrations.IntegrationStore::new()
   let service = ApiService::new(
-    durable, runtime, "operator-token", "inference-token", "node-token", "test",
-  ).with_commercial_persistence(commercial, integrations, database)
+      durable, runtime, "operator-token", "inference-token", "node-token", "test",
+    )
+    .with_commercial_persistence(commercial, integrations, database)
+    .with_hosted_api({ offers: [], grants: [], upstreams: [], }, Map([]))
   service.persist_commercial_state()
   let terms : @store.HostedApiChargeTerms = {
     offer_id: "offer-hosted-billing",
@@ -56,6 +58,7 @@ async test "hosted API billing pins one successful receipt across price changes 
     model_alias: "hosted.billing",
     organization_id: authority.organization_id,
     project_id: authority.project_id,
+    subject_ref: Some(authority.subject_ref),
     price_minor_units: 17L,
     currency: "CNY",
     scale: 2,
@@ -127,12 +130,28 @@ async test "hosted API billing pins one successful receipt across price changes 
   assert_eq(entry.rate_card_id, terms.offer_id)
   assert_eq(entry.rate_card_version, terms.offer_version)
   assert_eq(entry.amount, @commercial.money(17L, "CNY", 2))
-  database.close()
-
   let not_persisted = {
     ..response,
     workload_id: "hosted-billing-write-failure",
+    audit_receipt: "hosted-unrated-receipt",
   }
+  let failed_write_audit = service.next_audit(
+    authority.subject_ref,
+    "workload.complete",
+    not_persisted.workload_id,
+    "running",
+    "succeeded",
+    "accepted",
+    not_persisted.audit_receipt,
+    4500L,
+  )
+  durable.commit_workload(
+    "hosted-unrated-key",
+    not_persisted,
+    failed_write_audit,
+    hosted_terms=terms,
+  )
+  database.close()
   for _ in 0..<2 {
     try
       service.record_hosted_api_charge(not_persisted, authority, terms)
@@ -143,6 +162,11 @@ async test "hosted API billing pins one successful receipt across price changes 
     }
     assert_eq(commercial.snapshot(authority.organization_id), first)
   }
+  service.release_hosted_api(not_persisted.workload_id)
+  assert_eq(service.pending_hosted_charges.length(), 1)
+  assert_true(
+    service.pending_hosted_charges.contains(not_persisted.workload_id),
+  )
 
   let recovered_database = @database.PostgresDatabase::open(url)
   defer recovered_database.close()
@@ -158,6 +182,30 @@ async test "hosted API billing pins one successful receipt across price changes 
   ).with_commercial_persistence(
     recovered_commercial, integrations, recovered_database,
   )
+  recovered.restore_hosted_billing()
+  assert_eq(recovered.pending_hosted_charges.length(), 1)
+  assert_true(
+    recovered.pending_hosted_charges.contains(not_persisted.workload_id),
+  )
+  let finalize : Json = {
+    "period_id": "hosted-billing-statement",
+    "organization_id": authority.organization_id,
+    "started_unix_ms": Json(1000L),
+    "ended_unix_ms": Json(4000L),
+    "billing_timezone": "UTC",
+    "currency": "CNY",
+    "scale": 2,
+    "finalized_by": "finance",
+    "finalized_unix_ms": Json(4500L),
+  }
+  let finalized = recovered.handle(
+    Post,
+    "/v1/commercial/periods:finalize",
+    { "Authorization": "Bearer operator-token" },
+    finalize.stringify(),
+  )
+  assert_eq(finalized.status, 409)
+  assert_true(finalized.body.contains("BillingPeriodHasPendingCharges"))
   let receipt = reopened
     .idempotent_record("hosted-billing-receipt-key")
     .unwrap()
@@ -178,17 +226,29 @@ async test "hosted API billing pins one successful receipt across price changes 
     }
   }
   assert_eq(recovered_commercial.snapshot(authority.organization_id), first)
-  let statement = recovered_commercial.finalize_period(
-    "hosted-billing-statement",
-    authority.organization_id,
-    1000L,
-    4000L,
-    "UTC",
-    "CNY",
-    2,
-    "finance",
-    4500L,
+  recovered.reconcile_hosted_billing()
+  recovered.reconcile_hosted_billing()
+  assert_true(recovered.pending_hosted_charges.is_empty())
+  let restored = recovered_commercial.snapshot(authority.organization_id)
+  assert_eq(restored.ledger_entries.length(), 2)
+  assert_true(
+    restored.ledger_entries.all(charge => charge.amount == entry.amount),
   )
-  assert_eq(statement.entry_ids, [entry.entry_id])
-  assert_eq(statement.total, entry.amount)
+  assert_true(
+    restored.usage_observations.all(value => {
+      value.actor_ref == authority.subject_ref
+    }),
+  )
+  let finalized = recovered.handle(
+    Post,
+    "/v1/commercial/periods:finalize",
+    { "Authorization": "Bearer operator-token" },
+    finalize.stringify(),
+  )
+  assert_eq(finalized.status, 201, msg=finalized.body)
+  let statement : @commercial.FinalizedPeriod = @json.from_json(
+    @json.parse(finalized.body),
+  )
+  assert_eq(statement.entry_ids.length(), 2)
+  assert_eq(statement.total, @commercial.money(34L, "CNY", 2))
 }

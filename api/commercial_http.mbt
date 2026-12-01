@@ -546,6 +546,20 @@ async fn ApiService::handle_commercial_management_unlocked(
           true,
         )
       }
+      if self.pending_hosted_charges
+        .values()
+        .any(record => {
+          record.hosted_terms.map_or(false, terms => {
+            terms.organization_id == value.organization_id &&
+            value.started_unix_ms <= record.response.timing.accepted_unix_ms &&
+            record.response.timing.accepted_unix_ms < value.ended_unix_ms
+          })
+        }) {
+        return api_error(
+          409, "BillingPeriodHasPendingCharges", "wait for outstanding hosted charges before finalizing this bill",
+          true,
+        )
+      }
       let period = try
         self.commercial_store.finalize_period(
           value.period_id,

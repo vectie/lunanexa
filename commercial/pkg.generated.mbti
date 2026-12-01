@@ -369,6 +369,7 @@ pub fn CommercialStore::export_ledger_csv(Self, String, String, String?, Int64) 
 pub fn CommercialStore::finalize_period(Self, String, String, Int64, Int64, String, String, Int32, String, Int64) -> FinalizedPeriod raise CommercialError
 pub fn CommercialStore::from_durable_snapshot(CommercialDurableSnapshot) -> Self raise CommercialError
 pub fn CommercialStore::grant_role(Self, RoleGrant) -> Unit raise CommercialError
+pub fn CommercialStore::has_ledger_entry(Self, String) -> Bool
 pub fn CommercialStore::has_permission(Self, String, String, CommercialPermission, Int64) -> Bool
 pub fn CommercialStore::ingest_usage(Self, UsageObservation) -> IdempotencyResult raise CommercialError
 pub fn CommercialStore::new() -> Self

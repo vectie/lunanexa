@@ -1,10 +1,36 @@
 ///|
+fn hosted_charge_ids(
+  response : @contracts.WorkloadResponse,
+  terms : @store.HostedApiChargeTerms,
+) -> (String, String) {
+  let identity = digest_hex(
+    "lunanexa.hosted-api-charge.v1|\{response.workload_id}|\{terms.organization_id}|\{terms.project_id}",
+  )
+  ("usage-\{identity[:32]}", "charge-\{identity[32:]}")
+}
+
+///|
 /// Commit the accepted offer's fixed price for one successful, durable receipt.
 /// A replay uses the receipt's identity and pinned terms even after a price change.
 async fn ApiService::record_hosted_api_charge(
   self : ApiService,
   response : @contracts.WorkloadResponse,
   authority : @access.ApiAuthorization,
+  terms : @store.HostedApiChargeTerms,
+) -> Unit {
+  guard terms.organization_id == authority.organization_id &&
+    terms.project_id == authority.project_id &&
+    terms.subject_ref.map_or(true, subject => subject == authority.subject_ref) else {
+    raise Failure("hosted API receipt does not match its billing authority")
+  }
+  self.apply_hosted_api_charge(response, authority.subject_ref, terms)
+}
+
+///|
+async fn ApiService::apply_hosted_api_charge(
+  self : ApiService,
+  response : @contracts.WorkloadResponse,
+  subject_ref : String,
   terms : @store.HostedApiChargeTerms,
 ) -> Unit {
   if response.state != Succeeded || response.error is Some(_) {
@@ -14,9 +40,7 @@ async fn ApiService::record_hosted_api_charge(
     raise Failure("hosted API commercial persistence is unavailable")
   }
   let accepted = response.timing.accepted_unix_ms
-  guard terms.organization_id == authority.organization_id &&
-    terms.project_id == authority.project_id &&
-    @contracts.valid_identifier(terms.model_alias) &&
+  guard @contracts.valid_identifier(terms.model_alias) &&
     terms.price_minor_units > 0L &&
     response.execution_node_id is None &&
     accepted >= terms.effective_from_unix_ms &&
@@ -24,11 +48,7 @@ async fn ApiService::record_hosted_api_charge(
     response.timing.completed_unix_ms >= accepted else {
     raise Failure("hosted API receipt does not match its commercial terms")
   }
-  let identity = digest_hex(
-    "lunanexa.hosted-api-charge.v1|\{response.workload_id}|\{authority.organization_id}|\{authority.project_id}",
-  )
-  let event_id = "usage-\{identity[:32]}"
-  let entry_id = "charge-\{identity[32:]}"
+  let (event_id, entry_id) = hosted_charge_ids(response, terms)
   let rate : @commercial.RateCard = {
     rate_card_id: terms.offer_id,
     version: terms.offer_version,
@@ -47,9 +67,9 @@ async fn ApiService::record_hosted_api_charge(
   let observed = response.timing.completed_unix_ms.max(accepted + 1L)
   let observation : @commercial.UsageObservation = {
     event_id,
-    organization_id: authority.organization_id,
-    project_id: authority.project_id,
-    actor_ref: authority.subject_ref,
+    organization_id: terms.organization_id,
+    project_id: terms.project_id,
+    actor_ref: subject_ref,
     workload_id: response.workload_id,
     node_id: "",
     lease_epoch: 0L,
@@ -73,4 +93,57 @@ async fn ApiService::record_hosted_api_charge(
     observation.to_json().stringify(),
     Some(entry.to_json().stringify()),
   )
+  ignore(self.pending_hosted_charges.remove(response.workload_id))
+}
+
+///|
+fn ApiService::retain_unrated_hosted_receipt(
+  self : ApiService,
+  record : @store.WorkloadResultRecord,
+) -> Unit {
+  guard record.hosted_terms is Some(terms) else { return }
+  let (_, entry_id) = hosted_charge_ids(record.response, terms)
+  if !self.commercial_store.has_ledger_entry(entry_id) {
+    self.pending_hosted_charges[record.response.workload_id] = record
+  }
+}
+
+///|
+/// Load reservations before serving requests, including when an offer is removed.
+pub async fn ApiService::restore_hosted_billing(self : ApiService) -> Unit {
+  guard self.management_database is Some(_) else { return }
+  let records = self.store.hosted_charge_receipts()
+  self.commercial_mutex.acquire()
+  defer self.commercial_mutex.release()
+  records.each(record => self.retain_unrated_hosted_receipt(record))
+}
+
+///|
+async fn ApiService::reconcile_hosted_billing(self : ApiService) -> Unit {
+  let queued = {
+    self.commercial_mutex.acquire()
+    defer self.commercial_mutex.release()
+    self.pending_hosted_charges.values().to_array()
+  }
+  for record in queued {
+    guard record.hosted_terms is Some(terms) &&
+      terms.subject_ref is Some(subject_ref) else {
+      continue
+    }
+    self.apply_hosted_api_charge(record.response, subject_ref, terms) catch {
+      _ => ()
+    }
+  }
+}
+
+///|
+pub async fn ApiService::run_hosted_billing_forever(self : ApiService) -> Unit {
+  if self.reconciliation_only ||
+    (self.hosted_api is None && self.pending_hosted_charges.is_empty()) {
+    return
+  }
+  while true {
+    self.reconcile_hosted_billing()
+    @async.sleep(30000)
+  }
 }

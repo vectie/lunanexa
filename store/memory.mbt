@@ -31,6 +31,7 @@ pub(all) struct HostedApiChargeTerms {
   model_alias : String
   organization_id : String
   project_id : String
+  subject_ref : String?
   price_minor_units : Int64
   currency : String
   scale : Int32

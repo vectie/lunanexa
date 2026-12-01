@@ -1772,6 +1772,7 @@ async fn main {
     @env.get_env_var("LUNANEXA_MODEL_SERVICES_JSON"),
   )
   service.reconcile_model_services()
+  service.restore_hosted_billing()
   let (trial_keys_bound, trial_keys_capped, trial_keys_unresolved) = service.reconcile_trial_api_keys(
     @async.now(),
   )
@@ -1793,6 +1794,11 @@ async fn main {
           monitor_controller_leadership(database, holder_id, token)
         }
       _ => ()
+    }
+    if management_database is Some(_) {
+      group.spawn_bg(allow_failure=false) <| () => {
+        service.run_hosted_billing_forever()
+      }
     }
     group.spawn_bg(allow_failure=false) <| () => {
       service.run_notification_reconciler_forever(

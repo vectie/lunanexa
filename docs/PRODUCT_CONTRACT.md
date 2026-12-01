@@ -433,6 +433,10 @@ completion to the authorized company's billing project. Output limits and
 concurrent admission are enforced before forwarding. Retries of an already
 completed request replay its existing receipt without charging twice.
 Usage is recorded as a hosted API request, separate from accelerator usage.
+Successful receipts awaiting ledger persistence continue to reserve their
+project budget and keep the affected bill period open. The controller can
+recover those reservations after restart and post each charge at its original
+price without a new upstream call.
 Collections use the existing finalized-account payment process. Customer
 checkout and invoice issuance require the approved provider integrations.
 

@@ -319,3 +319,11 @@ pub fn CommercialStore::append_adjustment(
   self.entries[adjustment_id] = entry
   entry
 }
+
+///|
+pub fn CommercialStore::has_ledger_entry(
+  self : CommercialStore,
+  entry_id : String,
+) -> Bool {
+  self.entries.contains(entry_id)
+}

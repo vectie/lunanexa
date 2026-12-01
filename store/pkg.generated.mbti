@@ -80,6 +80,8 @@ pub async fn FileStore::controller_epoch(Self) -> Int64
 pub async fn FileStore::current_epoch_is_durable(Self) -> Bool
 pub async fn FileStore::fence_controller(Self, Int64) -> Unit
 pub async fn FileStore::heartbeats(Self) -> Array[@contracts.NodeHeartbeat]
+pub async fn FileStore::hosted_charge_receipt(Self, String) -> WorkloadResultRecord?
+pub async fn FileStore::hosted_charge_receipts(Self) -> Array[WorkloadResultRecord]
 pub async fn FileStore::idempotent_record(Self, String) -> WorkloadResultRecord?
 pub async fn FileStore::idempotent_result(Self, String) -> @contracts.WorkloadResponse?
 pub async fn FileStore::node_directive(Self, String) -> @contracts.NodeDirective?
@@ -118,6 +120,7 @@ pub(all) struct HostedApiChargeTerms {
   model_alias : String
   organization_id : String
   project_id : String
+  subject_ref : String?
   price_minor_units : Int64
   currency : String
   scale : Int32

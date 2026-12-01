@@ -130,6 +130,21 @@ async fn ApiService::reserve_hosted_api(
     .values()
     .map(value => value.admission)
     .to_array()
+  for record in self.pending_hosted_charges.values() {
+    if record.hosted_terms is Some(terms) {
+      pending.push({
+        ..admission,
+        organization_id: terms.organization_id,
+        project_id: terms.project_id,
+        expected_cost: {
+          minor_units: terms.price_minor_units,
+          currency: terms.currency,
+          scale: terms.scale,
+        },
+        now_unix_ms: record.response.timing.accepted_unix_ms,
+      })
+    }
+  }
   let decision = self.commercial_store.admit(admission, pending~) catch {
     _ =>
       return Err(
@@ -153,6 +168,7 @@ async fn ApiService::reserve_hosted_api(
     model_alias: offer.model_alias,
     organization_id: authority.organization_id,
     project_id: authority.project_id,
+    subject_ref: Some(authority.subject_ref),
     price_minor_units: offer.price_per_request.minor_units,
     currency: offer.price_per_request.currency,
     scale: offer.price_per_request.scale,
@@ -214,8 +230,12 @@ async fn ApiService::release_hosted_api(
   workload_id : String,
 ) -> Unit {
   guard self.hosted_api is Some(serving) else { return }
+  let record = self.store.hosted_charge_receipt(workload_id)
   self.commercial_mutex.acquire()
   defer self.commercial_mutex.release()
+  if record is Some(value) {
+    self.retain_unrated_hosted_receipt(value)
+  }
   ignore(serving.pending.remove(workload_id))
 }
 
