@@ -4224,13 +4224,11 @@ fn update_message(
       }
     }
     Portal(OfflineCommerce(OpenMachineAccess(order_id))) => {
-      let next = {
-        ..model,
-        portal: model.portal.update(
-          OfflineCommerce(OpenMachineAccess(order_id)),
-        ),
-      }
-      update(next, Portal(Navigate(MachineAccess)), emit)
+      let portal = model.portal.update(
+        OfflineCommerce(OpenMachineAccess(order_id)),
+      )
+      guard portal != model.portal else { return (model, @rabbita.none) }
+      update({ ..model, portal, }, Portal(Navigate(MachineAccess)), emit)
     }
     Portal(Navigate(route)) => {
       let portal = model.portal.update(Navigate(route))

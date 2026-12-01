@@ -1540,12 +1540,20 @@ pub fn EnterpriseState::update(
           }
         None => self
       }
-    OfflineCommerce(OpenMachineAccess(order_id)) =>
+    OfflineCommerce(OpenMachineAccess(order_id)) => {
+      guard self.offline_commerce.orders.any(order => {
+        order.order_id == order_id &&
+        Some(order.organization_id) == self.selected_organization_id &&
+        order.state == Fulfilled
+      }) else {
+        return self
+      }
       {
         ..self,
         route: MachineAccess,
         offline_commerce: self.offline_commerce.update(SelectOrder(order_id)),
       }
+    }
     ContractDocuments(OpenOrder(order_id)) =>
       {
         ..self,

@@ -42,6 +42,33 @@ fn resource_delivery_read(
 }
 
 ///|
+async fn finish_undertaking_allocation(
+  order_id : String,
+  submit : async () -> Bool,
+  read : async () -> Array[@ui.UndertakingAllocationRow],
+  wait : async () -> Unit noraise,
+) -> Array[@ui.UndertakingAllocationRow] {
+  if !submit() {
+    return read()
+  }
+  let mut rows = []
+  for _ in 0..<20 {
+    wait()
+    rows = read()
+    let order = rows.iter().find_first(row => row.order_id == order_id)
+    match order {
+      Some({ status: "ReadyForNodes", .. }) => {
+        ignore(submit())
+        return read()
+      }
+      Some({ status: "ActivatingAccess", .. }) => ()
+      _ => return rows
+    }
+  }
+  rows
+}
+
+///|
 fn resource_delivery_command(
   model : AppModel,
   reserve : Bool,
@@ -109,7 +136,19 @@ fn resource_delivery_command(
           ),
         )
       }
-      if allocate_undertaking {
+      let read_undertakings = async fn() -> Array[@ui.UndertakingAllocationRow] {
+        @json.from_json(
+          parse_console_json(
+            request(
+              "GET",
+              model.endpoint,
+              "/v1/undertaking-allocations",
+              model.credential,
+            ),
+          ),
+        )
+      }
+      let undertaking_orders = if allocate_undertaking {
         guard panel.undertaking_orders
           .iter()
           .find_first(row => row.order_id == panel.selected_undertaking_order)
@@ -124,7 +163,7 @@ fn resource_delivery_command(
           "node_ids": Json(panel.undertaking_selected_nodes),
           "readiness_confirmation": "allocate-idle-nodes:\{order.order_id}",
         }
-        for _ in 0..<20 {
+        let submit = async fn() -> Bool {
           let response = request(
             "POST",
             model.endpoint,
@@ -132,31 +171,17 @@ fn resource_delivery_command(
             model.credential,
             body=body.stringify(),
           )
-          let decoded = try @json.parse(response) catch {
-            _ => Json::null()
-          } noraise {
-            value => value
-          }
-          let still_activating = match decoded {
-            { "status": String("ActivatingAccess"), .. } => true
-            _ => false
-          }
-          if !still_activating {
-            break
-          }
-          @async.sleep(3000)
+          @json.parse(response) is { "status": "ActivatingAccess", .. }
         }
+        finish_undertaking_allocation(
+          order.order_id,
+          submit,
+          read_undertakings,
+          () => @async.sleep(3000),
+        )
+      } else {
+        read_undertakings()
       }
-      let undertaking_orders : Array[@ui.UndertakingAllocationRow] = @json.from_json(
-        parse_console_json(
-          request(
-            "GET",
-            model.endpoint,
-            "/v1/undertaking-allocations",
-            model.credential,
-          ),
-        ),
-      )
       let reservations : Array[@ui.ResourceReservationRow] = @json.from_json(
         parse_console_json(
           request(

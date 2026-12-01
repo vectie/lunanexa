@@ -192,18 +192,20 @@ pub fn undertaking_allocation_available(panel : ResourceDeliveryPanel) -> Bool {
     .iter()
     .find_first(row => {
       row.order_id == panel.selected_undertaking_order &&
-      (
-        row.status == "ReadyForAllocation" ||
-        row.status == "ActivatingAccess" ||
-        row.status == "ReadyForNodes"
-      )
+      undertaking_ready_to_allocate(row)
     })
     is Some(order) else {
     return false
   }
   !panel.loading &&
+  panel.error is None &&
   panel.undertaking_confirmed_idle &&
   panel.undertaking_selected_nodes.length().to_int64() == order.node_count
+}
+
+///|
+fn undertaking_ready_to_allocate(row : UndertakingAllocationRow) -> Bool {
+  row.status == "ReadyForAllocation" || row.status == "ReadyForNodes"
 }
 
 ///|
@@ -468,77 +470,96 @@ fn resource_delivery_view(
                   ])
                 None => @html.nothing
               },
-              @html.div(
-                class="record-actions",
-                state.nodes.map(node => {
-                  let available = resource_node_selectable(
-                    node,
-                    panel.reservations,
-                    true,
-                  )
+              if panel.error is None &&
+                panel.undertaking_orders.any(row => {
+                  row.order_id == panel.selected_undertaking_order &&
+                  undertaking_ready_to_allocate(row)
+                }) {
+                @html.fragment([
+                  @html.div(
+                    class="record-actions",
+                    state.nodes.map(node => {
+                      let available = resource_node_selectable(
+                        node,
+                        panel.reservations,
+                        true,
+                      )
+                      @html.button(
+                        type_="button",
+                        class="quiet-button",
+                        disabled=panel.loading || !available,
+                        attrs=@html.Attrs::build().aria_pressed(
+                          panel.undertaking_selected_nodes
+                          .contains(node.node_id)
+                          .to_string(),
+                        ),
+                        on_click=command(
+                          emit,
+                          ResourceDelivery(ToggleUndertakingNode(node.node_id)),
+                        ),
+                        node.node_id +
+                        (if available {
+                          ""
+                        } else {
+                          " · " +
+                          undertaking_node_unavailable_reason(
+                            state.locale,
+                            node,
+                          )
+                        }),
+                      )
+                    }),
+                  ),
+                  @html.p(
+                    localized(
+                      state.locale,
+                      "Confirm host-native and Kubernetes tasks are stopped; 0% GPU utilization alone is not proof of idleness.",
+                      "确认宿主机和 Kubernetes 任务均已停止；GPU 0% 利用率不代表机器空闲。",
+                    ),
+                  ),
                   @html.button(
                     type_="button",
                     class="quiet-button",
-                    disabled=panel.loading || !available,
+                    disabled=panel.loading,
                     attrs=@html.Attrs::build().aria_pressed(
-                      panel.undertaking_selected_nodes
-                      .contains(node.node_id)
-                      .to_string(),
+                      panel.undertaking_confirmed_idle.to_string(),
                     ),
                     on_click=command(
                       emit,
-                      ResourceDelivery(ToggleUndertakingNode(node.node_id)),
+                      ResourceDelivery(ConfirmUndertakingIdle),
                     ),
-                    node.node_id +
-                    (if available {
-                      ""
+                    if panel.undertaking_confirmed_idle {
+                      localized(
+                        state.locale,
+                        "Idle review confirmed",
+                        "已确认所选节点空闲",
+                      )
                     } else {
-                      " · " +
-                      undertaking_node_unavailable_reason(state.locale, node)
-                    }),
-                  )
-                }),
-              ),
-              @html.p(
-                localized(
-                  state.locale,
-                  "Confirm host-native and Kubernetes tasks are stopped; 0% GPU utilization alone is not proof of idleness.",
-                  "确认宿主机和 Kubernetes 任务均已停止；GPU 0% 利用率不代表机器空闲。",
-                ),
-              ),
-              @html.button(
-                type_="button",
-                class="quiet-button",
-                disabled=panel.loading,
-                attrs=@html.Attrs::build().aria_pressed(
-                  panel.undertaking_confirmed_idle.to_string(),
-                ),
-                on_click=command(emit, ResourceDelivery(ConfirmUndertakingIdle)),
-                if panel.undertaking_confirmed_idle {
-                  localized(
-                    state.locale,
-                    "Idle review confirmed",
-                    "已确认所选节点空闲",
-                  )
-                } else {
-                  localized(
-                    state.locale,
-                    "Confirm selected nodes are idle",
-                    "确认所选节点空闲",
-                  )
-                },
-              ),
-              @html.button(
-                type_="button",
-                class="primary-button",
-                disabled=!undertaking_allocation_available(panel),
-                on_click=command(emit, ResourceDelivery(AllocateUndertaking)),
-                localized(
-                  state.locale,
-                  "Allocate selected nodes",
-                  "下发所选整机",
-                ),
-              ),
+                      localized(
+                        state.locale,
+                        "Confirm selected nodes are idle",
+                        "确认所选节点空闲",
+                      )
+                    },
+                  ),
+                  @html.button(
+                    type_="button",
+                    class="primary-button",
+                    disabled=!undertaking_allocation_available(panel),
+                    on_click=command(
+                      emit,
+                      ResourceDelivery(AllocateUndertaking),
+                    ),
+                    localized(
+                      state.locale,
+                      "Allocate selected nodes",
+                      "下发所选整机",
+                    ),
+                  ),
+                ])
+              } else {
+                @html.nothing
+              },
             ])
           } else {
             @html.nothing

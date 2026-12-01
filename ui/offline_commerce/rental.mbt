@@ -52,7 +52,7 @@ fn rental_handoff(
   } else if operator && effective {
     Some(
       (
-        copy(state.locale, "Check & allocate machines", "检查并下发机器"),
+        copy(state.locale, "View machine delivery", "查看机器交付"),
         OpenAllocation(order.order_id),
       ),
     )
@@ -75,9 +75,12 @@ fn rental_handoff(
   }
   @html.section(class="offline-panel", [
     rental_quote_summary(state.locale, order),
-    if operator &&
-      (order.state == Draft || order.state == Quoted) &&
-      !quote_blockers(state).is_empty() {
+    if (!operator && order.state == Fulfilled) ||
+      (
+        operator &&
+        (order.state == Draft || order.state == Quoted) &&
+        !quote_blockers(state).is_empty()
+      ) {
       @html.nothing
     } else {
       @html.p(
@@ -114,8 +117,8 @@ fn rental_handoff(
           if operator {
             copy(
               state.locale,
-              "Undertaking approved. Check payment and allocate the quoted machines.",
-              "承诺函已批准。核对到账并下发报价对应机器。",
+              "Undertaking approved. Review machine delivery.",
+              "承诺函已批准，可查看机器交付。",
             )
           } else {
             copy(
@@ -240,11 +243,7 @@ pub fn rental_evidence_view(
           type_="button",
           class="primary-action",
           on_click=command(emit, OpenAllocation(order_id)),
-          copy(
-            state.locale,
-            "Check & allocate machines",
-            "检查并下发机器",
-          ),
+          copy(state.locale, "View machine delivery", "查看机器交付"),
         )
       } else {
         @html.nothing

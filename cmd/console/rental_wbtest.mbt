@@ -83,3 +83,76 @@ test "management rental handoffs select the same order and clear stale node conf
     order.order_id,
   )
 }
+
+///|
+async test "undertaking allocation reads while activation is in flight and writes only when the same order is ready" {
+  let history = []
+  let other : @ui.UndertakingAllocationRow = {
+    order_id: "other-order",
+    organization_id: "other-company",
+    purchaser_subject_ref: "purchaser",
+    node_count: 1L,
+    expires_unix_ms: None,
+    status: "ReadyForNodes",
+    node_ids: [],
+  }
+  let order = {
+    ..other,
+    order_id: "current-order",
+    organization_id: "current-company",
+  }
+  let states = ["ActivatingAccess", "ReadyForNodes", "Allocated"]
+  let mut reads = 0
+  let mut writes = 0
+  let result = finish_undertaking_allocation(
+    order.order_id,
+    () => {
+      history.push("POST")
+      writes += 1
+      writes == 1
+    },
+    () => {
+      history.push("GET")
+      let status = states[reads]
+      reads += 1
+      [other, { ..order, status, }]
+    },
+    () => history.push("wait"),
+  )
+  assert_eq(history, ["POST", "wait", "GET", "wait", "GET", "POST", "GET"])
+  assert_eq(result[1].status, "Allocated")
+}
+
+///|
+async test "undertaking allocation stops writing when activation remains pending or the order closes" {
+  for status in ["ActivatingAccess", "OrderClosed"] {
+    let mut writes = 0
+    let mut reads = 0
+    let rows : Array[@ui.UndertakingAllocationRow] = [
+      {
+        order_id: "current-order",
+        organization_id: "current-company",
+        purchaser_subject_ref: "purchaser",
+        node_count: 1L,
+        expires_unix_ms: None,
+        status,
+        node_ids: [],
+      },
+    ]
+    let result = finish_undertaking_allocation(
+      "current-order",
+      () => {
+        writes += 1
+        true
+      },
+      () => {
+        reads += 1
+        rows
+      },
+      () => (),
+    )
+    assert_true(result == rows)
+    assert_eq(writes, 1)
+    assert_eq(reads, if status == "ActivatingAccess" { 20 } else { 1 })
+  }
+}

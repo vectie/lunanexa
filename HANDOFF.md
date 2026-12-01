@@ -9,6 +9,13 @@ download grants, and fence results after organization or session changes.
 Reset scoped rental state when switching companies. Preserve retries for the
 same normalized company, terms and quote intent.
 
+The undertaking allocation endpoint returns `ActivatingAccess` before it can
+reserve nodes. Read the exact order's status during that interval. Submit the
+captured node selection again only once the same order is `ReadyForNodes`.
+After a failed resource read, refresh before allowing allocation from the
+cached panel. A customer machine link must still match a fulfilled order in
+the selected company when the click is processed.
+
 Existing model assignments remain observable while draining; new assignments
 still go through admission. Compare a heartbeat's observation time with its
 own freshness window. Confirm Kubernetes stop only after the current scale

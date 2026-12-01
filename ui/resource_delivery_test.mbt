@@ -70,6 +70,24 @@ test "undertaking allocation only enables exact quoted node count after review" 
     }),
   )
   assert_false(
+    @ui.undertaking_allocation_available({
+      ..reviewed,
+      undertaking_orders: [{ ..order, status: "ActivatingAccess", }],
+    }),
+  )
+  assert_true(
+    @ui.undertaking_allocation_available({
+      ..reviewed,
+      undertaking_orders: [{ ..order, status: "ReadyForNodes", }],
+    }),
+  )
+  assert_false(
+    @ui.undertaking_allocation_available({
+      ..reviewed,
+      error: Some("read failed"),
+    }),
+  )
+  assert_false(
     @ui.undertaking_allocation_available(reviewed.update(AllocateUndertaking)),
   )
 }

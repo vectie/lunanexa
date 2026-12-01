@@ -83,6 +83,8 @@ test "unsigned undertaking shows a pending signed term rather than a missing ord
   })
   assert_true(html.contains("已签租期结束：尚未签署"))
   assert_false(html.contains("订单授权截止：—"))
+  assert_false(html.contains("确认所选节点空闲"))
+  assert_false(html.contains("下发所选整机"))
 }
 
 ///|

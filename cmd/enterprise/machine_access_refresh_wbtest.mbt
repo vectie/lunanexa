@@ -15,6 +15,24 @@ test "fulfilled order opens IaaS, retains the current list and reads ready acces
     },
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  for status in [@offline.OfflineOrderState::UnderReconciliation, Cancelled] {
+    let stale = {
+      ..model,
+      portal: {
+        ..model.portal,
+        offline_commerce: {
+          ..model.portal.offline_commerce,
+          orders: [{ ..order, state: status, }],
+        },
+      },
+    }
+    let (ignored, _) = update(
+      stale,
+      Portal(OfflineCommerce(OpenMachineAccess(order.order_id))),
+      emit,
+    )
+    assert_true(ignored == stale)
+  }
   let (opening, _) = update(
     model,
     Portal(OfflineCommerce(OpenMachineAccess(order.order_id))),

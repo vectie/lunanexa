@@ -121,8 +121,23 @@ test "enterprise rental carries the order through documents payment and company 
     },
   }
   assert_true(render(allocated).contains("Open company machines"))
+  assert_false(
+    render(allocated).contains("Machine access opens after allocation"),
+  )
+  assert_true(
+    approved.update(OfflineCommerce(OpenMachineAccess(order.order_id))) ==
+    approved,
+  )
   assert_eq(
-    approved.update(OfflineCommerce(OpenMachineAccess(order.order_id))).route,
+    allocated.update(OfflineCommerce(OpenMachineAccess(order.order_id))).route,
     MachineAccess,
+  )
+  let switched = {
+    ..allocated,
+    selected_organization_id: Some("different-company"),
+  }
+  assert_true(
+    switched.update(OfflineCommerce(OpenMachineAccess(order.order_id))) ==
+    switched,
   )
 }
