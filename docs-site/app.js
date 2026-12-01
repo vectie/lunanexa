@@ -1,6 +1,14 @@
 (() => {
   "use strict";
 
+  const scriptSource = document.currentScript?.src;
+  const scriptUrl = scriptSource ? new URL(scriptSource) : null;
+  const releaseAssets = scriptUrl && scriptUrl.origin === window.location.origin &&
+    /\/releases\/[a-f0-9]{64}\/app\.js$/.test(scriptUrl.pathname)
+    ? new URL("./", scriptUrl)
+    : null;
+  const assetUrl = (path) => releaseAssets ? new URL(path, releaseAssets).href : path;
+
   const expectedContract = "moonbook.repository-coursebook.v1";
   const expectedEvidenceContract = "moonbook.repository-coursebook-evidence.v1";
   const state = {
@@ -135,7 +143,10 @@
   }
 
   async function loadJson(path, required) {
-    const response = await fetch(path, { headers: { Accept: "application/json" }, cache: "no-store" });
+    const response = await fetch(assetUrl(path), {
+      headers: { Accept: "application/json" },
+      cache: releaseAssets ? "default" : "no-store",
+    });
     if (!response.ok) {
       if (!required && response.status === 404) return null;
       throw new Error(`Unable to load ${path}.`);
@@ -351,7 +362,7 @@
     if (kind === "image") {
       if (!safeImagePath(block.src)) return null;
       const figure = element("figure", { className: "coursebook-image" });
-      figure.append(element("img", { attrs: { src: block.src, alt: block.alt || "", loading: "lazy", decoding: "async" } }));
+      figure.append(element("img", { attrs: { src: assetUrl(block.src), alt: block.alt || "", loading: "lazy", decoding: "async" } }));
       if (block.caption) figure.append(element("figcaption", { text: block.caption }));
       return figure;
     }
@@ -555,7 +566,18 @@
     $("[data-open-lecture]").hidden = !state.book.lecture?.page_ids?.includes(page.id);
     $("[data-open-lecture]").textContent = state.locale === "en" ? "Start presentation" : "开始上课";
     let directory=$("[data-course-directory]");if(!directory){directory=element("a",{attrs:{"data-course-directory":"",href:"?page=ai-course-map"}});directory.addEventListener("click",event=>{if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();navigate("ai-course-map");});$("[data-open-lecture]").after(directory);}directory.textContent=state.locale==="en"?"Course directory":"课程目录";directory.hidden=!page.id.startsWith("ai-")||page.id==="ai-course-map";
-    let manuscript=$("[data-course-manuscript]");if(!manuscript){manuscript=element("a",{attrs:{"data-course-manuscript":"",href:"./ai-speaker-script.html",target:"_blank",rel:"noopener"}});directory.after(manuscript);}manuscript.textContent=state.locale==="en"?"Chinese speaking script":"逐页讲稿";manuscript.hidden=!page.id.startsWith("ai-");
+    let manuscript = $("[data-course-manuscript]");
+    if (!manuscript) {
+      manuscript = element("a", { attrs: {
+        "data-course-manuscript": "",
+        href: assetUrl("./ai-speaker-script.html"),
+        target: "_blank",
+        rel: "noopener",
+      } });
+      directory.after(manuscript);
+    }
+    manuscript.textContent = state.locale === "en" ? "Chinese speaking script" : "逐页讲稿";
+    manuscript.hidden = !page.id.startsWith("ai-");
     const breadcrumbs = $("[data-breadcrumbs]");
     breadcrumbs.setAttribute("aria-label", t("breadcrumb", "Breadcrumb"));
     clear(breadcrumbs);

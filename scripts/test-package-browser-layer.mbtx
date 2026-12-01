@@ -80,12 +80,13 @@ async fn fixture_pack(
   dist : String,
   output : String,
   options~ : Array[String] = [],
+  site~ : String = "console",
 ) -> Unit {
   let result = @shell.Cmd(
     "moon",
     [
       "run", "scripts/package-browser-layer.mbtx", "--", base, dist, output, "test/browser:fixture",
-      ..options, "console",
+      ..options, site,
     ],
   ).output()
   result.check()
@@ -323,5 +324,65 @@ async fn main {
     versioned_asset.check()
     assert_eq(versioned_asset.stdout(), contents)
   }
-  println("Browser OCI compaction and two-phase release fixtures passed.")
+  let docs = root + "/coursebook"
+  @shell.Cmd("moon", [
+    "run", "scripts/prepare-coursebook-release.mbtx", "--", "stage", "docs-site",
+    docs,
+  ]).run()
+  guard @json.parse(@fs.read_file(docs + "/release.json").text())
+    is { "release": String(release), "files": Object(files), .. } else {
+    fail("Missing coursebook artifact information")
+  }
+  let docs_preload = root + "/coursebook-preload"
+  fixture_pack(
+    layout + ".tar",
+    docs + "/preload",
+    docs_preload,
+    options=["--preload", "--nginx-config", "images/nginx.docs.conf"],
+    site="docs",
+  )
+  let docs_activation = root + "/coursebook-activation"
+  fixture_pack(
+    docs_preload + ".oci.tar",
+    docs + "/publish",
+    docs_activation,
+    options=["--activate-docs"],
+    site="docs",
+  )
+  let (docs_preloaded, _) = fixture_read(docs_preload)
+  let (docs_activated, _) = fixture_read(docs_activation)
+  assert_eq(docs_activated.length(), docs_preloaded.length() + 1)
+  assert_eq(docs_activated[:docs_preloaded.length()].to_owned(), docs_preloaded)
+  let preload_archive = @shell.Cmd("tar", ["-tf", docs_preload + "/console.tar"]).output()
+  preload_archive.check()
+  assert_false(
+    preload_archive.stdout().contains("usr/share/nginx/html/index.html"),
+  )
+  assert_true(
+    preload_archive.stdout().contains("etc/nginx/conf.d/default.conf"),
+  )
+  for file in files.keys() {
+    assert_true(
+      preload_archive
+      .stdout()
+      .contains("usr/share/nginx/html/releases/" + release + "/" + file),
+    )
+  }
+  let publish_archive = @shell.Cmd("tar", [
+    "-tf",
+    docs_activation + "/console.tar",
+  ]).output()
+  publish_archive.check()
+  assert_true(
+    publish_archive.stdout().contains("usr/share/nginx/html/index.html"),
+  )
+  assert_true(
+    publish_archive.stdout().contains("usr/share/nginx/html/admin.html"),
+  )
+  assert_false(
+    publish_archive.stdout().contains("usr/share/nginx/html/releases/"),
+  )
+  println(
+    "Browser OCI compaction and two-phase portal and coursebook release fixtures passed.",
+  )
 }

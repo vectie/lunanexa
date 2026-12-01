@@ -119,6 +119,105 @@ test("bilingual first-day and WebIDE guides render clickable portal handoffs", {
   }
 });
 
+test("docs keep startup and classroom assets on the release that served the tab", {
+  skip: process.env.LUNANEXA_BROWSER_TEST !== "1", timeout: 30_000,
+}, async () => {
+  const require = createRequire(import.meta.url);
+  const { chromium } = require(process.env.LUNANEXA_PLAYWRIGHT || "playwright");
+  const origin = "https://guide.example.test";
+  const docs = "/docs/";
+  const releases = ["a".repeat(64), "b".repeat(64)];
+  const prefix = (release) => `${docs}releases/${release}/`;
+  const boot = ["coursebook.json", "coursebook-evidence.json", "coursebook.zh-CN.json"];
+  const scripts = ["app.js", "lecture.js", "lecture-studio.js", "whiteboard-studio.js", "speaker-script.js"];
+  const styles = ["styles.css", "lecture.css", "lecture-studio.css", "speaker-script.css"];
+  const screenshot = "images/console-overview.zh-CN.jpg";
+  const files = new Map(await Promise.all([
+    ...scripts.map(name => [name, "application/javascript"]),
+    ...styles.map(name => [name, "text/css"]),
+    ...[...boot, "ai-lecture.json"].map(name => [name, "application/json"]),
+    ["ai-speaker-script.html", "text/html"],
+    ["ai-speaker-script.md", "text/markdown"],
+    [screenshot, "image/jpeg"],
+  ].map(async ([name, contentType]) => [
+    name,
+    { contentType, body: await readFile(new URL(`./${name}`, import.meta.url)) },
+  ])));
+  const index = await readFile(new URL("./index.html", import.meta.url), "utf8");
+  let active = releases[0];
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.LUNANEXA_CHROME || undefined });
+  try {
+    const context = await browser.newContext();
+    await context.route("**/*", route => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname === docs) {
+        const body = index.replace(/"\.\/([^"?]+)\?v=[^"]+"/g, (attribute, name) =>
+          files.has(name) ? `"${prefix(active)}${name}"` : attribute
+        );
+        return route.fulfill({ contentType: "text/html", body });
+      }
+      if (pathname === `${docs}api/coursebook/ask`) {
+        return route.fulfill({ status: 503, json: { error: "Guide offline" } });
+      }
+      const release = releases.find(id => pathname.startsWith(prefix(id)));
+      const name = release && pathname.slice(prefix(release).length);
+      if (!files.has(name)) return route.fulfill({ status: 404 });
+      const asset = files.get(name);
+      if (name === "ai-speaker-script.html") {
+        const body = asset.body.toString("utf8").replaceAll('href="./?', 'href="../../?');
+        return route.fulfill({ ...asset, body });
+      }
+      return route.fulfill(asset);
+    });
+    const openGuide = async (query, release) => {
+      const page = await context.newPage();
+      const paths = [];
+      page.on("request", request => { paths.push(new URL(request.url()).pathname); });
+      await page.goto(`${origin}${docs}${query}`);
+      await page.locator("[data-article]").waitFor();
+      const bootRequests = paths.filter(path => boot.includes(path.split("/").at(-1)));
+      assert.deepEqual(bootRequests.sort(), boot.map(name => prefix(release) + name).sort());
+      assert.ok(!paths.some(path => path.endsWith("/ai-lecture.json")));
+      return { page, paths };
+    };
+
+    const old = await openGuide("?page=ai-start", releases[0]);
+    assert.equal(new URL(await old.page.locator("[data-course-manuscript]").getAttribute("href"), old.page.url()).pathname,
+      prefix(releases[0]) + "ai-speaker-script.html");
+    active = releases[1];
+    const current = await openGuide("?page=operator-console&view=advanced", releases[1]);
+    assert.equal(new URL(await current.page.locator(".coursebook-image img").getAttribute("src"), current.page.url()).pathname,
+      prefix(releases[1]) + screenshot);
+    await current.page.locator("[data-open-pet]").click();
+    await current.page.locator("[data-pet-input]").fill("How do I open a guide?");
+    const ask = current.page.waitForRequest(request => request.method() === "POST");
+    await current.page.locator("[data-pet-submit]").click();
+    assert.equal(new URL((await ask).url()).pathname, docs + "api/coursebook/ask");
+
+    await old.page.locator("[data-open-lecture]").click();
+    const presentation = old.page.locator(".lecture-shell[data-slide-id]");
+    await presentation.waitFor();
+    assert.equal(new URL(old.page.url()).pathname, docs);
+    assert.deepEqual(old.paths.filter(path => path.endsWith("/ai-lecture.json")), [prefix(releases[0]) + "ai-lecture.json"]);
+    const manuscriptHref = await presentation.locator(".speaker-script-links a").getAttribute("href");
+    const manuscript = new URL(manuscriptHref, old.page.url());
+    assert.equal(manuscript.pathname, prefix(releases[0]) + "ai-speaker-script.html");
+    assert.equal(manuscript.hash, "#" + await presentation.getAttribute("data-slide-id"));
+
+    const manuscriptPage = await context.newPage();
+    await manuscriptPage.goto(manuscript.href);
+    const download = manuscriptPage.waitForEvent("download");
+    await manuscriptPage.getByRole("link", { name: "下载 Markdown", exact: true }).click();
+    assert.equal(new URL((await download).url()).pathname, prefix(releases[0]) + "ai-speaker-script.md");
+    const back = manuscriptPage.locator('a[href*="?page=ai-course-map"]');
+    await back.click();
+    await manuscriptPage.waitForURL(`${origin}${docs}?page=ai-course-map`);
+    await manuscriptPage.locator("[data-article]").waitFor();
+  } finally {
+    await browser.close();
+  }
+});
+
 test("ordinary guide and course directory recover from optional classroom asset failures", {
   skip: process.env.LUNANEXA_BROWSER_TEST !== "1", timeout: 30_000,
 }, async () => {

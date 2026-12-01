@@ -1,6 +1,14 @@
 /* Structured teaching figures and a projection view for the existing coursebook. */
 (() => {
   "use strict";
+  const scriptSource = typeof document === "undefined" ? null : document.currentScript?.src;
+  const scriptUrl = scriptSource ? new URL(scriptSource) : null;
+  const releaseAssets = scriptUrl && scriptUrl.origin === location.origin &&
+    /\/releases\/[a-f0-9]{64}\/lecture\.js$/.test(scriptUrl.pathname)
+    ? new URL("./", scriptUrl)
+    : null;
+  const assetUrl = (path) => releaseAssets ? new URL(path, releaseAssets).href : path;
+
   const pick = (value, locale) => typeof value === "string" ? value : String(value?.[locale === "en" ? "en" : "zh"] ?? "");
   let markerSequence = 0;
   let measureContext;
@@ -252,7 +260,13 @@
       const elapsed = frames.slice(0, index).reduce((sum, f) => sum + f.minutes, 0); footer.append(previous, el("span", "lecture-position", `${index + 1} / ${frames.length} · ${elapsed}–${elapsed + frame.minutes} min`));
       const next = el("button", "", en ? "Next →" : "下一页 →"); next.disabled = index === frames.length - 1; next.addEventListener("click", () => show(index + 1)); footer.append(next); root.append(footer);
       const notes = el("aside", "lecture-notes"); notes.hidden = !notesOpen; notes.setAttribute("aria-label", en ? "Speaker notes" : "讲稿"); notes.append(el("strong", "", `${en ? "Speaking time" : "讲授时间"} · ${frame.minutes} min`));
-      const scriptLinks=el("p","speaker-script-links"),scriptLink=el("a","",en?"Complete Chinese script":"整套逐页讲稿");scriptLink.href=`./ai-speaker-script.html#${encodeURIComponent(frame.id)}`;scriptLink.target="_blank";scriptLink.rel="noopener";scriptLinks.append(scriptLink);notes.append(scriptLinks);
+      const scriptLinks = el("p", "speaker-script-links");
+      const scriptLink = el("a", "", en ? "Complete Chinese script" : "整套逐页讲稿");
+      scriptLink.href = assetUrl(`./ai-speaker-script.html#${encodeURIComponent(frame.id)}`);
+      scriptLink.target = "_blank";
+      scriptLink.rel = "noopener";
+      scriptLinks.append(scriptLink);
+      notes.append(scriptLinks);
       if(!en&&frame.speaking){
         const script=frame.speaking,verbatim=el("section","speaker-verbatim");verbatim.setAttribute("aria-label","逐字讲解稿");verbatim.append(el("h2","",`第 ${frame.number} / ${frames.length} 页 · ${elapsed}–${elapsed+frame.minutes} 分钟`),el("p","speaker-spoken",script.opening));
         if(script.steps.length)verbatim.append(el("p","speaker-direction","演示按钮会恢复该示例的初始数值。灰色操作提示不朗读。"));
@@ -277,7 +291,9 @@
     async function open(pageId, slideId, updateUrl = true) {
       const sourceUrl = location.href;
       if (!data) {
-        const response = await fetch("./ai-lecture.json", { cache: "no-store" });
+        const response = await fetch(assetUrl("./ai-lecture.json"), {
+          cache: releaseAssets ? "default" : "no-store",
+        });
         if (!response.ok) throw new Error("Unable to load class");
         const candidate = await response.json();
         if (candidate?.contract_version !== "lunanexa.ai-lecture.v1") throw new Error("Unsupported class data");

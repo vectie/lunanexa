@@ -45,6 +45,9 @@ rg -q '^docs-site/speaker-script.css$' "$docker_log"
 rg -q '^docs-site/speaker-script.js$' "$docker_log"
 rg -q '^docs-site/ai-lecture.json$' "$docker_log"
 rg -q '^docs-site/admin-report.js$' "$docker_log"
+rg -q '^docs-site/releases/[0-9a-f]{64}/coursebook.json$' "$docker_log"
+rg -q '^docs-site/releases/[0-9a-f]{64}/coursebook.zh-CN.json$' "$docker_log"
+rg -q '^docs-site/releases/[0-9a-f]{64}/ai-speaker-script.html$' "$docker_log"
 rg -q '^images/nginx.docs.conf$' "$docker_log"
 if rg -q '(^|/)(moon\.mod|\.mooncakes|_artifacts|_build)(/|$)' "$docker_log"; then
   printf '%s\n' 'coursebook build context leaked repository build inputs' >&2

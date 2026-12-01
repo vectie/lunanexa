@@ -65,6 +65,11 @@ fn bundle_filename(filename : String) -> Bool {
 }
 
 ///|
+fn coursebook_release_digest(value : String) -> Bool {
+  value.length() == 64 && value.all(c => c is ('0'..<='9' | 'a'..<='f'))
+}
+
+///|
 /// Prove this is the exact same-site overlay format emitted by this packager.
 /// Ordinary tar listings conceal extended headers, so inspect the raw records.
 fn browser_overlay(
@@ -265,15 +270,16 @@ async fn write_blob(
 async fn main {
   guard @env.args() is [_, base, dist, output, image, .. options] else {
     fail(
-      "Usage: package-browser-layer.mbtx EXPORTED_BASE BROWSER_DIST NEW_OUTPUT IMAGE [--preload [--nginx-config FILE]] [console enterprise workbench docs]",
+      "Usage: package-browser-layer.mbtx EXPORTED_BASE BROWSER_DIST NEW_OUTPUT IMAGE [--preload [--nginx-config FILE] | --activate-docs] [console enterprise workbench docs]",
     )
   }
-  let (preload, nginx_config, sites) = match options {
+  let (preload, nginx_config, activate_docs, sites) = match options {
     ["--preload", "--nginx-config", config, site] =>
-      (true, Some(config), [site])
-    ["--preload", site] => (true, None, [site])
-    [] => (false, None, ["console"])
-    _ => (false, None, options.to_owned())
+      (true, Some(config), false, [site])
+    ["--preload", site] => (true, None, false, [site])
+    ["--activate-docs", "docs"] => (false, None, true, ["docs"])
+    [] => (false, None, false, ["console"])
+    _ => (false, None, false, options.to_owned())
   }
   guard sites.all(site => {
     site == "console" ||
@@ -284,9 +290,6 @@ async fn main {
     fail(
       "Only console, enterprise, workbench and documentation assets may be replaced",
     )
-  }
-  guard !preload || !sites.contains("docs") else {
-    fail("Portal preload applies to the console, enterprise and workbench")
   }
   // A new directory prevents overwriting either rollback material or a prior build.
   @fs.mkdir(output, permission=0o700)
@@ -330,6 +333,42 @@ async fn main {
   // Replace only explicitly selected sites; retain fonts, previews and other apps.
   for site in sites {
     if site == "docs" {
+      if preload {
+        let source = dist + "/docs/releases"
+        let releases = @fs.readdir(source)
+        guard releases.length() is (1 | 2) &&
+          releases.all(coursebook_release_digest) else {
+          fail("Expected one or two staged coursebook releases")
+        }
+        @shell.Cmd("cp", ["-r", source, staging + "/releases"]).run()
+        continue
+      }
+      if activate_docs {
+        let marker = "\"./releases/"
+        let mut selected = None
+        for selector in ["index.html", "admin.html"] {
+          let html = @fs.read_file(dist + "/docs/" + selector).text()
+          let references = html.split(marker).to_array()
+          guard references.length() > 1 else {
+            fail("Coursebook selector has no staged release")
+          }
+          for path in references[1:] {
+            guard path.split("/").next() is Some(component) else {
+              fail("Coursebook selector has an incomplete release reference")
+            }
+            let digest = component.to_owned()
+            guard coursebook_release_digest(digest) &&
+              selected.map_or(true, previous => previous == digest) else {
+              fail(
+                "Coursebook selectors refer to different or invalid releases",
+              )
+            }
+            selected = Some(digest)
+          }
+          @fs.write_file(staging + "/" + selector, html)
+        }
+        continue
+      }
       // Documentation is served at the image root. Replace its reviewed runtime
       // and guide together while retaining branding and other static assets.
       for

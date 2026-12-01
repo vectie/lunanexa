@@ -1,0 +1,169 @@
+----
+import {
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/x@0.5.9/crypto",
+}
+----
+
+///|
+let coursebook_assets : ReadOnlyArray[String] = [
+  "admin-report.js", "admin.css", "admin.js", "ai-lecture.json", "ai-speaker-script.html",
+  "ai-speaker-script.md", "app.js", "coursebook-evidence.json", "coursebook.json",
+  "coursebook.zh-CN.json", "lecture-studio.css", "lecture-studio.js", "lecture.css",
+  "lecture.js", "speaker-script.css", "speaker-script.js", "styles.css", "whiteboard-studio.js",
+]
+
+///|
+fn sha256(bytes : Bytes) -> String {
+  @crypto.bytes_to_hex_string(@crypto.sha256(bytes.to_fixedarray()))
+}
+
+///|
+fn release_id(digests : Array[(String, String)]) -> String {
+  sha256(
+    @utf8.encode(digests.map(item => item.0 + "\t" + item.1).join("\n") + "\n"),
+  )
+}
+
+///|
+async fn write_release_assets(
+  source : String,
+  destination : String,
+  aliases : String?,
+  render_manuscript : Bool,
+) -> Array[(String, String)] {
+  let images : Array[String] = []
+  @fs.walk(source + "/images", (directory, names) => {
+    let relative = directory.strip_prefix(source + "/").unwrap().to_owned()
+    @fs.mkdir(destination + "/" + relative, recursive=true, allow_exist=true)
+    if aliases is Some(root) {
+      @fs.mkdir(root + "/" + relative, recursive=true, allow_exist=true)
+    }
+    for name in names {
+      images.push(relative + "/" + name)
+    }
+  })
+  images.sort()
+  let digests : Array[(String, String)] = []
+  let assets = [..coursebook_assets, ..images]
+  for path in assets {
+    let resource = @fs.read_file(source + "/" + path)
+    if aliases is Some(root) {
+      @fs.write_file(root + "/" + path, resource.binary())
+    }
+    let bytes = if render_manuscript && path == "ai-speaker-script.html" {
+      @utf8.encode(
+        resource.text().replace_all(old="href=\"./?", new="href=\"../../?"),
+      )
+    } else {
+      resource.binary()
+    }
+    @fs.write_file(destination + "/" + path, bytes)
+    digests.push((path, sha256(bytes)))
+  }
+  digests
+}
+
+///|
+fn render_coursebook_selector(html : String, digest : String) -> String raise {
+  let mut selector = html
+  let mut found = 0
+  let relative = html.split("\"./")
+  ignore(relative.next())
+  for part in relative {
+    let target = part.split("\"").next().unwrap().to_owned()
+    let path = target.split("?").next().unwrap().to_owned()
+    if path.has_suffix(".js") || path.has_suffix(".css") {
+      guard coursebook_assets.contains(path) else {
+        fail("A coursebook selector references an unversioned asset: " + path)
+      }
+      selector = selector.replace_all(
+        old="\"./" + target + "\"",
+        new="\"./releases/" + digest + "/" + path + "\"",
+      )
+      found += 1
+    }
+  }
+  guard found > 0 else { fail("A coursebook selector has no release assets") }
+  selector
+}
+
+///|
+async fn prepare_coursebook_release(
+  source : String,
+  output : String,
+  stages : Bool,
+  retained : String?,
+) -> Unit {
+  @fs.mkdir(output, permission=0o755)
+  let assets_root = if stages { output + "/preload/docs" } else { output }
+  let selectors_root = if stages { output + "/publish/docs" } else { output }
+  let releases = assets_root + "/releases"
+  let temporary = releases + "/.candidate"
+  let digests = write_release_assets(
+    source,
+    temporary,
+    if stages {
+      None
+    } else {
+      Some(output)
+    },
+    true,
+  )
+  let digest = release_id(digests)
+  @fs.rename(temporary, releases + "/" + digest)
+  if retained is Some(directory) {
+    let old = directory.trim_end(chars="/").to_owned()
+    let name = old.split("/").last().unwrap().to_owned()
+    if name != digest {
+      let copy = releases + "/.previous"
+      let retained_digests = write_release_assets(old, copy, None, false)
+      guard release_id(retained_digests) == name else {
+        fail("The retained coursebook directory name does not match its bytes")
+      }
+      @fs.rename(copy, releases + "/" + name)
+    }
+  }
+  if stages {
+    @fs.mkdir(selectors_root, recursive=true)
+  }
+  for name in ["index.html", "admin.html"] {
+    let html = @fs.read_file(source + "/" + name).text()
+    @fs.write_file(
+      selectors_root + "/" + name,
+      render_coursebook_selector(html, digest),
+    )
+  }
+  if stages {
+    let files : Map[String, Json] = Map(
+      digests.map(item => (item.0, Json::string(item.1))),
+    )
+    @fs.write_file(
+      output + "/release.json",
+      ({ "release": digest, "files": Json::object(files) } : Json).stringify(),
+    )
+  }
+  println(digest)
+}
+
+///|
+async fn main {
+  match @env.args() {
+    [_, "stage" | "build" as mode, source, output] =>
+      prepare_coursebook_release(source, output, mode == "stage", None)
+    [_, "stage" | "build" as mode, source, output, retained] =>
+      prepare_coursebook_release(
+        source,
+        output,
+        mode == "stage",
+        Some(retained),
+      )
+    _ =>
+      fail(
+        "Usage: prepare-coursebook-release.mbtx stage|build DOCS_SOURCE NEW_OUTPUT [RETAINED_RELEASE_DIR]",
+      )
+  }
+}

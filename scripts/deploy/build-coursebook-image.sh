@@ -18,16 +18,10 @@ cleanup() {
 }
 trap cleanup EXIT HUP INT TERM
 
-mkdir -p "$build_context/images" "$build_context/docs-site/images"
+mkdir -p "$build_context/images"
 cp "$repository_root/images/nginx.docs.conf" "$build_context/images/"
-for source in \
-  index.html styles.css app.js lecture.js lecture.css lecture-studio.js lecture-studio.css whiteboard-studio.js ai-lecture.json \
-  ai-speaker-script.html ai-speaker-script.md speaker-script.css speaker-script.js \
-  admin.html admin.js admin.css admin-report.js \
-  coursebook.json coursebook.zh-CN.json coursebook-evidence.json; do
-  cp "$repository_root/docs-site/$source" "$build_context/docs-site/$source"
-done
-cp -R "$repository_root/docs-site/images/." "$build_context/docs-site/images/"
+moon run "$repository_root/scripts/prepare-coursebook-release.mbtx" -- build \
+  "$repository_root/docs-site" "$build_context/docs-site"
 
 docker build --platform linux/amd64 \
   --network host \

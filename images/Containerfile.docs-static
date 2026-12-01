@@ -7,5 +7,6 @@ COPY docs-site/ai-speaker-script.html docs-site/ai-speaker-script.md docs-site/s
 COPY docs-site/admin.html docs-site/admin.js docs-site/admin.css docs-site/admin-report.js /usr/share/nginx/html/
 COPY docs-site/coursebook.json docs-site/coursebook.zh-CN.json docs-site/coursebook-evidence.json /usr/share/nginx/html/
 COPY docs-site/images/ /usr/share/nginx/html/images/
+COPY docs-site/releases/ /usr/share/nginx/html/releases/
 
 EXPOSE 8080

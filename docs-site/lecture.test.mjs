@@ -11,29 +11,37 @@ const book = JSON.parse(await readFile(new URL("./coursebook.json", import.meta.
 const board = require("./whiteboard-studio.js");
 
 test("a failed presentation load retries without caching bad data or opening an obsolete route", async () => {
-  const location = { href: "https://guide.example.test/docs/?page=ai-start&view=lecture" };
-  let requests = 0;
-  const context = vm.createContext({
-    location,
-    document: { addEventListener() {} },
-    window: { addEventListener() {} },
-    async fetch() {
-      requests += 1;
-      if (requests === 1) return { ok: false };
-      if (requests === 2) {
-        return { ok: true, json: async () => ({ contract_version: data.contract_version, lessons: [] }) };
-      }
-      location.href = "https://guide.example.test/docs/?page=client-api";
-      return { ok: true, json: async () => data };
-    },
-  });
-  vm.runInContext(await readFile(new URL("./lecture.js", import.meta.url), "utf8"), context);
-  const controller = context.window.LunaLecture.createController({});
-  await assert.rejects(controller.open("ai-start"), /Unable to load class/);
-  await assert.rejects(controller.open("ai-start"));
-  await controller.open("ai-start");
-  assert.equal(controller.active, false);
-  assert.equal(requests, 3);
+  const source = await readFile(new URL("./lecture.js", import.meta.url), "utf8");
+  const origin = "https://guide.example.test";
+  const assets = `${origin}/docs/releases/${"a".repeat(64)}/`;
+  for (const [base, cache] of [["./", "no-store"], [assets, "default"]]) {
+    const location = { origin, href: `${origin}/docs/?page=ai-start&view=lecture` };
+    let requests = 0;
+    const context = vm.createContext({
+      URL,
+      location,
+      document: { currentScript: { src: new URL(`${base}lecture.js`, location.href).href }, addEventListener() {} },
+      window: { addEventListener() {} },
+      async fetch(url, options) {
+        assert.equal(url, `${base}ai-lecture.json`);
+        assert.equal(options.cache, cache);
+        requests += 1;
+        if (requests === 1) return { ok: false };
+        if (requests === 2) {
+          return { ok: true, json: async () => ({ contract_version: data.contract_version, lessons: [] }) };
+        }
+        location.href = `${origin}/docs/?page=client-api`;
+        return { ok: true, json: async () => data };
+      },
+    });
+    vm.runInContext(source, context);
+    const controller = context.window.LunaLecture.createController({});
+    await assert.rejects(controller.open("ai-start"), /Unable to load class/);
+    await assert.rejects(controller.open("ai-start"));
+    await controller.open("ai-start");
+    assert.equal(controller.active, false);
+    assert.equal(requests, 3);
+  }
 });
 
 test("board worked examples preserve their mathematics and reveal clipping",()=>{
