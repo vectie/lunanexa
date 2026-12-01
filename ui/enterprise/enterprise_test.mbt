@@ -422,22 +422,19 @@ test "free trial shows one clear action, limits, and no machine promise" {
 ///|
 test "cost checkout derives authority fields and exposes complete states" {
   let state = @enterprise.demo_state()
+  let quote = @enterprise.payment_checkout_quote(state).unwrap()
   assert_true(@enterprise.payment_checkout_available(state))
   let ready = @enterprise.render({ ..state, route: Costs, })
-  assert_true(ready.contains("Pay a finalized billing period"))
+  assert_true(ready.contains("Online payment"))
   assert_true(ready.contains("CNY 18,420.00"))
   assert_true(ready.contains("1842000 minor units"))
   assert_true(ready.contains("Currency / scale"))
   assert_true(ready.contains("CNY / 2"))
   assert_true(ready.contains("period-2026-08"))
+  assert_true(ready.contains(quote.display_period))
   assert_true(ready.contains("Create secure checkout"))
-  assert_true(
-    ready.contains(
-      "Payment completes only after independently verified provider evidence",
-    ),
-  )
   assert_true(ready.contains("Paid"))
-  let loading = state.update(SubmitPaymentCheckout)
+  let loading = state.update(SubmitPaymentCheckout(quote.period_id))
   assert_true(loading.payment_checkout_loading)
   assert_false(@enterprise.payment_checkout_available(loading))
   let loading_html = @enterprise.render({ ..loading, route: Costs, })
@@ -452,6 +449,9 @@ test "cost checkout derives authority fields and exposes complete states" {
     ..state.provider_requests[0],
     state: Submitted,
     expected_amount_minor: Some(1842000L),
+    entitlement_transaction_ref_sha256: Some(
+      quote.entitlement_transaction_ref_sha256,
+    ),
     action_url: Some("https://pay.example.invalid/expired"),
     action_expires_unix_ms: Some(state.machine_access.now_unix_ms - 1L),
   }
@@ -470,9 +470,132 @@ test "cost checkout derives authority fields and exposes complete states" {
     route: Costs,
     locale: ChineseSimplified,
   })
-  assert_true(chinese.contains("支付已结算账期"))
-  assert_true(chinese.contains("核对总额后继续支付"))
+  assert_true(chinese.contains("在线支付"))
+  assert_true(chinese.contains("账期"))
   assert_true(chinese.contains("创建安全支付请求"))
+}
+
+///|
+test "only the selected billing period can create or renew a checkout" {
+  let base = @enterprise.demo_state()
+  let newest = base.payment_checkout_quotes[0]
+  let older = base.payment_checkout_quotes[1]
+  let expired = {
+    ..base.provider_requests[0],
+    state: Submitted,
+    action_url: Some("https://pay.example.invalid/older-expired"),
+    action_expires_unix_ms: Some(base.machine_access.now_unix_ms - 1L),
+  }
+  let state = { ..base, route: Costs, provider_requests: [expired], }
+  assert_eq(@enterprise.payment_checkout_quote(state), Some(newest))
+  let newest_view = @enterprise.render(state)
+  assert_true(newest_view.contains("Create secure checkout"))
+  assert_false(newest_view.contains("Renew secure checkout"))
+  assert_true(newest_view.contains("<strong>\{older.display_period}</strong>"))
+  assert_false(
+    newest_view.contains("https://pay.example.invalid/older-expired"),
+  )
+  let stale_old_click = state.update(SubmitPaymentCheckout(older.period_id))
+  assert_false(stale_old_click.payment_checkout_loading)
+  assert_eq(stale_old_click.selected_payment_period, None)
+  let selected = state.update(SelectPaymentPeriod(older.period_id))
+  assert_eq(@enterprise.payment_checkout_quote(selected), Some(older))
+  let older_view = @enterprise.render(selected)
+  assert_true(older_view.contains("Renew secure checkout"))
+  assert_false(older_view.contains("Create secure checkout"))
+  assert_false(
+    selected.update(SubmitPaymentCheckout(newest.period_id)).payment_checkout_loading,
+  )
+  let submitted = selected.update(SubmitPaymentCheckout(older.period_id))
+  assert_true(submitted.payment_checkout_loading)
+  assert_eq(submitted.selected_payment_period, Some(older.period_id))
+  assert_eq(
+    submitted.update(SelectPaymentPeriod(newest.period_id)).selected_payment_period,
+    Some(older.period_id),
+  )
+}
+
+///|
+test "the newest paid bill leaves an older payable bill selected" {
+  let base = @enterprise.demo_state()
+  let newest = base.payment_checkout_quotes[0]
+  let older = base.payment_checkout_quotes[1]
+  let paid = {
+    ..base.provider_requests[0],
+    expected_amount_minor: Some(newest.expected_amount_minor),
+    entitlement_transaction_ref_sha256: Some(
+      newest.entitlement_transaction_ref_sha256,
+    ),
+  }
+  let state = { ..base, route: Costs, provider_requests: [paid], }
+  assert_eq(@enterprise.payment_checkout_quote(state), Some(older))
+  assert_true(@enterprise.payment_checkout_available(state))
+  let payment = @enterprise.render(state)
+  assert_true(payment.contains("class=\"checkout-total\">CNY 9,200.00</dd>"))
+  assert_true(payment.contains("Create secure checkout"))
+  let stale = { ..state, selected_payment_period: Some("missing-period"), }
+  assert_eq(@enterprise.payment_checkout_quote(stale), Some(older))
+  let settled = state.update(SelectPaymentPeriod(newest.period_id))
+  assert_eq(@enterprise.payment_checkout_quote(settled), Some(newest))
+  assert_false(@enterprise.payment_checkout_available(settled))
+  assert_false(@enterprise.render(settled).contains("Create secure checkout"))
+}
+
+///|
+test "only a current company and selected period expose the safe checkout link" {
+  let base = @enterprise.demo_state()
+  let newest = base.payment_checkout_quotes[0]
+  let older = base.payment_checkout_quotes[1]
+  let older_url = "https://pay.example.invalid/older-ready"
+  let active = {
+    ..base.provider_requests[0],
+    state: Submitted,
+    action_url: Some(older_url),
+    action_expires_unix_ms: Some(base.machine_access.now_unix_ms + 60000L),
+  }
+  let foreign = {
+    ..active,
+    organization_id: "org-foreign",
+    expected_amount_minor: Some(newest.expected_amount_minor),
+    entitlement_transaction_ref_sha256: Some(
+      newest.entitlement_transaction_ref_sha256,
+    ),
+    action_url: Some("https://pay.example.invalid/foreign"),
+  }
+  let state = { ..base, route: Costs, provider_requests: [active, foreign], }
+  let html = @enterprise.render(state)
+  assert_true(@enterprise.payment_checkout_available(state))
+  assert_false(html.contains(older_url))
+  assert_false(html.contains("https://pay.example.invalid/foreign"))
+  let archived = @enterprise.render({
+    ..state,
+    payment_checkout_quotes: [],
+    provider_requests: [active],
+  })
+  assert_true(archived.contains("<strong>Payment</strong>"))
+  assert_false(archived.contains(older_url))
+  let selected = state.update(SelectPaymentPeriod(older.period_id))
+  assert_false(@enterprise.payment_checkout_available(selected))
+  let action = @enterprise.render(selected)
+  assert_true(action.contains("href=\"\{older_url}\""))
+  assert_true(action.contains("rel=\"noopener noreferrer\""))
+  let blocked = @enterprise.render({
+    ..selected,
+    provider_requests: [
+      { ..active, action_url: Some("http://pay.example.invalid/insecure"), },
+    ],
+  })
+  assert_false(blocked.contains("http://pay.example.invalid/insecure"))
+  assert_true(blocked.contains("provider link was blocked"))
+  let nonbilling = {
+    ..selected,
+    membership: selected.membership.map(membership => {
+      ..membership,
+      roles: [Developer],
+    }),
+  }
+  assert_false(@enterprise.payment_checkout_available(nonbilling))
+  assert_false(@enterprise.render(nonbilling).contains(older_url))
 }
 
 ///|

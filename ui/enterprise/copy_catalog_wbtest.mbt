@@ -162,21 +162,15 @@ test "static enterprise catalog has complete unique bilingual entries" {
     Project,
     AssignedNode,
     NotAssigned,
-    PaymentRequest,
     CheckoutLinkExpired,
     Updated,
     ContinueWithPaymentProvider,
     RenewSecureCheckout,
-    ThisLinkCannotBeOpenedRefresh,
-    ASecureHttpsCheckoutLinkIs,
-    NoBrowserActionIsRequiredFor,
     ExportCostsCsv,
     UsageAndCostAllocation,
     ProvisionalCharges,
     CostCenters,
     OnlinePayment,
-    PayAFinalizedBillingPeriod,
-    ReviewTotalBeforePayment,
     RefreshPaymentStatus,
     CheckoutTotal,
     BillingPeriod,
@@ -186,11 +180,7 @@ test "static enterprise catalog has complete unique bilingual entries" {
     LedgerRevision,
     Entries,
     CreatingSecureCheckout,
-    CheckoutAlreadyInProgress,
-    BillingPeriodPaid,
-    CheckoutIsNotRenewable,
     CreateSecureCheckout,
-    CreatingACheckoutDoesNotCharge,
     NoPositiveFinalizedBillingPeriodIs,
     OnlinePaymentActivity,
     LoadingProviderStatus,
@@ -433,5 +423,5 @@ test "static enterprise catalog has complete unique bilingual entries" {
     assert_false(seen.contains(pair))
     seen[pair] = true
   }
-  assert_eq(keys.length(), 412)
+  assert_eq(keys.length(), 402)
 }

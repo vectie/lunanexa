@@ -153,21 +153,15 @@ priv enum EnterpriseCopyMessage {
   Project
   AssignedNode
   NotAssigned
-  PaymentRequest
   CheckoutLinkExpired
   Updated
   ContinueWithPaymentProvider
   RenewSecureCheckout
-  ThisLinkCannotBeOpenedRefresh
-  ASecureHttpsCheckoutLinkIs
-  NoBrowserActionIsRequiredFor
   ExportCostsCsv
   UsageAndCostAllocation
   ProvisionalCharges
   CostCenters
   OnlinePayment
-  PayAFinalizedBillingPeriod
-  ReviewTotalBeforePayment
   RefreshPaymentStatus
   CheckoutTotal
   BillingPeriod
@@ -177,11 +171,7 @@ priv enum EnterpriseCopyMessage {
   LedgerRevision
   Entries
   CreatingSecureCheckout
-  CheckoutAlreadyInProgress
-  BillingPeriodPaid
-  CheckoutIsNotRenewable
   CreateSecureCheckout
-  CreatingACheckoutDoesNotCharge
   NoPositiveFinalizedBillingPeriodIs
   OnlinePaymentActivity
   LoadingProviderStatus
@@ -706,7 +696,6 @@ fn enterprise_copy(
     Project => @i18n.copy(locale, "Project", "项目")
     AssignedNode => @i18n.copy(locale, "Assigned node", "已分配节点")
     NotAssigned => @i18n.copy(locale, "Not assigned", "尚未分配")
-    PaymentRequest => @i18n.copy(locale, "Payment request", "支付请求")
     CheckoutLinkExpired =>
       @i18n.copy(locale, "Checkout link expired", "支付链接已过期")
     Updated => @i18n.copy(locale, "Updated", "更新时间")
@@ -716,40 +705,18 @@ fn enterprise_copy(
       )
     RenewSecureCheckout =>
       @i18n.copy(locale, "Renew secure checkout", "续期安全支付会话")
-    ThisLinkCannotBeOpenedRefresh =>
-      @i18n.copy(
-        locale, "This link cannot be opened. Refresh before creating a replacement checkout.",
-        "此链接无法继续使用。请先刷新状态，再创建新的支付请求。",
-      )
-    ASecureHttpsCheckoutLinkIs =>
-      @i18n.copy(
-        locale, "A secure HTTPS checkout link is being prepared.", "正在准备安全 HTTPS 支付链接。",
-      )
-    NoBrowserActionIsRequiredFor =>
-      @i18n.copy(
-        locale, "No browser action is required for this state.", "当前状态无需浏览器操作。",
-      )
     ExportCostsCsv => @i18n.copy(locale, "Export costs CSV", "导出费用 CSV")
     UsageAndCostAllocation =>
       @i18n.copy(locale, "Usage and cost allocation", "用量与成本分摊")
     ProvisionalCharges =>
       @i18n.copy(locale, "Provisional charges", "暂计费用")
     CostCenters => @i18n.copy(locale, "Cost centers", "成本中心")
-    OnlinePayment => @i18n.copy(locale, "ONLINE PAYMENT", "在线支付")
-    PayAFinalizedBillingPeriod =>
-      @i18n.copy(
-        locale, "Pay a finalized billing period", "支付已结算账期",
-      )
-    ReviewTotalBeforePayment =>
-      @i18n.copy(
-        locale, "Review the total before continuing to payment.", "核对总额后继续支付。",
-      )
+    OnlinePayment => @i18n.copy(locale, "Online payment", "在线支付")
     RefreshPaymentStatus =>
       @i18n.copy(locale, "Refresh payment status", "刷新支付状态")
     CheckoutTotal => @i18n.copy(locale, "Checkout total", "支付金额")
     BillingPeriod => @i18n.copy(locale, "Billing period", "账期")
-    AuthoritativeAmount =>
-      @i18n.copy(locale, "Authoritative amount", "权威金额")
+    AuthoritativeAmount => @i18n.copy(locale, "Ledger amount", "记账金额")
     MinorUnits => @i18n.copy(locale, "minor units", "最小货币单位")
     CurrencyScale => @i18n.copy(locale, "Currency / scale", "币种 / 精度")
     LedgerRevision => @i18n.copy(locale, "Ledger revision", "台账版本")
@@ -758,27 +725,11 @@ fn enterprise_copy(
       @i18n.copy(
         locale, "Creating secure checkout…", "正在创建安全支付请求…",
       )
-    CheckoutAlreadyInProgress =>
-      @i18n.copy(
-        locale, "Checkout already in progress", "支付请求正在处理中",
-      )
-    BillingPeriodPaid =>
-      @i18n.copy(locale, "Billing period paid", "该账期已支付")
-    CheckoutIsNotRenewable =>
-      @i18n.copy(
-        locale, "Checkout is not renewable", "支付请求不可续期",
-      )
     CreateSecureCheckout =>
       @i18n.copy(locale, "Create secure checkout", "创建安全支付请求")
-    CreatingACheckoutDoesNotCharge =>
-      @i18n.copy(
-        locale, "Creating a checkout does not charge funds. Payment completes only after independently verified provider evidence.",
-        "创建支付请求不会直接扣款；仅在服务商独立验证证据后才会完成支付。",
-      )
     NoPositiveFinalizedBillingPeriodIs =>
       @i18n.copy(
-        locale, "No positive finalized billing period is available for online checkout.",
-        "当前没有可用于在线支付的正数已结算账期。",
+        locale, "No bills available for online payment.", "暂无可在线支付的账单。",
       )
     OnlinePaymentActivity =>
       @i18n.copy(locale, "Online payment activity", "在线支付记录")

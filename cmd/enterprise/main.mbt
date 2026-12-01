@@ -171,16 +171,6 @@ priv struct PortalApiKeyRevokeView {
 
 ///|
 #derive(ToJson)
-priv struct PaymentCheckoutIntent {
-  idempotency_key : String
-  period_id : String
-}
-
-///|
-extend PaymentCheckoutIntent with ToJson::{to_json}
-
-///|
-#derive(ToJson)
 priv struct OfflineOrderIntent {
   order_id : String
   idempotency_key : String
@@ -388,14 +378,14 @@ priv enum Outcome {
     Array[@enterprise_ui.EnterpriseDesktopClient],
     Array[@enterprise_ui.ApiCredentialView],
     Array[@commercial_integrations.ExternalRecordView],
-    @enterprise_ui.PaymentCheckoutQuote?,
+    Array[@enterprise_ui.PaymentCheckoutQuote],
   )
   AgreementUpdated(
     @portal.PortalAgreement,
     Array[@commercial_integrations.ExternalRecordView],
   )
   ProviderRequestsLoaded(Array[@commercial_integrations.ExternalRecordView])
-  PaymentCheckoutCreated(@commercial_integrations.ExternalRecordView)
+  PaymentCheckoutFinished(String, PaymentCheckoutResult)
   LeaseCreated(@portal.EnterpriseLeaseRequest)
   NotificationRead(@notifications.NotificationRecord)
   NotificationPreferenceUpdated(@notifications.NotificationPreferenceView)
@@ -1780,49 +1770,6 @@ fn desktop_client_command(
 }
 
 ///|
-fn derive_payment_checkout_quote(
-  commercial : @commercial.CommercialSnapshot?,
-) -> @enterprise_ui.PaymentCheckoutQuote? {
-  guard commercial is Some(snapshot) && snapshot.finalized_periods.length() > 0 else {
-    return None
-  }
-  let mut selected : @commercial.FinalizedPeriod? = None
-  for period in snapshot.finalized_periods {
-    if period.total.minor_units > 0L &&
-      (match selected {
-        Some(current) => period.finalized_unix_ms > current.finalized_unix_ms
-        None => true
-      }) {
-      selected = Some(period)
-    }
-  }
-  guard selected is Some(period) &&
-    period.total.scale >= 0 &&
-    period.total.scale <= 9 else {
-    return None
-  }
-  let total = period.total
-  let entitlement_digest = @crypto.bytes_to_hex_string(
-    @crypto.sha256(@utf8.encode("billing-period:\{period.period_id}")),
-  )
-  Some({
-    period_id: period.period_id,
-    expected_amount_minor: total.minor_units,
-    currency: total.currency,
-    money_scale: total.scale,
-    display_amount: if total.currency == "CNY" && total.scale == 2 {
-      "CNY \{@contractdoc.format_cny_minor_units(total.minor_units)}"
-    } else {
-      "\{total.currency} \{total.minor_units} minor units · scale \{total.scale}"
-    },
-    idempotency_key: "checkout-\{entitlement_digest}",
-    entitlement_transaction_ref_sha256: "sha256:\{entitlement_digest}",
-    ledger_entry_count: period.entry_ids.length(),
-    ledger_revision_unix_ms: period.finalized_unix_ms,
-  })
-}
-
-///|
 async fn request_provider_requests(
   model : AppModel,
   timeout_ms~ : Int32 = 0,
@@ -1856,7 +1803,7 @@ async fn load_self(
   Array[@enterprise_ui.EnterpriseDesktopClient],
   Array[@enterprise_ui.ApiCredentialView],
   Array[@commercial_integrations.ExternalRecordView],
-  @enterprise_ui.PaymentCheckoutQuote?,
+  Array[@enterprise_ui.PaymentCheckoutQuote],
 ) {
   let body = model.request("GET", "/v1/portal/self")
   let view : @portal.EnterpriseSelfView = @json.from_json(@json.parse(body))
@@ -1894,7 +1841,7 @@ async fn load_self(
     value => value
   }
   let provider_requests = request_provider_requests(model)
-  let payment_checkout_quote = derive_payment_checkout_quote(commercial)
+  let payment_checkout_quotes = derive_payment_checkout_quotes(commercial)
   let models : Array[@portal.EnterpriseModelSummary] = try
     @json.from_json(@json.parse(model.request("GET", "/v1/portal/self/models")))
   catch {
@@ -2025,7 +1972,7 @@ async fn load_self(
   (
     view, account, trial, browser_sessions, cost_centers, provisional_spend, models,
     machines, orders, artifacts, contract_manifest, contract_packets, contract_events,
-    contract_governance, desktop_client, api_keys, provider_requests, payment_checkout_quote,
+    contract_governance, desktop_client, api_keys, provider_requests, payment_checkout_quotes,
   )
 }
 
@@ -2056,23 +2003,6 @@ async fn request_signature(
     @json.parse(response),
   )
   (agreement, request_provider_requests(model))
-}
-
-///|
-async fn request_payment_checkout(
-  model : AppModel,
-) -> @commercial_integrations.ExternalRecordView {
-  guard model.portal.payment_checkout_quote is Some(quote) else {
-    fail("payment checkout quote is unavailable")
-  }
-  let body = PaymentCheckoutIntent::{
-      idempotency_key: quote.idempotency_key,
-      period_id: quote.period_id,
-    }
-    .to_json()
-    .stringify()
-  let response = model.request("POST", "/v1/portal/payment-checkouts", body~)
-  @json.from_json(@json.parse(response))
 }
 
 ///|
@@ -2680,7 +2610,7 @@ fn load_command(
         desktop_client,
         api_keys,
         provider_requests,
-        payment_checkout_quote,
+        payment_checkout_quotes,
       ) =>
         Loaded(
           model.session_generation,
@@ -2701,7 +2631,7 @@ fn load_command(
           desktop_client,
           api_keys,
           provider_requests,
-          payment_checkout_quote,
+          payment_checkout_quotes,
         )
     }
   })
@@ -2873,6 +2803,18 @@ fn machine_clock_deadline(model : AppModel) -> Int64? {
     expiry > now {
     expiries.push(expiry)
   }
+  if @enterprise_ui.selected_organization_header(model.portal)
+    is Some(organization_id) {
+    for record in model.portal.provider_requests {
+      if record.organization_id == organization_id &&
+        record.kind == Payment &&
+        record.state == Submitted &&
+        record.action_expires_unix_ms is Some(expiry) &&
+        expiry > now {
+        expiries.push(expiry)
+      }
+    }
+  }
   expiries.sort()
   expiries.get(0)
 }
@@ -2991,28 +2933,6 @@ fn provider_requests_command(
         )
     } noraise {
       records => ProviderRequestsLoaded(records)
-    }
-  })
-}
-
-///|
-fn payment_checkout_command(
-  model : AppModel,
-  emit : @rabbita.Emit[AppMessage],
-) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
-    try request_payment_checkout(model) catch {
-      error =>
-        Failed(
-          model.portal.locale,
-          portal_copy(
-            model.portal.locale,
-            "Checkout request was rejected: \{error.to_string()}",
-            "支付请求被拒绝：\{error.to_string()}",
-          ),
-        )
-    } noraise {
-      record => PaymentCheckoutCreated(record)
     }
   })
 }
@@ -5073,6 +4993,10 @@ fn update_message(
       }
     }
     Portal(RefreshProviderRequests) => {
+      guard !model.portal.provider_requests_loading &&
+        !model.portal.payment_checkout_loading else {
+        return (model, @rabbita.none)
+      }
       let next = model.portal.update(RefreshProviderRequests)
       if model.demo_mode {
         (
@@ -5096,76 +5020,8 @@ fn update_message(
         ({ ..model, portal: next, }, provider_requests_command(model, emit))
       }
     }
-    Portal(SubmitPaymentCheckout) => {
-      let next = model.portal.update(SubmitPaymentCheckout)
-      if model.demo_mode {
-        guard next.payment_checkout_quote is Some(quote) else {
-          return (
-            {
-              ..model,
-              portal: {
-                ..next,
-                payment_checkout_loading: false,
-                error_message: Some(
-                  portal_copy(
-                    next.locale,
-                    "No payable ledger balance is available.",
-                    "当前没有可支付的台账余额。",
-                  ),
-                ),
-              },
-            },
-            @rabbita.none,
-          )
-        }
-        let record : @commercial_integrations.ExternalRecordView = {
-          record_id: "payment-demo-checkout",
-          organization_id: next.membership
-          .map(value => value.organization_id)
-          .unwrap_or("org-demo"),
-          kind: Payment,
-          provider: "qualified-services-demo",
-          environment: "test",
-          external_ref_sha256: "sha256:payment-demo-checkout",
-          state: Submitted,
-          expected_amount_minor: Some(quote.expected_amount_minor),
-          currency: Some(quote.currency),
-          money_scale: Some(quote.money_scale),
-          expected_document_hash: None,
-          entitlement_transaction_ref_sha256: Some(
-            quote.entitlement_transaction_ref_sha256,
-          ),
-          action_url: Some("https://pay.example.invalid/checkout/demo"),
-          action_expires_unix_ms: Some(
-            next.machine_access.now_unix_ms + 900000L,
-          ),
-          updated_unix_ms: next.machine_access.now_unix_ms,
-        }
-        (
-          {
-            ..model,
-            portal: {
-              ..next,
-              provider_requests: upsert_provider_request(
-                next.provider_requests,
-                record,
-              ),
-              payment_checkout_loading: false,
-              success_message: Some(
-                portal_copy(
-                  next.locale,
-                  "Secure checkout is ready. Open it explicitly when you are ready to pay.",
-                  "安全支付链接已就绪。准备付款时请手动打开。",
-                ),
-              ),
-            },
-          },
-          @rabbita.none,
-        )
-      } else {
-        ({ ..model, portal: next, }, payment_checkout_command(model, emit))
-      }
-    }
+    Portal(SubmitPaymentCheckout(period_id)) =>
+      begin_period_checkout(model, period_id, emit)
     Portal(SubmitLease) => {
       let next = model.portal.update(SubmitLease)
       if model.demo_mode {
@@ -6336,7 +6192,7 @@ fn update_message(
         desktop_client,
         api_keys,
         provider_requests,
-        payment_checkout_quote,
+        payment_checkout_quotes,
       ),
     ) => {
       if dispatched_session_generation != model.session_generation {
@@ -6384,7 +6240,7 @@ fn update_message(
           lease_requests: view.lease_requests,
           cost_centers,
           provisional_spend,
-          payment_checkout_quote,
+          payment_checkout_quotes,
           provider_requests,
           provider_requests_loading: false,
           payment_checkout_loading: false,
@@ -6737,7 +6593,8 @@ fn update_message(
         @rabbita.none,
       )
     Outcome(AgreementUpdated(agreement, provider_requests)) =>
-      (
+      reschedule_payment_clock(
+        model,
         {
           ..model,
           portal: {
@@ -6756,51 +6613,35 @@ fn update_message(
             error_message: None,
           },
         },
-        @rabbita.none,
+        emit,
       )
     Outcome(ProviderRequestsLoaded(provider_requests)) =>
-      (
+      reschedule_payment_clock(
+        model,
         {
           ..model,
           portal: {
             ..model.portal,
             provider_requests,
             provider_requests_loading: false,
-            success_message: Some(
-              portal_copy(
-                model.portal.locale,
-                "Provider status refreshed.",
-                "服务商状态已刷新。",
-              ),
-            ),
+            success_message: if model.portal.route == Costs {
+              None
+            } else {
+              Some(
+                portal_copy(
+                  model.portal.locale,
+                  "Provider status refreshed.",
+                  "服务商状态已刷新。",
+                ),
+              )
+            },
             error_message: None,
           },
         },
-        @rabbita.none,
+        emit,
       )
-    Outcome(PaymentCheckoutCreated(record)) =>
-      (
-        {
-          ..model,
-          portal: {
-            ..model.portal,
-            provider_requests: upsert_provider_request(
-              model.portal.provider_requests,
-              record,
-            ),
-            payment_checkout_loading: false,
-            success_message: Some(
-              portal_copy(
-                model.portal.locale,
-                "Checkout request created. Open the provider link only when it appears below.",
-                "支付请求已创建。服务商链接在下方出现后，请手动打开。",
-              ),
-            ),
-            error_message: None,
-          },
-        },
-        @rabbita.none,
-      )
+    Outcome(PaymentCheckoutFinished(period_id, result)) =>
+      apply_period_checkout(model, period_id, result, emit)
     Outcome(LeaseCreated(request)) => {
       let next = {
         ..model,

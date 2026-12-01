@@ -27,6 +27,13 @@ before offering the next action. Reuse the original identity for an explicit
 checkout retry only after a checkout-persistence error and a fresh read that
 confirms the payment record is missing.
 
+The finalized-billing payment action carries the exact selected period ID.
+Historical records are read-only. A late or missing checkout reply must be
+matched against the issuing company, period digest and immutable money fields.
+An unchanged expired provider link does not confirm renewal. Include current
+payment-link deadlines in the existing machine clock and rearm it when provider
+records change.
+
 The company approval poll must reconcile lost membership through the same
 scope reset as manual organization loading. An empty organization list does
 not confirm approval. Starting a manual refresh invalidates older approval

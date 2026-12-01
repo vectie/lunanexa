@@ -31,6 +31,7 @@ pub(all) struct EnterpriseCostCenterRow {
 #derive(Debug, Eq)
 pub(all) struct PaymentCheckoutQuote {
   period_id : String
+  display_period : String
   expected_amount_minor : Int64
   currency : String
   money_scale : Int32
@@ -238,7 +239,8 @@ pub(all) struct EnterpriseState {
   contract_documents : @contract_documents.ContractDocumentsState
   cost_centers : Array[EnterpriseCostCenterRow]
   provisional_spend : String
-  payment_checkout_quote : PaymentCheckoutQuote?
+  payment_checkout_quotes : Array[PaymentCheckoutQuote]
+  selected_payment_period : String?
   provider_requests : Array[@commercial_integrations.ExternalRecordView]
   provider_requests_loading : Bool
   payment_checkout_loading : Bool
@@ -302,7 +304,8 @@ pub(all) enum EnterpriseMessage {
   JustificationChanged(String)
   SignAgreement(String)
   RefreshProviderRequests
-  SubmitPaymentCheckout
+  SelectPaymentPeriod(String)
+  SubmitPaymentCheckout(String)
   SubmitLease
   LaunchDesktopClient
   ManageWebIde(String)
@@ -380,7 +383,8 @@ pub fn default_state(now_unix_ms : Int64) -> EnterpriseState {
     ),
     cost_centers: [],
     provisional_spend: "—",
-    payment_checkout_quote: None,
+    payment_checkout_quotes: [],
+    selected_payment_period: None,
     provider_requests: [],
     provider_requests_loading: false,
     payment_checkout_loading: false,
@@ -837,17 +841,33 @@ pub fn demo_state_at(now : Int64) -> EnterpriseState {
       },
     ],
     provisional_spend: "CNY 18,420.00",
-    payment_checkout_quote: Some({
-      period_id: "period-2026-08",
-      expected_amount_minor: 1842000L,
-      currency: "CNY",
-      money_scale: 2,
-      display_amount: "CNY 18,420.00",
-      idempotency_key: "checkout-period-period-2026-08",
-      entitlement_transaction_ref_sha256: "sha256:40ad9defdemo",
-      ledger_entry_count: 3,
-      ledger_revision_unix_ms: now - 86400000L,
-    }),
+    payment_checkout_quotes: [
+      {
+        period_id: "period-2026-08",
+        display_period: "2026-08-01 – 2026-09-01",
+        expected_amount_minor: 1842000L,
+        currency: "CNY",
+        money_scale: 2,
+        display_amount: "CNY 18,420.00",
+        idempotency_key: "checkout-period-period-2026-08",
+        entitlement_transaction_ref_sha256: "sha256:40ad9defdemo",
+        ledger_entry_count: 3,
+        ledger_revision_unix_ms: now - 86400000L,
+      },
+      {
+        period_id: "period-2026-07",
+        display_period: "2026-07-01 – 2026-08-01",
+        expected_amount_minor: 920000L,
+        currency: "CNY",
+        money_scale: 2,
+        display_amount: "CNY 9,200.00",
+        idempotency_key: "checkout-period-period-2026-07",
+        entitlement_transaction_ref_sha256: "sha256:40ad9defolder",
+        ledger_entry_count: 2,
+        ledger_revision_unix_ms: now - 2678400000L,
+      },
+    ],
+    selected_payment_period: None,
     provider_requests: [
       {
         record_id: "payment-demo-settled",
@@ -861,7 +881,7 @@ pub fn demo_state_at(now : Int64) -> EnterpriseState {
         currency: Some("CNY"),
         money_scale: Some(2),
         expected_document_hash: None,
-        entitlement_transaction_ref_sha256: None,
+        entitlement_transaction_ref_sha256: Some("sha256:40ad9defolder"),
         action_url: None,
         action_expires_unix_ms: None,
         updated_unix_ms: now - 30000L,
@@ -1512,13 +1532,25 @@ pub fn EnterpriseState::update(
         success_message: None,
         error_message: None,
       }
-    SubmitPaymentCheckout =>
+    SelectPaymentPeriod(period_id) if !self.payment_checkout_loading &&
+      self.payment_checkout_quotes.any(quote => quote.period_id == period_id) =>
       {
         ..self,
+        selected_payment_period: Some(period_id),
+        success_message: None,
+        error_message: None,
+      }
+    SubmitPaymentCheckout(period_id) if payment_checkout_available(self) &&
+      payment_checkout_quote(self).map(quote => quote.period_id) ==
+      Some(period_id) =>
+      {
+        ..self,
+        selected_payment_period: Some(period_id),
         payment_checkout_loading: true,
         success_message: None,
         error_message: None,
       }
+    SelectPaymentPeriod(_) | SubmitPaymentCheckout(_) => self
     SubmitLease =>
       { ..self, loading: true, success_message: None, error_message: None, }
     LaunchDesktopClient =>
@@ -1817,7 +1849,7 @@ fn signature_provider_request(
 }
 
 ///|
-fn payment_request_matches_quote(
+pub fn payment_request_matches_quote(
   record : @commercial_integrations.ExternalRecordView,
   quote : PaymentCheckoutQuote,
 ) -> Bool {
@@ -1830,57 +1862,114 @@ fn payment_request_matches_quote(
 }
 
 ///|
-fn payment_request_in_progress(state : EnterpriseState) -> Bool {
-  guard state.payment_checkout_quote is Some(quote) else { return false }
-  state.provider_requests.any(record => {
-    payment_request_matches_quote(record, quote) &&
-    (match record.state {
-      Pending | Authorized => true
-      Submitted =>
-        !provider_action_expired(record, state.machine_access.now_unix_ms)
-      _ => false
-    })
+fn billing_membership(state : EnterpriseState) -> @portal.EnterpriseMembership? {
+  state.membership.filter(membership => {
+    membership.active &&
+    selected_organization_header(state) == Some(membership.organization_id) &&
+    @portal.role_allows(membership.roles, BillingViewer)
   })
 }
 
 ///|
-fn payment_request_for_quote(
+fn payment_requests_by_period(
   state : EnterpriseState,
-) -> @commercial_integrations.ExternalRecordView? {
-  guard state.payment_checkout_quote is Some(quote) else { return None }
-  state.provider_requests
-  .iter()
-  .filter(record => payment_request_matches_quote(record, quote))
-  .last()
+) -> Map[String, @commercial_integrations.ExternalRecordView] {
+  let selected : Map[String, @commercial_integrations.ExternalRecordView] = Map([],
+  )
+  guard billing_membership(state) is Some(membership) else { return selected }
+  let quotes : Map[String, PaymentCheckoutQuote] = Map([])
+  for quote in state.payment_checkout_quotes {
+    quotes[quote.entitlement_transaction_ref_sha256] = quote
+  }
+  for record in state.provider_requests {
+    if record.organization_id == membership.organization_id &&
+      record.entitlement_transaction_ref_sha256 is Some(reference) &&
+      quotes.get(reference) is Some(quote) &&
+      payment_request_matches_quote(record, quote) &&
+      selected
+      .get(quote.period_id)
+      .map_or(true, current => record.updated_unix_ms > current.updated_unix_ms) {
+      selected[quote.period_id] = record
+    }
+  }
+  selected
 }
 
 ///|
-fn payment_checkout_terminal(state : EnterpriseState) -> Bool {
-  guard payment_request_for_quote(state) is Some(record) else { return false }
+fn payment_checkout_terminal(
+  record : @commercial_integrations.ExternalRecordView?,
+) -> Bool {
+  guard record is Some(record) else { return false }
   match record.state {
-    Settled | Failed | Expired | Voided | Refunded => true
-    _ => false
+    Pending | Submitted | Authorized => false
+    _ => true
+  }
+}
+
+///|
+fn selected_checkout_quote(
+  state : EnterpriseState,
+  records : Map[String, @commercial_integrations.ExternalRecordView],
+) -> PaymentCheckoutQuote? {
+  if state.selected_payment_period is Some(period_id) {
+    if state.payment_checkout_quotes
+      .iter()
+      .find_first(quote => quote.period_id == period_id)
+      is Some(quote) {
+      return Some(quote)
+    }
+  }
+  let next = state.payment_checkout_quotes
+    .iter()
+    .find_first(quote => {
+      !payment_checkout_terminal(records.get(quote.period_id))
+    })
+  match next {
+    Some(_) => next
+    None => state.payment_checkout_quotes.get(0)
+  }
+}
+
+///|
+pub fn payment_checkout_quote(state : EnterpriseState) -> PaymentCheckoutQuote? {
+  selected_checkout_quote(state, payment_requests_by_period(state))
+}
+
+///|
+fn payment_checkout_available_for_period(
+  state : EnterpriseState,
+  quote : PaymentCheckoutQuote,
+  checkout : @commercial_integrations.ExternalRecordView?,
+) -> Bool {
+  guard billing_membership(state) is Some(_) &&
+    !state.loading &&
+    !state.payment_checkout_loading &&
+    !state.provider_requests_loading &&
+    quote.expected_amount_minor > 0L &&
+    quote.currency.length() == 3 &&
+    quote.money_scale >= 0 &&
+    quote.money_scale <= 9 else {
+    return false
+  }
+  match checkout {
+    None => true
+    Some(record) =>
+      record.state == Submitted &&
+      provider_action_expired(record, state.machine_access.now_unix_ms)
   }
 }
 
 ///|
 pub fn payment_checkout_available(state : EnterpriseState) -> Bool {
-  guard state.membership is Some(membership) &&
-    state.payment_checkout_quote is Some(quote) else {
+  let records = payment_requests_by_period(state)
+  guard selected_checkout_quote(state, records) is Some(quote) else {
     return false
   }
-  membership.active &&
-  (
-    @portal.role_allows(membership.roles, BillingViewer) ||
-    @portal.role_allows(membership.roles, OrganizationAdministrator)
-  ) &&
-  quote.expected_amount_minor > 0L &&
-  quote.currency.length() == 3 &&
-  quote.money_scale >= 0 &&
-  quote.money_scale <= 9 &&
-  !state.payment_checkout_loading &&
-  !payment_request_in_progress(state) &&
-  !payment_checkout_terminal(state)
+  payment_checkout_available_for_period(
+    state,
+    quote,
+    records.get(quote.period_id),
+  )
 }
 
 ///|
@@ -3577,80 +3666,6 @@ fn lease_requests_view(
 }
 
 ///|
-fn payment_provider_record(
-  state : EnterpriseState,
-  emit : @rabbita.Emit[EnterpriseMessage]?,
-  record : @commercial_integrations.ExternalRecordView,
-) -> @rabbita.Html {
-  let action_url = usable_provider_action(
-    record,
-    state.machine_access.now_unix_ms,
-  )
-  let expired = provider_action_expired(
-    record,
-    state.machine_access.now_unix_ms,
-  )
-  @html.article(class="provider-request-row", [
-    @html.div(class="provider-request-heading", [
-      @html.div([
-        @html.strong(
-          record.expected_amount_minor.map_or(
-            enterprise_copy(state.locale, PaymentRequest),
-            amount => {
-              "\{record.currency.unwrap_or("—")} \{amount} · scale \{record.money_scale.unwrap_or(0)}"
-            },
-          ),
-        ),
-        copy_detail(state, emit, record.record_id),
-      ]),
-      @html.span(
-        class=provider_state_class(record.state),
-        attrs=@html.Attrs::build().role("status").aria_live("polite"),
-        if expired {
-          enterprise_copy(state.locale, CheckoutLinkExpired)
-        } else {
-          provider_state_label(state.locale, record.state)
-        },
-      ),
-    ]),
-    @html.p(
-      "\{record.provider} · \{record.environment} · \{enterprise_copy(state.locale, Updated)} \{@contractdoc.format_unix_ms_beijing(record.updated_unix_ms)}",
-    ),
-    match action_url {
-      Some(url) =>
-        @html.a(
-          class="primary-action external-action",
-          href=url,
-          target=Blank,
-          rel="noopener noreferrer",
-          escape=true,
-          enterprise_copy(state.locale, ContinueWithPaymentProvider),
-        )
-      None if record.state == Submitted && expired =>
-        @html.button(
-          type_="button",
-          class="primary-action",
-          disabled=state.payment_checkout_loading,
-          on_click=command(emit, SubmitPaymentCheckout),
-          enterprise_copy(state.locale, RenewSecureCheckout),
-        )
-      None =>
-        @html.small(
-          if record.action_url is Some(_) {
-            enterprise_copy(state.locale, TheProviderLinkWasBlockedBecause)
-          } else if expired {
-            enterprise_copy(state.locale, ThisLinkCannotBeOpenedRefresh)
-          } else if record.state == Pending {
-            enterprise_copy(state.locale, ASecureHttpsCheckoutLinkIs)
-          } else {
-            enterprise_copy(state.locale, NoBrowserActionIsRequiredFor)
-          },
-        )
-    },
-  ])
-}
-
-///|
 fn costs_view(
   state : EnterpriseState,
   emit : @rabbita.Emit[EnterpriseMessage]?,
@@ -3670,22 +3685,15 @@ fn costs_view(
       ])
     }
   ]
-  let payment_records = state.provider_requests.filter(record => {
-    record.kind == Payment
-  })
-  let checkout_in_progress = payment_request_in_progress(state)
-  let checkout_record = payment_request_for_quote(state)
   @html.div(class="page-stack", [
-    @html.button(
-      type_="button",
-      class="quiet-button",
-      on_click=command(emit, ExportCosts),
-      enterprise_copy(state.locale, ExportCostsCsv),
-    ),
     @html.section(class="section-heading", [
-      @html.div([
-        @html.h2(enterprise_copy(state.locale, UsageAndCostAllocation)),
-      ]),
+      @html.h2(enterprise_copy(state.locale, UsageAndCostAllocation)),
+      @html.button(
+        type_="button",
+        class="quiet-button",
+        on_click=command(emit, ExportCosts),
+        enterprise_copy(state.locale, ExportCostsCsv),
+      ),
     ]),
     @html.div(class="metric-grid", [
       @html.div(class="metric", [
@@ -3697,131 +3705,7 @@ fn costs_view(
         @html.strong(state.cost_centers.length().to_string()),
       ]),
     ]),
-    @html.details(
-      class="checkout-panel",
-      open=state.payment_checkout_quote is Some(_) || checkout_in_progress,
-      [
-        @html.summary(enterprise_copy(state.locale, OnlinePayment)),
-        @html.div(class="section-heading", [
-          @html.div([
-            @html.p(
-              class="eyebrow",
-              enterprise_copy(state.locale, OnlinePayment),
-            ),
-            @html.h3(enterprise_copy(state.locale, PayAFinalizedBillingPeriod)),
-            @html.p(enterprise_copy(state.locale, ReviewTotalBeforePayment)),
-          ]),
-          @controls.icon_button(
-            Refresh,
-            enterprise_copy(state.locale, RefreshPaymentStatus),
-            command(emit, RefreshProviderRequests),
-            busy=state.provider_requests_loading,
-          ),
-        ]),
-        match state.payment_checkout_quote {
-          Some(quote) =>
-            @html.div(class="checkout-summary", [
-              @html.dl(class="checkout-facts", [
-                @html.div([
-                  @html.dt(enterprise_copy(state.locale, CheckoutTotal)),
-                  @html.dd(class="checkout-total", quote.display_amount),
-                ]),
-                @html.div([
-                  @html.dt(enterprise_copy(state.locale, BillingPeriod)),
-                  @html.dd([copy_detail(state, emit, quote.period_id)]),
-                ]),
-                @html.div([
-                  @html.dt(enterprise_copy(state.locale, AuthoritativeAmount)),
-                  @html.dd(
-                    class="mono",
-                    "\{quote.expected_amount_minor} \{enterprise_copy(state.locale, MinorUnits)}",
-                  ),
-                ]),
-                @html.div([
-                  @html.dt(enterprise_copy(state.locale, CurrencyScale)),
-                  @html.dd(
-                    class="mono",
-                    "\{quote.currency} / \{quote.money_scale}",
-                  ),
-                ]),
-                @html.div([
-                  @html.dt(enterprise_copy(state.locale, LedgerRevision)),
-                  @html.dd(
-                    "\{quote.ledger_entry_count} \{enterprise_copy(state.locale, Entries)} · \{@contractdoc.format_unix_ms_beijing(quote.ledger_revision_unix_ms)}",
-                  ),
-                ]),
-              ]),
-              @html.div(class="checkout-action", [
-                @html.button(
-                  type_="button",
-                  class="primary-action",
-                  disabled=!payment_checkout_available(state),
-                  attrs=@html.Attrs::build().aria_describedby(
-                    "checkout-action-help",
-                  ),
-                  on_click=command(emit, SubmitPaymentCheckout),
-                  if state.payment_checkout_loading {
-                    enterprise_copy(state.locale, CreatingSecureCheckout)
-                  } else if checkout_in_progress {
-                    enterprise_copy(state.locale, CheckoutAlreadyInProgress)
-                  } else if payment_checkout_terminal(state) {
-                    match checkout_record {
-                      Some(record) if record.state == Settled =>
-                        enterprise_copy(state.locale, BillingPeriodPaid)
-                      _ => enterprise_copy(state.locale, CheckoutIsNotRenewable)
-                    }
-                  } else if checkout_record
-                    .map(record => {
-                      record.state == Submitted &&
-                      provider_action_expired(
-                        record,
-                        state.machine_access.now_unix_ms,
-                      )
-                    })
-                    .unwrap_or(false) {
-                    enterprise_copy(state.locale, RenewSecureCheckout)
-                  } else {
-                    enterprise_copy(state.locale, CreateSecureCheckout)
-                  },
-                ),
-                @html.small(
-                  id="checkout-action-help",
-                  enterprise_copy(state.locale, CreatingACheckoutDoesNotCharge),
-                ),
-              ]),
-            ])
-          None =>
-            @html.p(
-              class="empty-state",
-              enterprise_copy(state.locale, NoPositiveFinalizedBillingPeriodIs),
-            )
-        },
-      ],
-    ),
-    @html.details(class="provider-history", open=checkout_in_progress, [
-      @html.summary(enterprise_copy(state.locale, OnlinePaymentActivity)),
-      if state.provider_requests_loading {
-        @html.p(
-          class="provider-loading",
-          attrs=@html.Attrs::build().role("status").aria_live("polite"),
-          enterprise_copy(state.locale, LoadingProviderStatus),
-        )
-      } else if payment_records.length() == 0 {
-        @html.p(
-          class="empty",
-          enterprise_copy(state.locale, NoOnlinePaymentRequestsYet),
-        )
-      } else {
-        @html.div(
-          class="provider-request-list",
-          [
-            for record in payment_records => {
-              payment_provider_record(state, emit, record)
-            }
-          ],
-        )
-      },
-    ]),
+    finalized_period_payment_view(state, emit),
     if rows.length() == 0 {
       @html.p(
         class="empty",

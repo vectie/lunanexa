@@ -375,7 +375,7 @@ test "enterprise demo machine countdown uses the snapshot clock" {
 ///|
 test "enterprise demo quote period is finalized before its snapshot clock" {
   let portal = @enterprise_ui.demo_state()
-  guard portal.payment_checkout_quote is Some(quote) else {
+  guard @enterprise_ui.payment_checkout_quote(portal) is Some(quote) else {
     fail("missing demo checkout quote")
   }
   assert_eq(quote.period_id, "period-2026-08")
@@ -826,7 +826,7 @@ test "enterprise checkout quote is stable and selects the latest finalized perio
     agreements: [],
     role_grants: [],
   }
-  guard derive_payment_checkout_quote(Some(snapshot)) is Some(quote) else {
+  guard derive_payment_checkout_quotes(Some(snapshot)) is [quote] else {
     fail("expected checkout quote")
   }
   assert_eq(quote.expected_amount_minor, 12400L)
@@ -838,7 +838,7 @@ test "enterprise checkout quote is stable and selects the latest finalized perio
   assert_true(quote.entitlement_transaction_ref_sha256.has_prefix("sha256:"))
   assert_true(quote.idempotency_key.has_prefix("checkout-"))
   assert_eq(quote.idempotency_key.length(), "checkout-".length() + 64)
-  assert_eq(derive_payment_checkout_quote(Some(snapshot)), Some(quote))
+  assert_eq(derive_payment_checkout_quotes(Some(snapshot)), [quote])
   let newer = {
     ..snapshot,
     finalized_periods: [
@@ -851,11 +851,13 @@ test "enterprise checkout quote is stable and selects the latest finalized perio
       },
     ],
   }
-  guard derive_payment_checkout_quote(Some(newer)) is Some(latest) else {
+  guard derive_payment_checkout_quotes(Some(newer)) is [latest, earlier] else {
     fail("expected latest checkout quote")
   }
   assert_eq(latest.period_id, "period-two")
   assert_eq(latest.expected_amount_minor, 2500L)
+  assert_eq(latest.display_amount, "USD 25.00")
+  assert_eq(earlier, quote)
 }
 
 ///|
@@ -884,11 +886,17 @@ test "enterprise demo checkout requires an explicit provider-link click" {
     registering: false,
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
-  let (submitted, _) = update(model, Portal(SubmitPaymentCheckout), emit)
+  let (submitted, _) = update(
+    model,
+    Portal(SubmitPaymentCheckout("period-2026-08")),
+    emit,
+  )
   assert_false(submitted.portal.payment_checkout_loading)
   let checkout = submitted.portal.provider_requests
     .iter()
-    .find_first(record => record.record_id == "payment-demo-checkout")
+    .find_first(record => {
+      record.record_id == "payment-demo-checkout-period-2026-08"
+    })
   guard checkout is Some(record) else { fail("expected demo checkout") }
   assert_eq(record.state, Submitted)
   assert_true(record.action_url.unwrap_or("").has_prefix("https://"))

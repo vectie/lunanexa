@@ -87,12 +87,13 @@ provider callback.
 
 The enterprise UI maps this protocol to two short, explicit customer journeys:
 
-- **Usage & costs** sends only the finalized billing-period ID and an
-  idempotency key. The server derives amount, currency and scale from that
-  authenticated organization's immutable finalized period and binds one stable
-  checkout record to it. The customer waits for the provider adapter,
-  and explicitly opens the returned HTTPS action. Creating or opening a
-  checkout is never represented as settlement.
+- **Usage & costs** shows the available finalized periods. Creation and renewal
+  send the selected period ID and its stable idempotency key. The server derives
+  amount, currency and scale from the authenticated organization's immutable
+  period and binds one checkout record to it. If a response is lost, the browser
+  checks that period's record in the same company. The next action appears next
+  to the selected period's amount and status. The customer explicitly opens the
+  returned HTTPS link. A signed provider callback confirms settlement.
 - **Agreements** binds qualified-signature requests to the immutable document
   hash. `Pending`, `Submitted`, completed, failed and expired states remain
   visible; an unexpired HTTPS action is opened only after a customer click.
