@@ -205,9 +205,44 @@ endpoint changes to propagate while it can still answer requests. This uses
 the Kubernetes 1.34 lifecycle handler and adds five seconds of readiness
 overlap and five seconds of shutdown grace during a rollout.
 
+The management portal, customer portal and workbench resolve each `?v=`
+script request by its exact SHA-256. Older URLs without a version continue
+to serve the image's current bundle. Requests for unavailable versions
+return 404. Build the initial image with `scripts/build-browser-bundles.sh`
+so the script and its digest are present together.
+
+For an update, read the current HTML and its referenced script into a previous
+release directory. Prepare a matching candidate directory with the new HTML
+and build. Stage both versions with the following command. The site value is
+`console`, `enterprise`, or `workbench`.
+
+```sh
+moon run scripts/prepare-browser-rollout.mbtx -- stage \
+  "$site" "$previous_site" "$candidate_site" "$rollout_dir"
+```
+
+Build the preload image from `$rollout_dir/preload` with
+`package-browser-layer.mbtx --preload` after its four positional build
+arguments and before the site name. This image keeps the current HTML and
+adds the candidate script. When migrating an older image, add
+`--nginx-config FILE` after `--preload` to install the version-aware portal
+configuration while keeping the current HTML. The deployed NGINX proxy
+and redirect settings belong in that configuration.
+
+Roll out the preload image first. Verify both script digests on every ready
+replica. Then package `$rollout_dir/publish` on top of that image with the
+normal packager arguments and roll it out. The published image serves the
+candidate HTML and retains both scripts, just as the outgoing preload
+replicas do. Keep the preload image available as the rollback target so
+tabs already using the candidate HTML can still fetch its script.
+
 Sample the official `/user/`, `/user/workbench/`, `/mana/`, and `/docs/`
-paths throughout the transition. Check the final HTML and asset bytes once
-their rollouts finish.
+paths during releases. Compare response bytes to the script URL's digest
+during overlap and verify the final HTML. The Docker-backed
+`scripts/test-browser-rollout.mbtx` exercises both script versions across
+fresh NGINX instances. The GNU tar fixture
+`scripts/test-package-browser-layer.mbtx` verifies the corresponding image
+layers and compaction.
 
 ## First installation: exact order
 

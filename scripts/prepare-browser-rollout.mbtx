@@ -1,0 +1,106 @@
+----
+import {
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/shell",
+  "moonbitlang/core/env",
+  "moonbitlang/x@0.5.9/crypto",
+}
+----
+
+///|
+let portal_sites : ReadOnlyArray[String] = [
+  "console", "enterprise", "workbench",
+]
+
+///|
+async fn bundle_digest(directory : String, site : String) -> String {
+  let bytes = @fs.read_file(directory + "/" + site + ".js").binary()
+  let digest = @crypto.bytes_to_hex_string(
+    @crypto.sha256(bytes.to_fixedarray()),
+  )
+  let index = @fs.read_file(directory + "/index.html").text()
+  guard index.contains("src=\"./" + site + ".js?v=" + digest + "\"") else {
+    fail("The HTML does not reference the verified \{site} bundle")
+  }
+  digest
+}
+
+///|
+fn portal_bundle_directory(root : String, site : String) -> String {
+  // Short site directories fit the portable tar format with full SHA-256 names.
+  root + "/bundles/" + site[:1].to_owned()
+}
+
+///|
+async fn copy_browser_file(source : String, destination : String) -> Unit {
+  @shell.Cmd("cp", [source, destination]).run()
+}
+
+///|
+async fn seed_browser_bundles(root : String) -> Unit {
+  for site in portal_sites {
+    let digest = bundle_digest(root + "/" + site, site)
+    let directory = portal_bundle_directory(root, site)
+    @fs.mkdir(directory, recursive=true)
+    let filename = digest + ".js"
+    copy_browser_file(
+      root + "/" + site + "/" + site + ".js",
+      directory + "/" + filename,
+    )
+    for previous in @fs.readdir(directory) {
+      if previous != filename &&
+        previous.strip_suffix(".js") is Some(hash) &&
+        hash.length() == 64 &&
+        hash.all(c => c is ('0'..<='9' | 'a'..<='f')) {
+        @fs.remove(directory + "/" + previous)
+      }
+    }
+  }
+}
+
+///|
+async fn prepare_browser_rollout(
+  site : String,
+  previous : String,
+  candidate : String,
+  output : String,
+) -> Unit {
+  guard portal_sites.contains(site) else { fail("Unknown portal site") }
+  let old_digest = bundle_digest(previous, site)
+  let new_digest = bundle_digest(candidate, site)
+  @fs.mkdir(output, permission=0o700)
+  for (phase, active) in [("preload", previous), ("publish", candidate)] {
+    let phase_root = output + "/" + phase
+    let site_root = phase_root + "/" + site
+    let versions = portal_bundle_directory(phase_root, site)
+    @fs.mkdir(site_root, recursive=true)
+    @fs.mkdir(versions, recursive=true)
+    for file in ["index.html", site + ".js"] {
+      copy_browser_file(active + "/" + file, site_root + "/" + file)
+    }
+    copy_browser_file(
+      previous + "/" + site + ".js",
+      versions + "/" + old_digest + ".js",
+    )
+    if new_digest != old_digest {
+      copy_browser_file(
+        candidate + "/" + site + ".js",
+        versions + "/" + new_digest + ".js",
+      )
+    }
+  }
+  println("\{site} verified previous \{old_digest} and candidate \{new_digest}")
+}
+
+///|
+async fn main {
+  match @env.args() {
+    [_, "seed", root] => seed_browser_bundles(root)
+    [_, "stage", site, previous, candidate, output] =>
+      prepare_browser_rollout(site, previous, candidate, output)
+    _ =>
+      fail(
+        "Usage: prepare-browser-rollout.mbtx seed DIST | stage SITE PREVIOUS_SITE CANDIDATE_SITE NEW_OUTPUT",
+      )
+  }
+}

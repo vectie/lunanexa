@@ -1,9 +1,9 @@
-///|
+----
 import {
-  "moonbitlang/async@0.22.4",
-  "moonbitlang/async@0.22.4/fs",
+  "moonbitlang/async@0.22.11/fs",
   "moonbitlang/core/env",
 }
+----
 
 ///|
 async fn main {
@@ -11,7 +11,9 @@ async fn main {
     fail("usage: copy-app-logo-assets.mbtx REPO_ROOT BROWSER_OUTPUT_ROOT")
   }
   let output = destination + "/enterprise/apps"
-  if !@fs.exists(output) { @fs.mkdir(output, recursive=true) }
+  if !@fs.exists(output) {
+    @fs.mkdir(output, recursive=true)
+  }
   for name in ["comfyui", "moondesk", "moonrobo", "moontown"] {
     let logo = @fs.read_file(repo + "/assets/apps/" + name + ".svg").text()
     guard logo.contains("<svg") && !logo.contains("<script") else {

@@ -1,0 +1,144 @@
+----
+import {
+  "moonbitlang/async@0.22.11",
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/http",
+  "moonbitlang/async@0.22.11/shell",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+async fn command(program : String, arguments : Array[String]) -> String {
+  let result = @shell.Cmd(program, arguments).output()
+  if result.exit_code() != 0 {
+    println(result.stderr())
+  }
+  result.check()
+  result.stdout().trim().to_owned()
+}
+
+///|
+async fn fixture(
+  directory : String,
+  site : String,
+  javascript : String,
+) -> String {
+  @fs.mkdir(directory)
+  let path = directory + "/" + site + ".js"
+  @fs.write_file(path, javascript)
+  let digest = command("sha256sum", [path])
+    .split(" ")
+    .next()
+    .unwrap()
+    .to_owned()
+  let url = "./" + site + ".js?v=" + digest
+  @fs.write_file(
+    directory + "/index.html",
+    "<script type=\"module\" src=\"\{url}\"></script>",
+  )
+  digest
+}
+
+///|
+async fn start_nginx(
+  image : String,
+  config : String,
+  directory : String,
+) -> String {
+  command("docker", [
+    "run",
+    "-d",
+    "--add-host=lunanexa-control:127.0.0.1",
+    "-p",
+    "127.0.0.1::8080",
+    "--mount",
+    "type=bind,src=\{config},dst=/etc/nginx/conf.d/default.conf,readonly",
+    "--mount",
+    "type=bind,src=\{directory},dst=/usr/share/nginx/html,readonly",
+    image,
+  ])
+}
+
+///|
+async fn nginx_origin(id : String, path : String) -> String {
+  let origin = "http://" + command("docker", ["port", id, "8080/tcp"])
+  let ready = @async.retry(FixedDelay(100), max_retry=30, () => {
+    @http.get(origin + path)
+  })
+  assert_eq(ready.0.code, 200)
+  origin
+}
+
+///|
+async fn check_portal_rollout(
+  root : String,
+  site : String,
+  image : String,
+) -> Unit {
+  let previous = root + "/previous-" + site
+  let candidate = root + "/candidate-" + site
+  let output = root + "/rollout-" + site
+  let previous_js = "export const release = 'before';\n"
+  let candidate_js = "export const release = 'after';\n"
+  let old_digest = fixture(previous, site, previous_js)
+  let new_digest = fixture(candidate, site, candidate_js)
+  ignore(
+    command("moon", [
+      "run", "scripts/prepare-browser-rollout.mbtx", "--", "stage", site, previous,
+      candidate, output,
+    ]),
+  )
+  let config = @fs.realpath(
+    if site == "workbench" {
+      "images/nginx.workbench.conf"
+    } else {
+      "images/nginx.conf"
+    },
+  )
+  let preloaded = start_nginx(image, config, output + "/preload")
+  defer @async.protect_from_cancel(() => {
+    ignore(command("docker", ["rm", "-f", preloaded]))
+  })
+  let published = start_nginx(image, config, output + "/publish")
+  defer @async.protect_from_cancel(() => {
+    ignore(command("docker", ["rm", "-f", published]))
+  })
+  let page = "/" + site + "/"
+  let old = nginx_origin(preloaded, page)
+  let new = nginx_origin(published, page)
+  assert_true(@http.get(old + page).1.text().contains(old_digest))
+  assert_true(@http.get(new + page).1.text().contains(new_digest))
+  for origin in [old, new] {
+    let script = origin + page + site + ".js?v="
+    for
+      (digest, javascript) in [
+        (old_digest, previous_js),
+        (new_digest, candidate_js),
+      ] {
+      let (response, body) = @http.get(script + digest)
+      assert_eq(response.code, 200)
+      assert_eq(body.text(), javascript)
+      assert_true(
+        response.headers.get("content-type").unwrap().contains("javascript"),
+      )
+    }
+    assert_eq(@http.get(script + "f".repeat(64)).0.code, 404)
+    assert_eq(@http.get(script + "unknown").0.code, 404)
+  }
+  assert_eq(@http.get(old + page + site + ".js").1.text(), previous_js)
+  assert_eq(@http.get(new + page + site + ".js").1.text(), candidate_js)
+  println("\{site}: both replicas serve both referenced script versions")
+}
+
+///|
+async fn main {
+  guard @env.args() is [_, image] else {
+    fail("Usage: test-browser-rollout.mbtx LOCAL_NGINX_IMAGE")
+  }
+  let root = @fs.realpath(@fs.tmpdir(prefix="lunanexa-browser-rollout-"))
+  defer @fs.rmdir(root, recursive=true)
+  for site in ["console", "enterprise", "workbench"] {
+    check_portal_rollout(root, site, image)
+  }
+}

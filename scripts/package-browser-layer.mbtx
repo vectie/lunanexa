@@ -58,13 +58,26 @@ fn tar_octal(field : BytesView) -> Int32? {
 }
 
 ///|
+fn bundle_filename(filename : String) -> Bool {
+  filename.strip_suffix(".js") is Some(hash) &&
+  hash.length() == 64 &&
+  hash.all(c => c is ('0'..<='9' | 'a'..<='f'))
+}
+
+///|
 /// Prove this is the exact same-site overlay format emitted by this packager.
 /// Ordinary tar listings conceal extended headers, so inspect the raw records.
-fn browser_overlay(archive : Bytes, site : String) -> Bool {
+fn browser_overlay(
+  archive : Bytes,
+  site : String,
+  allow_versions : Bool,
+) -> Bool {
   let root = "usr/share/nginx/html/"
   let site_dir = root + site + "/"
   let directories = ["usr/", "usr/share/", "usr/share/nginx/", root, site_dir]
   let files = [site_dir + "index.html", site_dir + site + ".js"]
+  let versions_root = root + "bundles/"
+  let versions_dir = versions_root + site[:1].to_owned() + "/"
   let seen : Set[String] = Set([])
   let length = archive.length()
   guard length <= maximum_inspected_layer && length % 512 == 0 else {
@@ -74,7 +87,8 @@ fn browser_overlay(archive : Bytes, site : String) -> Bool {
     let header = archive[offset:offset + 512]
     if zero_bytes(header) {
       return offset + 1024 <= length &&
-        seen.length() == directories.length() + files.length() &&
+        directories.all(name => seen.contains(name)) &&
+        files.all(name => seen.contains(name)) &&
         zero_bytes(archive[offset:])
     }
     let name = @utf8.decode_lossy(header[:100])
@@ -84,7 +98,7 @@ fn browser_overlay(archive : Bytes, site : String) -> Bool {
       .to_owned()
     let magic = header[257:265]
     // Reject extended path/link fields, sparse records, whiteouts, and paths
-    // outside the two files and their parent directories.
+    // outside the managed bundle files and their parent directories.
     guard (magic == b"ustar  \x00" || magic == b"ustar\x0000") &&
       zero_bytes(header[157:257]) &&
       zero_bytes(header[345:]) &&
@@ -99,10 +113,24 @@ fn browser_overlay(archive : Bytes, site : String) -> Bool {
       header[156:].iter().fold(init=0, (sum, byte) => sum + byte.to_int())
     guard checksum == actual_checksum &&
       (
-        (header[156] == b'5' && size == 0 && directories.contains(name)) ||
+        (
+          header[156] == b'5' &&
+          size == 0 &&
+          (
+            directories.contains(name) ||
+            (allow_versions && (name == versions_root || name == versions_dir))
+          )
+        ) ||
         (
           (header[156] == b'0' || header[156] == b'\x00') &&
-          files.contains(name)
+          (
+            files.contains(name) ||
+            (
+              allow_versions &&
+              name.strip_prefix(versions_dir) is Some(filename) &&
+              bundle_filename(filename.to_owned())
+            )
+          )
         )
       ) else {
       return false
@@ -148,6 +176,7 @@ async fn verified_browser_overlay(
   descriptor : Json,
   diff_id : Json,
   site : String,
+  allow_versions : Bool,
 ) -> String? {
   guard descriptor
     is {
@@ -172,7 +201,7 @@ async fn verified_browser_overlay(
     }
     defer @fs.remove(scratch)
     if decompress_bounded(path, scratch) &&
-      browser_overlay(@fs.read_file(scratch).binary(), site) &&
+      browser_overlay(@fs.read_file(scratch).binary(), site, allow_versions) &&
       "sha256:" + digest(scratch) == expected_diff {
       Some(compressed)
     } else {
@@ -234,12 +263,18 @@ async fn write_blob(
 
 ///|
 async fn main {
-  guard @env.args() is [_, base, dist, output, image, .. sites] else {
+  guard @env.args() is [_, base, dist, output, image, .. options] else {
     fail(
-      "Usage: package-browser-layer.mbtx EXPORTED_BASE_OCI_TAR BROWSER_DIST NEW_OUTPUT_DIR IMAGE [console enterprise workbench docs]",
+      "Usage: package-browser-layer.mbtx EXPORTED_BASE BROWSER_DIST NEW_OUTPUT IMAGE [--preload [--nginx-config FILE]] [console enterprise workbench docs]",
     )
   }
-  let sites = if sites.is_empty() { ["console"] } else { sites.to_owned() }
+  let (preload, nginx_config, sites) = match options {
+    ["--preload", "--nginx-config", config, site] =>
+      (true, Some(config), [site])
+    ["--preload", site] => (true, None, [site])
+    [] => (false, None, ["console"])
+    _ => (false, None, options.to_owned())
+  }
   guard sites.all(site => {
     site == "console" ||
     site == "enterprise" ||
@@ -249,6 +284,9 @@ async fn main {
     fail(
       "Only console, enterprise, workbench and documentation assets may be replaced",
     )
+  }
+  guard !preload || !sites.contains("docs") else {
+    fail("Portal preload applies to the console, enterprise and workbench")
   }
   // A new directory prevents overwriting either rollback material or a prior build.
   @fs.mkdir(output, permission=0o700)
@@ -316,19 +354,46 @@ async fn main {
       }
     } else {
       @shell.Cmd("cp", ["-r", dist + "/" + site, staging + "/" + site]).run()
+      let code = site[:1].to_owned()
+      let source = dist + "/bundles/" + code
+      if @fs.exists(source) {
+        let versions = @fs.readdir(source)
+        guard versions.length() is (1 | 2) && versions.all(bundle_filename) else {
+          fail("Expected one or two versioned portal bundles")
+        }
+        @fs.mkdir(staging + "/bundles", recursive=true)
+        for filename in versions {
+          guard digest(source + "/" + filename) + ".js" == filename else {
+            fail("Versioned portal bundle bytes do not match the filename")
+          }
+        }
+        @shell.Cmd("cp", ["-r", source, staging + "/bundles/" + code]).run()
+      } else if preload {
+        fail("Portal preload requires the staged versioned bundles")
+      }
     }
   }
+  let layer_roots = ["usr"]
+  if nginx_config is Some(config) {
+    let configuration = output + "/layer/etc/nginx/conf.d"
+    @fs.mkdir(configuration, recursive=true)
+    @shell.Cmd("cp", [config, configuration + "/default.conf"]).run()
+    layer_roots.push("etc")
+  }
   let layer = output + "/console.tar"
-  @shell.Cmd("tar", [
-    "--owner=0",
-    "--group=0",
-    "--mode=u+rwX,go+rX",
-    "-C",
-    output + "/layer",
-    "-cf",
-    layer,
-    "usr",
-  ]).run()
+  @shell.Cmd(
+    "tar",
+    [
+      "--owner=0",
+      "--group=0",
+      "--mode=u+rwX,go+rX",
+      "-C",
+      output + "/layer",
+      "-cf",
+      layer,
+      ..layer_roots,
+    ],
+  ).run()
   let history = match config_fields.get("history") {
     None => None
     Some(Array(history)) => Some(history)
@@ -343,19 +408,28 @@ async fn main {
   // For legacy partial history, don't remove any layer that may have an
   // attributable record. Complete history can be trimmed in lockstep.
   let minimum_layers = if recorded < layers.length() { recorded } else { 0 }
-  if sites is [site] &&
-    (site == "console" || site == "enterprise") &&
-    bytes(layer) <= maximum_inspected_layer.to_int64() &&
-    browser_overlay(@fs.read_file(layer).binary(), site) {
-    while layers.length() > minimum_layers {
-      let last = layers.length() - 1
-      guard verified_browser_overlay(output, layers[last], diff_ids[last], site)
-        is Some(replaced) else {
-        break
+  if !preload &&
+    sites is [site] &&
+    site != "docs" &&
+    bytes(layer) <= maximum_inspected_layer.to_int64() {
+    let allow_versions = @fs.exists(staging + "/bundles/" + site[:1].to_owned())
+    if browser_overlay(@fs.read_file(layer).binary(), site, allow_versions) {
+      while layers.length() > minimum_layers {
+        let last = layers.length() - 1
+        guard verified_browser_overlay(
+            output,
+            layers[last],
+            diff_ids[last],
+            site,
+            allow_versions,
+          )
+          is Some(replaced) else {
+          break
+        }
+        removed.push(replaced)
+        ignore(layers.pop())
+        ignore(diff_ids.pop())
       }
-      removed.push(replaced)
-      ignore(layers.pop())
-      ignore(diff_ids.pop())
     }
   }
   if history is Some(history) {

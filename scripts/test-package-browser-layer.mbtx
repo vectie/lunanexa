@@ -75,11 +75,19 @@ async fn fixture_layer(
 }
 
 ///|
-async fn fixture_pack(base : String, dist : String, output : String) -> Unit {
-  let result = @shell.Cmd("moon", [
-    "run", "scripts/package-browser-layer.mbtx", "--", base, dist, output, "test/browser:fixture",
-    "console",
-  ]).output()
+async fn fixture_pack(
+  base : String,
+  dist : String,
+  output : String,
+  options~ : Array[String] = [],
+) -> Unit {
+  let result = @shell.Cmd(
+    "moon",
+    [
+      "run", "scripts/package-browser-layer.mbtx", "--", base, dist, output, "test/browser:fixture",
+      ..options, "console",
+    ],
+  ).output()
   result.check()
 }
 
@@ -254,5 +262,66 @@ async fn main {
   assert_eq(extra_layers.length(), 2)
   assert_eq(extra_layers[0], base)
 
-  println("Browser OCI compaction fixtures passed.")
+  let previous = root + "/previous"
+  let candidate = root + "/candidate"
+  for
+    (directory, contents) in [
+      (previous, "previous code"),
+      (candidate, "candidate code"),
+    ] {
+    @fs.mkdir(directory)
+    let js_file = directory + "/console.js"
+    @fs.write_file(js_file, contents)
+    let hash = fixture_digest(js_file)[7:].to_owned()
+    @fs.write_file(
+      directory + "/index.html",
+      "<script src=\"./console.js?v=\{hash}\"></script>",
+    )
+  }
+  let rollout = root + "/rollout"
+  @shell.Cmd("moon", [
+    "run", "scripts/prepare-browser-rollout.mbtx", "--", "stage", "console", previous,
+    candidate, rollout,
+  ]).run()
+  let preload = root + "/preload-image"
+  fixture_pack(layout + ".tar", rollout + "/preload", preload, options=[
+    "--preload", "--nginx-config", "images/nginx.conf",
+  ])
+  let (preload_layers, _) = fixture_read(preload)
+  assert_eq(preload_layers.length(), 2)
+  let published = root + "/published-image"
+  fixture_pack(preload + ".oci.tar", rollout + "/publish", published)
+  let (published_layers, _) = fixture_read(published)
+  assert_eq(published_layers.length(), 3)
+  assert_eq(published_layers[:2].to_owned(), preload_layers)
+  let next_preload = root + "/next-preload-image"
+  fixture_pack(published + ".oci.tar", rollout + "/preload", next_preload, options=[
+    "--preload",
+  ])
+  let (next_preload_layers, _) = fixture_read(next_preload)
+  assert_eq(next_preload_layers.length(), 4)
+  let next_publish = root + "/next-published-image"
+  fixture_pack(next_preload + ".oci.tar", rollout + "/publish", next_publish)
+  let (next_publish_layers, _) = fixture_read(next_publish)
+  assert_eq(next_publish_layers.length(), 3)
+  assert_eq(next_publish_layers[:2].to_owned(), preload_layers)
+  let active_overlay = fixture_blob_path(
+    next_publish,
+    fixture_layer_digest(next_publish_layers[2]),
+  )
+  for
+    (directory, contents) in [
+      (previous, "previous code"),
+      (candidate, "candidate code"),
+    ] {
+    let hash = fixture_digest(directory + "/console.js")[7:].to_owned()
+    let versioned_asset = @shell.Cmd("tar", [
+      "-xOzf",
+      active_overlay,
+      "usr/share/nginx/html/bundles/c/" + hash + ".js",
+    ]).output()
+    versioned_asset.check()
+    assert_eq(versioned_asset.stdout(), contents)
+  }
+  println("Browser OCI compaction and two-phase release fixtures passed.")
 }

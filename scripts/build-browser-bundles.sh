@@ -80,6 +80,7 @@ cp assets/contracts/youthpolicy/undertaking-ofl-v2/moonleaf-preview-template.v2.
 cp assets/fonts/contract-fonts.css "$output_root/assets/fonts/contract-fonts.css"
 moon run scripts/copy-open-contract-font-assets.mbtx -- "$repo_root" "$output_root"
 moon run scripts/copy-private-contract-font-assets.mbtx -- "$repo_root" "$output_root"
+moon run scripts/prepare-browser-rollout.mbtx -- seed "$output_root"
 moon run scripts/verify-browser-bundle-output.mbtx -- "$repo_root" "$output_root"
 
 test -s "$output_root/console/index.html"
