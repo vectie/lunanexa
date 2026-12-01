@@ -18,6 +18,58 @@ fn cleanup_event(id : String) -> @notifications.NotificationEvent {
 }
 
 ///|
+async test "a failed member read write leaves the inbox unchanged and permits retry" {
+  let directory = @fs.tmpdir(prefix="lunanexa-member-read-failure-")
+  defer @fs.rmdir(directory, recursive=true)
+  let path = directory + "/state.json"
+  let store = NotificationStore::open(path)
+  let event = {
+    ..cleanup_event("shared-read"),
+    audience: TenantUsers(tenant_ref="tenant-fixture"),
+  }
+  let original = store.enqueue(event)
+  let blocked = path + ".reads.next"
+  @fs.mkdir(blocked)
+  let action : @notifications.NotificationAction = {
+    notification_id: event.notification_id,
+    expected_generation: original.generation,
+    actor_ref: "member-fixture",
+    now_unix_ms: 1100L,
+  }
+  for _ in 0..<2 {
+    try
+      ignore(
+        store.mark_read_for_subject("tenant-fixture", "member-fixture", action),
+      )
+    catch {
+      @os_error.OSError(_, ..) => ()
+      error => fail("unexpected member read failure: \{Repr(error)}")
+    } noraise {
+      _ => fail("member read persisted over the blocked staging file")
+    }
+    assert_eq(
+      store.records_for_subject("tenant-fixture", "member-fixture", 1200L),
+      [original],
+    )
+    assert_eq(store.snapshot().records, [original])
+  }
+  @fs.rmdir(blocked)
+  let read = store.mark_read_for_subject(
+    "tenant-fixture", "member-fixture", action,
+  )
+  assert_eq(read.lifecycle, Read)
+  let reopened = NotificationStore::open(path)
+  assert_eq(
+    reopened.records_for_subject("tenant-fixture", "member-fixture", 1200L),
+    [read],
+  )
+  assert_eq(
+    reopened.records_for_subject("tenant-fixture", "other-member", 1200L),
+    [original],
+  )
+}
+
+///|
 fn cleanup_store() -> NotificationStore raise {
   // An ordinary file open below a character device deterministically fails;
   // no production path, external service, or timing-sensitive disk fill.

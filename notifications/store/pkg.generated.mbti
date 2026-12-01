@@ -24,6 +24,7 @@ pub struct NotificationStore {
   history_limit : Int32
   maximum_delivery_attempts : Int32
   mutex : @async.Mutex
+  // private fields
 }
 pub async fn NotificationStore::acknowledge_operator(Self, @notifications.NotificationAction) -> @notifications.NotificationRecord
 pub async fn NotificationStore::assign_operator(Self, @notifications.NotificationAssignmentAction) -> @notifications.NotificationRecord
@@ -32,7 +33,7 @@ pub async fn NotificationStore::delivery_metrics(Self) -> (Int32, Int32, @notifi
 pub async fn NotificationStore::delivery_readiness(Self, Bool, now_unix_ms? : Int64, worker_freshness_ms? : Int64) -> @notifications.NotificationDeliveryReadiness
 pub async fn NotificationStore::enqueue(Self, @notifications.NotificationEvent) -> @notifications.NotificationRecord
 pub async fn NotificationStore::expire_silences(Self, Int64) -> Int32
-pub async fn NotificationStore::mark_read_for_subject(Self, String, String, @notifications.NotificationAction) -> @notifications.NotificationRecord
+pub async fn NotificationStore::mark_read_for_subject(Self, String, String, @notifications.NotificationAction, membership_created_unix_ms? : Int64) -> @notifications.NotificationRecord
 pub async fn NotificationStore::open(String, history_limit? : Int32, maximum_delivery_attempts? : Int32) -> Self
 pub async fn NotificationStore::open_postgres(@database.PostgresDatabase, history_limit? : Int32, maximum_delivery_attempts? : Int32) -> Self
 pub async fn NotificationStore::preferences_for_subject(Self, String, String) -> Array[@notifications.NotificationPreference]
@@ -42,7 +43,7 @@ pub async fn NotificationStore::record_delivery_result(Self, @notifications.Deli
 pub async fn NotificationStore::record_worker_failure(Self, Int64, String) -> @notifications.NotificationWorkerHealth
 pub async fn NotificationStore::record_worker_pass(Self, Int64, Int32, Int32, Int32, Int32) -> @notifications.NotificationWorkerHealth
 pub async fn NotificationStore::records_for_operators(Self, Int64) -> Array[@notifications.NotificationRecord]
-pub async fn NotificationStore::records_for_subject(Self, String, String, Int64) -> Array[@notifications.NotificationRecord]
+pub async fn NotificationStore::records_for_subject(Self, String, String, Int64, membership_created_unix_ms? : Int64) -> Array[@notifications.NotificationRecord]
 pub async fn NotificationStore::redrive_dead_letter(Self, @notifications.NotificationDeliveryRedriveAction) -> @notifications.NotificationDeliveryRedriveReceipt
 pub async fn NotificationStore::resolve_operator(Self, @notifications.NotificationAction) -> @notifications.NotificationRecord
 pub async fn NotificationStore::set_preference(Self, @notifications.NotificationPreference) -> @notifications.NotificationPreference

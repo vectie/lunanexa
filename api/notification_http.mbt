@@ -1052,11 +1052,11 @@ fn operator_notification_view(
 }
 
 ///|
-async fn ApiService::notification_subject_context(
+async fn ApiService::notification_subject_membership(
   self : ApiService,
   headers : Map[String, String],
   allow_asserted_subject : Bool,
-) -> (String, String, String)? {
+) -> @portal.EnterpriseMembership? {
   guard self.portal_store is Some(portal) &&
     self.portal_subject(headers, allow_asserted_subject) is Some(subject_ref) else {
     return None
@@ -1064,15 +1064,21 @@ async fn ApiService::notification_subject_context(
   try portal_view_for_request(portal, subject_ref, headers) catch {
     _ => None
   } noraise {
-    view =>
-      Some(
-        (
-          view.membership.tenant_ref,
-          view.membership.organization_id,
-          subject_ref,
-        ),
-      )
+    view => Some(view.membership)
   }
+}
+
+///|
+async fn ApiService::notification_subject_context(
+  self : ApiService,
+  headers : Map[String, String],
+  allow_asserted_subject : Bool,
+) -> (String, String, String)? {
+  self
+  .notification_subject_membership(headers, allow_asserted_subject)
+  .map(membership => {
+    (membership.tenant_ref, membership.organization_id, membership.subject_ref)
+  })
 }
 
 ///|
@@ -1153,8 +1159,8 @@ async fn ApiService::handle_notifications(
     )
   }
   if path == "/v1/notifications/self" {
-    guard self.notification_subject_context(headers, allow_asserted_subject)
-      is Some((tenant_ref, organization_id, subject_ref)) else {
+    guard self.notification_subject_membership(headers, allow_asserted_subject)
+      is Some(membership) else {
       return api_error(
         401, "Unauthorized", "trusted portal identity is required", false,
       )
@@ -1165,11 +1171,21 @@ async fn ApiService::handle_notifications(
       )
     }
     self.refresh_subject_notifications(
-      tenant_ref, organization_id, subject_ref, now,
+      membership.tenant_ref,
+      membership.organization_id,
+      membership.subject_ref,
+      now,
     )
     return json_reply(
       200,
-      Json(store.records_for_subject(tenant_ref, subject_ref, now)),
+      Json(
+        store.records_for_subject(
+          membership.tenant_ref,
+          membership.subject_ref,
+          now,
+          membership_created_unix_ms=membership.created_unix_ms,
+        ),
+      ),
     )
   }
   if path == "/v1/notifications/self/preferences" {
@@ -1235,8 +1251,8 @@ async fn ApiService::handle_notifications(
         405, "MethodNotAllowed", "notification read action requires POST", false,
       )
     }
-    guard self.notification_subject_context(headers, allow_asserted_subject)
-      is Some((tenant_ref, _, subject_ref)) else {
+    guard self.notification_subject_membership(headers, allow_asserted_subject)
+      is Some(membership) else {
       return api_error(
         401, "Unauthorized", "trusted portal identity is required", false,
       )
@@ -1249,12 +1265,17 @@ async fn ApiService::handle_notifications(
     return json_reply(
       200,
       store
-      .mark_read_for_subject(tenant_ref, subject_ref, {
-        notification_id,
-        expected_generation: request.expected_generation,
-        actor_ref: subject_ref,
-        now_unix_ms: now,
-      })
+      .mark_read_for_subject(
+        membership.tenant_ref,
+        membership.subject_ref,
+        {
+          notification_id,
+          expected_generation: request.expected_generation,
+          actor_ref: membership.subject_ref,
+          now_unix_ms: now,
+        },
+        membership_created_unix_ms=membership.created_unix_ms,
+      )
       .to_json(),
     ) catch {
       error => notification_error_reply(error)

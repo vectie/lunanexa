@@ -10,8 +10,9 @@ async test "notification HTTP surface isolates tenant inbox and operator alerts"
     allow_http_loopback=true,
   )
   let portal = @portal_store.FilePortalStore::open("\{directory}/portal.json")
+  let notification_path = "\{directory}/notifications.json"
   let notifications = @notification_store.NotificationStore::open(
-    "\{directory}/notifications.json",
+    notification_path,
   )
   let now = @async.now()
   ignore(
@@ -20,6 +21,17 @@ async test "notification HTTP surface isolates tenant inbox and operator alerts"
       tenant_ref: "tenant-a",
       organization_id: "org-a",
       subject_ref: "subject-a",
+      roles: [Developer],
+      active: true,
+      created_unix_ms: now - 3000L,
+    }),
+  )
+  ignore(
+    portal.put_membership({
+      membership_id: "member-a-peer",
+      tenant_ref: "tenant-a",
+      organization_id: "org-a",
+      subject_ref: "subject-a-peer",
       roles: [Developer],
       active: true,
       created_unix_ms: now,
@@ -70,6 +82,51 @@ async test "notification HTTP surface isolates tenant inbox and operator alerts"
       expires_unix_ms: None,
     }),
   )
+  let legacy = notifications
+    .enqueue({
+      version: @notifications.contract_version,
+      notification_id: "announcement-legacy-read",
+      deduplication_key: "announcement-legacy-read",
+      source_receipt: "announcement:legacy-read:operator",
+      topic: Announcement,
+      code: "PlatformAnnouncement",
+      severity: Information,
+      audience: TenantUsers(tenant_ref="tenant-a"),
+      title_key: "notifications.PlatformAnnouncement.title",
+      body_key: "notifications.PlatformAnnouncement.body",
+      parameters: {
+        "title": "Earlier announcement",
+        "body": "Earlier policy update.",
+      },
+      created_unix_ms: now - 4000L,
+      expires_unix_ms: Some(now + 60000L),
+    })
+    .mark_read({
+      notification_id: "announcement-legacy-read",
+      expected_generation: 1L,
+      actor_ref: "subject-a",
+      now_unix_ms: now - 2000L,
+    })
+  let old_snapshot = notifications.snapshot()
+  let legacy_snapshot = {
+    ..old_snapshot,
+    records: old_snapshot.records.map(record => {
+      if record.event.notification_id == legacy.event.notification_id {
+        legacy
+      } else {
+        record
+      }
+    }),
+  }
+  // The old controller stored one shared Read row with no member receipt.
+  @fs.write_file(
+    notification_path,
+    legacy_snapshot.to_json().stringify(),
+    create_mode=CreateOrTruncate,
+  )
+  let notifications = @notification_store.NotificationStore::open(
+    notification_path,
+  )
   let durable = @store.FileStore::open("\{directory}/state.json")
   let service = @api.ApiService::new(
       durable, runtime, "operator-token", "inference-token", "node-token", "0.1.0",
@@ -83,6 +140,11 @@ async test "notification HTTP surface isolates tenant inbox and operator alerts"
   let subject_b = {
     "Authorization": "Bearer inference-token",
     "X-LunaNexa-Subject": "subject-b",
+  }
+  let subject_a_peer = {
+    "Authorization": "Bearer inference-token",
+    "X-LunaNexa-Subject": "subject-a-peer",
+    "X-LunaNexa-Organization": "org-a",
   }
   let inbox = service.handle(Get, "/v1/notifications/self", subject_a, "")
   assert_eq(inbox.status, 200)
@@ -138,6 +200,88 @@ async test "notification HTTP surface isolates tenant inbox and operator alerts"
       "Quota policy update",
     ),
   )
+  let inbox_record = async fn(
+    headers : Map[String, String],
+    notification_id : String,
+  ) {
+    let response = service.handle(Get, "/v1/notifications/self", headers, "")
+    assert_eq(response.status, 200, msg=response.body)
+    let inbox : Array[@notifications.NotificationRecord] = @json.from_json(
+      @json.parse(response.body),
+    )
+    inbox
+    .iter()
+    .find_first(record => record.event.notification_id == notification_id)
+    .unwrap()
+  }
+  let active_id = "announcement-planned-quota-change"
+  let original = inbox_record(subject_a, active_id)
+  assert_eq(original.lifecycle, Unread)
+  assert_eq(inbox_record(subject_a_peer, active_id), original)
+  let read_path = "/v1/notifications/self/\{original.event.notification_id}:read"
+  let read_request : Json = {
+    "expected_generation": original.generation.to_string(),
+  }
+  let read_announcement = async fn(headers : Map[String, String]) {
+    service.handle(Post, read_path, headers, read_request.stringify())
+  }
+  let forbidden = read_announcement(subject_b)
+  assert_eq(forbidden.status, 403, msg=forbidden.body)
+  let first = read_announcement(subject_a)
+  assert_eq(first.status, 200, msg=first.body)
+  let read : @notifications.NotificationRecord = @json.from_json(
+    @json.parse(first.body),
+  )
+  assert_eq(read.lifecycle, Read)
+  assert_eq(read.generation, original.generation + 1L)
+  assert_eq(inbox_record(subject_a, active_id), read)
+  assert_eq(inbox_record(subject_a_peer, active_id), original)
+  assert_eq(read_announcement(subject_a).status, 409)
+  let second = read_announcement(subject_a_peer)
+  assert_eq(second.status, 200, msg=second.body)
+  let peer_read : @notifications.NotificationRecord = @json.from_json(
+    @json.parse(second.body),
+  )
+  assert_eq(peer_read.lifecycle, Read)
+  assert_eq(peer_read.generation, read.generation)
+  assert_eq(inbox_record(subject_a_peer, active_id), peer_read)
+  assert_eq(inbox_record(subject_a, active_id), read)
+  let replay = service.handle(
+    Post,
+    publish_path,
+    operator_headers,
+    announcement,
+  )
+  assert_eq(replay.status, 200, msg=replay.body)
+  assert_eq(
+    (
+      @json.from_json(@json.parse(replay.body)) :
+      @notifications.NotificationRecord),
+    original,
+  )
+  assert_eq(inbox_record(subject_a, legacy.event.notification_id), legacy)
+  let late_member = inbox_record(subject_a_peer, legacy.event.notification_id)
+  assert_eq(late_member.lifecycle, Unread)
+  let legacy_request : Json = {
+    "expected_generation": late_member.generation.to_string(),
+  }
+  let legacy_reply = service.handle(
+    Post,
+    "/v1/notifications/self/\{legacy.event.notification_id}:read",
+    subject_a_peer,
+    legacy_request.stringify(),
+  )
+  assert_eq(legacy_reply.status, 200, msg=legacy_reply.body)
+  let legacy_read : @notifications.NotificationRecord = @json.from_json(
+    @json.parse(legacy_reply.body),
+  )
+  assert_eq(legacy_read.lifecycle, Read)
+  assert_eq(legacy_read.generation, late_member.generation + 1L)
+  assert_eq(
+    inbox_record(subject_a_peer, legacy.event.notification_id),
+    legacy_read,
+  )
+  assert_eq(inbox_record(subject_a, legacy.event.notification_id), legacy)
   assert_false(
     notifications
     .records_for_subject("tenant-a", "subject-a", now + 60001L)

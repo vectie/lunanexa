@@ -63,6 +63,13 @@ page and retry the affected panel. Pending writes block that panel's buttons.
 After a lost reply, read the same company's current data before offering the
 action again. An email toggle preserves the other channels and severity.
 
+Company-wide notification reads use a member receipt. Keep it in a separate
+PostgreSQL snapshot domain or the file store's `.reads` companion so an older
+controller can still write its main snapshot safely during rollback. Bind each
+receipt to the member and original event, and use the selected server-owned
+membership creation time for the legacy shared-read cutoff. Persist the
+receipt before exposing the updated inbox generation.
+
 An in-place browser rebuild must allow the digest directory to exist before
 refreshing its script and pruning superseded files. Release staging still
 requires a fresh directory, and the two-phase live rollout retains both

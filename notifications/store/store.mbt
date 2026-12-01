@@ -8,6 +8,7 @@ enum NotificationPersistence {
 pub struct NotificationStore {
   persistence : NotificationPersistence
   mut records : Map[String, @notifications.NotificationRecord]
+  priv mut tenant_reads : Map[(String, String), TenantNotificationRead]
   mut deliveries : Map[String, @notifications.NotificationDelivery]
   mut preferences : Map[String, @notifications.NotificationPreference]
   mut worker_health : @notifications.NotificationWorkerHealth
@@ -110,14 +111,11 @@ fn decode_snapshot(
 }
 
 ///|
-async fn write_snapshot(
-  path : String,
-  snapshot : @notifications.NotificationSnapshot,
-) -> Unit {
+async fn write_snapshot_file(path : String, payload : String) -> Unit {
   let temporary = "\{path}.next"
   @fs.write_file(
     temporary,
-    snapshot.to_json().stringify(),
+    payload,
     create_mode=CreateOrTruncate,
     permission=0o600,
     sync=Full,
@@ -203,6 +201,7 @@ fn NotificationStore::empty(
   {
     persistence,
     records: Map([]),
+    tenant_reads: Map([]),
     deliveries: Map([]),
     preferences: Map([]),
     worker_health: empty_worker_health(),
@@ -238,8 +237,9 @@ pub async fn NotificationStore::open(
     }
     store.restore(snapshot)
   } else {
-    write_snapshot(path, store.snapshot_unlocked())
+    write_snapshot_file(path, store.snapshot_unlocked().to_json().stringify())
   }
+  store.load_tenant_reads()
   store
 }
 
@@ -274,6 +274,7 @@ pub async fn NotificationStore::open_postgres(
         store.snapshot_unlocked().to_json().stringify(),
       )
   }
+  store.load_tenant_reads()
   store
 }
 
@@ -281,7 +282,8 @@ pub async fn NotificationStore::open_postgres(
 async fn NotificationStore::persist(self : NotificationStore) -> Unit {
   let snapshot = self.snapshot_unlocked()
   match self.persistence {
-    NotificationFile(path) => write_snapshot(path, snapshot)
+    NotificationFile(path) =>
+      write_snapshot_file(path, snapshot.to_json().stringify())
     NotificationPostgres(database) =>
       database.save_opaque_snapshot(
         "notifications",
@@ -521,6 +523,7 @@ pub async fn NotificationStore::records_for_subject(
   tenant_ref : String,
   subject_ref : String,
   now_unix_ms : Int64,
+  membership_created_unix_ms~ : Int64 = 0L,
 ) -> Array[@notifications.NotificationRecord] {
   if !@contracts.valid_identifier(tenant_ref) ||
     !@contracts.valid_identifier(subject_ref) ||
@@ -530,12 +533,15 @@ pub async fn NotificationStore::records_for_subject(
     )
   }
   self.mutex.acquire()
-  let records = sorted_records(self.records).filter(record => {
-    visible_to_subject(record, tenant_ref, subject_ref) &&
-    record.event.expires_unix_ms.map_or(true, expiry => expiry > now_unix_ms)
-  })
-  self.mutex.release()
-  records
+  defer self.mutex.release()
+  [
+    for record in sorted_records(self.records) if visible_to_subject(
+      record, tenant_ref, subject_ref,
+    ) &&
+    record.event.expires_unix_ms.map_or(true, expiry => expiry > now_unix_ms) => {
+      self.member_notification(record, subject_ref, membership_created_unix_ms)
+    }
+  ]
 }
 
 ///|
@@ -837,15 +843,23 @@ async fn NotificationStore::replace_record(
 ) -> @notifications.NotificationRecord {
   self.mutex.acquire()
   defer self.mutex.release()
-  let previous = self.records.copy()
-  errdefer {
-    self.records = previous
-  }
   guard self.records.get(notification_id) is Some(record) else {
     raise @notifications.NotificationError::NotFound(notification_id)
   }
-  let updated = update(record)
-  self.records[notification_id] = updated
+  self.persist_record_unlocked(record, update(record))
+}
+
+///|
+async fn NotificationStore::persist_record_unlocked(
+  self : NotificationStore,
+  original : @notifications.NotificationRecord,
+  updated : @notifications.NotificationRecord,
+) -> @notifications.NotificationRecord {
+  let id = original.event.notification_id
+  self.records[id] = updated
+  errdefer {
+    self.records[id] = original
+  }
   self.persist()
   updated
 }
@@ -856,19 +870,39 @@ pub async fn NotificationStore::mark_read_for_subject(
   tenant_ref : String,
   subject_ref : String,
   action : @notifications.NotificationAction,
+  membership_created_unix_ms~ : Int64 = 0L,
 ) -> @notifications.NotificationRecord {
-  self.replace_record(action.notification_id, record => {
-    let visible = match record.event.audience {
-      Subject(tenant_ref=tenant, subject_ref=subject) =>
-        tenant == tenant_ref && subject == subject_ref
-      TenantUsers(tenant_ref=tenant) => tenant == tenant_ref
-      PlatformOperators => false
+  self.mutex.acquire()
+  defer self.mutex.release()
+  guard self.records.get(action.notification_id) is Some(record) else {
+    raise @notifications.NotificationError::NotFound(action.notification_id)
+  }
+  guard visible_to_subject(record, tenant_ref, subject_ref) &&
+    action.actor_ref == subject_ref else {
+    raise @notifications.NotificationError::Unauthorized
+  }
+  if record.event.audience is TenantUsers(_) {
+    guard record.event.expires_unix_ms.map_or(true, expiry => {
+      expiry > action.now_unix_ms
+    }) else {
+      raise @notifications.NotificationError::NotFound(action.notification_id)
     }
-    guard visible && action.actor_ref == subject_ref else {
-      raise @notifications.NotificationError::Unauthorized
+    let projected = self.member_notification(
+      record, subject_ref, membership_created_unix_ms,
+    )
+    let updated = projected.mark_read(action)
+    if updated != projected {
+      self.write_tenant_read_unlocked(
+        record,
+        tenant_ref,
+        subject_ref,
+        updated.updated_unix_ms,
+      )
     }
-    record.mark_read(action)
-  })
+    updated
+  } else {
+    self.persist_record_unlocked(record, record.mark_read(action))
+  }
 }
 
 ///|

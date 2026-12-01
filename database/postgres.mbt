@@ -322,6 +322,7 @@ fn allowed_domain(domain : String) -> Bool {
   domain == "machine_commerce" ||
   domain == "contract_documents" ||
   domain == "notifications" ||
+  domain == "notification_reads" ||
   domain == "observability" ||
   domain == "technical_operations" ||
   domain == "credential_handoffs" ||

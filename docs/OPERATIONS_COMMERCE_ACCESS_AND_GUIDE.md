@@ -44,10 +44,18 @@ in-app, email, SMS and webhook. Only in-app is intrinsic; other channels are
 deployment adapters with retryable delivery records.
 
 Alerts support acknowledgement, assignment, bounded silence windows, resolution
-and generation-fenced audited dead-letter redrive. Notifications support read/unread state. Neither user dismissal nor
-channel delivery deletes the immutable source event. The outbox is idempotent by
+and generation-fenced audited dead-letter redrive. The inbox shows read state
+for the signed-in member. A read of a company-wide event stores one private
+member receipt and advances the generation in that member's inbox. The original
+event and other members' states stay intact. The outbox is idempotent by
 `source_receipt + topic + audience`; retries cannot produce duplicate inbox
 items.
+
+Legacy company-wide records retain their recorded read state for memberships
+that began at or before the recorded read time. Later members see still-active
+events as unread until they mark them. The PostgreSQL backup includes the
+`notification_reads` domain. Back up the notification snapshot file together
+with its `.reads` companion when using file storage.
 
 Minimum rules:
 

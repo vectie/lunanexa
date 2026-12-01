@@ -61,6 +61,173 @@ async test "notifications persist, replay idempotently and stay tenant scoped" {
 }
 
 ///|
+async test "shared notification reads are independent and private across reopen" {
+  let path = temp_path("shared-reads")
+  defer @fs.rmdir(
+    path.strip_suffix("/state.json").unwrap().to_owned(),
+    recursive=true,
+  )
+  let store = @store.NotificationStore::open(path)
+  let event = {
+    ..lease_event("shared-notice", "audit:shared-notice"),
+    audience: TenantUsers(tenant_ref="tenant-a"),
+  }
+  let original = store.enqueue(event)
+  let canonical = store.snapshot()
+  let action : @notifications.NotificationAction = {
+    notification_id: event.notification_id,
+    expected_generation: original.generation,
+    actor_ref: "subject-a",
+    now_unix_ms: 2100L,
+  }
+  for
+    (tenant_ref, subject_ref) in [
+      ("tenant-b", "subject-a"),
+      ("tenant-a", "subject-b"),
+    ] {
+    try store.mark_read_for_subject(tenant_ref, subject_ref, action) catch {
+      @notifications.Unauthorized => ()
+      error => fail("unexpected read error: \{Repr(error)}")
+    } noraise {
+      _ => fail("a different tenant or actor marked the notice read")
+    }
+  }
+  assert_eq(store.records_for_subject("tenant-b", "subject-a", 2000L), [])
+  assert_eq(store.records_for_subject("tenant-a", "subject-a", 2000L), [
+    original,
+  ])
+  let first = store.mark_read_for_subject("tenant-a", "subject-a", action)
+  assert_eq(first.lifecycle, Read)
+  assert_eq(first.generation, original.generation + 1L)
+  assert_eq(store.records_for_subject("tenant-a", "subject-b", 2200L), [
+    original,
+  ])
+  let second = store.mark_read_for_subject("tenant-a", "subject-b", {
+    ..action,
+    actor_ref: "subject-b",
+    now_unix_ms: 2300L,
+  })
+  assert_eq(second.lifecycle, Read)
+  assert_eq(second.generation, original.generation + 1L)
+  assert_eq(first.updated_unix_ms, 2100L)
+  assert_eq(second.updated_unix_ms, 2300L)
+  let reopened = @store.NotificationStore::open(path)
+  assert_eq(reopened.records_for_subject("tenant-a", "subject-a", 2400L), [
+    first,
+  ])
+  assert_eq(reopened.records_for_subject("tenant-a", "subject-b", 2400L), [
+    second,
+  ])
+  assert_eq(reopened.records_for_subject("tenant-a", "subject-c", 2400L), [
+    original,
+  ])
+  let expired_action = {
+    ..action,
+    actor_ref: "subject-c",
+    now_unix_ms: 10000L,
+  }
+  try
+    reopened.mark_read_for_subject("tenant-a", "subject-c", expired_action)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("an expired shared notification accepted a read action")
+  }
+  assert_eq(reopened.records_for_subject("tenant-a", "subject-c", 10000L), [])
+  let public_snapshot = reopened.snapshot()
+  assert_eq(public_snapshot, canonical)
+  let json = public_snapshot.to_json().stringify()
+  assert_false(json.contains("subject-a"))
+  assert_false(json.contains("subject-b"))
+  assert_false(json.contains("subject-c"))
+}
+
+///|
+async test "legacy shared read cutoff keeps existing readers and admits later members" {
+  let path = temp_path("legacy-shared-read")
+  defer @fs.rmdir(
+    path.strip_suffix("/state.json").unwrap().to_owned(),
+    recursive=true,
+  )
+  let store = @store.NotificationStore::open(path)
+  let event = {
+    ..lease_event("legacy-shared-notice", "audit:legacy-shared-notice"),
+    audience: TenantUsers(tenant_ref="tenant-a"),
+  }
+  let original = store.enqueue(event)
+  let legacy_record = original.mark_read({
+    notification_id: event.notification_id,
+    expected_generation: original.generation,
+    actor_ref: "early-member",
+    now_unix_ms: 2100L,
+  })
+  let legacy_snapshot = { ..store.snapshot(), records: [legacy_record], }
+  @fs.write_file(
+    path,
+    legacy_snapshot.to_json().stringify(),
+    create_mode=CreateOrTruncate,
+  )
+  let migrated = @store.NotificationStore::open(path)
+  assert_eq(
+    migrated.records_for_subject(
+      "tenant-a",
+      "early-member",
+      2500L,
+      membership_created_unix_ms=1100L,
+    ),
+    [legacy_record],
+  )
+  assert_eq(
+    migrated.records_for_subject(
+      "tenant-a",
+      "later-member",
+      2500L,
+      membership_created_unix_ms=2200L,
+    ),
+    [
+      {
+        ..legacy_record,
+        lifecycle: Unread,
+        updated_unix_ms: event.created_unix_ms,
+      },
+    ],
+  )
+  let later_read = migrated.mark_read_for_subject(
+    "tenant-a",
+    "later-member",
+    {
+      notification_id: event.notification_id,
+      expected_generation: legacy_record.generation,
+      actor_ref: "later-member",
+      now_unix_ms: 2600L,
+    },
+    membership_created_unix_ms=2200L,
+  )
+  assert_eq(later_read.lifecycle, Read)
+  assert_eq(later_read.generation, legacy_record.generation + 1L)
+  let reopened = @store.NotificationStore::open(path)
+  assert_eq(
+    reopened.records_for_subject(
+      "tenant-a",
+      "early-member",
+      2700L,
+      membership_created_unix_ms=1100L,
+    ),
+    [legacy_record],
+  )
+  assert_eq(
+    reopened.records_for_subject(
+      "tenant-a",
+      "later-member",
+      2700L,
+      membership_created_unix_ms=2200L,
+    ),
+    [later_read],
+  )
+  assert_eq(reopened.snapshot(), legacy_snapshot)
+}
+
+///|
 async test "external delivery is leased, retried and dead-lettered" {
   let path = temp_path("delivery")
   defer @fs.rmdir(
