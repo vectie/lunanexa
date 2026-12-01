@@ -191,6 +191,7 @@ pub(all) struct DeliveryApiAccess {
 #derive(Eq)
 pub(all) struct DeliveryPanel {
   operations : Array[DeliveryView]
+  operations_stale : Bool
   external_model : ExternalModelServiceView?
   shared_models : Array[ExternalModelServiceView]
   options : DeliveryOptions
@@ -235,6 +236,7 @@ pub(all) enum DeliveryMessage {
 pub fn default_delivery_panel() -> DeliveryPanel {
   {
     operations: [],
+    operations_stale: false,
     external_model: None,
     shared_models: [],
     options: { reservations: [], templates: [], shared_trials: [], },
@@ -273,10 +275,20 @@ pub fn selected_delivery_template(
 ///|
 pub fn delivery_start_available(panel : DeliveryPanel) -> Bool {
   !panel.loading &&
+  !panel.operations_stale &&
   selected_delivery_template(panel) is Some(_) &&
   panel.options.reservations.any(option => {
     option.reservation_id == panel.reservation_id
   })
+}
+
+///|
+pub fn DeliveryView::can_stop(self : DeliveryView) -> Bool {
+  self.can_manage &&
+  self.stage != "Stopped" &&
+  self.stage != "Stopping" &&
+  self.stage != "Expired" &&
+  self.stage != "Revoked"
 }
 
 ///|
@@ -320,6 +332,20 @@ pub fn DeliveryPanel::update(
     return self
   }
   match message {
+    RequestStop(id) | ConfirmStop(id) | Retry(id) | IssueApiAccess(id) if self.operations_stale ||
+      !self.operations.any(operation => {
+        operation.operation_id == id &&
+        (match message {
+          RequestStop(_) => operation.can_stop()
+          ConfirmStop(_) =>
+            operation.can_stop() && self.stop_confirmation == Some(id)
+          Retry(_) => operation.can_manage && operation.stage == "Failed"
+          _ =>
+            operation.kind == "ModelApi" &&
+            operation.stage == "Ready" &&
+            self.api_access is None
+        })
+      }) => self
     SelectSharedModel(id) => {
       guard self.shared_models.iter().find_first(s => s.service_id == id)
         is Some(service) else {
@@ -387,7 +413,7 @@ pub fn DeliveryPanel::update(
         poll_generation: self.poll_generation + 1L,
       }
     OpenWorkspace(id) =>
-      if delivery_launch_template(self, id) is Some(_) {
+      if !self.operations_stale && delivery_launch_template(self, id) is Some(_) {
         {
           ..self,
           loading: true,
@@ -577,6 +603,10 @@ fn delivery_overview(
             locale, "Checking service status…", "正在查询服务状态…",
           ),
         )
+      } else if panel.operations_stale &&
+        panel.operations.is_empty() &&
+        panel.external_model is None {
+        @html.nothing
       } else if panel.operations.is_empty() && panel.external_model is None {
         @html.p(
           copy(
@@ -690,7 +720,7 @@ fn delivery_overview(
           },
         ])
       },
-      if panel.loaded && panel.error is Some(_) {
+      if panel.operations_stale || (panel.loaded && panel.error is Some(_)) {
         @html.p(
           attrs=@html.Attrs::build().role("alert"),
           copy(
@@ -940,6 +970,16 @@ fn delivery_panel_view(
     match panel.error {
       Some(error) => @html.p(attrs=@html.Attrs::build().role("alert"), error)
       None => @html.nothing
+    },
+    if panel.operations_stale && panel.error is None {
+      @html.p(
+        attrs=@html.Attrs::build().role("alert"),
+        copy(
+          locale, "Delivery status is unavailable. Refresh before continuing.", "交付状态暂不可用，请刷新后继续。",
+        ),
+      )
+    } else {
+      @html.nothing
     },
     match panel.api_access {
       Some(access) =>
@@ -1259,7 +1299,9 @@ fn delivery_panel_view(
               @html.button(
                 type_="button",
                 class="primary-button",
-                disabled=panel.loading || panel.api_access is Some(_),
+                disabled=panel.loading ||
+                  panel.operations_stale ||
+                  panel.api_access is Some(_),
                 on_click=command(
                   emit,
                   Delivery(IssueApiAccess(operation.operation_id)),
@@ -1276,7 +1318,7 @@ fn delivery_panel_view(
               @html.button(
                 type_="button",
                 class="primary-button",
-                disabled=panel.loading,
+                disabled=panel.loading || panel.operations_stale,
                 on_click=command(
                   emit,
                   Delivery(OpenWorkspace(operation.operation_id)),
@@ -1303,15 +1345,11 @@ fn delivery_panel_view(
               @html.nothing
             },
             delivery_failure_actions(panel, operation, locale, emit),
-            if operation.can_manage &&
-              operation.stage != "Stopped" &&
-              operation.stage != "Stopping" &&
-              operation.stage != "Expired" &&
-              operation.stage != "Revoked" {
+            if operation.can_stop() {
               @html.button(
                 type_="button",
                 class="quiet-button",
-                disabled=panel.loading,
+                disabled=panel.loading || panel.operations_stale,
                 on_click=command(
                   emit,
                   Delivery(RequestStop(operation.operation_id)),

@@ -40,6 +40,14 @@ async fn load_model_service_rows(
   let instances : Array[Json] = @json.from_json(
     parse_console_json(request("GET", endpoint, "/v1/model-services", token)),
   )
+  model_service_deployment_rows(instances, retained)
+}
+
+///|
+fn model_service_deployment_rows(
+  instances : Array[Json],
+  retained : Array[@ui.DeploymentRow],
+) -> Array[@ui.DeploymentRow] raise {
   let retained_ids : Set[String] = Set([])
   for row in retained {
     retained_ids.insert(row.assignment_id)
@@ -47,10 +55,13 @@ async fn load_model_service_rows(
   let rows : Array[@ui.DeploymentRow] = []
   for value in instances {
     let instance : @deployment.ModelServiceInstance = @json.from_json(value)
+    // Fixed platform and company bindings remain startable at scale zero.
+    // Reservation-scoped records only surface while they hold resources or
+    // while the operator is still following their transition.
     if instance.runtime_kind != NodeAssignment &&
       (
         instance.holds_resources() ||
-        instance.reserves_company_node() ||
+        instance.owner.reservation_id is None ||
         retained_ids.contains("service:" + instance.service_id)
       ) {
       rows.push(

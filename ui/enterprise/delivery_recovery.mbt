@@ -52,7 +52,7 @@ fn delivery_failure_actions(
   let retry = @html.button(
     type_="button",
     class="primary-button",
-    disabled=panel.loading,
+    disabled=panel.loading || panel.operations_stale,
     on_click=command(emit, Delivery(Retry(operation.operation_id))),
     copy(locale, "Retry this delivery", "重试本次交付"),
   )

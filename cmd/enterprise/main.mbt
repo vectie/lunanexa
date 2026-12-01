@@ -456,7 +456,7 @@ priv enum AppMessage {
     Result[
       (
         @enterprise_ui.DeliveryOptions,
-        Array[@enterprise_ui.DeliveryView],
+        Array[@enterprise_ui.DeliveryView]?,
         @enterprise_ui.ExternalModelServiceView?,
         Array[@enterprise_ui.ExternalModelServiceView],
         @enterprise_ui.CompanyWorkspaceStatus?,
@@ -4096,7 +4096,9 @@ fn update_message(
             company_workspace,
             error,
           ),
-        ) =>
+        ) => {
+          let operations_stale = operations is None
+          let operations = operations.unwrap_or(panel.operations)
           {
             ..panel,
             options,
@@ -4111,6 +4113,7 @@ fn update_message(
               panel.reservation_id
             },
             operations,
+            operations_stale,
             external_model,
             shared_models,
             company_workspace,
@@ -4118,12 +4121,14 @@ fn update_message(
             loading: false,
             error,
             stop_confirmation: panel.stop_confirmation.filter(id => {
+              !operations_stale &&
               operations.any(operation => {
                 operation.operation_id == id &&
-                operation.stage != "Stopped" &&
-                operation.stage != "Stopping" &&
-                operation.stage != "Expired" &&
-                operation.stage != "Revoked"
+                operation.can_stop() &&
+                panel.operations.any(previous => {
+                  previous.operation_id == id &&
+                  previous.generation == operation.generation
+                })
               })
             }),
             external_stop_confirmation: panel.external_stop_confirmation &&
@@ -4141,6 +4146,7 @@ fn update_message(
               service.state == "Stopped"
             }),
           }
+        }
         Err(error) =>
           if settling_action is Some(action) {
             let mark_unknown = fn(
@@ -4162,7 +4168,13 @@ fn update_message(
               error: Some(error),
             }
           } else {
-            { ..panel, loading: false, error: Some(error), }
+            {
+              ..panel,
+              operations_stale: true,
+              stop_confirmation: None,
+              loading: false,
+              error: Some(error),
+            }
           }
       }
       let next = {
@@ -4234,6 +4246,9 @@ fn update_message(
         return (model, @rabbita.none)
       }
       let next = { ..model, portal: model.portal.update(Delivery(message)), }
+      if next.portal.deliveries == model.portal.deliveries {
+        return (model, @rabbita.none)
+      }
       match message {
         SelectSharedModel(_) => (next, delivery_poll_command(next, emit))
         OpenWorkspace(id) => {
@@ -4276,9 +4291,6 @@ fn update_message(
           }
           (next, delivery_command(next, Some(message), emit))
         }
-        Start if !@enterprise_ui.delivery_start_available(
-            model.portal.deliveries,
-          ) => (model, @rabbita.none)
         _ => {
           let panel = next.portal.deliveries
           let next = if message == Start && panel.idempotency_key == "" {

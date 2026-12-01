@@ -414,6 +414,7 @@ pub(all) enum ConsoleMessage {
   ConfirmAction(DestructiveAction)
   Refresh
   RetryPageRead
+  RetryNotificationDeliveries
   RefreshModelServices
   ChangeHostedApiOfferState(String, String, @commercial.HostedApiOfferState)
   ModelSourceQueryChanged(String)
@@ -545,7 +546,7 @@ pub(all) struct ConsoleState {
   policies : PolicySummary
   audit : Array[AuditRow]
   notifications : Array[NotificationRow]
-  notification_deliveries : Array[NotificationDeliveryRow]
+  notification_deliveries : Array[NotificationDeliveryRow]?
   accounts : Array[AccountView]
   trial_summary : TrialSummary?
   event_trial : EventTrialPanel

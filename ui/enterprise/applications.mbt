@@ -92,7 +92,11 @@ fn application_cards(
           } else {
             None
           }
-          let ready = direct || (comfy is Some(_) && !explicit_source)
+          let refresh_delivery = comfy is Some(_) &&
+            !explicit_source &&
+            state.deliveries.operations_stale
+          let ready = !refresh_delivery &&
+            (direct || (comfy is Some(_) && !explicit_source))
           let logo = if id == "desktop-workspace" { "moondesk" } else { id }
           @html.article(
             class=if selected {
@@ -119,6 +123,12 @@ fn application_cards(
               } else {
                 @html.p(
                   match client {
+                    _ if refresh_delivery =>
+                      copy(
+                        state.locale,
+                        "Workspace status unavailable",
+                        "工作区状态暂不可用",
+                      )
                     _ if explicit_source && comfy is Some(_) =>
                       copy(
                         state.locale,
@@ -161,10 +171,13 @@ fn application_cards(
               @html.button(
                 type_="button",
                 class=if ready { "primary-button" } else { "quiet-button" },
-                disabled=state.loading || (client is None && comfy is None),
+                disabled=state.loading ||
+                  (refresh_delivery && state.deliveries.loading) ||
+                  (client is None && comfy is None),
                 on_click=command(
                   emit,
                   match comfy {
+                    _ if refresh_delivery => Delivery(Refresh)
                     Some(operation) if !explicit_source =>
                       Delivery(OpenWorkspace(operation.operation_id))
                     Some(_) if client is None => SelectWebIdeOrder("")
@@ -174,6 +187,8 @@ fn application_cards(
                 ),
                 if ready {
                   copy(state.locale, "Open \{name}", "打开 \{name}")
+                } else if refresh_delivery {
+                  copy(state.locale, "Refresh status", "刷新状态")
                 } else if client is None && comfy is Some(_) {
                   copy(
                     state.locale,

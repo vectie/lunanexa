@@ -1126,6 +1126,11 @@ pub fn EnterpriseState::update(
           Loading
         },
       }
+    Delivery(RequestStop(id) | ConfirmStop(id) | Retry(id) | IssueApiAccess(id)) if !self.deliveries.operations.any(operation => {
+          operation.operation_id == id &&
+          delivery_overview_destination(operation.kind) == self.route
+        },
+      ) => self
     Delivery(message) =>
       { ..self, deliveries: self.deliveries.update(message), }
     SelectWebIdeOrder(order_id) => {

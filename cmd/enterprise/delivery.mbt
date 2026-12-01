@@ -90,13 +90,15 @@ fn delivery_command(
         // Enterprise model control belongs to the organization administrator;
         // personal deliveries require Developer access. A missing personal
         // lease must not hide the shared model's status or stop action.
-        let operations : Array[@enterprise_ui.DeliveryView] = try
-          @json.from_json(
-            @json.parse(model.request("GET", "/v1/portal/self/deliveries")),
+        let operations : Array[@enterprise_ui.DeliveryView]? = try
+          Some(
+            @json.from_json(
+              @json.parse(model.request("GET", "/v1/portal/self/deliveries")),
+            ),
           )
         catch {
           error if error.to_string().contains("HTTP 401") => raise error
-          _ => panel.operations
+          _ => None
         } noraise {
           value => value
         }
@@ -262,13 +264,16 @@ fn delivery_poll_command(
     ) ||
     model.portal.deliveries.error is Some(_) ||
     (
-      !model.portal.deliveries.operations.any(operation => {
-        operation.stage == "Reserving" ||
-        operation.stage == "PreparingModel" ||
-        operation.stage == "LoadingModel" ||
-        operation.stage == "StartingWorkspace" ||
-        operation.stage == "Stopping"
-      }) &&
+      (
+        model.portal.deliveries.operations_stale ||
+        !model.portal.deliveries.operations.any(operation => {
+          operation.stage == "Reserving" ||
+          operation.stage == "PreparingModel" ||
+          operation.stage == "LoadingModel" ||
+          operation.stage == "StartingWorkspace" ||
+          operation.stage == "Stopping"
+        })
+      ) &&
       !(model.portal.route == Models &&
       model.portal.deliveries.external_model.map_or(false, service => {
         service.state == "Running" && !service.ready

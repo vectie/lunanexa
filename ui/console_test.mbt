@@ -120,7 +120,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
         silenced_until_unix_ms: None,
       },
     ],
-    notification_deliveries: [
+    notification_deliveries: Some([
       {
         delivery_id: "delivery-alert-node-1-email",
         notification_id: "alert-node-1",
@@ -130,7 +130,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
         updated_unix_ms: 1786200300000L,
         last_error_code: "ProviderUnavailable",
       },
-    ],
+    ]),
     trial_summary: None,
     event_trial: @ui.empty_event_trial_panel(),
     model_pool: @ui.empty_model_pool_panel(),

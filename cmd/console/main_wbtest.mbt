@@ -2269,7 +2269,7 @@ test "the alerts group replaces only the notification projections" {
       alerts_window_test_row("alert-open", 1789808400000L, Unread),
       alerts_window_test_row("alert-resolved", 1789808400000L, Resolved),
     ],
-    notification_deliveries: [
+    notification_deliveries: Some([
       {
         delivery_id: "delivery-alert-open-email",
         notification_id: "alert-open",
@@ -2279,7 +2279,7 @@ test "the alerts group replaces only the notification projections" {
         updated_unix_ms: 1789808500000L,
         last_error_code: "ProviderUnavailable",
       },
-    ],
+    ]),
   }
   let (merged, _) = update_live(
     opened,
@@ -2295,11 +2295,9 @@ test "the alerts group replaces only the notification projections" {
   )
   assert_true(merged.console_read_groups.contains(AlertsReads))
   assert_eq(merged.console.notifications.length(), 2)
-  assert_eq(merged.console.notification_deliveries.length(), 1)
-  assert_eq(
-    merged.console.notification_deliveries[0].delivery_id,
-    "delivery-alert-open-email",
-  )
+  let deliveries = merged.console.notification_deliveries.unwrap()
+  assert_eq(deliveries.length(), 1)
+  assert_eq(deliveries[0].delivery_id, "delivery-alert-open-email")
   // The open-alert counter is a projection of the merged rows, so it follows
   // them instead of staying at the core's zero.
   assert_eq(merged.console.overview.alerts, 1)
@@ -2315,7 +2313,7 @@ test "the alerts group replaces only the notification projections" {
     emit,
   )
   assert_eq(reloaded.console.notifications.length(), 0)
-  assert_eq(reloaded.console.notification_deliveries.length(), 0)
+  assert_eq(reloaded.console.notification_deliveries, Some([]))
   assert_eq(reloaded.console.overview.alerts, 0)
 }
 

@@ -49,7 +49,7 @@ test "navigation retains launch choices and refresh cannot switch a removed rese
       returned.session_generation,
       returned.portal.selected_organization_id,
       returned.portal.deliveries.poll_generation,
-      Ok((options, [], None, [], None, None)),
+      Ok((options, Some([]), None, [], None, None)),
     ),
     emit,
   )
@@ -63,7 +63,7 @@ test "navigation retains launch choices and refresh cannot switch a removed rese
       refreshed.session_generation,
       Some("another-company"),
       refreshed.portal.deliveries.poll_generation,
-      Ok((options, [], None, [], None, None)),
+      Ok((options, Some([]), None, [], None, None)),
     ),
     emit,
   )
@@ -224,7 +224,8 @@ test "delivered-workspace launch cancellation leaves the new route refresh activ
 }
 
 ///|
-test "background delivery refresh preserves a stop decision until the service actually stops" {
+#warnings("-alert_unstable")
+test "delivery actions require a fresh snapshot and a stop decision for its exact generation" {
   let base = gateway_auth_test_model()
   let operation : @enterprise_ui.DeliveryView = {
     operation_id: "delivery",
@@ -254,7 +255,7 @@ test "background delivery refresh preserves a stop decision until the service ac
     portal: { ..portal, route: Models, deliveries: panel, },
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
-  let result = Ok((panel.options, [operation], None, [], None, None))
+  let result = Ok((panel.options, Some([operation]), None, [], None, None))
   let (refreshed, _) = update(
     model,
     DeliveriesLoaded(
@@ -269,8 +270,54 @@ test "background delivery refresh preserves a stop decision until the service ac
     refreshed.portal.deliveries.stop_confirmation,
     Some(operation.operation_id),
   )
+  let load = fn(operations : Array[@enterprise_ui.DeliveryView]?) {
+    DeliveriesLoaded(
+      model.session_generation,
+      model.portal.selected_organization_id,
+      panel.poll_generation,
+      Ok((panel.options, operations, None, [], None, None)),
+    )
+  }
+  let (stale, _) = update(refreshed, load(None), emit)
+  assert_true(stale.portal.deliveries.operations_stale)
+  assert_true(stale.portal.deliveries.operations == [operation])
+  assert_eq(stale.portal.deliveries.stop_confirmation, None)
+  let actions : Array[@enterprise_ui.DeliveryMessage] = [
+    RequestStop(operation.operation_id),
+    ConfirmStop(operation.operation_id),
+    IssueApiAccess(operation.operation_id),
+  ]
+  for event in actions {
+    let (blocked, cmd) = update(stale, Portal(Delivery(event)), emit)
+    assert_true(blocked == stale)
+    debug_inspect(cmd, content="[]")
+  }
+  let (recovered, _) = update(stale, load(Some([operation])), emit)
+  assert_false(recovered.portal.deliveries.operations_stale)
+  let requested = Portal(Delivery(RequestStop(operation.operation_id)))
+  let (prompted, _) = update(recovered, requested, emit)
+  let (changed, _) = update(
+    prompted,
+    load(Some([{ ..operation, generation: 2L, }])),
+    emit,
+  )
+  assert_eq(changed.portal.deliveries.stop_confirmation, None)
+  let confirmation = Portal(Delivery(ConfirmStop(operation.operation_id)))
+  let (ignored, cmd) = update(changed, confirmation, emit)
+  assert_true(ignored == changed)
+  debug_inspect(cmd, content="[]")
+  let (new_prompt, _) = update(changed, requested, emit)
+  let (accepted, _) = update(new_prompt, confirmation, emit)
+  assert_true(accepted.portal.deliveries.loading)
   let stopped = Ok(
-    (panel.options, [{ ..operation, stage: "Stopped", }], None, [], None, None),
+    (
+      panel.options,
+      Some([{ ..operation, stage: "Stopped", }]),
+      None,
+      [],
+      None,
+      None,
+    ),
   )
   let (ended, _) = update(
     refreshed,

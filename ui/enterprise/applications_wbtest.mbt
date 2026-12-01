@@ -183,4 +183,28 @@ test "a shared ComfyUI outage never launches a reserved GPU delivery" {
   let cards = application_cards(state, None).render_to_string()
   assert_false(cards.contains("Open ComfyUI"))
   assert_true(cards.contains("View access requirements"))
+  let reserved = {
+    ..state,
+    desktop_client: None,
+    desktop_clients: [],
+    webide_model_alias: None,
+    webide_order_id: None,
+  }
+  assert_true(
+    application_cards(reserved, None)
+    .render_to_string()
+    .contains("Open ComfyUI"),
+  )
+  let stale = {
+    ..reserved,
+    deliveries: { ..reserved.deliveries, operations_stale: true, },
+  }
+  let stale_cards = application_cards(stale, None).render_to_string()
+  assert_true(stale_cards.contains("Workspace status unavailable"))
+  assert_true(stale_cards.contains(">Refresh status</button>"))
+  assert_false(stale_cards.contains("Open ComfyUI"))
+  assert_true(
+    stale.deliveries.update(OpenWorkspace("reserved-delivery")) ==
+    stale.deliveries,
+  )
 }

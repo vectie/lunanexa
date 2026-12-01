@@ -136,7 +136,7 @@ test "customer model writes require matching admin scope and cannot repeat from 
         Ok(
           (
             panel.options,
-            panel.operations,
+            Some(panel.operations),
             Some(replacement),
             [replacement],
             panel.company_workspace,
@@ -188,7 +188,7 @@ test "customer model writes require matching admin scope and cannot repeat from 
   let snapshot = Ok(
     (
       panel.options,
-      panel.operations,
+      Some(panel.operations),
       Some(unavailable),
       [unavailable, other],
       panel.company_workspace,
@@ -208,7 +208,7 @@ test "customer model writes require matching admin scope and cannot repeat from 
     Ok(
       (
         panel.options,
-        panel.operations,
+        Some(panel.operations),
         Some(running),
         [running, other],
         panel.company_workspace,
@@ -235,7 +235,7 @@ test "customer model writes require matching admin scope and cannot repeat from 
       Ok(
         (
           panel.options,
-          panel.operations,
+          Some(panel.operations),
           Some(running),
           [running, other],
           panel.company_workspace,
@@ -294,7 +294,7 @@ test "a pending company model write does not own PaaS reads or its draft" {
       Ok(
         (
           panel.options,
-          panel.operations,
+          Some(panel.operations),
           Some(stopped),
           [stopped],
           panel.company_workspace,

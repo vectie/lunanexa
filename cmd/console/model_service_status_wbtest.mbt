@@ -30,6 +30,52 @@ test "runtime process does not become ready before the inference probe" {
 }
 
 ///|
+test "fresh deployment reads keep stopped fixed services startable" {
+  let platform : @deployment.ModelServiceInstance = {
+    service_id: "platform-model",
+    model_alias: "platform-model",
+    artifact_digest: "sha256:" + "a".repeat(64),
+    owner: { tenant_ref: "", organization_id: "", reservation_id: None, },
+    node_ids: ["node-a"],
+    runtime_kind: Kubernetes,
+    binding_ref: "runtime",
+    exclusive: true,
+    generation: 2L,
+    desired_running: false,
+    observed: Stopped,
+    updated_unix_ms: 2L,
+  }
+  let company = {
+    ..platform,
+    service_id: "company-model",
+    owner: {
+      tenant_ref: "company",
+      organization_id: "org",
+      reservation_id: None,
+    },
+    runtime_kind: ProcessGroup,
+  }
+  let archived = {
+    ..company,
+    service_id: "released-model",
+    owner: { ..company.owner, reservation_id: Some("released"), },
+  }
+  let assignment = {
+    ..platform,
+    service_id: "signed-assignment",
+    runtime_kind: NodeAssignment,
+  }
+  let rows = model_service_deployment_rows(
+    [Json(platform), Json(company), Json(archived), Json(assignment)],
+    [],
+  )
+  assert_eq(rows.map(row => row.assignment_id), [
+    "service:platform-model", "service:company-model",
+  ])
+  assert_true(rows.all(row => row.can_start()))
+}
+
+///|
 test "startup refresh prevents overlapping reads and stops when the service is ready" {
   let base = deferred_read_test_model(Deployments)
   let row : @ui.DeploymentRow = {

@@ -2116,7 +2116,7 @@ pub(all) struct ConsoleState {
   policies : PolicySummary
   audit : Array[AuditRow]
   notifications : Array[NotificationRow]
-  notification_deliveries : Array[NotificationDeliveryRow]
+  notification_deliveries : Array[NotificationDeliveryRow]?
   accounts : Array[AccountView]
   trial_summary : TrialSummary?
   event_trial : EventTrialPanel
@@ -2212,6 +2212,7 @@ pub(all) enum ConsoleMessage {
   ConfirmAction(DestructiveAction)
   Refresh
   RetryPageRead
+  RetryNotificationDeliveries
   RefreshModelServices
   ChangeHostedApiOfferState(String, String, @commercial.HostedApiOfferState)
   ModelSourceQueryChanged(String)
@@ -2367,7 +2368,7 @@ pub fn default_state() -> ConsoleState {
     },
     audit: [],
     notifications: [],
-    notification_deliveries: [],
+    notification_deliveries: Some([]),
     accounts: [],
     trial_summary: None,
     event_trial: empty_event_trial_panel(),
@@ -2911,7 +2912,7 @@ pub fn demo_state() -> ConsoleState {
       },
     ],
     notifications: [],
-    notification_deliveries: [],
+    notification_deliveries: Some([]),
     trial_summary: None,
     event_trial: empty_event_trial_panel(),
     model_pool: empty_model_pool_panel(),
@@ -10188,9 +10189,12 @@ fn alerts_view(
   emit : @rabbita.Emit[ConsoleMessage]?,
   window : AlertsWindow,
   now_unix_ms : Int64,
+  delivery_retrying : Bool,
 ) -> @rabbita.Html {
   let visible = filter_alerts(state.notifications, window, now_unix_ms)
   let open_count = open_alert_count(visible)
+  let deliveries = state.notification_deliveries.unwrap_or([])
+  let deliveries_unavailable = state.notification_deliveries is None
   @html.section(attrs=@html.Attrs::build().aria_labelledby("alerts-title"), [
     @html.div(class="section-heading", [
       @html.div([
@@ -10285,16 +10289,47 @@ fn alerts_view(
     },
     @html.details(
       class="ln-advanced",
-      open=state.notification_deliveries.any(row => row.state == DeadLetter),
+      open=deliveries_unavailable ||
+        deliveries.any(row => row.state == DeadLetter),
       [
         @html.summary(
-          localized(
-            state.locale,
-            "Notification deliveries · \{state.notification_deliveries.count_if(row => row.state == DeadLetter)} failed",
-            "通知投递 · \{state.notification_deliveries.count_if(row => row.state == DeadLetter)} 项失败",
-          ),
+          if deliveries_unavailable {
+            localized(state.locale, "Notification deliveries", "通知投递")
+          } else {
+            localized(
+              state.locale,
+              "Notification deliveries · \{deliveries.count_if(row => row.state == DeadLetter)} failed",
+              "通知投递 · \{deliveries.count_if(row => row.state == DeadLetter)} 项失败",
+            )
+          },
         ),
-        if state.notification_deliveries.length() == 0 {
+        if delivery_retrying {
+          @html.p(
+            attrs=@html.Attrs::build().role("status"),
+            localized(
+              state.locale,
+              "Loading delivery records…",
+              "正在加载投递记录…",
+            ),
+          )
+        } else if deliveries_unavailable {
+          @html.div(class="notice is-warning", [
+            @html.span(
+              attrs=@html.Attrs::build().role("alert"),
+              localized(
+                state.locale,
+                "Could not load delivery records.",
+                "未能加载投递记录。",
+              ),
+            ),
+            @html.button(
+              type_="button",
+              disabled=state.loading,
+              on_click=command(emit, RetryNotificationDeliveries),
+              localized(state.locale, "Retry", "重试"),
+            ),
+          ])
+        } else if deliveries.is_empty() {
           @html.p(
             class="empty-state compact",
             localized(
@@ -10347,7 +10382,7 @@ fn alerts_view(
                 ),
                 @html.tbody(
                   [
-                    for row in state.notification_deliveries => {
+                    for row in deliveries => {
                       @html.tr([
                         @html.td([
                           @html.strong(class="mono", row.delivery_id),
@@ -12772,7 +12807,14 @@ fn console_view(
 ) -> @rabbita.Html {
   let content = match state.route {
     Overview => overview_view(state, emit, now_unix_ms)
-    Alerts => alerts_view(state, emit, alerts_window, now_unix_ms)
+    Alerts =>
+      alerts_view(
+        state,
+        emit,
+        alerts_window,
+        now_unix_ms,
+        page_read_state is Refreshing,
+      )
     Users => users_view(state, emit)
     Leases => leases_view(state, emit)
     CostCenters => cost_centers_view(state)
@@ -13015,6 +13057,7 @@ fn console_view(
         },
         match page_read_state {
           Ready => content
+          Refreshing if state.route == Alerts => content
           Refreshing =>
             @html.div([
               @html.p(

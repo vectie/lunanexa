@@ -1737,7 +1737,7 @@ priv struct AuditReadPayload {
 /// measured deployment), so they belong to the page that shows them.
 priv struct AlertsReadPayload {
   notifications : Array[@ui.NotificationRow]
-  notification_deliveries : Array[@ui.NotificationDeliveryRow]
+  notification_deliveries : Array[@ui.NotificationDeliveryRow]?
 }
 
 ///|
@@ -1877,16 +1877,10 @@ async fn load_console_alerts_reads(
       request("GET", endpoint, "/v1/notifications/operator", token),
     ),
   )
-  let notification_delivery_records : Array[@notifications.NotificationDelivery] = @json.from_json(
-    parse_console_json(
-      request("GET", endpoint, "/v1/notifications/operator/deliveries", token),
-    ),
+  let notification_deliveries = Some(
+    load_notification_delivery_rows(endpoint, token),
   ) catch {
-    // Compatibility with the immediately preceding controller release, which
-    // has notification records but not the operator delivery-list route.
-    // Treating only this supplemental view as empty keeps authentication and
-    // the rest of the console usable while the controller is upgraded.
-    _ => []
+    error => if http_status_is(error, 401) { raise error } else { None }
   }
   {
     notifications: [
@@ -1905,19 +1899,7 @@ async fn load_console_alerts_reads(
         }
       }
     ],
-    notification_deliveries: [
-      for delivery in notification_delivery_records => {
-        {
-          delivery_id: delivery.delivery_id,
-          notification_id: delivery.notification_id,
-          channel: delivery.channel,
-          state: delivery.state,
-          attempt_count: delivery.attempt_count,
-          updated_unix_ms: delivery.updated_unix_ms,
-          last_error_code: delivery.last_error_code.unwrap_or(""),
-        }
-      }
-    ],
+    notification_deliveries,
   }
 }
 
@@ -2717,6 +2699,10 @@ priv enum LoadOutcome {
   ClusterPollFailed(Int64, Bool)
   DeferredReadLoaded(@i18n.Locale, ConsoleReadGroup, String, ConsoleGroupRead)
   DeferredReadFailed(ConsoleReadGroup, String, Bool)
+  NotificationDeliveriesRetried(
+    String,
+    Result[Array[@ui.NotificationDeliveryRow], Bool],
+  )
   ModelServiceUpdated(String, ModelServiceUpdate)
   HostedApiOfferStateChanged(String, Result[HostedApiOffersReply, Bool])
   ModelAdopted(@i18n.Locale, String, String)
@@ -5624,9 +5610,18 @@ fn update_live(
         stale_groups.remove(ContractReads)
         stale_groups.remove(CommerceReads)
       }
+      let console = merge_loaded_console(model.console, state)
+      let console = if stale_groups.get(AlertsReads) is Some(ReadRefreshing(_)) {
+        {
+          ..console,
+          notification_deliveries: model.console.notification_deliveries,
+        }
+      } else {
+        console
+      }
       let next = {
         ..model,
-        console: merge_loaded_console(model.console, state),
+        console,
         console_read_groups: stale_groups,
         model_import_poll_generation: generation,
         cluster_poll_generation: cluster_generation,
@@ -6110,6 +6105,8 @@ fn update_live(
     }
     Outcome(ModelServiceUpdated(read_id, result)) =>
       apply_model_service_status(model, read_id, result, emit)
+    Outcome(NotificationDeliveriesRetried(read_id, result)) =>
+      apply_notification_delivery_retry(model, read_id, result)
     Outcome(HostedApiOfferStateChanged(read_id, result)) =>
       apply_hosted_api_offer_state_change(model, read_id, result, emit)
     Outcome(ModelAdopted(dispatched_locale, import_id, message)) => {
@@ -7138,6 +7135,8 @@ fn update_live(
     }
     Console(RetryPageRead) =>
       schedule_console_route_reads(model, model.console.route, emit)
+    Console(RetryNotificationDeliveries) =>
+      retry_notification_deliveries(model, emit)
     Console(RefreshModelServices) =>
       read_model_service_status(model, emit, clear_error=true)
     Console(

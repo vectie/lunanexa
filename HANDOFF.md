@@ -3,6 +3,19 @@
 ## 2026-12-02 · Workflow and lifecycle review
 
 See [portal review ledger](docs/PORTAL_SIMPLIFICATION.md#2026-12-02-全面复审).
+Separate a failed delivery read from a verified empty list. Keep cached rows
+for context, and require a fresh snapshot before starting or acting on a
+delivery. An open stop confirmation belongs to the operation and generation
+shown when it opened. A stale ComfyUI delivery card remains visible with its
+own refresh action. Published shared ComfyUI retains its own access path.
+
+The alert incident and outbox reads can fail independently. Keep the incidents
+visible when only the outbox fails. Retry just the outbox using the page read
+identity, and let an HTTP 401 follow the usual session recovery.
+Fixed model service bindings remain visible on fresh console entry after stop.
+Released reservation-scoped and separately listed assignment records keep the
+existing filtering.
+
 Customer async requests previously read an ambient organization at each fetch.
 Capture it from the initiating model instead, including file pickers and
 download grants, and fence results after organization or session changes.
