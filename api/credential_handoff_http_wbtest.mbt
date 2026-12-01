@@ -36,6 +36,64 @@ async test "credential API issue and redeem is one-time tenant-safe and secret-f
   assert_false(issued.body.contains("customer-node-a"))
   assert_false(issued.body.contains("internal-customer-a"))
   assert_false(issued.body.contains("raw_secret"))
+  // Older controllers could reach Active before the portal approval was
+  // durable. Preserve cleanup of that state without issuing fresh access.
+  let legacy = leases.issue(
+    {
+      ..lease.intent,
+      idempotency_key: "portal-approval-unconfirmed",
+      lease_id: "exclusive-unconfirmed",
+      node_id: "unconfirmed-node",
+      access_credential_ref: "ssh-cert:exclusive-unconfirmed",
+      expires_unix_ms: now + 30000L,
+    },
+    now,
+  )
+  let provisioning = leases.transition(
+    legacy.intent.lease_id,
+    {
+      expected_generation: legacy.generation,
+      state: Provisioning,
+      evidence_receipt: "historical:provisioning",
+    },
+    now,
+  )
+  let active = leases.transition(
+    legacy.intent.lease_id,
+    {
+      expected_generation: provisioning.generation,
+      state: Active,
+      evidence_receipt: "historical:active",
+    },
+    now,
+  )
+  let unapproved = service.handle(
+    Post,
+    "/v1/machine-credentials/exclusive-unconfirmed:issue",
+    { "Authorization": "Bearer operator-token" },
+    {
+      ..issue,
+      request_id: "credential-api-unconfirmed",
+      lease_id: legacy.intent.lease_id,
+      expected_generation: active.generation,
+    }
+    .to_json()
+    .stringify(),
+  )
+  assert_eq(unapproved.status, 404)
+  let node_headers = {
+    "Authorization": "Node node-token",
+    "X-LunaNexa-Node-Id": "unconfirmed-node",
+  }
+  let node_path = "/v1/nodes/unconfirmed-node/exclusive-lease"
+  assert_eq(service.handle(Get, node_path, node_headers, "").status, 404)
+  service.reconcile_exclusive_leases_at(legacy.intent.expires_unix_ms, true)
+  let cleanup = service.handle(Get, node_path, node_headers, "")
+  assert_eq(cleanup.status, 200)
+  let cleanup_lease : @nodelease.ExclusiveNodeLease = @json.from_json(
+    @json.parse(cleanup.body),
+  )
+  assert_eq(cleanup_lease.state, Expiring)
   let mismatched_issuer = service.handle(
     Post,
     "/v1/machine-credentials/lease-customer-a:issue",

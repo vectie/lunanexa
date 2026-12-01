@@ -93,7 +93,7 @@ async test "enterprise user signs, requests, and operator assigns exactly one no
     organization_id: "org-a",
     project_id: "project-a",
     unix_username: "alice",
-    starts_unix_ms: now + 1000L,
+    starts_unix_ms: now - 1000L,
     expires_unix_ms: now + 60000L,
     requested_model_ids: ["model-a"],
     justification: "Evaluation work",
@@ -177,6 +177,41 @@ async test "enterprise user signs, requests, and operator assigns exactly one no
   assert_eq(unavailable.status, 503)
   assert_true(unavailable.body.contains("MachineHelperUnavailable"))
   assert_eq(exclusive_store.leases().length(), 0)
+  let invalid = service.handle(
+    Post,
+    "/v1/portal/operator/lease-reviews",
+    operator,
+    { ..review, evidence_receipt: "", }.to_json().stringify(),
+  )
+  assert_eq(invalid.status, 400)
+  assert_true(invalid.body.contains("PortalRejected"))
+  assert_eq(portal_store.lease_request(review.request_id), Some(request))
+  assert_eq(exclusive_store.leases().length(), 0)
+  // The two stores still commit separately. A portal write failure leaves the
+  // reserved lease available for an exact approval retry, without cordoning.
+  let portal_staging_path = "\{directory}/portal.json.next"
+  @fs.mkdir(portal_staging_path)
+  let incomplete = service.handle(
+    Post,
+    "/v1/portal/operator/lease-reviews",
+    operator,
+    review.to_json().stringify(),
+  )
+  assert_eq(incomplete.status, 400)
+  assert_eq(portal_store.lease_request(review.request_id), Some(request))
+  assert_true(durable.node_directive("node-a") is None)
+  let reserved = exclusive_store.leases()[0]
+  assert_eq(reserved.state, Reserved)
+  let node_headers = {
+    "Authorization": "Node node-token",
+    "X-LunaNexa-Node-Id": "node-a",
+  }
+  let lease_path = "/v1/nodes/node-a/exclusive-lease"
+  let before_approval = service.handle(Get, lease_path, node_headers, "")
+  assert_eq(before_approval.status, 404)
+  assert_eq(exclusive_store.leases()[0], reserved)
+  assert_true(durable.node_directive("node-a") is None)
+  @fs.rmdir(portal_staging_path)
   let approved = service.handle(
     Post,
     "/v1/portal/operator/lease-reviews",
@@ -190,7 +225,16 @@ async test "enterprise user signs, requests, and operator assigns exactly one no
   assert_eq(final_request.state, Approved)
   assert_eq(final_request.assigned_node_id, Some("node-a"))
   assert_eq(exclusive_store.leases().length(), 1)
-  assert_eq(exclusive_store.leases()[0].state, Reserved)
+  assert_eq(exclusive_store.leases()[0], reserved)
+  assert_eq(durable.node_directive("node-a").unwrap().desired_state, Cordoned)
+  let after_approval = service.handle(Get, lease_path, node_headers, "")
+  assert_eq(after_approval.status, 200)
+  let transported : @nodelease.ExclusiveNodeLease = @json.from_json(
+    @json.parse(after_approval.body),
+  )
+  assert_eq(transported.state, Provisioning)
+  assert_eq(transported.intent.lease_id, reserved.intent.lease_id)
+  assert_eq(transported.generation, reserved.generation + 1L)
   assert_false(approved.body.contains("runtime-secret"))
   assert_false(approved.body.contains("password"))
   @fs.rmdir(directory, recursive=true)

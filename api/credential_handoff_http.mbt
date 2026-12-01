@@ -144,7 +144,8 @@ async fn ApiService::handle_credential_handoff(
         }
         guard receipt is Some(value) &&
           credentials.issuer_request(value.request_id) is Some(request) &&
-          leases.lease(request.lease_id) is Some(lease) else {
+          leases.lease(request.lease_id) is Some(lease) &&
+          self.exclusive_lease_has_portal_authority(lease) else {
           return api_error(
             404, "NotFound", "credential issuer request was not found", false,
           )
@@ -194,7 +195,8 @@ async fn ApiService::handle_credential_handoff(
         true,
       )
     }
-    guard leases.lease(lease_id) is Some(lease) else {
+    guard leases.lease(lease_id) is Some(lease) &&
+      self.exclusive_lease_has_portal_authority(lease) else {
       return api_error(
         404, "NotFound", "exclusive machine lease was not found", false,
       )
@@ -246,7 +248,8 @@ async fn ApiService::handle_credential_handoff(
         true,
       )
     }
-    guard leases.lease(lease_id) is Some(lease) else {
+    guard leases.lease(lease_id) is Some(lease) &&
+      self.exclusive_lease_has_portal_authority(lease) else {
       return api_error(
         404, "NotFound", "exclusive machine lease was not found", false,
       )

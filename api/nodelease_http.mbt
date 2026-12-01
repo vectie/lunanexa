@@ -152,6 +152,13 @@ async fn ApiService::observe_node_lease_action(
       409, "StaleGeneration", "lease agent observation is stale or misbound", false,
     )
   }
+  if (
+      observation.action == "provision" ||
+      initial.state is (Requested | Reserved)
+    ) &&
+    !self.exclusive_lease_has_portal_authority(initial) {
+    return api_error(404, "NotFound", "node has no exclusive lease", false)
+  }
   let expected_action = match observation.action {
     "provision" =>
       @nodelease.LeaseAgentAction::ProvisionAccess(
@@ -329,10 +336,26 @@ async fn ApiService::node_exists(self : ApiService, node_id : String) -> Bool {
 pub async fn ApiService::reconcile_expired_exclusive_leases(
   self : ApiService,
 ) -> Unit {
+  self.reconcile_exclusive_leases_at(@async.now(), false)
+}
+
+///|
+async fn ApiService::reconcile_exclusive_leases_at(
+  self : ApiService,
+  now : Int64,
+  recover_portal_rejections : Bool,
+) -> Unit {
   guard self.exclusive_lease_store is Some(leases) else { return }
   let before = leases.leases()
-  let now = @async.now()
-  let changed_any = leases.reconcile_expired(now)
+  let approved_portal_expirations = self.reconcile_portal_lease_reservations(
+    leases, before, now, recover_portal_rejections,
+  )
+  ignore(
+    leases.reconcile_expired(now, can_expire_reservation=lease => {
+      portal_lease_request_id(lease.intent) is None ||
+      approved_portal_expirations.contains(lease.intent.lease_id)
+    }),
+  )
   let after = leases.leases()
   for lease in after {
     let changed = before
@@ -340,7 +363,9 @@ pub async fn ApiService::reconcile_expired_exclusive_leases(
       .find_first(previous => previous.intent.lease_id == lease.intent.lease_id)
       .map(previous => previous.generation != lease.generation)
       .unwrap_or(false)
-    if changed {
+    if changed &&
+      !(lease.state == Cancelled &&
+      portal_lease_request_id(lease.intent) is Some(_)) {
       match self.credential_handoff_store {
         Some(credentials) =>
           ignore(credentials.revoke_for_lease(lease.intent.lease_id, now))
@@ -372,7 +397,6 @@ pub async fn ApiService::reconcile_expired_exclusive_leases(
     200,
     0L,
   )
-  ignore(changed_any)
 }
 
 ///| Controller-owned clock reconciliation. Failures propagate to the structured
@@ -387,7 +411,7 @@ pub async fn ApiService::run_exclusive_lease_expiry_reconciler_forever(
     raise Failure::Failure("exclusive lease reconcile interval is invalid")
   }
   for ;; {
-    self.reconcile_expired_exclusive_leases()
+    self.reconcile_exclusive_leases_at(@async.now(), true)
     @async.sleep(interval_ms)
   }
 }
@@ -396,8 +420,11 @@ pub async fn ApiService::run_exclusive_lease_expiry_reconciler_forever(
 async fn ApiService::begin_exclusive_provisioning_if_drained(
   self : ApiService,
   lease : @nodelease.ExclusiveNodeLease,
+  portal_approval_verified~ : Bool = false,
 ) -> @nodelease.ExclusiveNodeLease {
-  guard lease.state == Reserved && self.exclusive_lease_store is Some(leases) else {
+  guard lease.state == Reserved &&
+    self.exclusive_lease_store is Some(leases) &&
+    (portal_approval_verified || portal_lease_request_id(lease.intent) is None) else {
     return lease
   }
   let now = @async.now()
@@ -529,6 +556,12 @@ async fn ApiService::handle_exclusive_lease_management(
           400, "InvalidRequest", "invalid exclusive-node lease intent", false,
         )
       }
+      if portal_lease_request_id(intent) is Some(_) {
+        return api_error(
+          400, "InvalidRequest", "portal lease requests require the approval route",
+          false,
+        )
+      }
       if !self.node_exists(intent.node_id) {
         return api_error(
           409, "NodeUnavailable", "exclusive lease node is not enrolled", false,
@@ -631,6 +664,18 @@ async fn ApiService::handle_exclusive_lease_management(
       if request.expected_generation != current.generation {
         return api_error(
           409, "StaleGeneration", "exclusive lease generation is stale", false,
+        )
+      }
+      if current.state == Cancelled &&
+        portal_lease_request_id(current.intent) is Some(_) &&
+        current.evidence_receipt == unapproved_portal_release_receipt {
+        return json_reply(202, current.to_json())
+      }
+      if current.state is (Requested | Reserved) &&
+        !self.exclusive_lease_has_portal_authority(current) {
+        return api_error(
+          409, "PortalApprovalRequired", "reject the underlying portal request to release the pending reservation",
+          false,
         )
       }
       let target = match current.state {

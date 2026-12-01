@@ -556,6 +556,14 @@ keys are not contract fields. A node under a non-terminal exclusive lease is
 ineligible for managed assignments until access revocation and sanitization
 have produced accepted receipts.
 
+For a reservation created while approving a portal lease request, node access
+and new credential issuance require a durable approval for the same request,
+lease, node and submitted subject. An interrupted approval can be retried
+against the same reservation. If the request is rejected or expires before
+approval and no directive has been issued, the controller can cancel the
+reservation without provisioning access. A lease already being cleaned up
+continues through the existing revocation and sanitization flow.
+
 ## 6. Authority and security
 
 Private-cloud workspace admission is administrator-granted, not a commercial

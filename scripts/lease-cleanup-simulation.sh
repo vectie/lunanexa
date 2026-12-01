@@ -13,8 +13,8 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 moon build cmd/lease-helper cmd/lease-helper-authorize-fixture --target native
-helper="$repo_root/_build/native/debug/build/cmd/lease-helper/lease-helper.exe"
-authorizer="$repo_root/_build/native/debug/build/cmd/lease-helper-authorize-fixture/lease-helper-authorize-fixture.exe"
+helper="$repo_root/_build/native/debug/build/vectie/lunanexa/cmd/lease-helper/lease-helper.exe"
+authorizer="$repo_root/_build/native/debug/build/vectie/lunanexa/cmd/lease-helper-authorize-fixture/lease-helper-authorize-fixture.exe"
 fake_bin="$simulation_directory/bin"
 mkdir -p "$fake_bin"
 for program in id getent useradd usermod userdel loginctl pkill pgrep runuser podman chown; do

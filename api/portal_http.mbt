@@ -162,7 +162,6 @@ async fn ApiService::approve_portal_lease(
   self : ApiService,
   portal : @portal_store.FilePortalStore,
   review : @portal.LeaseReview,
-  now_unix_ms : Int64,
 ) -> HttpReply {
   guard review.node_id is Some(node_id) else {
     return api_error(
@@ -175,6 +174,11 @@ async fn ApiService::approve_portal_lease(
       true,
     )
   }
+  // Approval and rejection share this fence. Reserve only after the current
+  // portal request has passed the same checks used for its durable review.
+  self.resource_mutex.acquire()
+  defer self.resource_mutex.release()
+  let now_unix_ms = @async.now()
   guard portal.lease_request(review.request_id) is Some(request) else {
     return api_error(404, "NotFound", "lease request was not found", false)
   }
@@ -188,6 +192,10 @@ async fn ApiService::approve_portal_lease(
     return api_error(
       409, "StaleGeneration", "lease request changed; refresh before retrying", true,
     )
+  }
+  let exclusive_lease_id = "exclusive-\{review.request_id}"
+  ignore(request.review(review, Some(exclusive_lease_id), now_unix_ms)) catch {
+    error => return portal_error_reply(error)
   }
   if !self.node_exists(node_id) {
     return api_error(
@@ -253,9 +261,6 @@ async fn ApiService::approve_portal_lease(
         )
     }
   }
-  let exclusive_lease_id = "exclusive-\{review.request_id}"
-  self.resource_mutex.acquire()
-  defer self.resource_mutex.release()
   if self.scheduler is Some(scheduler) && scheduler.node_is_reserved(node_id) {
     return api_error(
       409, "NodeUnavailable", "node belongs to an exclusive resource reservation",
@@ -264,7 +269,7 @@ async fn ApiService::approve_portal_lease(
   }
   let intent : @nodelease.ExclusiveNodeLeaseIntent = {
     version: @nodelease.contract_version,
-    idempotency_key: "portal-approval-\{review.request_id}",
+    idempotency_key: portal_lease_idempotency_prefix + review.request_id,
     lease_id: exclusive_lease_id,
     node_id,
     subject_ref: request.subject_ref,
@@ -397,18 +402,27 @@ async fn ApiService::handle_enterprise_portal(
         guard decode_lease_review(body) is Some(review) else {
           return api_error(400, "InvalidRequest", "invalid lease review", false)
         }
-        let now = @async.now()
         match review.decision {
-          Approve => return self.approve_portal_lease(portal, review, now)
+          Approve => return self.approve_portal_lease(portal, review)
           Reject => {
             if review.node_id is Some(_) {
               return api_error(
                 400, "InvalidRequest", "rejection cannot assign a node", false,
               )
             }
-            let rejected = try
-              portal.review_lease_request(review, None, now)
-            catch {
+            let rejected = try {
+              self.resource_mutex.acquire()
+              defer self.resource_mutex.release()
+              let now = @async.now()
+              let rejected = portal.review_lease_request(review, None, now)
+              if self.exclusive_lease_store is Some(leases) &&
+                leases.lease("exclusive-" + review.request_id) is Some(lease) {
+                self.cancel_undelivered_portal_lease(
+                  leases, rejected, lease, now,
+                )
+              }
+              rejected
+            } catch {
               error => return portal_error_reply(error)
             } noraise {
               value => value

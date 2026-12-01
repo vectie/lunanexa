@@ -5155,7 +5155,16 @@ async fn ApiService::dispatch_with_transport(
       self.reconcile_expired_exclusive_leases()
       match leases.lease_for_node(node_id) {
         Some(lease) => {
-          let reconciled = self.begin_exclusive_provisioning_if_drained(lease)
+          if exclusive_lease_offers_access(lease) &&
+            !self.exclusive_lease_has_portal_authority(lease) {
+            return api_error(
+              404, "NotFound", "node has no exclusive lease", false,
+            )
+          }
+          let reconciled = self.begin_exclusive_provisioning_if_drained(
+            lease,
+            portal_approval_verified=true,
+          )
           let credential = node_credential(headers).unwrap_or("")
           json_reply(
             200,

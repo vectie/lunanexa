@@ -410,6 +410,7 @@ pub async fn FileExclusiveLeaseStore::lease_for_node(
 pub async fn FileExclusiveLeaseStore::reconcile_expired(
   self : FileExclusiveLeaseStore,
   now_unix_ms : Int64,
+  can_expire_reservation~ : (@nodelease.ExclusiveNodeLease) -> Bool = _ => true,
 ) -> Bool {
   self.mutex.acquire()
   defer self.mutex.release()
@@ -422,7 +423,13 @@ pub async fn FileExclusiveLeaseStore::reconcile_expired(
     if now_unix_ms >= lease.intent.expires_unix_ms {
       let next = match lease.state {
         Requested => Some(@nodelease.ExclusiveLeaseState::Cancelled)
-        Reserved | Provisioning | Active => Some(Expiring)
+        Reserved =>
+          if can_expire_reservation(lease) {
+            Some(Expiring)
+          } else {
+            None
+          }
+        Provisioning | Active => Some(Expiring)
         Expiring
         | Draining
         | RevokingAccess

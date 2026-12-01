@@ -3,6 +3,24 @@
 ## 2026-12-02 · Workflow and lifecycle review
 
 See [portal review ledger](docs/PORTAL_SIMPLIFICATION.md#2026-12-02-全面复审).
+Clear the workbench's lease and model choices when a connection refresh starts.
+A temporary settings failure used to leave the previous lease runnable.
+Use the workspace authorization projection for this action. The additional
+effective-settings request only populated a display note.
+
+The workbench serves a separate Deployment under `/user/workbench/`. Match the
+static portals' readiness overlap and pre-stop sleep when rolling it. An
+immediate ingress read can still see the endpoint transition without overlap.
+
+Validate approval before reserving a node, and serialize review decisions on
+the shared resource lock. A failed portal review write can leave a durable
+reservation. Require the exact persisted approval before node delivery or
+credential dispatch. Cancel an unissued reservation only with matching durable
+rejection or expiry evidence. Keep cleanup reachable for legacy deliveries.
+Lease helper simulations resolve the MoonBit native binaries beneath the
+module-qualified build directory. Use the current output paths for both the
+helper and the fixture authorizer.
+
 Keep the API-key issue request ID and payload when the browser loses the
 reply. Read the exact saved key in its originating company, then recover its
 secret using the existing owner-only endpoint. An unresolved retry with the
