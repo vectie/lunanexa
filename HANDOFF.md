@@ -3,6 +3,22 @@
 ## 2026-12-02 · Workflow and lifecycle review
 
 See [portal review ledger](docs/PORTAL_SIMPLIFICATION.md#2026-12-02-全面复审).
+Keep the API-key issue request ID and payload when the browser loses the
+reply. Read the exact saved key in its originating company, then recover its
+secret using the existing owner-only endpoint. An unresolved retry with the
+same settings reuses the original ID. Keep trial metadata bound to the
+controller's recorded trial-to-key association.
+
+PaaS launch eligibility uses all observed company model services. The model
+selected in MaaS controls its card only. Keep the user's explicit selection
+visible during a stop, and restore its launch action after readiness returns.
+
+An already-active workspace lease may outlive a failed onboarding checkpoint.
+Repair that checkpoint from the exact scoped lease and the current account
+and membership. A prepared record with a requested lease still waits for the
+operator. Limit the maintenance pass and resume after the last examined
+operation ID so completed records can leave the scan without shifting it.
+
 Resolve alert self-assignment from the authenticated operator. The alert list
 projects ownership relative to that operator. Merge the returned alert into
 the selected row after a confirmed write, and reconcile the alert page before
