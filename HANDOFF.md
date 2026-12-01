@@ -42,12 +42,17 @@ releases preload both scripts without changing the HTML, verify them on all
 replicas, and then publish the new HTML. Rollback targets the preload image so
 both versions stay available. Check bytes during rollout as well as status.
 
-The documentation site still serves the current script for an arbitrary
-query version and returns HTML with status 200 for a missing asset. Fresh
-Chrome with only the English or Chinese startup JSON replaced by its actual
-previous release failed article initialization. Tie scripts, styles, both
-guide datasets and the evidence index to one release, along with classroom
-and manuscript assets fetched after startup.
+Mixing either actual previous coursebook dataset with the current language
+pair prevented the reader from starting. The r23 coursebook serves related
+files from the digest directory that supplied the page scripts. Preload that
+directory, verify it on all replicas, then switch the two entry pages. Keep
+legacy root files during migration for open or cached pages. The readiness
+probe alone does not prove that the referenced files are present.
+
+The public docs ingress is still the static profile. A read-only probe of the
+unconfigured diagnostics path returned the homepage as 200 text/html. Keep
+that separate from the fixed asset fallback when auditing the Ask Guide and
+diagnostics workflows. The Node adapter needs its own deployment and authority.
 
 Keep the API-key issue request ID and payload when the browser loses the
 reply. Read the exact saved key in its originating company, then recover its
