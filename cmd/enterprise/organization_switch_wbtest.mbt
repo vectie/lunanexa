@@ -91,6 +91,9 @@ test "new company and removed membership discard previous scoped data before loa
 }
 
 ///|
+let fetch_fixture_mutex : @async.Mutex = Mutex()
+
+///|
 extern "js" fn install_scope_echo_fetch() -> () -> Unit =
   #| () => {
   #|   const previous = globalThis.fetch;
@@ -120,6 +123,8 @@ async test "a follow-up request keeps the initiating company after the portal sw
     portal: { ..portal, organizations: [first, second], },
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  fetch_fixture_mutex.acquire()
+  defer fetch_fixture_mutex.release()
   let restore = install_scope_echo_fetch()
   defer restore()
   assert_eq(

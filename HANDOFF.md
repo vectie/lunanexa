@@ -173,6 +173,13 @@ before the issue response. An early finance finalization can strand a successful
 hosted receipt. Use server time to gate finalization and reject calls inside a
 previously closed interval before charging quota or contacting the provider.
 
+Record adopted model-service progress only after runtime adapter acceptance.
+`Partial` also covers degraded or terminating deployments, and a reconcile
+timestamp does not record when startup began. Scope progress to service
+generation and check provider readiness before clearing a startup receipt.
+Keep the signed service ledger schema stable and stop automatic reads at the
+observation deadline.
+
 A redeemed trial and an accepted invitation can return a target company ID
 before the browser has its membership. Clear the old scope and fence its
 responses before querying the organization list. A requested ID that is absent

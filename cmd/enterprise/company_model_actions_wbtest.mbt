@@ -10,6 +10,7 @@ fn company_model_action_fixture(
     can_stop: true,
     ready: state == "Running",
     context_window_tokens: None,
+    transition: None,
   }
 }
 
@@ -64,6 +65,22 @@ test "a lost or conflicting model action blocks only its service until a fresh o
     English,
   )
   assert_true(settled == [starting, other])
+  assert_true(notice is None)
+  let accepted = {
+    ..starting,
+    state: "Stopped",
+    transition: Some({
+      kind: Starting,
+      deadline_unix_ms: current_unix_ms() + 60000L,
+    }),
+  }
+  let (observed, notice) = company_model_action_observation(
+    [accepted, other],
+    start,
+    true,
+    English,
+  )
+  assert_true(observed == [accepted, other])
   assert_true(notice is None)
 }
 

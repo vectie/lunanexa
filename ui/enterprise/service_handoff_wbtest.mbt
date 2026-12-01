@@ -9,6 +9,7 @@ test "partial and unavailable model services retain their reference and expose a
       can_stop: true,
       ready: false,
       context_window_tokens: Some(524288),
+      transition: None,
     }
     let state = {
       ..base,
@@ -42,5 +43,39 @@ test "partial and unavailable model services retain their reference and expose a
       state.deliveries.external_model.unwrap().service_id,
       "existing-service",
     )
+  }
+}
+
+///|
+test "MaaS displays accepted progress and avoids duplicate lifecycle buttons" {
+  let base = default_state(1000L)
+  let now = model_service_browser_time()
+  for
+    (kind, observed, active, status, start, stop) in [
+      ("Starting", "Stopped", true, "Starting…", false, true),
+      ("Stopping", "Running", true, "Stopping…", false, false),
+      ("Starting", "Stopped", false, "Start unconfirmed", true, false),
+      ("Stopping", "Running", false, "Stop unconfirmed", false, true),
+      ("Stopping", "Partial", false, "Stop unconfirmed", false, true),
+    ] {
+    let service : ExternalModelServiceView = @json.from_json({
+      "service_id": "company-model",
+      "model_alias": "model.chat",
+      "state": observed,
+      "can_stop": true,
+      "ready": observed == "Running",
+      "transition": {
+        "kind": kind,
+        "deadline_unix_ms": (if active { now + 60000L } else { now - 1L }).to_string(),
+      },
+    })
+    assert_eq(service.state, observed)
+    assert_eq(service.ready, observed == "Running")
+    let panel = { ..base.deliveries, external_model: Some(service), }
+    let page = render({ ..base, route: Models, deliveries: panel, })
+    assert_true(page.contains(status))
+    assert_eq(page.contains(">Start service<"), start)
+    assert_eq(page.contains(">Stop service<"), stop)
+    assert_eq(page.contains("Copy service reference"), !active)
   }
 }

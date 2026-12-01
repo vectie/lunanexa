@@ -24,6 +24,7 @@ test "MaaS connection metadata accepts live and older controller responses" {
     "ready": false,
   })
   assert_eq(older.context_window_tokens, None)
+  assert_true(older.transition is None)
   assert_eq(model_context_label(older.context_window_tokens), "—")
 }
 
@@ -42,6 +43,7 @@ test "private model call example uses chat completion without secrets or infrast
         ready: true,
         service_id: "fixture-model-service",
         context_window_tokens: Some(850000),
+        transition: None,
       }),
     },
   }

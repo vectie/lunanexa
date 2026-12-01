@@ -119,6 +119,7 @@ pub struct ApiService {
   external_media_providers : Array[ExternalMediaProvider]
   client_model_policies : Map[String, Array[String]]
   runtime_controls : Map[String, async (String) -> String]
+  priv model_service_transitions : Map[String, TrackedServiceTransition]
   operator_token : String
   retire_bootstrap_operator_token : Bool
   // Token → operator identity map for contract-document operator routes,
@@ -240,6 +241,7 @@ pub fn ApiService::new(
     external_media_providers: [],
     client_model_policies: Map([]),
     runtime_controls: Map([]),
+    model_service_transitions: Map([]),
     operator_token,
     retire_bootstrap_operator_token: false,
     operator_tokens: Map([(operator_token, "operator")]),
@@ -360,6 +362,7 @@ pub fn ApiService::with_registry(
     external_media_providers: [],
     client_model_policies: Map([]),
     runtime_controls: Map([]),
+    model_service_transitions: Map([]),
     operator_token,
     retire_bootstrap_operator_token: false,
     operator_tokens: Map([(operator_token, "operator")]),
@@ -481,6 +484,7 @@ pub fn ApiService::with_services(
     external_media_providers: [],
     client_model_policies: Map([]),
     runtime_controls: Map([]),
+    model_service_transitions: Map([]),
     operator_token,
     retire_bootstrap_operator_token: false,
     operator_tokens: Map([(operator_token, "operator")]),
@@ -604,6 +608,7 @@ pub fn ApiService::with_control_plane(
     external_media_providers: [],
     client_model_policies: Map([]),
     runtime_controls: Map([]),
+    model_service_transitions: Map([]),
     operator_token,
     retire_bootstrap_operator_token: false,
     operator_tokens: Map([(operator_token, "operator")]),

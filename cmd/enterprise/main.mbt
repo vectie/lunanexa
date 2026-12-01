@@ -466,6 +466,13 @@ priv enum AppMessage {
     ],
   )
   DeliveryPollDue(Int64, String?, Int64)
+  CompanyModelPollDue(Int64, String?, Int64)
+  CompanyModelsObserved(
+    Int64,
+    String?,
+    Int64,
+    Result[Array[@enterprise_ui.ExternalModelServiceView], String],
+  )
   EndpointChanged(String)
   TokenChanged(String)
   SubjectChanged(String)
@@ -751,8 +758,9 @@ extern "js" fn request_promise(
   subject_ref : String,
   organization_id : String,
   body : String,
+  timeout_ms : Int32,
 ) -> @js.Promise[@js.Value] =
-  #| async (verb, url, token, subject, organization, body) => {
+  #| async (verb, url, token, subject, organization, body, timeout) => {
   #|   const headers = {
   #|     "Accept": "application/json",
   #|     "Content-Type": "application/json",
@@ -760,15 +768,23 @@ extern "js" fn request_promise(
   #|   };
   #|   if (subject) headers["X-LunaNexa-Subject"] = subject;
   #|   if (organization) headers["X-LunaNexa-Organization"] = organization;
-  #|   const response = await fetch(url, {
-  #|     method: verb,
-  #|     headers,
-  #|     credentials: "same-origin",
-  #|     cache: "no-store",
-  #|     redirect: "error",
-  #|     body: verb === "GET" ? undefined : body
-  #|   });
-  #|   const text = await response.text();
+  #|   const controller = timeout > 0 ? new AbortController() : undefined;
+  #|   const timer = controller ? setTimeout(() => controller.abort(), timeout) : undefined;
+  #|   let response, text;
+  #|   try {
+  #|     response = await fetch(url, {
+  #|       method: verb,
+  #|       headers,
+  #|       credentials: "same-origin",
+  #|       cache: "no-store",
+  #|       redirect: "error",
+  #|       signal: controller?.signal,
+  #|       body: verb === "GET" ? undefined : body
+  #|     });
+  #|     text = await response.text();
+  #|   } finally {
+  #|     if (timer !== undefined) clearTimeout(timer);
+  #|   }
   #|   if (!response.ok) {
   #|     // The status stays in the message. Replacing it with the body's own text
   #|     // read better and cost the only thing a caller can classify on: every
@@ -955,6 +971,7 @@ async fn AppModel::request(
   verb : String,
   path : String,
   body~ : String = "",
+  timeout_ms~ : Int32 = 0,
 ) -> String {
   let endpoint = self.endpoint
   let base = if endpoint.has_suffix("/") {
@@ -969,6 +986,7 @@ async fn AppModel::request(
     self.subject_ref,
     @enterprise_ui.selected_organization_header(self.portal).unwrap_or(""),
     body,
+    timeout_ms,
   ).wait()
   value.cast()
 }
@@ -4053,6 +4071,48 @@ fn update_message(
       let next = { ..model, portal: model.portal.update(Delivery(Refresh)), }
       (next, delivery_command(next, None, emit))
     }
+    CompanyModelPollDue(generation, organization, poll_generation) =>
+      if generation == model.session_generation &&
+        organization == model.portal.selected_organization_id &&
+        poll_generation == model.portal.deliveries.poll_generation {
+        handle_company_model_poll_due(model, current_unix_ms(), emit)
+      } else {
+        (model, @rabbita.none)
+      }
+    CompanyModelsObserved(generation, organization, poll_generation, result) => {
+      if generation != model.session_generation ||
+        organization != model.portal.selected_organization_id ||
+        poll_generation != model.portal.deliveries.poll_generation ||
+        !model.company_model_poll_allowed() {
+        return (model, @rabbita.none)
+      }
+      if model.token.has_prefix("lnxs_") &&
+        result is Err(message) &&
+        message.contains("HTTP 401") {
+        let recovering = { ..signed_out_model(model), connecting: true, }
+        return (
+          recovering,
+          bootstrap_command(recovering, emit, rejected_token=model.token),
+        )
+      }
+      let panel = model.portal.deliveries
+      let deliveries = match result {
+        Ok(services) =>
+          company_models_update(
+            panel,
+            selected_company_model(panel.external_model, services),
+            services,
+          )
+        Err(_) =>
+          company_models_update(
+            panel,
+            panel.external_model,
+            panel.shared_models,
+          )
+      }
+      let next = advance_company_model_poll(model, deliveries)
+      (next, delivery_poll_command(next, emit))
+    }
     DeliveriesLoaded(generation, organization, poll_generation, result) => {
       let action_pending = model.company_model_action_pending()
       let settling_action = action_pending.filter(action => {
@@ -4099,6 +4159,9 @@ fn update_message(
         ) => {
           let operations_stale = operations is None
           let operations = operations.unwrap_or(panel.operations)
+          let panel = company_models_update(
+            panel, external_model, shared_models,
+          )
           {
             ..panel,
             options,
@@ -4114,8 +4177,6 @@ fn update_message(
             },
             operations,
             operations_stale,
-            external_model,
-            shared_models,
             company_workspace,
             loaded: true,
             loading: false,
@@ -4130,20 +4191,6 @@ fn update_message(
                   previous.generation == operation.generation
                 })
               })
-            }),
-            external_stop_confirmation: panel.external_stop_confirmation &&
-            external_model.map_or(false, service => {
-              service.can_stop &&
-              panel.external_model.map(service => service.service_id) ==
-              Some(service.service_id) &&
-              (service.state == "Running" || service.state == "Partial")
-            }),
-            external_start_confirmation: panel.external_start_confirmation &&
-            external_model.map_or(false, service => {
-              service.can_stop &&
-              panel.external_model.map(service => service.service_id) ==
-              Some(service.service_id) &&
-              service.state == "Stopped"
             }),
           }
         }

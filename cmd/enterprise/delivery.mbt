@@ -27,12 +27,25 @@ fn delivery_command(
     async fn() noraise {
       try {
         let panel = model.portal.deliveries
-        let shared_model_failure = match action {
-          Some(ConfirmStopExternal) =>
-            request_company_model_action(model, false)
-          Some(ConfirmStartExternal) =>
-            request_company_model_action(model, true)
-          _ => None
+        if action is Some(ConfirmStartExternal | ConfirmStopExternal) {
+          let (services, error) = observe_company_model_action(
+            model,
+            action is Some(ConfirmStartExternal),
+          )
+          return Ok(
+            (
+              panel.options,
+              if panel.operations_stale {
+                None
+              } else {
+                Some(panel.operations)
+              },
+              selected_company_model(panel.external_model, services),
+              services,
+              panel.company_workspace,
+              error,
+            ),
+          )
         }
         match action {
           Some(ActivateCompanyWorkspace) =>
@@ -113,11 +126,7 @@ fn delivery_command(
           error if error.to_string().contains("HTTP 401") => raise error
           _ =>
             (
-              if shared_model_failure is Some(_) {
-                panel.options
-              } else {
-                { reservations: [], templates: [], shared_trials: [], }
-              },
+              { reservations: [], templates: [], shared_trials: [], },
               Some(
                 portal_copy(
                   model.portal.locale,
@@ -138,54 +147,14 @@ fn delivery_command(
           model.portal.route == MachineAccess ||
           model.portal.route == DesktopIde {
           try {
-            let services : Array[@enterprise_ui.ExternalModelServiceView] = @json.from_json(
-              @json.parse(
-                model.request("GET", "/v1/portal/self/model-services"),
-              ),
-            )
-            let (services, action_error) = company_model_action_observation(
+            let services = model.read_company_models()
+            (
+              selected_company_model(panel.external_model, services),
               services,
-              shared_model_failure,
-              true,
-              model.portal.locale,
+              None,
             )
-            let previous = match panel.external_model {
-              Some(previous) =>
-                services
-                .iter()
-                .find_first(s => s.service_id == previous.service_id)
-              None => None
-            }
-            let selected = match previous {
-              Some(_) => previous
-              None =>
-                match services.iter().find_first(s => s.ready) {
-                  Some(service) => Some(service)
-                  None => services.get(0)
-                }
-            }
-            (selected, services, action_error)
           } catch {
             error if error.to_string().contains("HTTP 401") => raise error
-            _ if shared_model_failure is Some(failure) => {
-              let (services, action_error) = company_model_action_observation(
-                panel.shared_models,
-                shared_model_failure,
-                false,
-                model.portal.locale,
-              )
-              (
-                panel.external_model.map(service => {
-                  if service.service_id == failure.service_id {
-                    company_model_unavailable(service)
-                  } else {
-                    service
-                  }
-                }),
-                services,
-                action_error,
-              )
-            }
             error if error.to_string().contains("HTTP 404 NotFound") =>
               (None, [], None)
             _ =>
@@ -220,12 +189,7 @@ fn delivery_command(
           )
         catch {
           error if error.to_string().contains("HTTP 401") => raise error
-          _ =>
-            if shared_model_failure is Some(_) {
-              panel.company_workspace
-            } else {
-              None
-            }
+          _ => None
         } noraise {
           value => value
         }
@@ -262,24 +226,23 @@ fn delivery_poll_command(
       model.portal.route != Models &&
       model.portal.route != Overview
     ) ||
-    model.portal.deliveries.error is Some(_) ||
-    (
-      (
-        model.portal.deliveries.operations_stale ||
-        !model.portal.deliveries.operations.any(operation => {
-          operation.stage == "Reserving" ||
-          operation.stage == "PreparingModel" ||
-          operation.stage == "LoadingModel" ||
-          operation.stage == "StartingWorkspace" ||
-          operation.stage == "Stopping"
-        })
-      ) &&
-      !(model.portal.route == Models &&
-      model.portal.deliveries.external_model.map_or(false, service => {
-        service.state == "Running" && !service.ready
-      }))
-    ) {
+    model.portal.deliveries.loading {
     return @rabbita.none
+  }
+  let panel = model.portal.deliveries
+  if panel.error is Some(_) ||
+    panel.operations_stale ||
+    !panel.operations.any(operation => {
+      (model.portal.route != Models || operation.kind == "ModelApi") &&
+      (
+        operation.stage == "Reserving" ||
+        operation.stage == "PreparingModel" ||
+        operation.stage == "LoadingModel" ||
+        operation.stage == "StartingWorkspace" ||
+        operation.stage == "Stopping"
+      )
+    }) {
+    return company_model_poll_command(model, emit)
   }
   @rabbita.perform(
     _ => {

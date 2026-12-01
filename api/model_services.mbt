@@ -249,14 +249,25 @@ pub async fn ApiService::reconcile_model_services(self : ApiService) -> Unit {
         },
       )
     }
-    store.observe_service(
-      instance.service_id,
-      instance.generation,
-      observed,
-      @async.now(),
-    ) catch {
+    try
+      store.observe_service(
+        instance.service_id,
+        instance.generation,
+        observed,
+        @async.now(),
+      )
+    catch {
       @deployment.DeploymentError::InvalidState(_) => ()
       error => raise error
+    } noraise {
+      _ => {
+        // External routes wait for the existing endpoint readiness probe.
+        let ready = observed == Running &&
+          !self.external_text_route.map_or(false, route => {
+            route.service_scope_matches(instance)
+          })
+        ignore(self.model_service_transition({ ..instance, observed, }, ready))
+      }
     }
   }
 }
@@ -370,6 +381,17 @@ async fn ApiService::apply_model_service_action(
       "use the deployment operation for signed assignment lifecycle",
     )
   }
+  let kind : @deployment.ServiceTransitionKind = if action == "start" {
+    Starting
+  } else {
+    Stopping
+  }
+  if self.model_service_transitions.get(id) is Some(tracked) &&
+    tracked.generation == current.generation &&
+    tracked.progress.kind == kind &&
+    tracked.progress.is_active(@async.now()) {
+    return current
+  }
   if action == "start" {
     self.check_service_resources(current)
   }
@@ -387,15 +409,23 @@ async fn ApiService::apply_model_service_action(
   }
   // Execution mechanics differ; admission, intent and retry semantics do not.
   let before = control("status")
-  let state = if (action == "start" && before == "Running") ||
-    (action == "stop" && before == "Stopped") {
-    before
-  } else {
-    control(action)
-  }
+  let already_satisfied = (action == "start" && before == "Running") ||
+    (action == "stop" && before == "Stopped")
+  let state = if already_satisfied { before } else { control(action) }
   let observed = runtime_state(state)
   store.observe_service(id, desired.generation, observed, @async.now())
   guard observed != Unknown else { raise Failure("runtime state unavailable") }
+  if !already_satisfied && !(kind == Stopping && observed == Stopped) {
+    self.model_service_transitions[id] = {
+      generation: desired.generation,
+      progress: {
+        kind,
+        deadline_unix_ms: @async.now() + model_service_progress_window_ms,
+      },
+    }
+  } else {
+    self.model_service_transitions.remove(id)
+  }
   store.service(id).unwrap()
 }
 
@@ -544,7 +574,7 @@ async fn ApiService::model_service_portal_view(
   can_manage : Bool,
 ) -> Json {
   let (ready, context) = self.model_service_readiness(instance)
-  {
+  let fields : Map[String, Json] = {
     "service_id": instance.service_id,
     "model_alias": instance.model_alias,
     "state": match instance.observed {
@@ -557,6 +587,10 @@ async fn ApiService::model_service_portal_view(
     "ready": ready,
     "context_window_tokens": Json(context),
   }
+  if self.model_service_transition(instance, ready) is Some(transition) {
+    fields["transition"] = Json(transition)
+  }
+  Json(fields)
 }
 
 ///|
@@ -589,5 +623,8 @@ async fn ApiService::model_service_operator_view(
     fail("expected service object")
   }
   fields["ready"] = Json(ready)
+  if self.model_service_transition(instance, ready) is Some(transition) {
+    fields["transition"] = Json(transition)
+  }
   Json(fields)
 }

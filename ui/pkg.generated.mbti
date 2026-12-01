@@ -630,10 +630,11 @@ pub(all) struct DeploymentRow {
   deployment_id : String
   desired : @contracts.DeploymentState
   observed : @contracts.DeploymentState
+  transition : @deployment.ServiceTransition?
   placement_reason : String
 }
-pub fn DeploymentRow::can_start(Self) -> Bool
-pub fn DeploymentRow::can_stop(Self) -> Bool
+pub fn DeploymentRow::can_start(Self, now_unix_ms? : Int64) -> Bool
+pub fn DeploymentRow::can_stop(Self, now_unix_ms? : Int64) -> Bool
 pub fn DeploymentRow::equal(Self, Self) -> Bool
 pub fn DeploymentRow::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn DeploymentRow::not_equal(Self, Self) -> Bool

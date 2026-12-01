@@ -351,6 +351,19 @@ pub fn ServiceRuntimeState::to_json(Self) -> @json.Json
 pub fn ServiceRuntimeState::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct ServiceTransition {
+  kind : ServiceTransitionKind
+  deadline_unix_ms : Int64
+}
+pub fn ServiceTransition::is_active(Self, Int64) -> Bool
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) enum ServiceTransitionKind {
+  Starting
+  Stopping
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct TemplateRef {
   template_id : String
   version : String

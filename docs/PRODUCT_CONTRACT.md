@@ -61,6 +61,14 @@ through the same resource admission before publication.
 Personal delivery replicas retain their existing project and lease visibility;
 they are not exposed through the company-shared runtime list.
 
+The action response and both lists may include a `transition` with kind
+`Starting` or `Stopping` and an absolute Unix millisecond deadline. The
+controller reports it after the runtime adapter accepts the action. Readiness
+and confirmed termination still come from runtime observation. For 10 minutes
+the portals follow that observation automatically and repeated requests for the
+same transition reuse the accepted generation. If confirmation is still
+missing at the deadline, the portal offers a status refresh.
+
 Runtime execution adapters describe Kubernetes deployments, host-configured
 process groups or signed node assignments. A service has one durable owner and
 binding. Adoption only records existing identity; it never recreates a container,

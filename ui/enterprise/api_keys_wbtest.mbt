@@ -42,6 +42,7 @@ test "private model key form and unlimited key card omit quota controls" {
         ready: true,
         service_id: "fixture-model-service",
         context_window_tokens: Some(850000),
+        transition: None,
       }),
     },
     api_key_issue_draft: {

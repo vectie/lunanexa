@@ -410,6 +410,7 @@ test "shared external GLM stop belongs to company administrator in MaaS" {
     ready: true,
     service_id: "fixture-model-service",
     context_window_tokens: Some(65536),
+    transition: None,
   }
   let panel = {
     ..state.deliveries,
@@ -457,7 +458,7 @@ test "shared external GLM stop belongs to company administrator in MaaS" {
       external_model: Some({ ..shared, state: "Stopped", }),
     },
   })
-  assert_true(stopped.contains("Stopped; model files retained"))
+  assert_true(stopped.contains(">Stopped<"))
   assert_false(stopped.contains("Stop service"))
   assert_true(stopped.contains("Start service"))
   let start_confirm = panel.update(RequestStartExternal)

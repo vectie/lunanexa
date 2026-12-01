@@ -1409,6 +1409,7 @@ pub(all) struct DeploymentRow {
   deployment_id : String
   desired : @contracts.DeploymentState
   observed : @contracts.DeploymentState
+  transition : @deployment.ServiceTransition?
   placement_reason : String
 }
 
@@ -2840,6 +2841,7 @@ pub fn demo_state() -> ConsoleState {
         desired: Ready,
         observed: Ready,
         placement_reason: "warm model · 80 GiB free · policy compatible",
+        transition: None,
         model_digest: "",
         node_id: "",
         resource_owner: "",
@@ -2850,6 +2852,7 @@ pub fn demo_state() -> ConsoleState {
         desired: Ready,
         observed: Degraded,
         placement_reason: "vision runtime · tenant lease · retrying health probe",
+        transition: None,
         model_digest: "",
         node_id: "",
         resource_owner: "",
@@ -9518,6 +9521,7 @@ fn deployments_view(
   state : ConsoleState,
   emit : @rabbita.Emit[ConsoleMessage]?,
   refreshing : Bool,
+  now_unix_ms : Int64,
 ) -> @rabbita.Html {
   @html.section(
     attrs=@html.Attrs::build().aria_labelledby("deployments-title"),
@@ -9559,7 +9563,7 @@ fn deployments_view(
           ),
         ])
       } else {
-        deployment_family_groups(state, emit, refreshing)
+        deployment_family_groups(state, emit, refreshing, now_unix_ms)
       },
       @controls.advanced(
         localized(state.locale, "Runtime settings", "运行设置"),
@@ -9577,15 +9581,26 @@ pub fn DeploymentRow::runtime_status_unknown(self : DeploymentRow) -> Bool {
 }
 
 ///|
-pub fn DeploymentRow::can_start(self : DeploymentRow) -> Bool {
-  self.assignment_id.has_prefix("service:") && self.observed == Stopped
+pub fn DeploymentRow::can_start(
+  self : DeploymentRow,
+  now_unix_ms~ : Int64 = 0L,
+) -> Bool {
+  self.assignment_id.has_prefix("service:") &&
+  self.observed == Stopped &&
+  !self.transition.map_or(false, transition => transition.is_active(now_unix_ms))
 }
 
 ///|
-pub fn DeploymentRow::can_stop(self : DeploymentRow) -> Bool {
+pub fn DeploymentRow::can_stop(
+  self : DeploymentRow,
+  now_unix_ms~ : Int64 = 0L,
+) -> Bool {
   !self.runtime_status_unknown() &&
   self.observed != Draining &&
-  self.observed != Stopped
+  self.observed != Stopped &&
+  !self.transition.map_or(false, transition => {
+    transition.kind is Stopping && transition.is_active(now_unix_ms)
+  })
 }
 
 ///|
@@ -9594,10 +9609,24 @@ fn deployment_item(
   deployment : DeploymentRow,
   emit : @rabbita.Emit[ConsoleMessage]?,
   busy~ : Bool = false,
+  now_unix_ms~ : Int64 = 0L,
 ) -> @rabbita.Html {
   let managed = deployment.assignment_id.has_prefix("service:")
-  let can_start = deployment.can_start()
-  let status = if deployment.runtime_status_unknown() {
+  let can_start = deployment.can_start(now_unix_ms~)
+  let transition_expired = deployment.transition.map_or(false, transition => {
+    !transition.is_active(now_unix_ms)
+  })
+  let status = if deployment.transition is Some(transition) {
+    let label = match (transition.kind, transition_expired) {
+      (Starting, false) => localized(locale, "Starting", "启动中")
+      (Stopping, false) => localized(locale, "Stopping", "停止中")
+      (Starting, true) =>
+        localized(locale, "Start unconfirmed", "启动未确认")
+      (Stopping, true) =>
+        localized(locale, "Stop unconfirmed", "停止未确认")
+    }
+    status_badge(label, if transition_expired { "warning" } else { "pending" })
+  } else if deployment.runtime_status_unknown() {
     status_badge(
       localized(locale, "Status unconfirmed", "状态未确认"),
       "warning",
@@ -9616,7 +9645,7 @@ fn deployment_item(
         )
       _ => deployment_state_badge(locale, deployment.observed)
     }
-  } else if managed && deployment.observed == Degraded {
+  } else if managed && deployment.observed is (Starting | Degraded) {
     status_badge(localized(locale, "Not ready", "尚未就绪"), "warning")
   } else {
     deployment_state_badge(locale, deployment.observed)
@@ -9643,7 +9672,9 @@ fn deployment_item(
     ]),
     @html.td([
       status,
-      if managed &&
+      if deployment.transition is Some(_) {
+        @html.nothing
+      } else if managed &&
         deployment.observed != Stopped &&
         deployment.observed != Degraded &&
         deployment.desired == Stopped {
@@ -9671,7 +9702,18 @@ fn deployment_item(
         },
       ),
     ]),
-    @html.td(
+    @html.td(class="row-actions", [
+      if transition_expired || deployment.runtime_status_unknown() {
+        @html.button(
+          type_="button",
+          class="quiet-button",
+          disabled=busy,
+          on_click=command(emit, RefreshModelServices),
+          localized(locale, "Refresh", "刷新"),
+        )
+      } else {
+        @html.nothing
+      },
       if can_start {
         @html.button(
           type_="button",
@@ -9685,7 +9727,7 @@ fn deployment_item(
           ),
           localized(locale, "Start", "启动"),
         )
-      } else if deployment.can_stop() {
+      } else if deployment.can_stop(now_unix_ms~) {
         @html.button(
           type_="button",
           class="danger-secondary",
@@ -9693,18 +9735,10 @@ fn deployment_item(
           on_click=command(emit, BeginStopDeployment(deployment.assignment_id)),
           localized(locale, "Stop…", "停止…"),
         )
-      } else if deployment.runtime_status_unknown() {
-        @html.button(
-          type_="button",
-          class="quiet-button",
-          disabled=busy,
-          on_click=command(emit, RefreshModelServices),
-          localized(locale, "Refresh", "刷新"),
-        )
       } else {
         @html.nothing
       },
-    ),
+    ]),
   ])
 }
 
@@ -12885,7 +12919,8 @@ fn console_view(
     Nodes => nodes_view(state, emit)
     Models => models_view(state, emit)
     Catalog => catalog_view(state, emit)
-    Deployments => deployments_view(state, emit, page_read_state is Refreshing)
+    Deployments =>
+      deployments_view(state, emit, page_read_state is Refreshing, now_unix_ms)
     HostedApis =>
       hosted_api_offers_view(
         state,

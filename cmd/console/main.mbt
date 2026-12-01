@@ -2038,6 +2038,7 @@ async fn load_console_deployment_reads(
             Preparing
           },
           placement_reason: "\{assignment.node_id} · #\{assignment.generation}",
+          transition: None,
           model_digest: assignment.artifact.digest,
           node_id: assignment.node_id,
           resource_owner: assignment.reservation
@@ -6675,7 +6676,8 @@ fn update_live(
         (
           model.console_read_groups.get(DeploymentReads) != Some(ReadReady) ||
           !model.console.deployments.any(row => {
-            row.assignment_id == assignment_id && row.can_stop()
+            row.assignment_id == assignment_id &&
+            row.can_stop(now_unix_ms=current_unix_ms())
           })
         ) {
         return (model, @rabbita.none)

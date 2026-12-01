@@ -50,6 +50,7 @@ fn deployment_family_groups(
   state : ConsoleState,
   emit : @rabbita.Emit[ConsoleMessage]?,
   refreshing : Bool,
+  now_unix_ms : Int64,
 ) -> @rabbita.Html {
   @html.div(
     class="model-registry-groups",
@@ -112,6 +113,7 @@ fn deployment_family_groups(
                               row,
                               emit,
                               busy=state.loading || refreshing,
+                              now_unix_ms~,
                             )
                           }),
                         ],

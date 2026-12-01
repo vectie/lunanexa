@@ -57,6 +57,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
         desired: Ready,
         observed: Ready,
         placement_reason: "warm model and headroom",
+        transition: None,
         model_digest: "",
         node_id: "",
         resource_owner: "",
@@ -1167,6 +1168,7 @@ test "generated labels relocalize while raw placement rationale stays untouched"
       {
         ..english.deployments[0],
         placement_reason: "placement/server-note-原样",
+        transition: None,
         model_digest: "",
         node_id: "",
         resource_owner: "",

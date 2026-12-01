@@ -2,14 +2,19 @@
 /// A running process is not evidence that its inference endpoint is ready.
 fn model_service_deployment_row(value : Json) -> @ui.DeploymentRow raise {
   let service : @deployment.ModelServiceInstance = @json.from_json(value)
-  deployment_row_for_instance(service, value is { "ready": True, .. })
+  deployment_row_for_instance(service, value)
 }
 
 ///|
 fn deployment_row_for_instance(
   service : @deployment.ModelServiceInstance,
-  ready : Bool,
-) -> @ui.DeploymentRow {
+  value : Json,
+) -> @ui.DeploymentRow raise {
+  let transition : @deployment.ServiceTransition? = match value {
+    { "transition": Object(_) as transition, .. } =>
+      Some(@json.from_json(transition))
+    _ => None
+  }
   {
     assignment_id: "service:" + service.service_id,
     deployment_id: service.model_alias,
@@ -19,11 +24,12 @@ fn deployment_row_for_instance(
       Stopped
     },
     observed: match service.observed {
-      Running => if ready { Ready } else { Starting }
+      Running => if value is { "ready": True, .. } { Ready } else { Starting }
       Stopped => Stopped
       Partial => Degraded
       Unknown => Preparing
     },
+    transition,
     placement_reason: "#\{service.generation}",
     model_digest: service.artifact_digest,
     node_id: service.node_ids.join(" · "),
@@ -64,9 +70,7 @@ fn model_service_deployment_rows(
         instance.owner.reservation_id is None ||
         retained_ids.contains("service:" + instance.service_id)
       ) {
-      rows.push(
-        deployment_row_for_instance(instance, value is { "ready": True, .. }),
-      )
+      rows.push(deployment_row_for_instance(instance, value))
     }
   }
   rows
@@ -137,6 +141,7 @@ fn model_service_change(
   start : Bool,
   emit : @rabbita.Emit[AppMessage],
 ) -> (AppModel, @rabbita.Cmd) {
+  let now_unix_ms = current_unix_ms()
   guard model.console.operator_authenticated &&
     model.console.route == Deployments &&
     !model.demo_mode &&
@@ -145,7 +150,11 @@ fn model_service_change(
     assignment_id.has_prefix("service:") &&
     model.console.deployments.any(row => {
       row.assignment_id == assignment_id &&
-      (if start { row.can_start() } else { row.can_stop() })
+      (if start {
+        row.can_start(now_unix_ms~)
+      } else {
+        row.can_stop(now_unix_ms~)
+      })
     }) else {
     return (model, @rabbita.none)
   }
@@ -198,19 +207,15 @@ fn model_service_change(
 fn refresh_transitioning_model_services(
   model : AppModel,
   emit : @rabbita.Emit[AppMessage],
+  now_unix_ms~ : Int64 = current_unix_ms(),
 ) -> (AppModel, @rabbita.Cmd) {
   guard model.console.route == Deployments &&
     !model.console.loading &&
     model.console.confirmation is None &&
     model.console.deployments.any(row => {
-      row.assignment_id.has_prefix("service:") &&
-      (
-        row.observed == Starting ||
-        (
-          row.desired == Stopped &&
-          (row.observed == Ready || row.observed == Degraded)
-        )
-      )
+      row.transition.map_or(false, transition => {
+        transition.is_active(now_unix_ms)
+      })
     }) else {
     return (model, @rabbita.none)
   }
@@ -300,7 +305,7 @@ fn apply_model_service_status(
           } else {
             state.deployments.map(row => {
               if row.assignment_id.has_prefix("service:") {
-                { ..row, observed: Preparing, }
+                { ..row, observed: Preparing, transition: None, }
               } else {
                 row
               }

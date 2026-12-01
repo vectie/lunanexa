@@ -5,6 +5,7 @@ import {
   "vectie/lunanexa/commercial/integrations" @commercial_integrations,
   "vectie/lunanexa/commercial/offline",
   "vectie/lunanexa/contractdoc",
+  "vectie/lunanexa/deployment",
   "vectie/lunanexa/notifications",
   "vectie/lunanexa/machinecommerce",
   "vectie/lunanexa/nodelease",

@@ -14,6 +14,7 @@ test "private connection QR contains generic settings and is erased on dismissal
         ready: true,
         service_id: "fixture-model-service",
         context_window_tokens: Some(850000),
+        transition: None,
       }),
     },
   }
@@ -129,6 +130,7 @@ test "QR key selection follows inference scope and uses the selected key's entry
         ready: true,
         service_id: "fixture-model-service",
         context_window_tokens: None,
+        transition: None,
       }),
     },
   }
@@ -196,6 +198,7 @@ test "stopping an owned service retains saved-key connection settings without cr
     ready: false,
     can_stop: true,
     context_window_tokens: None,
+    transition: None,
   }
   let state = {
     ..base,

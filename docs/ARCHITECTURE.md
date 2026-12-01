@@ -27,6 +27,13 @@ Existing process/Kubernetes instances are adopted without recreation. See the
 migration document for acceptance and preservation requirements; this paragraph
 does not assert that the deployed migration has completed.
 
+The active controller tracks accepted adopted-runtime transitions by service
+generation. Both portals read this projection from the existing service
+endpoints. It is process-local and expires for automatic polling after 10
+minutes. Leadership recovery reads the durable intent and observed runtime
+state. No lifecycle command is replayed and the signed service record does not
+change shape.
+
 ## Exclusive delivery target
 
 The 2026-09-23 [exclusive-node design](EXCLUSIVE_NODE_DELIVERY.md) is the current

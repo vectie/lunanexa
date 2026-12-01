@@ -61,6 +61,29 @@ pub extend ServiceRuntimeState with ToJson::{to_json}
 pub extend ServiceRuntimeState with FromJson::{from_json}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
+pub(all) enum ServiceTransitionKind {
+  Starting
+  Stopping
+}
+
+///|
+/// Bounded observation window for an adapter-accepted lifecycle action.
+#derive(Debug, Eq, ToJson, FromJson)
+pub(all) struct ServiceTransition {
+  kind : ServiceTransitionKind
+  deadline_unix_ms : Int64
+}
+
+///|
+pub fn ServiceTransition::is_active(
+  self : ServiceTransition,
+  now_unix_ms : Int64,
+) -> Bool {
+  now_unix_ms < self.deadline_unix_ms
+}
+
+///|
 /// Public metadata only. Adapter endpoints, credentials, SSH targets and
 /// container specifications remain host-owned configuration references.
 #derive(Debug, Eq, ToJson, FromJson)

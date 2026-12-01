@@ -2,6 +2,7 @@ import {
   "vectie/lunanexa/ui/controls",
   "vectie/lunanexa/commercial",
   "vectie/lunanexa/commercial/integrations" @commercial_integrations,
+  "vectie/lunanexa/deployment",
   "vectie/lunanexa/notifications",
   "vectie/lunanexa/contractdoc",
   "vectie/lunanexa/nodelease",

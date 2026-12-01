@@ -50,15 +50,14 @@ fn AppModel::company_model_action_allowed(
     service.can_stop else {
     return false
   }
+  let now = current_unix_ms()
   match message {
-    RequestStartExternal => service.state == "Stopped"
+    RequestStartExternal => service.can_start_runtime(now)
     ConfirmStartExternal =>
-      panel.external_start_confirmation && service.state == "Stopped"
-    RequestStopExternal =>
-      service.state == "Running" || service.state == "Partial"
+      panel.external_start_confirmation && service.can_start_runtime(now)
+    RequestStopExternal => service.can_stop_runtime(now)
     ConfirmStopExternal =>
-      panel.external_stop_confirmation &&
-      (service.state == "Running" || service.state == "Partial")
+      panel.external_stop_confirmation && service.can_stop_runtime(now)
     _ => false
   }
 }
@@ -81,24 +80,29 @@ fn company_model_action_failure_kind(
 async fn request_company_model_action(
   model : AppModel,
   start : Bool,
-) -> CompanyModelActionFailure? {
+) -> Result[@enterprise_ui.ExternalModelServiceView, CompanyModelActionFailure] {
   guard model.portal.deliveries.external_model is Some(service) else {
     raise Failure("company model service not selected")
   }
   let verb = if start { "start" } else { "stop" }
   try {
-    ignore(
-      model.request(
-        "POST",
-        "/v1/portal/self/model-services/\{service.service_id}:\{verb}",
-        body="{}",
+    let result : @enterprise_ui.ExternalModelServiceView = @json.from_json(
+      @json.parse(
+        model.request(
+          "POST",
+          "/v1/portal/self/model-services/\{service.service_id}:\{verb}",
+          body="{}",
+        ),
       ),
     )
-    None
+    guard result.service_id == service.service_id else {
+      raise Failure("unexpected company model service")
+    }
+    Ok(result)
   } catch {
     error if error.to_string().contains("HTTP 401") => raise error
     error =>
-      Some({
+      Err({
         service_id: service.service_id,
         expected_state: if start {
           "Running"
@@ -107,6 +111,104 @@ async fn request_company_model_action(
         },
         kind: company_model_action_failure_kind(error.to_string()),
       })
+  }
+}
+
+///|
+async fn AppModel::read_company_models(
+  self : AppModel,
+  timeout_ms~ : Int32 = 0,
+) -> Array[@enterprise_ui.ExternalModelServiceView] {
+  @json.from_json(
+    @json.parse(
+      self.request("GET", "/v1/portal/self/model-services", timeout_ms~),
+    ),
+  )
+}
+
+///|
+fn selected_company_model(
+  previous : @enterprise_ui.ExternalModelServiceView?,
+  services : Array[@enterprise_ui.ExternalModelServiceView],
+) -> @enterprise_ui.ExternalModelServiceView? {
+  let selected = previous.bind(old => {
+    services.iter().find_first(s => s.service_id == old.service_id)
+  })
+  match selected {
+    Some(_) => selected
+    None =>
+      match services.iter().find_first(s => s.ready) {
+        Some(service) => Some(service)
+        None => services.get(0)
+      }
+  }
+}
+
+///|
+fn company_models_update(
+  panel : @enterprise_ui.DeliveryPanel,
+  selected : @enterprise_ui.ExternalModelServiceView?,
+  services : Array[@enterprise_ui.ExternalModelServiceView],
+) -> @enterprise_ui.DeliveryPanel {
+  let now = current_unix_ms()
+  let same_selection = selected.map(service => service.service_id) ==
+    panel.external_model.map(service => service.service_id)
+  {
+    ..panel,
+    external_model: selected,
+    shared_models: services,
+    external_stop_confirmation: panel.external_stop_confirmation &&
+    same_selection &&
+    selected.map_or(false, service => service.can_stop_runtime(now)),
+    external_start_confirmation: panel.external_start_confirmation &&
+    same_selection &&
+    selected.map_or(false, service => service.can_start_runtime(now)),
+  }
+}
+
+///|
+async fn observe_company_model_action(
+  model : AppModel,
+  start : Bool,
+) -> (Array[@enterprise_ui.ExternalModelServiceView], String?) {
+  let panel = model.portal.deliveries
+  match request_company_model_action(model, start) {
+    Ok(service) => {
+      let services = if panel.shared_models.any(s => {
+          s.service_id == service.service_id
+        }) {
+        panel.shared_models.map(s => {
+          if s.service_id == service.service_id {
+            service
+          } else {
+            s
+          }
+        })
+      } else {
+        [..panel.shared_models, service]
+      }
+      (services, None)
+    }
+    Err(failure) => {
+      let (services, observed) = (model.read_company_models(), true) catch {
+        error if error.to_string().contains("HTTP 401") => raise error
+        _ => {
+          let services = if panel.shared_models.is_empty() &&
+            panel.external_model is Some(service) {
+            [service]
+          } else {
+            panel.shared_models
+          }
+          (services, false)
+        }
+      }
+      company_model_action_observation(
+        services,
+        Some(failure),
+        observed,
+        model.portal.locale,
+      )
+    }
   }
 }
 
@@ -129,7 +231,15 @@ fn company_model_action_observation(
     failure.kind == Unconfirmed &&
     services.any(service => {
       service.service_id == failure.service_id &&
-      service.state == failure.expected_state
+      (match service.transition {
+        Some(transition) =>
+          if failure.expected_state == "Running" {
+            transition.kind == Starting
+          } else {
+            transition.kind == Stopping
+          }
+        None => service.state == failure.expected_state
+      })
     }) {
     return (services, None)
   }

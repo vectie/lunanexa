@@ -26,6 +26,7 @@ pub(all) struct ExternalModelServiceView {
   can_stop : Bool
   ready : Bool
   context_window_tokens : Int32?
+  transition : @deployment.ServiceTransition?
 }
 
 ///|
@@ -66,6 +67,12 @@ pub impl @json.FromJson for ExternalModelServiceView with fn from_json(
     can_stop: @json.from_json(can_stop, path=path.add_key("can_stop")),
     ready: @json.from_json(ready, path=path.add_key("ready")),
     context_window_tokens,
+    transition: match value {
+      { "transition": Null, .. } => None
+      { "transition": transition, .. } =>
+        Some(@json.from_json(transition, path=path.add_key("transition")))
+      _ => None
+    },
   }
 }
 
@@ -622,14 +629,20 @@ fn delivery_overview(
                 @html.strong(service.model_alias),
                 @html.span(
                   attrs=@html.Attrs::build().role("status"),
-                  if service.ready {
+                  if service.transition is Some(_) {
+                    model_service_status_label(
+                      service,
+                      model_service_browser_time(),
+                      locale,
+                    )
+                  } else if service.ready {
                     copy(locale, "API ready", "API 已就绪")
                   } else {
                     match service.state {
                       "Stopped" => copy(locale, "Stopped", "已停止")
                       "Running" =>
                         copy(
-                          locale, "Starting; inference is not ready yet", "启动中 · 推理尚未就绪",
+                          locale, "Inference not ready", "推理尚未就绪",
                         )
                       "Partial" =>
                         copy(locale, "Service not ready", "服务尚未就绪")
@@ -744,6 +757,7 @@ fn delivery_panel_view(
 ) -> @rabbita.Html {
   let templates = panel.options.templates.filter(option => option.kind == kind)
   let operations = panel.operations.filter(operation => operation.kind == kind)
+  let now = model_service_browser_time()
   let selected_kind = selected_delivery_template(panel).map_or(false, option => {
     option.kind == kind
   })
@@ -1068,32 +1082,9 @@ fn delivery_panel_view(
               ),
               @html.p(
                 attrs=@html.Attrs::build().role("status").aria_live("polite"),
-                match service.state {
-                  "Running" =>
-                    if service.ready {
-                      copy(locale, "Running", "运行中")
-                    } else {
-                      copy(
-                        locale, "Starting; inference is not ready yet", "启动中 · 推理尚未就绪",
-                      )
-                    }
-                  "Stopped" =>
-                    copy(
-                      locale, "Stopped; model files retained", "已停止 · 模型文件保留",
-                    )
-                  "Partial" =>
-                    copy(locale, "Service not ready", "服务尚未就绪")
-                  "Unavailable" =>
-                    copy(
-                      locale, "Service status unavailable", "服务状态暂不可用",
-                    )
-                  _ =>
-                    copy(
-                      locale, "Externally operated; stop is not yet available", "站外运行 · 暂不可在此停止",
-                    )
-                },
+                model_service_status_label(service, now, locale),
               ),
-              if service.state == "Partial" || service.state == "Unavailable" {
+              if model_service_needs_attention(service, now) {
                 @html.p(
                   class="notice is-warning",
                   copy(
@@ -1134,7 +1125,7 @@ fn delivery_panel_view(
               model_connection_guides(locale, service, emit),
             ]),
             @html.div(class="record-actions", [
-              if service.state == "Partial" || service.state == "Unavailable" {
+              if model_service_needs_attention(service, now) {
                 @html.button(
                   type_="button",
                   class="quiet-button",
@@ -1171,8 +1162,7 @@ fn delivery_panel_view(
                 on_click=command(emit, Navigate(AccountAccess)),
                 copy(locale, "Manage API keys", "管理 API 密钥"),
               ),
-              if service.can_stop &&
-                (service.state == "Running" || service.state == "Partial") {
+              if service.can_stop_runtime(now) {
                 @html.button(
                   type_="button",
                   class="quiet-button",
@@ -1183,7 +1173,7 @@ fn delivery_panel_view(
               } else {
                 @html.nothing
               },
-              if service.can_stop && service.state == "Stopped" {
+              if service.can_start_runtime(now) {
                 @html.button(
                   type_="button",
                   class="primary-button",

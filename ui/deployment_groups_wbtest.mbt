@@ -111,3 +111,53 @@ test "managed status distinguishes unknown observations from commanded stop" {
   let stopping = deployment_item(English, { ..row, observed: Degraded, }, None).render_to_string()
   assert_true(stopping.contains("Stop unconfirmed"))
 }
+
+///|
+#warnings("-alert_unstable")
+test "managed transitions preserve stop during startup and expose refresh after the deadline" {
+  let row = {
+    ..demo_state().deployments[0],
+    assignment_id: "service:existing-service",
+    desired: Ready,
+    observed: Degraded,
+    transition: Some({ kind: Starting, deadline_unix_ms: 600000L, }),
+  }
+  let starting = deployment_item(
+    ChineseSimplified,
+    row,
+    None,
+    now_unix_ms=420000L,
+  ).render_to_string()
+  assert_true(starting.contains(">启动中<"))
+  assert_true(starting.contains(">停止…</button>"))
+  assert_false(starting.contains(">启动</button>"))
+  let start_unconfirmed = deployment_item(
+    ChineseSimplified,
+    row,
+    None,
+    now_unix_ms=600000L,
+  ).render_to_string()
+  assert_true(start_unconfirmed.contains(">启动未确认<"))
+  assert_true(start_unconfirmed.contains(">刷新</button>"))
+  let stopped = {
+    ..row,
+    desired: Stopped,
+    transition: Some({ kind: Stopping, deadline_unix_ms: 600000L, }),
+  }
+  let stopping = deployment_item(
+    ChineseSimplified,
+    stopped,
+    None,
+    now_unix_ms=420000L,
+  ).render_to_string()
+  assert_true(stopping.contains(">停止中<"))
+  assert_false(stopping.contains(">停止…</button>"))
+  let stop_unconfirmed = deployment_item(
+    ChineseSimplified,
+    stopped,
+    None,
+    now_unix_ms=600000L,
+  ).render_to_string()
+  assert_true(stop_unconfirmed.contains(">停止未确认<"))
+  assert_true(stop_unconfirmed.contains(">刷新</button>"))
+}

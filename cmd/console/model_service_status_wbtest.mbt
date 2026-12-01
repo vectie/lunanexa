@@ -23,6 +23,12 @@ test "runtime process does not become ready before the inference probe" {
   guard value is Object(fields) else { fail("expected service object") }
   fields["ready"] = false
   assert_true(model_service_deployment_row(Json(fields)).observed == Starting)
+  fields["transition"] = { "kind": "Starting", "deadline_unix_ms": "601000" }
+  assert_eq(
+    model_service_deployment_row(Json(fields)).transition,
+    Some({ kind: Starting, deadline_unix_ms: 601000L, }),
+  )
+  fields.remove("transition")
   fields["ready"] = true
   assert_true(model_service_deployment_row(Json(fields)).observed == Ready)
   fields["observed"] = "Stopped"
@@ -76,13 +82,14 @@ test "fresh deployment reads keep stopped fixed services startable" {
 }
 
 ///|
-test "startup refresh prevents overlapping reads and stops when the service is ready" {
+test "accepted startup refresh covers seven minutes without overlap and ends at its deadline" {
   let base = deferred_read_test_model(Deployments)
   let row : @ui.DeploymentRow = {
     assignment_id: "service:company-model",
     deployment_id: "company-model",
     desired: Ready,
-    observed: Starting,
+    observed: Degraded,
+    transition: Some({ kind: Starting, deadline_unix_ms: 600000L, }),
     placement_reason: "#1",
     model_digest: "digest",
     node_id: "node-a",
@@ -93,25 +100,60 @@ test "startup refresh prevents overlapping reads and stops when the service is r
     console: { ..base.console, deployments: [row], },
     console_read_groups: Map([(DeploymentReads, ReadReady)]),
   }
-  let (loading, _) = refresh_transitioning_model_services(model, _ => {
-    @rabbita.none
-  })
-  assert_true(console_page_read_state(loading) is Refreshing)
-  assert_true(
-    loading.console_read_groups.get(DeploymentReads) is Some(ReadRefreshing(_)),
+  let (loading, _) = refresh_transitioning_model_services(
+    model,
+    _ => @rabbita.none,
+    now_unix_ms=420000L,
   )
-  let (overlap, _) = refresh_transitioning_model_services(loading, _ => {
-    @rabbita.none
-  })
+  assert_true(console_page_read_state(loading) is Refreshing)
+  guard loading.console_read_groups.get(DeploymentReads)
+    is Some(ReadRefreshing(read_id)) else {
+    fail("expected a status request")
+  }
+  let (overlap, _) = refresh_transitioning_model_services(
+    loading,
+    _ => @rabbita.none,
+    now_unix_ms=420000L,
+  )
   assert_true(overlap == loading)
-  for state in [@contracts.DeploymentState::Ready, Stopped] {
+  let (failed, _) = apply_model_service_status(
+    loading,
+    read_id,
+    ModelServiceUpdateFailed(
+      authentication_rejected=false,
+      state_change=false,
+      conflict=false,
+    ),
+    _ => @rabbita.none,
+  )
+  assert_true(failed.console.deployments[0].runtime_status_unknown())
+  assert_true(failed.console.error_message is Some(_))
+  let (idle, _) = refresh_transitioning_model_services(
+    failed,
+    _ => @rabbita.none,
+    now_unix_ms=430000L,
+  )
+  assert_true(idle == failed)
+  let (expired, _) = refresh_transitioning_model_services(
+    model,
+    _ => @rabbita.none,
+    now_unix_ms=600000L,
+  )
+  assert_true(expired == model)
+  // Observed non-readiness without accepted intent should stay idle.
+  for state in [@contracts.DeploymentState::Ready, Stopped, Degraded, Starting] {
     let settled = {
       ..model,
-      console: { ..model.console, deployments: [{ ..row, observed: state, }], },
+      console: {
+        ..model.console,
+        deployments: [{ ..row, observed: state, transition: None, }],
+      },
     }
-    let (unchanged, _) = refresh_transitioning_model_services(settled, _ => {
-      @rabbita.none
-    })
+    let (unchanged, _) = refresh_transitioning_model_services(
+      settled,
+      _ => @rabbita.none,
+      now_unix_ms=420000L,
+    )
     assert_true(unchanged == settled)
   }
 }
@@ -125,6 +167,10 @@ test "a failed cluster tick preserves node history and still observes transition
     assignment_id: "service:company-model",
     desired: Ready,
     observed: Starting,
+    transition: Some({
+      kind: Starting,
+      deadline_unix_ms: current_unix_ms() + 600000L,
+    }),
   }
   let model = {
     ..base,
@@ -218,7 +264,15 @@ test "confirmed managed stop retains the observed transition and rejects stale o
   assert_true(pending.console.deployments[0] == row)
   let (duplicate, _) = update_live(pending, confirm, emit)
   assert_true(duplicate == pending)
-  let stopping = { ..row, desired: Stopped, observed: Degraded, }
+  let stopping = {
+    ..row,
+    desired: Stopped,
+    observed: Degraded,
+    transition: Some({
+      kind: Stopping,
+      deadline_unix_ms: current_unix_ms() + 600000L,
+    }),
+  }
   let (loaded, _) = update_live(
     pending,
     Outcome(ModelServiceUpdated(id, ModelServiceChanged(stopping))),
@@ -227,6 +281,12 @@ test "confirmed managed stop retains the observed transition and rejects stale o
   assert_true(loaded.console.deployments[0] == stopping)
   assert_true(loaded.console.success_message is None)
   assert_eq(loaded.cluster_poll_generation, model.cluster_poll_generation)
+  let (duplicate, _) = update_live(
+    loaded,
+    Console(BeginStopDeployment(row.assignment_id)),
+    emit,
+  )
+  assert_true(duplicate == loaded)
   let (checking, _) = refresh_transitioning_model_services(loaded, emit)
   assert_true(console_page_read_state(checking) is Refreshing)
   let (stale, _) = update_live(
@@ -253,7 +313,9 @@ test "confirmed managed stop retains the observed transition and rejects stale o
     Outcome(
       ModelServiceUpdated(
         check_id,
-        ModelServicesObserved([{ ..stopping, observed: Stopped, }]),
+        ModelServicesObserved([
+          { ..stopping, observed: Stopped, transition: None, },
+        ]),
       ),
     ),
     emit,

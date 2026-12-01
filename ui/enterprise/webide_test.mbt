@@ -358,6 +358,7 @@ test "MoonDesk model picker separates trial Qwen from dedicated GLM and blocks o
         ready: false,
         service_id: "fixture-model-service",
         context_window_tokens: None,
+        transition: None,
       }),
     },
   }
