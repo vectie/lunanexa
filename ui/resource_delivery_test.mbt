@@ -29,6 +29,15 @@ test "whole node reservation requires selection and explicit idle review" {
   assert_false(
     @ui.resource_reservation_available(reviewed.update(ReserveResources)),
   )
+  assert_false(
+    @ui.resource_reservation_available({ ..reviewed, snapshot_stale: true, }),
+  )
+  assert_true(
+    @ui.resource_reservation_available({
+      ..reviewed,
+      error: Some("Reservation was rejected"),
+    }),
+  )
 }
 
 ///|

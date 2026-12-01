@@ -217,6 +217,55 @@ test "confirmed managed stop retains the observed transition and rejects stale o
 }
 
 ///|
+test "core refresh does not lose a managed change across related routes" {
+  let base = deferred_read_test_model(Deployments)
+  let row = {
+    ..@ui.demo_state().deployments[0],
+    assignment_id: "service:company-model",
+    desired: Stopped,
+    observed: Stopped,
+  }
+  let model = {
+    ..base,
+    console: { ..base.console, deployments: [row], },
+    console_read_groups: Map([(DeploymentReads, ReadReady)]),
+  }
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let (starting, _) = update_live(
+    model,
+    Console(ModelPoolAction("service-start/company-model")),
+    emit,
+  )
+  guard starting.console_read_groups.get(DeploymentReads)
+    is Some(ReadRefreshing(id)) else {
+    fail("expected an in-flight managed start")
+  }
+  let (ignored, _) = update_live(starting, Console(Refresh), emit)
+  assert_true(ignored == starting)
+  let (away, _) = update_live(starting, Console(Navigate(Nodes)), emit)
+  let (refresh, _) = update_live(away, Console(Refresh), emit)
+  assert_true(refresh.console.loading)
+  let (catalog, _) = update_live(refresh, Console(Navigate(Catalog)), emit)
+  let (reloaded, _) = update_live(catalog, Outcome(Loaded(base.console)), emit)
+  assert_true(
+    reloaded.console_read_groups.get(DeploymentReads) ==
+    Some(ReadRefreshing(id)),
+  )
+  let (still_busy, _) = update_live(reloaded, Console(Refresh), emit)
+  assert_true(still_busy == reloaded)
+  let row = { ..row, desired: Ready, observed: Starting, }
+  let (updated, _) = update_live(
+    reloaded,
+    Outcome(ModelServiceUpdated(id, ModelServiceChanged(row))),
+    emit,
+  )
+  let (returned, _) = update_live(updated, Console(Navigate(Deployments)), emit)
+  assert_true(console_page_read_state(returned) is Ready)
+  assert_true(returned.console.deployments[0] == row)
+  assert_false(returned.console.deployments[0].can_start())
+}
+
+///|
 test "an uncertain start checks status before exposing another action" {
   let base = deferred_read_test_model(Deployments)
   let row : @ui.DeploymentRow = {

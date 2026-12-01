@@ -1326,6 +1326,7 @@ pub(all) struct ResourceDeliveryPanel {
   loading : Bool
   reservation_starts_ms : Int64
   loaded : Bool
+  snapshot_stale : Bool
   error : String?
   checked_unix_ms : Int64
 }

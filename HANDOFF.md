@@ -49,17 +49,25 @@ trial. A foreign or already bound trial must leave the paid key untouched.
 Exclude paid bindings from trial-key repair at startup. If an old record has
 both bindings, use the paid order's quota and enforce its current lifecycle.
 
-The registry TLS certificate expired 2026-11-28. Existing cache-import
+The registry TLS certificate expired 2026-11-28 and was renewed with its existing
+CA on 2026-12-02. Its current validity ends 2027-03-01 19:41 UTC. Cache-import
 maintenance can release verified immutable images to the pinned node `ubuntu`
 for `IfNotPresent` deployments. Require the active base, verify every candidate
 blob, and check the exact repository digest in containerd before patching.
 The importer mounts the reviewed archive, k3s executable and containerd socket,
-uses no service-account token, and is removed after import. Ordinary verified
-registry pulls still require certificate renewal.
+uses no service-account token, and is removed after import. After a registry TLS
+recovery, verify the live Deployment digests in the registry. A cache-imported
+image can be running while its manifest or blobs are absent from the registry.
 Recheck the cache immediately before applying the portal patch if a controller
 build separated staging from rollout. An imported image can be unavailable to
 the scheduler later. If it falls back to the expired registry, import the same
 verified digest again and let the already-patched Deployment reconcile.
+
+Keep the model-service write request in flight when a core refresh completes
+on Deployments or its shared Catalog route. Resource reads and ambiguous
+reservation outcomes invalidate the cached action, while definite reservation
+rejections allow the same attempt to retry. A matching recorded reservation
+consumes the node selection and confirmation, keeping the chosen authorization.
 
 Run release scans from a clean source snapshot when ignored
 `output/glm-tools-release-20261125/prior-source` contains a preserved source tree.

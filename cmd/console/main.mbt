@@ -2795,7 +2795,10 @@ priv struct AppModel {
 
 ///|
 priv enum AppMessage {
-  ResourcesLoaded(String, Result[@ui.ResourceDeliveryPanel, String])
+  ResourcesLoaded(
+    String,
+    Result[@ui.ResourceDeliveryPanel, ResourceDeliveryFailure],
+  )
   GatewaySessionLoaded(GatewayBrowserSession)
   GatewaySessionUnavailable
   AccountSessionChanged(String)
@@ -5609,11 +5612,10 @@ fn update_live(
       let generation = model.model_import_poll_generation + 1L
       let cluster_generation = model.cluster_poll_generation + 1L
       // The core read set does not carry the current page's deferred group, so
-      // that group is reloaded for the page the operator is looking at.
+      // reload it unless the visible group already has a response in flight.
       let stale_groups = model.console_read_groups.copy()
       match console_read_group_for_route(model.console.route) {
-        Some(HostedApiReads) if stale_groups.get(HostedApiReads)
-          is Some(ReadRefreshing(_)) => ()
+        Some(group) if stale_groups.get(group) is Some(ReadRefreshing(_)) => ()
         Some(group) => stale_groups.remove(group)
         None => ()
       }
@@ -6410,7 +6412,11 @@ fn update_live(
       }
       let panel = model.console.resource_delivery
       let resource_delivery = match result {
-        Ok(loaded) =>
+        Ok(loaded) => {
+          let reservation_recorded = panel.reservation_id != "" &&
+            loaded.reservations.any(row => {
+              row.request.reservation_id == panel.reservation_id
+            })
           {
             ..loaded,
             delivery_reference: panel.delivery_reference,
@@ -6418,12 +6424,28 @@ fn update_live(
             selected_undertaking_order: panel.selected_undertaking_order,
             undertaking_selected_nodes: panel.undertaking_selected_nodes,
             undertaking_confirmed_idle: panel.undertaking_confirmed_idle,
-            selected_nodes: panel.selected_nodes,
-            confirmed_idle: panel.confirmed_idle,
-            reservation_id: panel.reservation_id,
-            reservation_starts_ms: panel.reservation_starts_ms,
+            selected_nodes: if reservation_recorded {
+              []
+            } else {
+              panel.selected_nodes
+            },
+            confirmed_idle: !reservation_recorded && panel.confirmed_idle,
+            reservation_id: if reservation_recorded {
+              ""
+            } else {
+              panel.reservation_id
+            },
+            reservation_starts_ms: if reservation_recorded {
+              0L
+            } else {
+              panel.reservation_starts_ms
+            },
           }
-        Err(error) => { ..panel, loading: false, error: Some(error), }
+        }
+        Err(ResourceSnapshotUnavailable(error)) =>
+          { ..panel, loading: false, snapshot_stale: true, error: Some(error), }
+        Err(ResourceReservationRejected(error)) =>
+          { ..panel, loading: false, error: Some(error), }
       }
       (
         {
@@ -7105,12 +7127,7 @@ fn update_live(
       ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
     }
     Console(Refresh) => {
-      if model.console.loading ||
-        (
-          model.console.route == HostedApis &&
-          model.console_read_groups.get(HostedApiReads)
-          is Some(ReadRefreshing(_))
-        ) {
+      if model.console.loading || console_page_read_state(model) is Refreshing {
         return (model, @rabbita.none)
       }
       let next = {

@@ -1,4 +1,30 @@
 ///|
+priv enum ResourceDeliveryFailure {
+  ResourceSnapshotUnavailable(String)
+  ResourceReservationRejected(String)
+}
+
+///|
+fn resource_reservation_failure(
+  locale : @i18n.Locale,
+  error : Error,
+) -> ResourceDeliveryFailure {
+  // These responses reject the request before the controller accepts it.
+  if [400, 403, 409].any(status => http_status_is(error, status)) {
+    ResourceReservationRejected(
+      resource_delivery_error(locale, error.to_string()),
+    )
+  } else {
+    ResourceSnapshotUnavailable(
+      console_copy(
+        locale, "Could not confirm the reservation. Refresh resources to check its status.",
+        "未能确认预留，请刷新资源核对状态。",
+      ),
+    )
+  }
+}
+
+///|
 fn resource_delivery_error(locale : @i18n.Locale, detail : String) -> String {
   if detail.contains("NodeUnavailable") {
     console_copy(
@@ -126,15 +152,24 @@ fn resource_delivery_command(
           "request": request_body.to_json(),
           "readiness_confirmation": "reserve-idle-nodes:\{panel.reservation_id}",
         }
-        ignore(
-          request(
-            "POST",
-            model.endpoint,
-            "/v1/resource-reservations",
-            model.credential,
-            body=body.stringify(),
-          ),
-        )
+        let failure = try {
+          ignore(
+            request(
+              "POST",
+              model.endpoint,
+              "/v1/resource-reservations",
+              model.credential,
+              body=body.stringify(),
+            ),
+          )
+          None
+        } catch {
+          error =>
+            Some(resource_reservation_failure(model.console.locale, error))
+        }
+        if failure is Some(failure) {
+          return Err(failure)
+        }
       }
       let read_undertakings = async fn() -> Array[@ui.UndertakingAllocationRow] {
         @json.from_json(
@@ -268,7 +303,19 @@ fn resource_delivery_command(
       })
     } catch {
       error =>
-        Err(resource_delivery_error(model.console.locale, error.to_string()))
+        Err(
+          ResourceSnapshotUnavailable(
+            if allocate_undertaking {
+              resource_delivery_error(model.console.locale, error.to_string())
+            } else {
+              console_copy(
+                model.console.locale,
+                "Could not refresh resource delivery. Retry the refresh before reserving.",
+                "未能刷新资源交付。请先刷新，再提交预留。",
+              )
+            },
+          ),
+        )
     }
   })
 }

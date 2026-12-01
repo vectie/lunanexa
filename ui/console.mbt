@@ -12967,8 +12967,7 @@ fn console_view(
               "刷新集群状态",
             ),
             command(emit, Refresh),
-            busy=state.loading ||
-              (state.route == HostedApis && page_read_state is Refreshing),
+            busy=state.loading || page_read_state is Refreshing,
           ),
         ]),
       ]),

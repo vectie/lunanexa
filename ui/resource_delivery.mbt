@@ -80,6 +80,7 @@ pub(all) struct ResourceDeliveryPanel {
   loading : Bool
   reservation_starts_ms : Int64
   loaded : Bool
+  snapshot_stale : Bool
   error : String?
   checked_unix_ms : Int64
 }
@@ -117,6 +118,7 @@ pub fn default_resource_delivery_panel() -> ResourceDeliveryPanel {
     reservation_starts_ms: 0L,
     loading: false,
     loaded: false,
+    snapshot_stale: false,
     error: None,
     checked_unix_ms: 0L,
   }
@@ -181,6 +183,7 @@ pub fn ResourceDeliveryPanel::update(
 ///|
 pub fn resource_reservation_available(panel : ResourceDeliveryPanel) -> Bool {
   !panel.loading &&
+  !panel.snapshot_stale &&
   panel.confirmed_idle &&
   !panel.selected_nodes.is_empty() &&
   panel.leases.any(lease => lease.key == panel.selected_lease)
@@ -198,6 +201,7 @@ pub fn undertaking_allocation_available(panel : ResourceDeliveryPanel) -> Bool {
     return false
   }
   !panel.loading &&
+  !panel.snapshot_stale &&
   panel.error is None &&
   panel.undertaking_confirmed_idle &&
   panel.undertaking_selected_nodes.length().to_int64() == order.node_count
@@ -723,7 +727,8 @@ fn resource_delivery_view(
       ],
     ),
     @html.h3(localized(state.locale, "Reservations", "资源预留")),
-    if panel.reservations.any(row => row.state == "Reserved") {
+    if !panel.snapshot_stale &&
+      panel.reservations.any(row => row.state == "Reserved") {
       @html.p(
         attrs=@html.Attrs::build().role("status"),
         localized(
