@@ -16,6 +16,20 @@ test("guide search opens the first result with Enter and tolerates malformed leg
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(`${origin}/?page=ai-board-models#%zz`);
     await page.locator("[data-article]").waitFor();
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      const fits = await page.locator("[data-project-mark]").evaluate(mark => {
+        const box = mark.getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(mark);
+        const lines = text.getClientRects();
+        return lines.length === 1 && lines[0].left >= box.left &&
+          lines[0].right <= box.right && lines[0].top >= box.top &&
+          lines[0].bottom <= box.bottom;
+      });
+      assert.ok(fits, `Brand mark overflows at ${width}px`);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
     assert.equal(new URL(page.url()).searchParams.get("page"), "ai-start");
     assert.equal(new URL(page.url()).hash, "");
     assert.equal(await page.locator("[data-error]").isVisible(), false);
