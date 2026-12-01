@@ -2,10 +2,11 @@
 import {
   "moonbitlang/async@0.22.11",
   "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/process",
   "moonbitlang/async@0.22.11/shell",
+  "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
-  "moonbitlang/core/string",
 }
 ----
 
@@ -17,10 +18,204 @@ async fn digest(path : String) -> String {
 }
 
 ///|
-async fn bytes(path : String) -> Int {
-  let result = @shell.Cmd("stat", ["-c", "%s", path]).output()
-  result.check()
-  @string.parse_int(result.stdout().trim())
+async fn bytes(path : String) -> Int64 {
+  let file = @fs.open(path, mode=ReadOnly)
+  defer file.close()
+  file.size()
+}
+
+///|
+let maximum_inspected_layer : Int32 = 32 * 1024 * 1024
+
+///|
+fn zero_bytes(bytes : BytesView) -> Bool {
+  bytes.iter().all(byte => byte == b'\x00')
+}
+
+///|
+fn tar_octal(field : BytesView) -> Int32? {
+  let mut value = 0
+  let mut digits = false
+  let mut ended = false
+  for byte in field {
+    if byte >= b'0' && byte <= b'7' && !ended {
+      if value > maximum_inspected_layer / 8 {
+        return None
+      }
+      value = value * 8 + byte.to_int() - b'0'.to_int()
+      digits = true
+    } else if byte == b'\x00' || byte == b' ' {
+      ended = ended || digits || byte == b'\x00'
+    } else {
+      return None
+    }
+  }
+  if digits {
+    Some(value)
+  } else {
+    None
+  }
+}
+
+///|
+/// Prove this is the exact same-site overlay format emitted by this packager.
+/// Ordinary tar listings conceal extended headers, so inspect the raw records.
+fn browser_overlay(archive : Bytes, site : String) -> Bool {
+  let root = "usr/share/nginx/html/"
+  let site_dir = root + site + "/"
+  let directories = ["usr/", "usr/share/", "usr/share/nginx/", root, site_dir]
+  let files = [site_dir + "index.html", site_dir + site + ".js"]
+  let seen : Set[String] = Set([])
+  let length = archive.length()
+  guard length <= maximum_inspected_layer && length % 512 == 0 else {
+    return false
+  }
+  for offset = 0; offset + 512 <= length; {
+    let header = archive[offset:offset + 512]
+    if zero_bytes(header) {
+      return offset + 1024 <= length &&
+        seen.length() == directories.length() + files.length() &&
+        zero_bytes(archive[offset:])
+    }
+    let name = @utf8.decode_lossy(header[:100])
+      .split("\u0000")
+      .next()
+      .unwrap()
+      .to_owned()
+    let magic = header[257:265]
+    // Reject extended path/link fields, sparse records, whiteouts, and paths
+    // outside the two files and their parent directories.
+    guard (magic == b"ustar  \x00" || magic == b"ustar\x0000") &&
+      zero_bytes(header[157:257]) &&
+      zero_bytes(header[345:]) &&
+      tar_octal(header[124:136]) is Some(size) &&
+      tar_octal(header[148:156]) is Some(checksum) &&
+      !seen.contains(name) else {
+      return false
+    }
+    let actual_checksum = header[:148]
+      .iter()
+      .fold(init=256, (sum, byte) => sum + byte.to_int()) +
+      header[156:].iter().fold(init=0, (sum, byte) => sum + byte.to_int())
+    guard checksum == actual_checksum &&
+      (
+        (header[156] == b'5' && size == 0 && directories.contains(name)) ||
+        (
+          (header[156] == b'0' || header[156] == b'\x00') &&
+          files.contains(name)
+        )
+      ) else {
+      return false
+    }
+    seen.insert(name)
+    let end = offset + 512 + (size + 511) / 512 * 512
+    guard end <= length && zero_bytes(archive[offset + 512 + size:end]) else {
+      return false
+    }
+    continue end
+  }
+  false
+}
+
+///|
+async fn decompress_bounded(path : String, output : String) -> Bool {
+  @async.with_task_group(group => {
+    let (stream, stdout) = @process.read_from_process()
+    defer stream.close()
+    let process = @process.spawn(group, "gzip", ["-dc", path], stdout~)
+    let file = @fs.open(output, mode=WriteOnly, create_mode=CreateNew)
+    defer file.close()
+    for total = 0 {
+      match stream.read_some(max_len=65536) {
+        None => return process.wait() == 0
+        Some(chunk) => {
+          let next = total + chunk.length()
+          if next > maximum_inspected_layer {
+            process.cancel()
+            return false
+          }
+          file.write(chunk)
+          continue next
+        }
+      }
+    }
+  })
+}
+
+///|
+async fn verified_browser_overlay(
+  root : String,
+  descriptor : Json,
+  diff_id : Json,
+  site : String,
+) -> String? {
+  guard descriptor
+    is {
+      "mediaType": String("application/vnd.oci.image.layer.v1.tar+gzip"),
+      "digest": String(compressed),
+      "size": Number(size, ..),
+      ..
+    } &&
+    compressed.strip_prefix("sha256:") is Some(hash) &&
+    hash.length() == 64 &&
+    hash.all(c => c is ('0'..<='9' | 'a'..<='f')) &&
+    size > 0.0 &&
+    size <= maximum_inspected_layer.to_double() &&
+    diff_id is String(expected_diff) else {
+    return None
+  }
+  let path = root + "/blobs/sha256/" + hash.to_owned()
+  let scratch = root + "/inspect-layer.tar"
+  try {
+    if bytes(path).to_double() != size || digest(path) != hash.to_owned() {
+      return None
+    }
+    defer @fs.remove(scratch)
+    if decompress_bounded(path, scratch) &&
+      browser_overlay(@fs.read_file(scratch).binary(), site) &&
+      "sha256:" + digest(scratch) == expected_diff {
+      Some(compressed)
+    } else {
+      None
+    }
+  } catch {
+    _ => None
+  }
+}
+
+///|
+fn filesystem_history_count(history : Array[Json]) -> Int32 raise {
+  history.count_if(record => {
+    match record {
+      { "empty_layer": True, .. } => false
+      { "empty_layer": False, .. } => true
+      Object(fields) if !fields.contains("empty_layer") => true
+      _ => fail("Invalid base layer history")
+    }
+  })
+}
+
+///|
+fn browser_history(history : Array[Json], retained : Int32) -> Array[Json] {
+  let result = []
+  let mut filesystem_layer = 0
+  for entry in history {
+    if entry is { "empty_layer": True, .. } {
+      result.push(entry)
+    } else {
+      if filesystem_layer < retained {
+        result.push(entry)
+      }
+      filesystem_layer += 1
+    }
+  }
+  // Older releases appended overlays without recording history. Preserve the
+  // inherited records and keep a place for each retained unrecorded diff.
+  for _ in filesystem_layer..<retained {
+    result.push({})
+  }
+  result.push({ "created_by": "package-browser-layer.mbtx" })
+  result
 }
 
 ///|
@@ -28,7 +223,7 @@ async fn write_blob(
   root : String,
   name : String,
   value : Json,
-) -> (String, Int) {
+) -> (String, Int64) {
   let path = root + "/" + name
   @fs.write_file(path, value.stringify(), create_mode=CreateNew)
   let hash = digest(path)
@@ -86,8 +281,10 @@ async fn main {
       config_digest.strip_prefix("sha256:").unwrap().to_owned(),
     ).text(),
   )
-  guard config is { "rootfs": Object(rootfs), .. } &&
-    rootfs.get("diff_ids") is Some(Array(diff_ids)) else {
+  guard config is Object(config_fields) &&
+    config is { "rootfs": Object(rootfs), .. } &&
+    rootfs.get("diff_ids") is Some(Array(diff_ids)) &&
+    layers.length() == diff_ids.length() else {
     fail("Invalid base rootfs")
   }
   let staging = output + "/layer/usr/share/nginx/html"
@@ -99,8 +296,8 @@ async fn main {
       // and guide together while retaining branding and other static assets.
       for
         name in [
-          "index.html", "app.js", "styles.css", "coursebook.json",
-          "coursebook.zh-CN.json", "coursebook-evidence.json",
+          "index.html", "app.js", "styles.css", "coursebook.json", "coursebook.zh-CN.json",
+          "coursebook-evidence.json",
         ] {
         @shell.Cmd("cp", [dist + "/docs/" + name, staging + "/" + name]).run()
       }
@@ -109,9 +306,9 @@ async fn main {
       for
         name in [
           "lecture.js", "lecture.css", "lecture-studio.js", "lecture-studio.css",
-          "whiteboard-studio.js", "ai-lecture.json", "ai-speaker-script.html",
-          "ai-speaker-script.md", "speaker-script.css", "speaker-script.js",
-          "admin.html", "admin.js", "admin.css", "admin-report.js",
+          "whiteboard-studio.js", "ai-lecture.json", "ai-speaker-script.html", "ai-speaker-script.md",
+          "speaker-script.css", "speaker-script.js", "admin.html", "admin.js", "admin.css",
+          "admin-report.js",
         ] {
         if @fs.exists(dist + "/docs/" + name) {
           @shell.Cmd("cp", [dist + "/docs/" + name, staging + "/" + name]).run()
@@ -132,6 +329,38 @@ async fn main {
     layer,
     "usr",
   ]).run()
+  let history = match config_fields.get("history") {
+    None => None
+    Some(Array(history)) => Some(history)
+    _ => fail("Invalid base layer history")
+  }
+  let recorded = match history {
+    Some(history) => filesystem_history_count(history)
+    None => 0
+  }
+  guard recorded <= layers.length() else { fail("Invalid base layer history") }
+  let removed : Array[String] = []
+  // For legacy partial history, don't remove any layer that may have an
+  // attributable record. Complete history can be trimmed in lockstep.
+  let minimum_layers = if recorded < layers.length() { recorded } else { 0 }
+  if sites is [site] &&
+    (site == "console" || site == "enterprise") &&
+    bytes(layer) <= maximum_inspected_layer.to_int64() &&
+    browser_overlay(@fs.read_file(layer).binary(), site) {
+    while layers.length() > minimum_layers {
+      let last = layers.length() - 1
+      guard verified_browser_overlay(output, layers[last], diff_ids[last], site)
+        is Some(replaced) else {
+        break
+      }
+      removed.push(replaced)
+      ignore(layers.pop())
+      ignore(diff_ids.pop())
+    }
+  }
+  if history is Some(history) {
+    config_fields["history"] = Json(browser_history(history, layers.length()))
+  }
   let diff = digest(layer)
   @shell.Cmd("gzip", ["-n", "-k", layer]).run()
   let compressed = layer + ".gz"
@@ -141,14 +370,25 @@ async fn main {
   layers.push({
     "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
     "digest": "sha256:" + hash,
-    "size": size,
+    "size": Json::number(size.to_double()),
   })
   diff_ids.push(Json::string("sha256:" + diff))
+  for removed_digest in removed {
+    if !layers.any(descriptor => {
+        descriptor is { "digest": String(layer_digest), .. } &&
+        layer_digest == removed_digest
+      }) {
+      let obsolete = output + "/blobs/sha256/" + removed_digest[7:].to_owned()
+      if @fs.exists(obsolete) {
+        @fs.remove(obsolete)
+      }
+    }
+  }
   let (new_config, config_size) = write_blob(output, "new-config.json", config)
   manifest_fields["config"] = {
     "mediaType": "application/vnd.oci.image.config.v1+json",
     "digest": "sha256:" + new_config,
-    "size": config_size,
+    "size": Json::number(config_size.to_double()),
   }
   let (new_manifest, manifest_size) = write_blob(
     output, "new-manifest.json", manifest,
@@ -159,7 +399,7 @@ async fn main {
       {
         "mediaType": "application/vnd.oci.image.manifest.v1+json",
         "digest": "sha256:" + new_manifest,
-        "size": manifest_size,
+        "size": Json::number(manifest_size.to_double()),
         "annotations": { "org.opencontainers.image.ref.name": image },
         "platform": { "architecture": "amd64", "os": "linux" },
       },

@@ -1,0 +1,258 @@
+----
+import {
+  "moonbitlang/async@0.22.11",
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/shell",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+async fn fixture_digest(path : String) -> String {
+  let result = @shell.Cmd("sha256sum", [path]).output()
+  result.check()
+  "sha256:" + result.stdout().split(" ").next().unwrap().to_owned()
+}
+
+///|
+async fn fixture_blob(layout : String, path : String) -> (String, Int32) {
+  let digest = fixture_digest(path)
+  let file = @fs.open(path, mode=ReadOnly)
+  let size = file.size().to_int()
+  file.close()
+  @fs.rename(path, fixture_blob_path(layout, digest))
+  (digest, size)
+}
+
+///|
+fn fixture_blob_path(layout : String, digest : String) -> String {
+  layout + "/blobs/sha256/" + digest[7:].to_owned()
+}
+
+///|
+async fn fixture_json(layout : String, name : String, value : Json) -> Json {
+  let path = layout + "/" + name
+  @fs.write_file(path, value.stringify(), create_mode=CreateNew)
+  let (digest, size) = fixture_blob(layout, path)
+  { "digest": digest, "size": size }
+}
+
+///|
+async fn fixture_layer(
+  layout : String,
+  stage : String,
+  site : String,
+  extra~ : Bool = false,
+  symlink~ : Bool = false,
+) -> (Json, Json) {
+  let web = stage + "/usr/share/nginx/html/" + site
+  @fs.mkdir(web, recursive=true)
+  if symlink {
+    @fs.symlink(target="theme.css", web + "/index.html")
+  } else {
+    @fs.write_file(web + "/index.html", "old HTML " + stage)
+  }
+  @fs.write_file(web + "/" + site + ".js", "old JS " + stage)
+  if extra {
+    @fs.write_file(web + "/theme.css", "retained asset")
+  }
+  let archive = stage + ".tar"
+  @shell.Cmd("tar", [
+    "--owner=0", "--group=0", "--mode=u+rwX,go+rX", "-C", stage, "-cf", archive,
+    "usr",
+  ]).run()
+  let diff = fixture_digest(archive)
+  @shell.Cmd("gzip", ["-n", "-k", archive]).run()
+  let (digest, size) = fixture_blob(layout, archive + ".gz")
+  (
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": digest,
+      "size": size,
+    },
+    Json::string(diff),
+  )
+}
+
+///|
+async fn fixture_pack(base : String, dist : String, output : String) -> Unit {
+  let result = @shell.Cmd("moon", [
+    "run", "scripts/package-browser-layer.mbtx", "--", base, dist, output, "test/browser:fixture",
+    "console",
+  ]).output()
+  result.check()
+}
+
+///|
+async fn fixture_image(
+  layout : String,
+  runtime : Json,
+  history : Array[Json],
+  diffs : Array[Json],
+  layers : Array[Json],
+) -> Unit {
+  let config = fixture_json(layout, "config", {
+    "architecture": "amd64",
+    "os": "linux",
+    "config": runtime,
+    "rootfs": { "type": "layers", "diff_ids": Json(diffs) },
+    "history": Json(history),
+  })
+  let manifest = fixture_json(layout, "manifest", {
+    "schemaVersion": 2,
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "config": config,
+    "layers": Json(layers),
+  })
+  @fs.write_file(
+    layout + "/index.json",
+    ({ "schemaVersion": 2, "manifests": [manifest] } : Json).stringify(),
+  )
+  @fs.write_file(layout + "/oci-layout", "{\"imageLayoutVersion\":\"1.0.0\"}")
+  @shell.Cmd("tar", [
+    "-C",
+    layout,
+    "-cf",
+    layout + ".tar",
+    "index.json",
+    "oci-layout",
+    "blobs",
+  ]).run()
+}
+
+///|
+async fn fixture_read(layout : String) -> (Array[Json], Json) {
+  let index = @json.parse(@fs.read_file(layout + "/index.json").text())
+  guard index is { "manifests": [{ "digest": String(manifest), .. }], .. } else {
+    fail("missing browser manifest")
+  }
+  let manifest = @json.parse(
+    @fs.read_file(fixture_blob_path(layout, manifest)).text(),
+  )
+  guard manifest
+    is {
+      "config": { "digest": String(config), .. },
+      "layers": Array(layers),
+      ..
+    } else {
+    fail("missing browser config")
+  }
+  (layers, @json.parse(@fs.read_file(fixture_blob_path(layout, config)).text()))
+}
+
+///|
+fn fixture_layer_digest(descriptor : Json) -> String raise {
+  guard descriptor is { "digest": String(digest), .. } else {
+    fail("expected layer digest")
+  }
+  digest
+}
+
+///|
+async fn main {
+  let root = @fs.tmpdir(prefix="lunanexa-browser-layer-test-")
+  defer @fs.rmdir(root, recursive=true)
+  let layout = root + "/base"
+  @fs.mkdir(layout + "/blobs/sha256", recursive=true)
+  let dist = root + "/dist"
+  @fs.mkdir(dist + "/console", recursive=true)
+  @fs.write_file(dist + "/console/index.html", "new HTML")
+  @fs.write_file(dist + "/console/console.js", "new JS")
+  let (base, base_diff) = fixture_layer(
+    layout,
+    root + "/base-root",
+    "console",
+    extra=true,
+  )
+  let (foreign, foreign_diff) = fixture_layer(
+    layout,
+    root + "/foreign",
+    "enterprise",
+  )
+  let (link, link_diff) = fixture_layer(
+    layout,
+    root + "/symlink",
+    "console",
+    symlink=true,
+  )
+  let (old, old_diff) = fixture_layer(layout, root + "/old", "console")
+  let (newer, newer_diff) = fixture_layer(layout, root + "/newer", "console")
+  let runtime : Json = { "Env": ["KEEP=example"], "Entrypoint": ["nginx"] }
+  let base_record : Json = { "created_by": "original base" }
+  let env_record : Json = { "created_by": "ENV KEEP", "empty_layer": true }
+  let retained = [base, foreign, link]
+  let retained_diffs = [base_diff, foreign_diff, link_diff]
+  fixture_image(
+    layout,
+    runtime,
+    [base_record, env_record],
+    retained_diffs + [old_diff, newer_diff],
+    retained + [old, newer],
+  )
+
+  let first = root + "/first"
+  fixture_pack(layout + ".tar", dist, first)
+  let (layers, config) = fixture_read(first)
+  assert_eq(layers.length(), 4)
+  assert_eq(layers[:3].to_owned(), retained)
+  let diff = Json::string(fixture_digest(first + "/console.tar"))
+  guard config
+    is {
+      "config": actual,
+      "rootfs": { "diff_ids": Array(final_diffs), .. },
+      "history": Array(final_history),
+      ..
+    } else {
+    fail("invalid final config")
+  }
+  assert_eq(actual, runtime)
+  assert_eq(final_diffs, retained_diffs + [diff])
+  assert_eq(final_history, [
+    base_record,
+    env_record,
+    {},
+    {},
+    { "created_by": "package-browser-layer.mbtx" },
+  ])
+  for obsolete in [old, newer] {
+    assert_false(
+      @fs.exists(fixture_blob_path(first, fixture_layer_digest(obsolete))),
+    )
+  }
+  let asset = @shell.Cmd("tar", [
+    "-xOzf",
+    fixture_blob_path(first, fixture_layer_digest(base)),
+    "usr/share/nginx/html/console/theme.css",
+  ]).output()
+  asset.check()
+  assert_eq(asset.stdout(), "retained asset")
+
+  @fs.write_file(dist + "/console/console.js", "next JS")
+  let second = root + "/second"
+  fixture_pack(first + ".oci.tar", dist, second)
+  let (next_layers, next_config) = fixture_read(second)
+  assert_eq(next_layers.length(), 4)
+  assert_eq(next_layers[:3].to_owned(), retained)
+  guard next_config is { "history": Array(next_history), .. } else {
+    fail("expected complete history")
+  }
+  assert_eq(next_history, final_history)
+  let js = @shell.Cmd("tar", [
+    "-xOzf",
+    fixture_blob_path(second, fixture_layer_digest(next_layers[3])),
+    "usr/share/nginx/html/console/console.js",
+  ]).output()
+  js.check()
+  assert_eq(js.stdout(), "next JS")
+
+  // A last layer with the same filenames plus one extra asset also cannot
+  // be removed, even though both target files will be overwritten.
+  fixture_image(layout, runtime, [base_record], [base_diff], [base])
+  let with_extra = root + "/with-extra"
+  fixture_pack(layout + ".tar", dist, with_extra)
+  let (extra_layers, _) = fixture_read(with_extra)
+  assert_eq(extra_layers.length(), 2)
+  assert_eq(extra_layers[0], base)
+
+  println("Browser OCI compaction fixtures passed.")
+}
