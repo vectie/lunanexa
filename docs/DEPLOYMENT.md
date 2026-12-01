@@ -185,6 +185,18 @@ to collect payment. Verify currency and scale with the commercial project
 before activating offers. With the configuration file unset, both portals
 have an empty catalog and no external route is enabled.
 
+### Public portal rollouts
+
+The management-foundation overlay keeps the previous static portal replica
+available until the replacement has been ready for five seconds. Once the old
+replica begins termination, its pre-stop sleep allows ingress and service
+endpoint changes to propagate while it can still answer requests. This uses
+the Kubernetes 1.34 lifecycle handler and adds five seconds of readiness
+overlap and five seconds of shutdown grace during a rollout.
+
+Sample the official `/user/`, `/mana/`, and `/docs/` paths throughout the
+transition. Check the final HTML and asset bytes once their rollouts finish.
+
 ## First installation: exact order
 
 There are two different meanings of “register a node” in this deployment:

@@ -17,6 +17,7 @@ kind: Deployment
 metadata:
   name: lunanexa-console
 spec:
+  minReadySeconds: 5
   template:
     spec:
       nodeSelector:
@@ -25,6 +26,10 @@ spec:
         - name: console
           image: "${WEB_IMAGE}"
           imagePullPolicy: Never
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -32,6 +37,7 @@ metadata:
   name: lunanexa-enterprise
 spec:
   replicas: 1
+  minReadySeconds: 5
   template:
     spec:
       nodeSelector:
@@ -40,6 +46,10 @@ spec:
         - name: enterprise
           image: "${WEB_IMAGE}"
           imagePullPolicy: Never
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
 ---
 apiVersion: apps/v1
 kind: Deployment

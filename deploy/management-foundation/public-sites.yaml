@@ -4,6 +4,7 @@ metadata:
   name: lunanexa-coursebook-public-gateway
 spec:
   replicas: 1
+  minReadySeconds: 5
   selector:
     matchLabels:
       app: lunanexa-coursebook-public-gateway
@@ -26,6 +27,10 @@ spec:
         - name: gateway
           image: "${COURSEBOOK_PUBLIC_IMAGE}"
           imagePullPolicy: Never
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
           ports:
             - name: http
               containerPort: 8080
