@@ -713,18 +713,12 @@ async fn main {
     "postgres" => {
       let database_url = required_environment("LUNANEXA_DATABASE_URL")
       validate_external_ha_postgres(database_url)
-      let opened = Ok(@database.PostgresDatabase::open(database_url)) catch {
-        error => Err(error)
-      }
-      match opened {
-        Ok(database) => Some(database)
-        Err(error) => {
-          eprintln(
-            "[startup] PostgreSQL phase=open reason=\{database_startup_failure_reason(error)}",
-          )
-          raise error
-        }
-      }
+      Some(
+        open_database_with_retry(
+          () => @database.PostgresDatabase::open(database_url),
+          @async.sleep,
+        ),
+      )
     }
     _ =>
       raise Failure::Failure(

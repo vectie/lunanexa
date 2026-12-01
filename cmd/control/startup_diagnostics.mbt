@@ -63,3 +63,34 @@ fn database_startup_failure_reason(error : Error) -> String {
     _ => "unexpected_failure"
   }
 }
+
+///|
+async fn[A] open_database_with_retry(
+  open : () -> A raise,
+  wait : async (Int32) -> Unit noraise,
+) -> A {
+  for attempt = 1, delay_ms = 250; ; attempt = attempt + 1, delay_ms = delay_ms *
+        2 {
+    try open() catch {
+      error => {
+        let reason = database_startup_failure_reason(error)
+        eprintln(
+          "[startup] PostgreSQL phase=open reason=\{reason} attempt=\{attempt}",
+        )
+        match (error, reason) {
+          (
+            @database.DatabaseError::ConnectionUnavailable(_),
+            "connection_refused"
+            | "database_not_ready"
+            | "connection_capacity"
+            | "network_unreachable"
+            | "timeout",
+          ) if attempt < 5 => wait(delay_ms)
+          _ => raise Failure("PostgreSQL startup failed: \{reason}")
+        }
+      }
+    } noraise {
+      database => return database
+    }
+  }
+}

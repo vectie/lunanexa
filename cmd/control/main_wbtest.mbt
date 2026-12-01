@@ -122,6 +122,84 @@ test "database startup diagnostics classify failures without exposing error deta
 }
 
 ///|
+async test "controller opens PostgreSQL in the same process after it becomes available" {
+  let mut attempts = 0
+  let waits = []
+  let database = open_database_with_retry(
+    () => {
+      attempts += 1
+      match attempts {
+        1 =>
+          raise @database.DatabaseError::ConnectionUnavailable(
+            "Connection refused",
+          )
+        2 =>
+          raise @database.DatabaseError::ConnectionUnavailable(
+            "the database system is starting up",
+          )
+        _ => "connected"
+      }
+    },
+    delay_ms => waits.push(delay_ms),
+  )
+  assert_eq(database, "connected")
+  assert_eq(attempts, 3)
+  assert_eq(waits, [250, 500])
+}
+
+///|
+async test "controller bounds transient retries and reports only the startup reason" {
+  let waits = []
+  let mut attempts = 0
+  open_database_with_retry(
+    () => {
+      attempts += 1
+      raise @database.DatabaseError::ConnectionUnavailable(
+        "Connection refused at startup-test.internal",
+      )
+    },
+    delay_ms => waits.push(delay_ms),
+  ) catch {
+    Failure(message) =>
+      assert_eq(message, "PostgreSQL startup failed: connection_refused")
+    error => raise error
+  }
+  assert_eq(attempts, 5)
+  assert_eq(waits, [250, 500, 1000, 2000])
+}
+
+///|
+async test "controller fails immediately for connection policy and schema errors" {
+  let failures = [
+    (
+      @database.DatabaseError::ConnectionUnavailable(
+        "password authentication failed",
+      ),
+      "authentication",
+    ),
+    (MigrationFailed("Connection refused"), "schema_migration_failed"),
+  ]
+  for failure in failures {
+    let (error, reason) = failure
+    let waits = []
+    let mut attempts = 0
+    open_database_with_retry(
+      () => {
+        attempts += 1
+        raise error
+      },
+      delay_ms => waits.push(delay_ms),
+    ) catch {
+      Failure(message) =>
+        assert_eq(message, "PostgreSQL startup failed: \{reason}")
+      unexpected => raise unexpected
+    }
+    assert_eq(attempts, 1)
+    assert_true(waits.is_empty())
+  }
+}
+
+///|
 async test "signed offline readiness document is bounded and fail closed" {
   let now = @async.now()
   assert_eq(load_offline_readiness_evidence(None, None, now), ([], 0L))

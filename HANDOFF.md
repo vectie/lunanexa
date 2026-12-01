@@ -61,9 +61,11 @@ use the same database and lock shared fixtures within each async test
 executable. Parallel queries within pool tests still exercise concurrent workers.
 
 Controller startup diagnostics distinguish database opening from leadership
-acquisition. Log only fixed reason categories. Repeated production failures
-occurred before leadership but lacked the underlying reason. The next
-controller release will emit the new diagnostics.
+acquisition. Consecutive releases saw `connection_refused` on the first open
+and recovered after a container restart. Retry recognized transient open
+failures with four bounded backoff intervals before exiting. Report a fixed
+failure reason. Authentication, TLS, and migration errors still fail on the
+first attempt.
 
 A redeemed trial and an accepted invitation can return a target company ID
 before the browser has its membership. Clear the old scope and fence its

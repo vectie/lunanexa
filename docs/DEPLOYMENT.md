@@ -131,6 +131,41 @@ that belongs to this integration. The file contains three arrays.
 | `grants` | Offer ID, tenant, organization, billing project and expiry |
 | `upstreams` | Public model alias, HTTPS OpenAI base URL, exact upstream model and mounted credential reference |
 
+Example first-provider configuration. Replace the example identifiers, prices,
+and Unix millisecond timestamps with the approved offer and project values.
+
+```json
+{
+  "offers": [{
+    "offer_id": "partner-text",
+    "version": "v1",
+    "model_alias": "partner.text",
+    "display_name": "Partner Text",
+    "publisher": "Example Partner",
+    "state": "Draft",
+    "price_per_request": {"minor_units": "13", "currency": "CNY", "scale": 2},
+    "effective_from_unix_ms": "1796083200000",
+    "effective_until_unix_ms": "1798761600000",
+    "maximum_input_bytes": 1048576,
+    "maximum_output_tokens": 16384,
+    "maximum_concurrent_requests": 2
+  }],
+  "grants": [{
+    "offer_id": "partner-text",
+    "tenant_ref": "example-tenant",
+    "organization_id": "example-organization",
+    "project_id": "example-project",
+    "expires_unix_ms": "1798761600000"
+  }],
+  "upstreams": [{
+    "model_alias": "partner.text",
+    "api_base": "https://provider.example/v1",
+    "provider_model": "provider-model-id",
+    "credential_ref": "partner-inference"
+  }]
+}
+```
+
 Use a draft offer for the first provider. Name the mounted credential as a
 single file component such as `partner-inference`. Put the bearer value only
 in the mounted Secret. Add network access for the approved HTTPS destination
