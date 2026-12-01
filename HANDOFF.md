@@ -30,6 +30,12 @@ Keep scan coverage and rollback evidence separate. Preserve nested `moon.mod`
 files in controller source archives; dropping the desktop module boundary lets
 the planner treat its separate Lepusa wrapper as a controller package.
 
+The coursebook's optional presentation previously shared its bootstrap error
+with the article. Render reading and search from the coursebook first; validate
+the slide deck before caching it and leave the article readable when presentation
+loading fails. Release evidence and the healthy presentation check are in the
+portal ledger.
+
 ## 2026-11-27 · MoonBit 1.0 RC on Mac and all five cluster machines
 
 - Installed the official November 26 release candidate: `moonc v1.0.0-rc1+3c0520448`, `moon` / `moonrun 0.1.20261126 (ccd306a)`. This is 1.0 RC1, not the final 1.0 release. Official announcement: https://www.moonbitlang.com/blog/moonbit-1-0-rc.

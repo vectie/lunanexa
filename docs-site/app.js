@@ -201,12 +201,12 @@
     return state.groupById.get(page.group_id) || state.book.navigation.find((group) => array(group.page_ids).includes(page.id));
   }
 
-  function makePageLink(pageId, label, className = "") {
-    const link = element("a", { className, text: label, attrs: { href: pageHref(pageId) } });
+  function makePageLink(pageId, label, { className = "", sectionId = "" } = {}) {
+    const link = element("a", { className, text: label, attrs: { href: pageHref(pageId, sectionId) } });
     link.addEventListener("click", (event) => {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      navigate(pageId);
+      navigate(pageId, { sectionId });
     });
     return link;
   }
@@ -292,11 +292,50 @@
     parent.append(list);
   }
 
+  function lectureText(value) {
+    return typeof value === "string" ? value : text(value?.[state.locale === "en" ? "en" : "zh"]);
+  }
+
+  function renderCourseIndex(block) {
+    const sectionId = item => item.anchor || `concept-${item.id}`;
+    if (lectureController) {
+      const index = window.LunaLecture.courseIndex(block.groups, state.locale, {
+        onRead: item => navigate(item.page_id, { sectionId: sectionId(item) }),
+        onPresent: item => openPresentation(item.page_id, item.slide_id || item.id),
+      });
+      index.addEventListener("courseindexchange", () => renderToc($$("h2[id], h3[id]", index)));
+      index.setAttribute("aria-label", block.label);
+      return index;
+    }
+    const index = element("section", { attrs: { "aria-label": block.label } });
+    for (const group of array(block.groups)) {
+      const list = element("ul");
+      for (const item of array(group.items)) {
+        const row = element("li");
+        row.append(makePageLink(item.page_id, lectureText(item.title), { sectionId: sectionId(item) }));
+        list.append(row);
+      }
+      index.append(
+        element("h2", { text: lectureText(group.title), attrs: { id: `course-${group.id}` } }),
+        list,
+      );
+    }
+    return index;
+  }
+
   function renderBlock(block, usedHeadingIds) {
     const kind = text(block?.kind);
-    if(kind === "course-index"){const index=window.LunaLecture.courseIndex(block.groups,state.locale,{onRead:item=>navigate(item.page_id,{sectionId:item.anchor||`concept-${item.id}`}),onPresent:item=>lectureController.open(item.page_id,item.slide_id||item.id).catch(()=>showToast(state.locale==="en"?"Unable to load the class.":"课程加载失败，请重试。"))});index.addEventListener("courseindexchange",()=>renderToc($$("h2[id], h3[id]",index)));index.setAttribute("aria-label",block.label);return index;}
+    if (kind === "course-index") return renderCourseIndex(block);
     if(kind === "references") {const details=element("details",{className:"course-references"});details.append(element("summary",{text:block.label}));const list=element("ul");for(const item of array(block.items)){if(!/^https:\/\//.test(item.url))continue;const li=element("li");li.append(element("a",{text:item.title,attrs:{href:item.url,target:"_blank",rel:"noopener noreferrer"}}));list.append(li);}details.append(list);return details;}
-    if (kind === "diagram") { const figure=window.LunaLecture.figure(block.visual,state.locale);if(usedHeadingIds.has(figure.id))figure.removeAttribute("id");return figure; }
+    if (kind === "diagram") {
+      if (lectureController) {
+        const figure = window.LunaLecture.figure(block.visual, state.locale);
+        if (usedHeadingIds.has(figure.id)) figure.removeAttribute("id");
+        return figure;
+      }
+      const caption = lectureText(block.visual?.caption || block.alt);
+      return caption ? element("p", { text: caption }) : null;
+    }
     if (kind === "heading") {
       const level = Number(block.level) === 3 ? 3 : 2;
       const node = element(`h${level}`, { text: block.text });
@@ -396,7 +435,7 @@
       for (const item of array(block.items)) {
         let card;
         if (state.pageById.has(item.href)) {
-          card = makePageLink(item.href, "", "content-card");
+          card = makePageLink(item.href, "", { className: "content-card" });
         } else if (/^https:\/\//.test(text(item.href))) {
           card = element("a", { className: "content-card", attrs: { href: item.href, target: "_blank", rel: "noreferrer" } });
         } else {
@@ -760,8 +799,41 @@
     showToast.timer = window.setTimeout(() => { toast.hidden = true; }, 1800);
   }
 
+  async function openPresentation(pageId, slideId, fromLocation = false) {
+    const originalUrl = window.location.href;
+    try {
+      if (!lectureController) throw new Error("Presentation script unavailable");
+      await lectureController.open(pageId, slideId, !fromLocation);
+    } catch {
+      if (window.location.href !== originalUrl) return;
+      if (fromLocation) {
+        history.replaceState({ page: pageId }, "", pageHref(pageId, sectionIdFromHash(window.location.hash)));
+      }
+      if (lectureController?.active) lectureController.close({ updateUrl: false, pageId });
+      const en = state.locale === "en";
+      showToast(lectureController
+        ? (en ? "Presentation could not load. Try again." : "投屏加载失败，请重试。")
+        : (en ? "Presentation unavailable. Reload to retry." : "投屏暂不可用，请刷新后重试。"));
+    }
+  }
+
+  function renderLocation(canonicalize = false) {
+    const pageId = requestedPageId();
+    const requested = new URL(window.location.href);
+    if (requested.searchParams.get("view") === "lecture") {
+      if (!lectureController?.active) renderPage(pageId);
+      void openPresentation(pageId, requested.searchParams.get("slide"), true);
+      return;
+    }
+    if (canonicalize) {
+      history.replaceState({ page: pageId }, "", pageHref(pageId, sectionIdFromHash(requested.hash)));
+    }
+    if (lectureController?.active) lectureController.close({ updateUrl: false, pageId });
+    else renderPage(pageId);
+  }
+
   function wireEvents() {
-    $("[data-open-lecture]").addEventListener("click", () => lectureController.open(state.page.id).catch(() => showToast(state.locale === "en" ? "Unable to load the class. Please retry." : "课程加载失败，请重试。")));
+    $("[data-open-lecture]").addEventListener("click", () => openPresentation(state.page.id));
     $("[data-open-search]").addEventListener("click", openSearch);
     const searchDialog = $("[data-search-dialog]");
     $("[data-close-search]").addEventListener("click", () => searchDialog.close());
@@ -786,7 +858,7 @@
     $("[data-pet-input]").addEventListener("keydown", (event) => {
       if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("[data-pet-form]").requestSubmit(); }
     });
-    window.addEventListener("popstate", () => { if (!lectureController.handleLocation()) renderPage(requestedPageId()); });
+    window.addEventListener("popstate", () => renderLocation());
     window.addEventListener("keydown", (event) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); openSearch(); }
       else if (event.key === "/" && !["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) { event.preventDefault(); openSearch(); }
@@ -797,20 +869,15 @@
   async function start() {
     try {
       await loadCoursebook();
-      lectureController = window.LunaLecture.createController({
+      lectureController = window.LunaLecture?.createController?.({
         getLocale: () => state.locale,
         getPage: () => state.page?.id,
         getIndexGroups: () => state.book.pages.find(page=>page.id==="ai-course-map")?.blocks.find(block=>block.kind==="course-index")?.groups,
         renderPage: pageId => renderPage(pageId, true),
         changeLocale: locale => { const href = window.location.href; changeLocale(locale); history.replaceState({}, "", href); },
       });
-      renderChrome();
       wireEvents();
-      const pageId = requestedPageId();
-      const requested = new URL(window.location.href);
-      if (requested.searchParams.get("view") !== "lecture") history.replaceState({ page: pageId }, "", pageHref(pageId, sectionIdFromHash(window.location.hash)));
-      renderPage(pageId);
-      if (requested.searchParams.get("view") === "lecture") await lectureController.open(pageId, requested.searchParams.get("slide"), false);
+      renderLocation(true);
     } catch (error) {
       $("[data-loading]").hidden = true;
       $("[data-error]").hidden = false;

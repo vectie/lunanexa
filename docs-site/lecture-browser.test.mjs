@@ -45,6 +45,79 @@ test("guide search opens the first result with Enter and tolerates malformed leg
   }
 });
 
+test("ordinary guide and course directory recover from optional classroom asset failures", {
+  skip: process.env.LUNANEXA_BROWSER_TEST !== "1", timeout: 30_000,
+}, async () => {
+  const require = createRequire(import.meta.url);
+  const { chromium } = require(process.env.LUNANEXA_PLAYWRIGHT || "playwright");
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.LUNANEXA_CHROME || undefined });
+  const origin = (process.env.COURSEBOOK_PREVIEW_ORIGIN || "http://127.0.0.1:4396").replace(/\/$/, "");
+  try {
+    const missingScript = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errors = [];
+    missingScript.on("pageerror", error => errors.push(error.message));
+    await missingScript.route(url => url.pathname.endsWith("/lecture.js"), route => route.abort());
+    await missingScript.goto(`${origin}/?page=ai-course-map`);
+    const concept = missingScript.locator("[data-page-body]").getByRole("link", { name: "输入文字，生成文字" });
+    await concept.waitFor();
+    await concept.click();
+    assert.equal(new URL(missingScript.url()).searchParams.get("page"), "ai-start");
+    assert.equal(new URL(missingScript.url()).hash, "#concept-text-in-text-out");
+    assert.ok(await missingScript.locator("#concept-text-in-text-out").isVisible());
+    await missingScript.locator("[data-open-lecture]").click();
+    assert.match(await missingScript.locator("[data-toast]").innerText(), /刷新后重试/);
+    assert.equal(await missingScript.locator("[data-error]").isVisible(), false);
+    await missingScript.goBack();
+    await concept.waitFor();
+    await missingScript.locator("[data-open-search]").click();
+    const search = missingScript.getByRole("searchbox");
+    await search.fill("ComfyUI");
+    await search.press("Enter");
+    assert.equal(new URL(missingScript.url()).searchParams.get("page"), "comfyui-quickstart");
+
+    const missingDeck = await browser.newPage();
+    missingDeck.on("pageerror", error => errors.push(error.message));
+    let requests = 0;
+    await missingDeck.route(url => url.pathname.endsWith("/ai-lecture.json"), route => {
+      requests += 1;
+      if (requests === 1) return route.fulfill({ status: 503 });
+      if (requests === 2) return route.fulfill({
+        json: { contract_version: "lunanexa.ai-lecture.v1", lessons: [] },
+      });
+      return route.continue();
+    });
+    await missingDeck.goto(`${origin}/?page=ai-start&view=lecture&slide=text-in-text-out`);
+    const toast = missingDeck.locator("[data-toast]");
+    await toast.waitFor();
+    assert.match(await toast.innerText(), /投屏加载失败/);
+    assert.equal(new URL(missingDeck.url()).searchParams.has("view"), false);
+    assert.equal(new URL(missingDeck.url()).searchParams.has("slide"), false);
+    assert.ok(await missingDeck.locator("[data-article]").isVisible());
+    assert.equal(await missingDeck.locator("[data-error]").isVisible(), false);
+
+    const openLecture = missingDeck.locator("[data-open-lecture]");
+    await toast.waitFor({ state: "hidden" });
+    await openLecture.click();
+    await toast.waitFor();
+    assert.match(await toast.innerText(), /投屏加载失败/);
+    assert.equal(await missingDeck.locator(".lecture-shell").count(), 0);
+    await openLecture.click();
+    const classroom = missingDeck.locator(".lecture-shell");
+    await classroom.waitFor();
+    assert.equal(await classroom.getAttribute("data-slide-id"), "text-in-text-out");
+    assert.equal(requests, 3);
+    await missingDeck.goBack();
+    await classroom.waitFor({ state: "detached" });
+    assert.ok(await missingDeck.locator("[data-article]").isVisible());
+    await missingDeck.goForward();
+    await classroom.waitFor();
+    assert.equal(requests, 3);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
 // Opt-in browser integration checks against the actual docs server. No account
 // or shared browser profile is used. Start server.mjs before enabling the test.
 test("speaker manuscripts follow the complete class and drive its real diagrams",{

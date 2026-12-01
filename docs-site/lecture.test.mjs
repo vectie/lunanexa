@@ -2,12 +2,39 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import test from "node:test";
+import vm from "node:vm";
 const require = createRequire(import.meta.url);
 const { flatten, pick, pointAlong, indexItems } = require("./lecture.js");
 const { probabilities, choose, trainingStep, sortExample, scheduling, weekendChoice, weightedMix } = require("./lecture-studio.js");
 const data = JSON.parse(await readFile(new URL("./ai-lecture.json", import.meta.url), "utf8"));
 const book = JSON.parse(await readFile(new URL("./coursebook.json", import.meta.url), "utf8"));
 const board = require("./whiteboard-studio.js");
+
+test("a failed presentation load retries without caching bad data or opening an obsolete route", async () => {
+  const location = { href: "https://guide.example.test/docs/?page=ai-start&view=lecture" };
+  let requests = 0;
+  const context = vm.createContext({
+    location,
+    document: { addEventListener() {} },
+    window: { addEventListener() {} },
+    async fetch() {
+      requests += 1;
+      if (requests === 1) return { ok: false };
+      if (requests === 2) {
+        return { ok: true, json: async () => ({ contract_version: data.contract_version, lessons: [] }) };
+      }
+      location.href = "https://guide.example.test/docs/?page=client-api";
+      return { ok: true, json: async () => data };
+    },
+  });
+  vm.runInContext(await readFile(new URL("./lecture.js", import.meta.url), "utf8"), context);
+  const controller = context.window.LunaLecture.createController({});
+  await assert.rejects(controller.open("ai-start"), /Unable to load class/);
+  await assert.rejects(controller.open("ai-start"));
+  await controller.open("ai-start");
+  assert.equal(controller.active, false);
+  assert.equal(requests, 3);
+});
 
 test("board worked examples preserve their mathematics and reveal clipping",()=>{
   assert.deepEqual(board.neuron(2),{sum:1.2,output:1.2});assert.equal(board.neuron(-2).output,0);

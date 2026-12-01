@@ -275,9 +275,35 @@
       heading.focus({ preventScroll: true });
     }
     async function open(pageId, slideId, updateUrl = true) {
-      if (!data) { const response = await fetch("./ai-lecture.json", { cache: "no-store" }); if (!response.ok) throw new Error("Unable to load class"); data = await response.json(); frames = flatten(data); }
-      if (!root) { document.querySelectorAll(".teaching-figure").forEach(figure => figure.stop?.()); focusBefore = document.activeElement; root = el("section", "lecture-shell"); root.setAttribute("role", "region"); root.setAttribute("aria-label", language() === "en" ? "AI class" : "AI 课堂"); document.body.append(root); document.body.classList.add("lecture-open"); }
-      const found = slideId ? frames.findIndex(f => f.id === slideId) : frames.findIndex(f => f.page_id === pageId); show(found < 0 ? 0 : found, updateUrl);
+      const sourceUrl = location.href;
+      if (!data) {
+        const response = await fetch("./ai-lecture.json", { cache: "no-store" });
+        if (!response.ok) throw new Error("Unable to load class");
+        const candidate = await response.json();
+        if (candidate?.contract_version !== "lunanexa.ai-lecture.v1") throw new Error("Unsupported class data");
+        const candidateFrames = flatten(candidate);
+        if (!candidateFrames.some(frame => frame.visual)) throw new Error("No class slides");
+        data = candidate;
+        frames = candidateFrames;
+      }
+      if (location.href !== sourceUrl) return;
+      if (!root) {
+        document.querySelectorAll(".teaching-figure").forEach(figure => figure.stop?.());
+        focusBefore = document.activeElement;
+        root = el("section", "lecture-shell");
+        root.setAttribute("role", "region");
+        root.setAttribute("aria-label", language() === "en" ? "AI class" : "AI 课堂");
+        document.body.append(root);
+        document.body.classList.add("lecture-open");
+      }
+      const found = slideId ? frames.findIndex(f => f.id === slideId) : frames.findIndex(f => f.page_id === pageId);
+      try {
+        show(found < 0 ? 0 : found, updateUrl);
+      } catch (error) {
+        data = undefined;
+        frames = [];
+        throw error;
+      }
     }
     window.addEventListener("keydown", event => {
       if (!root || event.ctrlKey || event.metaKey || event.altKey || ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName)) return;
@@ -286,7 +312,7 @@
       event.preventDefault(); event.stopImmediatePropagation();
     }, true);
     document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
-    return { open, close, get active() { return Boolean(root); }, handleLocation() { const url = new URL(location.href); if (url.searchParams.get("view") === "lecture") { open(url.searchParams.get("page"), url.searchParams.get("slide"), false); return true; } if (root) close({ updateUrl: false }); return false; } };
+    return { open, close, get active() { return Boolean(root); } };
   }
   const api = { pick, flatten, pointAlong, figure, courseIndex, indexItems, createController };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
