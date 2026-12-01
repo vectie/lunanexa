@@ -754,6 +754,7 @@ fn console_read_group_paths(
     /// and `Catalog` and by nothing else. Assignments are the only source of
     /// the deployment rows, so they travel with the pages that list them.
     DeploymentReads => ["/v1/assignments", "/v1/service-deployments"]
+    HostedApiReads => [operator_hosted_api_offers_path]
     ContractReads =>
       [
         "/v1/contract-documents/manifest/catalog", "/v1/contract-documents/operator/snapshot",
@@ -1552,6 +1553,8 @@ async fn load_console(
     enterprise_lease_requests: [],
     portal_node_id: "",
     qualified_services: [],
+    hosted_api_offers: [],
+    hosted_api_configured_models: [],
     offline_commerce: @offline_commerce.default_state(locale, OperatorCommerce),
     contract_documents: @contract_documents.default_state(
       locale,
@@ -1606,6 +1609,7 @@ fn console_read_group_for_route(route : @ui.OperatorRoute) -> ConsoleReadGroup? 
     // The import/adoption surfaces only live on this page.
     Models => Some(ModelsReads)
     Catalog | Deployments => Some(DeploymentReads)
+    HostedApis => Some(HostedApiReads)
     Users | Leases => Some(AccessReads)
     Audit | Requests => Some(AuditReads)
     ContractDocuments => Some(ContractReads)
@@ -1801,6 +1805,7 @@ priv enum ConsoleGroupRead {
   GroupAudit(AuditReadPayload)
   GroupAccess(AccessReadPayload)
   GroupDeployment(DeploymentReadPayload)
+  GroupHostedApis(HostedApiOffersReply)
   GroupContracts(ContractReadPayload)
   GroupCommerce(CommerceReadPayload)
 }
@@ -1826,6 +1831,8 @@ async fn load_console_group_reads(
       GroupAccess(load_console_access_reads(endpoint, token, state))
     DeploymentReads =>
       GroupDeployment(load_console_deployment_reads(endpoint, token))
+    HostedApiReads =>
+      GroupHostedApis(load_console_hosted_api_offers(endpoint, token))
     ContractReads =>
       GroupContracts(
         load_console_contract_reads(
@@ -2629,6 +2636,12 @@ fn merge_console_group_read(
         deployments: payload.deployments,
         service_deployments: payload.service_deployments,
       }
+    GroupHostedApis(reply) =>
+      {
+        ..current,
+        hosted_api_offers: reply.offers,
+        hosted_api_configured_models: reply.configured_models,
+      }
     GroupContracts(payload) =>
       {
         ..current,
@@ -2705,6 +2718,7 @@ priv enum LoadOutcome {
   DeferredReadLoaded(@i18n.Locale, ConsoleReadGroup, String, ConsoleGroupRead)
   DeferredReadFailed(ConsoleReadGroup, String, Bool)
   ModelServiceUpdated(String, ModelServiceUpdate)
+  HostedApiOfferStateChanged(String, Result[HostedApiOffersReply, Bool])
   ModelAdopted(@i18n.Locale, String, String)
   StreamComplete(Array[@ui.StreamEventView])
   ActionFailed(@i18n.Locale, String)
@@ -2739,6 +2753,7 @@ priv enum ConsoleReadGroup {
   AuditReads
   AccessReads
   DeploymentReads
+  HostedApiReads
   ContractReads
   CommerceReads
 }
@@ -2928,6 +2943,8 @@ fn merge_loaded_console(
     resource_delivery: current.resource_delivery,
     access_package_context: current.access_package_context,
     deployments: current.deployments,
+    hosted_api_offers: current.hosted_api_offers,
+    hosted_api_configured_models: current.hosted_api_configured_models,
     service_deployments: current.service_deployments,
     cost_centers: current.cost_centers,
     agreements: current.agreements,
@@ -5584,6 +5601,8 @@ fn update_live(
       // that group is reloaded for the page the operator is looking at.
       let stale_groups = model.console_read_groups.copy()
       match console_read_group_for_route(model.console.route) {
+        Some(HostedApiReads) if stale_groups.get(HostedApiReads)
+          is Some(ReadRefreshing(_)) => ()
         Some(group) => stale_groups.remove(group)
         None => ()
       }
@@ -6078,6 +6097,8 @@ fn update_live(
     }
     Outcome(ModelServiceUpdated(read_id, result)) =>
       apply_model_service_status(model, read_id, result, emit)
+    Outcome(HostedApiOfferStateChanged(read_id, result)) =>
+      apply_hosted_api_offer_state_change(model, read_id, result, emit)
     Outcome(ModelAdopted(dispatched_locale, import_id, message)) => {
       let adopted_imports = model.console.model_adopted_imports.filter(value => {
         value != import_id
@@ -7073,7 +7094,12 @@ fn update_live(
       ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
     }
     Console(Refresh) => {
-      if model.console.loading {
+      if model.console.loading ||
+        (
+          model.console.route == HostedApis &&
+          model.console_read_groups.get(HostedApiReads)
+          is Some(ReadRefreshing(_))
+        ) {
         return (model, @rabbita.none)
       }
       let next = {
@@ -7086,6 +7112,12 @@ fn update_live(
       schedule_console_route_reads(model, model.console.route, emit)
     Console(RefreshModelServices) =>
       read_model_service_status(model, emit, clear_error=true)
+    Console(
+      ChangeHostedApiOfferState(model_alias, expected_version, expected_state),
+    ) =>
+      change_hosted_api_offer_state(
+        model, model_alias, expected_version, expected_state, emit,
+      )
     Console(ApproveOrganization(organization_id, legal_name)) => {
       guard model.console.approving_organization is None &&
         model.console.pending_organizations.any(row => {

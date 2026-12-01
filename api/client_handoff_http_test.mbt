@@ -633,14 +633,26 @@ async fn check_workspace_handoff(private_cloud : Bool) -> Unit {
     ).status,
     409,
   )
-  assert_eq(
-    service.handle(
-      Get,
-      "/v1/models",
-      { "Authorization": "Bearer \{api_secret}" },
-      "",
-    ).status,
-    200,
+  ignore(
+    registry.promote(
+      "internal.other",
+      "model.client",
+      "v1",
+      Canary,
+      "operator",
+      @async.now(),
+    ),
+  )
+  let discovery = service.handle(
+    Get,
+    "/v1/models",
+    { "Authorization": "Bearer \{api_secret}" },
+    "",
+  )
+  assert_eq(discovery.status, 200)
+  assert_true(
+    @json.parse(discovery.body)
+    is { "data": [{ "id": "text.default", .. }], .. },
   )
   ignore(accounts.set_state("account-client", Suspended, now + 1L))
   assert_eq(

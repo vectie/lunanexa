@@ -405,6 +405,7 @@ priv enum Outcome {
     Result[Array[@nodelease.CustomerExclusiveMachineView], String],
   )
   MachineAccessFailed(String)
+  HostedApiOffersLoaded(Result[@enterprise_ui.HostedApiOfferCatalog, String])
   MachineClockAdvanced(Int64, Int64)
   OfflineOrderCreated(@offline.CommercialOrder)
   OfflineOrderCancelled(@offline.CommercialOrder)
@@ -2366,32 +2367,42 @@ fn api_key_issue_expiry(
       trial.expires_unix_ms > now_unix_ms &&
       trial.organization_id == membership.organization_id &&
       trial.tenant_ref == membership.tenant_ref &&
-      trial.project_id == portal.project_id &&
+      trial.project_id == @enterprise_ui.api_key_issue_project_id(portal) &&
       trial.expires_unix_ms < requested_expiry => trial.expires_unix_ms
     _ => requested_expiry
   }
 }
 
 ///|
-async fn issue_api_key(model : AppModel) -> @enterprise_ui.IssuedApiKeyView {
-  let draft = model.portal.api_key_issue_draft
-  let expires_unix_ms = api_key_issue_expiry(model.portal, current_unix_ms())
-  let intent : PortalApiKeyIssueIntent = {
-    key_id: random_identifier("api-key"),
-    project_id: model.portal.project_id.trim().to_owned(),
+fn portal_api_key_issue_intent(
+  portal : @enterprise_ui.EnterpriseState,
+  key_id : String,
+  now_unix_ms : Int64,
+) -> PortalApiKeyIssueIntent {
+  let draft = portal.api_key_issue_draft
+  {
+    key_id,
+    project_id: @enterprise_ui.api_key_issue_project_id(portal),
     display_name: draft.display_name.trim().to_owned(),
-    scopes: @enterprise_ui.api_key_scopes(model.portal),
-    allowed_models: @enterprise_ui.api_key_allowed_models(model.portal),
-    expires_unix_ms,
+    scopes: @enterprise_ui.api_key_scopes(portal),
+    allowed_models: @enterprise_ui.api_key_allowed_models(portal),
+    expires_unix_ms: api_key_issue_expiry(portal, now_unix_ms),
     lifetime_days: draft.lifetime_days,
-    maximum_requests: if @enterprise_ui.api_key_uses_unmetered_model(
-        model.portal,
-      ) {
+    maximum_requests: if @enterprise_ui.api_key_uses_unmetered_model(portal) {
       0L
     } else {
       draft.maximum_requests
     },
   }
+}
+
+///|
+async fn issue_api_key(model : AppModel) -> @enterprise_ui.IssuedApiKeyView {
+  let intent = portal_api_key_issue_intent(
+    model.portal,
+    random_identifier("api-key"),
+    current_unix_ms(),
+  )
   let response = model.request(
     "POST",
     "/v1/portal/self/api-keys",
@@ -3701,7 +3712,7 @@ fn update(
   emit : @rabbita.Emit[AppMessage],
 ) -> (AppModel, @rabbita.Cmd) {
   let (next, cmd) = update_message(model, message, emit)
-  if model.pending_application_launch is Some(_) &&
+  let next = if model.pending_application_launch is Some(_) &&
     model.pending_application_launch == next.pending_application_launch &&
     (
       model.portal.route != next.portal.route ||
@@ -3713,7 +3724,19 @@ fn update(
       model.portal.desktop_client.map(client => client.client_id) !=
       next.portal.desktop_client.map(client => client.client_id)
     ) {
-    (next.cancel_application_launch(), cmd)
+    next.cancel_application_launch()
+  } else {
+    next
+  }
+  if next.can_read_hosted_api_offers() &&
+    (
+      !model.can_read_hosted_api_offers() ||
+      model.session_generation != next.session_generation ||
+      model.portal.selected_organization_id !=
+      next.portal.selected_organization_id
+    ) {
+    let (next, refresh) = refresh_hosted_api_offers(next, emit)
+    (next, @rabbita.batch([cmd, refresh]))
   } else {
     (next, cmd)
   }
@@ -5158,6 +5181,7 @@ fn update_message(
       } else {
         (model, notification_preference_command(model, topic, enabled, emit))
       }
+    Portal(RefreshHostedApiOffers) => refresh_hosted_api_offers(model, emit)
     Portal(MachineAccess(RefreshMachines)) =>
       refresh_machine_access(model, emit)
     Portal(
@@ -5720,6 +5744,7 @@ fn update_message(
               trial,
               api_key_issue_open: false,
               api_key_revoke_id: None,
+              hosted_api_key: None,
               api_key_issue_draft: {
                 display_name: "",
                 model_list_scope: true,
@@ -6250,14 +6275,14 @@ fn update_message(
           browser_sessions,
           api_keys,
           api_key_issue_draft: match active_trial {
-            Some(value) =>
+            Some(value) if model.portal.hosted_api_key is None =>
               {
                 ..model.portal.api_key_issue_draft,
                 allowed_models: value.allowed_models.join(", "),
                 lifetime_days: 7,
                 maximum_requests: value.maximum_requests,
               }
-            None => model.portal.api_key_issue_draft
+            _ => model.portal.api_key_issue_draft
           },
           agreements: view.agreements,
           lease_requests: view.lease_requests,
@@ -6816,6 +6841,8 @@ fn update_message(
     }
     Outcome(MachineAccessRefreshed(result)) =>
       apply_machine_access_refresh(model, result, emit)
+    Outcome(HostedApiOffersLoaded(result)) =>
+      apply_hosted_api_offers(model, result, emit)
     Outcome(MachineClockAdvanced(now_unix_ms, generation)) =>
       if generation != model.machine_clock_generation {
         (model, @rabbita.none)

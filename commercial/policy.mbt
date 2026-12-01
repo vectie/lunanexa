@@ -258,9 +258,12 @@ fn CommercialStore::matching_commitment(
 }
 
 ///|
+/// Evaluate durable usage and the caller's outstanding admissions together.
+/// The caller serializes its admission and reservation under one authority.
 pub fn CommercialStore::admit(
   self : CommercialStore,
   request : AdmissionRequest,
+  pending~ : Array[AdmissionRequest] = [],
 ) -> AdmissionDecision raise CommercialError {
   let organization = self.require_organization(request.organization_id)
   ignore(self.require_project(request.organization_id, request.project_id))
@@ -296,7 +299,22 @@ pub fn CommercialStore::admit(
       quota.meter == request.meter &&
       request.now_unix_ms >= quota.period_started_unix_ms &&
       request.now_unix_ms < quota.period_ended_unix_ms {
-      let used = self.quota_usage(quota)
+      let mut used = self.quota_usage(quota)
+      for reservation in pending {
+        if reservation.organization_id == quota.organization_id &&
+          (
+            quota.project_id is None ||
+            quota.project_id == Some(reservation.project_id)
+          ) &&
+          reservation.meter == quota.meter &&
+          reservation.now_unix_ms >= quota.period_started_unix_ms &&
+          reservation.now_unix_ms < quota.period_ended_unix_ms {
+          if reservation.expected_quantity < 0L {
+            raise InvalidInput("invalid pending quantity")
+          }
+          used = checked_add_int64(used, reservation.expected_quantity)
+        }
+      }
       if request.expected_quantity > quota.maximum_quantity - used {
         reasons.push("quota exceeded:\{quota.quota_id}")
       }
@@ -311,7 +329,23 @@ pub fn CommercialStore::admit(
       request.now_unix_ms >= budget.effective_from_unix_ms &&
       request.now_unix_ms < budget.effective_until_unix_ms {
       ensure_same_money_unit(budget.limit, request.expected_cost)
-      let projected = self.spent_for_budget(budget).add(request.expected_cost)
+      let mut projected = self
+        .spent_for_budget(budget)
+        .add(request.expected_cost)
+      for reservation in pending {
+        if reservation.organization_id == budget.organization_id &&
+          (
+            budget.project_id is None ||
+            budget.project_id == Some(reservation.project_id)
+          ) &&
+          reservation.now_unix_ms >= budget.effective_from_unix_ms &&
+          reservation.now_unix_ms < budget.effective_until_unix_ms {
+          if reservation.expected_cost.minor_units < 0L {
+            raise InvalidInput("invalid pending cost")
+          }
+          projected = projected.add(reservation.expected_cost)
+        }
+      }
       let hard_limit = checked_add_int64(
         budget.limit.minor_units,
         budget.grace_minor_units,

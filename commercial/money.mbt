@@ -25,6 +25,24 @@ pub fn money(
 }
 
 ///|
+/// Formats a fixed-point amount with its currency and full decimal scale.
+pub fn FixedMoney::format(self : FixedMoney) -> String {
+  let scale = self.scale.clamp(min=0, max=9)
+  let raw = self.minor_units.to_string()
+  if scale == 0 {
+    return "\{self.currency} \{raw}"
+  }
+  let (sign, digits) = if raw.has_prefix("-") {
+    ("-", raw[1:].to_owned())
+  } else {
+    ("", raw)
+  }
+  let padded = "0".repeat((scale + 1 - digits.length()).max(0)) + digits
+  let point = padded.length() - scale
+  "\{self.currency} \{sign}\{padded[:point]}.\{padded[point:]}"
+}
+
+///|
 fn ensure_same_money_unit(
   left : FixedMoney,
   right : FixedMoney,

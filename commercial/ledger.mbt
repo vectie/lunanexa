@@ -24,13 +24,20 @@ pub fn CommercialStore::ingest_usage(
     observation.organization_id,
     observation.project_id,
   )
+  let valid_source = if observation.meter == HOSTED_API_REQUEST_METER {
+    observation.node_id == "" &&
+    observation.lease_epoch == 0L &&
+    observation.unit == "request" &&
+    observation.quantity == 1L
+  } else {
+    safe_identifier(observation.node_id) && observation.lease_epoch >= 0L
+  }
   if !safe_identifier(observation.event_id) ||
     !safe_identifier(observation.actor_ref) ||
     !safe_identifier(observation.workload_id) ||
-    !safe_identifier(observation.node_id) ||
+    !valid_source ||
     !safe_identifier(observation.meter) ||
     !safe_identifier(observation.unit) ||
-    observation.lease_epoch < 0L ||
     observation.quantity <= 0L ||
     observation.started_unix_ms <= 0L ||
     observation.ended_unix_ms <= observation.started_unix_ms ||

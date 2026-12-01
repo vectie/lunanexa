@@ -147,8 +147,9 @@ async fn ApiService::record_inference_charge(
   let started = response.timing.started_unix_ms
   let ended = response.timing.completed_unix_ms.max(started + 1L)
   let quantity = (response.usage.accelerator_ms.max(1L) + 999L) / 1000L
+  let workload_id = response.workload_id
   let identity = digest_hex(
-    "lunanexa.inference-charge.v1|\{request.workload_id}|\{authority.organization_id}|\{authority.project_id}",
+    "lunanexa.inference-charge.v1|\{workload_id}|\{authority.organization_id}|\{authority.project_id}",
   )
   let event_id = "usage-\{identity[:32]}"
   let entry_id = "charge-\{identity[32:]}"
@@ -157,7 +158,7 @@ async fn ApiService::record_inference_charge(
     organization_id: authority.organization_id,
     project_id: authority.project_id,
     actor_ref: authority.subject_ref,
-    workload_id: request.workload_id,
+    workload_id,
     node_id,
     lease_epoch: 0L,
     meter: "accelerator-second",
@@ -194,7 +195,20 @@ async fn ApiService::bill_or_retry_reply(
   response : @contracts.WorkloadResponse,
   authority : @access.ApiAuthorization,
 ) -> HttpReply? {
-  self.record_inference_charge(request, response, authority) catch {
+  try {
+    if self.is_hosted_model(request.model_selector) {
+      let record = self.store.idempotent_record(
+        self.workload_result_key(request),
+      )
+      guard record is Some({ hosted_terms: Some(terms), .. }) &&
+        terms.model_alias == request.model_selector else {
+        raise Failure("hosted API charge terms are missing")
+      }
+      self.record_hosted_api_charge(response, authority, terms)
+    } else {
+      self.record_inference_charge(request, response, authority)
+    }
+  } catch {
     _ =>
       return Some(
         api_error(

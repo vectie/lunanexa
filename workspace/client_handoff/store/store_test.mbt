@@ -156,6 +156,38 @@ async test "client handoff is restart safe, single use, and secret free at rest"
 }
 
 ///|
+async test "restored handoff model discovery follows the credential scope" {
+  let directory = @fs.tmpdir(prefix="lunanexa-handoff-model-scope-")
+  defer @fs.rmdir(directory, recursive=true)
+  let path = "\{directory}/handoffs.json"
+  let now = @async.now()
+  let store = test_store(path)
+  let intent = handoff_intent(now)
+  let issued = store.issue(intent, now)
+  let redeemed = store.redeem(issued.handoff_code, intent.client_id, now + 1L)
+  let snapshot = store.snapshot()
+  let historical = {
+    ..snapshot,
+    handoffs: [
+      { ..snapshot.handoffs[0], allowed_models: ["model-a", "other-model"], },
+    ],
+  }
+  @fs.write_file(path, historical.to_json().stringify())
+  let reopened = test_store(path)
+  let view = reopened.views_for_subject(intent.tenant_ref, intent.subject_ref)[0]
+  assert_eq(view.allowed_models, ["model-a"])
+  ignore(
+    reopened.authorize(
+      redeemed.api_secret,
+      ModelList,
+      model="model-a",
+      now + 2L,
+      false,
+    ),
+  )
+}
+
+///|
 async test "delivery binding persists and cannot change on handoff retry" {
   let directory = @fs.tmpdir(prefix="lunanexa-handoff-delivery-")
   defer @fs.rmdir(directory, recursive=true)

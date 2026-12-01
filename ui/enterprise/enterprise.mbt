@@ -246,6 +246,8 @@ pub(all) struct EnterpriseState {
   webide_model_alias : String?
   desktop_connect_phase : DesktopConnectPhase
   deliveries : DeliveryPanel
+  hosted_api_offers : HostedApiOffersState
+  hosted_api_key : HostedApiKeySelection?
   self_service : SelfServiceState
   project_id : String
   unix_username : String
@@ -306,6 +308,9 @@ pub(all) enum EnterpriseMessage {
   OpenApplication(String)
   UseModelInApplication(String)
   CreateModelApiKey(String)
+  CreateHostedApiKey(String)
+  HostedApiBillingProjectChanged(String)
+  RefreshHostedApiOffers
   OpenModelConnectionQr(String)
   DismissModelConnectionQr
   SelectWebIdeOrder(String)
@@ -380,6 +385,8 @@ pub fn default_state(now_unix_ms : Int64) -> EnterpriseState {
     webide_model_alias: None,
     desktop_connect_phase: NotStarted,
     deliveries: default_delivery_panel(),
+    hosted_api_offers: NotRequested,
+    hosted_api_key: None,
     self_service: default_self_service_state(),
     project_id: "",
     unix_username: "",
@@ -953,6 +960,17 @@ pub fn EnterpriseState::update(
   self : EnterpriseState,
   message : EnterpriseMessage,
 ) -> EnterpriseState {
+  if self.hosted_api_key is Some(_) &&
+    message
+    is (Navigate(_)
+    | SelfService(SelectOrganization(_))
+    | OpenApiKeyIssue
+    | OpenSharedTrialApiKey(_)
+    | CreateModelApiKey(_)
+    | OpenModelConnectionQr(_)
+    | CancelApiKeyIssue) {
+    return self.close_hosted_api_key().update(message)
+  }
   if (
       self.revealed_api_key is Some(_) || self.api_key_secret_request is Some(_)
     ) &&
@@ -1087,6 +1105,26 @@ pub fn EnterpriseState::update(
       }
     }
     OpenApplication(client_id) => self.update(SelectWebIde(client_id))
+    CreateHostedApiKey(model_alias) => self.open_hosted_api_key(model_alias)
+    HostedApiBillingProjectChanged(project_id) => {
+      guard self.hosted_api_key is Some(selection) &&
+        !self.loading &&
+        hosted_api_billing_projects(self, selection.model_alias).any(project => {
+          project.project_id == project_id
+        }) else {
+        return self
+      }
+      { ..self, hosted_api_key: Some({ ..selection, project_id, }), }
+    }
+    RefreshHostedApiOffers =>
+      {
+        ..self,
+        hosted_api_offers: if self.hosted_api_offers is Unavailable {
+          Retrying
+        } else {
+          Loading
+        },
+      }
     Delivery(message) =>
       { ..self, deliveries: self.deliveries.update(message), }
     SelectWebIdeOrder(order_id) => {
@@ -1525,12 +1563,21 @@ pub fn EnterpriseState::update(
 ///|
 pub fn api_key_issue_valid(state : EnterpriseState) -> Bool {
   guard state.membership is Some(membership) else { return false }
+  if state.hosted_api_key is Some(selection) &&
+    (
+      !state.api_key_issue_open ||
+      !hosted_api_billing_projects(state, selection.model_alias).any(project => {
+        project.project_id == selection.project_id
+      })
+    ) {
+    return false
+  }
   let draft = state.api_key_issue_draft
   membership.active &&
   @portal.role_allows(membership.roles, Developer) &&
   draft.display_name.trim() != "" &&
   draft.display_name.length() <= 128 &&
-  state.project_id.trim() != "" &&
+  api_key_issue_project_id(state) != "" &&
   (draft.model_list_scope || draft.inference_scope) &&
   (
     draft.lifetime_days == 1 ||
@@ -1549,6 +1596,9 @@ pub fn api_key_issue_valid(state : EnterpriseState) -> Bool {
 
 ///|
 pub fn api_key_scopes(state : EnterpriseState) -> Array[ApiKeyScope] {
+  if state.hosted_api_key is Some(_) {
+    return [ModelList, Inference]
+  }
   let scopes : Array[ApiKeyScope] = []
   if state.api_key_issue_draft.model_list_scope {
     scopes.push(ModelList)
@@ -1561,11 +1611,22 @@ pub fn api_key_scopes(state : EnterpriseState) -> Array[ApiKeyScope] {
 
 ///|
 pub fn api_key_allowed_models(state : EnterpriseState) -> Array[String] {
+  if state.hosted_api_key is Some(selection) {
+    return [selection.model_alias]
+  }
   state.api_key_issue_draft.allowed_models
   .split(",")
   .map(value => value.trim().to_owned())
   .filter(value => value != "")
   .to_array()
+}
+
+///|
+pub fn api_key_issue_project_id(state : EnterpriseState) -> String {
+  match state.hosted_api_key {
+    Some(selection) => selection.project_id
+    None => state.project_id.trim().to_owned()
+  }
 }
 
 ///|
@@ -2368,126 +2429,90 @@ fn api_key_issue_dialog(
               ],
             ),
           ]),
-          @html.details(class="api-key-advanced", [
-            @html.summary(enterprise_copy(state.locale, AdvancedSettings)),
-            @html.div(class="account-form", [
-              @html.div(class="field", [
-                @html.label(
-                  for_="api-key-project-id",
-                  enterprise_copy(state.locale, BillingProject),
-                ),
-                @html.input(
-                  id="api-key-project-id",
-                  value=state.project_id,
-                  maxlength=256,
-                  required=true,
-                  on_input=text_command(emit, value => ProjectChanged(value)),
-                ),
-              ]),
-              @html.fieldset(class="scope-picker", [
-                @html.legend(enterprise_copy(state.locale, Scopes)),
-                @html.button(
-                  type_="button",
-                  class=if draft.model_list_scope {
-                    "scope-toggle is-selected"
-                  } else {
-                    "scope-toggle"
-                  },
-                  attrs=@html.Attrs::build().aria_pressed(
-                    if draft.model_list_scope {
-                      "true"
-                    } else {
-                      "false"
-                    },
-                  ),
-                  on_click=command(emit, ToggleApiKeyModelListScope),
-                  enterprise_copy(state.locale, ModelList),
-                ),
-                @html.button(
-                  type_="button",
-                  class=if draft.inference_scope {
-                    "scope-toggle is-selected"
-                  } else {
-                    "scope-toggle"
-                  },
-                  attrs=@html.Attrs::build().aria_pressed(
-                    if draft.inference_scope {
-                      "true"
-                    } else {
-                      "false"
-                    },
-                  ),
-                  on_click=command(emit, ToggleApiKeyInferenceScope),
-                  enterprise_copy(state.locale, Inference),
-                ),
-              ]),
-              @html.div(class="field", [
-                @html.label(
-                  for_="api-key-models",
-                  enterprise_copy(state.locale, AllowedModels),
-                ),
-                @html.input(
-                  id="api-key-models",
-                  value=draft.allowed_models,
-                  placeholder=enterprise_copy(
-                    state.locale,
-                    OptionalCommaSeparatedAliases,
-                  ),
-                  on_input=text_command(emit, value => {
-                    ApiKeyAllowedModelsChanged(value)
-                  }),
-                ),
-                @html.small(
-                  enterprise_copy(state.locale, LeaveEmptyToAllowEveryModel),
-                ),
-              ]),
-              if api_key_uses_unmetered_model(state) {
-                @html.nothing
-              } else {
+          if state.hosted_api_key is Some(selection) {
+            hosted_api_key_fields(state, selection, emit)
+          } else {
+            @html.details(class="api-key-advanced", [
+              @html.summary(enterprise_copy(state.locale, AdvancedSettings)),
+              @html.div(class="account-form", [
                 @html.div(class="field", [
                   @html.label(
-                    for_="api-key-maximum-requests",
-                    enterprise_copy(state.locale, RequestQuota),
+                    for_="api-key-project-id",
+                    enterprise_copy(state.locale, BillingProject),
                   ),
-                  @html.select(
-                    id="api-key-maximum-requests",
-                    on_change=text_command(emit, value => {
-                      ApiKeyMaximumRequestsChanged(
-                        match value {
-                          "100" => 100L
-                          "1000" => 1000L
-                          "100000" => 100000L
-                          _ => 10000L
-                        },
-                      )
+                  @html.input(
+                    id="api-key-project-id",
+                    value=state.project_id,
+                    maxlength=256,
+                    required=true,
+                    on_input=text_command(emit, value => ProjectChanged(value)),
+                  ),
+                ]),
+                @html.fieldset(class="scope-picker", [
+                  @html.legend(enterprise_copy(state.locale, Scopes)),
+                  @html.button(
+                    type_="button",
+                    class=if draft.model_list_scope {
+                      "scope-toggle is-selected"
+                    } else {
+                      "scope-toggle"
+                    },
+                    attrs=@html.Attrs::build().aria_pressed(
+                      if draft.model_list_scope {
+                        "true"
+                      } else {
+                        "false"
+                      },
+                    ),
+                    on_click=command(emit, ToggleApiKeyModelListScope),
+                    enterprise_copy(state.locale, ModelList),
+                  ),
+                  @html.button(
+                    type_="button",
+                    class=if draft.inference_scope {
+                      "scope-toggle is-selected"
+                    } else {
+                      "scope-toggle"
+                    },
+                    attrs=@html.Attrs::build().aria_pressed(
+                      if draft.inference_scope {
+                        "true"
+                      } else {
+                        "false"
+                      },
+                    ),
+                    on_click=command(emit, ToggleApiKeyInferenceScope),
+                    enterprise_copy(state.locale, Inference),
+                  ),
+                ]),
+                @html.div(class="field", [
+                  @html.label(
+                    for_="api-key-models",
+                    enterprise_copy(state.locale, AllowedModels),
+                  ),
+                  @html.input(
+                    id="api-key-models",
+                    value=draft.allowed_models,
+                    placeholder=enterprise_copy(
+                      state.locale,
+                      OptionalCommaSeparatedAliases,
+                    ),
+                    on_input=text_command(emit, value => {
+                      ApiKeyAllowedModelsChanged(value)
                     }),
-                    [
-                      @html.option(
-                        value="100",
-                        selected=draft.maximum_requests == 100L,
-                        "100",
-                      ),
-                      @html.option(
-                        value="1000",
-                        selected=draft.maximum_requests == 1000L,
-                        "1,000",
-                      ),
-                      @html.option(
-                        value="10000",
-                        selected=draft.maximum_requests == 10000L,
-                        "10,000",
-                      ),
-                      @html.option(
-                        value="100000",
-                        selected=draft.maximum_requests == 100000L,
-                        "100,000",
-                      ),
-                    ],
                   ),
-                ])
-              },
-            ]),
-          ]),
+                  @html.small(
+                    enterprise_copy(state.locale, LeaveEmptyToAllowEveryModel),
+                  ),
+                ]),
+                if api_key_uses_unmetered_model(state) {
+                  @html.nothing
+                } else {
+                  api_key_quota_field(state, emit)
+                },
+              ]),
+            ])
+          },
         ]),
         @html.div(class="dialog-actions", [
           @html.button(
@@ -3902,6 +3927,7 @@ fn models_view(
     } else {
       @html.nothing
     },
+    hosted_api_offers_view(state, emit),
     if state.deliveries.external_model is Some(_) {
       @controls.advanced(enterprise_copy(state.locale, SharedModelCatalog), [
         @html.div(class="model-grid", cards),

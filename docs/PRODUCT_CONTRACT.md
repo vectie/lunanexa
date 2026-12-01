@@ -414,6 +414,28 @@ Shared and trial keys retain finite quotas. Key expiry, revocation, membership,
 model scope and infrastructure admission continue to apply. The customer key
 form and key card omit request-credit controls for these private-model keys.
 
+### Hosted API distribution
+
+The first hosted product type is an OpenAI-compatible text API operated by an
+external provider. It uses a LunaNexa model alias and the normal company MaaS
+gateway. It has its own publisher, lifecycle, commercial offer and project
+grant. It does not reserve a machine or expose a deployment action.
+
+Operators register the public offer and grant company projects access. The
+controller binds the offer to a deployment-approved HTTPS upstream route and
+a mounted credential reference. Customers discover their permitted offers,
+see the current price and limits, and call the LunaNexa API with a scoped key.
+Downstream callers never receive upstream endpoints, bearer secrets, internal
+provider headers or labels that identify another customer's request.
+
+The initial commercial path charges a fixed published amount per successful
+completion to the authorized company's billing project. Output limits and
+concurrent admission are enforced before forwarding. Retries of an already
+completed request replay its existing receipt without charging twice.
+Usage is recorded as a hosted API request, separate from accelerator usage.
+Collections use the existing finalized-account payment process. Customer
+checkout and invoice issuance require the approved provider integrations.
+
 ### Topology contract
 
 Management placement, compute enrollment, operator-network ingress, database

@@ -1,8 +1,13 @@
 ///|
+let billing_fixture_database_mutex : @async.Mutex = Mutex()
+
+///|
 async test "durable inference receipt is rated exactly once" {
   guard @env.get_env_var("LUNANEXA_TEST_DATABASE_URL") is Some(url) else {
     return
   }
+  billing_fixture_database_mutex.acquire()
+  defer billing_fixture_database_mutex.release()
   let directory = @fs.tmpdir(prefix="lunanexa-inference-billing-")
   defer @fs.rmdir(directory, recursive=true)
   let durable = @store.FileStore::open("\{directory}/control.json")
@@ -42,7 +47,7 @@ async test "durable inference receipt is rated exactly once" {
     unit: "second",
     unit_price: @commercial.money(25L, "CNY", 2),
     effective_from_unix_ms: 1L,
-    effective_until_unix_ms: 1000000L,
+    effective_until_unix_ms: @async.now() + 3600000L,
   }
   let service = ApiService::new(
       durable, runtime, "operator-token", "inference-token", "node-token", "test",
@@ -115,10 +120,25 @@ async test "durable inference receipt is rated exactly once" {
     organization_id: "organization-inference-billing",
     project_id: "project-inference-billing",
   }
+  // A new OpenAI HTTP attempt receives a new workload ID even when it reuses
+  // the original idempotency key. Only the persisted receipt identifies work
+  // that actually ran.
+  let retry_request = {
+    ..request,
+    workload_id: "billing-workload-new-attempt",
+  }
+  durable.put_workload_result(idempotency_scope(request), response)
   service.record_inference_charge(request, response, authority)
-  service.record_inference_charge(request, response, authority)
+  let replay = service.invoke_workload(retry_request, authority)
+  assert_eq(replay.status, 200, msg=replay.body)
+  let returned : @contracts.WorkloadResponse = @json.from_json(
+    @json.parse(replay.body),
+  )
+  assert_eq(returned.workload_id, response.workload_id)
+  assert_eq(returned.audit_receipt, response.audit_receipt)
   let snapshot = commercial.snapshot("organization-inference-billing")
   assert_eq(snapshot.usage_observations.length(), 1)
+  assert_eq(snapshot.usage_observations[0].workload_id, response.workload_id)
   assert_eq(snapshot.usage_observations[0].quantity, 2L)
   assert_eq(snapshot.ledger_entries.length(), 1)
   assert_eq(snapshot.ledger_entries[0].amount.minor_units, 50L)
@@ -174,7 +194,12 @@ async test "durable inference receipt is rated exactly once" {
       recovered_commercial, recovered_integrations, recovered_database,
     )
     .with_inference_rate_card(rate)
-  recovered_service.record_inference_charge(request, response, authority)
+  let replay = recovered_service.invoke_workload(retry_request, authority)
+  assert_eq(replay.status, 200, msg=replay.body)
+  assert_eq(
+    @json.parse(replay.body),
+    topology_free_workload_response(response).to_json(),
+  )
   recovered_service.record_inference_charge(request, response, authority)
   let conflicting_response = {
     ..response,

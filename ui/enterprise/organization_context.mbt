@@ -47,6 +47,8 @@ fn clear_organization_data(state : EnterpriseState) -> EnterpriseState {
     webide_model_alias: None,
     desktop_connect_phase: NotStarted,
     deliveries: default_delivery_panel(),
+    hosted_api_offers: NotRequested,
+    hosted_api_key: None,
     model_ids: "",
     justification: "",
     loading: false,

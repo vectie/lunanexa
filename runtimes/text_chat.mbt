@@ -216,12 +216,16 @@ fn OpenAiTextRuntime::chat_headers(
     } else {
       "application/json"
     },
-    "Idempotency-Key": "\{request.tenant_ref}:\{request.credential_scope}:\{request.idempotency_key}",
+    "Idempotency-Key": if self.hosted_chat {
+      self.hosted_request_id(request)
+    } else {
+      "\{request.tenant_ref}:\{request.credential_scope}:\{request.idempotency_key}"
+    },
   }
   if self.credential_value != "" {
     headers["Authorization"] = "Bearer \{self.credential_value}"
   }
-  if node_id != "" {
+  if !self.hosted_chat && node_id != "" {
     headers["X-LunaNexa-Target-Node"] = node_id
   }
   headers
@@ -241,7 +245,14 @@ async fn OpenAiTextRuntime::invoke_text_chat(
   )
   defer stream.close()
   let response = stream.end_request()
-  let text = stream.read_all().text()
+  if self.hosted_chat && (response.code < 200 || response.code >= 300) {
+    raise UpstreamRejected(status=response.code, body="hosted chat rejected")
+  }
+  let text = if self.hosted_chat {
+    read_hosted_chat_body(stream, self.maximum_response_bytes)
+  } else {
+    stream.read_all().text()
+  }
   guard text.length() <= self.maximum_response_bytes else {
     raise InvalidUpstreamResponse("chat response exceeded configured limit")
   }
@@ -317,7 +328,19 @@ async fn OpenAiTextRuntime::invoke_text_chat_stream(
   let mut total = 0
   let mut done = false
   let mut finish : String? = None
-  while stream.read_until("\n") is Some(line) {
+  let hosted = {
+    stream,
+    tail: b""[:],
+    remaining_bytes: self.maximum_response_bytes,
+  }
+  let next_line = async fn() {
+    if self.hosted_chat {
+      hosted.next_line(self.maximum_event_bytes)
+    } else {
+      stream.read_until("\n")
+    }
+  }
+  while next_line() is Some(line) {
     let line = line.trim()
     if !line.has_prefix("data:") {
       continue

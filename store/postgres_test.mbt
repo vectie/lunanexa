@@ -116,12 +116,12 @@ async test "incremental workload commits restore both indexes and audit atomical
     usage: {
       input_units: 10,
       output_units: 512,
-      accelerator_ms: 15000L,
+      accelerator_ms: 0L,
       queue_ms: 0L,
     },
-    artifact_digest: "sha256:" + "a".repeat(64),
-    runtime_version: "test-only",
-    execution_node_id: Some("test-node"),
+    artifact_digest: "",
+    runtime_version: "v2",
+    execution_node_id: None,
     timing: {
       accepted_unix_ms: 1L,
       started_unix_ms: 2L,
@@ -131,20 +131,32 @@ async test "incremental workload commits restore both indexes and audit atomical
     retryable: false,
     audit_receipt: "receipt-delta",
   }
-  store.commit_workload("delta-request", response, durable_event())
+  let terms = hosted_charge_terms_fixture()
+  store.commit_workload(
+    "delta-request",
+    response,
+    durable_event(),
+    hosted_terms=terms,
+  )
   let restored = @store.FileStore::open_postgres(
     database, "workload-delta-test", token,
   )
   assert_eq(restored.workload_result("delta-one"), Some(response))
   assert_eq(restored.idempotent_result("delta-request"), Some(response))
+  let record : @store.WorkloadResultRecord = {
+    idempotency_key: "delta-request",
+    response,
+    hosted_terms: Some(terms),
+  }
+  assert_eq(restored.idempotent_record("delta-request"), Some(record))
   assert_eq(restored.audit_events(), [durable_event()])
   // A later full snapshot must retain the incrementally committed receipt.
   store.append_audit({ ..durable_event(), sequence: 2L, event_id: "delta-two", })
   assert_eq(
-    @store.FileStore::open_postgres(database, "workload-delta-test", token).workload_result(
-      "delta-one",
+    @store.FileStore::open_postgres(database, "workload-delta-test", token).idempotent_record(
+      "delta-request",
     ),
-    Some(response),
+    Some(record),
   )
   let before = store.backup_snapshot()
   database.close()

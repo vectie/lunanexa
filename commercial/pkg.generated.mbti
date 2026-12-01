@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub const HOSTED_API_REQUEST_METER : String = "hosted-api-request"
+
 pub fn agreement_transition_allowed(AgreementState, AgreementState) -> Bool
 
 pub fn compare_usage_snapshots(CommercialSnapshot, CommercialSnapshot, UsageQuery) -> UsageChanges raise CommercialError
@@ -356,7 +358,7 @@ pub fn CommercialStore::add_cost_center(Self, CostCenter) -> Unit raise Commerci
 pub fn CommercialStore::add_organization(Self, Organization) -> Unit raise CommercialError
 pub fn CommercialStore::add_project(Self, Project) -> Unit raise CommercialError
 pub fn CommercialStore::add_quota(Self, Quota) -> Unit raise CommercialError
-pub fn CommercialStore::admit(Self, AdmissionRequest) -> AdmissionDecision raise CommercialError
+pub fn CommercialStore::admit(Self, AdmissionRequest, pending? : Array[AdmissionRequest]) -> AdmissionDecision raise CommercialError
 pub fn CommercialStore::append_adjustment(Self, String, String, String, LedgerEntryKind, FixedMoney, String, Int64) -> LedgerEntry raise CommercialError
 pub fn CommercialStore::approve_commitment(Self, String, String, String, Int64) -> CapacityCommitment raise CommercialError
 pub fn CommercialStore::approve_organization_registration(Self, String, String) -> Organization raise CommercialError
@@ -372,6 +374,7 @@ pub fn CommercialStore::ingest_usage(Self, UsageObservation) -> IdempotencyResul
 pub fn CommercialStore::new() -> Self
 pub fn CommercialStore::organization(Self, String) -> Organization?
 pub fn CommercialStore::project_for_organization(Self, String, String) -> Project?
+pub fn CommercialStore::projects_for_organization(Self, String) -> Array[Project]
 pub fn CommercialStore::rate_usage(Self, String, String, RateCard, Int64) -> (LedgerEntry, IdempotencyResult) raise CommercialError
 pub fn CommercialStore::reconcile_signature_callback(Self, SignatureCallback) -> (Agreement, IdempotencyResult) raise CommercialError
 pub fn CommercialStore::record_identity_verification(Self, String, String) -> Organization raise CommercialError
@@ -475,11 +478,54 @@ pub(all) struct FixedMoney {
 }
 pub fn FixedMoney::add(Self, Self) -> Self raise CommercialError
 pub fn FixedMoney::equal(Self, Self) -> Bool
+pub fn FixedMoney::format(Self) -> String
 pub fn FixedMoney::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn FixedMoney::negate(Self) -> Self raise CommercialError
 pub fn FixedMoney::not_equal(Self, Self) -> Bool
 pub fn FixedMoney::to_json(Self) -> @json.Json
 pub fn FixedMoney::to_repr(Self) -> @debug.Repr
+
+pub struct HostedApiCatalog {
+  offers : Map[String, HostedApiOffer]
+  grants : Array[HostedApiGrant]
+}
+pub fn HostedApiCatalog::new(Array[HostedApiOffer], Array[HostedApiGrant]) -> Self raise CommercialError
+pub fn HostedApiCatalog::offer(Self, String) -> HostedApiOffer?
+pub fn HostedApiCatalog::offer_for_project(Self, String, String, String, String, Int64) -> HostedApiOffer?
+pub fn HostedApiCatalog::offers(Self) -> Array[HostedApiOffer]
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct HostedApiGrant {
+  offer_id : String
+  tenant_ref : String
+  organization_id : String
+  project_id : String
+  expires_unix_ms : Int64
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct HostedApiOffer {
+  offer_id : String
+  version : String
+  model_alias : String
+  display_name : String
+  publisher : String
+  state : HostedApiOfferState
+  price_per_request : FixedMoney
+  effective_from_unix_ms : Int64
+  effective_until_unix_ms : Int64
+  maximum_input_bytes : Int32
+  maximum_output_tokens : Int32
+  maximum_concurrent_requests : Int32
+}
+pub fn HostedApiOffer::rate_card(Self) -> RateCard
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) enum HostedApiOfferState {
+  Draft
+  Published
+  Paused
+}
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum IdempotencyResult {

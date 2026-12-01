@@ -1653,6 +1653,7 @@ async fn main {
       )
     None => authority_service
   }
+  let service = configure_hosted_api(service)
   let service = match
     @env.get_env_var("LUNANEXA_EXTERNAL_MEDIA_PROVIDERS_FILE") {
     Some(path) => {

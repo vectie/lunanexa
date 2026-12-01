@@ -2,6 +2,18 @@
 let document_hash : String = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 ///|
+test "fixed money formatting keeps the exact scale and sign" {
+  assert_eq(@commercial.money(18L, "CNY", 0).format(), "CNY 18")
+  assert_eq(@commercial.money(0L, "CNY", 2).format(), "CNY 0.00")
+  assert_eq(@commercial.money(3L, "CNY", 3).format(), "CNY 0.003")
+  assert_eq(@commercial.money(-3L, "CNY", 3).format(), "CNY -0.003")
+  assert_eq(
+    @commercial.money(-9223372036854775807L - 1L, "USD", 9).format(),
+    "USD -9223372036.854775808",
+  )
+}
+
+///|
 fn base_store() -> @commercial.CommercialStore raise {
   let store = @commercial.CommercialStore::new()
   store.add_organization({
@@ -432,6 +444,92 @@ test "budgets, quotas, and agreement gates compose at admission" {
   assert_eq(decision.kind, Blocked)
   assert_true(decision.reasons.contains("quota exceeded:quota-a"))
   assert_true(decision.reasons.contains("missing agreement:acceptable-use"))
+}
+
+///|
+test "hosted API requests are single node-free usage observations" {
+  let store = base_store()
+  let hosted = {
+    ..usage("hosted-event", 1L),
+    node_id: "",
+    lease_epoch: 0L,
+    meter: @commercial.HOSTED_API_REQUEST_METER,
+    unit: "request",
+  }
+  assert_eq(store.ingest_usage(hosted), Created)
+  assert_eq(store.ingest_usage(hosted), Replayed)
+  for
+    invalid in [
+      { ..hosted, node_id: "dgx-1", },
+      { ..hosted, lease_epoch: 1L, },
+      { ..hosted, quantity: 2L, },
+      { ..hosted, unit: "second", },
+      { ..hosted, meter: "node-second", unit: "second", },
+    ] {
+    try store.ingest_usage({ ..invalid, event_id: "invalid-event", }) catch {
+      InvalidInput(_) => ()
+      error => raise error
+    } noraise {
+      _ => fail("invalid usage source or quantity entered the ledger")
+    }
+  }
+}
+
+///|
+test "pending admissions reserve only the matching budget and quota windows" {
+  let store = base_store()
+  let meter = @commercial.HOSTED_API_REQUEST_METER
+  store.add_budget({
+    budget_id: "budget-hosted",
+    organization_id: "org-a",
+    project_id: Some("project-a"),
+    limit: @commercial.money(10L, "CNY", 2),
+    warning_percent: 100,
+    warning_action: Notify,
+    hard_stop: true,
+    grace_minor_units: 0L,
+    effective_from_unix_ms: 1000L,
+    effective_until_unix_ms: 3000L,
+  })
+  store.add_quota({
+    quota_id: "quota-hosted",
+    organization_id: "org-a",
+    project_id: Some("project-a"),
+    meter,
+    maximum_quantity: 1L,
+    period_started_unix_ms: 1000L,
+    period_ended_unix_ms: 3000L,
+  })
+  let request : @commercial.AdmissionRequest = {
+    organization_id: "org-a",
+    project_id: "project-a",
+    meter,
+    expected_quantity: 1L,
+    expected_cost: @commercial.money(10L, "CNY", 2),
+    required_capacity_units: 0L,
+    required_agreement_types: [],
+    now_unix_ms: 2000L,
+  }
+  assert_eq(store.admit(request).kind, Allowed)
+  assert_eq(
+    store.admit(request, pending=[
+      { ..request, organization_id: "org-b", },
+      { ..request, project_id: "other-project", },
+      { ..request, now_unix_ms: 999L, },
+      { ..request, now_unix_ms: 3000L, },
+    ]).kind,
+    Allowed,
+  )
+  assert_eq(
+    store.admit(request, pending=[{ ..request, meter: "other-meter", }]).reasons,
+    ["budget hard stop:budget-hosted"],
+  )
+  let restricted = store.admit(request, pending=[
+    { ..request, now_unix_ms: 1000L, },
+  ])
+  assert_eq(restricted.kind, Blocked)
+  assert_true(restricted.reasons.contains("quota exceeded:quota-hosted"))
+  assert_true(restricted.reasons.contains("budget hard stop:budget-hosted"))
 }
 
 ///|

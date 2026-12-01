@@ -23,10 +23,39 @@ pub extend StoreSnapshot with ToJson::{to_json}
 pub extend StoreSnapshot with FromJson::{from_json}
 
 ///|
+/// Commercial terms pinned when a hosted API request is executed.
+#derive(Debug, Eq, ToJson, FromJson)
+pub(all) struct HostedApiChargeTerms {
+  offer_id : String
+  offer_version : String
+  model_alias : String
+  organization_id : String
+  project_id : String
+  price_minor_units : Int64
+  currency : String
+  scale : Int32
+  effective_from_unix_ms : Int64
+  effective_until_unix_ms : Int64
+}
+
+///|
+pub extend HostedApiChargeTerms with Debug::{to_repr}
+
+///|
+pub extend HostedApiChargeTerms with Eq::{not_equal, equal}
+
+///|
+pub extend HostedApiChargeTerms with ToJson::{to_json}
+
+///|
+pub extend HostedApiChargeTerms with FromJson::{from_json}
+
+///|
 #derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct WorkloadResultRecord {
   idempotency_key : String
   response : @contracts.WorkloadResponse
+  hosted_terms : HostedApiChargeTerms?
 }
 
 ///|
@@ -191,9 +220,16 @@ pub fn MemoryStore::put_workload_result(
   idempotency_key : String,
   response : @contracts.WorkloadResponse,
 ) -> Unit {
-  let record : WorkloadResultRecord = { idempotency_key, response, }
-  self.workload_by_id[response.workload_id] = record
-  self.workload_by_idempotency[idempotency_key] = record
+  self.put_workload_record({ idempotency_key, response, hosted_terms: None, })
+}
+
+///|
+fn MemoryStore::put_workload_record(
+  self : MemoryStore,
+  record : WorkloadResultRecord,
+) -> Unit {
+  self.workload_by_id[record.response.workload_id] = record
+  self.workload_by_idempotency[record.idempotency_key] = record
 }
 
 ///|
@@ -209,9 +245,15 @@ pub fn MemoryStore::idempotent_result(
   self : MemoryStore,
   idempotency_key : String,
 ) -> @contracts.WorkloadResponse? {
-  self.workload_by_idempotency
-  .get(idempotency_key)
-  .map(record => record.response)
+  self.idempotent_record(idempotency_key).map(record => record.response)
+}
+
+///|
+fn MemoryStore::idempotent_record(
+  self : MemoryStore,
+  idempotency_key : String,
+) -> WorkloadResultRecord? {
+  self.workload_by_idempotency.get(idempotency_key)
 }
 
 ///|
@@ -255,7 +297,7 @@ pub fn MemoryStore::restore(json : String) -> MemoryStore raise {
     store.put_heartbeat(heartbeat)
   }
   for record in snapshot.workload_results {
-    store.put_workload_result(record.idempotency_key, record.response)
+    store.put_workload_record(record)
   }
   for directive in snapshot.node_directives {
     store.put_node_directive(directive)

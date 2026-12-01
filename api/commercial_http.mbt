@@ -532,6 +532,20 @@ async fn ApiService::handle_commercial_management_unlocked(
           400, "InvalidRequest", "invalid finalization request", false,
         )
       }
+      if self.hosted_api.map_or(false, serving => {
+          serving.pending
+          .values()
+          .any(execution => {
+            execution.admission.organization_id == value.organization_id &&
+            value.started_unix_ms <= execution.admission.now_unix_ms &&
+            execution.admission.now_unix_ms < value.ended_unix_ms
+          })
+        }) {
+        return api_error(
+          409, "BillingPeriodHasActiveRequests", "wait for active hosted requests before finalizing this bill",
+          true,
+        )
+      }
       let period = try
         self.commercial_store.finalize_period(
           value.period_id,

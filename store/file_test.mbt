@@ -18,6 +18,22 @@ fn durable_event() -> @contracts.AuditEvent {
 }
 
 ///|
+fn hosted_charge_terms_fixture() -> @store.HostedApiChargeTerms {
+  {
+    offer_id: "hosted-offer",
+    offer_version: "v2",
+    model_alias: "hosted-model",
+    organization_id: "organization-test",
+    project_id: "project-test",
+    price_minor_units: 23L,
+    currency: "CNY",
+    scale: 2,
+    effective_from_unix_ms: 1L,
+    effective_until_unix_ms: 100000L,
+  }
+}
+
+///|
 async test "file store atomically survives process reconstruction" {
   let directory = @fs.tmpdir(prefix="lunanexa-store-test-")
   let path = "\{directory}/state.json"
@@ -144,9 +160,9 @@ async test "failed workload receipt does not poison either idempotency index" {
       accelerator_ms: 0L,
       queue_ms: 0L,
     },
-    artifact_digest: "sha256:" + "a".repeat(64),
-    runtime_version: "test-only",
-    execution_node_id: Some("test-node"),
+    artifact_digest: "",
+    runtime_version: "v2",
+    execution_node_id: None,
     timing: {
       accepted_unix_ms: 1L,
       started_unix_ms: 2L,
@@ -156,9 +172,15 @@ async test "failed workload receipt does not poison either idempotency index" {
     retryable: false,
     audit_receipt: "receipt-rollback",
   }
+  let terms = hosted_charge_terms_fixture()
   @fs.mkdir(path + ".next")
   try
-    store.commit_workload("request-rollback", response, durable_event())
+    store.commit_workload(
+      "request-rollback",
+      response,
+      durable_event(),
+      hosted_terms=terms,
+    )
   catch {
     _ => ()
   } noraise {
@@ -166,11 +188,44 @@ async test "failed workload receipt does not poison either idempotency index" {
   }
   assert_eq(store.workload_result(response.workload_id), None)
   assert_eq(store.idempotent_result("request-rollback"), None)
+  assert_eq(store.idempotent_record("request-rollback"), None)
   assert_eq(store.audit_events(), [])
   @fs.rmdir(path + ".next")
-  store.commit_workload("request-rollback", response, durable_event())
+  store.commit_workload(
+    "request-rollback",
+    response,
+    durable_event(),
+    hosted_terms=terms,
+  )
   let restored = @store.FileStore::open(path)
   assert_eq(restored.workload_result(response.workload_id), Some(response))
   assert_eq(restored.idempotent_result("request-rollback"), Some(response))
+  assert_eq(
+    restored.idempotent_record("request-rollback"),
+    Some({
+      idempotency_key: "request-rollback",
+      response,
+      hosted_terms: Some(terms),
+    }),
+  )
   assert_eq(restored.audit_events(), [durable_event()])
+
+  // Exercise the exact pre-hosted record shape, with no hosted_terms key.
+  let legacy = {
+    ..response,
+    artifact_digest: "sha256:" + "a".repeat(64),
+    execution_node_id: Some("test-node"),
+  }
+  guard @json.parse(restored.backup_snapshot()) is Object(fields) else {
+    fail("expected a durable store snapshot")
+  }
+  fields["workload_results"] = [
+    { "idempotency_key": "legacy-request", "response": legacy.to_json() },
+  ]
+  let legacy_path = directory + "/legacy.json"
+  @fs.write_file(legacy_path, Json::object(fields).stringify())
+  let reopened = @store.FileStore::open(legacy_path)
+  let record = reopened.idempotent_record("legacy-request").unwrap()
+  assert_eq(record.response, legacy)
+  assert_eq(record.hosted_terms, None)
 }

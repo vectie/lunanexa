@@ -10,6 +10,18 @@ async test "legacy personal trial keys are repaired without reissue renewal or u
   )
   let durable = @store.FileStore::open(dir + "/state.json")
   durable.fence_controller(1L)
+  let template = machine_dedicated_template()
+  let registry = machine_dedicated_registry(dir + "/models.json", template)
+  ignore(
+    registry.promote(
+      "text.qwen",
+      template.model_id,
+      template.model_version,
+      Canary,
+      "operator",
+      @async.now(),
+    ),
+  )
   let runtime = @runtimes.OpenAiTextRuntime::new(
     "http://127.0.0.1:1/v1/responses",
     "runtime-secret",
@@ -18,8 +30,9 @@ async test "legacy personal trial keys are repaired without reissue renewal or u
     "sha256:" + "a".repeat(64),
     allow_http_loopback=true,
   )
-  let service = ApiService::new(
-      durable, runtime, "operator-token", "inference-token", "node-token", "test",
+  let service = ApiService::with_registry(
+      durable, registry, runtime, "operator-token", "inference-token", "node-token",
+      "test",
     )
     .with_account_store(accounts, issuer)
     .with_access_store(access)
@@ -99,7 +112,11 @@ async test "legacy personal trial keys are repaired without reissue renewal or u
   ignore(access.revoke(duplicate.credential.key_id, now + 20L))
   assert_eq(service.reconcile_trial_api_keys(now + 20L), (1, 1, 0))
   assert_eq(service.reconcile_trial_api_keys(now + 21L), (0, 0, 0))
-  assert_eq(service.handle(Get, "/v1/models", headers, "").status, 200)
+  let discovery = service.handle(Get, "/v1/models", headers, "")
+  assert_eq(discovery.status, 200)
+  assert_true(
+    @json.parse(discovery.body) is { "data": [{ "id": "text.qwen", .. }], .. },
+  )
   let repaired = accounts.trial_for_account(trial.account_id).unwrap()
   assert_eq(repaired.api_key_id, Some(intent.key_id))
   assert_eq(repaired.starts_unix_ms, trial.starts_unix_ms)

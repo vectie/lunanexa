@@ -330,6 +330,17 @@ pub fn CommercialStore::project_for_organization(
 }
 
 ///|
+pub fn CommercialStore::projects_for_organization(
+  self : CommercialStore,
+  organization_id : String,
+) -> Array[Project] {
+  self.projects
+  .values()
+  .filter(project => project.organization_id == organization_id)
+  .to_array()
+}
+
+///|
 pub fn CommercialStore::add_organization(
   self : CommercialStore,
   value : Organization,

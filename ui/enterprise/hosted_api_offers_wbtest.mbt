@@ -1,0 +1,146 @@
+///|
+#warnings("-alert_unstable")
+test "MaaS renders only available third-party offers and keeps limits collapsed" {
+  let base = { ..demo_state(), route: Models, }
+  assert_false(render(base).contains("Third-party APIs"))
+  assert_false(
+    render({
+      ..base,
+      hosted_api_offers: Offers({ offers: [], billing_projects: Map([]), }),
+    }).contains("Third-party APIs"),
+  )
+  let state = hosted_api_key_test_state()
+  let catalog = hosted_api_offers_view(state, None).render_to_string()
+  assert_true(catalog.contains("<summary>"))
+  assert_false(catalog.contains("<details open"))
+  assert_true(catalog.contains("<strong>Vendor Text</strong>"))
+  assert_true(catalog.contains("<code>vendor.text</code>"))
+  assert_true(catalog.contains("CNY 0.005 / request"))
+  assert_true(catalog.contains("aria-label=\"Copy model ID · vendor.text\""))
+  let parts = catalog.split("</summary>").to_array()
+  assert_false(parts[0].contains("Concurrent requests"))
+  assert_true(parts[1].contains("Concurrent requests"))
+  assert_false(catalog.contains("Checkout"))
+  assert_false(render({ ..state, route: Overview, }).contains("Vendor Text"))
+}
+
+///|
+fn hosted_api_key_test_state() -> EnterpriseState {
+  let offer : @commercial.HostedApiOffer = {
+    offer_id: "vendor-text",
+    version: "v1",
+    model_alias: "vendor.text",
+    display_name: "Vendor Text",
+    publisher: "Vendor",
+    state: Published,
+    price_per_request: { minor_units: 5L, currency: "CNY", scale: 3, },
+    effective_from_unix_ms: 1L,
+    effective_until_unix_ms: 9999999999999L,
+    maximum_input_bytes: 65536,
+    maximum_output_tokens: 4096,
+    maximum_concurrent_requests: 2,
+  }
+  {
+    ..demo_state(),
+    route: Models,
+    project_id: "project-B",
+    hosted_api_offers: Offers({
+      offers: [offer],
+      billing_projects: {
+        "vendor.text": [
+          { project_id: "project-A", display_name: "Research", },
+          { project_id: "project-B", display_name: "Support", },
+        ],
+      },
+    }),
+  }
+}
+
+///|
+#warnings("-alert_unstable")
+test "a hosted key locks the model and selects granted projects without altering the current portal project" {
+  let state = hosted_api_key_test_state()
+  let catalog = hosted_api_offers_view(state, None).render_to_string()
+  assert_true(catalog.contains(">Create key</button>"))
+  let opened = state.update(CreateHostedApiKey("vendor.text"))
+  assert_true(opened.api_key_issue_open)
+  assert_true(api_key_issue_valid(opened))
+  assert_eq(api_key_issue_project_id(opened), "project-B")
+  assert_eq(api_key_allowed_models(opened), ["vendor.text"])
+  assert_eq(opened.api_key_issue_draft.maximum_requests, 100L)
+  let dialog = api_key_issue_dialog(opened, None).render_to_string()
+  assert_true(dialog.contains("id=\"api-key-hosted-model\""))
+  assert_true(dialog.contains("readonly"))
+  assert_true(dialog.contains("Research"))
+  assert_true(dialog.contains("Support"))
+  assert_false(dialog.contains("api-key-models"))
+  let selected = opened.update(HostedApiBillingProjectChanged("project-A"))
+  assert_eq(api_key_issue_project_id(selected), "project-A")
+  assert_eq(selected.project_id, state.project_id)
+  assert_true(
+    selected.update(HostedApiBillingProjectChanged("other-company")) == selected,
+  )
+  assert_false(
+    api_key_issue_valid(selected.update(ApiKeyMaximumRequestsChanged(0L))),
+  )
+  let cancelled = selected.update(CancelApiKeyIssue)
+  assert_true(cancelled.hosted_api_key is None)
+  assert_true(cancelled.api_key_issue_draft == state.api_key_issue_draft)
+  assert_false(cancelled.api_key_issue_open)
+}
+
+///|
+#warnings("-alert_unstable")
+test "permission and project selection govern the hosted key button and form" {
+  let state = hosted_api_key_test_state()
+  let membership = { ..state.membership.unwrap(), roles: [LegalSigner], }
+  let restricted = { ..state, membership: Some(membership), }
+  assert_false(
+    hosted_api_offers_view(restricted, None)
+    .render_to_string()
+    .contains(">Create key</button>"),
+  )
+  assert_true(
+    restricted.update(CreateHostedApiKey("vendor.text")) == restricted,
+  )
+  let unselected = { ..state, project_id: "default-not-granted", }.update(
+    CreateHostedApiKey("vendor.text"),
+  )
+  assert_eq(api_key_issue_project_id(unselected), "")
+  assert_false(api_key_issue_valid(unselected))
+  assert_true(
+    api_key_issue_valid(
+      unselected.update(HostedApiBillingProjectChanged("project-B")),
+    ),
+  )
+  let offer = hosted_api_key_test_state().hosted_api_offers
+  guard offer is Offers(catalog) else { fail("fixture requires a catalog") }
+  let one = {
+    ..catalog,
+    billing_projects: {
+      "vendor.text": [catalog.billing_projects["vendor.text"][0]],
+    },
+  }
+  let unambiguous = { ..state, hosted_api_offers: Offers(one), }.update(
+    CreateHostedApiKey("vendor.text"),
+  )
+  assert_eq(api_key_issue_project_id(unambiguous), "project-A")
+  let departed = unambiguous.update(Navigate(AccountAccess))
+  assert_true(departed.hosted_api_key is None)
+  assert_eq(api_key_issue_project_id(departed), "project-B")
+}
+
+///|
+#warnings("-alert_unstable")
+test "an active hosted offer read failure offers a local Retry" {
+  let state = { ..demo_state(), route: Models, hosted_api_offers: Unavailable, }
+  let failed = hosted_api_offers_view(state, None).render_to_string()
+  assert_true(failed.contains("role=\"alert\""))
+  assert_true(failed.contains(">Retry</button>"))
+  let pending = hosted_api_offers_view(
+    state.update(RefreshHostedApiOffers),
+    None,
+  ).render_to_string()
+  assert_true(pending.contains("Refreshing third-party APIs"))
+  assert_true(pending.contains("disabled>Retry</button>"))
+}

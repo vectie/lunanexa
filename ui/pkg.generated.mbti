@@ -6,6 +6,7 @@ import {
   "moonbit-community/rabbita/html",
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
+  "vectie/lunanexa/commercial",
   "vectie/lunanexa/contracts",
   "vectie/lunanexa/deployment",
   "vectie/lunanexa/event_trial",
@@ -65,6 +66,8 @@ pub fn filter_alerts(Array[NotificationRow], AlertsWindow, Int64) -> Array[Notif
 pub fn group_alerts_by_day(Array[NotificationRow]) -> Array[(String, Array[NotificationRow])]
 
 pub fn group_models_by_model_id(Array[ModelRow]) -> Array[(String, Array[ModelRow])]
+
+pub fn hosted_api_offer_action(@commercial.HostedApiOffer, Bool, Int64) -> @commercial.HostedApiOfferState?
 
 pub fn interactive_view(ConsoleState, @cmd.Emit[ConsoleMessage], alerts_window? : AlertsWindow, now_unix_ms? : Int64, page_read_state? : PageReadState) -> @html.Html
 
@@ -412,6 +415,7 @@ pub(all) enum ConsoleMessage {
   Refresh
   RetryPageRead
   RefreshModelServices
+  ChangeHostedApiOfferState(String, String, @commercial.HostedApiOfferState)
   ModelSourceQueryChanged(String)
   SearchModelSource
   DownloadModelSource(String)
@@ -529,6 +533,8 @@ pub(all) struct ConsoleState {
   storage_nodes : Array[StorageNodeRow]
   models : Array[ModelRow]
   deployments : Array[DeploymentRow]
+  hosted_api_offers : Array[@commercial.HostedApiOffer]
+  hosted_api_configured_models : Array[String]
   catalog_templates : Array[@deployment.ModelServiceTemplate]
   service_deployments : Array[@deployment.DeploymentOperation]
   requests : RequestMetrics
@@ -1128,6 +1134,7 @@ pub(all) enum OperatorRoute {
   Models
   Catalog
   Deployments
+  HostedApis
   Requests
   Benchmarks
   Policies

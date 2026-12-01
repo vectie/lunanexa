@@ -119,6 +119,37 @@ provider and tenant policy. Settlement drafts, invoices, legal approval,
 signatures, notification delivery and ledger reconciliation remain external
 gates and must be evidenced before `/v1/readiness` is accepted.
 
+### Hosted API offers
+
+On the controller, point `LUNANEXA_HOSTED_API_CONFIG_FILE` at a read-only
+JSON file and `LUNANEXA_HOSTED_API_SECRET_DIR` at the projected Secret mount
+that belongs to this integration. The file contains three arrays.
+
+| Array | Required values |
+| --- | --- |
+| `offers` | Product ID, version, public model alias, display name, publisher, state, fixed price per request, validity window, input bytes, output tokens and concurrency |
+| `grants` | Offer ID, tenant, organization, billing project and expiry |
+| `upstreams` | Public model alias, HTTPS OpenAI base URL, exact upstream model and mounted credential reference |
+
+Use a draft offer for the first provider. Name the mounted credential as a
+single file component such as `partner-inference`. Put the bearer value only
+in the mounted Secret. Add network access for the approved HTTPS destination
+or an isolated egress gateway on the controller plane. The default policy
+keeps general Internet egress closed.
+
+Verify the partner response with an authorized project before opening access
+more broadly. Management can publish or pause a configured offer from the
+third-party API page. The operator's change is saved to PostgreSQL and is
+specific to the offer version. The customer catalog only shows the offerings
+available to the selected company through its granted projects. Use the
+normal MaaS API base with a scoped LunaNexa key.
+
+Successful completions are rated to the project once. Use the current billing
+period workflow to finalize the statement and the approved provider integration
+to collect payment. Verify currency and scale with the commercial project
+before activating offers. With the configuration file unset, both portals
+have an empty catalog and no external route is enabled.
+
 ## First installation: exact order
 
 There are two different meanings of “register a node” in this deployment:

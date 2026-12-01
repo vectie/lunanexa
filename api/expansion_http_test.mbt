@@ -1,24 +1,48 @@
 ///|
-async fn expansion_service(path : String) -> @api.ApiService {
+async fn expansion_service(
+  path : String,
+  registry? : @registry.FileRegistry,
+) -> @api.ApiService {
   let durable = @store.FileStore::open(path)
   durable.fence_controller(1L)
   let runtime = @runtimes.OpenAiTextRuntime::new(
     "https://runtime.invalid/v1/responses", "test-only-upstream-reference", "runtime-v1",
     "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   )
-  @api.ApiService::new(
-    durable, runtime, "operator-token", "inference-token", "node-token", "0.1.0",
-  )
+  match registry {
+    Some(registry) =>
+      @api.ApiService::with_registry(
+        durable, registry, runtime, "operator-token", "inference-token", "node-token",
+        "0.1.0",
+      )
+    None =>
+      @api.ApiService::new(
+        durable, runtime, "operator-token", "inference-token", "node-token", "0.1.0",
+      )
+  }
 }
 
 ///|
 async test "operator-issued API key authorizes model discovery and revocation is immediate" {
   let directory = @fs.tmpdir(prefix="lunanexa-access-api-")
+  defer @fs.rmdir(directory, recursive=true)
+  let registry = @registry.FileRegistry::open("\{directory}/registry.json")
+  seed_client_handoff_model(registry)
+  ignore(
+    registry.promote(
+      "internal.other",
+      "model.client",
+      "v1",
+      Canary,
+      "operator",
+      @async.now(),
+    ),
+  )
   let access = @access.AccessStore::open(
     "\{directory}/access.json",
     "0123456789abcdef0123456789abcdef",
   )
-  let service = expansion_service("\{directory}/state.json")
+  let service = expansion_service("\{directory}/state.json", registry~)
     .with_access_store(access)
     .with_legacy_unbound_access_for_local_testing()
   let operator = { "Authorization": "Bearer operator-token" }
@@ -30,7 +54,7 @@ async test "operator-issued API key authorizes model discovery and revocation is
     project_id: "project-api-test",
     display_name: "API test key",
     scopes: [ModelList, Inference],
-    allowed_models: ["model-api-test"],
+    allowed_models: ["text.default", "missing.alias"],
     expires_unix_ms: @async.now() + 60000L,
     maximum_requests: 10L,
   }
@@ -45,15 +69,33 @@ async test "operator-issued API key authorizes model discovery and revocation is
   let issued : @access.IssuedApiKeyView = @json.from_json(
     @json.parse(issued_reply.body),
   )
-  assert_eq(
-    service.handle(
+  let listed = service.handle(
+    Get,
+    "/v1/models",
+    { "Authorization": "Bearer \{issued.secret}" },
+    "",
+  )
+  assert_eq(listed.status, 200)
+  assert_true(
+    @json.parse(listed.body)
+    is { "object": "list", "data": [{ "id": "text.default", .. }], .. },
+  )
+  assert_eq(access.views()[0].consumed_requests, 0L)
+  let legacy = access.issue(
+    { ..intent, key_id: "legacy-unrestricted", allowed_models: [], },
+    @async.now(),
+  )
+  for secret in ["inference-token", legacy.secret] {
+    let unscoped = service.handle(
       Get,
       "/v1/models",
-      { "Authorization": "Bearer \{issued.secret}" },
+      { "Authorization": "Bearer \{secret}" },
       "",
-    ).status,
-    200,
-  )
+    )
+    assert_eq(unscoped.status, 200)
+    assert_true(unscoped.body.contains("text.default"))
+    assert_true(unscoped.body.contains("internal.other"))
+  }
   assert_eq(
     service.handle(
       Post,

@@ -129,10 +129,30 @@ async fn ApiService::api_key_authorization(
 }
 
 ///|
-priv enum ApiKeyCheck {
-  KeyAuthorized(@access.ApiAuthorization)
+priv enum ApiKeyCheck[T] {
+  KeyAuthorized(T)
   KeyQuotaExceeded
   KeyDenied
+}
+
+///|
+priv struct ApiKeyDetails {
+  authority : @access.ApiAuthorization
+  // Absence means unrestricted model scope on a legacy access-store key.
+  allowed_models : Array[String]?
+}
+
+///|
+fn intersect_model_scope(
+  credential_models : Array[String]?,
+  binding_models : Array[String]?,
+) -> Array[String]? {
+  match (credential_models, binding_models) {
+    (Some(models), Some(bound)) =>
+      Some(models.filter(model => bound.contains(model)))
+    (None, _) => binding_models
+    (_, None) => credential_models
+  }
 }
 
 ///|
@@ -143,7 +163,23 @@ async fn ApiService::api_key_check(
   tenant_ref : String?,
   model : String?,
   consume : Bool,
-) -> ApiKeyCheck {
+) -> ApiKeyCheck[@access.ApiAuthorization] {
+  match self.api_key_details(headers, scope, tenant_ref, model, consume) {
+    KeyAuthorized(details) => KeyAuthorized(details.authority)
+    KeyQuotaExceeded => KeyQuotaExceeded
+    KeyDenied => KeyDenied
+  }
+}
+
+///|
+async fn ApiService::api_key_details(
+  self : ApiService,
+  headers : Map[String, String],
+  scope : @access.ApiKeyScope,
+  tenant_ref : String?,
+  model : String?,
+  consume : Bool,
+) -> ApiKeyCheck[ApiKeyDetails] {
   guard bearer_secret(headers) is Some(secret) else { return KeyDenied }
   let now = @async.now()
   match self.access_store {
@@ -201,22 +237,24 @@ async fn ApiService::api_key_check(
           preview.subject_ref,
           now,
         )
-        let credential = store
+        guard store
           .views_for_subject(preview.tenant_ref, preview.subject_ref)
           .iter()
           .find_first(key => key.key_id == preview.key_id)
+          is Some(credential) else {
+          return KeyDenied
+        }
         let private_model = private_access &&
-          credential.map_or(false, key => {
-            self.private_model_key_scope(preview.tenant_ref, key.allowed_models)
-          })
-        let shared_trial_model = credential.map_or(false, key => {
-          key.maximum_requests == 0L &&
+          self.private_model_key_scope(
+            preview.tenant_ref,
+            credential.allowed_models,
+          )
+        let shared_trial_model = credential.maximum_requests == 0L &&
           self.shared_trial_text_key_scope(
             preview.organization_id,
             preview.tenant_ref,
-            key.allowed_models,
+            credential.allowed_models,
           )
-        })
         let contract_active = private_access ||
           shared_trial_model ||
           (match self.contract_document_store {
@@ -230,23 +268,37 @@ async fn ApiService::api_key_check(
               )
             None => self.allow_legacy_unbound_access
           })
-        let trial_active = match self.account_store {
+        let personal_trial = match self.account_store {
           Some(accounts) =>
             match accounts.active_trial_for_subject(preview.subject_ref, now) {
-              Some(trial) =>
-                trial.tenant_ref == preview.tenant_ref &&
+              Some(trial) if trial.tenant_ref == preview.tenant_ref &&
                 trial.organization_id == preview.organization_id &&
                 trial.project_id == preview.project_id &&
                 trial.api_key_id == Some(preview.key_id) &&
                 model.map_or(true, selected => {
                   trial.allowed_models.contains(selected)
-                })
-              None => false
+                }) => Some(trial)
+              _ => None
             }
-          None => false
+          None => None
         }
-        if credential is Some(key) &&
-          key.maximum_requests == 0L &&
+        let trial_active = personal_trial is Some(_)
+        let hosted_models = if credential.maximum_requests > 0L {
+          credential.allowed_models.filter(selected => {
+            self.hosted_offer_for(selected, preview, now) is Some(_)
+          })
+        } else {
+          []
+        }
+        let hosted_access = match model {
+          Some(selected) => hosted_models.contains(selected)
+          None => scope == ModelList && !hosted_models.is_empty()
+        }
+        if model.map_or(false, selected => self.is_hosted_model(selected)) &&
+          !hosted_access {
+          return KeyDenied
+        }
+        if credential.maximum_requests == 0L &&
           !private_model &&
           !shared_trial_model &&
           !trial_active {
@@ -259,12 +311,43 @@ async fn ApiService::api_key_check(
           preview, model, now,
         )
         if order_denied is Some(_) ||
-          (!contract_active && !trial_active && dedicated_order is None) {
+          (
+            !contract_active &&
+            !trial_active &&
+            dedicated_order is None &&
+            !hosted_access
+          ) {
           return KeyDenied
         }
         let (_, delivery_denied) = self.delivery_binding(preview)
         if delivery_denied is Some(_) {
           return KeyDenied
+        }
+        let allowed_models = if scope == ModelList {
+          let credential_models = if credential.allowed_models.is_empty() {
+            None
+          } else {
+            Some(credential.allowed_models)
+          }
+          let bound_models = match dedicated_order {
+            Some(order) =>
+              Some(
+                order.requested_model_selector.map_or([], selected => [selected]),
+              )
+            None =>
+              if contract_active {
+                None
+              } else {
+                personal_trial.map(trial => trial.allowed_models)
+              }
+          }
+          if !contract_active && !trial_active && dedicated_order is None {
+            Some(hosted_models)
+          } else {
+            intersect_model_scope(credential_models, bound_models)
+          }
+        } else {
+          None
         }
         let value = if consume {
           if trial_active &&
@@ -273,8 +356,8 @@ async fn ApiService::api_key_check(
             self.account_store is Some(accounts) &&
             accounts.active_trial_for_subject(preview.subject_ref, now)
             is Some(trial) {
-            return KeyAuthorized(
-              store.authorize(
+            return KeyAuthorized({
+              authority: store.authorize(
                 secret,
                 scope,
                 tenant_ref=preview.tenant_ref,
@@ -290,7 +373,8 @@ async fn ApiService::api_key_check(
                   )
                 },
               ),
-            )
+              allowed_models,
+            })
           }
           match (tenant_ref, model) {
             (Some(tenant), Some(selected_model)) =>
@@ -333,12 +417,15 @@ async fn ApiService::api_key_check(
         } else {
           preview
         }
-        return KeyAuthorized(value)
+        return KeyAuthorized({ authority: value, allowed_models, })
       } catch {
         @access.AccessError::QuotaExceeded => return KeyQuotaExceeded
         _ => ()
       }
     None => ()
+  }
+  if model.map_or(false, selected => self.is_hosted_model(selected)) {
+    return KeyDenied
   }
   match self.client_handoff_store {
     Some(store) =>
@@ -429,7 +516,7 @@ async fn ApiService::api_key_check(
           organization_id: value.organization_id,
           project_id: value.project_id,
         }
-        let (_, order_denied) = self.dedicated_order_binding(
+        let (dedicated_order, order_denied) = self.dedicated_order_binding(
           authority, model, now,
         )
         let (_, delivery_denied) = self.delivery_binding(authority)
@@ -448,7 +535,29 @@ async fn ApiService::api_key_check(
             },
           )
         }
-        KeyAuthorized(authority)
+        let allowed_models = if scope == ModelList {
+          guard store
+            .views_for_subject(value.tenant_ref, value.subject_ref)
+            .iter()
+            .find_first(view => view.api_key_id == value.key_id)
+            is Some(view) else {
+            return KeyDenied
+          }
+          let bound_models = dedicated_order.map(order => {
+            order.requested_model_selector.map_or([], selected => [selected])
+          })
+          intersect_model_scope(
+            Some(
+              view.allowed_models.filter(model_alias => {
+                !self.is_hosted_model(model_alias)
+              }),
+            ),
+            bound_models,
+          )
+        } else {
+          None
+        }
+        KeyAuthorized({ authority, allowed_models, })
       } catch {
         @client_handoff.ClientHandoffError::QuotaExceeded => KeyQuotaExceeded
         _ => KeyDenied
@@ -555,26 +664,44 @@ async fn ApiService::handle_openai_compatibility(
 ) -> HttpReply {
   match (verb, path) {
     (Get, "/v1/models") => {
-      if !bearer_authorized(headers, self.inference_token) &&
-        self.api_key_authorization(headers, ModelList, false) is None {
-        return api_error(
-          401, "Unauthenticated", "valid model-list authority is required", false,
-        )
+      let details = if bearer_authorized(headers, self.inference_token) {
+        None
+      } else {
+        guard self.api_key_details(headers, ModelList, None, None, false)
+          is KeyAuthorized(details) else {
+          return api_error(
+            401, "Unauthenticated", "valid model-list authority is required", false,
+          )
+        }
+        Some(details)
       }
+      let allowed_models = details.bind(value => value.allowed_models)
       let aliases = match self.registry {
         Some(registry) => registry.snapshot().aliases
         None => []
       }
-      json_reply(200, {
-        "object": "list",
-        "data": Json(
-          aliases.map(value => {
-            "id": value.name,
-            "object": "model",
-            "owned_by": "lunanexa",
-          }),
-        ),
-      })
+      let models : Array[Json] = aliases
+        .filter(value => {
+          allowed_models.map_or(true, models => models.contains(value.name))
+        })
+        .map(value => {
+          "id": value.name,
+          "object": "model",
+          "owned_by": "lunanexa",
+        })
+      if details is Some({ authority, allowed_models: Some(allowed), }) {
+        let now = @async.now()
+        for model_alias in allowed {
+          if self.hosted_offer_for(model_alias, authority, now) is Some(_) {
+            models.push({
+              "id": model_alias,
+              "object": "model",
+              "owned_by": "lunanexa",
+            })
+          }
+        }
+      }
+      json_reply(200, { "object": "list", "data": Json(models) })
     }
     (Post, "/v1/chat/completions") => {
       guard decode_openai_chat(body) is Some(value) &&
@@ -603,7 +730,7 @@ async fn ApiService::handle_openai_compatibility(
         Inference,
         None,
         Some(value.model),
-        true,
+        !self.is_hosted_model(value.model),
       )
       if key_check is KeyQuotaExceeded {
         return api_error(
@@ -655,7 +782,7 @@ async fn ApiService::invoke_openai_chat(
     headers,
     false,
     now,
-    self.trial_request_budgets(authority.tenant_ref),
+    self.openai_request_budgets(authority, value.model, now),
   )
   @contracts.validate_workload(request) catch {
     _ =>
@@ -666,13 +793,22 @@ async fn ApiService::invoke_openai_chat(
   }
   let workspace_headers = headers.copy()
   workspace_headers["X-LunaNexa-Subject"] = authority.subject_ref
-  let (workspace_error, reserved) = self.workspace_admit(
-    workspace_headers, request, true,
-  )
+  let (workspace_error, reserved) = if self.is_hosted_model(
+      request.model_selector,
+    ) {
+    (None, false)
+  } else {
+    self.workspace_admit(workspace_headers, request, true)
+  }
   if workspace_error is Some(reply) {
     return reply
   }
-  let canonical = self.invoke_workload(request, authority, openai_replay=true)
+  let canonical = self.invoke_workload(
+    request,
+    authority,
+    openai_replay=true,
+    hosted_headers=headers,
+  )
   self.release_workspace_admission(request, reserved)
   if canonical.status < 200 || canonical.status >= 300 {
     return canonical
@@ -858,7 +994,14 @@ fn openai_workload(
   now : Int64,
   budgets : @settings.RequestBudgetSettings,
 ) -> (@contracts.WorkloadEnvelope, String) {
-  let request_digest = digest_hex("\{body_identity(value)}|\{now}")
+  let request_identity : Json = [
+    body_identity(value),
+    authority.tenant_ref,
+    authority.key_id,
+    header(headers, "idempotency-key").unwrap_or(""),
+    now,
+  ]
+  let request_digest = digest_hex(request_identity.stringify())
   let requested_output = value.max_tokens
     .unwrap_or(budgets.openai_default_output_units)
     .clamp(min=1, max=budgets.openai_max_output_units)

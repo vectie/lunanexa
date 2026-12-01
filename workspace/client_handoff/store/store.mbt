@@ -609,7 +609,7 @@ fn handoff_view(
     client_id: record.client_id,
     api_key_id: record.api_key_id,
     display_name: record.display_name,
-    allowed_models: record.allowed_models.copy(),
+    allowed_models: credential.allowed_models.copy(),
     created_unix_ms: record.created_unix_ms,
     handoff_expires_unix_ms: record.handoff_expires_unix_ms,
     credential_expires_unix_ms: record.credential_expires_unix_ms,

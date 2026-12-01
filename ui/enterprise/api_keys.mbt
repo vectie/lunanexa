@@ -31,6 +31,9 @@ pub impl @json.FromJson for IssuedApiKeyView with fn from_json(value, path) {
 /// The backend independently verifies private-model or shared-trial authority.
 /// This projection only determines whether the quota picker is relevant.
 pub fn api_key_uses_unmetered_model(state : EnterpriseState) -> Bool {
+  if state.hosted_api_key is Some(_) {
+    return false
+  }
   let models = api_key_allowed_models(state)
   if models.is_empty() {
     return false
@@ -121,4 +124,43 @@ fn saved_api_key_controls(
       },
     ],
   )
+}
+
+///|
+fn api_key_quota_field(
+  state : EnterpriseState,
+  emit : @rabbita.Emit[EnterpriseMessage]?,
+) -> @rabbita.Html {
+  @html.div(class="field", [
+    @html.label(
+      for_="api-key-maximum-requests",
+      enterprise_copy(state.locale, RequestQuota),
+    ),
+    @html.select(
+      id="api-key-maximum-requests",
+      disabled=state.loading,
+      on_change=text_command(emit, value => {
+        ApiKeyMaximumRequestsChanged(
+          match value {
+            "100" => 100L
+            "1000" => 1000L
+            "100000" => 100000L
+            _ => 10000L
+          },
+        )
+      }),
+      [
+        (100L, "100"),
+        (1000L, "1,000"),
+        (10000L, "10,000"),
+        (100000L, "100,000"),
+      ].map(pair => {
+        @html.option(
+          value=pair.0.to_string(),
+          selected=state.api_key_issue_draft.maximum_requests == pair.0,
+          pair.1,
+        )
+      }),
+    ),
+  ])
 }

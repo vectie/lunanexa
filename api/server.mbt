@@ -112,6 +112,7 @@ pub struct ApiService {
   reconciliation_only : Bool
   runtime : @runtimes.OpenAiTextRuntime
   external_text_route : ExternalTextRoute?
+  hosted_api : HostedApiServing?
   shared_trial_text_route : ExternalTextRoute?
   shared_trial_offerings : Array[SharedTrialOffering]
   external_media_providers : Array[ExternalMediaProvider]
@@ -231,6 +232,7 @@ pub fn ApiService::new(
     reconciliation_only: false,
     runtime,
     external_text_route: None,
+    hosted_api: None,
     shared_trial_text_route: None,
     shared_trial_offerings: [],
     external_media_providers: [],
@@ -349,6 +351,7 @@ pub fn ApiService::with_registry(
     reconciliation_only: false,
     runtime,
     external_text_route: None,
+    hosted_api: None,
     shared_trial_text_route: None,
     shared_trial_offerings: [],
     external_media_providers: [],
@@ -468,6 +471,7 @@ pub fn ApiService::with_services(
     reconciliation_only: false,
     runtime,
     external_text_route: None,
+    hosted_api: None,
     shared_trial_text_route: None,
     shared_trial_offerings: [],
     external_media_providers: [],
@@ -589,6 +593,7 @@ pub fn ApiService::with_control_plane(
     reconciliation_only: false,
     runtime,
     external_text_route: None,
+    hosted_api: None,
     shared_trial_text_route: None,
     shared_trial_offerings: [],
     external_media_providers: [],
@@ -2852,8 +2857,14 @@ async fn ApiService::invoke_workload(
   request : @contracts.WorkloadEnvelope,
   authority : @access.ApiAuthorization,
   openai_replay~ : Bool = false,
+  hosted_headers? : Map[String, String],
 ) -> HttpReply {
-  if self.inference_billing_preflight(
+  let hosted_model = self.is_hosted_model(request.model_selector)
+  if hosted_model && !openai_replay {
+    return api_error(404, "NotFound", "workload route was not found", false)
+  }
+  if !hosted_model &&
+    self.inference_billing_preflight(
       authority,
       request.model_selector,
       @async.now(),
@@ -2861,7 +2872,7 @@ async fn ApiService::invoke_workload(
     is Some(reply) {
     return reply
   }
-  let idempotency_key = idempotency_scope(request)
+  let idempotency_key = self.workload_result_key(request)
   guard self.claim_workload_result(idempotency_key) else {
     return workload_result_pending()
   }
@@ -2892,27 +2903,26 @@ async fn ApiService::invoke_workload(
     }
     None => ()
   }
-  let (dedicated_order, binding_error) = self.dedicated_order_binding(
-    authority,
-    Some(request.model_selector),
-    @async.now(),
-  )
-  if binding_error is Some(reply) {
-    return reply
-  }
-  let required_deployment_id = match dedicated_order {
-    Some(order) => order.target_deployment_ref
-    None => None
-  }
-  let (admission_error, routing_nodes) = self.schedule_and_admit(
-    request,
-    required_deployment_id,
-    authority~,
+  let (admission_error, routing_nodes, hosted) = self.admit_workload_route(
+    request, authority,
   )
   if admission_error is Some(reply) {
     return reply
   }
-  let accepted = @async.now()
+  defer @async.protect_from_cancel(() => {
+    if hosted is Some(_) {
+      self.release_hosted_api(request.workload_id)
+    }
+  })
+  if hosted is Some(_) &&
+    self.consume_hosted_api_quota(hosted_headers, request, authority)
+    is Some(reply) {
+    return reply
+  }
+  let hosted_terms = hosted.map(execution => execution.terms)
+  let accepted = hosted.map_or(@async.now(), execution => {
+    execution.admission.now_unix_ms
+  })
   let mut started = 0L
   let (runtime_result, execution_node_id) = try
     @async.with_task_group(group => {
@@ -2936,7 +2946,12 @@ async fn ApiService::invoke_workload(
           }
           @async.with_timeout(
             request.resource_ceiling.max_runtime_ms.to_int(),
-            () => self.invoke_with_bounded_retry(request, routing_nodes),
+            () => {
+              match hosted {
+                Some(execution) => (execution.runtime.invoke(request), "")
+                None => self.invoke_with_bounded_retry(request, routing_nodes)
+              }
+            },
           )
         })
       })
@@ -2999,11 +3014,21 @@ async fn ApiService::invoke_workload(
         usage: {
           input_units: 0,
           output_units: 0,
-          accelerator_ms: completed - effective_started,
+          accelerator_ms: if hosted is Some(_) {
+            0L
+          } else {
+            completed - effective_started
+          },
           queue_ms: effective_started - accepted,
         },
-        artifact_digest: self.runtime.artifact_digest(),
-        runtime_version: self.runtime.runtime_version(),
+        artifact_digest: if hosted is Some(_) {
+          ""
+        } else {
+          self.runtime.artifact_digest()
+        },
+        runtime_version: hosted.map_or(self.runtime.runtime_version(), value => {
+          value.terms.offer_version
+        }),
         execution_node_id: routing_nodes.get(0),
         timing: {
           accepted_unix_ms: accepted,
@@ -3043,13 +3068,16 @@ async fn ApiService::invoke_workload(
           idempotency_key,
           { ..response, output: None, },
           audit,
+          hosted_terms?,
         )
       })
       self.cache_result(idempotency_key, response)
-      self.complete_admission(
-        request.workload_id,
-        completed - effective_started,
-      )
+      if hosted is None {
+        self.complete_admission(
+          request.workload_id,
+          completed - effective_started,
+        )
+      }
       if self.bill_or_retry_reply(request, response, authority) is Some(reply) {
         return reply
       }
@@ -3073,12 +3101,20 @@ async fn ApiService::invoke_workload(
     usage: {
       input_units: runtime_result.input_units,
       output_units: runtime_result.output_units,
-      accelerator_ms: completed - effective_started,
+      accelerator_ms: if hosted is Some(_) {
+        0L
+      } else {
+        completed - effective_started
+      },
       queue_ms: effective_started - accepted,
     },
     artifact_digest: runtime_result.artifact_digest,
     runtime_version: runtime_result.runtime_version,
-    execution_node_id: Some(execution_node_id),
+    execution_node_id: if hosted is Some(_) {
+      None
+    } else {
+      Some(execution_node_id)
+    },
     timing: {
       accepted_unix_ms: accepted,
       started_unix_ms: effective_started,
@@ -3103,10 +3139,13 @@ async fn ApiService::invoke_workload(
       idempotency_key,
       { ..response, output: None, },
       audit,
+      hosted_terms?,
     )
   })
   self.cache_result(idempotency_key, response)
-  self.complete_admission(request.workload_id, completed - effective_started)
+  if hosted is None {
+    self.complete_admission(request.workload_id, completed - effective_started)
+  }
   if self.bill_or_retry_reply(request, response, authority) is Some(reply) {
     return reply
   }
@@ -3466,9 +3505,19 @@ async fn ApiService::stream_workload(
   openai~ : OpenAiStreamContext? = None,
   received_unix_ms~ : Int64 = 0L,
   authorized_unix_ms~ : Int64 = 0L,
+  hosted_headers? : Map[String, String],
 ) -> Unit {
   let stream_entered = @async.now()
-  if self.inference_billing_preflight(
+  let hosted_model = self.is_hosted_model(request.model_selector)
+  if hosted_model && openai is None {
+    send_listener_reply(
+      connection,
+      api_error(404, "NotFound", "workload route was not found", false),
+    )
+    return
+  }
+  if !hosted_model &&
+    self.inference_billing_preflight(
       authority,
       request.model_selector,
       @async.now(),
@@ -3482,7 +3531,7 @@ async fn ApiService::stream_workload(
     connection.end_response()
     return
   }
-  let idempotency_key = idempotency_scope(request)
+  let idempotency_key = self.workload_result_key(request)
   guard self.claim_workload_result(idempotency_key) else {
     send_listener_reply(connection, workload_result_pending())
     return
@@ -3540,28 +3589,8 @@ async fn ApiService::stream_workload(
     connection.end_response()
     return
   }
-  let (dedicated_order, binding_error) = self.dedicated_order_binding(
-    authority,
-    Some(request.model_selector),
-    @async.now(),
-  )
-  if binding_error is Some(reply) {
-    connection.send_response(reply.status, reason(reply.status), extra_headers={
-      "Content-Type": reply.content_type,
-      "Cache-Control": "no-store",
-    })
-    connection.write_string(reply.body)
-    connection.end_response()
-    return
-  }
-  let required_deployment_id = match dedicated_order {
-    Some(order) => order.target_deployment_ref
-    None => None
-  }
-  let (admission_error, routing_nodes) = self.schedule_and_admit(
-    request,
-    required_deployment_id,
-    authority~,
+  let (admission_error, routing_nodes, hosted) = self.admit_workload_route(
+    request, authority,
   )
   if admission_error is Some(reply) {
     connection.send_response(reply.status, reason(reply.status), extra_headers={
@@ -3572,12 +3601,26 @@ async fn ApiService::stream_workload(
     connection.end_response()
     return
   }
+  defer @async.protect_from_cancel(() => {
+    if hosted is Some(_) {
+      self.release_hosted_api(request.workload_id)
+    }
+  })
+  if hosted is Some(_) &&
+    self.consume_hosted_api_quota(hosted_headers, request, authority)
+    is Some(reply) {
+    send_listener_reply(connection, reply)
+    return
+  }
+  let hosted_terms = hosted.map(execution => execution.terms)
   connection.send_response(200, "OK", extra_headers={
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-store",
     "X-Accel-Buffering": "no",
   })
-  let accepted = @async.now()
+  let accepted = hosted.map_or(@async.now(), execution => {
+    execution.admission.now_unix_ms
+  })
   let mut started = 0L
   let mut sequence = 0
   let mut first_output = 0L
@@ -3604,7 +3647,7 @@ async fn ApiService::stream_workload(
           @async.with_timeout(
             request.resource_ceiling.max_runtime_ms.to_int(),
             () => {
-              self.invoke_stream_with_bounded_retry(request, routing_nodes, output => {
+              let on_chunk = async fn(output : Json) {
                 sequence += 1
                 if first_output == 0L {
                   first_output = @async.now()
@@ -3620,7 +3663,15 @@ async fn ApiService::stream_workload(
                   },
                   openai,
                 )
-              })
+              }
+              match hosted {
+                Some(execution) =>
+                  (execution.runtime.invoke_stream(request, on_chunk), "")
+                None =>
+                  self.invoke_stream_with_bounded_retry(
+                    request, routing_nodes, on_chunk,
+                  )
+              }
             },
           )
         })
@@ -3684,11 +3735,21 @@ async fn ApiService::stream_workload(
         usage: {
           input_units: 0,
           output_units: 0,
-          accelerator_ms: completed - effective_started,
+          accelerator_ms: if hosted is Some(_) {
+            0L
+          } else {
+            completed - effective_started
+          },
           queue_ms: effective_started - accepted,
         },
-        artifact_digest: self.runtime.artifact_digest(),
-        runtime_version: self.runtime.runtime_version(),
+        artifact_digest: if hosted is Some(_) {
+          ""
+        } else {
+          self.runtime.artifact_digest()
+        },
+        runtime_version: hosted.map_or(self.runtime.runtime_version(), value => {
+          value.terms.offer_version
+        }),
         execution_node_id: routing_nodes.get(0),
         timing: {
           accepted_unix_ms: accepted,
@@ -3724,13 +3785,20 @@ async fn ApiService::stream_workload(
           receipt,
           completed,
         )
-        self.store.commit_workload(idempotency_key, response, audit)
+        self.store.commit_workload(
+          idempotency_key,
+          response,
+          audit,
+          hosted_terms?,
+        )
       })
       self.cache_result(idempotency_key, response)
-      self.complete_admission(
-        request.workload_id,
-        completed - effective_started,
-      )
+      if hosted is None {
+        self.complete_admission(
+          request.workload_id,
+          completed - effective_started,
+        )
+      }
       if self.bill_or_retry_reply(request, response, authority) is Some(reply) {
         connection.write_string("data: \{reply.body}\n\n") catch {
           _ => ()
@@ -3778,12 +3846,20 @@ async fn ApiService::stream_workload(
     usage: {
       input_units: runtime_result.input_units,
       output_units: runtime_result.output_units,
-      accelerator_ms: completed - effective_started,
+      accelerator_ms: if hosted is Some(_) {
+        0L
+      } else {
+        completed - effective_started
+      },
       queue_ms: effective_started - accepted,
     },
     artifact_digest: runtime_result.artifact_digest,
     runtime_version: runtime_result.runtime_version,
-    execution_node_id: Some(execution_node_id),
+    execution_node_id: if hosted is Some(_) {
+      None
+    } else {
+      Some(execution_node_id)
+    },
     timing: {
       accepted_unix_ms: accepted,
       started_unix_ms: effective_started,
@@ -3813,6 +3889,7 @@ async fn ApiService::stream_workload(
       idempotency_key,
       { ..response, output: None, },
       audit,
+      hosted_terms?,
     )
   })
   let receipt_committed = @async.now()
@@ -3848,7 +3925,9 @@ async fn ApiService::stream_workload(
   } else {
     self.cache_result(idempotency_key, response)
   }
-  self.complete_admission(request.workload_id, completed - effective_started)
+  if hosted is None {
+    self.complete_admission(request.workload_id, completed - effective_started)
+  }
   let admission_released = @async.now()
   if self.bill_or_retry_reply(request, response, authority) is Some(reply) {
     connection.write_string("data: \{reply.body}\n\n")
@@ -3912,6 +3991,14 @@ async fn ApiService::dispatch_with_transport(
   if path == "/v1/storage-nodes" {
     return self.handle_storage_nodes(verb, headers)
   }
+  if path == "/v1/operator/hosted-api/offers" {
+    return self.handle_hosted_api_operator_offers(verb, headers)
+  }
+  if path == "/v1/portal/self/hosted-api/offers" {
+    return self.handle_hosted_api_customer_offers(
+      verb, headers, allow_asserted_subject,
+    )
+  }
   // POST carries private search terms in the body. These are reads, including
   // during reconciliation; do not run them through the mutation fence.
   if operator_read_path(path) {
@@ -3934,6 +4021,9 @@ async fn ApiService::dispatch_with_transport(
   }
   if deployment_management_path(path) {
     return self.handle_deployment_management(verb, path, headers, body)
+  }
+  if path == "/v1/operator/hosted-api/offers:state" {
+    return self.handle_hosted_api_offer_state(verb, headers, body)
   }
   if model_source_path(path) {
     return self.handle_model_source(verb, path, headers, body)
@@ -5462,6 +5552,11 @@ async fn ApiService::dispatch_with_transport(
           400, "InvalidRequest", "invalid promotion request", false,
         )
       }
+      if self.is_hosted_model(promotion.alias_name) {
+        return api_error(
+          409, "AliasReserved", "this alias belongs to a hosted API offer", false,
+        )
+      }
       let receipt = try
         registry.promote(
           promotion.alias_name,
@@ -6228,7 +6323,7 @@ pub async fn ApiService::serve_on(
         Inference,
         None,
         Some(value.model),
-        true,
+        !self.is_hosted_model(value.model),
       )
       let authority : @access.ApiAuthorization = match key_check {
         KeyAuthorized(authority) => authority
@@ -6274,7 +6369,7 @@ pub async fn ApiService::serve_on(
         headers,
         true,
         now,
-        self.trial_request_budgets(authority.tenant_ref),
+        self.openai_request_budgets(authority, value.model, now),
       )
       try @contracts.validate_workload(workload) catch {
         _ => {
@@ -6292,9 +6387,13 @@ pub async fn ApiService::serve_on(
       }
       let workspace_headers = headers.copy()
       workspace_headers["X-LunaNexa-Subject"] = authority.subject_ref
-      let (workspace_error, reserved) = self.workspace_admit(
-        workspace_headers, workload, true,
-      )
+      let (workspace_error, reserved) = if self.is_hosted_model(
+          workload.model_selector,
+        ) {
+        (None, false)
+      } else {
+        self.workspace_admit(workspace_headers, workload, true)
+      }
       if workspace_error is Some(reply) {
         send_listener_reply(connection, reply)
         return
@@ -6308,6 +6407,7 @@ pub async fn ApiService::serve_on(
         authority,
         received_unix_ms~,
         authorized_unix_ms=now,
+        hosted_headers=headers,
         openai=Some({
           id: "chatcmpl-\{request_digest[:32]}",
           model: value.model,

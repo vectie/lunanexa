@@ -218,6 +218,14 @@ routing. Early termination immediately invalidates that binding. Dedicated
 requests still create usage evidence, but skip shared-MaaS rating because the
 capacity interval was prepaid.
 
+Hosted API offers run through controller egress. Their allowlisted HTTPS
+destinations and upstream secret references are deployment configuration.
+Only the configured route can supply a given hosted alias. Organization and
+project grants, scoped keys, usage and ledger records remain authoritative in
+LunaNexa. Provider requests carry an opaque idempotency value and use the
+configured upstream model. Offer receipts identify the published product and
+price version instead of assigning an imaginary GPU or node.
+
 ### Technical decision plane
 
 Prewarm transitions, health-probe evaluation, safe cache telemetry, bounded

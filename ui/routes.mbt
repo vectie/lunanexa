@@ -14,6 +14,7 @@ pub(all) enum OperatorRoute {
   Models
   Catalog
   Deployments
+  HostedApis
   Requests
   Benchmarks
   Policies
@@ -49,6 +50,7 @@ pub fn all_routes() -> Array[OperatorRoute] {
     Models,
     Catalog,
     Deployments,
+    HostedApis,
     Requests,
     Benchmarks,
     Policies,

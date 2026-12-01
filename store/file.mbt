@@ -364,11 +364,17 @@ pub async fn FileStore::commit_workload(
   idempotency_key : String,
   response : @contracts.WorkloadResponse,
   audit : @contracts.AuditEvent,
+  hosted_terms? : HostedApiChargeTerms,
 ) -> Unit {
   self.mutex.acquire()
   defer self.mutex.release()
   let next = self.state.candidate()
-  next.put_workload_result(idempotency_key, response)
+  let record : WorkloadResultRecord = {
+    idempotency_key,
+    response,
+    hosted_terms,
+  }
+  next.put_workload_record(record)
   next.append_audit(audit)
   match self.persistence {
     StorePostgres(database, holder_id, fencing_token) => {
@@ -379,7 +385,6 @@ pub async fn FileStore::commit_workload(
           "controller PostgreSQL leadership was lost",
         )
       }
-      let record : WorkloadResultRecord = { idempotency_key, response, }
       database.commit_control_workload(
         fencing_token,
         response.workload_id,
@@ -426,6 +431,16 @@ pub async fn FileStore::idempotent_result(
   let value = self.state.idempotent_result(idempotency_key)
   self.mutex.release()
   value
+}
+
+///|
+pub async fn FileStore::idempotent_record(
+  self : FileStore,
+  idempotency_key : String,
+) -> WorkloadResultRecord? {
+  self.mutex.acquire()
+  defer self.mutex.release()
+  self.state.idempotent_record(idempotency_key)
 }
 
 ///|

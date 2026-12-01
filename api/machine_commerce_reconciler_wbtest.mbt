@@ -1087,6 +1087,16 @@ async fn exercise_dedicated_endpoint(
     "\{directory}/registry.json",
     template,
   )
+  ignore(
+    registry.promote(
+      "internal.other",
+      template.model_id,
+      template.model_version,
+      Canary,
+      "operator",
+      now,
+    ),
+  )
   let deployments = @deployment_store.FileDeploymentStore::open(
     "\{directory}/deployments.json",
     "assignment-secret",
@@ -1384,9 +1394,11 @@ async fn exercise_dedicated_endpoint(
     active.order_id,
   )
   let paid_key_headers = { "Authorization": "Bearer \{paid_key.secret}" }
-  assert_eq(
-    paid_service.handle(Get, "/v1/models", paid_key_headers, "").status,
-    200,
+  let discovery = paid_service.handle(Get, "/v1/models", paid_key_headers, "")
+  assert_eq(discovery.status, 200)
+  assert_true(
+    @json.parse(discovery.body)
+    is { "data": [{ "id": "text.default", .. }], .. },
   )
   ignore(access_store.revoke(existing.credential.key_id, @async.now()))
   let overlapping_accounts = @account.AccountStore::open(

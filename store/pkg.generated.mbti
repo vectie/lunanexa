@@ -75,11 +75,12 @@ pub async fn FileStore::backup_snapshot(Self) -> String
 pub async fn FileStore::commit_assignment(Self, @contracts.DesiredAssignment, @contracts.AuditEvent) -> Unit
 pub async fn FileStore::commit_assignment_removal(Self, String, @contracts.AuditEvent) -> Bool
 pub async fn FileStore::commit_node_directive(Self, @contracts.NodeDirective, @contracts.AuditEvent) -> Unit
-pub async fn FileStore::commit_workload(Self, String, @contracts.WorkloadResponse, @contracts.AuditEvent) -> Unit
+pub async fn FileStore::commit_workload(Self, String, @contracts.WorkloadResponse, @contracts.AuditEvent, hosted_terms? : HostedApiChargeTerms) -> Unit
 pub async fn FileStore::controller_epoch(Self) -> Int64
 pub async fn FileStore::current_epoch_is_durable(Self) -> Bool
 pub async fn FileStore::fence_controller(Self, Int64) -> Unit
 pub async fn FileStore::heartbeats(Self) -> Array[@contracts.NodeHeartbeat]
+pub async fn FileStore::idempotent_record(Self, String) -> WorkloadResultRecord?
 pub async fn FileStore::idempotent_result(Self, String) -> @contracts.WorkloadResponse?
 pub async fn FileStore::node_directive(Self, String) -> @contracts.NodeDirective?
 pub async fn FileStore::open(String) -> Self
@@ -109,6 +110,25 @@ pub fn FullBackupBundle::from_json(@json.Json, @json.DecodeContext) -> Self rais
 pub fn FullBackupBundle::not_equal(Self, Self) -> Bool
 pub fn FullBackupBundle::to_json(Self) -> @json.Json
 pub fn FullBackupBundle::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct HostedApiChargeTerms {
+  offer_id : String
+  offer_version : String
+  model_alias : String
+  organization_id : String
+  project_id : String
+  price_minor_units : Int64
+  currency : String
+  scale : Int32
+  effective_from_unix_ms : Int64
+  effective_until_unix_ms : Int64
+}
+pub fn HostedApiChargeTerms::equal(Self, Self) -> Bool
+pub fn HostedApiChargeTerms::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn HostedApiChargeTerms::not_equal(Self, Self) -> Bool
+pub fn HostedApiChargeTerms::to_json(Self) -> @json.Json
+pub fn HostedApiChargeTerms::to_repr(Self) -> @debug.Repr
 
 pub struct MemoryStore {
   assignments : Map[String, @contracts.DesiredAssignment]
@@ -163,6 +183,7 @@ pub fn StoreSnapshot::to_repr(Self) -> @debug.Repr
 pub(all) struct WorkloadResultRecord {
   idempotency_key : String
   response : @contracts.WorkloadResponse
+  hosted_terms : HostedApiChargeTerms?
 }
 pub fn WorkloadResultRecord::equal(Self, Self) -> Bool
 pub fn WorkloadResultRecord::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError

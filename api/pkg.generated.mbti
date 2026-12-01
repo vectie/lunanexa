@@ -125,6 +125,7 @@ pub struct ApiService {
   reconciliation_only : Bool
   runtime : @runtimes.OpenAiTextRuntime
   external_text_route : ExternalTextRoute?
+  hosted_api : HostedApiServing?
   shared_trial_text_route : ExternalTextRoute?
   shared_trial_offerings : Array[SharedTrialOffering]
   external_media_providers : Array[ExternalMediaProvider]
@@ -230,6 +231,7 @@ pub fn ApiService::with_external_text_route(Self, String, String, String, String
 pub fn ApiService::with_global_admin_settings(Self, @settings.GlobalAdminSettings) -> Self raise
 pub fn ApiService::with_gpu_container_offering(Self, GpuContainerOffering) -> Self raise
 pub fn ApiService::with_guide_diagnostics_token(Self, String) -> Self raise Failure
+pub async fn ApiService::with_hosted_api(Self, HostedApiConfig, Map[String, String]) -> Self
 pub fn ApiService::with_inference_rate_card(Self, @commercial.RateCard) -> Self raise Failure
 pub fn ApiService::with_lease_helper_receipt_secret(Self, String) -> Self raise Failure
 pub fn ApiService::with_legacy_unbound_access_for_local_testing(Self) -> Self
@@ -329,6 +331,24 @@ pub(all) struct GpuContainerOffering {
 }
 pub fn GpuContainerOffering::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn GpuContainerOffering::to_json(Self) -> @json.Json
+
+#derive(@json.FromJson)
+pub(all) struct HostedApiConfig {
+  offers : Array[@commercial.HostedApiOffer]
+  grants : Array[@commercial.HostedApiGrant]
+  upstreams : Array[HostedApiUpstream]
+}
+
+type HostedApiServing
+
+#derive(@json.FromJson)
+pub(all) struct HostedApiUpstream {
+  model_alias : String
+  api_base : String
+  provider_model : String
+  credential_ref : String
+}
+pub fn HostedApiUpstream::valid_credential_ref(String) -> Bool
 
 #derive(Eq, @debug.Debug)
 pub(all) struct HttpReply {

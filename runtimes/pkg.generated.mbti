@@ -512,12 +512,14 @@ pub struct OpenAiTextRuntime {
   maximum_response_bytes : Int32
   lunaflux_streaming_responses : Bool
   text_chat_completions : Bool
+  hosted_chat : Bool
   served_model_name : String?
   disable_thinking : Bool
   prefix_cache_isolation : Bool
 }
 pub fn OpenAiTextRuntime::artifact_digest(Self) -> String
 pub fn OpenAiTextRuntime::has_node_endpoint(Self, String) -> Bool
+pub fn OpenAiTextRuntime::hosted_chat(String, String, String, String) -> Self raise RemoteRuntimeError
 pub fn OpenAiTextRuntime::image_digest(Self) -> String
 pub async fn OpenAiTextRuntime::invoke(Self, @contracts.WorkloadEnvelope) -> RuntimeInvocationResult
 pub async fn OpenAiTextRuntime::invoke_at(Self, @contracts.WorkloadEnvelope, String) -> RuntimeInvocationResult

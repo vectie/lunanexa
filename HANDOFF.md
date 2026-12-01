@@ -86,6 +86,17 @@ computed with that snapshot and must not appear current. A non-auth cluster
 read failure must still trigger the independent model status read for an
 active transition on the current Deployments page.
 
+Hosted text offers use the scoped company MaaS entrance, an operator versioned
+publish action, and a project grant. Their TLS destination and credential
+reference live in a deployment mount. Do not put a vendor bearer in the
+catalog, workspace, managed node, environment plaintext or production logs.
+Allow only the approved egress destination before activation. Hosted workload
+receipts capture fixed request pricing and project attribution in the durable
+internal result. They have no GPU node or accelerator charge. Existing GPU
+receipt replay also rates the original response workload ID instead of the
+new request's synthetic ID. Keep an in-flight budget reservation through
+rating, and wait for in-flight completions before finalizing their bill period.
+
 ## 2026-11-27 · MoonBit 1.0 RC on Mac and all five cluster machines
 
 - Installed the official November 26 release candidate: `moonc v1.0.0-rc1+3c0520448`, `moon` / `moonrun 0.1.20261126 (ccd306a)`. This is 1.0 RC1, not the final 1.0 release. Official announcement: https://www.moonbitlang.com/blog/moonbit-1-0-rc.

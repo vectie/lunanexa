@@ -514,6 +514,30 @@ async fn ApiService::handle_enterprise_portal(
         )
       }
       let now = @async.now()
+      let has_hosted_model = intent.allowed_models.any(model => {
+        self.is_hosted_model(model)
+      })
+      let hosted_authority : @access.ApiAuthorization = {
+        key_id: intent.key_id,
+        tenant_ref: view.membership.tenant_ref,
+        subject_ref,
+        organization_id: view.membership.organization_id,
+        project_id: intent.project_id,
+      }
+      if has_hosted_model &&
+        (
+          intent.maximum_requests <= 0L ||
+          intent.scopes.is_empty() ||
+          !intent.scopes.all(scope => scope == ModelList || scope == Inference) ||
+          !intent.allowed_models.all(model => {
+            self.hosted_offer_for(model, hosted_authority, now) is Some(_)
+          })
+        ) {
+        return api_error(
+          403, "HostedApiAccessDenied", "choose the granted project, hosted models and a finite request quota",
+          false,
+        )
+      }
       let duration_expires = match intent.lifetime_days {
         Some(days) if [1, 7, 30, 90, 365].contains(days) =>
           now + days.to_int64() * 86400000L
@@ -544,7 +568,8 @@ async fn ApiService::handle_enterprise_portal(
           false,
         )
       }
-      let contract_active = private_access ||
+      let contract_active = has_hosted_model ||
+        private_access ||
         shared_trial_access ||
         (match self.contract_document_store {
           Some(contract_store) =>

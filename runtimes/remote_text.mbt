@@ -53,6 +53,7 @@ pub struct OpenAiTextRuntime {
   maximum_response_bytes : Int32
   lunaflux_streaming_responses : Bool
   text_chat_completions : Bool
+  hosted_chat : Bool
   served_model_name : String?
   disable_thinking : Bool
   prefix_cache_isolation : Bool
@@ -124,6 +125,21 @@ pub fn OpenAiTextRuntime::new(
     !@contracts.valid_sha256_digest(artifact_digest) {
     raise InvalidUpstreamResponse("runtime and artifact must be digest pinned")
   }
+  text_runtime(
+    endpoint, credential_value, runtime_version, image_digest, artifact_digest, allow_http_loopback,
+  )
+}
+
+///|
+fn text_runtime(
+  endpoint : String,
+  credential_value : String,
+  runtime_version : String,
+  image_digest : String,
+  artifact_digest : String,
+  allow_http_loopback : Bool,
+  native_revision? : String,
+) -> OpenAiTextRuntime {
   {
     endpoint,
     node_endpoints: Map([]),
@@ -132,12 +148,13 @@ pub fn OpenAiTextRuntime::new(
     credential_value,
     runtime_version,
     image_digest,
-    native_revision: None,
+    native_revision,
     artifact_digest,
     maximum_event_bytes: 1048576,
     maximum_response_bytes: 16777216,
     lunaflux_streaming_responses: false,
     text_chat_completions: false,
+    hosted_chat: false,
     served_model_name: None,
     disable_thinking: false,
     prefix_cache_isolation: false,
@@ -163,24 +180,15 @@ pub fn OpenAiTextRuntime::native(
       "native runtime requires a source revision and declared model artifact",
     )
   }
-  {
+  text_runtime(
     endpoint,
-    node_endpoints: Map([]),
-    direct_node_routing: false,
-    allow_http_loopback,
     credential_value,
     runtime_version,
-    image_digest: "",
-    native_revision: Some(revision),
+    "",
     artifact_digest,
-    maximum_event_bytes: 1048576,
-    maximum_response_bytes: 16777216,
-    lunaflux_streaming_responses: false,
-    text_chat_completions: false,
-    served_model_name: None,
-    disable_thinking: false,
-    prefix_cache_isolation: false,
-  }
+    allow_http_loopback,
+    native_revision=revision,
+  )
 }
 
 ///|

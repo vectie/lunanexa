@@ -316,6 +316,7 @@ fn allowed_domain(domain : String) -> Bool {
   domain == "workspace_admissions" ||
   domain == "access_keys" ||
   domain == "commercial" ||
+  domain == "hosted_api_offers" ||
   domain == "commercial_integrations" ||
   domain == "offline_commerce" ||
   domain == "machine_commerce" ||

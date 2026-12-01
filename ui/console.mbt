@@ -2104,6 +2104,8 @@ pub(all) struct ConsoleState {
   storage_nodes : Array[StorageNodeRow]
   models : Array[ModelRow]
   deployments : Array[DeploymentRow]
+  hosted_api_offers : Array[@commercial.HostedApiOffer]
+  hosted_api_configured_models : Array[String]
   catalog_templates : Array[@deployment.ModelServiceTemplate]
   service_deployments : Array[@deployment.DeploymentOperation]
   requests : RequestMetrics
@@ -2211,6 +2213,7 @@ pub(all) enum ConsoleMessage {
   Refresh
   RetryPageRead
   RefreshModelServices
+  ChangeHostedApiOfferState(String, String, @commercial.HostedApiOfferState)
   ModelSourceQueryChanged(String)
   SearchModelSource
   DownloadModelSource(String)
@@ -2413,6 +2416,8 @@ pub fn default_state() -> ConsoleState {
     enterprise_lease_requests: [],
     portal_node_id: "",
     qualified_services: [],
+    hosted_api_offers: [],
+    hosted_api_configured_models: [],
     offline_commerce: @offline_commerce.default_state(
       @i18n.default_locale(),
       OperatorCommerce,
@@ -3134,6 +3139,8 @@ pub fn demo_state() -> ConsoleState {
       },
     ],
     portal_node_id: "dgx-spark-04",
+    hosted_api_offers: [],
+    hosted_api_configured_models: [],
     qualified_services: [
       {
         provider: "LunaFide",
@@ -3414,6 +3421,7 @@ fn route_label(locale : @i18n.Locale, route : OperatorRoute) -> String {
     Models => localized(locale, "Models", "模型")
     Catalog => localized(locale, "Catalog", "目录")
     Deployments => localized(locale, "Deployments", "部署")
+    HostedApis => localized(locale, "Third-party APIs", "第三方 API")
     Requests => localized(locale, "Requests", "请求")
     Benchmarks => localized(locale, "Benchmarks", "基准测试")
     Policies => localized(locale, "Policies", "策略")
@@ -3470,6 +3478,7 @@ fn navigation(
       nav_link(locale, Nodes, current, emit),
       nav_link(locale, Models, current, emit),
       nav_link(locale, Deployments, current, emit),
+      nav_link(locale, HostedApis, current, emit),
       nav_link(locale, Users, current, emit),
       console_nav_group(
         locale,
@@ -12823,6 +12832,13 @@ fn console_view(
     Models => models_view(state, emit)
     Catalog => catalog_view(state, emit)
     Deployments => deployments_view(state, emit, page_read_state is Refreshing)
+    HostedApis =>
+      hosted_api_offers_view(
+        state,
+        now_unix_ms,
+        emit~,
+        busy=state.loading || page_read_state is Refreshing,
+      )
     Requests => requests_view(state, emit)
     Benchmarks => benchmarks_view(state, emit)
     Policies => policies_view(state, emit)
@@ -12951,7 +12967,8 @@ fn console_view(
               "刷新集群状态",
             ),
             command(emit, Refresh),
-            busy=state.loading,
+            busy=state.loading ||
+              (state.route == HostedApis && page_read_state is Refreshing),
           ),
         ]),
       ]),
@@ -13002,11 +13019,19 @@ fn console_view(
               @html.p(
                 class="secondary",
                 attrs=@html.Attrs::build().role("status"),
-                localized(
-                  state.locale,
-                  "Checking model service status…",
-                  "正在核对模型服务状态…",
-                ),
+                if state.route == HostedApis {
+                  localized(
+                    state.locale,
+                    "Updating API status…",
+                    "正在更新 API 状态…",
+                  )
+                } else {
+                  localized(
+                    state.locale,
+                    "Checking model service status…",
+                    "正在核对模型服务状态…",
+                  )
+                },
               ),
               content,
             ])
