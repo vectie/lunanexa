@@ -83,6 +83,10 @@ After the r11 portal releases, the management image had 126 layers at 420.9 MB
 compressed and the customer image had 114 at 403.0 MB. The seven previous layers
 sampled per image each contained only the HTML and JS already replaced by the
 newest same-site layer. Account for shadowed assets when reviewing image size.
+The layer packager now trims only a verified trailing run of single-site regular
+browser assets. Match manifest layers, DiffIDs and history. For transport, apply
+compression on the exact two public bundle paths through the existing gateway,
+and include Vary on both compressed and identity responses.
 
 Keep model-pool routing, runtime tuning and MTP settings out of service start
 intent. Compare the adopted replica template, even at scale zero or while
