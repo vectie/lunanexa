@@ -78,6 +78,48 @@
   "actions": [
     {
       "page_ids": [
+        "hosted-api"
+      ],
+      "source": "ui/console.mbt",
+      "helper": "localized",
+      "route": "HostedApis",
+      "en": "Third-party APIs",
+      "zh": "第三方 API"
+    },
+    {
+      "page_ids": [
+        "hosted-api"
+      ],
+      "source": "ui/hosted_api.mbt",
+      "helper": "localized",
+      "binding": "on_click=command(emit, ChangeHostedApiOfferState(",
+      "en": "Publish",
+      "zh": "发布"
+    },
+    {
+      "page_ids": [
+        "hosted-api"
+      ],
+      "source": "ui/hosted_api.mbt",
+      "helper": "localized",
+      "binding": "on_click=command(emit, ChangeHostedApiOfferState(",
+      "en": "Pause",
+      "zh": "暂停"
+    },
+    {
+      "page_ids": [
+        "hosted-api"
+      ],
+      "source": "ui/enterprise/hosted_api_offers.mbt",
+      "catalog": "ui/enterprise/copy_catalog.mbt",
+      "message": "CreateKey",
+      "renderer": "enterprise_copy",
+      "binding": "on_click=command(emit, CreateHostedApiKey(offer.model_alias))",
+      "en": "Create key",
+      "zh": "创建密钥"
+    },
+    {
+      "page_ids": [
         "client-api"
       ],
       "source": "ui/enterprise/delivery.mbt",

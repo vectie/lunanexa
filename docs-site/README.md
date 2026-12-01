@@ -75,8 +75,8 @@ condition was captured.
 The 2026-11-10 platform content review covers the original 41 pages and both
 language projections. The [AI foundations guide](../docs/AI_FOUNDATIONS.md)
 records the classroom rewrite, narrative examples and primary references.
-The combined coursebook contains 66 pages in both languages: 24 AI chapters,
-a searchable course directory, and 41 platform pages. Open
+The combined coursebook contains 67 pages in both languages: 24 AI chapters,
+a searchable course directory, and 42 platform pages. Open
 `?page=ai-course-map` for all 60 concepts grouped by topic. Each
 entry links to its explanation and exact presentation slide; related concepts
 can share one worked scene. The same directory
@@ -127,8 +127,9 @@ moon run scripts/audit-coursebook.mbtx /ABSOLUTE/REPOSITORY recipes
 The test verifies the coursebook, localization and evidence contracts,
 navigation, supported block shapes, real screenshot files, source existence
 and digests, secret/placeholder scans, pet request boundaries, and citation
-validation. When a review has a retained `content_review.source_snapshot_commit`,
-the digest test reads its source blobs from Git. The `drift` command separately
+validation. The digest test reads Git source blobs from the retained
+`content_review.source_snapshot_commit`. A source pinned during a later page
+review can name its own `source_snapshot_commit`. The `drift` command separately
 compares the published digests with the current worktree and identifies sources
 to recheck during the next content review.
 

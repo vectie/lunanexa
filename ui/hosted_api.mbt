@@ -1,4 +1,7 @@
 ///|
+let hosted_api_setup_docs : String = "/docs/?page=hosted-api"
+
+///|
 fn hosted_api_input_size(bytes : Int32) -> String {
   if bytes % 1048576 == 0 {
     "\{bytes / 1048576} MiB"
@@ -53,12 +56,17 @@ fn hosted_api_offers_view(
     class="data-table-panel",
     attrs=@html.Attrs::build().aria_label(route_label(locale, HostedApis)),
     if state.hosted_api_offers.is_empty() {
-      @html.p(
-        class="empty-state",
-        localized(
-          locale, "No third-party APIs configured.", "暂无已配置的第三方 API。",
+      @html.div(class="empty-state empty-state-action", [
+        @html.p(
+          localized(
+            locale, "No third-party APIs configured.", "暂无已配置的第三方 API。",
+          ),
         ),
-      )
+        @html.a(
+          href=hosted_api_setup_docs,
+          localized(locale, "Provider setup guide", "供应方接入指南"),
+        ),
+      ])
     } else {
       @html.div(class="table-scroll", attrs=table_scroll_attrs(locale), [
         @html.table(class="resource-table", [
@@ -125,16 +133,17 @@ fn hosted_api_offers_view(
                         },
                       )
                     None =>
-                      @html.span(
-                        class="secondary",
-                        if now_unix_ms >= offer.effective_until_unix_ms {
-                          localized(locale, "Expired", "已到期")
-                        } else {
-                          localized(
-                            locale, "Upstream required", "待配置上游",
-                          )
-                        },
-                      )
+                      if now_unix_ms >= offer.effective_until_unix_ms {
+                        @html.span(
+                          class="secondary",
+                          localized(locale, "Expired", "已到期"),
+                        )
+                      } else {
+                        @html.a(
+                          href=hosted_api_setup_docs,
+                          localized(locale, "Upstream setup guide", "上游配置指南"),
+                        )
+                      }
                   },
                 ),
               ])

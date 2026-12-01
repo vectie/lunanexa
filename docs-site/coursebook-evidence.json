@@ -50,6 +50,22 @@
       "public": true
     },
     {
+      "id": "hosted-api-contract",
+      "path": "docs/PRODUCT_CONTRACT.md",
+      "source_snapshot_commit": "b08b73c6a780dfbfb085876ec6acad0f53eac077",
+      "digest": "sha256:25c9ff7cc99c920b21bdc39b98a7a3e356b468ccfacf41c123ea4934cda49e01",
+      "kind": "product-contract",
+      "public": true
+    },
+    {
+      "id": "hosted-api-deployment",
+      "path": "docs/DEPLOYMENT.md",
+      "source_snapshot_commit": "b08b73c6a780dfbfb085876ec6acad0f53eac077",
+      "digest": "sha256:2c38b4cd4c976fa54b92b5f5a6fb4561679288ef4af0bf047e2916805011a941",
+      "kind": "deployment",
+      "public": true
+    },
+    {
       "id": "platform-identity",
       "path": "docs/PLATFORM_IDENTITY.md",
       "digest": "sha256:9f1ff8aae6ad170698e13076ee9a3dbfa86c65dc458a6510418bd8ddf2c849f2",
@@ -778,7 +794,7 @@
     }
   ],
   "open_gaps": [
-    "This review covers all coursebook pages and both locales at the recorded dirty snapshot. It combines source inspection, current non-secret settings and website checks with explicitly dated retained deployment evidence. It is not exhaustive equivalence with every production behavior.",
+    "The baseline review covers the coursebook pages and both locales present in its recorded dirty snapshot. It combines source inspection, non-secret settings and website checks with explicitly dated retained deployment evidence. Supplemental pages have a separate review date and pinned sources.",
     "No model was started, no new video or inference job submitted, no grant issued, no payment/signature executed and no machine sanitized by this content review. Dated bounded runtime evidence does not establish current availability or a customer SLA.",
     "Complete HA/failover, measured backup restoration, sustained load/thermal performance, destructive reclaim and named operations/security/license/customer acceptance still require independent retained evidence.",
     "Historical offline-document and technical-waiver evidence applies only to its exact approved scope. Current signed readiness and legal/finance/provider inputs must be requalified before commercial activation; timestamps are not renewed by documentation edits.",
@@ -1662,6 +1678,19 @@
           "settings-authority"
         ],
         "classification": "current-source-review"
+      },
+      {
+        "page_id": "hosted-api",
+        "locales": [
+          "en",
+          "zh-CN"
+        ],
+        "source_ids": [
+          "hosted-api-contract",
+          "hosted-api-deployment"
+        ],
+        "classification": "supplemental-source-review",
+        "reviewed_at": "2026-12-01T18:37:26Z"
       },
       {
         "page_id": "tomorrow-deployment",

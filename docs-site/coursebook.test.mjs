@@ -405,6 +405,30 @@ test("GLM quickstart distinguishes client URL modes, safe output and record IDs"
   assert.match(JSON.stringify(zhBook.pages["client-api"]), /连接二维码/);
 });
 
+test("third-party API guide uses the live portals and a copyable MaaS base URL", () => {
+  const page = pageById.get("hosted-api");
+  const origin = "https://suanli.kechuangfuwu.com:8443";
+  assert.equal(page.group_id, "quickstart");
+  assert.deepEqual(page.blocks.filter((block) => block.kind === "heading").map((block) => block.id), [
+    "publish", "connect", "billing",
+  ]);
+  assert.deepEqual(page.blocks.filter((block) => block.kind === "code").map((block) => block.code), [
+    `${origin}/user/v1`,
+  ]);
+  assert.deepEqual(page.blocks.find((block) => block.kind === "cards").items.map((card) => card.href), [
+    `${origin}/mana/`, `${origin}/user/`,
+  ]);
+  for (const projection of [page, zhBook.pages["hosted-api"]]) {
+    assert.deepEqual(projection.blocks.filter((block) => block.kind === "steps").map((block) => block.items.length), [3, 2]);
+  }
+  const english = JSON.stringify(page);
+  const chinese = JSON.stringify(zhBook.pages["hosted-api"]);
+  assert.match(english, /authorized billing project/);
+  assert.match(chinese, /已获授权的计费项目/);
+  assert.match(english, /existing company bill period/);
+  assert.match(chinese, /企业现有账期/);
+});
+
 test("every page source exists in the evidence ledger", () => {
   assert.equal(evidence.contract_version, "moonbook.repository-coursebook-evidence.v1");
   for (const page of book.pages) {
@@ -432,11 +456,11 @@ test("access journeys keep private approval separate from trial and commercial r
 });
 
 test("published source digests match the retained review snapshot", async () => {
-  const snapshot = evidence.content_review.source_snapshot_commit;
-  if (snapshot !== undefined) assert.match(snapshot, /^[a-f0-9]{40}$/);
   for (const source of evidence.sources) {
     assert.match(source.path, /^(?!\/)(?!.*\.\.)(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+$/);
     assert.match(source.digest, /^sha256:[a-f0-9]{64}$/);
+    const snapshot = source.source_snapshot_commit ?? evidence.content_review.source_snapshot_commit;
+    if (snapshot !== undefined) assert.match(snapshot, /^[a-f0-9]{40}$/);
     const bytes = snapshot
       ? (await runFile("git", ["cat-file", "blob", `${snapshot}:${source.path}`], {
         cwd: root,
@@ -448,7 +472,7 @@ test("published source digests match the retained review snapshot", async () => 
   }
 });
 
-test("freshness represents one complete bilingual content review rather than only refreshed hashes", () => {
+test("freshness records the bilingual baseline review and sourced additions", () => {
   assert.equal(book.project.freshness, "current");
   assert.equal(book.project.revision, evidence.repository.revision);
   assert.equal(book.project.updated_at, evidence.repository.inspected_at);
@@ -459,8 +483,13 @@ test("freshness represents one complete bilingual content review rather than onl
   assert.equal(reviewed.size, review.pages.length);
   assert.deepEqual([...reviewed.keys()].sort(), [...pageById.keys()].sort());
   for (const page of book.pages) {
-    assert.deepEqual(reviewed.get(page.id).locales, ["en", "zh-CN"]);
-    assert.deepEqual(reviewed.get(page.id).source_ids, page.source_ids);
+    const pageReview = reviewed.get(page.id);
+    assert.deepEqual(pageReview.locales, ["en", "zh-CN"]);
+    assert.deepEqual(pageReview.source_ids, page.source_ids);
+    if (pageReview.classification === "supplemental-source-review") {
+      assert.ok(Date.parse(pageReview.reviewed_at) >= Date.parse(review.reviewed_at));
+      for (const id of pageReview.source_ids) assert.match(sourceById.get(id).source_snapshot_commit, /^[a-f0-9]{40}$/);
+    }
   }
   for (const claim of evidence.claims) {
     for (const id of claim.source_ids) assert.ok(sourceById.has(id), `${claim.id}: missing source ${id}`);

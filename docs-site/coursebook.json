@@ -87,6 +87,7 @@
       "label": "Quickstart",
       "page_ids": [
         "client-api",
+        "hosted-api",
         "trial-quickstart",
         "enterprise-portal-day-one",
         "exclusive-machine-basics",
@@ -11065,6 +11066,85 @@
             {
               "title": "Open the customer portal",
               "text": "In MaaS, choose Connection QR, select a key and scan its QR with MoonDesk. Only scan this private QR with your own trusted client.",
+              "href": "https://suanli.kechuangfuwu.com:8443/user/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hosted-api",
+      "group_id": "quickstart",
+      "title": "Publish and use a third-party API",
+      "summary": "Publish an OpenAI-compatible text API for a company project, then connect from MaaS with a scoped key and verify the charge.",
+      "audience": "Platform operators and company MaaS users",
+      "estimated_minutes": 3,
+      "status": "implemented",
+      "tags": [
+        "third-party API",
+        "hosted API",
+        "MaaS",
+        "billing project"
+      ],
+      "source_ids": [
+        "hosted-api-contract",
+        "hosted-api-deployment"
+      ],
+      "blocks": [
+        {
+          "kind": "heading",
+          "level": 2,
+          "id": "publish",
+          "text": "Set up and publish"
+        },
+        {
+          "kind": "steps",
+          "items": [
+            "In the controller deployment, register the provider’s OpenAI-compatible HTTPS text API, exact upstream model ID, and mounted secret reference. Allow controller egress to the approved HTTPS destination.",
+            "Configure a draft offer with a public model alias, version, price per successful request, validity window, input and output limits, and concurrency. Grant the offer to the company’s billing project and set the grant expiry.",
+            "In the management portal, open Third-party APIs, review the offer version, and click Publish. Click Pause on that offer to stop new calls."
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "id": "connect",
+          "text": "Connect from MaaS"
+        },
+        {
+          "kind": "steps",
+          "items": [
+            "Select your company and open MaaS → Third-party APIs. Expand the offer to check its limits and copy its model ID.",
+            "With developer access, click Create key, choose an authorized billing project, and set the request quota. In your OpenAI-compatible client, enter the scoped LunaNexa key, the offer’s model ID, and the MaaS API base URL."
+          ]
+        },
+        {
+          "kind": "code",
+          "language": "text",
+          "label": "MaaS API base URL",
+          "code": "https://suanli.kechuangfuwu.com:8443/user/v1"
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "id": "billing",
+          "text": "Billing"
+        },
+        {
+          "kind": "paragraph",
+          "text": "Each successful completion adds one charge to the selected project at the published price. Review it in the existing company bill period and use the usual statement finalization and collection process."
+        },
+        {
+          "kind": "cards",
+          "items": [
+            {
+              "title": "Open management portal",
+              "text": "Publish or pause an offer.",
+              "href": "https://suanli.kechuangfuwu.com:8443/mana/"
+            },
+            {
+              "title": "Open customer portal",
+              "text": "Find offers and create a key in MaaS.",
               "href": "https://suanli.kechuangfuwu.com:8443/user/"
             }
           ]

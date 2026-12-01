@@ -44,7 +44,8 @@ test "hosted API offers distinguish lifecycle windows and show exact public pric
     let changed = { ..state, hosted_api_offers: [{ ..offer, state: status, }], }
     let missing = hosted_api_offers_view(changed, 150L).render_to_string()
     assert_true(missing.contains(label))
-    assert_true(missing.contains("待配置上游"))
+    assert_true(missing.contains("href=\"/docs/?page=hosted-api\""))
+    assert_true(missing.contains(">上游配置指南</a>"))
     assert_false(missing.contains("<button"))
     let configured = {
       ..changed,
@@ -52,9 +53,26 @@ test "hosted API offers distinguish lifecycle windows and show exact public pric
     }
     let active = hosted_api_offers_view(configured, 150L).render_to_string()
     assert_true(active.contains(">发布</button>"))
+    assert_false(active.contains("/docs/?page=hosted-api"))
     let busy = hosted_api_offers_view(configured, 150L, busy=true).render_to_string()
     assert_true(busy.contains("disabled"))
     let expired = hosted_api_offers_view(configured, 200L).render_to_string()
     assert_false(expired.contains(">发布</button>"))
+    assert_false(expired.contains("/docs/?page=hosted-api"))
   }
+}
+
+///|
+#warnings("-alert_unstable")
+test "the empty hosted API catalog links to setup only after the read succeeds" {
+  let state = { ..default_state(), route: HostedApis, locale: English, }
+  let emit : @rabbita.Emit[ConsoleMessage] = Emit(_ => @rabbita.none)
+  let ready = interactive_view(state, emit, page_read_state=Ready).render_to_string()
+  assert_true(ready.contains("href=\"/docs/?page=hosted-api\""))
+  assert_true(ready.contains(">Provider setup guide</a>"))
+  let loading = interactive_view(state, emit, page_read_state=Loading).render_to_string()
+  assert_false(loading.contains("/docs/?page=hosted-api"))
+  let failed = interactive_view(state, emit, page_read_state=Failed).render_to_string()
+  assert_true(failed.contains("Retry loading"))
+  assert_false(failed.contains("/docs/?page=hosted-api"))
 }
