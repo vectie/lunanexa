@@ -63,6 +63,11 @@ page and retry the affected panel. Pending writes block that panel's buttons.
 After a lost reply, read the same company's current data before offering the
 action again. An email toggle preserves the other channels and severity.
 
+An in-place browser rebuild must allow the digest directory to exist before
+refreshing its script and pruning superseded files. Release staging still
+requires a fresh directory, and the two-phase live rollout retains both
+referenced script versions.
+
 Keep the API-key issue request ID and payload when the browser loses the
 reply. Read the exact saved key in its originating company, then recover its
 secret using the existing owner-only endpoint. An unresolved retry with the

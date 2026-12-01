@@ -24,7 +24,7 @@ async fn fixture(
   site : String,
   javascript : String,
 ) -> String {
-  @fs.mkdir(directory)
+  @fs.mkdir(directory, allow_exist=true)
   let path = directory + "/" + site + ".js"
   @fs.write_file(path, javascript)
   let digest = command("sha256sum", [path])
@@ -132,12 +132,31 @@ async fn check_portal_rollout(
 }
 
 ///|
+async fn check_repeated_seed(root : String) -> Unit {
+  let dist = root + "/rebuild"
+  @fs.mkdir(dist)
+  for site in ["console", "enterprise", "workbench"] {
+    ignore(fixture(dist + "/" + site, site, "export const release = 'old';\n"))
+  }
+  let seed = ["run", "scripts/prepare-browser-rollout.mbtx", "--", "seed", dist]
+  ignore(command("moon", seed))
+  let javascript = "export const release = 'new';\n"
+  let digest = fixture(dist + "/enterprise", "enterprise", javascript)
+  ignore(command("moon", seed))
+  let versions = dist + "/bundles/e"
+  assert_eq(@fs.readdir(versions), [digest + ".js"])
+  assert_eq(@fs.read_file(versions + "/" + digest + ".js").text(), javascript)
+  println("Rebuilding into the same output keeps only the current bundle")
+}
+
+///|
 async fn main {
   guard @env.args() is [_, image] else {
     fail("Usage: test-browser-rollout.mbtx LOCAL_NGINX_IMAGE")
   }
   let root = @fs.realpath(@fs.tmpdir(prefix="lunanexa-browser-rollout-"))
   defer @fs.rmdir(root, recursive=true)
+  check_repeated_seed(root)
   for site in ["console", "enterprise", "workbench"] {
     check_portal_rollout(root, site, image)
   }

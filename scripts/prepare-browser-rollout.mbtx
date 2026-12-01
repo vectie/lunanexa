@@ -41,7 +41,7 @@ async fn seed_browser_bundles(root : String) -> Unit {
   for site in portal_sites {
     let digest = bundle_digest(root + "/" + site, site)
     let directory = portal_bundle_directory(root, site)
-    @fs.mkdir(directory, recursive=true)
+    @fs.mkdir(directory, recursive=true, allow_exist=true)
     let filename = digest + ".js"
     copy_browser_file(
       root + "/" + site + "/" + site + ".js",
