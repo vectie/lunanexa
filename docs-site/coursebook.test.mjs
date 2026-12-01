@@ -289,6 +289,33 @@ test("UI acceptance uses canonical portals and prioritizes the service entries",
   assert.doesNotMatch(JSON.stringify(zhBook), /[?&]demo=|127\.0\.0\.1:4173\/(enterprise|console)\//);
 });
 
+test("first-day and WebIDE handoff cards link to the user portal and visible guides in both locales", () => {
+  const customerPortal = "https://suanli.kechuangfuwu.com:8443/user/";
+  for (const [id, destinations] of [
+    ["enterprise-portal-day-one", [customerPortal, "error-reference", "exclusive-machine-basics", "comfyui-quickstart"]],
+    ["operator-console", [customerPortal]],
+  ]) {
+    const page = pageById.get(id);
+    const overlay = zhBook.pages[id];
+    const links = [];
+    for (const [index, block] of page.blocks.entries()) {
+      if (block.kind !== "cards") continue;
+      for (const [itemIndex, item] of block.items.entries()) {
+        if (!item.href) continue;
+        const localized = overlay.blocks[index].items[itemIndex];
+        assert.ok(localized.title);
+        assert.equal(localized.href ?? item.href, item.href);
+        if (item.href !== customerPortal) {
+          assert.ok(pageById.has(item.href));
+          assert.notEqual(pageById.get(item.href).visibility, "advanced");
+        }
+        links.push(item.href);
+      }
+    }
+    assert.deepEqual(links, destinations);
+  }
+});
+
 test("production UI validation publishes exactly 50 honest scenarios and blockers", async () => {
   const page = pageById.get("production-ui-validation");
   assert.ok(page);

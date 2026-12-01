@@ -139,6 +139,68 @@
     },
     {
       "page_ids": [
+        "operator-console"
+      ],
+      "source": "ui/console.mbt",
+      "helper": "localized",
+      "route": "Users",
+      "en": "Users & access",
+      "zh": "用户与访问权限"
+    },
+    {
+      "page_ids": [
+        "operator-console"
+      ],
+      "source": "ui/access_selection.mbt",
+      "helper": "localized",
+      "binding": "on_click=command(emit, SubmitRegisteredAccess)",
+      "en": "Approve and open access",
+      "zh": "审核并开通访问"
+    },
+    {
+      "page_ids": [
+        "operator-console"
+      ],
+      "source": "ui/console.mbt",
+      "helper": "localized",
+      "binding": "on_click=command(emit, SubmitAccessPackage)",
+      "en": "Prepare access",
+      "zh": "准备访问"
+    },
+    {
+      "page_ids": [
+        "operator-console"
+      ],
+      "source": "ui/console.mbt",
+      "helper": "localized",
+      "binding": "on_click=command(emit, EnableAccessPackage(item.account_id, item.organization_id))",
+      "en": "Enable WebIDE",
+      "zh": "启用 WebIDE"
+    },
+    {
+      "page_ids": [
+        "enterprise-portal-day-one",
+        "operator-console"
+      ],
+      "source": "ui/enterprise/enterprise.mbt",
+      "catalog": "ui/enterprise/copy_catalog.mbt",
+      "message": "Webide",
+      "renderer": "enterprise_copy",
+      "route": "DesktopIde",
+      "en": "Applications",
+      "zh": "应用"
+    },
+    {
+      "page_ids": [
+        "operator-console"
+      ],
+      "source": "ui/enterprise/applications.mbt",
+      "binding": "_ => SelectWebIde(id)",
+      "en": "View access requirements",
+      "zh": "查看开通条件"
+    },
+    {
+      "page_ids": [
         "developer-workbench"
       ],
       "source": "ui/workbench/workbench.mbt",

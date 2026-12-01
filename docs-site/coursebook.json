@@ -9485,7 +9485,7 @@
             },
             {
               "title": "Use the granted resource",
-              "text": "For MaaS, create a scoped API key and use Copy first-call example in its issuance dialog. Active saved keys can also be revealed or copied in Account & API keys. For PaaS, open an enabled application from My applications; each hosted workspace keeps its own files. For IaaS, use the separate machine access page only after its lease is active."
+              "text": "In MaaS · Model services, create a scoped key and choose Copy first-call example. Use Account & API keys to retrieve an active key later. For PaaS, go to Applications → My applications and click Open on an enabled card. For IaaS, open IaaS · Compute once your machine lease is active."
             },
             {
               "title": "Keep your work and evidence",
@@ -9500,8 +9500,29 @@
           "text": "Follow the displayed readiness blocker. A manual lease request waits for operator review; no fixed approval time is promised. Payment completion, a submitted request and a ready machine are different states."
         },
         {
-          "kind": "paragraph",
-          "text": "For exact failures use error-reference. For SSH and expiry consequences use exclusive-machine-basics; for managed workspace persistence use comfyui-quickstart. These guides describe implemented contracts, not proof that every external provider is live."
+          "kind": "cards",
+          "items": [
+            {
+              "title": "Open the customer portal",
+              "text": "Select your company and service.",
+              "href": "https://suanli.kechuangfuwu.com:8443/user/"
+            },
+            {
+              "title": "Find an error code",
+              "text": "Look up the exact error and what to do.",
+              "href": "error-reference"
+            },
+            {
+              "title": "Use a leased machine",
+              "text": "Connect over SSH and check lease expiry.",
+              "href": "exclusive-machine-basics"
+            },
+            {
+              "title": "Use hosted ComfyUI",
+              "text": "Open and save work in your personal workspace.",
+              "href": "comfyui-quickstart"
+            }
+          ]
         }
       ]
     },
@@ -10804,8 +10825,41 @@
               "text": "Operate existing service identity and resources; actual endpoint readiness determines Ready."
             },
             {
-              "title": "Users and access",
-              "text": "Review companies, memberships, requests and access packages without granting authority by navigation."
+              "title": "Users & access",
+              "text": "Review companies, memberships and access records."
+            }
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "id": "webide-access",
+          "text": "Hand off WebIDE access"
+        },
+        {
+          "kind": "steps",
+          "items": [
+            {
+              "title": "Review the person and company",
+              "text": "In Users & access, expand Review and open access. Select the registered person and approved organization, check the duration, and click Approve and open access. For a new person, expand New person / manual identity verification, verify their identity, and click Prepare access."
+            },
+            {
+              "title": "Check the access record",
+              "text": "Use View a person's access to find the record for the selected company. Follow the displayed requirement or click Enable WebIDE when offered. Hand off when the record says Ready for applications."
+            },
+            {
+              "title": "Open the application",
+              "text": "The user selects the same company and goes to Applications → My applications. Click Open on the app card. If the card shows View access requirements, check the blocker and use Refresh application access after it is resolved. If launch failed, use Open again when the app is ready."
+            }
+          ]
+        },
+        {
+          "kind": "cards",
+          "items": [
+            {
+              "title": "Open the customer portal",
+              "text": "Continue in the selected company's Applications page.",
+              "href": "https://suanli.kechuangfuwu.com:8443/user/"
             }
           ]
         },
