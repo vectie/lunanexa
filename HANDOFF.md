@@ -21,6 +21,12 @@ Lease helper simulations resolve the MoonBit native binaries beneath the
 module-qualified build directory. Use the current output paths for both the
 helper and the fixture authorizer.
 
+Use the existing machine clock to expire signed quotes and payment links.
+On a lost order receipt, look up the exact signed order in the issuing company
+before offering the next action. Reuse the original identity for an explicit
+checkout retry only after a checkout-persistence error and a fresh read that
+confirms the payment record is missing.
+
 Keep the API-key issue request ID and payload when the browser loses the
 reply. Read the exact saved key in its originating company, then recover its
 secret using the existing owner-only endpoint. An unresolved retry with the

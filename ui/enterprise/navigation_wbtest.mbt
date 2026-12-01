@@ -54,6 +54,75 @@ test "purchase progress advances only after confirmed results" {
 }
 
 ///|
+test "expired rental quote offers a new quote in place of an order" {
+  let base = demo_state()
+  let expiration = base.machine_access.now_unix_ms + 1L
+  let quote = {
+    ..base.self_service.quote.unwrap(),
+    quote_id: "real-quote",
+    valid_until_unix_ms: expiration,
+  }
+  let ready = {
+    ..base,
+    route: SelfService,
+    agreements: [],
+    self_service: { ..base.self_service, step: Quote, quote: Some(quote), },
+  }
+  assert_true(render(ready).contains("Create order"))
+  assert_false(render(ready).contains("Request a new quote"))
+  let expired = {
+    ..ready,
+    machine_access: { ..ready.machine_access, now_unix_ms: expiration, },
+  }
+  let view = render(expired)
+  assert_true(view.contains("This quote has expired."))
+  assert_false(view.contains("Create order"))
+  assert_true(view.contains("Request a new quote"))
+  assert_false(view.contains("disabled>Request a new quote"))
+  assert_true(view.contains("Terms accepted."))
+  let chinese = render({ ..expired, locale: ChineseSimplified, })
+  assert_true(chinese.contains("重新获取报价"))
+  assert_true(chinese.contains("报价已过期。"))
+}
+
+///|
+test "uncertain order retains the status check when its quote expires" {
+  let base = demo_state()
+  let quote = {
+    ..base.self_service.quote.unwrap(),
+    quote_id: "real-quote",
+    valid_until_unix_ms: base.machine_access.now_unix_ms,
+  }
+  let recovering = {
+    ..base,
+    route: SelfService,
+    self_service: {
+      ..base.self_service,
+      step: Quote,
+      quote: Some(quote),
+      order: None,
+      order_recovery_quote_id: Some(quote.quote_id),
+    },
+  }
+  let html = render(recovering)
+  assert_true(html.contains(">Check order status</button>"))
+  assert_false(html.contains(">Create order</button>"))
+  assert_false(html.contains(">Request a new quote</button>"))
+  let known = {
+    ..recovering,
+    self_service: {
+      ..recovering.self_service,
+      order_recovery_quote_id: None,
+      order: base.self_service.order.map(order => {
+        ..order,
+        quote_id: quote.quote_id,
+      }),
+    },
+  }
+  assert_true(render(known).contains(">View order</button>"))
+}
+
+///|
 test "purchase back follows the steps actually visited" {
   let base = demo_state()
   let selected = base.update(SelfService(SelectProduct(BareGpu)))

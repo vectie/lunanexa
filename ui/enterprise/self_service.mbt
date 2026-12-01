@@ -100,6 +100,7 @@ pub(all) struct SelfServiceOfferingView {
 pub(all) struct SelfServiceQuoteView {
   quote_id : String
   offering_id : String
+  project_id : String
   display_amount : String
   expected_amount_minor : Int64
   currency : String
@@ -109,9 +110,18 @@ pub(all) struct SelfServiceQuoteView {
 }
 
 ///|
+pub fn SelfServiceQuoteView::expired(
+  self : SelfServiceQuoteView,
+  now_unix_ms : Int64,
+) -> Bool {
+  self.valid_until_unix_ms <= now_unix_ms
+}
+
+///|
 #derive(Debug, Eq)
 pub(all) struct SelfServiceOrderView {
   order_id : String
+  quote_id : String
   kind : SelfServiceProduct
   status : MachineOrderStatus
   payment_confirmed : Bool
@@ -137,6 +147,13 @@ pub(all) struct SelfServiceCheckoutView {
   provider : String
   action_url : String?
   action_expires_unix_ms : Int64?
+}
+
+///|
+#derive(Debug, Eq)
+pub(all) struct SelfServiceCheckoutRepair {
+  order_id : String
+  missing_record_confirmed : Bool
 }
 
 ///|
@@ -180,9 +197,12 @@ pub(all) struct SelfServiceState {
   model_selector : String
   model_template_ref : String
   quote : SelfServiceQuoteView?
+  order_recovery_quote_id : String?
+  order_checkout_enqueue_failed : Bool
   order : SelfServiceOrderView?
   orders : Array[SelfServiceOrderView]
   checkout : SelfServiceCheckoutView?
+  checkout_repair : SelfServiceCheckoutRepair?
   terms : SelfServiceTermsView?
   terms_accepted : Bool
   terms_reviewed : Bool
@@ -220,6 +240,8 @@ pub(all) enum SelfServiceMessage {
   ModelTemplateChanged(String)
   RequestQuote
   CreateMachineOrder
+  RecoverMachineOrder
+  RetryMachineCheckout(String)
   AcceptMachineTerms
   ConfirmMachineTermsReviewed
   RefreshMachineOrders
@@ -229,7 +251,6 @@ pub(all) enum SelfServiceMessage {
   ViewProvisioning
   PreviousSelfServiceStep
   RestartSelfService
-  DismissSelfServiceError
 }
 
 ///|
@@ -262,9 +283,12 @@ pub fn default_self_service_state() -> SelfServiceState {
     model_selector: "",
     model_template_ref: "",
     quote: None,
+    order_recovery_quote_id: None,
+    order_checkout_enqueue_failed: false,
     order: None,
     orders: [],
     checkout: None,
+    checkout_repair: None,
     terms: None,
     terms_accepted: false,
     terms_reviewed: false,
@@ -277,6 +301,7 @@ pub fn default_self_service_state() -> SelfServiceState {
 fn demo_self_service_state(now_unix_ms : Int64) -> SelfServiceState {
   let order : SelfServiceOrderView = {
     order_id: "machine-order-demo",
+    quote_id: "quote-dedicated-demo",
     kind: DedicatedMaaS,
     status: ProvisioningOrder,
     payment_confirmed: true,
@@ -335,6 +360,7 @@ fn demo_self_service_state(now_unix_ms : Int64) -> SelfServiceState {
     quote: Some({
       quote_id: "quote-dedicated-demo",
       offering_id: "dedicated-rtx-5060-ti",
+      project_id: "project-vision-lab",
       display_amount: "CNY 1,444.80",
       expected_amount_minor: 144480L,
       currency: "CNY",
@@ -410,12 +436,20 @@ fn SelfServiceState::update(
     | SubmitJoinCompany
     | RefreshOrganizations
     | RequestQuote
-    | CreateMachineOrder
     | AcceptMachineTerms
     | RefreshMachineOrders
     | CancelMachineOrder(_, _)
     | TerminateMachineOrder(_, _) =>
       { ..self, action_loading: true, action_error: None, }
+    CreateMachineOrder | RetryMachineCheckout(_) =>
+      {
+        ..self,
+        action_loading: true,
+        action_error: None,
+        order_recovery_quote_id: self.quote.map(quote => quote.quote_id),
+        order_checkout_enqueue_failed: false,
+      }
+    RecoverMachineOrder => { ..self, action_loading: true, action_error: None, }
     ConfirmMachineTermsReviewed =>
       { ..self, terms_reviewed: true, action_error: None, }
     ResumeMachineOrder(order_id) => {
@@ -502,7 +536,6 @@ fn SelfServiceState::update(
         orders: self.orders,
         terms: self.terms,
       }
-    DismissSelfServiceError => { ..self, action_error: None, }
   }
 }
 
@@ -1777,6 +1810,15 @@ fn quote_step(
   let sample_quote = state.self_service.quote
     .map(quote => quote.quote_id.has_suffix("-demo"))
     .unwrap_or(false)
+  let quote_expired = state.self_service.quote.map_or(false, quote => {
+    quote.expired(state.machine_access.now_unix_ms)
+  })
+  let recovering_order = state.self_service.order_recovery_quote_id is Some(id) &&
+    state.self_service.quote.map(quote => quote.quote_id) == Some(id)
+  let quoted_order = state.self_service.order.filter(order => {
+    state.self_service.quote.map(quote => quote.quote_id) ==
+    Some(order.quote_id)
+  })
   @html.section(class="guided-panel", [
     @html.h2(enterprise_copy(state.locale, ReviewPriceAndScope)),
     if sample_quote {
@@ -1791,22 +1833,12 @@ fn quote_step(
     } else {
       @html.nothing
     },
-    if state.self_service.action_loading {
+    if state.self_service.action_loading && !recovering_order {
       @html.p(
         class="inline-state",
         attrs=@html.Attrs::build().role("status").aria_live("polite"),
         enterprise_copy(state.locale, CalculatingAnAuthoritativeQuote),
       )
-    } else if state.self_service.action_error is Some(error) {
-      @html.div(class="inline-state is-error", [
-        @html.p(attrs=@html.Attrs::build().role("alert"), error),
-        @html.button(
-          type_="button",
-          class="quiet-button",
-          on_click=self_service_command(emit, DismissSelfServiceError),
-          enterprise_copy(state.locale, Dismiss),
-        ),
-      ])
     } else {
       match state.self_service.quote {
         Some(quote) =>
@@ -1874,6 +1906,8 @@ fn quote_step(
                           AcceptanceEvidenceRecordedForThisSession,
                         ),
                       )
+                    } else if quote_expired {
+                      @html.nothing
                     } else {
                       @html.div(class="wizard-actions", [
                         @html.button(
@@ -1932,13 +1966,73 @@ fn quote_step(
                   "演示预览中无法下单。连接账户后需先申请正式报价，才能下单。",
                 ),
               )
+            } else if quote_expired && !recovering_order && quoted_order is None {
+              @html.p(
+                class="notice is-warning",
+                attrs=@html.Attrs::build().role("status"),
+                copy(
+                  state.locale,
+                  "This quote has expired.",
+                  "报价已过期。",
+                ),
+              )
+            } else {
+              @html.nothing
+            },
+            if sample_quote {
+              @html.nothing
+            } else if recovering_order {
+              @html.button(
+                type_="button",
+                class="primary-button",
+                disabled=state.self_service.action_loading,
+                on_click=self_service_command(emit, RecoverMachineOrder),
+                if state.self_service.action_loading {
+                  copy(
+                    state.locale,
+                    "Checking order status…",
+                    "正在查询订单状态…",
+                  )
+                } else {
+                  copy(state.locale, "Check order status", "查询订单状态")
+                },
+              )
+            } else if quoted_order is Some(order) {
+              @html.button(
+                type_="button",
+                class="primary-button",
+                on_click=self_service_command(
+                  emit,
+                  ResumeMachineOrder(order.order_id),
+                ),
+                copy(state.locale, "View order", "查看订单"),
+              )
             } else {
               @html.button(
                 type_="button",
                 class="primary-button",
-                disabled=!terms_ready || state.self_service.action_loading,
-                on_click=self_service_command(emit, CreateMachineOrder),
-                enterprise_copy(state.locale, CreateOrder),
+                disabled=if quote_expired {
+                  !self_service_configuration_valid(state.self_service)
+                } else {
+                  !terms_ready || state.self_service.action_loading
+                },
+                on_click=self_service_command(
+                  emit,
+                  if quote_expired {
+                    RequestQuote
+                  } else {
+                    CreateMachineOrder
+                  },
+                ),
+                if quote_expired {
+                  copy(
+                    state.locale,
+                    "Request a new quote",
+                    "重新获取报价",
+                  )
+                } else {
+                  enterprise_copy(state.locale, CreateOrder)
+                },
               )
             },
           ])
@@ -1958,6 +2052,7 @@ fn quote_step(
       @html.button(
         type_="button",
         class="quiet-button",
+        disabled=recovering_order,
         on_click=self_service_command(emit, PreviousSelfServiceStep),
         enterprise_copy(state.locale, BackToCapacity),
       ),
@@ -1994,7 +2089,8 @@ fn contract_payment_step(
   let refreshing = state.self_service.action_loading ||
     state.self_service.offerings_loading
   let checkout_url = match state.self_service.checkout {
-    Some(checkout) if checkout.action_expires_unix_ms.map_or(true, expiry => {
+    Some(checkout) if checkout.state == "Submitted" &&
+      checkout.action_expires_unix_ms.map_or(false, expiry => {
         expiry > state.machine_access.now_unix_ms
       }) => checkout.action_url
     _ => None
@@ -2084,6 +2180,32 @@ fn contract_payment_step(
                     busy=refreshing,
                   ),
                 ])
+              _ if state.self_service.checkout_repair is Some(repair) &&
+                repair.order_id == order.order_id &&
+                repair.missing_record_confirmed &&
+                order.status == AwaitingPayment =>
+                @html.div(class="gate-actions", [
+                  @html.button(
+                    type_="button",
+                    class="primary-button",
+                    disabled=refreshing,
+                    on_click=self_service_command(
+                      emit,
+                      RetryMachineCheckout(order.order_id),
+                    ),
+                    copy(
+                      state.locale,
+                      "Retry checkout setup",
+                      "重试创建支付链接",
+                    ),
+                  ),
+                  @controls.icon_button(
+                    Refresh,
+                    enterprise_copy(state.locale, RefreshPaymentStatus),
+                    self_service_command(emit, RefreshMachineOrders),
+                    busy=refreshing,
+                  ),
+                ])
               _ =>
                 @html.button(
                   type_="button",
@@ -2139,6 +2261,7 @@ fn contract_payment_step(
       @html.button(
         type_="button",
         class="quiet-button",
+        disabled=refreshing,
         on_click=self_service_command(emit, PreviousSelfServiceStep),
         enterprise_copy(state.locale, BackToQuote),
       ),

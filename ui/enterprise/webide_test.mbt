@@ -273,6 +273,7 @@ test "paid WebIDE selection pins project and model and never silently falls back
   let demo = @enterprise.demo_state()
   let order : @enterprise.SelfServiceOrderView = {
     order_id: "paid-endpoint-a",
+    quote_id: "paid-quote-a",
     kind: DedicatedMaaS,
     status: ActiveOrder,
     payment_confirmed: true,

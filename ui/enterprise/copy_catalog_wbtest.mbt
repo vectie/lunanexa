@@ -348,7 +348,6 @@ test "static enterprise catalog has complete unique bilingual entries" {
     ReviewPrice,
     ReviewPriceAndScope,
     CalculatingAnAuthoritativeQuote,
-    Dismiss,
     Total,
     ValidUntil,
     AmountAvailabilityWindowAndTermsDigest,
@@ -438,5 +437,5 @@ test "static enterprise catalog has complete unique bilingual entries" {
     assert_false(seen.contains(pair))
     seen[pair] = true
   }
-  assert_eq(keys.length(), 417)
+  assert_eq(keys.length(), 416)
 }

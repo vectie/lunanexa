@@ -367,7 +367,7 @@ priv enum Outcome {
   )
   MachineQuoteLoaded(@machinecommerce.MachineQuote)
   MachineTermsAccepted
-  MachineOrderCreated(SelfServiceMachineOrderResponse)
+  MachineOrderResolved(String, MachineOrderSubmissionResult)
   MachineOrderUpdated(@machinecommerce.MachineOrder, String)
   Loaded(
     Int64,
@@ -1292,6 +1292,7 @@ fn machine_quote_view(
   {
     quote_id: quote.quote_id,
     offering_id: quote.offering_id,
+    project_id: quote.project_id,
     display_amount: machine_money(quote.total),
     expected_amount_minor: quote.total.minor_units,
     currency: quote.total.currency,
@@ -1311,6 +1312,7 @@ fn machine_order_view(
     .find_first(value => value.offering_id == order.offering_id)
   {
     order_id: order.order_id,
+    quote_id: order.quote_id,
     kind: machine_product(order.offering_kind),
     status: machine_order_status(order.state),
     payment_confirmed: order.payment_event_id is Some(_) &&
@@ -1415,22 +1417,44 @@ fn machine_terms_acceptance_intent(
 }
 
 ///|
-fn checkout_for_order(
-  order : @enterprise_ui.SelfServiceOrderView?,
+fn machine_payment_record(
+  order : @machinecommerce.MachineOrder,
   records : Array[@commercial_integrations.ExternalRecordView],
-) -> @enterprise_ui.SelfServiceCheckoutView? {
-  guard order is Some(value) else { return None }
-  let digest = sha256_label("machine-order:" + value.order_id)
+) -> @commercial_integrations.ExternalRecordView? {
+  let digest = sha256_label("machine-order:" + order.order_id)
   let mut selected : @commercial_integrations.ExternalRecordView? = None
   for record in records {
-    if record.entitlement_transaction_ref_sha256 == Some(digest) {
+    if record.kind == Payment &&
+      record.organization_id == order.organization_id &&
+      record.entitlement_transaction_ref_sha256 == Some(digest) {
       match selected {
         Some(current) if current.updated_unix_ms >= record.updated_unix_ms => ()
         _ => selected = Some(record)
       }
     }
   }
-  selected.map(machine_checkout_view)
+  selected
+}
+
+///|
+fn checkout_for_order(
+  order : @machinecommerce.MachineOrder?,
+  records : Array[@commercial_integrations.ExternalRecordView],
+  now_unix_ms : Int64,
+) -> @enterprise_ui.SelfServiceCheckoutView? {
+  guard order is Some(value) && value.state == AwaitingPayment else {
+    return None
+  }
+  machine_payment_record(value, records)
+  .filter(record => {
+    record.state == Submitted &&
+    record.expected_amount_minor == Some(value.quoted_total.minor_units) &&
+    record.currency == Some(value.quoted_total.currency) &&
+    record.money_scale == Some(value.quoted_total.scale) &&
+    record.action_url is Some(_) &&
+    record.action_expires_unix_ms.map_or(false, expiry => expiry > now_unix_ms)
+  })
+  .map(machine_checkout_view)
 }
 
 ///|
@@ -1503,9 +1527,7 @@ async fn load_machine_commerce(
   let offerings : Array[@machinecommerce.MachineOfferingView] = @json.from_json(
     @json.parse(model.request("GET", "/v1/portal/self/machine-offerings")),
   )
-  let orders : Array[@machinecommerce.MachineOrder] = @json.from_json(
-    @json.parse(model.request("GET", "/v1/portal/self/machine-orders")),
-  )
+  let orders = read_machine_orders(model)
   let provider_requests = request_provider_requests(model)
   (offerings, orders, terms, provider_requests)
 }
@@ -1617,52 +1639,6 @@ fn machine_order_creation_intent(
     idempotency_key: "order-create-" + fingerprint[7:].to_owned(),
     quote_id,
   }
-}
-
-///|
-async fn create_machine_order(
-  model : AppModel,
-) -> SelfServiceMachineOrderResponse {
-  guard model.portal.self_service.quote is Some(quote) else {
-    fail("machine quote is unavailable")
-  }
-  let intent = machine_order_creation_intent(quote.quote_id)
-  let response : SelfServiceMachineOrderResponse = @json.from_json(
-    @json.parse(
-      model.request(
-        "POST",
-        "/v1/portal/self/machine-orders",
-        body=intent.to_json().stringify(),
-      ),
-    ),
-  )
-  if response.entitlement_transaction_ref !=
-    "machine-order:" + response.order.order_id {
-    fail("machine checkout returned an invalid entitlement binding")
-  }
-  response
-}
-
-///|
-fn machine_order_create_command(
-  model : AppModel,
-  emit : @rabbita.Emit[AppMessage],
-) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
-    try create_machine_order(model) catch {
-      error =>
-        Failed(
-          model.portal.locale,
-          portal_copy(
-            model.portal.locale,
-            "Unable to create the machine order: \{error.to_string()}",
-            "无法创建机器订单：\{error.to_string()}",
-          ),
-        )
-    } noraise {
-      value => MachineOrderCreated(value)
-    }
-  })
 }
 
 ///|
@@ -1843,9 +1819,12 @@ fn derive_payment_checkout_quote(
 ///|
 async fn request_provider_requests(
   model : AppModel,
+  timeout_ms~ : Int32 = 0,
 ) -> Array[@commercial_integrations.ExternalRecordView] {
   let snapshot : @commercial_integrations.IntegrationSnapshot = @json.from_json(
-    @json.parse(model.request("GET", "/v1/portal/self/provider-requests")),
+    @json.parse(
+      model.request("GET", "/v1/portal/self/provider-requests", timeout_ms~),
+    ),
   )
   snapshot.records
 }
@@ -2974,10 +2953,7 @@ fn credential_redemption_command(
 }
 
 ///|
-fn machine_clock_command(
-  model : AppModel,
-  emit : @rabbita.Emit[AppMessage],
-) -> @rabbita.Cmd {
+fn machine_clock_deadline(model : AppModel) -> Int64? {
   let now = model.portal.machine_access.now_unix_ms
   let expiries = [
     for machine in model.portal.machine_access.machines if machine.expires_unix_ms >
@@ -2990,9 +2966,26 @@ fn machine_clock_command(
       expiries.push(expires_unix_ms)
     _ => ()
   }
-  guard expiries.length() > 0 else { return @rabbita.none }
+  if model.portal.self_service.quote is Some(quote) && !quote.expired(now) {
+    expiries.push(quote.valid_until_unix_ms)
+  }
+  if model.portal.self_service.checkout is Some(checkout) &&
+    checkout.action_expires_unix_ms is Some(expiry) &&
+    expiry > now {
+    expiries.push(expiry)
+  }
   expiries.sort()
-  let next_expiry = expiries[0]
+  expiries.get(0)
+}
+
+///|
+fn machine_clock_command(
+  model : AppModel,
+  emit : @rabbita.Emit[AppMessage],
+) -> @rabbita.Cmd {
+  guard machine_clock_deadline(model) is Some(next_expiry) else {
+    return @rabbita.none
+  }
   let generation = model.machine_clock_generation
   @rabbita.perform(result => emit(Outcome(result)), async fn() noraise {
     try machine_clock_promise(next_expiry).wait() catch {
@@ -4574,6 +4567,16 @@ fn update_message(
         (next, machine_commerce_command(next, emit))
       }
     }
+    Portal(SelfService(PreviousSelfServiceStep)) if (
+        model.portal.self_service.step == Quote ||
+        (
+          model.portal.self_service.step == ContractPayment &&
+          model.portal.self_service.action_loading
+        )
+      ) &&
+      model.portal.self_service.order_recovery_quote_id is Some(quote_id) &&
+      model.portal.self_service.quote.map(quote => quote.quote_id) ==
+      Some(quote_id) => (model, @rabbita.none)
     Portal(SelfService(RefreshOfferings))
     | Portal(SelfService(RefreshMachineOrders)) => {
       if model.portal.self_service.action_loading ||
@@ -4611,7 +4614,12 @@ fn update_message(
       (next, machine_commerce_command(next, emit))
     }
     Portal(SelfService(RequestQuote)) => {
-      if !@enterprise_ui.self_service_configuration_valid(
+      let state = model.portal.self_service
+      if (
+          state.order_recovery_quote_id is Some(quote_id) &&
+          state.quote.map(quote => quote.quote_id) == Some(quote_id)
+        ) ||
+        !@enterprise_ui.self_service_configuration_valid(
           model.portal.self_service,
         ) {
         return (model, @rabbita.none)
@@ -4686,17 +4694,52 @@ fn update_message(
         (next, machine_terms_acceptance_command(next, emit))
       }
     }
-    Portal(SelfService(CreateMachineOrder)) => {
-      guard !model.portal.self_service.action_loading &&
-        model.portal.self_service.quote is Some(quote) &&
-        quote.valid_until_unix_ms > current_unix_ms() &&
+    Portal(SelfService(CreateMachineOrder))
+    | Portal(SelfService(RecoverMachineOrder)) => {
+      let state = model.portal.self_service
+      let recover_only = message is Portal(SelfService(RecoverMachineOrder))
+      guard state.step == Quote &&
+        !state.action_loading &&
+        state.quote is Some(quote) &&
+        recover_only == (state.order_recovery_quote_id == Some(quote.quote_id)) &&
         (
-          model.portal.self_service.terms_accepted ||
-          model.portal.agreements.any(value => value.state == Executed)
+          recover_only ||
+          (
+            state.order.map(order => order.quote_id) != Some(quote.quote_id) &&
+            (
+              state.terms_accepted ||
+              model.portal.agreements.any(value => value.state == Executed)
+            )
+          )
         ) else {
         return (model, @rabbita.none)
       }
-      let portal = model.portal.update(SelfService(CreateMachineOrder))
+      let now = current_unix_ms()
+      if !recover_only && quote.expired(now) {
+        let generation = model.machine_clock_generation + 1L
+        return update(
+          { ..model, machine_clock_generation: generation, },
+          Outcome(MachineClockAdvanced(now, generation)),
+          emit,
+        )
+      }
+      if !model.demo_mode {
+        guard model.portal.membership is Some(membership) &&
+          membership.active &&
+          @enterprise_ui.selected_organization_header(model.portal) ==
+          Some(membership.organization_id) else {
+          return (model, @rabbita.none)
+        }
+      }
+      let portal = model.portal.update(
+        SelfService(
+          if recover_only {
+            RecoverMachineOrder
+          } else {
+            CreateMachineOrder
+          },
+        ),
+      )
       let next = { ..model, portal, }
       if model.demo_mode {
         (
@@ -4704,14 +4747,60 @@ fn update_message(
             ..next,
             portal: {
               ..portal,
-              self_service: { ..portal.self_service, action_loading: false, },
+              self_service: {
+                ..portal.self_service,
+                action_loading: false,
+                order_recovery_quote_id: None,
+              },
             },
           },
           @rabbita.none,
         )
       } else {
-        (next, machine_order_create_command(next, emit))
+        (
+          next,
+          machine_order_submission_command(
+            next,
+            quote.quote_id,
+            if recover_only {
+              OrderRecover
+            } else {
+              OrderSubmit
+            },
+            emit,
+          ),
+        )
       }
+    }
+    Portal(SelfService(RetryMachineCheckout(order_id))) => {
+      let state = model.portal.self_service
+      guard !model.demo_mode &&
+        state.step == ContractPayment &&
+        !state.action_loading &&
+        state.checkout_repair is Some(repair) &&
+        repair.order_id == order_id &&
+        repair.missing_record_confirmed &&
+        state.order is Some(order) &&
+        order.order_id == order_id &&
+        order.status == AwaitingPayment &&
+        state.quote is Some(quote) &&
+        quote.quote_id == order.quote_id &&
+        machine_order_creation_intent(quote.quote_id).order_id == order_id else {
+        return (model, @rabbita.none)
+      }
+      let portal = model.portal.update(
+        SelfService(RetryMachineCheckout(order_id)),
+      )
+      let next = { ..model, portal, }
+      (
+        next,
+        machine_order_submission_command(
+          next,
+          quote.quote_id,
+          CheckoutRetry,
+          emit,
+        ),
+      )
     }
     Portal(SelfService(CancelMachineOrder(order_id, generation))) => {
       guard !model.portal.self_service.action_loading &&
@@ -6188,69 +6277,93 @@ fn update_message(
         provider_requests,
       ),
     ) => {
+      let rental = model.portal.self_service
       let offerings = raw_offerings.map(machine_offering_view)
       let orders = raw_orders.map(order => machine_order_view(order, offerings))
-      let preferred_id = model.portal.self_service.order.map(value => {
-        value.order_id
-      })
+      let preferred_id = rental.order.map(value => value.order_id)
       let current = match preferred_id {
         Some(order_id) =>
           orders.iter().find_first(order => order.order_id == order_id)
         None => None
       }
-      (
-        {
-          ..model,
-          portal: {
-            ..model.portal,
-            self_service: {
-              ..model.portal.self_service,
-              offerings,
-              offerings_loading: false,
-              offerings_loaded: true,
-              offerings_error: None,
-              terms: match raw_terms {
-                Some(value) => machine_terms_view(value)
-                None => None
-              },
-              orders,
-              order: current,
-              step: if model.portal.self_service.step == ContractPayment &&
-                current.map_or(false, order => order.status != AwaitingPayment) {
-                Provisioning
+      let selected_raw = raw_orders
+        .iter()
+        .find_first(order => Some(order.order_id) == preferred_id)
+      let checkout = checkout_for_order(
+        selected_raw,
+        provider_requests,
+        current_unix_ms(),
+      )
+      let checking_order = rental.order_recovery_quote_id is Some(quote_id) &&
+        rental.quote.map(quote => quote.quote_id) == Some(quote_id)
+      let next = {
+        ..model,
+        machine_clock_generation: model.machine_clock_generation + 1L,
+        portal: {
+          ..model.portal,
+          self_service: {
+            ..rental,
+            offerings,
+            offerings_loading: false,
+            offerings_loaded: true,
+            offerings_error: None,
+            terms: match raw_terms {
+              Some(value) => machine_terms_view(value)
+              None => None
+            },
+            orders,
+            order: current,
+            step: if model.portal.self_service.step == ContractPayment &&
+              current.map_or(false, order => order.status != AwaitingPayment) {
+              Provisioning
+            } else {
+              model.portal.self_service.step
+            },
+            checkout,
+            checkout_repair: rental.checkout_repair.bind(repair => {
+              if checking_order {
+                Some(repair)
               } else {
-                model.portal.self_service.step
-              },
-              checkout: checkout_for_order(
-                current.filter(order => order.status == AwaitingPayment),
-                provider_requests,
-              ),
-              action_loading: false,
-              action_error: None,
+                selected_raw
+                .filter(order => {
+                  order.order_id == repair.order_id &&
+                  order.state == AwaitingPayment &&
+                  machine_payment_record(order, provider_requests) is None
+                })
+                .map(_ => { ..repair, missing_record_confirmed: true, })
+              }
+            }),
+            action_loading: checking_order && rental.action_loading,
+            action_error: if checking_order {
+              rental.action_error
+            } else {
+              None
             },
-            provider_requests,
           },
+          provider_requests,
         },
-        @rabbita.none,
-      )
+      }
+      (next, machine_clock_command(next, emit))
     }
-    Outcome(MachineQuoteLoaded(quote)) =>
-      (
-        {
-          ..model,
-          portal: {
-            ..model.portal,
-            self_service: {
-              ..model.portal.self_service,
-              quote: Some(machine_quote_view(quote)),
-              step: Quote,
-              action_loading: false,
-              action_error: None,
-            },
+    Outcome(MachineQuoteLoaded(quote)) => {
+      let next = {
+        ..model,
+        machine_clock_generation: model.machine_clock_generation + 1L,
+        portal: {
+          ..model.portal,
+          self_service: {
+            ..model.portal.self_service,
+            quote: Some(machine_quote_view(quote)),
+            order_recovery_quote_id: None,
+            order_checkout_enqueue_failed: false,
+            step: Quote,
+            action_loading: false,
+            action_error: None,
           },
         },
-        @rabbita.none,
-      )
+      }
+      (next, machine_clock_command(next, emit))
+    }
     Outcome(MachineTermsAccepted) =>
       (
         {
@@ -6275,44 +6388,8 @@ fn update_message(
         },
         @rabbita.none,
       )
-    Outcome(MachineOrderCreated(response)) => {
-      let order = machine_order_view(
-        response.order,
-        model.portal.self_service.offerings,
-      )
-      let orders = [
-        order,
-        ..model.portal.self_service.orders.filter(value => {
-          value.order_id != order.order_id
-        }),
-      ]
-      (
-        {
-          ..model,
-          portal: {
-            ..model.portal,
-            self_service: {
-              ..model.portal.self_service,
-              order: Some(order),
-              orders,
-              checkout: Some(machine_checkout_view(response.checkout)),
-              step: ContractPayment,
-              action_loading: false,
-              action_error: None,
-            },
-            success_message: Some(
-              portal_copy(
-                model.portal.locale,
-                "Machine order created. Payment remains untrusted until provider settlement is verified.",
-                "机器订单已创建；支付服务商结算验证完成前，付款状态保持不可信。",
-              ),
-            ),
-            error_message: None,
-          },
-        },
-        @rabbita.none,
-      )
-    }
+    Outcome(MachineOrderResolved(quote_id, result)) =>
+      apply_machine_order_submission(model, quote_id, result, emit)
     Outcome(MachineOrderUpdated(raw_order, action)) => {
       let order = machine_order_view(
         raw_order,
@@ -6335,6 +6412,7 @@ fn update_message(
               orders,
               step: Provisioning,
               checkout: None,
+              checkout_repair: None,
               action_loading: false,
               action_error: None,
             },

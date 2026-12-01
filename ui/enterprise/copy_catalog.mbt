@@ -340,7 +340,6 @@ priv enum EnterpriseCopyMessage {
   ReviewPrice
   ReviewPriceAndScope
   CalculatingAnAuthoritativeQuote
-  Dismiss
   Total
   ValidUntil
   AmountAvailabilityWindowAndTermsDigest
@@ -1172,7 +1171,6 @@ fn enterprise_copy(
       @i18n.copy(
         locale, "Calculating an authoritative quote…", "正在计算权威报价…",
       )
-    Dismiss => @i18n.copy(locale, "Dismiss", "关闭")
     Total => @i18n.copy(locale, "Total", "总额")
     ValidUntil => @i18n.copy(locale, "Valid until", "有效期至")
     AmountAvailabilityWindowAndTermsDigest =>

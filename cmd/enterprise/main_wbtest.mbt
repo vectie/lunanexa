@@ -1230,10 +1230,66 @@ test "machine order retry is bound to the immutable quote" {
 }
 
 ///|
+test "machine quote expiry changes the next action without submitting an order" {
+  let base = @enterprise_ui.demo_state()
+  let expiration = current_unix_ms() - 1000L
+  let quote = {
+    ..base.self_service.quote.unwrap(),
+    quote_id: "signed-expired-quote",
+    valid_until_unix_ms: expiration,
+  }
+  let model = {
+    ..gateway_auth_test_model(),
+    portal: {
+      ..base,
+      route: SelfService,
+      machine_access: {
+        ..base.machine_access,
+        machines: [],
+        now_unix_ms: expiration - 1L,
+      },
+      self_service: {
+        ..base.self_service,
+        step: Quote,
+        quote: Some(quote),
+        order: None,
+      },
+    },
+  }
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  assert_eq(machine_clock_deadline(model), Some(expiration))
+  let (ticked, _) = update(
+    model,
+    Outcome(MachineClockAdvanced(expiration, model.machine_clock_generation)),
+    emit,
+  )
+  assert_eq(machine_clock_deadline(ticked), None)
+  assert_true(quote.expired(ticked.portal.machine_access.now_unix_ms))
+  let (clicked, _) = update(
+    model,
+    Portal(SelfService(CreateMachineOrder)),
+    emit,
+  )
+  assert_true(quote.expired(clicked.portal.machine_access.now_unix_ms))
+  assert_eq(clicked.portal.self_service, model.portal.self_service)
+  assert_eq(
+    clicked.machine_clock_generation,
+    model.machine_clock_generation + 1L,
+  )
+  let (requoting, _) = update(clicked, Portal(SelfService(RequestQuote)), emit)
+  assert_true(requoting.portal.self_service.action_loading)
+  assert_eq(requoting.portal.self_service.step, Quote)
+  assert_eq(requoting.portal.self_service.order, None)
+  assert_true(requoting.portal.self_service.terms_accepted)
+  assert_eq(
+    machine_quote_intent(requoting.portal.self_service, "new-quote", "request").to_json(),
+    machine_quote_intent(clicked.portal.self_service, "new-quote", "request").to_json(),
+  )
+}
+
+///|
 test "machine order refresh recovers the newest submitted provider checkout URL" {
-  let order = machine_order_view(mock_machine_order(AwaitingPayment), [
-    machine_offering_view(mock_machine_offering(DedicatedEndpoint)),
-  ])
+  let order = mock_machine_order(AwaitingPayment)
   let digest = sha256_label("machine-order:" + order.order_id)
   let pending : @commercial_integrations.ExternalRecordView = {
     record_id: "checkout-pending",
@@ -1260,12 +1316,19 @@ test "machine order refresh recovers the newest submitted provider checkout URL"
     action_expires_unix_ms: Some(900000L),
     updated_unix_ms: 2000L,
   }
-  guard checkout_for_order(Some(order), [pending, submitted]) is Some(checkout) else {
+  guard checkout_for_order(Some(order), [pending, submitted], 2000L)
+    is Some(checkout) else {
     fail("expected correlated checkout")
   }
   assert_eq(checkout.state, "Submitted")
   assert_eq(checkout.action_url, Some("https://pay.example.test/resumed"))
-  assert_eq(checkout_for_order(None, [submitted]), None)
+  assert_eq(checkout_for_order(None, [submitted], 2000L), None)
+  assert_eq(checkout_for_order(Some(order), [submitted], 900000L), None)
+  let failed = { ..submitted, state: Failed, updated_unix_ms: 2001L, }
+  assert_eq(checkout_for_order(Some(order), [submitted, failed], 2001L), None)
+  let refund = { ..submitted, kind: PaymentRefund, }
+  let mismatched = { ..submitted, expected_amount_minor: Some(4900L), }
+  assert_eq(checkout_for_order(Some(order), [refund, mismatched], 2000L), None)
 }
 
 ///|
