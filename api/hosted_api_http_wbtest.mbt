@@ -3,6 +3,36 @@ async test "licensed hosted offers serve scoped OpenAI JSON and streams without 
   guard @env.get_env_var("LUNANEXA_TEST_DATABASE_URL") is Some(url) else {
     return
   }
+  exercise_hosted_supplier(url, None)
+}
+
+///|
+async test "configured HTTPS supplier serves scoped paid JSON and streams" {
+  match
+    (
+      @env.get_env_var("LUNANEXA_FIXTURE_TLS_CERT"),
+      @env.get_env_var("LUNANEXA_FIXTURE_TLS_KEY"),
+    ) {
+    (None, None) => ()
+    (Some(certificate), Some(key)) => {
+      guard @env.get_env_var("LUNANEXA_TEST_DATABASE_URL") is Some(url) else {
+        fail(
+          "HTTPS supplier fixture requires its disposable PostgreSQL database",
+        )
+      }
+      @async.with_timeout(30000, () => {
+        exercise_hosted_supplier(url, Some((certificate, key)))
+      })
+    }
+    _ => fail("HTTPS supplier fixture requires both its certificate and key")
+  }
+}
+
+///|
+async fn exercise_hosted_supplier(
+  url : String,
+  certificate_files : (String, String)?,
+) -> Unit {
   billing_fixture_database_mutex.acquire()
   defer billing_fixture_database_mutex.release()
   let directory = @fs.tmpdir(prefix="lunanexa-hosted-api-http-")
@@ -39,6 +69,13 @@ async test "licensed hosted offers serve scoped OpenAI JSON and streams without 
     display_name: "Hosted API HTTP project",
     created_unix_ms: now,
   })
+  commercial.add_project({
+    project_id: "hosted-ungranted-project",
+    organization_id: "hosted-http-org",
+    cost_center_id: "hosted-http-center",
+    display_name: "Unlicensed project",
+    created_unix_ms: now,
+  })
   let intent : @access.ApiKeyIssueIntent = {
     key_id: "hosted-http-key",
     tenant_ref: "hosted-http-tenant",
@@ -59,8 +96,30 @@ async test "licensed hosted offers serve scoped OpenAI JSON and streams without 
       { ..intent, key_id: "legacy-key", allowed_models: [], },
       now,
     ).secret
+  let ungranted = access.issue(
+      {
+        ..intent,
+        key_id: "ungranted-key",
+        project_id: "hosted-ungranted-project",
+      },
+      now,
+    ).secret
   let upstream = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
+  defer upstream.close()
+  let supplier_tls = match certificate_files {
+    Some((certificate, key)) =>
+      Some(
+        (
+          @socket.TcpServer(@socket.Addr::parse("127.0.0.1:0")),
+          certificate,
+          key,
+        ),
+      )
+    None => None
+  }
+  defer (if supplier_tls is Some((listener, _, _)) { listener.close() })
   let entrance = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
+  defer entrance.close()
   let fixture_runtime = @runtimes.OpenAiTextRuntime::native(
       "http://\{upstream.addr}/v1/chat/completions",
       "fixture-provider-key",
@@ -73,12 +132,12 @@ async test "licensed hosted offers serve scoped OpenAI JSON and streams without 
     .with_served_model_name("vendor/model-2")
   let offer : @commercial.HostedApiOffer = {
     offer_id: "hosted-http-offer",
-    version: "published-price-v1",
+    version: "published-price-\{now}",
     model_alias: "hosted.fixture",
     display_name: "Fixture product",
     publisher: "Fixture publisher",
-    state: Published,
-    price_per_request: @commercial.money(13L, "CNY", 2),
+    state: Draft,
+    price_per_request: @commercial.money(1L, "CNY", 2),
     effective_from_unix_ms: now,
     effective_until_unix_ms: now + 60000L,
     maximum_input_bytes: 4096,
@@ -99,7 +158,11 @@ async test "licensed hosted offers serve scoped OpenAI JSON and streams without 
     upstreams: [
       {
         model_alias: offer.model_alias,
-        api_base: "https://partner.invalid/private/v1",
+        api_base: match supplier_tls {
+          Some((listener, _, _)) =>
+            "https://localhost:\{listener.addr.port()}/private/v1"
+          None => "https://partner.invalid/private/v1"
+        },
         provider_model: "vendor/model-2",
         credential_ref: "fixture-provider",
       },
@@ -120,7 +183,7 @@ async test "licensed hosted offers serve scoped OpenAI JSON and streams without 
       created_unix_ms: now,
     }),
   )
-  let service = ApiService::new(
+  let base = ApiService::new(
       durable, fixture_runtime, "fixture-operator", "fixture-static", "node", "test",
     )
     .with_access_store(access)
@@ -131,13 +194,52 @@ async test "licensed hosted offers serve scoped OpenAI JSON and streams without 
       @commercial_integrations.IntegrationStore::new(),
       database,
     )
-    .with_hosted_api(config, provider_credentials)
+  let operator = { "Authorization": "Bearer fixture-operator" }
+  let publish : Json = {
+    "model_alias": offer.model_alias,
+    "expected_version": offer.version,
+    "expected_state": "Draft",
+    "state": "Published",
+  }
+  let unbound = base.with_hosted_api({ ..config, upstreams: [], }, Map([]))
+  let refused = unbound.handle(
+    Post,
+    "/v1/operator/hosted-api/offers:state",
+    operator,
+    publish.stringify(),
+  )
+  assert_eq(refused.status, 409, msg=refused.body)
+  assert_true(refused.body.contains("HostedApiOfferStateUnavailable"))
+  let service = base.with_hosted_api(config, provider_credentials)
   service.persist_commercial_state()
   let enterprise_headers = {
     "Authorization": "Bearer fixture-static",
     "X-LunaNexa-Subject": intent.subject_ref,
     "X-LunaNexa-Organization": intent.organization_id,
   }
+  let draft = service.handle(
+    Get,
+    "/v1/portal/self/hosted-api/offers",
+    enterprise_headers,
+    "",
+  )
+  assert_eq(draft.status, 200, msg=draft.body)
+  assert_true(@json.parse(draft.body) is { "offers": [], .. })
+  let published = service.handle(
+    Post,
+    "/v1/operator/hosted-api/offers:state",
+    operator,
+    publish.stringify(),
+  )
+  assert_eq(published.status, 200, msg=published.body)
+  assert_true(
+    @json.parse(published.body)
+    is {
+      "offers": [{ "state": "Published", .. }],
+      "configured_models": ["hosted.fixture"],
+      ..
+    },
+  )
   let catalog = service.handle(
     Get,
     "/v1/portal/self/hosted-api/offers",
@@ -165,6 +267,15 @@ async test "licensed hosted offers serve scoped OpenAI JSON and streams without 
     "expires_unix_ms": Json(intent.expires_unix_ms),
     "maximum_requests": Json(intent.maximum_requests),
   }
+  let denied_issue = service.handle(
+    Post,
+    "/v1/portal/self/api-keys",
+    enterprise_headers,
+    key_intent
+    .stringify()
+    .replace(old=intent.project_id, new="hosted-ungranted-project"),
+  )
+  assert_true(denied_issue.status == 403 || denied_issue.status == 409)
   let key = service.handle(
     Post,
     "/v1/portal/self/api-keys",
@@ -175,8 +286,10 @@ async test "licensed hosted offers serve scoped OpenAI JSON and streams without 
   guard @json.parse(key.body) is { "secret": String(token), .. } else {
     fail("hosted key response omitted its secret")
   }
-  // The loopback transport here is injected only by this package fixture.
-  service.hosted_api.unwrap().runtimes[offer.model_alias] = fixture_runtime
+  if supplier_tls is None {
+    // The regular PostgreSQL test needs no TLS setup or openssl executable.
+    service.hosted_api.unwrap().runtimes[offer.model_alias] = fixture_runtime
+  }
   let listed = service.handle(
     Get,
     "/v1/models",
@@ -195,31 +308,55 @@ async test "licensed hosted offers serve scoped OpenAI JSON and streams without 
   )
   assert_eq(inventory.status, 200)
   assert_true(inventory.body.contains("Fixture product"))
-  for private in ["fixture-provider", "partner.invalid", "vendor/model-2"] {
+  for
+    private in [
+      "fixture-provider", "partner.invalid", "localhost:", "vendor/model-2",
+    ] {
     assert_false(inventory.body.contains(private))
   }
   let mut calls = 0
+  let respond = fn(path : String, authorization : String?, value : Json) raise {
+    let expected_path = if supplier_tls is Some(_) {
+      "/private/v1/chat/completions"
+    } else {
+      "/v1/chat/completions"
+    }
+    assert_eq(path, expected_path)
+    assert_eq(authorization, Some("Bearer fixture-provider-key"))
+    assert_true(value is { "model": "vendor/model-2", "max_tokens": 32, .. })
+    calls += 1
+    if value is { "stream": true, .. } {
+      (
+        "text/event-stream", "data: {\"choices\":[{\"delta\":{\"content\":\"stream-ok\"},\"finish_reason\":null}]}\n\ndata: [DONE]\n\n",
+      )
+    } else {
+      (
+        "application/json", "{\"choices\":[{\"message\":{\"content\":\"json-ok\"},\"finish_reason\":\"stop\"}]}",
+      )
+    }
+  }
   @async.with_task_group(group => {
-    group.spawn_bg(no_wait=true, () => {
-      upstream.run_forever((_, body, connection) => {
-        let value = @json.parse(body.read_all().text())
-        assert_true(
-          value is { "model": "vendor/model-2", "max_tokens": 32, .. },
-        )
-        calls += 1
-        connection.send_response(200, "OK", extra_headers={})
-        if value is { "stream": true, .. } {
-          connection.write_string(
-            "data: {\"choices\":[{\"delta\":{\"content\":\"stream-ok\"},\"finish_reason\":null}]}\n\ndata: [DONE]\n\n",
-          )
-        } else {
-          connection.write_string(
-            "{\"choices\":[{\"message\":{\"content\":\"json-ok\"},\"finish_reason\":\"stop\"}]}",
-          )
-        }
-        connection.end_response()
-      })
-    })
+    match supplier_tls {
+      Some((listener, certificate, key)) =>
+        group.spawn_bg(no_wait=true, () => {
+          serve_https_supplier_fixture(listener, certificate, key, respond)
+        })
+      None =>
+        group.spawn_bg(no_wait=true, () => {
+          upstream.run_forever((request, body, connection) => {
+            let (content_type, response) = respond(
+              request.path,
+              request.headers.get("authorization"),
+              @json.parse(body.read_all().text()),
+            )
+            connection.send_response(200, "OK", extra_headers={
+              "Content-Type": content_type,
+            })
+            connection.write_string(response)
+            connection.end_response()
+          })
+        })
+    }
     group.spawn_bg(no_wait=true, () => service.serve_on(entrance))
     let call = async fn(secret : String, reply_key : String, stream : Bool) {
       let client = @http.post_stream(
@@ -240,7 +377,7 @@ async test "licensed hosted offers serve scoped OpenAI JSON and streams without 
       let head = client.end_request()
       (head.code, client.read_all().text())
     }
-    for denied in [foreign, legacy, "fixture-static"] {
+    for denied in [foreign, legacy, ungranted, "fixture-static"] {
       let (status, _) = call(denied, "denied", false)
       assert_true(status == 401 || status == 403)
     }
@@ -248,12 +385,18 @@ async test "licensed hosted offers serve scoped OpenAI JSON and streams without 
     let (status, body) = call(token, "hosted-http-json", false)
     assert_eq(status, 200, msg=body)
     assert_true(body.contains("json-ok"))
+    assert_false(
+      body.contains("vendor/model-2") || body.contains("fixture-provider"),
+    )
     let (status, body) = call(token, "hosted-http-sse", true)
     assert_eq(status, 200, msg=body)
     assert_true(body.contains("stream-ok") && body.contains("data: [DONE]"))
     let (status, body) = call(token, "hosted-http-sse", true)
     assert_eq(status, 200, msg=body)
     assert_true(body.contains("stream-ok"))
+    let (status, body) = call(token, "hosted-http-json", false)
+    assert_eq(status, 200, msg=body)
+    assert_true(body.contains("json-ok"))
     let (status, body) = call(token, "hosted-http-quota", false)
     assert_eq(status, 429, msg=body)
     assert_true(body.contains("QuotaExceeded"))
@@ -267,8 +410,26 @@ async test "licensed hosted offers serve scoped OpenAI JSON and streams without 
       entry.rate_card_version == offer.version
     }),
   )
-  assert_true(result.usage_observations.all(usage => usage.node_id == ""))
-  let operator = { "Authorization": "Bearer fixture-operator" }
+  assert_eq(
+    result.ledger_entries[0].amount.add(result.ledger_entries[1].amount),
+    @commercial.money(2L, "CNY", 2),
+  )
+  let persisted = database
+    .load_snapshot("commercial", @commercial.snapshot_schema_version)
+    .unwrap()
+  let after_reload = @commercial.CommercialStore::from_durable_snapshot(
+    @json.from_json(@json.parse(persisted)),
+  )
+  assert_eq(after_reload.snapshot(intent.organization_id), result)
+  assert_eq(result.usage_observations.length(), 2)
+  assert_true(
+    result.usage_observations.all(usage => {
+      usage.node_id == "" &&
+      usage.meter == @commercial.HOSTED_API_REQUEST_METER &&
+      usage.quantity == 1L &&
+      usage.unit == "request"
+    }),
+  )
   let stale = service.handle(
     Post,
     "/v1/operator/hosted-api/offers:state",
@@ -280,12 +441,91 @@ async test "licensed hosted offers serve scoped OpenAI JSON and streams without 
     Post,
     "/v1/operator/hosted-api/offers:state",
     operator,
-    "{\"model_alias\":\"hosted.fixture\",\"expected_version\":\"published-price-v1\",\"expected_state\":\"Published\",\"state\":\"Paused\"}",
+    (
+      {
+        "model_alias": offer.model_alias,
+        "expected_version": offer.version,
+        "expected_state": "Published",
+        "state": "Paused",
+      } : Json).stringify(),
   )
   assert_eq(pause.status, 200, msg=pause.body)
+  let hidden = service.handle(
+    Get,
+    "/v1/portal/self/hosted-api/offers",
+    enterprise_headers,
+    "",
+  )
+  assert_eq(hidden.status, 200, msg=hidden.body)
+  assert_true(@json.parse(hidden.body) is { "offers": [], .. })
   let reopened = service.with_hosted_api(config, provider_credentials)
   assert_eq(
     reopened.hosted_api.unwrap().catalog.offer(offer.model_alias).unwrap().state,
     Paused,
   )
+}
+
+///|
+#warnings("-alert_internal")
+async fn serve_https_supplier_fixture(
+  listener : @socket.TcpServer,
+  certificate : String,
+  key : String,
+  respond : (String, String?, Json) -> (String, String) raise,
+) -> Unit {
+  // The fixed local fixture only accepts the requests made by this test's
+  // configured runtime. No proxy or injected runtime stands in for HTTPS.
+  listener.run_forever(allow_failure=false, (tcp, _) => {
+    let tls = @tls.Tls::server(
+      tcp,
+      private_key_file=key,
+      private_key_type=PEM,
+      certificate_file=certificate,
+      certificate_type=PEM,
+    ) catch {
+      @tls.ConnectionClosed => return
+      error => fail("fixture TLS handshake failed: \{Repr(error)}")
+    }
+    defer tls.close()
+    let header = tls.read_until("\r\n\r\n") catch {
+      @tls.ConnectionClosed => return
+      error =>
+        fail("fixture could not read HTTPS request headers: \{Repr(error)}")
+    }
+    guard header is Some(head) && head.length() <= 8192 else {
+      fail("the supplier fixture expected HTTP headers")
+    }
+    let lines = head.split("\r\n")
+    guard lines.next() is Some(request_line) &&
+      request_line.split(" ").to_array() is ["POST", path, "HTTP/1.1"] else {
+      fail("the supplier fixture expected an HTTP POST")
+    }
+    let mut length = 0
+    let mut authorization = None
+    for view in lines {
+      let line = view.to_owned()
+      let lower = line.to_lower()
+      if lower.has_prefix("content-length: ") {
+        length = @string.parse_int(
+          line["content-length: ".length():].to_owned(),
+        )
+      }
+      if lower.has_prefix("authorization: ") {
+        authorization = Some(line["authorization: ".length():].to_owned())
+      }
+    }
+    guard length > 0 && length <= 8192 else {
+      fail("unexpected fixture body length")
+    }
+    let bytes = tls.read_exactly(length) catch {
+      error => fail("fixture could not read HTTPS request body: \{Repr(error)}")
+    }
+    let body = @json.parse(@utf8.decode(bytes))
+    let (content_type, response) = respond(path.to_owned(), authorization, body)
+    tls.write(
+      "HTTP/1.1 200 OK\r\nContent-Type: \{content_type}\r\nContent-Length: \{@utf8.encode(response).length()}\r\nConnection: close\r\n\r\n\{response}",
+    ) catch {
+      error => fail("fixture could not write HTTPS response: \{Repr(error)}")
+    }
+  })
 }

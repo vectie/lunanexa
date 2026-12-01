@@ -172,6 +172,17 @@ in the mounted Secret. Add network access for the approved HTTPS destination
 or an isolated egress gateway on the controller plane. The default policy
 keeps general Internet egress closed.
 
+Run `ulimit -s unlimited && moon run scripts/test-hosted-api-https.mbtx`
+from the repository root to exercise the sale before any provider credentials
+are available. The fixture uses a temporary PostgreSQL cluster and local HTTPS
+supplier, with its certificate authority trusted only for the test. It exercises
+draft publication, project access, key issuance, JSON and streaming requests,
+replay, and two ¥0.01 charges in the test ledger. It requires OpenSSL, `initdb`
+and `pg_ctl`. On macOS, when the system LibreSSL ignores the temporary CA,
+set `LUNANEXA_FIXTURE_OPENSSL_LIB` to a local OpenSSL 3 library, for example
+`/opt/homebrew/opt/openssl@3/lib/libssl.3.dylib`. The override applies only to
+the test subprocess.
+
 Verify the partner response with an authorized project before opening access
 more broadly. Management can publish or pause a configured offer from the
 third-party API page. The operator's change is saved to PostgreSQL and is

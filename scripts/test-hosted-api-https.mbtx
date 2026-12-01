@@ -1,0 +1,115 @@
+----
+import {
+  "moonbitlang/async@0.22.11",
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/process",
+  "moonbitlang/async@0.22.11/socket",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+async fn checked_run(
+  command : String,
+  args : Array[String],
+  extra_env~ : Map[String, String] = Map([]),
+) -> Unit {
+  let (status, output) = @process.collect_output_merged(
+    command,
+    args,
+    extra_env~,
+  )
+  guard status == 0 else {
+    fail("\{command} exited with status \{status}\n\{output.text()}")
+  }
+}
+
+///|
+// Run from the repository root with the native linker stack limit lifted.
+// Requires OpenSSL, initdb and pg_ctl on PATH. The regular PG suite is unchanged.
+// On macOS versions where system LibreSSL ignores the fixture CA environment,
+// set LUNANEXA_FIXTURE_OPENSSL_LIB to the locally installed OpenSSL libssl dylib.
+// Only the native test subprocess uses that library and the disposable CA.
+async fn main {
+  let directory = @fs.realpath(@fs.tmpdir(prefix="lunanexa-hosted-https-"))
+  let data = directory + "/postgres"
+  defer @async.protect_from_cancel(() => {
+    if @fs.exists(data + "/postmaster.pid") {
+      checked_run("pg_ctl", ["-D", data, "-m", "fast", "stop"])
+    }
+    @fs.rmdir(directory, recursive=true)
+  })
+  let certificate = directory + "/certificate.pem"
+  let key = directory + "/key.pem"
+  let root = directory + "/root.pem"
+  let root_key = directory + "/root-key.pem"
+  let csr = directory + "/certificate.csr"
+  let extensions = directory + "/leaf.cnf"
+  checked_run("openssl", [
+    "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=Hosted API Fixture CA",
+    "-addext", "basicConstraints=critical,CA:TRUE", "-keyout", root_key, "-out",
+    root,
+  ])
+  checked_run("openssl", [
+    "req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=localhost", "-keyout",
+    key, "-out", csr,
+  ])
+  @fs.write_file(
+    extensions, "subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\n",
+  )
+  checked_run("openssl", [
+    "x509", "-req", "-in", csr, "-CA", root, "-CAkey", root_key, "-CAcreateserial",
+    "-out", certificate, "-days", "1", "-extfile", extensions,
+  ])
+  checked_run("openssl", [
+    "verify", "-CAfile", root, "-verify_hostname", "localhost", "-purpose", "sslserver",
+    certificate,
+  ])
+  let roots = directory + "/trust"
+  @fs.mkdir(roots)
+  @fs.write_file(roots + "/fixture.pem", @fs.read_file(root).text())
+  checked_run("openssl", ["rehash", "-compat", roots])
+  let test_env = {
+    "SSL_CERT_FILE": root,
+    "SSL_CERT_DIR": roots,
+    "LUNANEXA_FIXTURE_TLS_CERT": certificate,
+    "LUNANEXA_FIXTURE_TLS_KEY": key,
+  }
+  if @env.get_env_var("LUNANEXA_FIXTURE_OPENSSL_LIB") is Some(path) {
+    let library = @fs.realpath(path)
+    guard library.has_suffix(".dylib") else {
+      fail(
+        "LUNANEXA_FIXTURE_OPENSSL_LIB requires the installed macOS OpenSSL dylib",
+      )
+    }
+    let libraries = directory + "/libraries"
+    @fs.mkdir(libraries)
+    @fs.symlink(target=library, libraries + "/libssl.48.dylib")
+    test_env["DYLD_LIBRARY_PATH"] = libraries
+  }
+  checked_run("initdb", ["-D", data, "-A", "trust", "-U", "lunanexa"])
+  let port_probe = @socket.TcpServer(@socket.Addr::parse("127.0.0.1:0"))
+  let port = port_probe.addr.port()
+  port_probe.close()
+  checked_run("pg_ctl", [
+    "-D",
+    data,
+    "-l",
+    directory + "/postgres.log",
+    "-o",
+    "-h 127.0.0.1 -p \{port} -c unix_socket_directories=''",
+    "start",
+  ])
+  test_env["LUNANEXA_TEST_DATABASE_URL"] = "postgresql://lunanexa@127.0.0.1:\{port}/postgres?sslmode=disable"
+  checked_run(
+    "moon",
+    [
+      "test", "--target", "native", "--deny-warn", "--target-dir", "_build/hosted-api-https",
+      "api/hosted_api_http_wbtest.mbt",
+    ],
+    extra_env=test_env,
+  )
+  println(
+    "Verified configured HTTPS, draft publication, scoped key, JSON, SSE, replay, quota and CNY 0.02 total.",
+  )
+}
