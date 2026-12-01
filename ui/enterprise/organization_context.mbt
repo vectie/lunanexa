@@ -24,6 +24,8 @@ fn clear_organization_data(state : EnterpriseState) -> EnterpriseState {
     lease_requests: [],
     notifications: [],
     notification_preferences: [],
+    inbox_status: Idle,
+    notification_preferences_status: Idle,
     machine_access: {
       ..empty.machine_access,
       locale: state.locale,

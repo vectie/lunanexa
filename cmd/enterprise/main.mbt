@@ -378,8 +378,6 @@ priv enum Outcome {
     Array[@enterprise_ui.EnterpriseCostCenterRow],
     String,
     Array[@portal.EnterpriseModelSummary],
-    Array[@notifications.NotificationRecord],
-    Array[@notifications.NotificationPreferenceView],
     Array[@nodelease.CustomerExclusiveMachineView],
     Array[@offline.CommercialOrder],
     Array[@offline_commerce.OfflineArtifactSummary],
@@ -401,6 +399,14 @@ priv enum Outcome {
   LeaseCreated(@portal.EnterpriseLeaseRequest)
   NotificationRead(@notifications.NotificationRecord)
   NotificationPreferenceUpdated(@notifications.NotificationPreferenceView)
+  NotificationInboxLoaded(
+    Result[Array[@notifications.NotificationRecord], String],
+    String?,
+  )
+  NotificationPreferencesLoaded(
+    Result[Array[@notifications.NotificationPreferenceView], String],
+    (@notifications.NotificationTopic, Bool)?,
+  )
   MachineTerminated(@nodelease.CustomerExclusiveMachineView)
   CredentialRedeemed(@credential.CredentialHandoffRedemption)
   MachineAccessRefreshed(
@@ -1840,8 +1846,6 @@ async fn load_self(
   Array[@enterprise_ui.EnterpriseCostCenterRow],
   String,
   Array[@portal.EnterpriseModelSummary],
-  Array[@notifications.NotificationRecord],
-  Array[@notifications.NotificationPreferenceView],
   Array[@nodelease.CustomerExclusiveMachineView],
   Array[@offline.CommercialOrder],
   Array[@offline_commerce.OfflineArtifactSummary],
@@ -1898,18 +1902,6 @@ async fn load_self(
   } noraise {
     value => value
   }
-  let notifications : Array[@notifications.NotificationRecord] = try
-    @json.from_json(@json.parse(model.request("GET", "/v1/notifications/self")))
-  catch {
-    _ => []
-  } noraise {
-    value => value
-  }
-  let notification_preferences : Array[
-    @notifications.NotificationPreferenceView,
-  ] = @json.from_json(
-    @json.parse(model.request("GET", "/v1/notifications/self/preferences")),
-  )
   let machines = request_machine_access(model)
   // Orders and referenced evidence are authority-bearing. A partial response
   // must remain an error instead of looking like an empty commercial record.
@@ -2032,9 +2024,8 @@ async fn load_self(
   }
   (
     view, account, trial, browser_sessions, cost_centers, provisional_spend, models,
-    notifications, notification_preferences, machines, orders, artifacts, contract_manifest,
-    contract_packets, contract_events, contract_governance, desktop_client, api_keys,
-    provider_requests, payment_checkout_quote,
+    machines, orders, artifacts, contract_manifest, contract_packets, contract_events,
+    contract_governance, desktop_client, api_keys, provider_requests, payment_checkout_quote,
   )
 }
 
@@ -2114,46 +2105,6 @@ async fn submit_lease(model : AppModel) -> @portal.EnterpriseLeaseRequest {
     .to_json()
     .stringify()
   let response = model.request("POST", "/v1/portal/lease-requests", body~)
-  @json.from_json(@json.parse(response))
-}
-
-///|
-async fn mark_notification_read(
-  model : AppModel,
-  notification_id : String,
-  generation : Int64,
-) -> @notifications.NotificationRecord {
-  let body = "{\"expected_generation\":\"\{generation}\"}"
-  let response = model.request(
-    "POST",
-    "/v1/notifications/self/\{notification_id}:read",
-    body~,
-  )
-  @json.from_json(@json.parse(response))
-}
-
-///|
-async fn update_notification_preference(
-  model : AppModel,
-  topic : @notifications.NotificationTopic,
-  email_enabled : Bool,
-) -> @notifications.NotificationPreferenceView {
-  let body = Json({
-    "topic": topic.to_json(),
-    "channels": if email_enabled {
-      let channels : Array[@notifications.NotificationChannel] = [InApp, Email]
-      Json(channels)
-    } else {
-      let channels : Array[@notifications.NotificationChannel] = [InApp]
-      Json(channels)
-    },
-    "minimum_severity": @notifications.NotificationSeverity::Information.to_json(),
-  }).stringify()
-  let response = model.request(
-    "PUT",
-    "/v1/notifications/self/preferences",
-    body~,
-  )
   @json.from_json(@json.parse(response))
 }
 
@@ -2719,8 +2670,6 @@ fn load_command(
         cost_centers,
         provisional_spend,
         models,
-        notifications,
-        notification_preferences,
         machines,
         orders,
         artifacts,
@@ -2742,8 +2691,6 @@ fn load_command(
           cost_centers,
           provisional_spend,
           models,
-          notifications,
-          notification_preferences,
           machines,
           orders,
           artifacts,
@@ -2865,54 +2812,6 @@ fn offline_artifact_download_command(
         )
     } noraise {
       filename => ArtifactDownloaded(filename)
-    }
-  })
-}
-
-///|
-fn notification_read_command(
-  model : AppModel,
-  notification_id : String,
-  generation : Int64,
-  emit : @rabbita.Emit[AppMessage],
-) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
-    try mark_notification_read(model, notification_id, generation) catch {
-      error =>
-        Failed(
-          model.portal.locale,
-          portal_copy(
-            model.portal.locale,
-            "Unable to update notification: \{error.to_string()}",
-            "无法更新通知：\{error.to_string()}",
-          ),
-        )
-    } noraise {
-      value => NotificationRead(value)
-    }
-  })
-}
-
-///|
-fn notification_preference_command(
-  model : AppModel,
-  topic : @notifications.NotificationTopic,
-  email_enabled : Bool,
-  emit : @rabbita.Emit[AppMessage],
-) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
-    try update_notification_preference(model, topic, email_enabled) catch {
-      error =>
-        Failed(
-          model.portal.locale,
-          portal_copy(
-            model.portal.locale,
-            "Unable to update delivery preferences: \{error.to_string()}",
-            "无法更新投递偏好：\{error.to_string()}",
-          ),
-        )
-    } noraise {
-      value => NotificationPreferenceUpdated(value)
     }
   })
 }
@@ -3730,7 +3629,7 @@ fn update(
   } else {
     next
   }
-  if next.can_read_hosted_api_offers() &&
+  let (next, cmd) = if next.can_read_hosted_api_offers() &&
     (
       !model.can_read_hosted_api_offers() ||
       model.session_generation != next.session_generation ||
@@ -3739,6 +3638,21 @@ fn update(
     ) {
     let (next, refresh) = refresh_hosted_api_offers(next, emit)
     (next, @rabbita.batch([cmd, refresh]))
+  } else {
+    (next, cmd)
+  }
+  if next.can_read_notifications() &&
+    (
+      !model.can_read_notifications() ||
+      model.session_generation != next.session_generation
+    ) {
+    let (next, inbox) = refresh_notification_section(next, Inbox, emit)
+    let (next, preferences) = refresh_notification_section(
+      next,
+      Preferences,
+      emit,
+    )
+    (next, @rabbita.batch([cmd, inbox, preferences]))
   } else {
     (next, cmd)
   }
@@ -5351,59 +5265,11 @@ fn update_message(
       }
     }
     Portal(MarkNotificationRead(notification_id, generation)) =>
-      if model.demo_mode {
-        let notifications = [
-          for value in model.portal.notifications => {
-            if value.event.notification_id == notification_id {
-              {
-                ..value,
-                lifecycle: Read,
-                generation: value.generation + 1L,
-                updated_unix_ms: current_unix_ms(),
-              }
-            } else {
-              value
-            }
-          }
-        ]
-        (
-          { ..model, portal: { ..model.portal, notifications, }, },
-          @rabbita.none,
-        )
-      } else {
-        (
-          model,
-          notification_read_command(model, notification_id, generation, emit),
-        )
-      }
+      notification_read(model, notification_id, generation, emit)
     Portal(SetNotificationEmail(topic, enabled)) =>
-      if model.demo_mode {
-        let updated : @notifications.NotificationPreferenceView = {
-          topic,
-          channels: if enabled {
-            [InApp, Email]
-          } else {
-            [InApp]
-          },
-          minimum_severity: Information,
-          updated_unix_ms: current_unix_ms(),
-        }
-        (
-          {
-            ..model,
-            portal: {
-              ..model.portal,
-              notification_preferences: replace_notification_preference(
-                model.portal.notification_preferences,
-                updated,
-              ),
-            },
-          },
-          @rabbita.none,
-        )
-      } else {
-        (model, notification_preference_command(model, topic, enabled, emit))
-      }
+      change_notification_email(model, topic, enabled, emit)
+    Portal(RefreshNotifications(section)) =>
+      refresh_notification_section(model, section, emit)
     Portal(RefreshHostedApiOffers) => refresh_hosted_api_offers(model, emit)
     Portal(MachineAccess(RefreshMachines)) =>
       refresh_machine_access(model, emit)
@@ -6460,8 +6326,6 @@ fn update_message(
         cost_centers,
         provisional_spend,
         models,
-        notifications,
-        notification_preferences,
         machines,
         orders,
         artifacts,
@@ -6544,8 +6408,6 @@ fn update_message(
               Some(value.organization_id) => value.project_id
             _ => model.portal.project_id
           },
-          notifications,
-          notification_preferences,
           machine_access: {
             ..model.portal.machine_access,
             machines,
@@ -6958,7 +6820,12 @@ fn update_message(
       }
       start_rental_wait(next, emit)
     }
-    Outcome(NotificationRead(notification)) =>
+    Outcome(NotificationInboxLoaded(result, read)) =>
+      apply_notification_inbox(model, result, read, emit)
+    Outcome(NotificationPreferencesLoaded(result, desired)) =>
+      apply_notification_preferences(model, result, desired, emit)
+    Outcome(NotificationRead(notification)) if model.portal.inbox_status ==
+      Saving =>
       (
         {
           ..model,
@@ -6968,19 +6835,13 @@ fn update_message(
               model.portal.notifications,
               notification,
             ),
-            success_message: Some(
-              portal_copy(
-                model.portal.locale,
-                "Notification marked as read.",
-                "通知已标记为已读。",
-              ),
-            ),
-            error_message: None,
+            inbox_status: Ready,
           },
         },
         @rabbita.none,
       )
-    Outcome(NotificationPreferenceUpdated(preference)) =>
+    Outcome(NotificationPreferenceUpdated(preference)) if model.portal.notification_preferences_status ==
+      Saving =>
       (
         {
           ..model,
@@ -6990,19 +6851,13 @@ fn update_message(
               model.portal.notification_preferences,
               preference,
             ),
-            loading: false,
-            success_message: Some(
-              portal_copy(
-                model.portal.locale,
-                "Delivery preferences updated.",
-                "投递偏好已更新。",
-              ),
-            ),
-            error_message: None,
+            notification_preferences_status: Ready,
           },
         },
         @rabbita.none,
       )
+    Outcome(NotificationRead(_) | NotificationPreferenceUpdated(_)) =>
+      (model, @rabbita.none)
     Outcome(MachineTerminated(machine)) =>
       (
         {

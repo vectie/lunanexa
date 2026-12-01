@@ -231,6 +231,8 @@ pub(all) struct EnterpriseState {
   lease_requests : Array[@portal.EnterpriseLeaseRequest]
   notifications : Array[@notifications.NotificationRecord]
   notification_preferences : Array[@notifications.NotificationPreferenceView]
+  inbox_status : NotificationStatus
+  notification_preferences_status : NotificationStatus
   machine_access : @machine_access.MachineAccessState
   offline_commerce : @offline_commerce.OfflineCommerceState
   contract_documents : @contract_documents.ContractDocumentsState
@@ -318,6 +320,7 @@ pub(all) enum EnterpriseMessage {
   Delivery(DeliveryMessage)
   MarkNotificationRead(String, Int64)
   SetNotificationEmail(@notifications.NotificationTopic, Bool)
+  RefreshNotifications(NotificationSection)
   MachineAccess(@machine_access.MachineAccessMessage)
   OfflineCommerce(@offline_commerce.OfflineCommerceMessage)
   ContractDocuments(@contract_documents.ContractDocumentsMessage)
@@ -365,6 +368,8 @@ pub fn default_state(now_unix_ms : Int64) -> EnterpriseState {
     lease_requests: [],
     notifications: [],
     notification_preferences: [],
+    inbox_status: Idle,
+    notification_preferences_status: Idle,
     machine_access: @machine_access.default_state(@i18n.default_locale()),
     offline_commerce: @offline_commerce.default_state(
       @i18n.default_locale(),
@@ -702,6 +707,8 @@ pub fn demo_state_at(now : Int64) -> EnterpriseState {
         updated_unix_ms: now - 3600000L,
       },
     ],
+    inbox_status: Ready,
+    notification_preferences_status: Ready,
     notifications: [
       {
         event: {
@@ -1532,9 +1539,9 @@ pub fn EnterpriseState::update(
       }
     RefreshDesktopStatus =>
       { ..self, loading: true, success_message: None, error_message: None, }
-    MarkNotificationRead(_, _) => self
-    SetNotificationEmail(_, _) =>
-      { ..self, loading: true, success_message: None, error_message: None, }
+    MarkNotificationRead(_, _)
+    | SetNotificationEmail(_, _)
+    | RefreshNotifications(_) => self
     MachineAccess(message) =>
       { ..self, machine_access: self.machine_access.update(message), }
     OfflineCommerce(OpenContractDocuments(order_id)) =>
@@ -4730,27 +4737,12 @@ fn notification_preference_row(
   @html.li(class="record-card", [
     @html.div(class="record-main", [
       @html.h3(copy(state.locale, english, chinese)),
-      @html.p(
-        copy(
-          state.locale,
-          if enabled {
-            "Email delivery is on."
-          } else {
-            "In-app only."
-          },
-          if enabled {
-            "电子邮件投递已开启。"
-          } else {
-            "仅站内通知。"
-          },
-        ),
-      ),
     ]),
     @html.div(class="record-actions", [
       @html.button(
         type_="button",
         class="quiet-button",
-        disabled=state.loading,
+        disabled=state.notification_preferences_status == Saving,
         on_click=command(emit, SetNotificationEmail(topic, !enabled)),
         copy(
           state.locale,
@@ -4779,10 +4771,15 @@ fn notifications_view(
   @html.div(class="page-stack", [
     @html.section(class="section-heading", [
       @html.div([@html.h2(enterprise_copy(state.locale, NotificationInbox))]),
-      @html.span(
-        class="count-pill",
-        copy(state.locale, "\{unread} unread", "\{unread} 条未读"),
-      ),
+      if state.inbox_status is (Ready | Saving | Unconfirmed) {
+        @html.span(
+          class="count-pill",
+          attrs=@html.Attrs::build().aria_live("polite"),
+          copy(state.locale, "\{unread} unread", "\{unread} 条未读"),
+        )
+      } else {
+        @html.nothing
+      },
     ]),
     @html.details(
       class="notification-preferences",
@@ -4794,35 +4791,51 @@ fn notifications_view(
           id="notification-preferences-title",
           enterprise_copy(state.locale, DeliveryPreferences),
         ),
-        @html.p(
-          enterprise_copy(state.locale, InAppDeliveryAlwaysRemainsEnabled),
+        notification_status_view(
+          state,
+          Preferences,
+          state.notification_preferences_status,
+          emit,
         ),
-        @html.ul(class="record-list", [
-          notification_preference_row(
-            state,
-            emit,
-            LeaseLifecycle,
-            "Machine and lease lifecycle",
-            "机器与租约生命周期",
-          ),
-          notification_preference_row(
-            state,
-            emit,
-            CommercialAction,
-            "Contracts and commercial actions",
-            "合同与商务操作",
-          ),
-          notification_preference_row(
-            state,
-            emit,
-            Announcement,
-            "Platform announcements",
-            "平台公告",
-          ),
-        ]),
+        if state.notification_preferences_status
+          is (Ready | Saving | Unconfirmed) {
+          @html.div([
+            @html.p(
+              enterprise_copy(state.locale, InAppDeliveryAlwaysRemainsEnabled),
+            ),
+            @html.ul(class="record-list", [
+              notification_preference_row(
+                state,
+                emit,
+                LeaseLifecycle,
+                "Machine and lease lifecycle",
+                "机器与租约生命周期",
+              ),
+              notification_preference_row(
+                state,
+                emit,
+                CommercialAction,
+                "Contracts and commercial actions",
+                "合同与商务操作",
+              ),
+              notification_preference_row(
+                state,
+                emit,
+                Announcement,
+                "Platform announcements",
+                "平台公告",
+              ),
+            ]),
+          ])
+        } else {
+          @html.nothing
+        },
       ],
     ),
-    if state.notifications.length() == 0 {
+    notification_status_view(state, Inbox, state.inbox_status, emit),
+    if !(state.inbox_status is (Ready | Saving | Unconfirmed)) {
+      @html.nothing
+    } else if state.notifications.length() == 0 {
       @html.p(class="empty", enterprise_copy(state.locale, NoNotificationsYet))
     } else {
       @html.div(
@@ -4928,6 +4941,7 @@ fn notifications_view(
                     @html.button(
                       type_="button",
                       class="primary-action",
+                      disabled=state.inbox_status == Saving,
                       on_click=command(
                         emit,
                         MarkNotificationRead(

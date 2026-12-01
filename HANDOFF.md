@@ -56,6 +56,13 @@ as 200 text/html for unavailable APIs. The separately configured Node adapter
 sets the optional capabilities from its existing configuration on the HTML
 response. Avoid probing its dependencies during page startup.
 
+Keep the enterprise inbox and delivery preferences outside the common access
+load. A failed inbox read used to appear as empty, and a failed preference
+read could prevent entry to other pages. Only read them on the Notifications
+page and retry the affected panel. Pending writes block that panel's buttons.
+After a lost reply, read the same company's current data before offering the
+action again. An email toggle preserves the other channels and severity.
+
 Keep the API-key issue request ID and payload when the browser loses the
 reply. Read the exact saved key in its originating company, then recover its
 secret using the existing owner-only endpoint. An unresolved retry with the
