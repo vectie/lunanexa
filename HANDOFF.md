@@ -34,6 +34,12 @@ An unchanged expired provider link does not confirm renewal. Include current
 payment-link deadlines in the existing machine clock and rearm it when provider
 records change.
 
+The third-party API catalog POST response can be valid JSON without confirming
+the selected offer. Match the original offer and its requested state, including
+the visible price and version. If confirmation is missing, bypass prefetch
+and read the current inventory once. Disable the publish/pause actions during
+both calls. Catalog-only refresh and re-entry should not reload cluster state.
+
 The company approval poll must reconcile lost membership through the same
 scope reset as manual organization loading. An empty organization list does
 not confirm approval. Starting a manual refresh invalidates older approval

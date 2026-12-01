@@ -762,7 +762,8 @@ fn console_read_group_paths(
     /// and `Catalog` and by nothing else. Assignments are the only source of
     /// the deployment rows, so they travel with the pages that list them.
     DeploymentReads => ["/v1/assignments", "/v1/service-deployments"]
-    HostedApiReads => [operator_hosted_api_offers_path]
+    // Offer reads are bounded and explicitly bypass the prefetch cache.
+    HostedApiReads => []
     ContractReads =>
       [
         "/v1/contract-documents/manifest/catalog", "/v1/contract-documents/operator/snapshot",
@@ -2694,7 +2695,7 @@ priv enum LoadOutcome {
   )
   AlertActionFinished(String, AlertActionResult)
   ModelServiceUpdated(String, ModelServiceUpdate)
-  HostedApiOfferStateChanged(String, Result[HostedApiOffersReply, Bool])
+  HostedApiOfferStateChanged(String, HostedApiOfferUpdate)
   ModelAdopted(@i18n.Locale, String, String)
   StreamComplete(Array[@ui.StreamEventView])
   ActionFailed(@i18n.Locale, String)
@@ -6096,7 +6097,7 @@ fn update_live(
     Outcome(AlertActionFinished(read_id, result)) =>
       apply_alert_action(model, read_id, result)
     Outcome(HostedApiOfferStateChanged(read_id, result)) =>
-      apply_hosted_api_offer_state_change(model, read_id, result, emit)
+      apply_hosted_api_offer_state_change(model, read_id, result)
     Outcome(ModelAdopted(dispatched_locale, import_id, message)) => {
       let adopted_imports = model.console.model_adopted_imports.filter(value => {
         value != import_id
@@ -6593,9 +6594,15 @@ fn update_live(
           success_message: None,
         },
       }
-      let (scheduled, route_reads) = schedule_console_route_reads(
-        next, route, emit,
-      )
+      let (scheduled, route_reads) = if route == HostedApis &&
+        route != model.console.route &&
+        !model.demo_mode &&
+        model.console.operator_authenticated &&
+        model.console_read_groups.get(HostedApiReads) is Some(ReadReady) {
+        begin_deferred_read(next, HostedApiReads, emit)
+      } else {
+        schedule_console_route_reads(next, route, emit)
+      }
       let (previewed, preview) = match route {
         ContractDocuments =>
           schedule_contract_preview(
@@ -7001,6 +7008,18 @@ fn update_live(
     Console(Refresh) => {
       if model.console.loading || console_page_read_state(model) is Refreshing {
         return (model, @rabbita.none)
+      }
+      if model.console.route == HostedApis &&
+        model.console.operator_authenticated &&
+        !model.demo_mode {
+        let next = {
+          ..model,
+          console: { ..model.console, error_message: None, },
+        }
+        if model.console_read_groups.get(HostedApiReads) is Some(ReadPending(_)) {
+          return (next, @rabbita.none)
+        }
+        return begin_deferred_read(next, HostedApiReads, emit)
       }
       let next = {
         ..model,
@@ -10540,7 +10559,13 @@ fn console_page_read_state(model : AppModel) -> @ui.PageReadState {
     Some(group) =>
       match model.console_read_groups.get(group) {
         Some(ReadReady) => Ready
-        Some(ReadPending(_)) => Loading
+        Some(ReadPending(_)) =>
+          if group == HostedApiReads &&
+            !model.console.hosted_api_offers.is_empty() {
+            Refreshing
+          } else {
+            Loading
+          }
         Some(ReadRefreshing(_)) => Refreshing
         None => if model.console.loading { Loading } else { Failed }
       }

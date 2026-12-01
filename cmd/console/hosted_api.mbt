@@ -18,15 +18,76 @@ priv struct HostedApiOfferStateChange {
 }
 
 ///|
+priv enum HostedApiOfferUpdate {
+  HostedApiCatalogChecked(HostedApiOffersReply, confirmed~ : Bool)
+  HostedApiCatalogUnavailable
+  HostedApiSessionExpired
+}
+
+///|
 async fn load_console_hosted_api_offers(
   endpoint : String,
   token : String,
 ) -> HostedApiOffersReply {
   @json.from_json(
     parse_console_json(
-      request("GET", endpoint, operator_hosted_api_offers_path, token),
+      request(
+        "GET",
+        endpoint,
+        operator_hosted_api_offers_path,
+        token,
+        timeout_ms=15000,
+      ),
     ),
   )
+}
+
+///|
+async fn submit_hosted_api_offer_update(
+  endpoint : String,
+  token : String,
+  offer : @commercial.HostedApiOffer,
+  state : @commercial.HostedApiOfferState,
+) -> HostedApiOfferUpdate noraise {
+  let timeout_ms = 15000
+  let change : HostedApiOfferStateChange = {
+    model_alias: offer.model_alias,
+    expected_version: offer.version,
+    expected_state: offer.state,
+    state,
+  }
+  let expected = { ..offer, state, }
+  try {
+    let reply : HostedApiOffersReply = @json.from_json(
+      parse_console_json(
+        request(
+          "POST",
+          endpoint,
+          operator_hosted_api_offers_path + ":state",
+          token,
+          body=Json(change).stringify(),
+          timeout_ms~,
+        ),
+      ),
+    )
+    guard reply.offers.contains(expected) else {
+      fail("the catalog did not confirm the offer update")
+    }
+    HostedApiCatalogChecked(reply, confirmed=true)
+  } catch {
+    error if http_status_is(error, 401) => HostedApiSessionExpired
+    _ =>
+      try {
+        let reply = load_console_hosted_api_offers(endpoint, token)
+        HostedApiCatalogChecked(
+          reply,
+          confirmed=reply.offers.contains(expected),
+        )
+      } catch {
+        error if http_status_is(error, 401) => HostedApiSessionExpired
+        _ => HostedApiCatalogUnavailable
+      }
+  }
 }
 
 ///|
@@ -60,12 +121,6 @@ fn change_hosted_api_offer_state(
     is Some(state) else {
     return (model, @rabbita.none)
   }
-  let change : HostedApiOfferStateChange = {
-    model_alias,
-    expected_version,
-    expected_state,
-    state,
-  }
   let read_id = random_identifier("hosted-api-state")
   let groups = model.console_read_groups.copy()
   groups[HostedApiReads] = ReadRefreshing(read_id)
@@ -77,22 +132,12 @@ fn change_hosted_api_offer_state(
   let cmd = @rabbita.perform(
     result => emit(Outcome(HostedApiOfferStateChanged(read_id, result))),
     async fn() noraise {
-      try {
-        let reply : HostedApiOffersReply = @json.from_json(
-          parse_console_json(
-            request(
-              "POST",
-              model.endpoint,
-              operator_hosted_api_offers_path + ":state",
-              model.credential,
-              body=Json(change).stringify(),
-            ),
-          ),
-        )
-        Ok(reply)
-      } catch {
-        error => Err(http_status_is(error, 401))
-      }
+      submit_hosted_api_offer_update(
+        model.endpoint,
+        model.credential,
+        offer,
+        state,
+      )
     },
   )
   (next, cmd)
@@ -102,8 +147,7 @@ fn change_hosted_api_offer_state(
 fn apply_hosted_api_offer_state_change(
   model : AppModel,
   read_id : String,
-  result : Result[HostedApiOffersReply, Bool],
-  emit : @rabbita.Emit[AppMessage],
+  result : HostedApiOfferUpdate,
 ) -> (AppModel, @rabbita.Cmd) {
   guard model.console.operator_authenticated &&
     model.console_read_groups.get(HostedApiReads) ==
@@ -112,41 +156,32 @@ fn apply_hosted_api_offer_state_change(
   }
   let groups = model.console_read_groups.copy()
   match result {
-    Ok(reply) => {
+    HostedApiCatalogChecked(reply, confirmed~) => {
       groups[HostedApiReads] = ReadReady
-      (
-        {
-          ..model,
-          console_read_groups: groups,
-          console: merge_console_group_read(
-            model.console,
-            GroupHostedApis(reply),
-          ),
-        },
-        @rabbita.none,
+      let console = merge_console_group_read(
+        model.console,
+        GroupHostedApis(reply),
       )
-    }
-    Err(true) => (console_session_lost(model), @rabbita.none)
-    Err(false) => {
-      // A timeout can follow a committed write. Reconcile the catalog before
-      // offering another state change.
-      groups.remove(HostedApiReads)
-      let next = { ..model, console_read_groups: groups, }
-      if next.console.route == HostedApis {
-        let console = {
-          ..next.console,
+      let console = if !confirmed && console.route == HostedApis {
+        {
+          ..console,
           error_message: Some(
             console_copy(
-              next.console.locale,
-              "Could not confirm the update. Check the latest API status.",
-              "未能确认更新，请核对最新 API 状态。",
+              console.locale,
+              "Could not confirm the change. The latest API status is shown below.",
+              "未能确认变更，下方显示最新 API 状态。",
             ),
           ),
         }
-        schedule_deferred_reads({ ..next, console, }, HostedApis, emit)
       } else {
-        (next, @rabbita.none)
+        console
       }
+      ({ ..model, console_read_groups: groups, console, }, @rabbita.none)
+    }
+    HostedApiSessionExpired => (console_session_lost(model), @rabbita.none)
+    HostedApiCatalogUnavailable => {
+      groups.remove(HostedApiReads)
+      ({ ..model, console_read_groups: groups, }, @rabbita.none)
     }
   }
 }

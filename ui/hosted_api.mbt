@@ -17,16 +17,45 @@ fn hosted_api_offer_status(
   locale : @i18n.Locale,
   offer : @commercial.HostedApiOffer,
   now_unix_ms : Int64,
+  configured : Bool,
 ) -> @rabbita.Html {
   match offer.state {
+    _ if now_unix_ms >= offer.effective_until_unix_ms =>
+      status_badge(localized(locale, "Expired", "已到期"), "muted")
     Draft => status_badge(localized(locale, "Draft", "草稿"), "muted")
     Paused => status_badge(localized(locale, "Paused", "已暂停"), "warning")
+    Published if !configured =>
+      status_badge(
+        localized(locale, "Upstream missing", "上游未配置"),
+        "warning",
+      )
     Published if now_unix_ms > 0L && now_unix_ms < offer.effective_from_unix_ms =>
       status_badge(localized(locale, "Scheduled", "待生效"), "pending")
-    Published if now_unix_ms >= offer.effective_until_unix_ms =>
-      status_badge(localized(locale, "Expired", "已到期"), "muted")
     Published => status_badge(localized(locale, "Published", "已发布"), "ok")
   }
+}
+
+///|
+fn hosted_api_offer_details(
+  locale : @i18n.Locale,
+  offer : @commercial.HostedApiOffer,
+) -> @rabbita.Html {
+  let input = hosted_api_input_size(offer.maximum_input_bytes)
+  @html.details([
+    @html.summary(localized(locale, "Details", "详情")),
+    @html.div(class="secondary", offer.publisher),
+    @html.div([
+      @html.code(offer.model_alias),
+      @html.span(" · " + offer.version),
+    ]),
+    @html.p(
+      localized(
+        locale,
+        "Input \{input} · Output \{offer.maximum_output_tokens} tokens · \{offer.maximum_concurrent_requests} concurrent",
+        "输入 \{input} · 输出 \{offer.maximum_output_tokens} tokens · 并发 \{offer.maximum_concurrent_requests}",
+      ),
+    ),
+  ])
 }
 
 ///|
@@ -76,37 +105,42 @@ fn hosted_api_offers_view(
               @html.th(scope=Col, localized(locale, "Status", "状态")),
               @html.th(
                 scope=Col,
-                localized(locale, "Price per request", "每次请求价格"),
+                localized(
+                  locale, "Per successful request", "每次成功请求价格",
+                ),
               ),
-              @html.th(scope=Col, localized(locale, "Limits", "限制")),
               @html.th(scope=Col, localized(locale, "Action", "操作")),
             ]),
           ),
           @html.tbody(
             state.hosted_api_offers.map(offer => {
-              let input = hosted_api_input_size(offer.maximum_input_bytes)
               let configured = state.hosted_api_configured_models.contains(
                 offer.model_alias,
               )
               @html.tr([
                 @html.td([
                   @html.strong(offer.display_name),
-                  @html.span(class="secondary", offer.publisher),
-                  @html.code(offer.model_alias),
-                ]),
-                @html.td(hosted_api_offer_status(locale, offer, now_unix_ms)),
-                @html.td([
-                  @html.strong(offer.price_per_request.format()),
-                  @html.span(class="secondary", offer.version),
+                  hosted_api_offer_details(locale, offer),
                 ]),
                 @html.td(
-                  localized(
-                    locale,
-                    "Input \{input} · Output \{offer.maximum_output_tokens} tokens · \{offer.maximum_concurrent_requests} concurrent",
-                    "输入 \{input} · 输出 \{offer.maximum_output_tokens} tokens · 并发 \{offer.maximum_concurrent_requests}",
+                  hosted_api_offer_status(
+                    locale, offer, now_unix_ms, configured,
                   ),
                 ),
-                @html.td(
+                @html.td(@html.strong(offer.price_per_request.format())),
+                @html.td([
+                  if !configured && now_unix_ms < offer.effective_until_unix_ms {
+                    @html.div(
+                      @html.a(
+                        href=hosted_api_setup_docs,
+                        localized(
+                          locale, "Upstream setup guide", "上游配置指南",
+                        ),
+                      ),
+                    )
+                  } else {
+                    @html.nothing
+                  },
                   match
                     hosted_api_offer_action(offer, configured, now_unix_ms) {
                     Some(target) =>
@@ -132,22 +166,9 @@ fn hosted_api_offers_view(
                           localized(locale, "Pause", "暂停")
                         },
                       )
-                    None =>
-                      if now_unix_ms >= offer.effective_until_unix_ms {
-                        @html.span(
-                          class="secondary",
-                          localized(locale, "Expired", "已到期"),
-                        )
-                      } else {
-                        @html.a(
-                          href=hosted_api_setup_docs,
-                          localized(
-                            locale, "Upstream setup guide", "上游配置指南",
-                          ),
-                        )
-                      }
+                    None => @html.nothing
                   },
-                ),
+                ]),
               ])
             }),
           ),

@@ -20,6 +20,7 @@ test "hosted API offers distinguish lifecycle windows and show exact public pric
     locale: ChineseSimplified,
     route: HostedApis,
     hosted_api_offers: [offer],
+    hosted_api_configured_models: [offer.model_alias],
   }
   let html = hosted_api_offers_view(state, 100L).render_to_string()
   assert_true(html.contains("第三方 API"))
@@ -27,6 +28,8 @@ test "hosted API offers distinguish lifecycle windows and show exact public pric
   assert_true(html.contains("partner.text"))
   assert_true(html.contains("Partner &lt;public&gt;"))
   assert_true(html.contains("USD 2.501"))
+  assert_true(html.contains("每次成功请求价格"))
+  assert_true(html.contains("<details><summary>详情</summary>"))
   assert_true(html.contains("输入 1 MiB · 输出 4096 tokens · 并发 2"))
   assert_true(html.contains(">暂停</button>"))
   assert_false(html.contains(">发布</button>"))
@@ -36,12 +39,21 @@ test "hosted API offers distinguish lifecycle windows and show exact public pric
   assert_true(
     hosted_api_offers_view(state, 200L).render_to_string().contains("已到期"),
   )
+  let unconfigured = { ..state, hosted_api_configured_models: [], }
+  let blocked = hosted_api_offers_view(unconfigured, 150L).render_to_string()
+  assert_true(blocked.contains("上游未配置"))
+  assert_true(blocked.contains(">上游配置指南</a>"))
+  assert_true(blocked.contains(">暂停</button>"))
+  assert_false(blocked.contains("已发布"))
   let inactive : Array[(@commercial.HostedApiOfferState, String)] = [
     (Draft, "草稿"),
     (Paused, "已暂停"),
   ]
   for (status, label) in inactive {
-    let changed = { ..state, hosted_api_offers: [{ ..offer, state: status, }], }
+    let changed = {
+      ..unconfigured,
+      hosted_api_offers: [{ ..offer, state: status, }],
+    }
     let missing = hosted_api_offers_view(changed, 150L).render_to_string()
     assert_true(missing.contains(label))
     assert_true(missing.contains("href=\"/docs/?page=hosted-api\""))
@@ -59,6 +71,8 @@ test "hosted API offers distinguish lifecycle windows and show exact public pric
     let expired = hosted_api_offers_view(configured, 200L).render_to_string()
     assert_false(expired.contains(">发布</button>"))
     assert_false(expired.contains("/docs/?page=hosted-api"))
+    assert_true(expired.contains("已到期"))
+    assert_false(expired.contains(label))
   }
 }
 
