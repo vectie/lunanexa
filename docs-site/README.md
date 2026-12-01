@@ -143,8 +143,9 @@ python3 -m http.server 4390 --bind 127.0.0.1 --directory docs-site
 
 Open `http://127.0.0.1:4390/`. Search, navigation, code copy, mobile layout, and
 print output work. Advanced mode additionally exposes source disclosure and
-technical notes. The **Ask guide** panel reports an offline state because a
-plain static server has no same-origin agent adapter.
+technical notes. The question button is hidden in static deployments. The
+direct diagnostics page reports that diagnostics are unavailable and links
+back to the guide.
 
 ## Preview with the MoonClaw guide
 
@@ -163,7 +164,8 @@ COURSEBOOK_PORT=4390 \
 node docs-site/server.mjs
 ```
 
-The adapter binds loopback by default. The pet is explicit opt-in and refuses
+The adapter binds loopback by default. Enabling it exposes the **Ask guide**
+button. The pet is explicit opt-in and refuses
 to start against the whole site root: its Cowork workspace must contain exactly
 the two copied public JSON files. It sends MoonClaw only the published
 structured coursebook and public evidence projection. Before each request it

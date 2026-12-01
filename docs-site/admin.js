@@ -1,5 +1,6 @@
 (() => {
   "use strict";
+  const diagnosticsEnabled = document.documentElement.dataset.coursebookDiagnostics === "enabled";
   const state = { locale: "en", pending: false, payload: null, report: null };
   const $ = (selector, root = document) => root.querySelector(selector);
   const clear = (node) => { while (node.firstChild) node.firstChild.remove(); };
@@ -7,7 +8,8 @@
   const array = (value) => Array.isArray(value) ? value : [];
   const copy = {
     en: {
-      language: "Language", coursebook: "Coursebook", kicker: "Administrator · Read only", title: "Guide diagnostics",
+      language: "Language", coursebook: "Coursebook", back_to_guide: "Back to guide", kicker: "Administrator · Read only", title: "Guide diagnostics",
+      site_disabled: "Diagnostics are unavailable on this site.",
       summary: "Live, bounded health and evidence for troubleshooting the documentation guide. No commands, prompts, logs, credentials, or tenant records are available here.",
       refresh: "Refresh", refreshing: "Refreshing…", boundary: "Authenticated operator view · Aggregate evidence only · Every request is audited",
       loading: "Loading role-protected diagnostics…", unavailable: "Diagnostics are unavailable.", unavailable_detail: "The operator identity, adapter, or controller evidence could not be verified.",
@@ -25,7 +27,8 @@
       report_choose: "Select at least one section, then review again.", report_failed: "The report could not be prepared or downloaded. Refresh diagnostics and try again.", report_cancelled: "Report discarded. Nothing was downloaded.", report_requested: "Download requested. Check your browser downloads; saving has not been verified.",
     },
     "zh-CN": {
-      language: "语言", coursebook: "教程", kicker: "管理员 · 只读", title: "指南诊断",
+      language: "语言", coursebook: "教程", back_to_guide: "返回指南", kicker: "管理员 · 只读", title: "指南诊断",
+      site_disabled: "此入口未启用指南诊断。",
       summary: "用于排查文档指南的实时、受限健康与证据信息。这里不提供命令、提示词、日志、凭据或租户记录。",
       refresh: "刷新", refreshing: "刷新中…", boundary: "仅限已认证管理员 · 只显示汇总证据 · 每次请求均被审计",
       loading: "正在加载受角色保护的诊断信息…", unavailable: "诊断当前不可用。", unavailable_detail: "无法验证管理员身份、诊断适配器或控制器证据。",
@@ -66,8 +69,13 @@
     document.documentElement.lang = state.locale;
     document.title = `能源谷“创未来”生态街区 · ${t("title")}`;
     $("[data-language-label]").textContent = t("language");
-    $("[data-coursebook-link]").textContent = t("coursebook");
-    $("[data-kicker]").textContent = t("kicker"); $("[data-title]").textContent = t("title"); $("[data-summary]").textContent = t("summary");
+    $("[data-coursebook-link]").textContent = t(diagnosticsEnabled ? "coursebook" : "back_to_guide");
+    $("[data-title]").textContent = t("title");
+    if (!diagnosticsEnabled) {
+      $("[data-diagnostics-unavailable]").textContent = t("site_disabled");
+      return;
+    }
+    $("[data-kicker]").textContent = t("kicker"); $("[data-summary]").textContent = t("summary");
     $("[data-refresh-label]").textContent = state.pending ? t("refreshing") : t("refresh"); $("[data-boundary]").textContent = t("boundary"); $("[data-loading]").textContent = t("loading");
     $("[data-error-title]").textContent = t("unavailable"); $("[data-error-message]").textContent = t("unavailable_detail");
     const labels = {
@@ -187,12 +195,24 @@
   function init() {
     try { state.locale = localStorage.getItem("lunanexa.locale") === "en" ? "en" : "zh-CN"; } catch { state.locale = "zh-CN"; }
     $("[data-locale]").value = state.locale;
-    $("[data-locale]").addEventListener("change", (event) => { state.locale = event.target.value === "zh-CN" ? "zh-CN" : "en"; try { localStorage.setItem("lunanexa.locale", state.locale); } catch { /* optional */ } renderChrome(); refresh(); });
-    $("[data-refresh]").addEventListener("click", refresh); renderChrome(); refresh();
+    $("[data-locale]").addEventListener("change", (event) => {
+      state.locale = event.target.value === "zh-CN" ? "zh-CN" : "en";
+      try { localStorage.setItem("lunanexa.locale", state.locale); } catch { /* optional */ }
+      renderChrome();
+      if (diagnosticsEnabled) refresh();
+    });
+    renderChrome();
+    if (!diagnosticsEnabled) return;
+    $("[data-diagnostics-unavailable]").hidden = true;
+    for (const name of ["kicker", "summary", "refresh", "boundary", "loading"]) {
+      $(`[data-${name}]`).hidden = false;
+    }
+    $("[data-refresh]").addEventListener("click", refresh);
     $("[data-report-review]").addEventListener("click", reviewReport);
     $("[data-report-download]").addEventListener("click", downloadReport);
     $("[data-report-cancel]").addEventListener("click", () => { discardReport(); $("[data-report-status]").textContent = t("report_cancelled"); $("[data-report-review]").focus(); });
     for (const input of document.querySelectorAll("[data-report-section]")) input.addEventListener("change", discardReport);
+    refresh();
   }
   window.addEventListener("DOMContentLoaded", init);
 })();

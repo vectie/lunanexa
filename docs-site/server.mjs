@@ -579,16 +579,23 @@ async function serveStatic(pathname, response) {
   try {
     const info = await stat(file);
     if (!info.isFile()) throw new Error("not a file");
+    const capability = relative === "index.html" && petEnabled() ? "ask" :
+      relative === "admin.html" && adminDiagnosticsEnabled() ? "diagnostics" : null;
+    const page = capability ? (await readFile(file, "utf8")).replace(
+      `data-coursebook-${capability}="disabled"`,
+      `data-coursebook-${capability}="enabled"`,
+    ) : null;
     response.writeHead(200, {
       "Content-Type": contentTypes.get(extname(file)) || "application/octet-stream",
-      "Content-Length": info.size,
+      "Content-Length": page === null ? info.size : Buffer.byteLength(page),
       "Cache-Control": extname(file) === ".html" || extname(file) === ".json" ? "no-cache" : "public, max-age=300",
       "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",
       "X-Frame-Options": "DENY",
     });
-    createReadStream(file).pipe(response);
+    if (page === null) createReadStream(file).pipe(response);
+    else response.end(page);
   } catch {
     response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     response.end("Not found");

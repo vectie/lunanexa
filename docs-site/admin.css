@@ -1,6 +1,8 @@
 :root { color-scheme: light dark; --ink:#18231d; --muted:#66736c; --line:#dce4df; --surface:#fff; --soft:#f5f8f6; --accent:#176a42; --tint:#e8f6ee; --warning:#a75b00; --danger:#a23838; --shadow:0 18px 50px rgba(18,35,26,.12); font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif; }
 * { box-sizing:border-box; }
 body { margin:0; color:var(--ink); background:var(--soft); }
+[hidden] { display:none !important; }
+:root[data-coursebook-diagnostics="enabled"] [data-diagnostics-unavailable] { display:none; }
 a { color:var(--accent); }
 button,select { min-height:44px; font:inherit; border:1px solid var(--line); border-radius:9px; background:var(--surface); color:var(--ink); }
 button { padding:0 16px; cursor:pointer; }
@@ -9,7 +11,7 @@ button:disabled { opacity:.65; cursor:wait; }
 .admin-brand { display:flex; align-items:center; gap:10px; color:inherit; text-decoration:none; }
 .admin-brand span { display:grid; place-items:center; width:34px; height:34px; border-radius:9px; color:white; background:var(--accent); font-size:12px; font-weight:900; }
 .admin-actions { display:flex; align-items:center; gap:12px; }
-.admin-actions a { padding:9px 11px; text-decoration:none; }
+.admin-actions a { display:inline-flex; align-items:center; min-height:44px; padding:9px 11px; text-decoration:none; }
 .admin-actions select { padding:0 10px; }
 main { width:min(1220px,calc(100% - 36px)); margin:0 auto; padding:48px 0 80px; }
 .page-heading { display:flex; align-items:end; justify-content:space-between; gap:30px; }

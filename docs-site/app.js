@@ -11,6 +11,7 @@
 
   const expectedContract = "moonbook.repository-coursebook.v1";
   const expectedEvidenceContract = "moonbook.repository-coursebook-evidence.v1";
+  const askEnabled = document.documentElement.dataset.coursebookAsk === "enabled";
   const state = {
     book: null,
     evidence: null,
@@ -294,7 +295,7 @@
       }
       sidebar.append(section);
     }
-    renderPetSuggestions();
+    if (askEnabled) renderPetSuggestions();
   }
 
   function appendList(parent, items) {
@@ -871,15 +872,21 @@
     });
     $("[data-locale-select]").addEventListener("change", (event) => changeLocale(event.target.value));
     $("[data-search-input]").addEventListener("input", (event) => renderSearch(event.target.value));
-    $("[data-open-pet]").addEventListener("click", openPet);
     $("[data-toggle-advanced]").addEventListener("click", toggleAdvanced);
-    $("[data-close-pet]").addEventListener("click", closePet);
     $("[data-toggle-nav]").addEventListener("click", () => document.body.classList.contains("nav-open") ? closeMobileNav() : openMobileNav());
     $("[data-scrim]").addEventListener("click", () => { closePet(); closeMobileNav(); });
-    $("[data-pet-form]").addEventListener("submit", (event) => { event.preventDefault(); askPet($("[data-pet-input]").value); });
-    $("[data-pet-input]").addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("[data-pet-form]").requestSubmit(); }
-    });
+    if (askEnabled) {
+      $("[data-open-pet]").addEventListener("click", openPet);
+      $("[data-close-pet]").addEventListener("click", closePet);
+      $("[data-pet-form]").addEventListener("submit", (event) => {
+        event.preventDefault();
+        askPet($("[data-pet-input]").value);
+      });
+      $("[data-pet-input]").addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("[data-pet-form]").requestSubmit(); }
+      });
+      $("[data-open-pet]").hidden = false;
+    }
     window.addEventListener("popstate", () => renderLocation());
     window.addEventListener("keydown", (event) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); openSearch(); }

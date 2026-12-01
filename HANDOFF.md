@@ -49,10 +49,12 @@ directory, verify it on all replicas, then switch the two entry pages. Keep
 legacy root files during migration for open or cached pages. The readiness
 probe alone does not prove that the referenced files are present.
 
-The public docs ingress is still the static profile. A read-only probe of the
-unconfigured diagnostics path returned the homepage as 200 text/html. Keep
-that separate from the fixed asset fallback when auditing the Ask Guide and
-diagnostics workflows. The Node adapter needs its own deployment and authority.
+The public docs ingress uses the static profile. Keep the question button
+hidden and render the diagnosis-unavailable state on direct visits. Reserve
+the API namespace with a JSON 404. The old SPA fallback returned the homepage
+as 200 text/html for unavailable APIs. The separately configured Node adapter
+sets the optional capabilities from its existing configuration on the HTML
+response. Avoid probing its dependencies during page startup.
 
 Keep the API-key issue request ID and payload when the browser loses the
 reply. Read the exact saved key in its originating company, then recover its

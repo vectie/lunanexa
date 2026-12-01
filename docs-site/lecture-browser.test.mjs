@@ -151,13 +151,14 @@ test("docs keep startup and classroom assets on the release that served the tab"
     await context.route("**/*", route => {
       const { pathname } = new URL(route.request().url());
       if (pathname === docs) {
-        const body = index.replace(/"\.\/([^"?]+)\?v=[^"]+"/g, (attribute, name) =>
-          files.has(name) ? `"${prefix(active)}${name}"` : attribute
-        );
+        const body = index.replace('data-coursebook-ask="disabled"', 'data-coursebook-ask="enabled"')
+          .replace(/"\.\/([^"?]+)\?v=[^"]+"/g, (attribute, name) =>
+            files.has(name) ? `"${prefix(active)}${name}"` : attribute
+          );
         return route.fulfill({ contentType: "text/html", body });
       }
       if (pathname === `${docs}api/coursebook/ask`) {
-        return route.fulfill({ status: 503, json: { error: "Guide offline" } });
+        return route.fulfill({ json: { ok: true, answer: "Use coursebook search.", confidence: "supported", citations: [] } });
       }
       const release = releases.find(id => pathname.startsWith(prefix(id)));
       const name = release && pathname.slice(prefix(release).length);
@@ -188,11 +189,14 @@ test("docs keep startup and classroom assets on the release that served the tab"
     const current = await openGuide("?page=operator-console&view=advanced", releases[1]);
     assert.equal(new URL(await current.page.locator(".coursebook-image img").getAttribute("src"), current.page.url()).pathname,
       prefix(releases[1]) + screenshot);
+    assert.ok(!current.paths.includes(docs + "api/coursebook/ask"));
     await current.page.locator("[data-open-pet]").click();
     await current.page.locator("[data-pet-input]").fill("How do I open a guide?");
     const ask = current.page.waitForRequest(request => request.method() === "POST");
     await current.page.locator("[data-pet-submit]").click();
     assert.equal(new URL((await ask).url()).pathname, docs + "api/coursebook/ask");
+    await current.page.locator('[data-pet-thread] [data-role="assistant"]')
+      .filter({ hasText: "Use coursebook search." }).waitFor();
 
     await old.page.locator("[data-open-lecture]").click();
     const presentation = old.page.locator(".lecture-shell[data-slide-id]");
@@ -213,6 +217,43 @@ test("docs keep startup and classroom assets on the release that served the tab"
     await back.click();
     await manuscriptPage.waitForURL(`${origin}${docs}?page=ai-course-map`);
     await manuscriptPage.locator("[data-article]").waitFor();
+  } finally {
+    await browser.close();
+  }
+});
+
+test("static docs hide service controls and keep search and the diagnostics return link usable", {
+  skip: process.env.LUNANEXA_BROWSER_TEST !== "1", timeout: 30_000,
+}, async () => {
+  const require = createRequire(import.meta.url);
+  const { chromium } = require(process.env.LUNANEXA_PLAYWRIGHT || "playwright");
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.LUNANEXA_CHROME || undefined });
+  const origin = (process.env.COURSEBOOK_PREVIEW_ORIGIN || "http://127.0.0.1:4396").replace(/\/$/, "");
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const apiPaths = [];
+    page.on("request", request => {
+      const { pathname } = new URL(request.url());
+      if (pathname.includes("/api/coursebook/")) apiPaths.push(pathname);
+    });
+    await page.goto(`${origin}/?page=enterprise-portal-day-one`);
+    await page.locator("[data-article]").waitFor();
+    assert.equal(await page.locator("[data-open-pet]").isVisible(), false);
+    await page.locator("[data-open-search]").click();
+    await page.getByRole("searchbox").waitFor();
+    await page.getByRole("searchbox").press("Escape");
+
+    await page.goto(`${origin}/admin.html`);
+    await page.getByText("此入口未启用指南诊断。", { exact: true }).waitFor();
+    await page.locator("[data-locale]").selectOption("en");
+    await page.getByText("Diagnostics are unavailable on this site.", { exact: true }).waitFor();
+    for (const name of ["refresh", "loading", "error", "dashboard"]) {
+      assert.equal(await page.locator(`[data-${name}]`).isVisible(), false, name);
+    }
+    await page.getByRole("link", { name: "Back to guide", exact: true }).click();
+    await page.locator("[data-article]").waitFor();
+    assert.equal(new URL(page.url()).pathname, new URL(`${origin}/`).pathname);
+    assert.deepEqual(apiPaths, []);
   } finally {
     await browser.close();
   }

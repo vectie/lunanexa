@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { copyFile, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { Readable } from "node:stream";
+import { Readable, Writable } from "node:stream";
 import test from "node:test";
 import { promisify } from "node:util";
 import {
@@ -40,20 +40,20 @@ function invokeWithoutListener(server, { method = "GET", url = "/", host = "127.
     request.headers = { host, ...requestHeaders };
     let status = 200;
     let headers = {};
-    const response = {
-      writeHead(nextStatus, nextHeaders = {}) {
-        status = nextStatus;
-        headers = nextHeaders;
-        return response;
+    const chunks = [];
+    const response = new Writable({
+      write(chunk, _encoding, callback) {
+        chunks.push(chunk);
+        callback();
       },
-      end(chunk = "") {
-        try {
-          resolveResponse({ status, headers, body: Buffer.isBuffer(chunk) ? chunk.toString("utf8") : String(chunk) });
-        } catch (error) {
-          reject(error);
-        }
-      },
+    });
+    response.writeHead = (nextStatus, nextHeaders = {}) => {
+      status = nextStatus;
+      headers = nextHeaders;
+      return response;
     };
+    response.on("finish", () => resolveResponse({ status, headers, body: Buffer.concat(chunks).toString("utf8") }));
+    response.on("error", reject);
     server.emit("request", request, response);
   });
 }
@@ -614,6 +614,10 @@ test("administrator diagnostics deny public callers and return only bounded aggr
     };
     process.stdout.write = ((value, ...rest) => { auditLines.push(String(value)); return true; });
     const server = createCoursebookServer(4390);
+    const adminPage = await invokeWithoutListener(server, { url: "/admin.html" });
+    assert.equal(adminPage.status, 200);
+    assert.match(adminPage.body, /<html\b[^>]*data-coursebook-diagnostics="enabled"/);
+    assert.equal(adminPage.headers["Content-Length"], Buffer.byteLength(adminPage.body));
     const ready = await invokeWithoutListener(server, { url: "/ready" });
     assert.equal(ready.status, 200);
     const healthyFetch = globalThis.fetch;
@@ -630,6 +634,8 @@ test("administrator diagnostics deny public callers and return only bounded aggr
     const missingTokenReady = await invokeWithoutListener(server, { url: "/ready" });
     assert.equal(missingTokenReady.status, 503);
     assert.equal(JSON.parse(missingTokenReady.body).dependencies.admin_diagnostics.configured, false);
+    const unconfiguredAdminPage = await invokeWithoutListener(server, { url: "/admin.html" });
+    assert.match(unconfiguredAdminPage.body, /<html\b[^>]*data-coursebook-diagnostics="disabled"/);
     process.env.LUNANEXA_GUIDE_DIAGNOSTICS_TOKEN = "guide-readonly-test-value-more-than-32-bytes";
     const publicReply = await invokeWithoutListener(server, { url: "/api/coursebook/admin/diagnostics?category=overview" });
     assert.equal(publicReply.status, 403);
@@ -854,6 +860,11 @@ test("machine credential and cleanup evidence secrets stay out of node-agent sco
 
 test("HTTP contract stays healthy without the optional pet and fails closed on host", async () => {
   const server = createCoursebookServer(4390);
+  for (const url of ["/", "/index.html"]) {
+    const page = await invokeWithoutListener(server, { url });
+    assert.equal(page.status, 200);
+    assert.match(page.body, /<html\b[^>]*data-coursebook-ask="disabled"/);
+  }
   const health = await invokeWithoutListener(server, { url: "/health" });
   assert.equal(health.status, 200);
   const healthBody = JSON.parse(health.body);
@@ -884,6 +895,7 @@ test("enabled pet completes a typed MoonClaw Cowork round trip from public knowl
   const temporaryRoot = await mkdtemp(join(tmpdir(), "lunanexa-coursebook-pet-"));
   const knowledgeRoot = resolve(temporaryRoot, "knowledge");
   await mkdir(knowledgeRoot);
+  await copyFile(resolve(siteRoot, "index.html"), resolve(temporaryRoot, "index.html"));
   await copyFile(resolve(siteRoot, "coursebook.json"), resolve(knowledgeRoot, "coursebook.json"));
   await copyFile(resolve(siteRoot, "coursebook-evidence.json"), resolve(knowledgeRoot, "coursebook-evidence.json"));
 
@@ -925,6 +937,13 @@ test("enabled pet completes a typed MoonClaw Cowork round trip from public knowl
 
     const isolated = await import(`./server.mjs?pet-success=${Date.now()}`);
     const server = isolated.createCoursebookServer(4390);
+    for (const url of ["/", "/index.html"]) {
+      const page = await invokeWithoutListener(server, { url });
+      assert.equal(page.status, 200);
+      assert.match(page.body, /<html\b[^>]*data-coursebook-ask="enabled"/);
+      assert.equal(page.headers["Content-Length"], Buffer.byteLength(page.body));
+    }
+    assert.equal(gatewayRequest, undefined);
     const response = await invokeWithoutListener(server, {
       method: "POST",
       url: "/api/coursebook/ask",

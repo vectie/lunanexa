@@ -249,8 +249,10 @@ layers and compaction.
 The coursebook keeps `/docs/` and `/docs/admin.html` as the two entry pages.
 Their scripts, styles, localized data, images, classroom and manuscript use
 the same content-addressed directory for the life of the page. Versioned
-assets are cached as immutable and missing static files return 404. A fresh
-standalone static install is built with `scripts/deploy/build-coursebook-image.sh`.
+assets are cached as immutable and missing static files return 404. The static
+profile hides the optional question button, shows an unavailable state on the
+direct diagnostics page, and answers `/docs/api/` requests with JSON 404. A
+fresh standalone static install is built with `scripts/deploy/build-coursebook-image.sh`.
 
 Prepare a release from the reviewed `docs-site` sources.
 
@@ -259,8 +261,9 @@ moon run scripts/prepare-coursebook-release.mbtx -- stage docs-site "$rollout_di
 ```
 
 Use the packager's `--preload docs` with `$rollout_dir/preload` to add the
-release directory while the current entry pages stay in place. On the first
-migration, use `--preload --nginx-config images/nginx.docs.conf docs`.
+release directory while the current entry pages stay in place. Include
+`--nginx-config images/nginx.docs.conf` during preload when the gateway
+configuration has changed.
 Compare each ready replica's files to `$rollout_dir/release.json`. Also
 verify the existing entry still opens and the new assets respond through
 the public ingress. The legacy root assets stay available during the migration.

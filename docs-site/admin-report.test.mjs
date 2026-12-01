@@ -41,7 +41,7 @@ class Element {
   click() { if (this.tagName === "a") { if (this.host.failClick) throw new Error("download refused"); this.host.downloads.push({ ...this.attrs, blob: this.host.urls.get(this.attrs.href) }); } else return this.trigger("click"); }
   focus() { this.host.focused = this; }
 }
-async function host(initial = payload(), locale = "en") {
+async function host(initial = payload(), locale = "en", enabled = true) {
   const state = { downloads: [], urls: new Map(), revocations: [], timers: [], calls: [], writes: [], sections: [], selectors: new Map(), responses: [initial] };
   state.body = new Element("body", state);
   for (const match of html.matchAll(/<([a-z][a-z0-9]*)\b([^>]*\bdata-[^>]*)>/gi)) {
@@ -56,8 +56,10 @@ async function host(initial = payload(), locale = "en") {
     }
     if (node.dataset.reportSection) state.sections.push(node);
   }
+  const documentElement = state.selectors.get("[data-coursebook-diagnostics]");
+  if (enabled) documentElement.dataset.coursebookDiagnostics = "enabled";
   const document = {
-    body: state.body, documentElement: {},
+    body: state.body, documentElement,
     createElement: tag => new Element(tag, state),
     querySelector: key => { assert.ok(state.selectors.has(key), `missing HTML selector ${key}`); return state.selectors.get(key); },
     querySelectorAll: key => { assert.equal(key, "[data-report-section]"); return state.sections; },
@@ -274,6 +276,22 @@ test("Chinese and English report controls are live translations and language ref
   assert.equal(page.get("report-download").textContent, "Download reviewed JSON");
   assert.equal(page.get("report-content").textContent, "");
   assert.deepEqual(page.writes, [["lunanexa.locale", "en"]]);
+});
+
+test("disabled diagnostics offer a localized return path without reading diagnostics", async () => {
+  const page = await host(payload(), "zh-CN", false);
+  assert.equal(page.get("diagnostics-unavailable").textContent, "此入口未启用指南诊断。");
+  assert.equal(page.get("coursebook-link").textContent, "返回指南");
+  assert.match(html, /href="\.\/" data-coursebook-link/);
+  for (const name of ["kicker", "summary", "refresh", "boundary", "loading", "error", "dashboard"]) {
+    assert.equal(page.get(name).hidden, true, name);
+  }
+  await page.click("refresh");
+  page.get("locale").value = "en";
+  await page.get("locale").trigger("change");
+  assert.equal(page.get("diagnostics-unavailable").textContent, "Diagnostics are unavailable on this site.");
+  assert.equal(page.get("coursebook-link").textContent, "Back to guide");
+  assert.deepEqual(page.calls, []);
 });
 
 test("download failure discards the review, removes temporary link and reports no save success", async () => {
