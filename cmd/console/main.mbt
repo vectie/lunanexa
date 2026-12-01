@@ -430,28 +430,36 @@ extern "js" fn request_promise(
   token : String,
   subject_ref : String,
   body : String,
+  timeout_ms : Int32,
 ) -> @js.Promise[@js.Value] =
-  #| async (verb, url, token, subject, body) => {
+  #| async (verb, url, token, subject, body, timeout) => {
   #|   const headers = {
   #|     "Accept": "application/json",
   #|     "Content-Type": "application/json",
   #|     "Authorization": `Bearer ${token}`
   #|   };
   #|   if (subject) headers["X-LunaNexa-Subject"] = subject;
-  #|   const response = await fetch(url, {
-  #|     method: verb,
-  #|     headers,
-  #|     credentials: "same-origin",
-  #|     cache: "no-store",
-  #|     redirect: "error",
-  #|     body: verb === "GET" ? undefined : body
-  #|   });
-  #|   const text = await response.text();
-  #|   if (!response.ok) {
-  #|     const detail = text.slice(0, 1024).replace(/[\r\n\t]+/g, " ");
-  #|     throw new Error(`HTTP ${response.status}${detail ? `: ${detail}` : ""}`);
+  #|   const controller = timeout > 0 ? new AbortController() : undefined;
+  #|   const timer = controller && setTimeout(() => controller.abort(), timeout);
+  #|   try {
+  #|     const response = await fetch(url, {
+  #|       method: verb,
+  #|       headers,
+  #|       credentials: "same-origin",
+  #|       cache: "no-store",
+  #|       redirect: "error",
+  #|       signal: controller?.signal,
+  #|       body: verb === "GET" ? undefined : body
+  #|     });
+  #|     const text = await response.text();
+  #|     if (!response.ok) {
+  #|       const detail = text.slice(0, 1024).replace(/[\r\n\t]+/g, " ");
+  #|       throw new Error(`HTTP ${response.status}${detail ? `: ${detail}` : ""}`);
+  #|     }
+  #|     return text;
+  #|   } finally {
+  #|     if (controller) clearTimeout(timer);
   #|   }
-  #|   return text;
   #| }
 
 ///|
@@ -819,6 +827,7 @@ async fn request(
   token : String,
   subject_ref~ : String = "",
   body~ : String = "",
+  timeout_ms~ : Int32 = 0,
 ) -> String {
   let base = if endpoint.has_suffix("/") {
     endpoint[:-1].to_owned()
@@ -826,10 +835,11 @@ async fn request(
     endpoint
   }
   let url = "\{base}\{path}"
-  let value = if verb == "GET" {
+  // Bounded post-action reads must go to the network after the write.
+  let value = if verb == "GET" && timeout_ms == 0 {
     get_promise(url, token).wait()
   } else {
-    request_promise(verb, url, token, subject_ref, body).wait()
+    request_promise(verb, url, token, subject_ref, body, timeout_ms).wait()
   }
   value.cast()
 }
@@ -1872,22 +1882,13 @@ async fn load_console_alerts_reads(
   endpoint : String,
   token : String,
 ) -> AlertsReadPayload {
-  let notification_records : Array[Json] = @json.from_json(
-    parse_console_json(
-      request("GET", endpoint, "/v1/notifications/operator", token),
-    ),
-  )
+  let notifications = load_operator_alert_rows(endpoint, token)
   let notification_deliveries = Some(
     load_notification_delivery_rows(endpoint, token),
   ) catch {
     error => if http_status_is(error, 401) { raise error } else { None }
   }
-  {
-    notifications: [
-      for value in notification_records => decode_operator_alert(value)
-    ],
-    notification_deliveries,
-  }
+  { notifications, notification_deliveries, }
 }
 
 ///|
@@ -2691,7 +2692,7 @@ priv enum LoadOutcome {
     String,
     Result[Array[@ui.NotificationDeliveryRow], Bool],
   )
-  AlertAssigned(String, Result[@ui.NotificationRow, Bool])
+  AlertActionFinished(String, AlertActionResult)
   ModelServiceUpdated(String, ModelServiceUpdate)
   HostedApiOfferStateChanged(String, Result[HostedApiOffersReply, Bool])
   ModelAdopted(@i18n.Locale, String, String)
@@ -6092,8 +6093,8 @@ fn update_live(
       apply_model_service_status(model, read_id, result, emit)
     Outcome(NotificationDeliveriesRetried(read_id, result)) =>
       apply_notification_delivery_retry(model, read_id, result)
-    Outcome(AlertAssigned(read_id, result)) =>
-      apply_alert_assignment(model, read_id, result, emit)
+    Outcome(AlertActionFinished(read_id, result)) =>
+      apply_alert_action(model, read_id, result)
     Outcome(HostedApiOfferStateChanged(read_id, result)) =>
       apply_hosted_api_offer_state_change(model, read_id, result, emit)
     Outcome(ModelAdopted(dispatched_locale, import_id, message)) => {
@@ -6965,116 +6966,38 @@ fn update_live(
         { ..model, console: { ..model.console, confirmation: None, }, },
         @rabbita.none,
       )
-    Console(AcknowledgeAlert(notification_id, generation)) => {
-      let body = Json({ "expected_generation": Json(generation) }).stringify()
-      let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
-        try
-          request(
-            "POST",
-            model.endpoint,
-            "/v1/notifications/operator/\{notification_id}:acknowledge",
-            model.credential,
-            body~,
-          )
-        catch {
-          _ =>
-            ActionFailed(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "The alert could not be acknowledged.",
-                "无法确认该告警。",
-              ),
-            )
-        } noraise {
-          _ =>
-            ActionComplete(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "Alert acknowledged.",
-                "告警已确认。",
-              ),
-            )
-        }
-      })
-      ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
-    }
+    Console(AcknowledgeAlert(notification_id, generation)) =>
+      change_operator_alert(
+        model,
+        notification_id,
+        generation,
+        AcknowledgeIncident,
+        emit,
+      )
     Console(AssignAlertToSelf(notification_id, generation)) =>
-      assign_alert_to_self(model, notification_id, generation, emit)
-    Console(SilenceAlert(notification_id, generation)) => {
-      let body = Json({
-        "expected_generation": Json(generation),
-        "silenced_until_unix_ms": Json(current_unix_ms() + 3600000L),
-      }).stringify()
-      let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
-        try
-          request(
-            "POST",
-            model.endpoint,
-            "/v1/notifications/operator/\{notification_id}:silence",
-            model.credential,
-            body~,
-          )
-        catch {
-          _ =>
-            ActionFailed(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "The alert could not be silenced.",
-                "无法静默该告警。",
-              ),
-            )
-        } noraise {
-          _ =>
-            ActionComplete(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "Alert silenced for one hour.",
-                "告警已静默一小时。",
-              ),
-            )
-        }
-      })
-      ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
-    }
-    Console(ResolveAlert(notification_id, generation)) => {
-      let body = Json({ "expected_generation": Json(generation) }).stringify()
-      let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
-        try
-          request(
-            "POST",
-            model.endpoint,
-            "/v1/notifications/operator/\{notification_id}:resolve",
-            model.credential,
-            body~,
-          )
-        catch {
-          _ =>
-            ActionFailed(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "The alert could not be resolved.",
-                "无法解决该告警。",
-              ),
-            )
-        } noraise {
-          _ =>
-            ActionComplete(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "Alert resolved.",
-                "告警已解决。",
-              ),
-            )
-        }
-      })
-      ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
-    }
+      change_operator_alert(
+        model,
+        notification_id,
+        generation,
+        AssignIncidentToSelf,
+        emit,
+      )
+    Console(SilenceAlert(notification_id, generation)) =>
+      change_operator_alert(
+        model,
+        notification_id,
+        generation,
+        SilenceIncidentUntil(current_unix_ms() + 3600000L),
+        emit,
+      )
+    Console(ResolveAlert(notification_id, generation)) =>
+      change_operator_alert(
+        model,
+        notification_id,
+        generation,
+        ResolveIncident,
+        emit,
+      )
     Console(Refresh) => {
       if model.console.loading || console_page_read_state(model) is Refreshing {
         return (model, @rabbita.none)

@@ -10109,6 +10109,8 @@ fn alert_row(
   state : ConsoleState,
   emit : @rabbita.Emit[ConsoleMessage]?,
   row : NotificationRow,
+  now_unix_ms : Int64,
+  busy : Bool,
 ) -> @rabbita.Html {
   @html.tr([
     @html.td([
@@ -10132,7 +10134,7 @@ fn alert_row(
         },
       ),
     ),
-    @html.td(
+    @html.td([
       status_badge(
         alert_lifecycle_label(state.locale, row.lifecycle),
         if row.lifecycle == Resolved {
@@ -10141,7 +10143,22 @@ fn alert_row(
           "warning"
         },
       ),
-    ),
+      if row.silenced_until_unix_ms is Some(until) &&
+        until > now_unix_ms &&
+        row.lifecycle != Resolved {
+        let expiry = @contractdoc.format_unix_ms_beijing(until)
+        @html.div(
+          class="secondary",
+          localized(
+            state.locale,
+            "Silenced until \{expiry}",
+            "静默至 \{expiry}",
+          ),
+        )
+      } else {
+        @html.nothing
+      },
+    ]),
     @html.td(
       class="mono secondary",
       @contractdoc.format_unix_ms_beijing(row.created_unix_ms),
@@ -10159,7 +10176,9 @@ fn alert_row(
       @html.div(class="table-actions", [
         @html.button(
           type_="button",
-          disabled=row.lifecycle == Acknowledged || row.lifecycle == Resolved,
+          disabled=busy ||
+            row.lifecycle == Acknowledged ||
+            row.lifecycle == Resolved,
           on_click=command(
             emit,
             AcknowledgeAlert(row.notification_id, row.generation),
@@ -10168,9 +10187,7 @@ fn alert_row(
         ),
         @html.button(
           type_="button",
-          disabled=state.loading ||
-            row.lifecycle == Resolved ||
-            row.assigned_to_me,
+          disabled=busy || row.lifecycle == Resolved || row.assigned_to_me,
           on_click=command(
             emit,
             AssignAlertToSelf(row.notification_id, row.generation),
@@ -10179,7 +10196,7 @@ fn alert_row(
         ),
         @html.button(
           type_="button",
-          disabled=row.lifecycle == Resolved,
+          disabled=busy || row.lifecycle == Resolved,
           on_click=command(
             emit,
             SilenceAlert(row.notification_id, row.generation),
@@ -10188,7 +10205,7 @@ fn alert_row(
         ),
         @html.button(
           type_="button",
-          disabled=row.lifecycle == Resolved,
+          disabled=busy || row.lifecycle == Resolved,
           on_click=command(
             emit,
             ResolveAlert(row.notification_id, row.generation),
@@ -10207,6 +10224,8 @@ fn alert_rows_by_day(
   state : ConsoleState,
   emit : @rabbita.Emit[ConsoleMessage]?,
   rows : Array[NotificationRow],
+  now_unix_ms : Int64,
+  busy : Bool,
 ) -> Array[@rabbita.Html] {
   let body : Array[@rabbita.Html] = []
   for group in group_alerts_by_day(rows) {
@@ -10221,7 +10240,7 @@ fn alert_rows_by_day(
       ]),
     )
     for row in alerts {
-      body.push(alert_row(state, emit, row))
+      body.push(alert_row(state, emit, row, now_unix_ms, busy))
     }
   }
   body
@@ -10233,8 +10252,9 @@ fn alerts_view(
   emit : @rabbita.Emit[ConsoleMessage]?,
   window : AlertsWindow,
   now_unix_ms : Int64,
-  delivery_retrying : Bool,
+  refreshing : Bool,
 ) -> @rabbita.Html {
+  let busy = state.loading || refreshing
   let visible = filter_alerts(state.notifications, window, now_unix_ms)
   let open_count = open_alert_count(visible)
   let deliveries = state.notification_deliveries.unwrap_or([])
@@ -10256,6 +10276,19 @@ fn alerts_view(
         ),
       ),
     ]),
+    if refreshing {
+      @html.p(
+        class="secondary",
+        attrs=@html.Attrs::build().role("status").aria_live("polite"),
+        localized(
+          state.locale,
+          "Updating alert center…",
+          "正在更新告警中心…",
+        ),
+      )
+    } else {
+      @html.nothing
+    },
     @html.div(class="alerts-window-control", [
       @html.label(
         for_="alerts-window",
@@ -10327,7 +10360,9 @@ fn alerts_view(
               @html.th(scope=Col, localized(state.locale, "Actions", "操作")),
             ]),
           ),
-          @html.tbody(alert_rows_by_day(state, emit, visible)),
+          @html.tbody(
+            alert_rows_by_day(state, emit, visible, now_unix_ms, busy),
+          ),
         ]),
       ])
     },
@@ -10347,16 +10382,7 @@ fn alerts_view(
             )
           },
         ),
-        if delivery_retrying {
-          @html.p(
-            attrs=@html.Attrs::build().role("status"),
-            localized(
-              state.locale,
-              "Loading delivery records…",
-              "正在加载投递记录…",
-            ),
-          )
-        } else if deliveries_unavailable {
+        if deliveries_unavailable {
           @html.div(class="notice is-warning", [
             @html.span(
               attrs=@html.Attrs::build().role("alert"),
@@ -10368,7 +10394,7 @@ fn alerts_view(
             ),
             @html.button(
               type_="button",
-              disabled=state.loading,
+              disabled=busy,
               on_click=command(emit, RetryNotificationDeliveries),
               localized(state.locale, "Retry", "重试"),
             ),
@@ -12857,7 +12883,7 @@ fn console_view(
         emit,
         alerts_window,
         now_unix_ms,
-        !state.loading && page_read_state is Refreshing,
+        page_read_state is Refreshing,
       )
     Users => users_view(state, emit)
     Leases => leases_view(state, emit)

@@ -18,8 +18,8 @@ extern "js" fn mock_notification_reads(
   #| }
 
 ///|
-async test "notification read keeps incidents when the outbox fails and reports authentication separately" {
-  let record : @notifications.NotificationRecord = {
+fn notification_contract_fixture() -> @notifications.NotificationRecord {
+  {
     event: {
       version: "test-v1",
       notification_id: "fixture-alert",
@@ -45,6 +45,16 @@ async test "notification read keeps incidents when the outbox fails and reports 
     resolved_unix_ms: None,
     updated_unix_ms: 1789808400000L,
   }
+}
+
+///|
+let notification_fetch_mutex : @async.Mutex = Mutex()
+
+///|
+async test "notification read keeps incidents when the outbox fails and reports authentication separately" {
+  notification_fetch_mutex.acquire()
+  defer notification_fetch_mutex.release()
+  let record = notification_contract_fixture()
   let endpoint = "https://notification-fixture.invalid"
   guard { ..record, assigned_to: Some("fixture-operator"), }.to_json()
     is Object(fields) else {
@@ -93,7 +103,7 @@ test "alert self assignment follows the current operator projection and generati
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
   let request = Console(AssignAlertToSelf(row.notification_id, row.generation))
   let (assigned, _) = update_live(model, request, emit)
-  assert_true(assigned.console.loading)
+  assert_false(assigned.console.loading)
   let (duplicate, cmd) = update_live(assigned, request, emit)
   assert_true(duplicate == assigned)
   debug_inspect(cmd, content="[]")
@@ -109,7 +119,7 @@ test "alert self assignment follows the current operator projection and generati
   }
   let (old, cmd) = update_live(
     assigned,
-    Outcome(AlertAssigned("older", Err(true))),
+    Outcome(AlertActionFinished("older", AlertSessionExpired)),
     emit,
   )
   assert_true(old == assigned)
@@ -128,7 +138,7 @@ test "alert self assignment follows the current operator projection and generati
   }
   let (own, cmd) = update_live(
     core_refreshed,
-    Outcome(AlertAssigned(id, Ok(result))),
+    Outcome(AlertActionFinished(id, AlertUpdated(result))),
     emit,
   )
   assert_false(own.console.loading)
@@ -154,15 +164,17 @@ test "alert self assignment follows the current operator projection and generati
   assert_false(html.contains("fixture-operator"))
   let (checking, _) = update_live(
     assigned,
-    Outcome(AlertAssigned(id, Err(false))),
+    Outcome(AlertActionFinished(id, AlertReadFailed)),
     emit,
   )
-  assert_true(
-    checking.console_read_groups.get(AlertsReads) is Some(ReadPending(_)),
-  )
+  assert_true(checking.console_read_groups.get(AlertsReads) is None)
   let (blocked, cmd) = update_live(checking, request, emit)
   assert_true(blocked == checking)
   debug_inspect(cmd, content="[]")
+  let (reloading, _) = update_live(checking, Console(RetryPageRead), emit)
+  assert_true(
+    reloading.console_read_groups.get(AlertsReads) is Some(ReadPending(_)),
+  )
 }
 
 ///|
@@ -199,9 +211,9 @@ test "outbox retry keeps the incident page visible and fences its response" {
     fail("expected a scoped outbox read")
   }
   let loading = render(retrying)
-  assert_true(loading.contains("Loading delivery records"))
+  assert_true(loading.contains("Updating alert center"))
   assert_true(loading.contains(">Acknowledge</button>"))
-  assert_false(loading.contains(">Retry</button>"))
+  assert_true(loading.contains("disabled>Retry</button>"))
   let (duplicate, _) = update_live(retrying, retry, emit)
   assert_true(duplicate == retrying)
   let (stale, _) = update_live(

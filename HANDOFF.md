@@ -85,10 +85,12 @@ operator. Limit the maintenance pass and resume after the last examined
 operation ID so completed records can leave the scan without shifting it.
 
 Resolve alert self-assignment from the authenticated operator. The alert list
-projects ownership relative to that operator. Merge the returned alert into
-the selected row after a confirmed write, and reconcile the alert page before
-retrying an ambiguous response. A core refresh must preserve its incident rows
-and read identity while that result is pending.
+projects ownership relative to that operator. Acknowledge, assign, silence
+and resolve all verify the returned generation and state before merging the
+row. After an uncertain write, read only the current alert rows. Bypass the
+page prefetch because it may predate the mutation, and retain outbox evidence.
+Keep controls unavailable until the new read completes. A core refresh must
+preserve the incident rows and read identity while that result is pending.
 
 Validate model selection, verified cache and adopted Deployment shape before
 recording switch intent. Scope keeps the selected replicas' prior intent and
