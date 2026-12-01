@@ -63,8 +63,6 @@ fn draft_test_model() -> AppModel {
     demo_mode: true,
     connecting: false,
     clock_generation: 3L,
-    global_policy_generation: 8L,
-    global_max_output_units: 1024,
     workbench: {
       ..@workbench_ui.demo_state(),
       output_text: "PRIVATE-OUTPUT",
@@ -113,7 +111,6 @@ async fn verify_draft_roundtrip() -> Unit {
   assert_eq(restored.scoped_token, base.scoped_token)
   assert_eq(restored.subject_ref, base.subject_ref)
   assert_eq(restored.endpoint, base.endpoint)
-  assert_eq(restored.global_policy_generation, base.global_policy_generation)
   assert_eq(restored.workbench.lease, base.workbench.lease)
   assert_eq(restored.workbench.usage, base.workbench.usage)
   let (edited, _) = update(
@@ -226,7 +223,12 @@ async fn verify_delayed_draft_read() -> Unit {
 }
 
 ///|
+let workbench_browser_fixture_mutex : @async.Mutex = Mutex()
+
+///|
 async test "compiled local file effects roundtrip errors cancellation repeats and delayed navigation" {
+  workbench_browser_fixture_mutex.acquire()
+  defer workbench_browser_fixture_mutex.release()
   verify_draft_roundtrip()
   verify_draft_read_errors()
   verify_delayed_draft_read()

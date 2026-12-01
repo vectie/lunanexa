@@ -83,8 +83,6 @@ test "public plain HTTP workbench blocks credential entry before transport" {
     demo_mode: false,
     connecting: false,
     clock_generation: 0L,
-    global_policy_generation: 0L,
-    global_max_output_units: 0,
     workbench: @workbench_ui.default_state(0L),
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)

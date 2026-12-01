@@ -94,7 +94,6 @@ async fn verify_created_drafts_file_boundary() -> Unit {
   assert_eq(reopened.scoped_token, base.scoped_token)
   assert_eq(reopened.subject_ref, base.subject_ref)
   assert_eq(reopened.endpoint, base.endpoint)
-  assert_eq(reopened.global_policy_generation, base.global_policy_generation)
   assert_eq(reopened.workbench.lease, base.workbench.lease)
   assert_eq(reopened.workbench.usage, base.workbench.usage)
   for
@@ -224,7 +223,10 @@ test "stale-input failures preserve authorization safety and local forms cancel 
   assert_true(failed.workbench.lease is None)
   assert_false(failed.workbench.loading)
   assert_eq(failed.workbench.receipt, "")
-  assert_eq(failed.workbench.usage, base.workbench.usage)
+  assert_eq(failed.workbench.usage, {
+    ..base.workbench.usage,
+    requests_limit: 0,
+  })
   assert_true(
     failed.workbench.error_message
     .unwrap()

@@ -52,6 +52,8 @@ rg -q 'name: lunanexa-model-source-credentials' "$manifest"
 rg -q 'port: 4173' "$manifest"
 test "$(rg -c 'mountPath: /tmp' "$manifest")" -eq 4
 test "$(rg -c 'name: nginx-tmp' "$manifest")" -eq 8
+test "$(rg -c '^  minReadySeconds: 5$' "$manifest")" -eq 4
+test "$(rg -c '^[[:space:]]+preStop:$' "$manifest")" -eq 4
 test "$(rg -c 'emptyDir: \{\}' "$manifest")" -ge 4
 rg -q '"generation":"1"' "$manifest"
 rg -q '"heartbeat_timeout_ms":"15000"' "$manifest"

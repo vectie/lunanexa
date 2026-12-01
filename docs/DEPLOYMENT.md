@@ -205,8 +205,9 @@ endpoint changes to propagate while it can still answer requests. This uses
 the Kubernetes 1.34 lifecycle handler and adds five seconds of readiness
 overlap and five seconds of shutdown grace during a rollout.
 
-Sample the official `/user/`, `/mana/`, and `/docs/` paths throughout the
-transition. Check the final HTML and asset bytes once their rollouts finish.
+Sample the official `/user/`, `/user/workbench/`, `/mana/`, and `/docs/`
+paths throughout the transition. Check the final HTML and asset bytes once
+their rollouts finish.
 
 ## First installation: exact order
 

@@ -56,6 +56,7 @@ kind: Deployment
 metadata:
   name: lunanexa-workbench
 spec:
+  minReadySeconds: 5
   template:
     spec:
       nodeSelector:
@@ -64,3 +65,7 @@ spec:
         - name: workbench
           image: "${WEB_IMAGE}"
           imagePullPolicy: Never
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5

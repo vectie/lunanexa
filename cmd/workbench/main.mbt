@@ -35,11 +35,7 @@ priv enum PublicFailureKind {
 
 ///|
 priv enum ClientOutcome {
-  WorkspaceLoaded(
-    @workspace.WorkspaceSelfContract,
-    @settings.PublicSettingsView,
-    Array[String],
-  )
+  WorkspaceLoaded(@workspace.WorkspaceSelfContract, Array[String])
   RequestCompleted(RequestResult)
   PublicFailure(PublicFailureKind, String, Bool)
   ClockAdvanced(Int64, Int64)
@@ -58,8 +54,6 @@ priv struct AppModel {
   demo_mode : Bool
   connecting : Bool
   clock_generation : Int64
-  global_policy_generation : Int64
-  global_max_output_units : Int32
   workbench : @workbench_ui.WorkbenchState
 }
 
@@ -411,10 +405,8 @@ async fn load_workspace(
   let self_text = request(
     "GET", endpoint, "/v1/workspace/self", token, subject_ref,
   )
-  let self_contract : @workspace.WorkspaceSelfContract = @json.from_json(
-    @json.parse(self_text),
-  )
-  (self_contract, authorized_models_from_json(@json.parse(self_text)))
+  let value = @json.parse(self_text)
+  (@json.from_json(value), authorized_models_from_json(value))
 }
 
 ///|
@@ -430,18 +422,6 @@ fn authorized_models_from_json(value : Json) -> Array[String] {
     }
   }
   result
-}
-
-///|
-async fn load_effective_settings(
-  endpoint : String,
-  token : String,
-  subject_ref : String,
-) -> @settings.PublicSettingsView {
-  let text = request(
-    "GET", endpoint, "/v1/settings/effective", token, subject_ref,
-  )
-  @json.from_json(@json.parse(text))
 }
 
 ///|
@@ -499,8 +479,6 @@ fn clear_connection_scope(model : AppModel) -> AppModel {
     ..model,
     connecting: false,
     clock_generation: model.clock_generation + 1L,
-    global_policy_generation: 0L,
-    global_max_output_units: 0,
     workbench: {
       ..workbench,
       lease: None,
@@ -518,6 +496,18 @@ fn clear_connection_scope(model : AppModel) -> AppModel {
       success_message: None,
       error_message: None,
     },
+  }
+}
+
+///|
+fn without_workspace_authority(
+  state : @workbench_ui.WorkbenchState,
+) -> @workbench_ui.WorkbenchState {
+  {
+    ..state,
+    lease: None,
+    allowed_models: [],
+    usage: { ..state.usage, requests_limit: 0, },
   }
 }
 
@@ -591,12 +581,11 @@ fn state_after_public_failure(
   now_unix_ms : Int64,
 ) -> @workbench_ui.WorkbenchState {
   {
-    ..state,
-    lease: if authorization_stale {
-      None
+    ..(if authorization_stale {
+      without_workspace_authority(state)
     } else {
-      state.lease
-    },
+      state
+    }),
     now_unix_ms,
     receipt,
     loading: false,
@@ -827,6 +816,24 @@ fn lease_clock_command(
 }
 
 ///|
+async fn read_workspace_outcome(model : AppModel) -> ClientOutcome noraise {
+  try
+    load_workspace(model.endpoint, model.scoped_token, model.subject_ref)
+  catch {
+    WorkbenchClientError::PublicRejected(
+      code,
+      message,
+      receipt,
+      stale,
+      retryable,
+    ) => PublicFailure(PublicDetail(code, message, retryable), receipt, stale)
+    _ => PublicFailure(WorkspaceLoadUnavailable, "", true)
+  } noraise {
+    (contract, aliases) => WorkspaceLoaded(contract, aliases)
+  }
+}
+
+///|
 fn connect_command(
   model : AppModel,
   emit : @rabbita.Emit[AppMessage],
@@ -835,31 +842,7 @@ fn connect_command(
     emit(Outcome(ConnectionBoundOutcome(model.clock_generation, outcome)))
   }
   @rabbita.perform(complete, async fn() noraise {
-    try {
-      let contract = load_workspace(
-        model.endpoint,
-        model.scoped_token,
-        model.subject_ref,
-      )
-      let policy = load_effective_settings(
-        model.endpoint,
-        model.scoped_token,
-        model.subject_ref,
-      )
-      (contract, policy)
-    } catch {
-      WorkbenchClientError::PublicRejected(
-        code,
-        message,
-        receipt,
-        stale,
-        retryable,
-      ) => PublicFailure(PublicDetail(code, message, retryable), receipt, stale)
-      _ => PublicFailure(WorkspaceLoadUnavailable, "", true)
-    } noraise {
-      ((contract, aliases), policy) =>
-        WorkspaceLoaded(contract, policy, aliases)
-    }
+    read_workspace_outcome(model)
   })
 }
 
@@ -1086,9 +1069,9 @@ fn update(
       }
       let model = {
         ..model,
-        workbench: model.workbench
-        .update(CancelDraftImport)
-        .update(CancelDraftEdit),
+        workbench: without_workspace_authority(
+          model.workbench.update(CancelDraftImport).update(CancelDraftEdit),
+        ),
       }
       let endpoint = model.endpoint.trim().to_owned()
       let subject_ref = model.subject_ref.trim().to_owned()
@@ -1099,7 +1082,6 @@ fn update(
             connecting: false,
             workbench: {
               ..model.workbench,
-              lease: None,
               loading: false,
               success_message: None,
               error_message: Some(
@@ -1121,7 +1103,6 @@ fn update(
             connecting: false,
             workbench: {
               ..model.workbench,
-              lease: None,
               loading: false,
               success_message: None,
               error_message: Some(
@@ -1270,15 +1251,13 @@ fn update(
         },
         @rabbita.none,
       )
-    Outcome(WorkspaceLoaded(contract, policy, aliases)) => {
+    Outcome(WorkspaceLoaded(contract, aliases)) => {
       let workbench = state_from_workspace(model.workbench, contract)
       let ready = @workbench_ui.lease_ready(workbench)
       let next = {
         ..model,
         connecting: false,
         subject_ref: contract.subject_ref,
-        global_policy_generation: policy.global_generation,
-        global_max_output_units: policy.request_budgets.openai_max_output_units,
         workbench: {
           ..workbench,
           allowed_models: if ready {
@@ -1357,9 +1336,7 @@ fn app_view(
         #|.summary-endpoint{overflow:hidden;max-width:34rem;color:var(--muted,#91a0b7);font:600 .66rem/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;text-overflow:ellipsis;white-space:nowrap}
         #|.connection-body{padding:1rem;border-bottom:1px solid var(--line,#253248);background:var(--panel,#101824)}
         #|.connection-heading{margin-bottom:.9rem}
-        #|.connection-kicker{margin:0 0 .28rem;color:var(--accent,#75e6b6);font-size:.62rem;font-weight:850;letter-spacing:.13em}
         #|.connection-heading h2{margin:0;font-size:1.05rem;letter-spacing:-.015em}
-        #|.connection-heading p:last-child{margin:.35rem 0 0;color:var(--muted,#91a0b7);font-size:.74rem;line-height:1.5}
         #|.connection-primary{display:grid;grid-template-columns:minmax(13rem,1fr) auto;gap:.65rem;align-items:end}
         #|.connection-field label{display:block;margin-bottom:.32rem;color:var(--muted-strong,#bdc7d5);font-size:.7rem;font-weight:750}
         #|.connection-field input{width:100%;min-height:2.75rem;padding:.62rem .7rem;border:1px solid var(--line-strong,#33445f);border-radius:.55rem;background:#111c2a;color:var(--ink,#f4f7fb)}
@@ -1381,7 +1358,7 @@ fn app_view(
         #|.connection-panel.is-connected{position:relative;z-index:14}
         #|.connection-panel.is-connected[open] .connection-body{display:grid;grid-template-columns:minmax(14rem,20rem) minmax(20rem,1fr);gap:0 1rem}
         #|.connection-panel.is-connected[open] .connection-heading{grid-row:1/4}
-        #|.connection-panel.is-connected[open] .connection-security,.connection-panel.is-connected[open] .connection-loading{grid-column:2}
+        #|.connection-panel.is-connected[open] .connection-loading{grid-column:2}
         #|@media(max-width:64rem){.connection-panel.is-gated{position:relative;top:auto;right:auto;width:auto;margin:1rem;border-radius:.75rem}.connection-panel.is-gated>.connection-summary{display:none}.connection-panel.is-connected[open] .connection-body{display:block}}
         #|@media(max-width:48rem){.connection-summary{align-items:flex-start;flex-direction:column;gap:.2rem}.summary-endpoint{max-width:100%}.advanced-grid,.connection-primary{grid-template-columns:1fr}.connection-primary button{width:100%}}
       ),
@@ -1418,28 +1395,15 @@ fn app_view(
         ]),
         @html.div(class="connection-body", [
           @html.div(class="connection-heading", [
-            @html.p(
-              class="connection-kicker",
-              app_copy(
-                locale, "SECURE WORKSPACE ACCESS", "安全工作区访问",
-              ),
-            ),
             @html.h2(
               app_copy(locale, "Connect to LunaNexa", "连接到 LunaNexa"),
-            ),
-            @html.p(
-              app_copy(
-                locale, "Load your individual lease, quota, and provider-neutral model tools.",
-                "加载个人工作区租约、配额和不绑定特定提供商的模型工具。",
-              ),
             ),
           ]),
           @html.div(class="connection-primary", [
             if trial_session_mode(model.endpoint) {
               @html.p(
                 app_copy(
-                  locale, "Use your signed-in trial session. No API key is created; expiry, model scope and quota still apply.",
-                  "使用已登录的试用会话，不创建 API 密钥；仍受有效期、模型范围和额度约束。",
+                  locale, "Connect with your current trial session.", "使用当前试用会话连接。",
                 ),
               )
             } else {
@@ -1542,26 +1506,13 @@ fn app_view(
                 ),
               ]),
             ]),
-          ]),
-          @html.p(
-            class="connection-security",
-            app_copy(
-              locale, "The token stays in browser memory for this page, is never displayed in clear text or logged, and is never sent to a managed GPU node. Verified mTLS ingress derives the opaque subject automatically; only loopback acceptance clients may send the subject header directly.",
-              "令牌仅保留在此页面的浏览器内存中，绝不会以明文显示或写入日志，也绝不会发送到受管 GPU 节点。已验证的 mTLS 入口会自动派生不透明主体；只有回环验收客户端可以直接发送主体标头。",
-            ),
-          ),
-          if model.global_policy_generation > 0L {
             @html.p(
               class="connection-security",
               app_copy(
-                locale,
-                "Global policy generation \{model.global_policy_generation}; administrator output ceiling \{model.global_max_output_units} units. Language, remembered model, and editor presentation remain local to this browser.",
-                "全局策略版本 \{model.global_policy_generation}；管理员输出上限为 \{model.global_max_output_units} 单位。语言、记住的模型和编辑器显示设置仅保留在此浏览器。",
+                locale, "The token stays in memory for this tab.", "令牌仅保留在当前标签页的内存中。",
               ),
-            )
-          } else {
-            @html.nothing
-          },
+            ),
+          ]),
           if model.connecting {
             @html.p(
               class="connection-loading",
@@ -1600,8 +1551,6 @@ fn main {
       demo_mode: false,
       connecting: false,
       clock_generation: 0L,
-      global_policy_generation: 0L,
-      global_max_output_units: 0,
       workbench: {
         ..@workbench_ui.default_state(now).update(LocaleChanged(locale)),
         model_selector: local_preferences.default_model_alias,
