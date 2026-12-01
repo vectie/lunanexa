@@ -130,6 +130,71 @@ test "hosted ComfyUI launches from its card while legacy direct GPU pages requir
 
 ///|
 #warnings("-alert_unstable")
+test "application cards honor stopped company models outside the selected MaaS service" {
+  let base = demo_state()
+  let stopped_alias = base.model_catalog[0].alias_name.unwrap()
+  let running : ExternalModelServiceView = {
+    service_id: "company-running",
+    model_alias: "company.running",
+    state: "Running",
+    can_stop: true,
+    ready: true,
+    context_window_tokens: None,
+    transition: None,
+  }
+  let stopped = {
+    ..running,
+    service_id: "company-stopped",
+    model_alias: stopped_alias,
+    state: "Stopped",
+    ready: false,
+  }
+  let client = {
+    ..base.desktop_client.unwrap(),
+    approved_model_aliases: [running.model_alias, stopped_alias],
+  }
+  let state = {
+    ..base,
+    route: DesktopIde,
+    desktop_client: Some(client),
+    desktop_clients: [client],
+    deliveries: {
+      ..base.deliveries,
+      external_model: Some(running),
+      shared_models: [running, stopped],
+    },
+  }
+  assert_eq(
+    webide_launch_selection(state),
+    Some((None, base.project_id, [running.model_alias])),
+  )
+  let label = "Open " + client.display_name
+  assert_true(application_cards(state, None).render_to_string().contains(label))
+  let selected = state.update(SelectWebIdeOrder("model:" + stopped_alias))
+  assert_eq(selected.webide_model_alias, Some(stopped_alias))
+  assert_true(webide_launch_selection(selected) is None)
+  assert_false(
+    application_cards(selected, None).render_to_string().contains(label),
+  )
+  let restored = {
+    ..selected,
+    model_catalog: [],
+    deliveries: {
+      ..selected.deliveries,
+      shared_models: [running, { ..stopped, state: "Running", ready: true, }],
+    },
+  }
+  assert_eq(
+    webide_launch_selection(restored),
+    Some((None, base.project_id, [stopped_alias])),
+  )
+  assert_true(
+    application_cards(restored, None).render_to_string().contains(label),
+  )
+}
+
+///|
+#warnings("-alert_unstable")
 test "a shared ComfyUI outage never launches a reserved GPU delivery" {
   let base = demo_state()
   let client = {

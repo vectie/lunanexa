@@ -15,6 +15,7 @@ priv struct AppModel {
   contract_poll_generation : Int64
   pending_application_launch : (String, ApplicationLaunchKind)?
   pending_company_model_action : PendingCompanyModelAction?
+  pending_api_key_issue : PendingApiKeyIssue?
   portal : @enterprise_ui.EnterpriseState
   /// The customer sign-in and registration draft. The password stays in memory
   /// only: it is sent to the same-origin gateway and never written to a URL or
@@ -147,7 +148,7 @@ priv struct SelfServiceMachineOrderResponse {
 }
 
 ///|
-#derive(ToJson)
+#derive(Eq, ToJson)
 priv struct PortalApiKeyIssueIntent {
   key_id : String
   project_id : String
@@ -419,6 +420,7 @@ priv enum Outcome {
   ContractPreviewLoaded(Int64, @contractdoc.ContractPreviewDocument)
   ContractPreviewFailed(Int64, @i18n.Locale, String)
   ApiKeyIssued(Int64, @enterprise_ui.IssuedApiKeyView, Int32?)
+  ApiKeyIssueCompleted(String, ApiKeyIssueResult)
   TrialApiTested(Int64, Result[String, String])
   ApiKeyRevoked(Int64, String, Int64?)
   ApiKeySecretLoaded(Int64, Int64, String, String, KeySecretPurpose)
@@ -2416,48 +2418,6 @@ fn portal_api_key_issue_intent(
 }
 
 ///|
-async fn issue_api_key(model : AppModel) -> @enterprise_ui.IssuedApiKeyView {
-  let intent = portal_api_key_issue_intent(
-    model.portal,
-    random_identifier("api-key"),
-    current_unix_ms(),
-  )
-  let response = model.request(
-    "POST",
-    "/v1/portal/self/api-keys",
-    body=intent.to_json().stringify(),
-  )
-  @json.from_json(@json.parse(response))
-}
-
-///|
-fn api_key_issue_command(
-  model : AppModel,
-  emit : @rabbita.Emit[AppMessage],
-) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
-    try issue_api_key(model) catch {
-      error =>
-        Failed(
-          model.portal.locale,
-          portal_copy(
-            model.portal.locale,
-            "Unable to create the API key: \{error.to_string()}",
-            "无法创建 API 密钥：\{error.to_string()}",
-          ),
-        )
-    } noraise {
-      value =>
-        ApiKeyIssued(
-          model.session_generation,
-          value,
-          hosted_api_key_output_limit(model.portal),
-        )
-    }
-  })
-}
-
-///|
 async fn revoke_api_key(
   model : AppModel,
   key_id : String,
@@ -3722,6 +3682,7 @@ fn signed_out_model(model : AppModel) -> AppModel {
     contract_poll_generation: model.contract_poll_generation + 1L,
     pending_application_launch: None,
     pending_company_model_action: None,
+    pending_api_key_issue: None,
     portal: {
       ..@enterprise_ui.default_state(current_unix_ms()),
       locale,
@@ -3748,6 +3709,12 @@ fn update(
   emit : @rabbita.Emit[AppMessage],
 ) -> (AppModel, @rabbita.Cmd) {
   let (next, cmd) = update_message(model, message, emit)
+  let next = if next.pending_api_key_issue is Some(attempt) &&
+    !attempt.in_scope(next) {
+    { ..next, pending_api_key_issue: None, }
+  } else {
+    next
+  }
   let next = if next.pending_company_model_action is Some(_) &&
     next.company_model_action_pending() is None {
     { ..next, pending_company_model_action: None, }
@@ -4871,10 +4838,8 @@ fn update_message(
           },
           @rabbita.none,
         )
-      } else if !@enterprise_ui.api_key_issue_valid(model.portal) {
-        (model, @rabbita.none)
       } else {
-        ({ ..model, portal: next, }, api_key_issue_command(model, emit))
+        start_api_key_issue(model, next, emit)
       }
     }
     Portal(SubmitMemberInvite) => {
@@ -5891,6 +5856,8 @@ fn update_message(
           @rabbita.none,
         )
       }
+    Outcome(ApiKeyIssueCompleted(key_id, result)) =>
+      complete_api_key_issue(model, key_id, result, emit)
     Outcome(ApiKeyIssued(generation, issued, hosted_output_limit)) =>
       if generation != model.session_generation {
         (model, @rabbita.none)
@@ -7646,6 +7613,7 @@ fn main {
       contract_poll_generation: 0L,
       pending_application_launch: None,
       pending_company_model_action: None,
+      pending_api_key_issue: None,
       portal: {
         ..@enterprise_ui.default_state(current_unix_ms()),
         docs_base_url: if configured_docs_url() == "" {

@@ -101,6 +101,61 @@ test "direct application launch uses selected application and rejects repeat cli
 
 ///|
 #warnings("-alert_unstable")
+test "direct application actions cannot issue a handoff for a stopped non-selected MaaS service" {
+  let portal = @enterprise_ui.demo_state()
+  let stopped_alias = portal.model_catalog[0].alias_name.unwrap()
+  let running : @enterprise_ui.ExternalModelServiceView = {
+    service_id: "running-service",
+    model_alias: "company.running",
+    state: "Running",
+    can_stop: true,
+    ready: true,
+    context_window_tokens: None,
+    transition: None,
+  }
+  let stopped = {
+    ..running,
+    service_id: "stopped-service",
+    model_alias: stopped_alias,
+    state: "Stopped",
+    ready: false,
+  }
+  let client = {
+    ..portal.desktop_client.unwrap(),
+    approved_model_aliases: [running.model_alias, stopped_alias],
+  }
+  let model = {
+    ..gateway_auth_test_model(),
+    token: "test-session",
+    demo_mode: false,
+    portal: {
+      ..portal,
+      route: DesktopIde,
+      desktop_client: Some(client),
+      desktop_clients: [client],
+      webide_model_alias: Some(stopped_alias),
+      deliveries: {
+        ..portal.deliveries,
+        external_model: Some(running),
+        shared_models: [running, stopped],
+      },
+    },
+  }
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let actions : Array[@enterprise_ui.EnterpriseMessage] = [
+    OpenApplication(client.client_id),
+    LaunchDesktopClient,
+  ]
+  for action in actions {
+    let (blocked, cmd) = update(model, Portal(action), emit)
+    assert_true(blocked.pending_application_launch is None)
+    assert_eq(blocked.portal.webide_model_alias, Some(stopped_alias))
+    debug_inspect(cmd, content="[]")
+  }
+}
+
+///|
+#warnings("-alert_unstable")
 test "a delayed application reply is ignored after leaving and returning to the application page" {
   let base = gateway_auth_test_model()
   let route = @enterprise_ui.EnterpriseRoute::DesktopIde

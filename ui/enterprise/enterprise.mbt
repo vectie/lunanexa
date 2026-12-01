@@ -3970,17 +3970,45 @@ fn models_view(
 }
 
 ///|
+fn webide_model_source_status(
+  state : EnterpriseState,
+  model_name : String,
+) -> Bool? {
+  if state.deliveries.options.shared_trials
+    .iter()
+    .find_first(slot => slot.kind == "Text" && slot.model_alias == model_name)
+    is Some(slot) {
+    return Some(slot.node_online && slot.service_responding)
+  }
+  // MaaS selection controls what is displayed. Every known company service
+  // contributes to readiness before falling back to catalog-only models.
+  let mut observed = false
+  for service in state.deliveries.shared_models {
+    if service.model_alias != model_name {
+      continue
+    }
+    if service.ready {
+      return Some(true)
+    }
+    observed = true
+  }
+  if observed {
+    return Some(false)
+  }
+  match state.deliveries.external_model {
+    Some(service) if service.model_alias == model_name => Some(service.ready)
+    _ if state.model_catalog.any(model => model.alias_name == Some(model_name)) =>
+      Some(true)
+    _ => None
+  }
+}
+
+///|
 fn webide_model_source_known(
   state : EnterpriseState,
   model_name : String,
 ) -> Bool {
-  state.deliveries.options.shared_trials.any(slot => {
-    slot.kind == "Text" && slot.model_alias == model_name
-  }) ||
-  state.deliveries.external_model.map_or(false, service => {
-    service.model_alias == model_name
-  }) ||
-  state.model_catalog.any(model => model.alias_name == Some(model_name))
+  webide_model_source_status(state, model_name) is Some(_)
 }
 
 ///|
@@ -3988,18 +4016,7 @@ fn webide_model_source_ready(
   state : EnterpriseState,
   model_name : String,
 ) -> Bool {
-  match
-    state.deliveries.options.shared_trials
-    .iter()
-    .find_first(slot => slot.kind == "Text" && slot.model_alias == model_name) {
-    Some(slot) => slot.node_online && slot.service_responding
-    None =>
-      match state.deliveries.external_model {
-        Some(service) if service.model_alias == model_name => service.ready
-        _ =>
-          state.model_catalog.any(model => model.alias_name == Some(model_name))
-      }
-  }
+  webide_model_source_status(state, model_name).unwrap_or(false)
 }
 
 ///|
@@ -4039,8 +4056,7 @@ pub fn webide_launch_selection(
         // Client discovery can precede a runtime stop or a delivery refresh.
         // Do not include a model the current service snapshot marks offline.
         let models = client.approved_model_aliases.filter(model => {
-          !webide_model_source_known(state, model) ||
-          webide_model_source_ready(state, model)
+          webide_model_source_status(state, model).unwrap_or(true)
         })
         if models.is_empty() {
           None

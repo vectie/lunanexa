@@ -40,6 +40,7 @@ fn polling_fixture() -> AppModel {
     contract_poll_generation: 1L,
     pending_application_launch: None,
     pending_company_model_action: None,
+    pending_api_key_issue: None,
     portal: {
       ..portal,
       route: ContractDocuments,
