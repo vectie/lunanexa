@@ -390,23 +390,73 @@ async fn verify_hosted_settled_reservation(
   }
   assert_true(limited.body.contains("HostedApiCommercialLimit"))
   service.release_hosted_api(second.workload_id)
-  let finalize : Json = {
-    "period_id": "hosted-reservation-statement",
-    "organization_id": authority.organization_id,
-    "started_unix_ms": Json(accepted),
-    "ended_unix_ms": Json(completed),
-    "billing_timezone": "UTC",
-    "currency": "CNY",
-    "scale": 2,
-    "finalized_by": "finance",
-    "finalized_unix_ms": Json(completed + 1L),
+  let finalize = async fn(period_id : String, started : Int64, ended : Int64) {
+    let body : Json = {
+      "period_id": period_id,
+      "organization_id": authority.organization_id,
+      "started_unix_ms": Json(started),
+      "ended_unix_ms": Json(ended),
+      "billing_timezone": "UTC",
+      "currency": "CNY",
+      "scale": 2,
+      "finalized_by": "finance",
+      "finalized_unix_ms": Json(ended + 1L),
+    }
+    service.handle(
+      Post,
+      "/v1/commercial/periods:finalize",
+      { "Authorization": "Bearer operator-token" },
+      body.stringify(),
+    )
   }
-  let finalized = service.handle(
-    Post,
-    "/v1/commercial/periods:finalize",
-    { "Authorization": "Bearer operator-token" },
-    finalize.stringify(),
-  )
+  @async.with_timeout(1000, () => {
+    while @async.now() < completed {
+      @async.sleep(1)
+    }
+  })
+  let finalized = finalize("hosted-reservation-statement", accepted, completed)
   assert_eq(finalized.status, 201, msg=finalized.body)
   service.release_hosted_api(request.workload_id)
+
+  let current = @async.now()
+  let future = current + 60000L
+  let premature = finalize("hosted-current-period", current, future)
+  assert_eq(premature.status, 409, msg=premature.body)
+  assert_true(premature.body.contains("BillingPeriodNotClosed"))
+
+  // A period imported from an earlier controller may already cover today's
+  // requests. Reject admission before producing another unrated receipt.
+  ignore(
+    service.commercial_store.finalize_period(
+      "hosted-current-period",
+      authority.organization_id,
+      current,
+      future,
+      "UTC",
+      "CNY",
+      2,
+      "finance",
+      future + 1L,
+    ),
+  )
+  service.persist_commercial_state()
+  let new_request = { ..third, idempotency_key: "hosted-closed-period-test", }
+  let blocked = service.invoke_workload(
+    new_request,
+    authority,
+    openai_replay=true,
+  )
+  assert_eq(blocked.status, 409, msg=blocked.body)
+  assert_true(blocked.body.contains("HostedApiBillingUnavailable"))
+  assert_true(
+    blocked.body.contains(
+      "the current billing period has already been finalized",
+    ),
+  )
+  assert_true(service.hosted_api.unwrap().pending.is_empty())
+  assert_true(service.pending_hosted_charges.is_empty())
+  assert_eq(
+    service.store.idempotent_result(service.workload_result_key(new_request)),
+    None,
+  )
 }

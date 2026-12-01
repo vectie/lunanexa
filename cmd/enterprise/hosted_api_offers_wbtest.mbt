@@ -97,12 +97,12 @@ test "hosted customer API decoding preserves exact prices and authorized billing
 
 ///|
 #warnings("-alert_unstable")
-test "opening hosted key issues nothing and explicit submit uses exact alias project and finite quota" {
+test "a hosted key uses its granted project and offers a copyable OpenAI first call" {
   let portal = {
     ..@enterprise_ui.demo_state(),
     route: Models,
     hosted_api_offers: Offers({
-      offers: [hosted_api_test_offer()],
+      offers: [{ ..hosted_api_test_offer(), maximum_output_tokens: 16, }],
       billing_projects: {
         "vendor.text": [
           { project_id: "project-hosted", display_name: "Hosted", },
@@ -128,4 +128,41 @@ test "opening hosted key issues nothing and explicit submit uses exact alias pro
   assert_eq(intent.maximum_requests, 100L)
   let (submitting, _) = update(opened, Portal(SubmitApiKeyIssue), emit)
   assert_true(submitting.portal.loading)
+  let issued : @enterprise_ui.IssuedApiKeyView = {
+    credential: { ..portal.api_keys[0], allowed_models: intent.allowed_models, },
+    secret: "fixture-only-secret",
+    api_base_url: None,
+    trial_id: None,
+  }
+  let (completed, _) = update(
+    {
+      ..submitting,
+      portal: { ..submitting.portal, hosted_api_offers: Unavailable, },
+    },
+    scoped_outcome(
+      opened,
+      ApiKeyIssued(
+        opened.session_generation,
+        issued,
+        hosted_api_key_output_limit(opened.portal),
+      ),
+    ),
+    emit,
+  )
+  assert_false(completed.portal.api_key_issue_open)
+  let value = completed.portal.one_time_api_key_secret.unwrap()
+  let example = @enterprise_ui.api_key_first_call_example(
+    completed.portal,
+    value,
+  )
+  assert_true(example.contains("/user/v1/chat/completions"))
+  assert_true(example.contains("\"model\":\"vendor.text\""))
+  assert_true(example.contains("\"max_tokens\":16"))
+  assert_false(example.contains("fixture-only-secret"))
+  assert_false(example.contains("/v1/workloads"))
+  assert_false(example.contains("memory_mib"))
+  let html = @enterprise_ui.render(completed.portal)
+  assert_true(html.contains("/user/v1/chat/completions"))
+  assert_true(html.contains("Set API_KEY in your terminal"))
+  assert_false(html.contains("jq"))
 }

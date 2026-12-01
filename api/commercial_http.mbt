@@ -532,6 +532,12 @@ async fn ApiService::handle_commercial_management_unlocked(
           400, "InvalidRequest", "invalid finalization request", false,
         )
       }
+      if value.ended_unix_ms > @async.now() {
+        return api_error(
+          409, "BillingPeriodNotClosed", "wait for the billing period to end before finalizing it",
+          true,
+        )
+      }
       if self.hosted_api.map_or(false, serving => {
           serving.pending
           .values()

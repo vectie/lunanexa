@@ -93,6 +93,7 @@ pub(all) struct OneTimeApiKeySecret {
   api_base_url : String?
   tenant_ref : String
   memory_ceiling_mib : Int32?
+  hosted_output_limit : Int32?
 }
 
 ///|
@@ -2563,6 +2564,8 @@ fn one_time_secret_dialog(
   let trial_model = value.allowed_models.length() == 1 &&
     personal_trial_model(state, value.allowed_models[0]) &&
     trial_connection_key(state, value.key_id)
+  let hosted_model = value.hosted_output_limit is Some(_)
+  let uses_chat_api = private_model || trial_model || hosted_model
   let has_connection_key = value.allowed_models.length() == 1 &&
     key.map_or(false, key => {
       connection_key_eligible(state, value.allowed_models[0], key)
@@ -2680,7 +2683,7 @@ fn one_time_secret_dialog(
         @html.details(class="first-call-guide", [
           @html.summary(enterprise_copy(state.locale, MakeYourFirstCall)),
           @html.p(
-            if private_model || trial_model {
+            if uses_chat_api {
               copy(
                 state.locale,
                 "Set API_KEY in your terminal, then run the example.",
@@ -2690,7 +2693,7 @@ fn one_time_secret_dialog(
               message(state.locale, FirstCallSetup)
             },
           ),
-          if !private_model && !trial_model && value.api_base_url is None {
+          if !uses_chat_api && value.api_base_url is None {
             @html.p(message(state.locale, MissingApiEntrance))
           } else {
             @html.nothing
@@ -2701,7 +2704,7 @@ fn one_time_secret_dialog(
             enterprise_copy(state.locale, CopyFirstCallExample),
             command(emit, CopyFirstCallExample),
           ),
-          if private_model {
+          if private_model || hosted_model {
             @html.nothing
           } else {
             @html.p(message(state.locale, FirstCallErrors))

@@ -150,6 +150,13 @@ async fn ApiService::reserve_hosted_api(
     }
   }
   let decision = self.commercial_store.admit(admission, pending~) catch {
+    PeriodFinalized(_) =>
+      return Err(
+        api_error(
+          409, "HostedApiBillingUnavailable", "the current billing period has already been finalized",
+          false,
+        ),
+      )
     _ =>
       return Err(
         api_error(

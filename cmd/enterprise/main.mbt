@@ -418,7 +418,7 @@ priv enum Outcome {
   ApplicationLaunchCompleted(String, Result[DesktopClientHandoffLaunch, String])
   ContractPreviewLoaded(Int64, @contractdoc.ContractPreviewDocument)
   ContractPreviewFailed(Int64, @i18n.Locale, String)
-  ApiKeyIssued(Int64, @enterprise_ui.IssuedApiKeyView)
+  ApiKeyIssued(Int64, @enterprise_ui.IssuedApiKeyView, Int32?)
   TrialApiTested(Int64, Result[String, String])
   ApiKeyRevoked(Int64, String, Int64?)
   ApiKeySecretLoaded(Int64, Int64, String, String, KeySecretPurpose)
@@ -2429,7 +2429,12 @@ fn api_key_issue_command(
           ),
         )
     } noraise {
-      value => ApiKeyIssued(model.session_generation, value)
+      value =>
+        ApiKeyIssued(
+          model.session_generation,
+          value,
+          hosted_api_key_output_limit(model.portal),
+        )
     }
   })
 }
@@ -4794,6 +4799,7 @@ fn update_message(
                 api_base_url: Some("https://api.example.invalid"),
                 tenant_ref: "demo-tenant",
                 memory_ceiling_mib: Some(8192),
+                hosted_output_limit: None,
               }),
               success_message: Some(
                 portal_copy(
@@ -5826,7 +5832,7 @@ fn update_message(
           @rabbita.none,
         )
       }
-    Outcome(ApiKeyIssued(generation, issued)) =>
+    Outcome(ApiKeyIssued(generation, issued, hosted_output_limit)) =>
       if generation != model.session_generation {
         (model, @rabbita.none)
       } else {
@@ -5868,6 +5874,7 @@ fn update_message(
                 allowed_models: issued.credential.allowed_models,
                 api_base_url: issued.api_base_url,
                 tenant_ref: issued.credential.tenant_ref,
+                hosted_output_limit,
                 memory_ceiling_mib: match
                   issued.credential.allowed_models.get(0) {
                   Some(model_alias) =>

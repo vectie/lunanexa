@@ -1,4 +1,18 @@
 ///|
+fn hosted_api_key_output_limit(
+  portal : @enterprise_ui.EnterpriseState,
+) -> Int32? {
+  guard portal.hosted_api_key is Some(selection) &&
+    portal.hosted_api_offers is Offers(catalog) else {
+    return None
+  }
+  catalog.offers
+  .iter()
+  .find_first(offer => offer.model_alias == selection.model_alias)
+  .map(offer => offer.maximum_output_tokens)
+}
+
+///|
 #derive(FromJson)
 priv struct HostedApiOffersResponse {
   offers : Array[@commercial.HostedApiOffer]

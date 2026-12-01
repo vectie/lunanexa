@@ -92,7 +92,7 @@ test "successful key issuance closes the creation form and reveals only the one-
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
   let (updated, _) = update(
     model,
-    Outcome(ApiKeyIssued(model.session_generation, issued)),
+    Outcome(ApiKeyIssued(model.session_generation, issued, None)),
     emit,
   )
   assert_false(updated.portal.api_key_issue_open)
@@ -134,7 +134,7 @@ test "successful key issuance updates only its returned personal trial binding" 
     }
     let (updated, _) = update(
       model,
-      Outcome(ApiKeyIssued(model.session_generation, issued)),
+      Outcome(ApiKeyIssued(model.session_generation, issued, None)),
       emit,
     )
     assert_eq(

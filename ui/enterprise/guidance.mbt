@@ -37,6 +37,13 @@ pub fn api_key_first_call_example(
   state : EnterpriseState,
   value : OneTimeApiKeySecret,
 ) -> String {
+  if (value.hosted_output_limit, value.allowed_models) is (Some(limit), [model]) {
+    return model_api_example(
+      public_maas_base_url(),
+      model,
+      max_tokens=limit.min(1024),
+    )
+  }
   if value.allowed_models.length() == 1 &&
     personal_trial_model(state, value.allowed_models[0]) &&
     trial_connection_key(state, value.key_id) {

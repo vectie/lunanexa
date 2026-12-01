@@ -559,6 +559,7 @@ test "logout erases account key and one-time secret state and fences stale issue
         api_base_url: None,
         tenant_ref: "tenant-demo",
         memory_ceiling_mib: Some(4096),
+        hosted_output_limit: None,
       }),
     },
     login_email: "",
@@ -584,7 +585,7 @@ test "logout erases account key and one-time secret state and fences stale issue
   }
   let (after_stale, _) = update(
     signed_out,
-    Outcome(ApiKeyIssued(7L, issued)),
+    Outcome(ApiKeyIssued(7L, issued, None)),
     emit,
   )
   assert_eq(after_stale.portal.membership, None)

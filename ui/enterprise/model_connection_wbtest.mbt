@@ -53,6 +53,7 @@ test "private model call example uses chat completion without secrets or infrast
     api_base_url: Some("https://api.example.invalid"),
     tenant_ref: "company",
     memory_ceiling_mib: None,
+    hosted_output_limit: None,
   }
   let example = api_key_first_call_example(state, value)
   assert_true(example.contains("/user/v1/chat/completions"))

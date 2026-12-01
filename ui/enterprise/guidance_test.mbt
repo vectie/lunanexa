@@ -8,6 +8,7 @@ test "first call is canonical scoped and secret free" {
     api_base_url: Some("https://api.example.invalid/"),
     tenant_ref: "tenant-public",
     memory_ceiling_mib: Some(8192),
+    hosted_output_limit: None,
   }
   let request = @contracts.decode_workload(
     @enterprise.first_call_payload(value, "test-first-call", 1900000000000L).stringify(),

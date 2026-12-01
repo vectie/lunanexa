@@ -141,6 +141,12 @@ holding the commercial lock, after the database commit, so the ledger is the
 only amount counted by admission and bill finalization. Failed writes keep the
 reservation until cleanup transfers it to the durable receipt recovery queue.
 
+Capture the hosted offer's output limit when issuing its key. The first-call
+dialog and copy button use the public OpenAI route even if the catalog refreshes
+before the issue response. An early finance finalization can strand a successful
+hosted receipt. Use server time to gate finalization and reject calls inside a
+previously closed interval before charging quota or contacting the provider.
+
 A redeemed trial and an accepted invitation can return a target company ID
 before the browser has its membership. Clear the old scope and fence its
 responses before querying the organization list. A requested ID that is absent

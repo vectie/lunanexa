@@ -295,6 +295,7 @@ test "API key dialogs expose accessible semantics and one-time erasure" {
       api_base_url: None,
       tenant_ref: "tenant-demo",
       memory_ceiling_mib: Some(4096),
+      hosted_output_limit: None,
     }),
   }
   let revealed = @enterprise.render(with_secret)

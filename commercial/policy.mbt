@@ -280,6 +280,16 @@ pub fn CommercialStore::admit(
     request.now_unix_ms <= 0L {
     raise InvalidInput("invalid admission estimate")
   }
+  // Hosted API usage is recorded as a one-millisecond interval at acceptance.
+  if request.meter == HOSTED_API_REQUEST_METER &&
+    self.overlaps_finalized_period(
+      request.organization_id,
+      request.now_unix_ms,
+      checked_add_int64(request.now_unix_ms, 1L),
+    )
+    is Some(period) {
+    raise PeriodFinalized(period)
+  }
   let reasons : Array[String] = []
   let mut approval_required = false
   if organization.state != Active {
