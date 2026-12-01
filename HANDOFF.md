@@ -65,6 +65,14 @@ acquisition. Log only fixed reason categories. Repeated production failures
 occurred before leadership but lacked the underlying reason. The next
 controller release will emit the new diagnostics.
 
+A redeemed trial and an accepted invitation can return a target company ID
+before the browser has its membership. Clear the old scope and fence its
+responses before querying the organization list. A requested ID that is absent
+from the current list must never inherit the previous company's request header.
+On lookup failure, retry only the read. A browser login response can also
+expire between validation and the UI update. Release the pending form and drop
+its password. Fence refusals as well as successful session responses.
+
 ## 2026-11-27 · MoonBit 1.0 RC on Mac and all five cluster machines
 
 - Installed the official November 26 release candidate: `moonc v1.0.0-rc1+3c0520448`, `moon` / `moonrun 0.1.20261126 (ccd306a)`. This is 1.0 RC1, not the final 1.0 release. Official announcement: https://www.moonbitlang.com/blog/moonbit-1-0-rc.

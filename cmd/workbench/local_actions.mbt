@@ -75,8 +75,8 @@ fn read_drafts_command(
         decode_draft_text(value.cast())
       }
     } catch {
-      _ => Err(@workbench_ui.DraftImportError::ReadFailed)
+      _ => Err(ReadFailed)
     }
-    @workbench_ui.WorkbenchMessage::DraftFileRead(generation, result)
+    DraftFileRead(generation, result)
   })
 }

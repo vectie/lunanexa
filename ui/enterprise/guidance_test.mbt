@@ -94,7 +94,7 @@ test "key creation refusals preserve their actionable reason instead of reportin
     for
       (locale, expected) in [
         (@i18n.English, english),
-        (@i18n.ChineseSimplified, chinese),
+        (ChineseSimplified, chinese),
       ] {
       let text = @enterprise.friendly_failure(
         locale,

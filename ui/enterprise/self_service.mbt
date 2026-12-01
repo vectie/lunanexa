@@ -617,7 +617,8 @@ pub fn selected_organization_header(state : EnterpriseState) -> String? {
     Some(value) if state.organizations.any(item => {
         item.organization.organization_id == value && item.membership.active
       }) => Some(value)
-    _ =>
+    Some(_) => None
+    None =>
       if state.organizations.length() == 1 &&
         state.organizations[0].membership.active {
         Some(state.organizations[0].organization.organization_id)

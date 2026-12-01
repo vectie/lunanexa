@@ -601,6 +601,15 @@ test "gateway bootstrap remains memory-only and generation fenced" {
     csrf_token: "csrf-memory-only",
     expires_unix_ms: 9999999999999L,
   }
+  let (expired, _) = update(
+    started,
+    BootstrapReady(3L, { ..browser_session, expires_unix_ms: 0L, }),
+    emit,
+  )
+  assert_false(expired.connecting)
+  assert_eq(expired.token, "")
+  assert_eq(expired.login_password, "")
+  assert_true(expired.portal.error_message is Some(_))
   let (ready, _) = update(started, BootstrapReady(3L, browser_session), emit)
   assert_eq(ready.token, "lnxs_memory_only")
   assert_eq(ready.csrf_token, "csrf-memory-only")
@@ -1399,9 +1408,20 @@ test "the customer gate needs both fields and drops the password once it is used
     emit,
   )
   assert_true(submitted.connecting)
+  let (repeated, _) = update(submitted, EnterpriseSignInSubmitted, emit)
+  assert_true(physical_equal(repeated, submitted))
+  let (switched, _) = update(submitted, ToggleRegistration, emit)
+  assert_true(physical_equal(switched, submitted))
+  let (stale, _) = update(
+    submitted,
+    EnterpriseAuthRefused(model.session_generation, English, "Earlier attempt"),
+    emit,
+  )
+  assert_true(physical_equal(stale, submitted))
   let (refused, _) = update(
     submitted,
     EnterpriseAuthRefused(
+      submitted.session_generation,
       English,
       gateway_auth_refusal(
         English,

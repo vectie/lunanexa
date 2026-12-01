@@ -816,6 +816,13 @@ test "organization selection is explicit and drives the scoped request header" {
     @enterprise.selected_organization_header(state),
     Some("org-northstar"),
   )
+  let pending = { ..state, selected_organization_id: Some("org-pending"), }
+  assert_eq(@enterprise.selected_organization_header(pending), None)
+  let unselected = { ..state, selected_organization_id: None, }
+  assert_eq(
+    @enterprise.selected_organization_header(unselected),
+    Some("org-northstar"),
+  )
   let second : @enterprise.SelfServiceOrganizationView = {
     organization: {
       ..state.organizations[0].organization,

@@ -473,7 +473,7 @@ priv enum AppMessage {
   ToggleRegistration
   EnterpriseSignInSubmitted
   EnterpriseRegistrationSubmitted
-  EnterpriseAuthRefused(@i18n.Locale, String)
+  EnterpriseAuthRefused(Int64, @i18n.Locale, String)
   WifiTrialRedeem
   WifiTrialFinished(Int64, String?)
   EventTrialRedeem
@@ -1036,6 +1036,32 @@ fn organization_bootstrap_command(
         OrganizationsLoaded(generation, organizations, Some(requested), account)
     }
   })
+}
+
+///|
+fn reload_added_organization(
+  model : AppModel,
+  organization_id : String,
+  emit : @rabbita.Emit[AppMessage],
+) -> (AppModel, @rabbita.Cmd) {
+  let cleared = model.portal.update(SelfService(SelectOrganization("")))
+  store_organization_preference(organization_id)
+  let next = {
+    ..model,
+    session_generation: model.session_generation + 1L,
+    contract_poll_generation: model.contract_poll_generation + 1L,
+    connecting: true,
+    portal: {
+      ..cleared,
+      selected_organization_id: Some(organization_id),
+      self_service: {
+        ..cleared.self_service,
+        action_loading: false,
+        action_error: None,
+      },
+    },
+  }
+  (next, organization_bootstrap_command(next, emit))
 }
 
 ///|
@@ -2648,9 +2674,11 @@ fn gateway_auth_command(
       }
       BootstrapReady(generation, session)
     } catch {
-      GatewayRefused(message) => EnterpriseAuthRefused(locale, message)
+      GatewayRefused(message) =>
+        EnterpriseAuthRefused(generation, locale, message)
       _ =>
         EnterpriseAuthRefused(
+          generation,
           locale,
           portal_copy(
             locale, "The identity gateway could not be reached.", "无法连接身份网关。",
@@ -3737,6 +3765,9 @@ fn update_message(
     RegisterDisplayNameChanged(value) =>
       ({ ..model, register_display_name: value, }, @rabbita.none)
     ToggleRegistration => {
+      if model.connecting {
+        return (model, @rabbita.none)
+      }
       // Switching forms must not carry a half-typed password across, and it
       // must clear whatever the previous form reported.
       let next = {
@@ -3748,12 +3779,16 @@ fn update_message(
       (next, @rabbita.none)
     }
     EnterpriseSignInSubmitted =>
-      if model.login_email.trim() == "" || model.login_password == "" {
+      if model.connecting ||
+        model.registering ||
+        model.login_email.trim() == "" ||
+        model.login_password == "" {
         (model, @rabbita.none)
       } else {
         let next = {
           ..model,
           connecting: true,
+          session_generation: model.session_generation + 1L,
           portal: {
             ..model.portal,
             error_message: None,
@@ -3763,7 +3798,9 @@ fn update_message(
         (next, gateway_auth_command(next, emit))
       }
     EnterpriseRegistrationSubmitted =>
-      if model.login_email.trim() == "" ||
+      if model.connecting ||
+        !model.registering ||
+        model.login_email.trim() == "" ||
         model.register_display_name.trim() == "" ||
         model.login_password == "" {
         (model, @rabbita.none)
@@ -3771,6 +3808,7 @@ fn update_message(
         let next = {
           ..model,
           connecting: true,
+          session_generation: model.session_generation + 1L,
           portal: {
             ..model.portal,
             error_message: None,
@@ -3779,7 +3817,10 @@ fn update_message(
         }
         (next, gateway_auth_command(next, emit))
       }
-    EnterpriseAuthRefused(dispatched_locale, message) =>
+    EnterpriseAuthRefused(generation, dispatched_locale, message) => {
+      if generation != model.session_generation || !model.connecting {
+        return (model, @rabbita.none)
+      }
       (
         {
           ..model,
@@ -3804,11 +3845,13 @@ fn update_message(
         },
         @rabbita.none,
       )
+    }
     WifiTrialRedeem | EventTrialRedeem =>
       if (!(message is EventTrialRedeem) && !wifi_trial_entry()) ||
         (message is EventTrialRedeem && !event_trial_entry()) ||
         model.demo_mode ||
         model.token == "" ||
+        model.portal.trial is Some(_) ||
         model.connecting {
         (model, @rabbita.none)
       } else {
@@ -3827,16 +3870,7 @@ fn update_message(
       if generation != model.session_generation {
         (model, @rabbita.none)
       } else if trial_organization is Some(organization_id) {
-        store_organization_preference(organization_id)
-        let next = {
-          ..model,
-          connecting: false,
-          portal: {
-            ..model.portal,
-            selected_organization_id: Some(organization_id),
-          },
-        }
-        (next, organization_bootstrap_command(next, emit))
+        reload_added_organization(model, organization_id, emit)
       } else {
         (
           {
@@ -3900,9 +3934,22 @@ fn update_message(
         (next, bootstrap_command(next, emit))
       }
     BootstrapReady(generation, browser_session) =>
-      if generation != model.session_generation ||
-        browser_session.expires_unix_ms <= current_unix_ms() {
+      if generation != model.session_generation {
         (model, @rabbita.none)
+      } else if browser_session.expires_unix_ms <= current_unix_ms() {
+        update(
+          model,
+          EnterpriseAuthRefused(
+            generation,
+            model.portal.locale,
+            portal_copy(
+              model.portal.locale,
+              "The session expired. Sign in again.",
+              "会话已过期，请重新登录。",
+            ),
+          ),
+          emit,
+        )
       } else {
         let next = {
           ..model,
@@ -4340,6 +4387,9 @@ fn update_message(
       }
     }
     Portal(SelfService(RefreshOrganizations)) => {
+      if model.connecting {
+        return (model, @rabbita.none)
+      }
       let portal = model.portal.update(SelfService(RefreshOrganizations))
       let next = { ..model, portal, connecting: true, }
       if model.demo_mode {
@@ -5923,25 +5973,14 @@ fn update_message(
       (next, load_command(next, emit))
     }
     Outcome(OrganizationJoined(organization_id)) => {
-      let cleared = model.portal.update(SelfService(SelectOrganization("")))
-      store_organization_preference(organization_id)
-      let next = {
+      let without_invitation = {
         ..model,
-        session_generation: model.session_generation + 1L,
-        contract_poll_generation: model.contract_poll_generation + 1L,
-        connecting: true,
         portal: {
-          ..cleared,
-          selected_organization_id: Some(organization_id),
-          self_service: {
-            ..cleared.self_service,
-            invitation_code: "",
-            action_loading: false,
-            action_error: None,
-          },
+          ..model.portal,
+          self_service: { ..model.portal.self_service, invitation_code: "", },
         },
       }
-      (next, organization_bootstrap_command(next, emit))
+      reload_added_organization(without_invitation, organization_id, emit)
     }
     Outcome(
       MachineCommerceLoaded(
@@ -7212,6 +7251,35 @@ fn app_view(
             locale, "Loading your account and applications…", "正在载入你的账户和应用…",
           ),
         ),
+      ]),
+    ])
+  }
+  if model.portal.membership is None &&
+    model.portal.selected_organization_id is Some(_) {
+    return @html.main_(class="login-gate", [
+      @html.style_tag(shell_styles),
+      @html.section(class="login-card", [
+        @html.h1(portal_copy(locale, "Company access", "企业访问")),
+        @html.p(
+          class="login-error",
+          attrs=@html.Attrs::build().role("alert"),
+          portal_copy(
+            locale, "Company access could not be loaded.", "暂时无法加载企业访问权限。",
+          ),
+        ),
+        @html.div(class="development-form login-actions", [
+          @html.button(
+            on_click=emit(Portal(SelfService(RefreshOrganizations))),
+            portal_copy(
+              locale, "Reload company access", "重新加载企业访问权限",
+            ),
+          ),
+          @html.button(
+            type_="button",
+            on_click=emit(Logout),
+            portal_copy(locale, "Log out", "退出登录"),
+          ),
+        ]),
       ]),
     ])
   }

@@ -6,7 +6,7 @@ test "search resets its page without touching other lists or the access approval
     console: {
       ..base.console,
       list_pages: Map([
-        (@ui.OperatorList::Accounts, { query: "old", page: 4, }),
+        (Accounts, { query: "old", page: 4, }),
         (WorkspaceProfiles, { query: "workspace", page: 2, }),
       ]),
     },

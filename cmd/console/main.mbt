@@ -5005,7 +5005,7 @@ fn update_live(
     }
     Console(AccessRecordAccountChanged(value)) => {
       let pages = model.console.list_pages.copy()
-      pages.remove(@ui.OperatorList::AccessRecords)
+      pages.remove(AccessRecords)
       let next = {
         ..model,
         console: {
