@@ -35,6 +35,13 @@ An ambiguous operator company-approval reply invalidates the access read
 group. A fresh pending-registration list must arrive before approval is offered
 again. A failed refresh leaves the normal page retry available.
 
+During the r21 browser rollout, the enterprise HTML briefly referenced the
+new query version while the script response contained the previous bundle.
+After the transition, the old query version also returned the new bytes.
+Version query parameters on the shared filename do not bind the served bytes.
+Check bundle hashes during rollout as well as HTTP status. Matching a new
+HTML document and its asset across old and new replicas remains open.
+
 Keep the API-key issue request ID and payload when the browser loses the
 reply. Read the exact saved key in its originating company, then recover its
 secret using the existing owner-only endpoint. An unresolved retry with the
