@@ -84,6 +84,14 @@ compressed and the customer image had 114 at 403.0 MB. The seven previous layers
 sampled per image each contained only the HTML and JS already replaced by the
 newest same-site layer. Account for shadowed assets when reviewing image size.
 
+Keep model-pool routing, runtime tuning and MTP settings out of service start
+intent. Compare the adopted replica template, even at scale zero or while
+rolling. Update only managed arguments and retain the existing scale. An
+interrupted settings save retries only the remaining mismatches. Explicit
+switch still owns deployment. A Kubernetes replica event alone does not
+identify its writer. The Qwen service stayed at generation 1 while observed
+replicas changed, so the retained service ledger shows no corresponding intent.
+
 Run release scans from a clean source snapshot when ignored
 `output/glm-tools-release-20261125/prior-source` contains a preserved source tree.
 Keep scan coverage and rollback evidence separate. Preserve nested `moon.mod`

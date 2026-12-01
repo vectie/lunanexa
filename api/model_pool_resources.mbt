@@ -8,6 +8,31 @@ async fn ApiService::claim_pool_services(
   nodes : Array[String],
   running : Bool,
 ) -> Unit {
+  let selected = self.pool_service_authority(pool, nodes, running)
+  guard self.deployment_store is Some(store) else {
+    raise Failure("model service authority unavailable")
+  }
+  // Validate the complete set before recording any desired state or adapter
+  // mutation. A partial external write still retains all requested claims.
+  for service in selected {
+    ignore(
+      store.set_service_desired(
+        service.service_id,
+        service.generation,
+        running,
+        @async.now(),
+      ),
+    )
+  }
+}
+
+///|
+async fn ApiService::pool_service_authority(
+  self : ApiService,
+  pool : @model_pool.Pool,
+  nodes : Array[String],
+  require_resources : Bool,
+) -> Array[@deployment.ModelServiceInstance] {
   guard self.deployment_store is Some(store) else {
     raise Failure("model service authority unavailable")
   }
@@ -26,21 +51,10 @@ async fn ApiService::claim_pool_services(
       is Some(service) else {
       raise Failure("existing runtime must be adopted before deployment")
     }
-    if running {
+    if require_resources {
       self.check_service_resources(service)
     }
     selected.push(service)
   }
-  // Validate the complete set before recording any desired state or adapter
-  // mutation. A partial external write still retains all requested claims.
-  for service in selected {
-    ignore(
-      store.set_service_desired(
-        service.service_id,
-        service.generation,
-        running,
-        @async.now(),
-      ),
-    )
-  }
+  selected
 }

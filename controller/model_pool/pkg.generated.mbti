@@ -49,12 +49,14 @@ pub async fn Pool::activate(Self) -> Unit
 pub fn Pool::active(Self) -> Bool
 pub async fn Pool::adopt(Self) -> Unit
 pub fn Pool::adopted(Self) -> Bool
+pub async fn Pool::apply_replica_settings(Self, String, ReplicaSettingsChange) -> Unit
 pub async fn Pool::configuration(Self, String) -> ReplicaConfiguration
 pub fn Pool::generation(Self) -> Int64
 pub fn Pool::node_name(Self, String) -> String
 pub async fn Pool::open(async (String, String, @json.Json?) -> (Int32, @json.Json), String, Array[Target], String, runtime_image? : String, profiles? : Array[RuntimeProfile]) -> Self
 pub async fn Pool::pause_excluded(Self, String) -> Unit
 pub async fn Pool::paused(Self, String) -> Bool
+pub async fn Pool::replica_settings_need_update(Self, String, ReplicaSettingsChange) -> Bool
 pub async fn Pool::rollback(Self) -> Unit
 pub fn Pool::runtime_image(Self) -> String
 pub async fn Pool::select(Self, Selection) -> Unit
@@ -78,6 +80,11 @@ pub(all) struct ReplicaConfiguration {
 pub fn ReplicaConfiguration::equal(Self, Self) -> Bool
 pub fn ReplicaConfiguration::not_equal(Self, Self) -> Bool
 pub fn ReplicaConfiguration::to_json(Self) -> @json.Json
+
+pub(all) enum ReplicaSettingsChange {
+  Tune(Tuning)
+  SetSpeculativeTokens(Int32)
+}
 
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct RuntimeProfile {

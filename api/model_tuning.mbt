@@ -49,30 +49,33 @@ fn ApiService::event_prefix_key(
 }
 
 ///|
-async fn ApiService::apply_model_tuning(
+async fn ApiService::apply_model_settings(
   self : ApiService,
   pool : @model_pool.Pool,
-  body : String,
+  change : @model_pool.ReplicaSettingsChange,
 ) -> Unit {
   guard pool.selection() is Some(selection) else {
     fail("请先切换目标模型")
   }
-  let tuning : @model_pool.Tuning = @json.from_json(@json.parse(body))
+  let updates : Array[String] = []
   for target in pool.selected_targets() {
-    if !self.pool_cache_ready(target.node_id, selection.artifact.digest) {
-      fail("请等待选中节点权重全部校验完成")
+    if pool.replica_settings_need_update(target.node_id, change) {
+      if !self.pool_cache_ready(target.node_id, selection.artifact.digest) {
+        fail("请等待选中节点权重全部校验完成")
+      }
+      updates.push(target.node_id)
     }
   }
-  let previous = pool.tuning()
-  pool.set_tuning(tuning)
-  // Routing-only changes do not restart model workers or discard warm caches.
-  let runtime_changed = previous.prefix_caching != tuning.prefix_caching ||
-    previous.chunked_prefill != tuning.chunked_prefill ||
-    previous.max_num_batched_tokens != tuning.max_num_batched_tokens
-  for target in pool.selected_targets() {
-    // Retry an interrupted selected-replica update even when intent is unchanged.
-    if runtime_changed || !pool.configuration(target.node_id).ready {
-      pool.switch_replica(target.node_id)
-    }
+  if !updates.is_empty() {
+    ignore(self.pool_service_authority(pool, updates, true))
+  }
+  // Persist intent before writing outliers so a later save can finish an
+  // interrupted update without changing the services' desired lifecycle.
+  match change {
+    Tune(tuning) => pool.set_tuning(tuning)
+    SetSpeculativeTokens(tokens) => pool.set_speculative_tokens(tokens)
+  }
+  for node in updates {
+    pool.apply_replica_settings(node, change)
   }
 }

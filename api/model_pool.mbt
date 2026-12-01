@@ -454,12 +454,8 @@ async fn ApiService::handle_model_pool(
         }
       }
       "/v1/model-pool:tuning" => {
-        self.claim_pool_services(
-          pool,
-          pool.selected_targets().map(t => t.node_id),
-          true,
-        )
-        self.apply_model_tuning(pool, body)
+        let tuning : @model_pool.Tuning = @json.from_json(@json.parse(body))
+        self.apply_model_settings(pool, Tune(tuning))
       }
       "/v1/model-pool:benchmark" => {
         let profile = match @json.parse(body) {
@@ -469,29 +465,13 @@ async fn ApiService::handle_model_pool(
         self.start_model_benchmark(profile~)
       }
       "/v1/model-pool:speculative" => {
-        self.claim_pool_services(
-          pool,
-          pool.selected_targets().map(t => t.node_id),
-          true,
-        )
         guard @json.parse(body) is { "speculative_tokens": Number(n, ..), .. } &&
           n >= 0.0 &&
           n <= 5.0 &&
           n == n.round() else {
           raise Failure("请选择关闭或 1–5 个 MTP 草稿 token")
         }
-        guard pool.selection() is Some(selection) else {
-          raise Failure("请先准备并切换目标模型")
-        }
-        for target in pool.selected_targets() {
-          if !self.pool_cache_ready(target.node_id, selection.artifact.digest) {
-            raise Failure("请等待选中节点权重全部校验完成")
-          }
-        }
-        pool.set_speculative_tokens(n.to_int())
-        for target in pool.selected_targets() {
-          pool.switch_replica(target.node_id)
-        }
+        self.apply_model_settings(pool, SetSpeculativeTokens(n.to_int()))
       }
       "/v1/model-pool:adopt" => pool.adopt()
       "/v1/model-pool:prepare" => {
