@@ -59,6 +59,66 @@ test("guide search opens the first result with Enter and tolerates malformed leg
   }
 });
 
+test("bilingual first-day and WebIDE guides render clickable portal handoffs", {
+  skip: process.env.LUNANEXA_BROWSER_TEST !== "1", timeout: 30_000,
+}, async () => {
+  const require = createRequire(import.meta.url);
+  const { chromium } = require(process.env.LUNANEXA_PLAYWRIGHT || "playwright");
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.LUNANEXA_CHROME || undefined });
+  const origin = (process.env.COURSEBOOK_PREVIEW_ORIGIN || "http://127.0.0.1:4396").replace(/\/$/, "");
+  const portal = "https://suanli.kechuangfuwu.com:8443/user/";
+  const locales = [
+    {
+      locale: "zh-CN",
+      titles: ["企业门户第一天", "使用管理控制台", "公开错误与状态参考"],
+      handoffs: ["打开用户端", "查找错误码", "使用租用机器", "使用托管 ComfyUI"],
+      conditions: ["审核并开通访问", "启用 WebIDE", "应用权限已就绪", "查看开通条件", "刷新应用访问状态"],
+    },
+    {
+      locale: "en",
+      titles: ["Your first day in the enterprise portal", "Use the management console", "Public error and state reference"],
+      handoffs: ["Open the customer portal", "Find an error code", "Use a leased machine", "Use hosted ComfyUI"],
+      conditions: ["Approve and open access", "Enable WebIDE", "Ready for applications", "View access requirements", "Refresh application access"],
+    },
+  ];
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const article = page.locator("[data-article]");
+    const title = article.locator("[data-page-title]");
+    const card = (label) => article.locator("a.content-card").filter({
+      has: page.getByText(label, { exact: true }),
+    });
+    for (const { locale, titles, handoffs, conditions } of locales) {
+      await page.goto(`${origin}/?page=enterprise-portal-day-one`);
+      await article.waitFor();
+      await page.locator("[data-locale-select]").selectOption(locale);
+      assert.equal(await title.innerText(), titles[0]);
+      assert.equal(await card(handoffs[0]).getAttribute("href"), portal);
+      for (const [index, id] of ["error-reference", "exclusive-machine-basics", "comfyui-quickstart"].entries()) {
+        const href = await card(handoffs[index + 1]).getAttribute("href");
+        assert.equal(new URL(href, page.url()).href, `${origin}/?page=${id}`);
+      }
+      await card(handoffs[1]).click();
+      await page.waitForURL(`${origin}/?page=error-reference`);
+      assert.equal(await title.innerText(), titles[2]);
+
+      await page.goto(`${origin}/?page=operator-console`);
+      await article.waitFor();
+      assert.equal(await title.innerText(), titles[1]);
+      assert.equal(await card(handoffs[0]).getAttribute("href"), portal);
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const condition of conditions) {
+          assert.ok(await article.locator("[data-page-body]").getByText(condition, { exact: false }).first().isVisible(), `${locale} ${width}px: ${condition}`);
+        }
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
 test("ordinary guide and course directory recover from optional classroom asset failures", {
   skip: process.env.LUNANEXA_BROWSER_TEST !== "1", timeout: 30_000,
 }, async () => {
