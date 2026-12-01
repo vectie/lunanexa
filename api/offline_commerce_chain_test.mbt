@@ -124,6 +124,7 @@ async fn offline_chain_fixture(
       offline_ready_capabilities(),
       @async.now() + 3600000L,
     )
+  seed_offline_project(service, "org-a", "project-chain", now)
   (service, offline)
 }
 

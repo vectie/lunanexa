@@ -40,6 +40,53 @@ priv struct OfflineTestReversalRecoveryAction {
 extend OfflineTestReversalRecoveryAction with ToJson::{to_json}
 
 ///|
+async fn seed_offline_project(
+  service : @api.ApiService,
+  organization_id : String,
+  project_id : String,
+  now : Int64,
+) -> Unit {
+  let operator = { "Authorization": "Bearer operator-token" }
+  let cost_center_id = "cost-center-\{organization_id}"
+  let organization : @commercial.Organization = {
+    organization_id,
+    display_name: organization_id,
+    state: Active,
+    verification_ref: None,
+    legal_profile: None,
+    created_unix_ms: now,
+  }
+  let cost_center : @commercial.CostCenter = {
+    cost_center_id,
+    organization_id,
+    parent_cost_center_id: None,
+    display_name: "Default",
+    created_unix_ms: now,
+  }
+  let project : @commercial.Project = {
+    project_id,
+    organization_id,
+    cost_center_id,
+    display_name: "Default project",
+    created_unix_ms: now,
+  }
+  for
+    route in [
+      ("/v1/commercial/organizations", organization.to_json()),
+      ("/v1/commercial/cost-centers", cost_center.to_json()),
+      ("/v1/commercial/projects", project.to_json()),
+    ] {
+    let (path, body) = route
+    let result = service.handle(Post, path, operator, body.stringify())
+    guard result.status == 201 else {
+      fail(
+        "Fixture project setup failed at \{path}: \{result.status} \{result.body}",
+      )
+    }
+  }
+}
+
+///|
 async fn offline_api_fixture(
   directory : String,
 ) -> (@api.ApiService, @offline_store.OfflineCommerceStore) {
@@ -59,7 +106,7 @@ async fn offline_api_fixture(
       tenant_ref: "tenant-a",
       organization_id: "org-a",
       subject_ref: "subject-a",
-      roles: [LeaseRequester],
+      roles: [Developer],
       active: true,
       created_unix_ms: now,
     }),
@@ -110,6 +157,8 @@ async fn offline_api_fixture(
       offline_ready_capabilities(),
       @async.now() + 3600000L,
     )
+  seed_offline_project(service, "org-a", "project-a", now)
+  seed_offline_project(service, "org-b", "project-b", now)
   (service, offline)
 }
 
@@ -143,7 +192,7 @@ fn offline_test_quote(id : String, now : Int64) -> @offline.ImmutableQuote {
 ///|
 async test "offline commerce self route derives tenant and isolates purchasers" {
   let directory = @fs.tmpdir(prefix="lunanexa-offline-api-")
-  let (service, _) = offline_api_fixture(directory)
+  let (service, store) = offline_api_fixture(directory)
   let now = @async.now()
   let subject_a = {
     "Authorization": "Bearer inference-token",
@@ -193,6 +242,99 @@ async test "offline commerce self route derives tenant and isolates purchasers" 
   // The customer's tier request travels on the order; it is a request, not a
   // price, so the operator still freezes the quote.
   assert_eq(secure_order.requested_undertaking_term, Some("week"))
+  // The draft permission comes from membership, not the online lease-role
+  // gate. The project must belong to the selected organization on both paths.
+  for project in ["project-b", "missing-project"] {
+    for term in [None, Some("month")] {
+      let fields = {
+        "order_id": Json("wrong-project-draft"),
+        "idempotency_key": Json("wrong-project-draft"),
+        "project_id": Json(project),
+        "selected_service_code": Json("exclusive-dgx"),
+        "selected_sla_code": Json("standard"),
+        "expires_unix_ms": Json(now + 3600000L),
+      }
+      if term is Some(value) {
+        fields["requested_undertaking_term"] = Json(value)
+      }
+      let denied = service.handle(
+        Post,
+        "/v1/offline-commerce/self/orders",
+        subject_a,
+        Json::object(fields).stringify(),
+      )
+      if denied.status != 403 {
+        fail("expected project rejection, got \{denied.status} \{denied.body}")
+      }
+      assert_true(denied.body.contains("TenantMismatch"))
+      assert_false(denied.body.contains(project))
+    }
+  }
+  let traditional : Json = {
+    "order_id": "traditional-draft",
+    "idempotency_key": "traditional-draft",
+    "project_id": "project-a",
+    "selected_service_code": "exclusive-dgx",
+    "selected_sla_code": "standard",
+    "expires_unix_ms": Json(now + 3600000L),
+  }
+  let traditional_created = service.handle(
+    Post,
+    "/v1/offline-commerce/self/orders",
+    subject_a,
+    traditional.stringify(),
+  )
+  assert_eq(traditional_created.status, 201)
+  let traditional_order : @offline.CommercialOrder = @json.from_json(
+    @json.parse(traditional_created.body),
+  )
+  assert_eq(traditional_order.requested_undertaking_term, None)
+  let legacy = store.create_order({
+    ..secure_order,
+    order_id: "pre-validation-draft",
+    idempotency_key: "pre-validation-draft",
+    project_id: "pre-validation-unknown-project",
+    created_unix_ms: now - 7200000L,
+    updated_unix_ms: now - 7200000L,
+    expires_unix_ms: now - 3600000L,
+  })
+  ignore(store.expire_orders(now))
+  let legacy_post : Json = {
+    "order_id": legacy.order_id,
+    "idempotency_key": legacy.idempotency_key,
+    "project_id": legacy.project_id,
+    "selected_service_code": legacy.selected_service_code,
+    "selected_sla_code": legacy.selected_sla_code,
+    "requested_undertaking_term": legacy.requested_undertaking_term.unwrap(),
+    "expires_unix_ms": Json(legacy.expires_unix_ms),
+  }
+  let reopened_service = service.with_offline_commerce_store(
+    @offline_store.OfflineCommerceStore::open(
+      "\{directory}/offline-commerce.json",
+    ),
+  )
+  let legacy_replay = reopened_service.handle(
+    Post,
+    "/v1/offline-commerce/self/orders",
+    subject_a,
+    legacy_post.stringify(),
+  )
+  assert_eq(legacy_replay.status, 201)
+  let replayed_legacy : @offline.CommercialOrder = @json.from_json(
+    @json.parse(legacy_replay.body),
+  )
+  assert_eq(replayed_legacy.state, Expired)
+  assert_eq(replayed_legacy.created_unix_ms, legacy.created_unix_ms)
+  let legacy_conflict = service.handle(
+    Post,
+    "/v1/offline-commerce/self/orders",
+    subject_a,
+    legacy_post
+    .stringify()
+    .replace(old="pre-validation-unknown-project", new="project-a"),
+  )
+  assert_eq(legacy_conflict.status, 409)
+  assert_true(legacy_conflict.body.contains("IdempotencyConflict"))
   let yearly = service.handle(
     Post,
     "/v1/offline-commerce/self/orders",

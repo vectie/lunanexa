@@ -146,13 +146,21 @@ paid-order credentials at the current entitlement expiry. Older clients may
 continue sending only `expires_unix_ms`. Company grants, membership, project
 ownership and model scope remain independent authorization checks. Expired or
 foreign trial records must not shorten a company key's requested lifetime.
+The issue response includes `trial_id` when the new key is bound to a personal
+trial, so the browser can update that trial's saved key immediately.
+An active paid dedicated order authorizes its bound key for the purchaser,
+organization, project and model while the deployment is ready. It keeps its own
+expiry and quota, including through trial-key reconciliation at startup. A
+duplicate key ID is rejected before reserving an order binding.
 
 The signed-in MaaS connection QR carries a private `openai.connection.v1`
-descriptor: API base URL, chat-completions format, model, actual API secret and
-recommended output budget. The owner selects an active saved key and its QR
-appears directly. It remains in the signed-in page and is independent of guest
-network admission. Receiving clients review settings before importing; the QR
-does not extend authorization. Public documentation contains no secret QR.
+descriptor with the API base URL, chat-completions format, model, actual API
+secret and recommended output budget. The chooser lists active, model-compatible
+inference keys for the current organization. The key bound to a personal trial
+uses `/trial/v1` and its trial budget. Company keys use the company MaaS entrance,
+including when both routes offer the same model alias. Receiving clients review
+the settings before importing. The QR stays on the signed-in page and grants no
+additional authorization.
 
 ### Guest Wi-Fi QR trial
 
@@ -460,6 +468,21 @@ provider credentials, stack traces or internal topology.
 
 OpenAI-, Anthropic- or other compatibility endpoints are adapters. They do not
 replace the canonical LunaNexa contract.
+
+The OpenAI chat stream adapter replays ordered deltas and the original terminal
+outcome for an identical `Idempotency-Key` within its in-memory reply cache.
+It emits usage once per successful stream. After a receipt is recorded, retries
+use that receipt. A concurrent attempt while the original request is in progress
+returns retryable HTTP 409 `WorkloadAlreadyActive`. The API still authenticates and
+checks request quota on each attempt. Replay buffering uses the existing
+response-cache entry limit, plus 16,384 chunks and 2,097,152 serialized UTF-16
+code units per stream, and 8,388,608 units across retained stream payloads.
+Larger streams continue normally while only their receipts are retained.
+After cache eviction, process restart or a stream exceeding this buffer, a
+successful stream with only a receipt returns HTTP 409
+`IdempotentStreamOutputUnavailable`. A non-streaming OpenAI replay with only
+the receipt returns HTTP 409 `IdempotentOutputUnavailable`. Failed streams retain
+their recorded error and retryability.
 
 ## 5. Southbound contract
 

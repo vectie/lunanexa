@@ -43,31 +43,53 @@ test "additional application cards come only from the authorized catalog" {
 
 ///|
 #warnings("-alert_unstable")
-test "switching to a trial video app clears an incompatible reserved model and order" {
+test "trial video cards preserve an explicit text model or paid order until the user changes source" {
   let base = demo_state()
+  let desktop = base.desktop_client.unwrap()
+  let model = base.model_catalog[0].alias_name.unwrap()
   let comfy = {
-    ..base.desktop_client.unwrap(),
+    ..desktop,
     client_id: "comfyui",
     display_name: "ComfyUI",
     launch_uri: "https://platform.example/comfyui/connect",
     approved_model_aliases: ["video.shared"],
   }
-  let state = {
-    ..base,
-    route: DesktopIde,
-    desktop_clients: [base.desktop_client.unwrap(), comfy],
-    webide_order_id: Some("reserved-text-order"),
-    webide_model_alias: Some("text.private"),
-  }
-  let selected = state.update(OpenApplication("comfyui"))
-  assert_eq(selected.webide_order_id, None)
-  assert_eq(selected.webide_model_alias, None)
+  let state = { ..base, route: DesktopIde, desktop_clients: [desktop, comfy], }
+  let direct = application_cards(state, None).render_to_string()
+  assert_true(direct.contains("Open ComfyUI"))
+  let from_models = state.update(UseModelInApplication(model))
+  let cards = application_cards(from_models, None).render_to_string()
+  assert_false(cards.contains("Open ComfyUI"))
+  assert_true(cards.contains("View model source"))
+  assert_false(render(from_models).contains("Use all authorized models"))
+  let incompatible = from_models.update(SelectWebIde("comfyui"))
+  assert_eq(incompatible.webide_model_alias, Some(model))
+  assert_true(webide_launch_selection(incompatible) is None)
+  assert_true(render(incompatible).contains("Use all authorized models"))
+  let authorized = incompatible.update(SelectWebIdeOrder(""))
+  assert_eq(authorized.webide_model_alias, None)
   assert_eq(
-    webide_launch_selection(selected),
+    webide_launch_selection(authorized),
     Some((None, base.project_id, ["video.shared"])),
   )
-  let cards = application_cards(state, None).render_to_string()
-  assert_true(cards.contains("Open ComfyUI"))
+  let order = {
+    ..state.self_service.order.unwrap(),
+    status: ActiveOrder,
+    model_selector: Some(model),
+  }
+  let paid = {
+    ..state,
+    self_service: { ..state.self_service, orders: [order], order: Some(order), },
+  }.update(SelectWebIdeOrder(order.order_id))
+  let paid_selection = webide_launch_selection(paid).unwrap()
+  assert_eq(paid_selection.0, Some(order.order_id))
+  assert_eq(paid_selection.2, [order.model_selector.unwrap()])
+  let incompatible = paid.update(SelectWebIde("comfyui"))
+  assert_eq(incompatible.webide_order_id, Some(order.order_id))
+  assert_true(webide_launch_selection(incompatible) is None)
+  assert_true(render(incompatible).contains("Use all authorized models"))
+  let supported = incompatible.update(SelectWebIde(desktop.client_id))
+  assert_eq(webide_launch_selection(supported), Some(paid_selection))
 }
 
 ///|

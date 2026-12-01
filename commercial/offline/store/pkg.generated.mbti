@@ -68,7 +68,7 @@ pub async fn OfflineCommerceStore::complete_generation(Self, @offline.ArtifactGe
 pub async fn OfflineCommerceStore::complete_reversal(Self, @offline.CommercialReversal) -> @offline.CommercialOrder
 pub async fn OfflineCommerceStore::complete_upload(Self, @offline.EvidenceUploadCallback) -> @offline.DocumentArtifact
 pub async fn OfflineCommerceStore::consume_transfer_session(Self, String, String, String, Int64, String, String, Int64) -> @offline.OfflineTransferSession
-pub async fn OfflineCommerceStore::create_order(Self, @offline.CommercialOrder) -> @offline.CommercialOrder
+pub async fn OfflineCommerceStore::create_order(Self, @offline.CommercialOrder, authorize_new? : () -> Unit raise) -> @offline.CommercialOrder
 pub async fn OfflineCommerceStore::expire_orders(Self, Int64) -> Array[@offline.CommercialOrder]
 pub async fn OfflineCommerceStore::expire_transfer_sessions(Self, Int64) -> Int32
 pub async fn OfflineCommerceStore::fulfill(Self, String, Int64, @offline.EntitlementActivation, Int64) -> @offline.CommercialOrder

@@ -279,20 +279,14 @@ fn delivery_poll_command(
 ///|
 fn delivery_workspace_command(
   model : AppModel,
+  request_id : String,
   operation_id : String,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
   @rabbita.perform(
     result => {
       emit(
-        Outcome(
-          ApplicationLaunchCompleted(
-            model.session_generation,
-            model.portal.selected_organization_id,
-            Some(model.portal.deliveries.poll_generation),
-            result,
-          ),
-        ),
+        scoped_outcome(model, ApplicationLaunchCompleted(request_id, result)),
       )
     },
     async fn() noraise {
@@ -319,7 +313,7 @@ fn delivery_workspace_command(
           raise Failure("public workspace integration unavailable")
         }
         let body : Json = {
-          "request_id": random_identifier("delivery-handoff"),
+          "request_id": request_id,
           "client_id": client.client_id,
           "project_id": operation.project_id,
           "allowed_models": Json(
@@ -355,14 +349,10 @@ fn delivery_workspace_command(
           ) {
           raise Failure("public workspace address unavailable")
         }
-        open_desktop_client(
-          launch.launch_uri,
-          launch.client_id,
-          launch.handoff_code,
-          false,
-        )
-        Ok(launch.display_name)
+        Ok(launch)
       } catch {
+        error if error.to_string().contains("HTTP 401") =>
+          Err(error.to_string())
         _ =>
           Err(
             portal_copy(

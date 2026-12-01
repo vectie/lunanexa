@@ -50,6 +50,44 @@ fn evidence() -> @offline_commerce.OfflineArtifactSummary {
 }
 
 ///|
+test "offline draft offers both rental documents and only undertaking needs a tier" {
+  let order = {
+    ..offline_order(Draft),
+    requested_undertaking_term: Some("month"),
+  }
+  let state = {
+    ..@offline_commerce.default_state(ChineseSimplified, CustomerCommerce),
+    project_id: order.project_id,
+    orders: [order],
+  }
+  let undertaking = state.update(DraftUndertakingTermChanged("week"))
+  let opened = undertaking.update(SelectOrder(order.order_id))
+  assert_eq(opened.undertaking_term, "month")
+  assert_eq(@offline_commerce.requested_draft_tier(opened), Some("week"))
+  assert_true(@offline_commerce.can_create_draft(opened))
+  let displayed = @offline_commerce.render(opened)
+  assert_true(displayed.contains("设备使用承诺函"))
+  assert_true(displayed.contains("传统合同"))
+  assert_true(displayed.contains("id=\"offline-undertaking-term\""))
+  assert_false(displayed.contains("id=\"offline-project\""))
+  let traditional = opened.update(DraftPathChanged(TraditionalContract))
+  assert_true(@offline_commerce.can_create_draft(traditional))
+  assert_eq(@offline_commerce.requested_draft_tier(traditional), None)
+  assert_false(
+    @offline_commerce.render(traditional).contains(
+      "id=\"offline-undertaking-term\"",
+    ),
+  )
+  let missing = { ..traditional, project_id: "", }
+  assert_false(@offline_commerce.can_create_draft(missing))
+  assert_true(
+    @offline_commerce.render(missing).contains(
+      "请联系管理员为当前企业配置项目。",
+    ),
+  )
+}
+
+///|
 test "undertaking order directs generation to the linked contract packet" {
   let undertaking = {
     ..offline_order(PendingInternalApproval),

@@ -318,6 +318,7 @@ test "every machine message has both nonempty locale values" {
     HandoffUnavailableExplanation,
     AccessClosingExplanation,
     LabelMymachineaccess,
+    RefreshAccess,
     NoAssignedMachine,
     MachineTime,
     HandoffTime,

@@ -4,6 +4,7 @@ test "private connection QR contains generic settings and is erased on dismissal
   let state = {
     ..base,
     route: Models,
+    api_keys: [{ ..base.api_keys[0], allowed_models: ["glm-5.3.flash"], }],
     deliveries: {
       ..base.deliveries,
       external_model: Some({
@@ -20,9 +21,13 @@ test "private connection QR contains generic settings and is erased on dismissal
   assert_eq(opened.route, Models)
   assert_true(opened.model_connection_import is Some(_))
   let secret = "lnx_" + "a".repeat(64)
+  let selected = opened.update(
+    UseSavedKeyForConnectionQr(state.api_keys[0].key_id),
+  )
   let filled = {
-    ..opened,
-    model_connection_import: opened.model_connection_import.map(value => {
+    ..selected,
+    api_key_secret_request: None,
+    model_connection_import: selected.model_connection_import.map(value => {
       ..value,
       secret,
     }),
@@ -72,6 +77,113 @@ test "private connection QR contains generic settings and is erased on dismissal
     is None,
   )
   assert_false(valid_connection_secret("api-key-record-id"))
+}
+
+///|
+test "QR key selection follows inference scope and uses the selected key's entry" {
+  let base = demo_state()
+  let membership = base.membership.unwrap()
+  let now = base.machine_access.now_unix_ms
+  let model = "model.chat"
+  let company : ApiCredentialView = {
+    ..base.api_keys[0],
+    key_id: "company-inference-key",
+    allowed_models: [model],
+  }
+  let trial : TrialEntitlementView = {
+    consumed_requests: None,
+    max_output_tokens: Some(4096),
+    trial_id: "trial-connection",
+    organization_id: membership.organization_id,
+    tenant_ref: membership.tenant_ref,
+    project_id: "trial-project",
+    allowed_models: [model],
+    maximum_requests: 200L,
+    starts_unix_ms: now - 1L,
+    expires_unix_ms: now + 3600000L,
+    api_key_id: Some("trial-inference-key"),
+    revoked_unix_ms: None,
+  }
+  let trial_key = {
+    ..company,
+    key_id: "trial-inference-key",
+    project_id: Some(trial.project_id),
+  }
+  let list_only = { ..company, key_id: "list-only-key", scopes: [ModelList], }
+  let foreign = {
+    ..company,
+    key_id: "foreign-key",
+    organization_id: Some("another-organization"),
+  }
+  let state = {
+    ..base,
+    route: Models,
+    trial: Some(trial),
+    api_keys: [company, trial_key, list_only, foreign],
+    deliveries: {
+      ..base.deliveries,
+      external_model: Some({
+        model_alias: model,
+        state: "Running",
+        can_stop: true,
+        ready: true,
+        service_id: "fixture-model-service",
+        context_window_tokens: None,
+      }),
+    },
+  }
+  let opened = state.update(OpenModelConnectionQr(model))
+  let chooser = model_connection_qr_dialog(opened, None).render_to_string()
+  assert_true(chooser.contains(company.key_id))
+  assert_true(chooser.contains(trial_key.key_id))
+  assert_false(chooser.contains(list_only.key_id))
+  assert_false(chooser.contains(foreign.key_id))
+  for id in [list_only.key_id, foreign.key_id] {
+    let rejected = opened.update(UseSavedKeyForConnectionQr(id))
+    assert_eq(rejected.model_connection_import.unwrap().key_id, None)
+    assert_eq(rejected.api_key_secret_request, None)
+  }
+  let company_selected = opened.update(
+    UseSavedKeyForConnectionQr(company.key_id),
+  )
+  let trial_selected = opened.update(
+    UseSavedKeyForConnectionQr(trial_key.key_id),
+  )
+  assert_eq(company_selected.api_key_secret_request, Some(company.key_id))
+  assert_eq(trial_selected.api_key_secret_request, Some(trial_key.key_id))
+  assert_false(
+    model_connection_qr_dialog(company_selected, None)
+    .render_to_string()
+    .contains("/trial/v1"),
+  )
+  assert_true(
+    model_connection_qr_dialog(trial_selected, None)
+    .render_to_string()
+    .contains("/trial/v1"),
+  )
+  let trial_only = {
+    ..opened,
+    deliveries: { ..opened.deliveries, external_model: None, },
+  }
+  assert_false(connection_key_eligible(trial_only, model, company))
+  assert_false(
+    connection_key_eligible(trial_only, model, {
+      ..trial_key,
+      project_id: None,
+    }),
+  )
+  assert_false(
+    connection_key_eligible(trial_only, model, {
+      ..trial_key,
+      expires_unix_ms: now,
+    }),
+  )
+  assert_false(
+    connection_key_eligible(trial_only, model, {
+      ..trial_key,
+      revoked_unix_ms: Some(now),
+    }),
+  )
 }
 
 ///|

@@ -38,7 +38,8 @@ pub fn api_key_first_call_example(
   value : OneTimeApiKeySecret,
 ) -> String {
   if value.allowed_models.length() == 1 &&
-    personal_trial_model(state, value.allowed_models[0]) {
+    personal_trial_model(state, value.allowed_models[0]) &&
+    trial_connection_key(state, value.key_id) {
     return model_api_example(
       connection_base_url(state, value.allowed_models[0]),
       value.allowed_models[0],

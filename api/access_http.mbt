@@ -252,23 +252,23 @@ async fn ApiService::api_key_check(
           !trial_active {
           return KeyDenied
         }
-        if !account_active ||
-          !membership_active ||
-          (!contract_active && !trial_active) {
+        if !account_active || !membership_active {
           return KeyDenied
         }
-        let (_, order_denied) = self.dedicated_order_binding(
+        let (dedicated_order, order_denied) = self.dedicated_order_binding(
           preview, model, now,
         )
+        if order_denied is Some(_) ||
+          (!contract_active && !trial_active && dedicated_order is None) {
+          return KeyDenied
+        }
         let (_, delivery_denied) = self.delivery_binding(preview)
         if delivery_denied is Some(_) {
           return KeyDenied
         }
-        if order_denied is Some(_) {
-          return KeyDenied
-        }
         let value = if consume {
           if trial_active &&
+            dedicated_order is None &&
             !contract_active &&
             self.account_store is Some(accounts) &&
             accounts.active_trial_for_subject(preview.subject_ref, now)
@@ -672,7 +672,7 @@ async fn ApiService::invoke_openai_chat(
   if workspace_error is Some(reply) {
     return reply
   }
-  let canonical = self.invoke_workload(request, authority)
+  let canonical = self.invoke_workload(request, authority, openai_replay=true)
   self.release_workspace_admission(request, reserved)
   if canonical.status < 200 || canonical.status >= 300 {
     return canonical
@@ -706,10 +706,15 @@ async fn ApiService::invoke_openai_chat(
     }
     return api_error(status, code, error.message, error.retryable)
   }
-  if response.error is Some(_) || response.output is None {
+  if response.output is None && response.error is None {
     return api_error(
-      502, "InvalidRuntimeResponse", "successful workload omitted output or retained an error",
-      true,
+      409, "IdempotentOutputUnavailable", "the original workload completed and its output is no longer available for replay",
+      false,
+    )
+  }
+  if response.error is Some(_) {
+    return api_error(
+      502, "InvalidRuntimeResponse", "successful workload retained an error", true,
     )
   }
   let (content, tool_calls) = openai_chat_message_from_runtime(response.output)
@@ -781,14 +786,16 @@ fn openai_chat_message_from_runtime(output : Json?) -> (String, Array[Json]) {
   let tool_calls : Array[Json] = []
   if fields.get("chunks") is Some(Array(chunks)) {
     if content == "" {
+      let text = StringBuilder()
       for chunk in chunks {
         if chunk is Object(chunk_fields) &&
-          chunk_fields.get("text_delta") is Some(String(text)) {
-          content += text
+          chunk_fields.get("text_delta") is Some(String(value)) {
+          text.write_string(value)
         }
       }
+      content = text.to_string()
     }
-    return (content, tool_calls)
+    return (content, collect_stream_tool_calls(chunks))
   }
   guard fields.get("output") is Some(Array(items)) else {
     if content == "" && !(fields.get("output_text") is Some(String(_))) {

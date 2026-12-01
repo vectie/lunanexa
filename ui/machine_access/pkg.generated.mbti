@@ -23,6 +23,7 @@ pub fn view(MachineAccessState) -> @html.Html
 // Types and methods
 #derive(Eq)
 pub(all) enum MachineAccessMessage {
+  RefreshMachines
   CopyAccessDetail(String)
   RedeemCredential(String, Int64)
   BeginTermination(String)
@@ -42,6 +43,8 @@ pub(all) struct MachineAccessState {
   confirmation_lease_ref : String?
   confirmation_text : String
   loading : Bool
+  refreshing : Bool
+  refresh_error : String?
 }
 pub fn MachineAccessState::equal(Self, Self) -> Bool
 pub fn MachineAccessState::not_equal(Self, Self) -> Bool

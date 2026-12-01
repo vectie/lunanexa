@@ -150,8 +150,9 @@ pub struct ApiService {
   version : String
   active : Map[String, @async.Task[(@runtimes.RuntimeInvocationResult, String)]]
   active_mutex : @async.Mutex
+  pending_workload_results : Map[String, Unit]
   response_cache : Map[String, @contracts.WorkloadResponse]
-  response_cache_order : Array[String]
+  priv stream_replay_cache : StreamReplayCache
   audit_mutex : @async.Mutex
   resource_mutex : @async.Mutex
   reservation_host : @reservation_host.ReservationHost?
@@ -265,8 +266,9 @@ pub fn ApiService::new(
     version,
     active: Map([]),
     active_mutex: Mutex(),
+    pending_workload_results: Map([]),
     response_cache: Map([]),
-    response_cache_order: [],
+    stream_replay_cache: { retained: Map([]), units: 0, },
     audit_mutex: Mutex(),
     resource_mutex: Mutex(),
     reservation_host: None,
@@ -382,8 +384,9 @@ pub fn ApiService::with_registry(
     version,
     active: Map([]),
     active_mutex: Mutex(),
+    pending_workload_results: Map([]),
     response_cache: Map([]),
-    response_cache_order: [],
+    stream_replay_cache: { retained: Map([]), units: 0, },
     audit_mutex: Mutex(),
     resource_mutex: Mutex(),
     reservation_host: None,
@@ -500,8 +503,9 @@ pub fn ApiService::with_services(
     version,
     active: Map([]),
     active_mutex: Mutex(),
+    pending_workload_results: Map([]),
     response_cache: Map([]),
-    response_cache_order: [],
+    stream_replay_cache: { retained: Map([]), units: 0, },
     audit_mutex: Mutex(),
     resource_mutex: Mutex(),
     reservation_host: None,
@@ -620,8 +624,9 @@ pub fn ApiService::with_control_plane(
     version,
     active: Map([]),
     active_mutex: Mutex(),
+    pending_workload_results: Map([]),
     response_cache: Map([]),
-    response_cache_order: [],
+    stream_replay_cache: { retained: Map([]), units: 0, },
     audit_mutex: Mutex(),
     resource_mutex: Mutex(),
     reservation_host: None,
@@ -1465,14 +1470,61 @@ async fn[X] ApiService::with_audit_lock(
 }
 
 ///|
+async fn ApiService::claim_workload_result(
+  self : ApiService,
+  idempotency_key : String,
+) -> Bool {
+  self.active_mutex.acquire()
+  defer self.active_mutex.release()
+  if self.pending_workload_results.contains(idempotency_key) {
+    return false
+  }
+  self.pending_workload_results[idempotency_key] = ()
+  true
+}
+
+///|
+async fn ApiService::release_workload_result(
+  self : ApiService,
+  idempotency_key : String,
+) -> Unit {
+  self.active_mutex.acquire()
+  defer self.active_mutex.release()
+  self.pending_workload_results.remove(idempotency_key)
+}
+
+///|
+fn workload_result_pending() -> HttpReply {
+  api_error(
+    409, "WorkloadAlreadyActive", "a request with this idempotency key is still in progress",
+    true,
+  )
+}
+
+///|
 async fn ApiService::cached_result(
   self : ApiService,
   idempotency_key : String,
+  openai_replay~ : Bool = false,
 ) -> @contracts.WorkloadResponse? {
   self.active_mutex.acquire()
   let result = self.response_cache.get(idempotency_key)
+  let stream = self.stream_replay_cache.retained.get(idempotency_key)
   self.active_mutex.release()
-  result
+  match (result, stream) {
+    (Some(response), Some(payload)) =>
+      Some({
+        ..response,
+        output: Some(
+          if openai_replay {
+            payload.output
+          } else {
+            payload.native_output()
+          },
+        ),
+      })
+    _ => result
+  }
 }
 
 ///|
@@ -1480,18 +1532,21 @@ async fn ApiService::cache_result(
   self : ApiService,
   idempotency_key : String,
   response : @contracts.WorkloadResponse,
+  stream_replay~ : StreamReplayPayload? = None,
 ) -> Unit {
   self.active_mutex.acquire()
-  if !self.response_cache.contains(idempotency_key) {
-    self.response_cache_order.push(idempotency_key)
-  }
+  defer self.active_mutex.release()
   self.response_cache[idempotency_key] = response
-  while self.response_cache_order.length() >
-        self.global_settings.request_budgets.response_cache_entries {
-    let oldest = self.response_cache_order.remove(0)
-    ignore(self.response_cache.remove(oldest))
+  self.stream_replay_cache.remove(idempotency_key)
+  if stream_replay is Some(payload) {
+    self.stream_replay_cache.insert(idempotency_key, payload)
   }
-  self.active_mutex.release()
+  while self.response_cache.length() >
+        self.global_settings.request_budgets.response_cache_entries {
+    guard self.response_cache.keys().next() is Some(oldest) else { break }
+    self.response_cache.remove(oldest)
+    self.stream_replay_cache.remove(oldest)
+  }
 }
 
 ///|
@@ -2796,6 +2851,7 @@ async fn ApiService::invoke_workload(
   self : ApiService,
   request : @contracts.WorkloadEnvelope,
   authority : @access.ApiAuthorization,
+  openai_replay~ : Bool = false,
 ) -> HttpReply {
   if self.inference_billing_preflight(
       authority,
@@ -2806,7 +2862,13 @@ async fn ApiService::invoke_workload(
     return reply
   }
   let idempotency_key = idempotency_scope(request)
-  match self.cached_result(idempotency_key) {
+  guard self.claim_workload_result(idempotency_key) else {
+    return workload_result_pending()
+  }
+  defer @async.protect_from_cancel(() => {
+    self.release_workload_result(idempotency_key)
+  })
+  match self.cached_result(idempotency_key, openai_replay~) {
     Some(response) => {
       if self.bill_or_retry_reply(request, response, authority) is Some(reply) {
         return reply
@@ -2952,7 +3014,6 @@ async fn ApiService::invoke_workload(
         retryable,
         audit_receipt: receipt,
       }
-      self.cache_result(idempotency_key, response)
       self.with_audit_lock(() => {
         let audit = self.next_audit(
           "credential-scope:\{request.credential_scope}",
@@ -2984,6 +3045,7 @@ async fn ApiService::invoke_workload(
           audit,
         )
       })
+      self.cache_result(idempotency_key, response)
       self.complete_admission(
         request.workload_id,
         completed - effective_started,
@@ -3026,7 +3088,6 @@ async fn ApiService::invoke_workload(
     retryable: false,
     audit_receipt: receipt,
   }
-  self.cache_result(idempotency_key, response)
   self.with_audit_lock(() => {
     let audit = self.next_audit(
       "credential-scope:\{request.credential_scope}",
@@ -3044,6 +3105,7 @@ async fn ApiService::invoke_workload(
       audit,
     )
   })
+  self.cache_result(idempotency_key, response)
   self.complete_admission(request.workload_id, completed - effective_started)
   if self.bill_or_retry_reply(request, response, authority) is Some(reply) {
     return reply
@@ -3065,7 +3127,74 @@ priv struct OpenAiStreamContext {
   id : String
   model : String
   created_unix_seconds : Int64
-  tool_call_seen : Array[Bool]
+  chunks : Array[Json]
+  mut remaining_replay_units : Int32?
+  mut tool_call_seen : Bool
+}
+
+///|
+let stream_replay_entry_units = 2097152
+
+///|
+let stream_replay_total_units = 8388608
+
+///|
+priv struct StreamReplayPayload {
+  output : Json
+  native_has_chunks : Bool
+  native_finish_reason : String?
+  units : Int32
+}
+
+///|
+priv struct StreamReplayCache {
+  retained : Map[String, StreamReplayPayload]
+  mut units : Int32
+}
+
+///|
+fn StreamReplayCache::remove(self : Self, idempotency_key : String) -> Unit {
+  if self.retained.remove_and_get(idempotency_key) is Some(payload) {
+    self.units -= payload.units
+  }
+}
+
+///|
+fn StreamReplayCache::insert(
+  self : Self,
+  idempotency_key : String,
+  payload : StreamReplayPayload,
+) -> Unit {
+  while self.units + payload.units > stream_replay_total_units {
+    guard self.retained.keys().next() is Some(oldest) else { return }
+    self.remove(oldest)
+  }
+  self.retained[idempotency_key] = payload
+  self.units += payload.units
+}
+
+///|
+fn StreamReplayPayload::native_output(self : Self) -> Json {
+  let chunks = compatible_stream_chunks(Some(self.output))
+  let text = StringBuilder()
+  for chunk in chunks {
+    if chunk is { "text_delta": String(value), .. } {
+      text.write_string(value)
+    }
+  }
+  let output : Map[String, Json] = {
+    "output_text": Json::string(text.to_string()),
+  }
+  if self.native_has_chunks {
+    output["chunks"] = Json::array(chunks)
+  }
+  if self.native_finish_reason is Some(reason) {
+    output["finish_reason"] = Json::string(reason)
+  }
+  if self.output is { "cached_input_tokens": count, .. } {
+    output["cached_input_tokens"] = count
+  }
+  Json::object(output)
 }
 
 ///|
@@ -3099,10 +3228,120 @@ fn compatible_stream_chunks(output : Json?) -> Array[Json] {
 }
 
 ///|
-fn compatible_stream_has_tool_calls(output : Json?) -> Bool {
-  compatible_stream_chunks(output).any(chunk => {
+fn compatible_replay_chunks(output : Json?) -> Array[Json] {
+  if output is Some({ "chunks": Array(chunks), .. }) {
+    return chunks
+  }
+  let (text, tools) = openai_chat_message_from_runtime(output)
+  let chunks : Array[Json] = []
+  if text != "" {
+    chunks.push({ "text_delta": text })
+  }
+  for index, tool in tools {
+    if tool is Object(fields) {
+      let delta = fields.copy()
+      delta["index"] = Json(index)
+      chunks.push({ "tool_call_delta": Json::object(delta) })
+    }
+  }
+  chunks
+}
+
+///|
+fn compatible_stream_has_tool_calls(chunks : Array[Json]) -> Bool {
+  chunks.any(chunk => {
     chunk is Object(fields) && fields.get("tool_call_delta") is Some(_)
   })
+}
+
+///|
+priv struct StreamToolCall {
+  mut id : String
+  name : StringBuilder
+  arguments : StringBuilder
+}
+
+///|
+fn collect_stream_tool_calls(chunks : Array[Json]) -> Array[Json] {
+  let calls : Map[Int32, StreamToolCall] = Map([])
+  for chunk in chunks {
+    guard chunk is { "tool_call_delta": Object(fields), .. } &&
+      fields.get("index") is Some(Number(index, ..)) &&
+      index >= 0.0 &&
+      index <= 2147483647.0 &&
+      index == index.round() else {
+      continue
+    }
+    let call = calls.get_or_init(index.to_int(), () => {
+      id: "",
+      name: StringBuilder(),
+      arguments: StringBuilder(),
+    })
+    if fields.get("id") is Some(String(id)) {
+      call.id = id
+    }
+    if fields.get("function") is Some(Object(function)) {
+      if function.get("name") is Some(String(name)) {
+        call.name.write_string(name)
+      }
+      if function.get("arguments") is Some(String(arguments)) {
+        call.arguments.write_string(arguments)
+      }
+    }
+  }
+  let indices = calls.keys().collect()
+  indices.sort()
+  [
+    for index in indices => {
+      let call = calls[index]
+      {
+        "id": if call.id == "" {
+          "call-lunanexa-\{index}"
+        } else {
+          call.id
+        },
+        "type": "function",
+        "function": {
+          "name": call.name.to_string(),
+          "arguments": call.arguments.to_string(),
+        },
+      }
+    }
+  ]
+}
+
+///|
+fn compatible_stream_output(
+  output : Json,
+  context : OpenAiStreamContext,
+) -> Json {
+  let fields : Map[String, Json] = {
+    "chunks": Json::array(context.chunks),
+    "finish_reason": Json::string(
+      compatible_finish_reason(Some(output), context.tool_call_seen),
+    ),
+  }
+  if cache_usage_only(output) is Some({ "cached_input_tokens": count, .. }) {
+    fields["cached_input_tokens"] = count
+  }
+  Json::object(fields)
+}
+
+///|
+fn compatible_stream_chunk_payload(
+  context : OpenAiStreamContext,
+  delta : Json,
+) -> String {
+  let payload : Json = {
+    "id": context.id,
+    "object": "chat.completion.chunk",
+    "created": Json::number(context.created_unix_seconds.to_double()),
+    "model": context.model,
+    "choices": [
+      { "index": 0, "delta": delta, "finish_reason": Json((None : String?)) },
+    ],
+  }
+  payload.stringify()
 }
 
 ///|
@@ -3117,50 +3356,41 @@ async fn send_compatible_stream_event(
   }
   match event.kind {
     Chunk => {
-      if event.output is Some(Object(fields)) &&
-        fields.get("tool_call_delta") is Some(_) {
-        context.tool_call_seen[0] = true
-      }
       let delta = event.output
         .map(compatible_stream_delta)
         .unwrap_or(Json::object({}))
-      let payload : Json = {
-        "id": context.id,
-        "object": "chat.completion.chunk",
-        "created": Json::number(context.created_unix_seconds.to_double()),
-        "model": context.model,
-        "choices": [
-          {
-            "index": 0,
-            "delta": delta,
-            "finish_reason": Json((None : String?)),
-          },
-        ],
+      if delta is { "tool_calls": _, .. } {
+        context.tool_call_seen = true
       }
-      connection.write_string("data: \{payload.stringify()}\n\n")
+      let payload = compatible_stream_chunk_payload(context, delta)
+      if context.remaining_replay_units is Some(remaining) &&
+        event.output is Some(output) {
+        if payload.length() <= remaining && context.chunks.length() < 16384 {
+          context.chunks.push(output)
+          context.remaining_replay_units = Some(remaining - payload.length())
+        } else {
+          context.chunks.clear()
+          context.remaining_replay_units = None
+        }
+      }
+      connection.write_string("data: \{payload}\n\n")
     }
     Completed => {
       let completed_output = match event.response {
         Some(response) => response.output
         None => None
       }
-      if event.sequence == 1 {
-        for chunk in compatible_stream_chunks(completed_output) {
-          let replay_payload : Json = {
-            "id": context.id,
-            "object": "chat.completion.chunk",
-            "created": Json::number(context.created_unix_seconds.to_double()),
-            "model": context.model,
-            "choices": [
-              {
-                "index": 0,
-                "delta": compatible_stream_delta(chunk),
-                "finish_reason": Json((None : String?)),
-              },
-            ],
-          }
-          connection.write_string("data: \{replay_payload.stringify()}\n\n")
-        }
+      let replay_chunks = if event.sequence == 1 {
+        compatible_replay_chunks(completed_output)
+      } else {
+        []
+      }
+      for chunk in replay_chunks {
+        let payload = compatible_stream_chunk_payload(
+          context,
+          compatible_stream_delta(chunk),
+        )
+        connection.write_string("data: \{payload}\n\n")
       }
       let receipt = event.response
         .map(response => response.audit_receipt)
@@ -3186,8 +3416,7 @@ async fn send_compatible_stream_event(
             "delta": ({} : Json),
             "finish_reason": compatible_finish_reason(
               completed_output,
-              context.tool_call_seen[0] ||
-              compatible_stream_has_tool_calls(completed_output),
+              compatible_stream_has_tool_calls(replay_chunks),
             ),
           },
         ],
@@ -3254,7 +3483,15 @@ async fn ApiService::stream_workload(
     return
   }
   let idempotency_key = idempotency_scope(request)
-  let replay = match self.cached_result(idempotency_key) {
+  guard self.claim_workload_result(idempotency_key) else {
+    send_listener_reply(connection, workload_result_pending())
+    return
+  }
+  defer @async.protect_from_cancel(() => {
+    self.release_workload_result(idempotency_key)
+  })
+  let replay = match
+    self.cached_result(idempotency_key, openai_replay=openai is Some(_)) {
     Some(response) => Some(response)
     None => self.store.idempotent_result(idempotency_key)
   }
@@ -3268,6 +3505,18 @@ async fn ApiService::stream_workload(
       connection.end_response()
       return
     }
+    if openai is Some(_) &&
+      response.state is Succeeded &&
+      response.output is None {
+      send_listener_reply(
+        connection,
+        api_error(
+          409, "IdempotentStreamOutputUnavailable", "the original stream completed and its output is no longer available for replay",
+          false,
+        ),
+      )
+      return
+    }
     connection.send_response(200, "OK", extra_headers={
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-store",
@@ -3278,7 +3527,11 @@ async fn ApiService::stream_workload(
       {
         workload_id: request.workload_id,
         sequence: 1,
-        kind: Completed,
+        kind: match response.state {
+          Succeeded => Completed
+          Cancelled => Cancelled
+          _ => Failed
+        },
         output: None,
         response: Some(topology_free_workload_response(response)),
       },
@@ -3446,7 +3699,6 @@ async fn ApiService::stream_workload(
         retryable,
         audit_receipt: receipt,
       }
-      self.cache_result(idempotency_key, response)
       self.with_audit_lock(() => {
         let audit = self.next_audit(
           "credential-scope:\{request.credential_scope}",
@@ -3474,6 +3726,7 @@ async fn ApiService::stream_workload(
         )
         self.store.commit_workload(idempotency_key, response, audit)
       })
+      self.cache_result(idempotency_key, response)
       self.complete_admission(
         request.workload_id,
         completed - effective_started,
@@ -3540,7 +3793,11 @@ async fn ApiService::stream_workload(
     retryable: false,
     audit_receipt: receipt,
   }
-  self.cache_result(idempotency_key, response)
+  // The OpenAI replay cache keeps ordered deltas instead of a second copy of
+  // the assembled answer. The durable receipt continues to omit output.
+  let compatible_output = openai.map(context => {
+    compatible_stream_output(runtime_result.output, context)
+  })
   self.with_audit_lock(() => {
     let audit = self.next_audit(
       "credential-scope:\{request.credential_scope}",
@@ -3559,6 +3816,38 @@ async fn ApiService::stream_workload(
     )
   })
   let receipt_committed = @async.now()
+  if openai is Some(context) {
+    let stream_replay = match
+      (compatible_output, context.remaining_replay_units) {
+      (Some(output), Some(remaining)) => {
+        let native_finish_reason = match runtime_result.output {
+          { "finish_reason": String(reason), .. } => Some(reason)
+          _ => None
+        }
+        let units = (stream_replay_entry_units - remaining).max(128) +
+          native_finish_reason.map_or(0, reason => reason.length())
+        if units <= stream_replay_entry_units {
+          Some({
+            output,
+            native_has_chunks: runtime_result.output
+            is { "chunks": Array(_), .. },
+            native_finish_reason,
+            units,
+          })
+        } else {
+          None
+        }
+      }
+      _ => None
+    }
+    self.cache_result(
+      idempotency_key,
+      { ..response, output: None, },
+      stream_replay~,
+    )
+  } else {
+    self.cache_result(idempotency_key, response)
+  }
   self.complete_admission(request.workload_id, completed - effective_started)
   let admission_released = @async.now()
   if self.bill_or_retry_reply(request, response, authority) is Some(reply) {
@@ -3591,7 +3880,10 @@ async fn ApiService::stream_workload(
       output: None,
       response: Some({
         ..topology_free_workload_response(response),
-        output: cache_usage_only(runtime_result.output),
+        output: match compatible_output {
+          Some(_) => compatible_output
+          None => cache_usage_only(runtime_result.output)
+        },
       }),
     },
     openai,
@@ -6020,7 +6312,9 @@ pub async fn ApiService::serve_on(
           id: "chatcmpl-\{request_digest[:32]}",
           model: value.model,
           created_unix_seconds: now / 1000L,
-          tool_call_seen: [false],
+          chunks: [],
+          remaining_replay_units: Some(stream_replay_entry_units),
+          tool_call_seen: false,
         }),
       )
       return

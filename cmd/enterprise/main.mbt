@@ -13,6 +13,7 @@ priv struct AppModel {
   machine_clock_generation : Int64
   contract_preview_generation : Int64
   contract_poll_generation : Int64
+  pending_application_launch : (String, ApplicationLaunchKind)?
   portal : @enterprise_ui.EnterpriseState
   /// The customer sign-in and registration draft. The password stays in memory
   /// only: it is sent to the same-origin gateway and never written to a URL or
@@ -400,6 +401,9 @@ priv enum Outcome {
   NotificationPreferenceUpdated(@notifications.NotificationPreferenceView)
   MachineTerminated(@nodelease.CustomerExclusiveMachineView)
   CredentialRedeemed(@credential.CredentialHandoffRedemption)
+  MachineAccessRefreshed(
+    Result[Array[@nodelease.CustomerExclusiveMachineView], String],
+  )
   MachineAccessFailed(String)
   MachineClockAdvanced(Int64, Int64)
   OfflineOrderCreated(@offline.CommercialOrder)
@@ -409,8 +413,7 @@ priv enum Outcome {
   ContractPacketUpdated(@contractdoc.ContractPacket)
   ContractActionNeedsRefresh
   ContractApprovalNudged
-  ApplicationLaunchCompleted(Int64, String?, Int64?, Result[String, String])
-  WorkspaceControlsOpened
+  ApplicationLaunchCompleted(String, Result[DesktopClientHandoffLaunch, String])
   ContractPreviewLoaded(Int64, @contractdoc.ContractPreviewDocument)
   ContractPreviewFailed(Int64, @i18n.Locale, String)
   ApiKeyIssued(Int64, @enterprise_ui.IssuedApiKeyView)
@@ -708,13 +711,13 @@ extern "js" fn random_identifier(prefix : String) -> String =
 
 ///|
 /// after redemption.
-fn open_desktop_client(
+fn desktop_client_target(
   launch_uri : String,
   client_id : String,
   handoff_code : String,
   controls : Bool,
-) -> Unit {
-  assign_desktop_client(
+) -> String {
+  desktop_client_handoff_url(
     hosted_application_uri(launch_uri, configured_endpoint()),
     client_id,
     handoff_code,
@@ -723,20 +726,19 @@ fn open_desktop_client(
 }
 
 ///|
-extern "js" fn assign_desktop_client(
+extern "js" fn desktop_client_handoff_url(
   launch_uri : String,
   client_id : String,
   handoff_code : String,
   controls : Bool,
-) -> Unit =
+) -> String =
   #| (launchUri, clientId, handoffCode, controls) => {
   #|   const fragment = new URLSearchParams({
   #|     lunanexa_client_id: clientId,
   #|     lunanexa_handoff: handoffCode,
   #|     lunanexa_control: controls ? '1' : '0',
   #|   }).toString();
-  #|   const target = `${launchUri}${launchUri.includes("#") ? "&" : "#"}${fragment}`;
-  #|   globalThis.location.assign(target);
+  #|   return `${launchUri}${launchUri.includes("#") ? "&" : "#"}${fragment}`;
   #| }
 
 ///|
@@ -1671,7 +1673,10 @@ fn machine_order_action_command(
 }
 
 ///|
-async fn launch_desktop_client(model : AppModel, controls : Bool) -> String {
+async fn request_desktop_handoff(
+  model : AppModel,
+  request_id : String,
+) -> DesktopClientHandoffLaunch {
   guard model.portal.desktop_client is Some(client) else {
     raise Failure("desktop workspace integration is not configured")
   }
@@ -1686,7 +1691,7 @@ async fn launch_desktop_client(model : AppModel, controls : Bool) -> String {
     "POST",
     "/v1/portal/self/client-handoffs",
     body=desktop_handoff_payload(
-      random_identifier("desktop-handoff"),
+      request_id,
       client.client_id,
       project_id,
       order_id,
@@ -1701,70 +1706,45 @@ async fn launch_desktop_client(model : AppModel, controls : Bool) -> String {
     launch.handoff_expires_unix_ms <= current_unix_ms() {
     raise Failure("controller returned an invalid desktop handoff")
   }
-  open_desktop_client(
-    launch.launch_uri,
-    launch.client_id,
-    launch.handoff_code,
-    controls,
-  )
-  launch.display_name
+  launch
 }
 
 ///|
 fn desktop_client_command(
   model : AppModel,
+  request_id : String,
+  controls : Bool,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
   @rabbita.perform(
     result => {
       emit(
-        Outcome(
-          ApplicationLaunchCompleted(
-            model.session_generation,
-            model.portal.selected_organization_id,
-            None,
-            result,
-          ),
-        ),
+        scoped_outcome(model, ApplicationLaunchCompleted(request_id, result)),
       )
     },
     async fn() noraise {
-      try launch_desktop_client(model, false) catch {
+      try request_desktop_handoff(model, request_id) catch {
         error =>
           Err(
-            portal_copy(
-              model.portal.locale,
-              "Unable to open the desktop WebIDE: \{error.to_string()}",
-              "无法打开桌面 WebIDE：\{error.to_string()}",
-            ),
+            if controls {
+              portal_copy(
+                model.portal.locale,
+                "Unable to open WebIDE controls: \{error.to_string()}",
+                "无法打开 WebIDE 管理页：\{error.to_string()}",
+              )
+            } else {
+              portal_copy(
+                model.portal.locale,
+                "Unable to open the desktop WebIDE: \{error.to_string()}",
+                "无法打开桌面 WebIDE：\{error.to_string()}",
+              )
+            },
           )
       } noraise {
-        name => Ok(name)
+        launch => Ok(launch)
       }
     },
   )
-}
-
-///|
-fn workspace_control_command(
-  model : AppModel,
-  emit : @rabbita.Emit[AppMessage],
-) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
-    try launch_desktop_client(model, true) catch {
-      error =>
-        Failed(
-          model.portal.locale,
-          portal_copy(
-            model.portal.locale,
-            "Unable to open WebIDE controls: \{error.to_string()}",
-            "无法打开 WebIDE 管理页：\{error.to_string()}",
-          ),
-        )
-    } noraise {
-      _ => WorkspaceControlsOpened
-    }
-  })
 }
 
 ///|
@@ -1901,9 +1881,7 @@ async fn load_self(
   ] = @json.from_json(
     @json.parse(model.request("GET", "/v1/notifications/self/preferences")),
   )
-  let machines : Array[@nodelease.CustomerExclusiveMachineView] = @json.from_json(
-    @json.parse(model.request("GET", "/v1/machine-access/self")),
-  )
+  let machines = request_machine_access(model)
   // Orders and referenced evidence are authority-bearing. A partial response
   // must remain an error instead of looking like an empty commercial record.
   let orders : Array[@offline.CommercialOrder] = @json.from_json(
@@ -2197,22 +2175,49 @@ fn offline_order_expiry(now : Int64, requested_term : String) -> Int64 {
 }
 
 ///|
-async fn create_offline_order(model : AppModel) -> @offline.CommercialOrder {
-  let commerce = model.portal.offline_commerce
-  let requested_term = commerce.undertaking_term.trim().to_owned()
-  let intent : OfflineOrderIntent = {
-    order_id: random_identifier("offline-order"),
-    idempotency_key: random_identifier("offline-order-create"),
-    project_id: commerce.project_id.trim().to_owned(),
-    selected_service_code: commerce.service_code.trim().to_owned(),
-    selected_sla_code: commerce.sla_code.trim().to_owned(),
-    expires_unix_ms: offline_order_expiry(current_unix_ms(), requested_term),
-    requested_undertaking_term: match
-      @offline.undertaking_term_tier(requested_term) {
-      Some(_) => Some(requested_term)
-      None => None
-    },
+fn offline_draft_intent(
+  commerce : @offline_commerce.OfflineCommerceState,
+  now : Int64,
+  fresh_id : () -> String,
+) -> (OfflineOrderIntent, @offline_commerce.OfflineDraftRetry) {
+  let project_id = commerce.project_id.trim().to_owned()
+  let service_code = commerce.service_code.trim().to_owned()
+  let sla_code = commerce.sla_code.trim().to_owned()
+  let requested_term = @offline_commerce.requested_draft_tier(commerce)
+  let fingerprint = sha256_label(
+    Json([
+      Json(project_id),
+      Json(service_code),
+      Json(sla_code),
+      Json(requested_term.unwrap_or("")),
+    ]).stringify(),
+  )
+  let retry = match commerce.draft_retry {
+    Some(saved) if saved.fingerprint == fingerprint => saved
+    _ =>
+      {
+        order_id: fresh_id(),
+        expires_unix_ms: offline_order_expiry(now, requested_term.unwrap_or("")),
+        fingerprint,
+      }
   }
+  let intent : OfflineOrderIntent = {
+    order_id: retry.order_id,
+    idempotency_key: retry.order_id,
+    project_id,
+    selected_service_code: service_code,
+    selected_sla_code: sla_code,
+    expires_unix_ms: retry.expires_unix_ms,
+    requested_undertaking_term: requested_term,
+  }
+  (intent, retry)
+}
+
+///|
+async fn create_offline_order(
+  model : AppModel,
+  intent : OfflineOrderIntent,
+) -> @offline.CommercialOrder {
   let response = model.request(
     "POST",
     "/v1/offline-commerce/self/orders",
@@ -2754,10 +2759,11 @@ fn load_command(
 ///|
 fn offline_order_command(
   model : AppModel,
+  intent : OfflineOrderIntent,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
   @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
-    try create_offline_order(model) catch {
+    try create_offline_order(model, intent) catch {
       error =>
         Failed(
           model.portal.locale,
@@ -3638,6 +3644,7 @@ fn signed_out_model(model : AppModel) -> AppModel {
     machine_clock_generation: model.machine_clock_generation + 1L,
     contract_preview_generation: model.contract_preview_generation + 1L,
     contract_poll_generation: model.contract_poll_generation + 1L,
+    pending_application_launch: None,
     portal: {
       ..@enterprise_ui.default_state(current_unix_ms()),
       locale,
@@ -3659,6 +3666,31 @@ fn signed_out_model(model : AppModel) -> AppModel {
 
 ///|
 fn update(
+  model : AppModel,
+  message : AppMessage,
+  emit : @rabbita.Emit[AppMessage],
+) -> (AppModel, @rabbita.Cmd) {
+  let (next, cmd) = update_message(model, message, emit)
+  if model.pending_application_launch is Some(_) &&
+    model.pending_application_launch == next.pending_application_launch &&
+    (
+      model.portal.route != next.portal.route ||
+      model.session_generation != next.session_generation ||
+      model.portal.selected_organization_id !=
+      next.portal.selected_organization_id ||
+      model.portal.webide_model_alias != next.portal.webide_model_alias ||
+      model.portal.webide_order_id != next.portal.webide_order_id ||
+      model.portal.desktop_client.map(client => client.client_id) !=
+      next.portal.desktop_client.map(client => client.client_id)
+    ) {
+    (next.cancel_application_launch(), cmd)
+  } else {
+    (next, cmd)
+  }
+}
+
+///|
+fn update_message(
   model : AppModel,
   message : AppMessage,
   emit : @rabbita.Emit[AppMessage],
@@ -4046,8 +4078,24 @@ fn update(
       let next = { ..model, portal: model.portal.update(Delivery(message)), }
       match message {
         SelectSharedModel(_) => (next, delivery_poll_command(next, emit))
-        OpenWorkspace(id) if !model.demo_mode =>
-          (next, delivery_workspace_command(next, id, emit))
+        OpenWorkspace(id) => {
+          if model.demo_mode ||
+            model.pending_application_launch is Some(_) ||
+            !next.portal.deliveries.loading {
+            return (model, @rabbita.none)
+          }
+          let request_id = random_identifier("delivery-handoff")
+          let next = {
+            ..next,
+            pending_application_launch: Some(
+              (
+                request_id,
+                DeliveredWorkspace(next.portal.deliveries.poll_generation),
+              ),
+            ),
+          }
+          (next, delivery_workspace_command(next, request_id, id, emit))
+        }
         IssueApiAccess(id) if !model.demo_mode =>
           (next, delivery_api_access_command(next, id, emit))
         SelectReservation(_)
@@ -4138,7 +4186,15 @@ fn update(
         Overview | DesktopIde | MachineAccess | Models if !model.demo_mode => {
           let next = { ..next, portal: next.portal.update(Delivery(Refresh)), }
           let (next, wait) = start_rental_wait(next, emit)
-          (next, @rabbita.batch([delivery_command(next, None, emit), wait]))
+          let (next, machines) = if portal.route == MachineAccess {
+            refresh_machine_access(next, emit)
+          } else {
+            (next, @rabbita.none)
+          }
+          (
+            next,
+            @rabbita.batch([delivery_command(next, None, emit), wait, machines]),
+          )
         }
         ContractDocuments =>
           schedule_contract_preview(next, portal.contract_documents, 0, emit)
@@ -4901,6 +4957,7 @@ fn update(
     }
     Portal(OpenApplication(client_id)) => {
       if model.portal.loading ||
+        model.pending_application_launch is Some(_) ||
         !model.portal.desktop_clients.any(client => {
           client.client_id == client_id
         }) {
@@ -4911,6 +4968,7 @@ fn update(
     }
     Portal(LaunchDesktopClient) => {
       if model.portal.loading ||
+        model.pending_application_launch is Some(_) ||
         @enterprise_ui.webide_launch_selection(model.portal) is None {
         return (model, @rabbita.none)
       }
@@ -4934,12 +4992,27 @@ fn update(
           @rabbita.none,
         )
       } else {
-        ({ ..model, portal: next, }, desktop_client_command(model, emit))
+        let request_id = random_identifier("desktop-handoff")
+        let next = {
+          ..model,
+          portal: next,
+          pending_application_launch: Some((request_id, DesktopApplication)),
+        }
+        (next, desktop_client_command(next, request_id, false, emit))
       }
     }
     Portal(ManageWebIde(uri)) => {
+      if model.portal.loading || model.pending_application_launch is Some(_) {
+        return (model, @rabbita.none)
+      }
       let next = model.portal.update(ManageWebIde(uri))
-      ({ ..model, portal: next, }, workspace_control_command(model, emit))
+      let request_id = random_identifier("desktop-handoff")
+      let next = {
+        ..model,
+        portal: next,
+        pending_application_launch: Some((request_id, WorkspaceControls)),
+      }
+      (next, desktop_client_command(next, request_id, true, emit))
     }
     Portal(RefreshDesktopStatus) => {
       let next = { ..model, portal: model.portal.update(RefreshDesktopStatus), }
@@ -5003,9 +5076,14 @@ fn update(
       } else {
         (model, notification_preference_command(model, topic, enabled, emit))
       }
+    Portal(MachineAccess(RefreshMachines)) =>
+      refresh_machine_access(model, emit)
     Portal(
       MachineAccess(ConfirmTermination(lease_ref, generation, confirmation)),
     ) => {
+      if model.portal.machine_access.refreshing {
+        return (model, @rabbita.none)
+      }
       let portal = model.portal.update(
         MachineAccess(ConfirmTermination(lease_ref, generation, confirmation)),
       )
@@ -5064,6 +5142,9 @@ fn update(
       }
     }
     Portal(MachineAccess(RedeemCredential(lease_ref, generation))) => {
+      if model.portal.machine_access.refreshing {
+        return (model, @rabbita.none)
+      }
       let portal = model.portal.update(
         MachineAccess(RedeemCredential(lease_ref, generation)),
       )
@@ -5111,6 +5192,15 @@ fn update(
       }
     }
     Portal(OfflineCommerce(CreateOrder)) => {
+      let commerce = {
+        ..model.portal.offline_commerce,
+        project_id: @enterprise_ui.offline_order_project(model.portal).unwrap_or(
+          "",
+        ),
+      }
+      guard @offline_commerce.can_create_draft(commerce) else {
+        return (model, @rabbita.none)
+      }
       let next = model.portal.update(OfflineCommerce(CreateOrder))
       if model.demo_mode {
         (
@@ -5134,7 +5224,22 @@ fn update(
           @rabbita.none,
         )
       } else {
-        ({ ..model, portal: next, }, offline_order_command(model, emit))
+        let (intent, retry) = offline_draft_intent(
+          commerce,
+          current_unix_ms(),
+          () => random_identifier("offline-order"),
+        )
+        let pending = {
+          ..model,
+          portal: {
+            ..next,
+            offline_commerce: {
+              ..next.offline_commerce,
+              draft_retry: Some(retry),
+            },
+          },
+        }
+        (pending, offline_order_command(pending, intent, emit))
       }
     }
     Portal(OfflineCommerce(RequestEvidenceUpload(order_id, kind))) => {
@@ -5517,12 +5622,20 @@ fn update(
             key.key_id != issued.credential.key_id
           }),
         ]
+        let trial = model.portal.trial.map(value => {
+          if issued.trial_id == Some(value.trial_id) {
+            { ..value, api_key_id: Some(issued.credential.key_id), }
+          } else {
+            value
+          }
+        })
         (
           {
             ..model,
             portal: {
               ..model.portal,
               api_keys,
+              trial,
               api_key_issue_open: false,
               api_key_revoke_id: None,
               api_key_issue_draft: {
@@ -6221,81 +6334,8 @@ fn update(
         ]),
       )
     }
-    Outcome(
-      ApplicationLaunchCompleted(
-        generation,
-        organization,
-        delivery_generation,
-        result,
-      ),
-    ) => {
-      if generation != model.session_generation ||
-        organization != model.portal.selected_organization_id ||
-        delivery_generation.map_or(false, value => {
-          value != model.portal.deliveries.poll_generation
-        }) {
-        return (model, @rabbita.none)
-      }
-      // A different ingress tab may have renewed the shared cookie. Recover
-      // that session before asking for another password; do not replay launch.
-      if model.token.has_prefix("lnxs_") &&
-        result is Err(message) &&
-        message.contains("HTTP 401") {
-        let recovering = { ..signed_out_model(model), connecting: true, }
-        return (
-          recovering,
-          bootstrap_command(recovering, emit, rejected_token=model.token),
-        )
-      }
-      let (success, error) = match result {
-        Ok(name) =>
-          (
-            Some(
-              portal_copy(
-                model.portal.locale,
-                "Continue in \{name}.",
-                "请在 \{name} 中继续。",
-              ),
-            ),
-            None,
-          )
-        Err(error) =>
-          (None, Some(portal_failure_message(model.portal.locale, error)))
-      }
-      (
-        {
-          ..model,
-          portal: {
-            ..model.portal,
-            loading: if delivery_generation is None {
-              false
-            } else {
-              model.portal.loading
-            },
-            deliveries: if delivery_generation is Some(_) {
-              { ..model.portal.deliveries, loading: false, error, }
-            } else {
-              model.portal.deliveries
-            },
-            desktop_connect_phase: if delivery_generation is Some(_) {
-              model.portal.desktop_connect_phase
-            } else if error is Some(_) {
-              ConnectFailed
-            } else {
-              ClientOpened
-            },
-            success_message: success,
-            error_message: if delivery_generation is None {
-              error
-            } else {
-              None
-            },
-          },
-        },
-        @rabbita.none,
-      )
-    }
-    Outcome(WorkspaceControlsOpened) => (model, @rabbita.none)
+    Outcome(ApplicationLaunchCompleted(request_id, result)) =>
+      complete_application_launch(model, request_id, result, emit)
     Outcome(OfflineOrderCreated(order)) =>
       (
         {
@@ -6304,14 +6344,28 @@ fn update(
             ..model.portal,
             offline_commerce: {
               ..model.portal.offline_commerce,
-              orders: [order, ..model.portal.offline_commerce.orders],
+              orders: [
+                order,
+                ..model.portal.offline_commerce.orders.filter(item => {
+                  item.order_id != order.order_id
+                }),
+              ],
               selected_order_id: Some(order.order_id),
               loading: false,
+              draft_retry: None,
               success_message: Some(
                 portal_copy(
                   model.portal.locale,
-                  "Draft order created. Pricing and offline controls remain pending.",
-                  "订单草稿已创建。报价及线下控制仍待办理。",
+                  if order.state == Draft {
+                    "Draft order created."
+                  } else {
+                    "Existing order opened."
+                  },
+                  if order.state == Draft {
+                    "已创建订单草稿。"
+                  } else {
+                    "已打开现有订单。"
+                  },
                 ),
               ),
               error_message: None,
@@ -6679,6 +6733,8 @@ fn update(
         @rabbita.none,
       )
     }
+    Outcome(MachineAccessRefreshed(result)) =>
+      apply_machine_access_refresh(model, result, emit)
     Outcome(MachineClockAdvanced(now_unix_ms, generation)) =>
       if generation != model.machine_clock_generation {
         (model, @rabbita.none)
@@ -7277,6 +7333,7 @@ fn main {
       machine_clock_generation: 0L,
       contract_preview_generation: 0L,
       contract_poll_generation: 0L,
+      pending_application_launch: None,
       portal: {
         ..@enterprise_ui.default_state(current_unix_ms()),
         docs_base_url: if configured_docs_url() == "" {

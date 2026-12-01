@@ -109,6 +109,27 @@ fn model_connection_qr_dialog(
   guard state.model_connection_import is Some(value) else {
     return @html.nothing
   }
+  let eligible_keys = state.api_keys.filter(key => {
+    connection_key_eligible(state, value.model, key)
+  })
+  let selected_key = eligible_keys
+    .iter()
+    .find_first(key => value.key_id == Some(key.key_id))
+  let trial_connection = selected_key.map_or(
+    !owned_connection_model(state, value.model) &&
+    personal_trial_model(state, value.model),
+    key => trial_connection_key(state, key.key_id),
+  )
+  let base_url = if trial_connection {
+    connection_base_url(state, value.model)
+  } else {
+    public_maas_base_url()
+  }
+  let max_output_tokens = if trial_connection {
+    connection_output_budget(state, value.model)
+  } else {
+    16384
+  }
   @html.div(class="modal-backdrop", [
     @html.section(
       class="confirmation-dialog account-dialog",
@@ -142,16 +163,11 @@ fn model_connection_qr_dialog(
           [
             @html.option(
               value="",
-              selected=value.key_id is None,
+              selected=selected_key is None,
               copy(state.locale, "Select a key", "选择密钥"),
             ),
             ..[
-              for key in state.api_keys if key.revoked_unix_ms is None &&
-              key.expires_unix_ms > state.machine_access.now_unix_ms &&
-              (
-                key.allowed_models.is_empty() ||
-                key.allowed_models.contains(value.model)
-              ) => {
+              for key in eligible_keys => {
                 @html.option(
                   value=key.key_id,
                   selected=value.key_id == Some(key.key_id),
@@ -161,36 +177,74 @@ fn model_connection_qr_dialog(
             ],
           ],
         ),
-        if state.api_key_secret_request is Some(_) {
+        if eligible_keys.is_empty() {
+          @html.p(
+            copy(
+              state.locale,
+              "No compatible API keys",
+              "没有适用的 API 密钥",
+            ),
+          )
+        } else if state.api_key_secret_request is Some(key_id) &&
+          value.key_id == Some(key_id) &&
+          selected_key is Some(_) {
           @html.p(copy(state.locale, "Loading…", "正在加载…"))
         } else {
           @html.nothing
         },
-        @html.p(
-          copy(
-            state.locale,
-            "Contains your API key. Scan only into a client you trust; this is not a public registration code.",
-            "包含你的 API 密钥，仅扫描导入可信客户端；这不是公开报名码。",
-          ),
-        ),
-        model_connection_value(
-          state.locale,
-          "API Base URL",
-          connection_base_url(state, value.model),
-          emit,
-        ),
+        model_connection_value(state.locale, "API Base URL", base_url, emit),
         model_connection_value(state.locale, "Model ID", value.model, emit),
-        model_connection_qr(
-          state.locale,
-          value.model,
-          value.secret,
-          emit,
-          base_url=connection_base_url(state, value.model),
-          max_output_tokens=connection_output_budget(state, value.model),
-        ),
+        if selected_key is Some(_) {
+          model_connection_qr(
+            state.locale,
+            value.model,
+            value.secret,
+            emit,
+            base_url~,
+            max_output_tokens~,
+          )
+        } else {
+          @html.nothing
+        },
       ],
     ),
   ])
+}
+
+///|
+fn owned_connection_model(state : EnterpriseState, model : String) -> Bool {
+  state.deliveries.external_model.map_or(false, service => {
+    service.model_alias == model
+  })
+}
+
+///|
+fn trial_connection_key(state : EnterpriseState, key_id : String) -> Bool {
+  state.trial.map_or(false, trial => trial.api_key_id == Some(key_id))
+}
+
+///|
+fn connection_key_eligible(
+  state : EnterpriseState,
+  model : String,
+  key : ApiCredentialView,
+) -> Bool {
+  guard state.membership is Some(membership) &&
+    key.tenant_ref == membership.tenant_ref &&
+    key.organization_id.unwrap_or(membership.organization_id) ==
+    membership.organization_id &&
+    key.scopes.contains(Inference) &&
+    key.revoked_unix_ms is None &&
+    key.expires_unix_ms > state.machine_access.now_unix_ms &&
+    (key.allowed_models.is_empty() || key.allowed_models.contains(model)) else {
+    return false
+  }
+  if state.trial is Some(trial) && trial.api_key_id == Some(key.key_id) {
+    return personal_trial_model(state, model) &&
+      key.organization_id == Some(trial.organization_id) &&
+      key.project_id == Some(trial.project_id)
+  }
+  owned_connection_model(state, model)
 }
 
 ///|

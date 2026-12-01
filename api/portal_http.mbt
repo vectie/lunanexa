@@ -538,32 +538,9 @@ async fn ApiService::handle_enterprise_portal(
         Some(accounts) => accounts.active_trial_for_subject(subject_ref, now)
         None => None
       }
-      let unlimited_personal_trial = trial.map_or(false, value => {
-        value.maximum_requests == 0L &&
-        value.tenant_ref == view.membership.tenant_ref &&
-        value.organization_id == view.membership.organization_id &&
-        value.project_id == intent.project_id &&
-        intent.allowed_models.length() > 0 &&
-        intent.allowed_models.all(model => value.allowed_models.contains(model))
-      })
-      let unlimited_requests = (
-          private_access &&
-          self.private_model_key_scope(
-            view.membership.tenant_ref,
-            intent.allowed_models,
-          )
-        ) ||
-        shared_trial_access ||
-        unlimited_personal_trial
       if shared_trial_access && intent.maximum_requests != 0L {
         return api_error(
           400, "SharedTrialQuotaInvalid", "shared trial API keys must use the organization trial policy",
-          false,
-        )
-      }
-      if intent.maximum_requests == 0L && !unlimited_requests {
-        return api_error(
-          403, "RequestQuotaRequired", "unlimited keys require an authorized company model or shared trial model",
           false,
         )
       }
@@ -580,7 +557,7 @@ async fn ApiService::handle_enterprise_portal(
             )
           None => false
         })
-      let requested_expires = match (intent.lifetime_days, trial) {
+      let trial_expires = match (intent.lifetime_days, trial) {
         (Some(_), Some(value)) if !contract_active &&
           value.tenant_ref == view.membership.tenant_ref &&
           value.organization_id == view.membership.organization_id &&
@@ -588,13 +565,13 @@ async fn ApiService::handle_enterprise_portal(
           duration_expires.min(value.expires_unix_ms)
         _ => duration_expires
       }
-      let trial_active = match trial {
-        Some(value) =>
+      let trial_authority = match trial {
+        Some(value) if !contract_active &&
           value.tenant_ref == view.membership.tenant_ref &&
           value.organization_id == view.membership.organization_id &&
           value.project_id == intent.project_id &&
           value.api_key_id is None &&
-          requested_expires <= value.expires_unix_ms &&
+          trial_expires <= value.expires_unix_ms &&
           (if value.maximum_requests == 0L {
             intent.maximum_requests == 0L
           } else {
@@ -605,22 +582,33 @@ async fn ApiService::handle_enterprise_portal(
           intent.allowed_models.length() > 0 &&
           intent.allowed_models.all(model => {
             value.allowed_models.contains(model)
-          })
-        None => false
+          }) => Some(value)
+        _ => None
       }
-      let ready_deployment_ids : Map[String, Unit] = Map([])
-      match self.deployment_store {
-        Some(deployments) =>
-          for operation in deployments.operations() {
-            if operation.state == Ready && operation.endpoint is Some(_) {
-              ready_deployment_ids[operation.deployment_id] = ()
+      let unlimited_requests = (
+          private_access &&
+          self.private_model_key_scope(
+            view.membership.tenant_ref,
+            intent.allowed_models,
+          )
+        ) ||
+        shared_trial_access ||
+        trial_authority.map_or(false, value => value.maximum_requests == 0L)
+      if intent.maximum_requests == 0L && !unlimited_requests {
+        return api_error(
+          403, "RequestQuotaRequired", "unlimited keys require an authorized company model or shared trial model",
+          false,
+        )
+      }
+      let dedicated_order = if !contract_active && trial_authority is None {
+        match (self.machine_commerce_store, self.deployment_store) {
+          (Some(machine_store), Some(deployments)) => {
+            let ready_deployment_ids : Map[String, Unit] = Map([])
+            for operation in deployments.operations() {
+              if operation.state == Ready && operation.endpoint is Some(_) {
+                ready_deployment_ids[operation.deployment_id] = ()
+              }
             }
-          }
-        None => ()
-      }
-      let dedicated_order = if !contract_active && !trial_active {
-        match self.machine_commerce_store {
-          Some(machine_store) =>
             machine_store
             .orders_for_subject(subject_ref)
             .iter()
@@ -645,39 +633,42 @@ async fn ApiService::handle_enterprise_portal(
                 ready_deployment_ids.contains(deployment_id)
               })
             })
-          None => None
+          }
+          _ => None
         }
       } else {
         None
       }
-      if !contract_active && !trial_active && dedicated_order is None {
+      if !contract_active && trial_authority is None && dedicated_order is None {
         return api_error(
           409, "EntitlementRequired", "an effective master lease, active trial, or paid dedicated order is required before issuing an API key",
           false,
         )
       }
-      match dedicated_order {
+      let reserve_binding : (async () -> Unit)? = match dedicated_order {
         Some(order) =>
-          ignore(
-            self.machine_commerce_store
-            .unwrap()
-            .bind_access_key(order.order_id, subject_ref, intent.key_id, now),
-          ) catch {
-            _ =>
-              return api_error(
-                409, "ApiKeyBindingRejected", "the API key could not be bound to the paid dedicated order",
-                true,
-              )
-          }
-        None => ()
+          Some(() => {
+            reserve_dedicated_key_binding(
+              self.machine_commerce_store.unwrap(),
+              order,
+              intent.key_id,
+              now,
+            )
+          })
+        None => None
       }
       let effective_expires_unix_ms = match dedicated_order {
         Some(order) =>
           order.active_started_unix_ms
           .map(started => started + order.duration_seconds * 1000L)
-          .unwrap_or(requested_expires)
-          .min(requested_expires)
-        None => requested_expires
+          .unwrap_or(duration_expires)
+          .min(duration_expires)
+        None =>
+          if trial_authority is Some(_) {
+            trial_expires
+          } else {
+            duration_expires
+          }
       }
       let issued = try
         access.issue(
@@ -698,8 +689,14 @@ async fn ApiService::handle_enterprise_portal(
             },
           },
           now,
+          reserve_binding?,
         )
       catch {
+        DedicatedKeyBindingRejected =>
+          return api_error(
+            409, "ApiKeyBindingRejected", "the API key could not be bound to the paid dedicated order",
+            true,
+          )
         _ =>
           return api_error(
             409, "ApiKeyRejected", "self-service API key was rejected", false,
@@ -707,8 +704,8 @@ async fn ApiService::handle_enterprise_portal(
       } noraise {
         value => value
       }
-      match trial {
-        Some(value) if !contract_active =>
+      match trial_authority {
+        Some(value) =>
           match self.account_store {
             Some(accounts) =>
               ignore(
@@ -743,6 +740,10 @@ async fn ApiService::handle_enterprise_portal(
         "credential": issued.public_view().credential.to_json(),
         "secret": issued.secret,
         "allowed_models": Json(issued.credential.allowed_models),
+        "trial_id": match trial_authority {
+          Some(value) => Json::string(value.trial_id)
+          None => Json::null()
+        },
         "api_base_url": match self.client_launch_config {
           Some(config) => Json::string(config.public_api_base_url)
           None => Json::null()

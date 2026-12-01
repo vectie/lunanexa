@@ -46,20 +46,9 @@ fn EnterpriseState::select_application_client(
   self : EnterpriseState,
   client : EnterpriseDesktopClient,
 ) -> EnterpriseState {
-  let changed = self.desktop_client.map_or(true, current => {
-    current.client_id != client.client_id
-  })
   {
     ..self,
     desktop_client: Some(client),
-    webide_order_id: if changed {
-      None
-    } else {
-      self.webide_order_id
-    },
-    webide_model_alias: self.webide_model_alias.filter(model => {
-      client.approved_model_aliases.contains(model)
-    }),
     desktop_connect_phase: NotStarted,
     success_message: None,
     error_message: None,
@@ -110,20 +99,66 @@ fn application_model_context(
   state : EnterpriseState,
   emit : @rabbita.Emit[EnterpriseMessage]?,
 ) -> @rabbita.Html {
-  match state.webide_model_alias {
-    Some(model_name) =>
-      @html.section(class="workflow-panel", [
-        @html.div(class="section-heading", [
-          @html.strong(copy(state.locale, "Model: ", "模型：") + model_name),
-          @html.button(
-            type_="button",
-            class="quiet-button",
-            on_click=command(emit, Navigate(Models)),
-            copy(state.locale, "Back to models", "返回模型"),
+  let (label, blocker) = match
+    (state.webide_order_id, state.webide_model_alias) {
+    (Some(order_id), _) =>
+      (
+        webide_orders(state)
+        .iter()
+        .find_first(order => order.order_id == order_id)
+        .bind(order => order.model_selector)
+        .map(model => {
+          copy(state.locale, "Dedicated · ", "企业专属 · ") + model
+        })
+        .unwrap_or(
+          copy(
+            state.locale,
+            "Selected dedicated endpoint",
+            "所选专属端点",
           ),
+        ),
+        enterprise_copy(state.locale, TheSelectedPaidEndpointIsUnavailable),
+      )
+    (None, Some(model)) =>
+      (
+        copy(state.locale, "Model: ", "模型：") + model,
+        if !webide_model_source_known(state, model) {
+          copy(
+            state.locale,
+            "This model is no longer available. Choose another model.",
+            "此模型已不可用，请重新选择。",
+          )
+        } else if !webide_model_source_ready(state, model) {
+          copy(
+            state.locale,
+            "The selected model is registered but its service is not responding yet.",
+            "所选模型已登记，但模型服务尚未响应。",
+          )
+        } else {
+          copy(
+            state.locale,
+            "This application cannot use the selected model.",
+            "此应用无法使用所选模型。",
+          )
+        },
+      )
+    (None, None) => return @html.nothing
+  }
+  let blocked = webide_launch_selection(state) is None
+  @html.section(class="workflow-panel", [
+    @html.div(class="section-heading", [
+      @html.strong(label),
+      @html.div(class="record-actions", [
+        @html.button(
+          type_="button",
+          class="quiet-button",
+          on_click=command(emit, Navigate(Models)),
+          copy(state.locale, "Back to models", "返回模型"),
+        ),
+        if blocked {
           @html.button(
             type_="button",
-            class="quiet-button",
+            class="primary-button",
             disabled=state.loading,
             on_click=command(emit, SelectWebIdeOrder("")),
             copy(
@@ -131,29 +166,16 @@ fn application_model_context(
               "Use all authorized models",
               "使用全部授权模型",
             ),
-          ),
-        ]),
-        if !webide_model_source_known(state, model_name) {
-          @html.p(
-            attrs=@html.Attrs::build().role("alert"),
-            copy(
-              state.locale,
-              "This model is no longer available. Choose another model.",
-              "此模型已不可用，请重新选择。",
-            ),
-          )
-        } else if !webide_model_source_ready(state, model_name) {
-          @html.p(
-            copy(
-              state.locale,
-              "The selected model is registered but its service is not responding yet.",
-              "所选模型已登记，但模型服务尚未响应。",
-            ),
           )
         } else {
           @html.nothing
         },
-      ])
-    None => @html.nothing
-  }
+      ]),
+    ]),
+    if blocked {
+      @html.p(attrs=@html.Attrs::build().role("status"), blocker)
+    } else {
+      @html.nothing
+    },
+  ])
 }

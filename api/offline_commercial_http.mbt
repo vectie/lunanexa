@@ -561,8 +561,29 @@ async fn ApiService::issue_offline_transfer(
 }
 
 ///|
+priv suberror OfflineDraftAdmissionError {
+  DraftInvalidExpiry
+  DraftInvalidTerm
+  DraftProjectOutsideCompany
+}
+
+///|
 fn offline_error_reply(error : Error) -> HttpReply {
   match error {
+    DraftInvalidExpiry =>
+      api_error(
+        400, "InvalidExpiry", "order expiry must be between five minutes and the selected term limit",
+        false,
+      )
+    DraftInvalidTerm =>
+      api_error(
+        400, "InvalidTerm", "requested undertaking term is not a fixed tier", false,
+      )
+    DraftProjectOutsideCompany =>
+      api_error(
+        403, "TenantMismatch", "select a project belonging to the current organization",
+        false,
+      )
     @offline.OfflineCommerceError::TenantMismatch
     | @offline.OfflineCommerceError::Unauthorized =>
       api_error(
@@ -1590,44 +1611,51 @@ async fn ApiService::handle_offline_commerce(
       } else {
         366L
       }
-      if intent.expires_unix_ms < now + 300000L ||
-        intent.expires_unix_ms > now + maximum_days * 86400000L {
-        return api_error(
-          400, "InvalidExpiry", "order expiry must be between five minutes and the selected term limit",
-          false,
+      self.commercial_mutex.acquire()
+      let project_owned = self.commercial_store.project_for_organization(
+          view.membership.organization_id,
+          intent.project_id,
         )
-      }
-      // The customer may only ask for a tier the undertaking actually prices;
-      // an unknown unit would be a request the operator could never quote.
-      if intent.requested_undertaking_term is Some(term) &&
-        @offline.undertaking_term_tier(term) is None {
-        return api_error(
-          400, "InvalidTerm", "requested undertaking term is not a fixed tier", false,
-        )
-      }
+        is Some(_)
+      self.commercial_mutex.release()
       let created = try
-        store.create_order({
-          order_id: intent.order_id,
-          idempotency_key: intent.idempotency_key,
-          tenant_ref: view.membership.tenant_ref,
-          organization_id: view.membership.organization_id,
-          project_id: intent.project_id,
-          purchaser_subject_ref: subject_ref,
-          selected_service_code: intent.selected_service_code,
-          selected_sla_code: intent.selected_sla_code,
-          policy: hybrid_offline_policy(),
-          quote: None,
-          agreement_ref: None,
-          artifact_ids: [],
-          entitlement_ref: None,
-          requested_undertaking_term: intent.requested_undertaking_term,
-          technical_acceptance_waiver: None,
-          state: Draft,
-          generation: 1L,
-          created_unix_ms: now,
-          updated_unix_ms: now,
-          expires_unix_ms: intent.expires_unix_ms,
-        })
+        store.create_order(
+          {
+            order_id: intent.order_id,
+            idempotency_key: intent.idempotency_key,
+            tenant_ref: view.membership.tenant_ref,
+            organization_id: view.membership.organization_id,
+            project_id: intent.project_id,
+            purchaser_subject_ref: subject_ref,
+            selected_service_code: intent.selected_service_code,
+            selected_sla_code: intent.selected_sla_code,
+            policy: hybrid_offline_policy(),
+            quote: None,
+            agreement_ref: None,
+            artifact_ids: [],
+            entitlement_ref: None,
+            requested_undertaking_term: intent.requested_undertaking_term,
+            technical_acceptance_waiver: None,
+            state: Draft,
+            generation: 1L,
+            created_unix_ms: now,
+            updated_unix_ms: now,
+            expires_unix_ms: intent.expires_unix_ms,
+          },
+          authorize_new=() => {
+            if intent.expires_unix_ms < now + 300000L ||
+              intent.expires_unix_ms > now + maximum_days * 86400000L {
+              raise DraftInvalidExpiry
+            }
+            if intent.requested_undertaking_term is Some(term) &&
+              @offline.undertaking_term_tier(term) is None {
+              raise DraftInvalidTerm
+            }
+            if !project_owned {
+              raise DraftProjectOutsideCompany
+            }
+          },
+        )
       catch {
         error => return offline_error_reply(error)
       } noraise {

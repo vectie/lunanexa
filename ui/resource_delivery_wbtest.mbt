@@ -84,3 +84,62 @@ test "unsigned undertaking shows a pending signed term rather than a missing ord
   assert_true(html.contains("已签租期结束：尚未签署"))
   assert_false(html.contains("订单授权截止：—"))
 }
+
+///|
+test "operator can find the exact delivery referenced in a customer's failure receipt" {
+  let base = demo_state()
+  let failure : ResourceDeliveryRow = {
+    operation_id: "delivery-customer-1",
+    template_id: "requested-model",
+    template_version: "1",
+    kind: "ModelApi",
+    node_count: 1,
+    stage: "Failed",
+    failure_code: Some("ModelPreparationFailed"),
+    cache_hit: false,
+    transferred_bytes: 0L,
+    expires_at_ms: 1786557600000L,
+  }
+  let other = {
+    ..failure,
+    operation_id: "delivery-customer-10",
+    template_id: "another-model",
+  }
+  let state = {
+    ..base,
+    route: Leases,
+    resource_delivery: {
+      ..base.resource_delivery,
+      loaded: true,
+      deliveries: [other, failure],
+    },
+  }
+  for
+    reference in [
+      "delivery-customer-1", "Delivery: delivery-customer-1\nCode: ModelPreparationFailed",
+      "Delivery: delivery-customer-1Code: ModelPreparationFailed",
+    ] {
+    let panel = state.resource_delivery.update(
+      DeliveryReferenceChanged(reference),
+    )
+    let page = render({ ..state, resource_delivery: panel, })
+    assert_true(page.contains("requested-model"))
+    assert_false(page.contains("another-model"))
+    assert_true(page.contains("ModelPreparationFailed"))
+    assert_true(page.contains("company can retry this delivery"))
+    assert_false(page.contains("Inspect deployments"))
+  }
+  let not_found = state.resource_delivery.update(
+    DeliveryReferenceChanged("delivery-customer"),
+  )
+  assert_true(
+    render({ ..state, resource_delivery: not_found, }).contains(
+      "No delivery matches this reference",
+    ),
+  )
+  assert_false(
+    render({ ..state, resource_delivery: { ..not_found, loading: true, }, }).contains(
+      "No delivery matches this reference",
+    ),
+  )
+}

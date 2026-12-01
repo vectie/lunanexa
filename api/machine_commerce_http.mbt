@@ -423,6 +423,30 @@ async fn ApiService::live_machine_availability(
 }
 
 ///|
+priv suberror DedicatedKeyBindingError {
+  DedicatedKeyBindingRejected
+}
+
+///|
+async fn reserve_dedicated_key_binding(
+  machine_store : @machinecommerce_store.MachineCommerceStore,
+  order : @machinecommerce.MachineOrder,
+  key_id : String,
+  now_unix_ms : Int64,
+) -> Unit {
+  ignore(
+    machine_store.bind_access_key(
+      order.order_id,
+      order.purchaser_subject_ref,
+      key_id,
+      now_unix_ms,
+    ),
+  ) catch {
+    _ => raise DedicatedKeyBindingRejected
+  }
+}
+
+///|
 /// Resolves an API key's durable paid-order binding and fails closed when the
 /// binding no longer authorizes its dedicated deployment. An unbound key is a
 /// normal shared-MaaS key and returns `(None, None)`.
@@ -957,11 +981,6 @@ async fn ApiService::handle_machine_commerce(
             503, "AccessStoreUnavailable", "API key state is unavailable", true,
           )
         }
-        if access_store.views().any(key => key.key_id == request.key_id) {
-          return api_error(
-            409, "ApiKeyAlreadyExists", "choose a new API key identifier", false,
-          )
-        }
         let now = @async.now()
         let expires_unix_ms = active_started + order.duration_seconds * 1000L
         if expires_unix_ms <= now {
@@ -969,20 +988,6 @@ async fn ApiService::handle_machine_commerce(
             409, "MachineOrderExpired", "the paid dedicated endpoint has expired",
             false,
           )
-        }
-        ignore(
-          machine_store.bind_access_key(
-            order.order_id,
-            subject_ref,
-            request.key_id,
-            now,
-          ),
-        ) catch {
-          _ =>
-            return api_error(
-              409, "ApiKeyBindingRejected", "the API key could not be bound to this order",
-              true,
-            )
         }
         let issued = try
           access_store.issue(
@@ -999,8 +1004,25 @@ async fn ApiService::handle_machine_commerce(
               maximum_requests: request.maximum_requests,
             },
             now,
+            reserve_binding=() => {
+              reserve_dedicated_key_binding(
+                machine_store,
+                order,
+                request.key_id,
+                now,
+              )
+            },
           )
         catch {
+          @access.AccessError::AlreadyExists(_) =>
+            return api_error(
+              409, "ApiKeyAlreadyExists", "choose a new API key identifier", false,
+            )
+          DedicatedKeyBindingRejected =>
+            return api_error(
+              409, "ApiKeyBindingRejected", "the API key could not be bound to this order",
+              true,
+            )
           _ =>
             return api_error(
               409, "ApiKeyRejected", "the order-bound API key could not be issued",

@@ -12,6 +12,27 @@ pub extend OfflineCommerceAudience with Debug::{to_repr}
 pub extend OfflineCommerceAudience with Eq::{not_equal, equal}
 
 ///|
+#derive(Debug, Eq)
+pub(all) enum OfflineRentalPath {
+  TraditionalContract
+  UndertakingLetter
+}
+
+///|
+pub extend OfflineRentalPath with Debug::{to_repr}
+
+///|
+pub extend OfflineRentalPath with Eq::{not_equal, equal}
+
+///|
+#derive(Eq)
+pub(all) struct OfflineDraftRetry {
+  order_id : String
+  expires_unix_ms : Int64
+  fingerprint : String
+}
+
+///|
 #derive(Eq)
 pub(all) struct OfflineCommerceState {
   locale : @i18n.Locale
@@ -23,6 +44,9 @@ pub(all) struct OfflineCommerceState {
   contract_packets : Array[@contractdoc.ContractPacket]
   selected_order_id : String?
   project_id : String
+  draft_path : OfflineRentalPath
+  draft_undertaking_term : String
+  draft_retry : OfflineDraftRetry?
   service_code : String
   sla_code : String
   operator_actor_ref : String
@@ -129,7 +153,8 @@ pub(all) enum OfflineCommerceMessage {
   BeginConfirmation(OfflineCommerceConsequentialAction)
   DismissConfirmation
   ConfirmAction(OfflineCommerceConsequentialAction)
-  ProjectChanged(String)
+  DraftPathChanged(OfflineRentalPath)
+  DraftUndertakingTermChanged(String)
   ServiceChanged(String)
   SlaChanged(String)
   OperatorActorChanged(String)
@@ -162,6 +187,9 @@ pub fn default_state(
     contract_packets: [],
     selected_order_id: None,
     project_id: "",
+    draft_path: UndertakingLetter,
+    draft_undertaking_term: "month",
+    draft_retry: None,
     service_code: "exclusive-dgx",
     sla_code: "standard",
     operator_actor_ref: "platform-operator",
@@ -357,7 +385,9 @@ pub fn OfflineCommerceState::update(
         },
       }
     }
-    ProjectChanged(value) => { ..self, project_id: value, }
+    DraftPathChanged(value) => { ..self, draft_path: value, }
+    DraftUndertakingTermChanged(value) =>
+      { ..self, draft_undertaking_term: value, }
     ServiceChanged(value) => { ..self, service_code: value, }
     SlaChanged(value) => { ..self, sla_code: value, }
     OperatorActorChanged(value) => { ..self, operator_actor_ref: value, }
@@ -1596,56 +1626,106 @@ fn order_detail(
 }
 
 ///|
+pub fn requested_draft_tier(state : OfflineCommerceState) -> String? {
+  if state.draft_path == UndertakingLetter {
+    Some(state.draft_undertaking_term)
+  } else {
+    None
+  }
+}
+
+///|
+pub fn can_create_draft(state : OfflineCommerceState) -> Bool {
+  !state.loading &&
+  state.project_id.trim() != "" &&
+  state.service_code.trim() != "" &&
+  state.sla_code.trim() != "" &&
+  requested_draft_tier(state).map_or(true, term => {
+    @offline.undertaking_term_tier(term) is Some(_)
+  })
+}
+
+///|
 fn create_order_form(
   state : OfflineCommerceState,
   emit : @rabbita.Emit[OfflineCommerceMessage]?,
 ) -> @rabbita.Html {
   @html.section(class="offline-create-form", [
     @html.h3(copy(state.locale, "Configure a new order", "配置新订单")),
+    if state.project_id.trim() == "" {
+      @html.p(
+        class="offline-action-note",
+        copy(
+          state.locale,
+          "Ask your administrator to set up a project for this company.",
+          "请联系管理员为当前企业配置项目。",
+        ),
+      )
+    } else {
+      @html.nothing
+    },
     @html.div(class="offline-form-grid", [
       @html.div(class="offline-field", [
         @html.label(
-          for_="offline-undertaking-term",
-          copy(state.locale, "Rental tier", "租赁档位"),
+          for_="offline-rental-document",
+          copy(state.locale, "Rental document", "租赁文件"),
         ),
         @html.select(
-          id="offline-undertaking-term",
-          on_change=text_command(emit, value => UndertakingTermChanged(value)),
-          // The same list the operator's tariff picker renders. The customer
-          // asks for a tier, the operator quotes that tier; two lists would let
-          // the customer ask for something the operator cannot quote.
+          id="offline-rental-document",
+          disabled=state.loading,
+          on_change=text_command(emit, value => {
+            DraftPathChanged(
+              if value == "traditional" {
+                TraditionalContract
+              } else {
+                UndertakingLetter
+              },
+            )
+          }),
           [
-            for tier in @offline.undertaking_term_tiers => {
-              @html.option(
-                value=tier.unit,
-                selected=state.undertaking_term == tier.unit,
-                undertaking_tier_label(state.locale, tier),
-              )
-            }
+            @html.option(
+              value="undertaking",
+              selected=state.draft_path == UndertakingLetter,
+              copy(state.locale, "Undertaking letter", "设备使用承诺函"),
+            ),
+            @html.option(
+              value="traditional",
+              selected=state.draft_path == TraditionalContract,
+              copy(state.locale, "Traditional contract", "传统合同"),
+            ),
           ],
         ),
-        @html.span(
-          class="field-help",
-          copy(
-            state.locale,
-            "The signed rental term must end before the order's authorization deadline.",
-            "签署租期须在订单授权截止前结束。",
-          ),
-        ),
       ]),
-      @controls.advanced(copy(state.locale, "Advanced", "高级设置"), [
+      if state.draft_path == UndertakingLetter {
         @html.div(class="offline-field", [
           @html.label(
-            for_="offline-project",
-            copy(state.locale, "Project ID", "项目 ID"),
+            for_="offline-undertaking-term",
+            copy(state.locale, "Rental tier", "租赁档位"),
           ),
-          @html.input(
-            id="offline-project",
-            value=state.project_id,
-            maxlength=160,
-            on_input=text_command(emit, value => ProjectChanged(value)),
+          @html.select(
+            id="offline-undertaking-term",
+            disabled=state.loading,
+            on_change=text_command(emit, value => {
+              DraftUndertakingTermChanged(value)
+            }),
+            // The same list the operator's tariff picker renders. The customer
+            // asks for a tier, the operator quotes that tier; two lists would let
+            // the customer ask for something the operator cannot quote.
+            [
+              for tier in @offline.undertaking_term_tiers => {
+                @html.option(
+                  value=tier.unit,
+                  selected=state.draft_undertaking_term == tier.unit,
+                  undertaking_tier_label(state.locale, tier),
+                )
+              }
+            ],
           ),
-        ]),
+        ])
+      } else {
+        @html.nothing
+      },
+      @controls.advanced(copy(state.locale, "Advanced", "高级设置"), [
         @html.div(class="offline-field", [
           @html.label(
             for_="offline-service",
@@ -1655,6 +1735,7 @@ fn create_order_form(
             id="offline-service",
             value=state.service_code,
             maxlength=160,
+            attrs=@html.Attrs::build().disabled(state.loading),
             on_input=text_command(emit, value => ServiceChanged(value)),
           ),
         ]),
@@ -1664,6 +1745,7 @@ fn create_order_form(
             id="offline-sla",
             value=state.sla_code,
             maxlength=160,
+            attrs=@html.Attrs::build().disabled(state.loading),
             on_input=text_command(emit, value => SlaChanged(value)),
           ),
         ]),
@@ -1672,10 +1754,7 @@ fn create_order_form(
     @html.button(
       type_="button",
       class="primary-action",
-      disabled=state.loading ||
-        state.project_id.trim() == "" ||
-        state.service_code.trim() == "" ||
-        state.sla_code.trim() == "",
+      disabled=!can_create_draft(state),
       on_click=command(emit, CreateOrder),
       copy(state.locale, "Create draft order", "创建订单草稿"),
     ),

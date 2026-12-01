@@ -138,6 +138,7 @@ pub(all) struct IssuedApiKeyView {
   credential : ApiCredentialView
   secret : String
   api_base_url : String?
+  trial_id : String?
 }
 
 ///|
@@ -1001,13 +1002,7 @@ pub fn EnterpriseState::update(
     UseSavedKeyForConnectionQr(key_id) => {
       guard self.model_connection_import is Some(value) else { return self }
       let selected = self.api_keys.any(key => {
-        key.key_id == key_id &&
-        key.revoked_unix_ms is None &&
-        key.expires_unix_ms > self.machine_access.now_unix_ms &&
-        (
-          key.allowed_models.is_empty() ||
-          key.allowed_models.contains(value.model)
-        )
+        key.key_id == key_id && connection_key_eligible(self, value.model, key)
       })
       {
         ..self,
@@ -1043,9 +1038,7 @@ pub fn EnterpriseState::update(
         self
       }
     OpenModelConnectionQr(model_name) =>
-      if self.deliveries.external_model.map_or(false, service => {
-          service.model_alias == model_name
-        }) ||
+      if owned_connection_model(self, model_name) ||
         personal_trial_model(self, model_name) {
         {
           ..self,
@@ -1480,13 +1473,9 @@ pub fn EnterpriseState::update(
     ManageWebIde(_) =>
       {
         ..self,
-        success_message: Some(
-          copy(
-            self.locale,
-            "Opening workspace controls…",
-            "正在打开工作台管理页…",
-          ),
-        ),
+        loading: true,
+        desktop_connect_phase: IssuingHandoff,
+        success_message: None,
         error_message: None,
       }
     RefreshDesktopStatus =>
@@ -2537,8 +2526,14 @@ fn one_time_secret_dialog(
   let private_model = state.deliveries.external_model.map_or(false, service => {
     value.allowed_models == [service.model_alias]
   })
+  let key = state.api_keys.iter().find_first(key => key.key_id == value.key_id)
   let trial_model = value.allowed_models.length() == 1 &&
-    personal_trial_model(state, value.allowed_models[0])
+    personal_trial_model(state, value.allowed_models[0]) &&
+    trial_connection_key(state, value.key_id)
+  let has_connection_key = value.allowed_models.length() == 1 &&
+    key.map_or(false, key => {
+      connection_key_eligible(state, value.allowed_models[0], key)
+    })
   @html.div(class="modal-backdrop", [
     @html.section(
       class="confirmation-dialog account-dialog",
@@ -2574,8 +2569,7 @@ fn one_time_secret_dialog(
             @html.dd([copy_detail(state, emit, value.key_id)]),
           ]),
         ]),
-        match
-          state.api_keys.iter().find_first(key => key.key_id == value.key_id) {
+        match key {
           Some(key) => saved_api_key_controls(state, key, emit)
           None => @html.nothing
         },
@@ -2621,7 +2615,7 @@ fn one_time_secret_dialog(
         } else {
           @html.nothing
         },
-        if private_model || trial_model {
+        if has_connection_key {
           @controls.advanced(
             copy(
               state.locale,
@@ -2634,11 +2628,16 @@ fn one_time_secret_dialog(
                 value.allowed_models[0],
                 value.secret,
                 emit,
-                base_url=connection_base_url(state, value.allowed_models[0]),
-                max_output_tokens=connection_output_budget(
-                  state,
-                  value.allowed_models[0],
-                ),
+                base_url=if trial_model {
+                  connection_base_url(state, value.allowed_models[0])
+                } else {
+                  public_maas_base_url()
+                },
+                max_output_tokens=if trial_model {
+                  connection_output_budget(state, value.allowed_models[0])
+                } else {
+                  16384
+                },
               ),
             ],
           )
@@ -4202,26 +4201,17 @@ fn desktop_ide_view(
       "A model must be deployed and serving before \{name} can open.",
       "请先部署并验证至少一个可调用模型，然后再打开 \{name}。",
     )
-  } else if state.webide_order_id is Some(_) &&
+  } else if (
+      state.webide_order_id is Some(_) || state.webide_model_alias is Some(_)
+    ) &&
     webide_launch_selection(state) is None {
-    enterprise_copy(state.locale, TheSelectedPaidEndpointIsUnavailable)
-  } else if state.webide_model_alias is Some(_) &&
-    webide_launch_selection(state) is None {
-    copy(
-      state.locale,
-      "The selected model is not serving or is not authorized for this workspace. It will not start until ready.",
-      "所选模型尚未提供服务，或此工作区未获授权；就绪前不会启动。",
-    )
+    ""
   } else {
     enterprise_copy(state.locale, YourAccessIsReadyOpenThe)
   }
   @html.div(class="page-stack", [
+    application_model_context(state, emit),
     application_cards(state, emit),
-    if !is_comfyui {
-      application_model_context(state, emit)
-    } else {
-      @html.nothing
-    },
     @html.details(class="application-settings", open=!available, [
       @html.summary(copy(state.locale, "Workspace settings", "工作区设置")),
       @html.div(class="application-settings-content", [
@@ -4246,6 +4236,23 @@ fn desktop_ide_view(
                     "全部已授权模型",
                   ),
                 ),
+                ..match state.webide_model_alias {
+                  Some(model) if !state.deliveries.options.shared_trials.any(slot => {
+                      slot.kind == "Text" && slot.model_alias == model
+                    }) &&
+                    !state.deliveries.external_model.map_or(false, service => {
+                      service.model_alias == model
+                    }) =>
+                    [
+                      @html.option(
+                        value="model:" + model,
+                        selected=true,
+                        disabled=!webide_model_source_known(state, model),
+                        model,
+                      ),
+                    ]
+                  _ => []
+                },
                 ..[
                   for slot in state.deliveries.options.shared_trials if slot.kind ==
                   "Text" => {
@@ -4340,7 +4347,7 @@ fn desktop_ide_view(
                 )
               },
             ),
-            if !available {
+            if !available && next_action != "" {
               @html.p(next_action)
             } else {
               @html.nothing
@@ -4388,6 +4395,7 @@ fn desktop_ide_view(
               @html.button(
                 type_="button",
                 class="quiet-button external-action",
+                disabled=state.loading,
                 on_click=command(emit, ManageWebIde(url)),
                 copy(
                   state.locale,
@@ -4896,6 +4904,10 @@ fn content(
       let reservations = state.deliveries.options.reservations.filter(item => {
         item.expires_at_ms > state.machine_access.now_unix_ms
       })
+      let show_access = !machine.machines.is_empty() ||
+        reservations.is_empty() ||
+        machine.refreshing ||
+        machine.refresh_error is Some(_)
       @html.div(class="page-stack", [
         shared_trial_panel(state, emit),
         if !reservations.is_empty() {
@@ -4920,7 +4932,7 @@ fn content(
                     @contractdoc.format_unix_ms_beijing(item.expires_at_ms),
                   )
                 }),
-                if machine.machines.is_empty() {
+                if !show_access {
                   @html.p(
                     copy(
                       state.locale,
@@ -4933,25 +4945,38 @@ fn content(
                 },
               ],
             ),
-            match state.deliveries.external_model {
-              Some(service) =>
-                @html.button(
-                  type_="button",
-                  class="primary-button",
-                  on_click=command(emit, Navigate(Models)),
-                  copy(state.locale, "Open model API", "打开模型 API") +
-                  " · " +
-                  service.model_alias,
+            @html.div(class="record-actions", [
+              if !show_access {
+                @controls.icon_button(
+                  Refresh,
+                  copy(
+                    state.locale,
+                    "Refresh machine access",
+                    "刷新机器访问",
+                  ),
+                  command(emit, MachineAccess(RefreshMachines)),
                 )
-              None => @html.nothing
-            },
+              } else {
+                @html.nothing
+              },
+              match state.deliveries.external_model {
+                Some(service) =>
+                  @html.button(
+                    type_="button",
+                    class="primary-button",
+                    on_click=command(emit, Navigate(Models)),
+                    copy(state.locale, "Open model API", "打开模型 API") +
+                    " · " +
+                    service.model_alias,
+                  )
+                None => @html.nothing
+              },
+            ]),
           ])
         } else {
           @html.nothing
         },
-        if machine.machines.is_empty() && !reservations.is_empty() {
-          @html.nothing
-        } else {
+        if show_access {
           match emit {
             Some(send) =>
               @machine_access.interactive_view(
@@ -4960,6 +4985,8 @@ fn content(
               )
             None => @machine_access.view(machine)
           }
+        } else {
+          @html.nothing
         },
         if !reservations.is_empty() &&
           state.deliveries.external_model is Some(_) &&
@@ -4980,6 +5007,7 @@ fn content(
     OfflineCommerce => {
       let commerce = {
         ..state.offline_commerce,
+        project_id: offline_order_project(state).unwrap_or(""),
         locale: state.locale,
         contract_packets: state.contract_documents.packets,
       }

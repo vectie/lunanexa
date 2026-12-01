@@ -1540,6 +1540,7 @@ async fn load_console(
     access_packages: [],
     users: [],
     pending_organizations: [],
+    approving_organization: None,
     access_grants: [],
     compute_leases: [],
     exclusive_node_leases: [],
@@ -2691,6 +2692,7 @@ priv enum LoadOutcome {
   Loaded(@ui.ConsoleState)
   LoadFailed(@i18n.Locale, String, authentication_rejected~ : Bool)
   ActionComplete(@i18n.Locale, String)
+  OrganizationApprovalFinished(String, String, OrganizationApprovalResult)
   LocalCopyComplete(Bool)
   ModelSourceSearchLoaded(@i18n.Locale, @ui.ModelSourceCatalogPage)
   ModelImportsLoaded(@i18n.Locale, Array[@ui.ModelImportRow], String?)
@@ -2716,6 +2718,14 @@ priv enum LoadOutcome {
   /// The signed template the control plane returned, so the picker offers it
   /// without a second read.
   TemplateRegistered(@deployment.ModelServiceTemplate)
+}
+
+///|
+priv enum OrganizationApprovalResult {
+  RegistrationApproved
+  RegistrationChanged
+  RegistrationSessionExpired
+  RegistrationApprovalFailed
 }
 
 ///|
@@ -2910,6 +2920,7 @@ fn merge_loaded_console(
     access_organizations: current.access_organizations,
     users: current.users,
     pending_organizations: current.pending_organizations,
+    approving_organization: current.approving_organization,
     access_grants: current.access_grants,
     compute_leases: current.compute_leases,
     exclusive_node_leases: current.exclusive_node_leases,
@@ -4417,6 +4428,7 @@ fn console_session_lost(model : AppModel) -> AppModel {
       ..model.console,
       loading: false,
       operator_authenticated: false,
+      approving_organization: None,
       capacity_planner: @capacity_planner.interrupt_refresh(
         model.console.capacity_planner,
       ),
@@ -5669,6 +5681,77 @@ fn update_live(
         },
         @rabbita.none,
       )
+    Outcome(OrganizationApprovalFinished(token, organization_id, result)) => {
+      guard token == model.credential &&
+        model.console.operator_authenticated &&
+        model.console.approving_organization == Some(organization_id) else {
+        return (model, @rabbita.none)
+      }
+      let locale = model.console.locale
+      match result {
+        RegistrationSessionExpired =>
+          (console_session_lost(model), @rabbita.none)
+        RegistrationApprovalFailed =>
+          (
+            {
+              ..model,
+              console: {
+                ..model.console,
+                approving_organization: None,
+                error_message: Some(
+                  console_copy(
+                    locale, "Could not approve the registration. Try again.", "企业注册审核失败，请重试。",
+                  ),
+                ),
+              },
+            },
+            @rabbita.none,
+          )
+        RegistrationApproved | RegistrationChanged => {
+          let groups = model.console_read_groups.copy()
+          groups.remove(AccessReads)
+          let approved = result is RegistrationApproved
+          let next = {
+            ..model,
+            console_read_groups: groups,
+            console: {
+              ..model.console,
+              approving_organization: None,
+              pending_organizations: model.console.pending_organizations.filter(row => {
+                  row.organization_id != organization_id
+                },
+              ),
+              success_message: if approved {
+                Some(
+                  console_copy(
+                    locale, "Company registration approved. The customer can refresh and continue.",
+                    "企业注册已审核通过；用户刷新后即可继续。",
+                  ),
+                )
+              } else {
+                None
+              },
+              error_message: if approved {
+                None
+              } else {
+                Some(
+                  console_copy(
+                    locale, "The company's review status or details changed. Review the latest records.",
+                    "企业的审核状态或资料已变化，请核对最新记录。",
+                  ),
+                )
+              },
+            },
+          }
+          if console_read_group_for_route(next.console.route)
+            is Some(AccessReads) {
+            schedule_deferred_reads(next, next.console.route, emit)
+          } else {
+            (next, @rabbita.none)
+          }
+        }
+      }
+    }
     Outcome(ActionComplete(dispatched_locale, message)) => {
       let next = {
         ..model,
@@ -6282,6 +6365,7 @@ fn update_live(
         Ok(loaded) =>
           {
             ..loaded,
+            delivery_reference: panel.delivery_reference,
             selected_lease: panel.selected_lease,
             selected_undertaking_order: panel.selected_undertaking_order,
             undertaking_selected_nodes: panel.undertaking_selected_nodes,
@@ -6309,7 +6393,8 @@ fn update_live(
     }
     Console(ResourceDelivery(message)) => {
       let panel = model.console.resource_delivery
-      if panel.loading || model.demo_mode {
+      if model.demo_mode ||
+        (panel.loading && !(message is DeliveryReferenceChanged(_))) {
         return (model, @rabbita.none)
       }
       if message == ReserveResources &&
@@ -6977,39 +7062,60 @@ fn update_live(
     Console(RefreshModelServices) =>
       read_model_service_status(model, emit, clear_error=true)
     Console(ApproveOrganization(organization_id, legal_name)) => {
+      guard model.console.approving_organization is None &&
+        model.console.pending_organizations.any(row => {
+          row.organization_id == organization_id && row.legal_name == legal_name
+        }) else {
+        return (model, @rabbita.none)
+      }
       let body = Json({ "expected_legal_name": Json(legal_name) }).stringify()
-      let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
-        try
-          request(
-            "POST",
-            model.endpoint,
-            "/v1/commercial/organizations/\{organization_id}:approve",
-            model.credential,
-            body~,
+      let cmd = @rabbita.perform(
+        result => {
+          emit(
+            Outcome(
+              OrganizationApprovalFinished(
+                model.credential,
+                organization_id,
+                result,
+              ),
+            ),
           )
-        catch {
-          _ =>
-            ActionFailed(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "Company registration could not be approved. Refresh and review its details again.",
-                "企业注册未能审核通过。请刷新并重新核对资料。",
-              ),
+        },
+        async fn() noraise {
+          try
+            request(
+              "POST",
+              model.endpoint,
+              "/v1/commercial/organizations/\{organization_id}:approve",
+              model.credential,
+              body~,
             )
-        } noraise {
-          _ =>
-            ActionComplete(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "Company registration approved. The customer can refresh and continue.",
-                "企业注册已审核通过；用户刷新后即可继续。",
-              ),
-            )
-        }
-      })
-      ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
+          catch {
+            error =>
+              if http_status_is(error, 401) {
+                RegistrationSessionExpired
+              } else if http_status_is(error, 409) {
+                RegistrationChanged
+              } else {
+                RegistrationApprovalFailed
+              }
+          } noraise {
+            _ => RegistrationApproved
+          }
+        },
+      )
+      (
+        {
+          ..model,
+          console: {
+            ..model.console,
+            approving_organization: Some(organization_id),
+            error_message: None,
+            success_message: None,
+          },
+        },
+        cmd,
+      )
     }
     Console(ModelSourceQueryChanged(value)) =>
       (

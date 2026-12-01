@@ -1215,16 +1215,25 @@ async test "admitted work waits in a bounded runtime queue and reports queue tim
     let queued_snapshot = scheduler.snapshot()
     assert_eq(queued_snapshot.running_count, Some(1))
     assert_eq(queued_snapshot.queued_count, Some(1))
-    let duplicate = service.handle(
-      Post,
-      "/v1/workloads",
-      headers,
-      { ..api_request(), workload_id: "queued-1", idempotency_key: "queued-1", }
-      .to_json()
-      .stringify(),
-    )
-    assert_eq(duplicate.status, 409)
-    assert_true(duplicate.body.contains("WorkloadAlreadyActive"))
+    for idempotency_key in ["queued-1", "other-idempotency-key"] {
+      let duplicate = service.handle(
+        Post,
+        "/v1/workloads",
+        headers,
+        { ..api_request(), workload_id: "queued-1", idempotency_key, }
+        .to_json()
+        .stringify(),
+      )
+      assert_eq(duplicate.status, 409)
+      assert_true(
+        @json.parse(duplicate.body)
+        is {
+          "error": { "code": "WorkloadAlreadyActive", "retryable": true, .. },
+          ..
+        },
+        msg=duplicate.body,
+      )
+    }
     let observed_states : Array[@contracts.WorkloadState] = []
     for workload_id in ["queued-1", "queued-2"] {
       let status = service.handle(

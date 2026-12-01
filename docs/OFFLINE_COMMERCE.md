@@ -12,9 +12,11 @@ receipt is bank settlement, or that a generated document is a legal invoice.
 
 ## Customer journey
 
-1. The signed-in enterprise user chooses a service, SLA, project, and expiry and
-   submits a draft order. Tenant, organization, and purchaser are derived from
-   the trusted portal membership, not request fields.
+1. The signed-in enterprise user selects a traditional contract or an undertaking
+   letter and submits a draft. The portal uses the current company's default
+   project. An API client can supply any project belonging to that company.
+   The server derives tenant, organization, and purchaser from the active portal
+   membership.
 2. An operator applies an immutable, arithmetic-checked quote. The quote pins
    currency, line amounts, tax, total, validity, and terms digest.
 3. The controller moves the order into internal approval when policy requires
@@ -165,11 +167,17 @@ enterprise subject. Object bytes are not returned by these endpoints.
 | `POST /operator/entitlement-reversal-results` | entitlement authority token | complete an exact revocation saga |
 | `POST /operator/transfer-results` | transfer-adapter token | consume one capability with exact media, byte count, SHA-256 and provider receipt |
 | `GET /self/orders` | enterprise subject | list only purchaser-owned orders |
-| `POST /self/orders` | enterprise subject | create tenant-derived draft intent |
+| `POST /self/orders` | enterprise subject with active membership | create a draft for a project owned by the selected organization |
 | `POST /self/orders/{id}:cancel` | purchaser | cancel pre-fulfillment or start a tracked entitlement reversal after fulfillment |
 | `POST /self/upload-grants` | purchaser | create evidence grant plus one-time browser upload capability |
 | `GET /self/artifacts/{id}` | purchaser | safe metadata projection without object reference |
 | `POST /self/artifacts/{id}:download` | purchaser | create one-time digest-bound browser download capability |
+
+Draft creation uses an organization-scoped idempotency key. An exact replay
+from the original purchaser returns the current order even after its deadline
+or if the original project is missing from the catalog. A different request
+using that key returns `409`. For a new draft, unknown and other-company projects
+both return `403` with `TenantMismatch`.
 
 Production ingress splits human operator routes from machine callbacks. The
 controller fails closed unless distinct callback secrets of at least 32 bytes

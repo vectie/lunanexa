@@ -11,6 +11,8 @@ import {
 }
 
 // Values
+pub fn can_create_draft(OfflineCommerceState) -> Bool
+
 pub fn default_state(@i18n.Locale, OfflineCommerceAudience) -> OfflineCommerceState
 
 pub fn demo_state(@i18n.Locale, OfflineCommerceAudience) -> OfflineCommerceState
@@ -24,6 +26,8 @@ pub fn rental_evidence_view(OfflineCommerceState, String, @cmd.Emit[OfflineComme
 pub fn rental_packet(OfflineCommerceState, @offline.CommercialOrder) -> @contractdoc.ContractPacket?
 
 pub fn rental_template_id(@offline.CommercialOrder) -> String
+
+pub fn requested_draft_tier(OfflineCommerceState) -> String?
 
 pub fn undertaking_tier_label(@i18n.Locale, @offline.UndertakingTermTier) -> String
 
@@ -102,7 +106,8 @@ pub(all) enum OfflineCommerceMessage {
   BeginConfirmation(OfflineCommerceConsequentialAction)
   DismissConfirmation
   ConfirmAction(OfflineCommerceConsequentialAction)
-  ProjectChanged(String)
+  DraftPathChanged(OfflineRentalPath)
+  DraftUndertakingTermChanged(String)
   ServiceChanged(String)
   SlaChanged(String)
   OperatorActorChanged(String)
@@ -130,6 +135,9 @@ pub(all) struct OfflineCommerceState {
   contract_packets : Array[@contractdoc.ContractPacket]
   selected_order_id : String?
   project_id : String
+  draft_path : OfflineRentalPath
+  draft_undertaking_term : String
+  draft_retry : OfflineDraftRetry?
   service_code : String
   sla_code : String
   operator_actor_ref : String
@@ -152,6 +160,22 @@ pub(all) struct OfflineCommerceState {
 pub fn OfflineCommerceState::equal(Self, Self) -> Bool
 pub fn OfflineCommerceState::not_equal(Self, Self) -> Bool
 pub fn OfflineCommerceState::update(Self, OfflineCommerceMessage) -> Self
+
+#derive(Eq)
+pub(all) struct OfflineDraftRetry {
+  order_id : String
+  expires_unix_ms : Int64
+  fingerprint : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum OfflineRentalPath {
+  TraditionalContract
+  UndertakingLetter
+}
+pub fn OfflineRentalPath::equal(Self, Self) -> Bool
+pub fn OfflineRentalPath::not_equal(Self, Self) -> Bool
+pub fn OfflineRentalPath::to_repr(Self) -> @debug.Repr
 
 // Type aliases
 

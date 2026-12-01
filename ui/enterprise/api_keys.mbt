@@ -19,6 +19,11 @@ pub impl @json.FromJson for IssuedApiKeyView with fn from_json(value, path) {
     credential: @json.from_json(credential, path=path.add_key("credential")),
     secret: @json.from_json(secret, path=path.add_key("secret")),
     api_base_url,
+    trial_id: match value {
+      { "trial_id": String(id), .. }
+      | { "trial_id": Array([String(id)]), .. } => Some(id)
+      _ => None
+    },
   }
 }
 

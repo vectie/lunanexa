@@ -114,6 +114,77 @@ fn pending_read_id(model : AppModel, group : ConsoleReadGroup) -> String raise {
 }
 
 ///|
+test "organization approval expires cached access reads after navigating away" {
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let initial = deferred_read_test_model(Users)
+  let organization : @ui.PendingOrganizationRow = {
+    organization_id: "company-to-approve",
+    display_name: "Test Company",
+    legal_name: "Test Company Ltd",
+    country_code: "CN",
+    registration_number: "test-registration",
+    registered_address: "Test address",
+    contact_email: "contact@example.invalid",
+  }
+  let state = {
+    ..initial,
+    console_read_groups: Map([(AccessReads, ReadReady)]),
+    console: { ..initial.console, pending_organizations: [organization], },
+  }
+  let approve = Console(
+    ApproveOrganization(organization.organization_id, organization.legal_name),
+  )
+  let (approving, _) = update_live(state, approve, emit)
+  assert_true(@ui.render(approving.console).contains("Approving…"))
+  let (duplicate, _) = update_live(approving, approve, emit)
+  assert_true(duplicate == approving)
+  let (away, _) = update_live(approving, Console(Navigate(Nodes)), emit)
+  let (stale, _) = update_live(
+    away,
+    Outcome(
+      OrganizationApprovalFinished(
+        "another-session",
+        organization.organization_id,
+        RegistrationSessionExpired,
+      ),
+    ),
+    emit,
+  )
+  assert_true(stale == away)
+  let (approved, _) = update_live(
+    away,
+    Outcome(
+      OrganizationApprovalFinished(
+        away.credential,
+        organization.organization_id,
+        RegistrationApproved,
+      ),
+    ),
+    emit,
+  )
+  assert_true(approved.console.pending_organizations.is_empty())
+  assert_eq(approved.console.approving_organization, None)
+  assert_false(approved.console_read_groups.contains(AccessReads))
+  assert_eq(approved.cluster_poll_generation, away.cluster_poll_generation)
+  let (returned, _) = update_live(approved, Console(Navigate(Users)), emit)
+  assert_true(console_page_read_state(returned) is Loading)
+  let (conflict, _) = update_live(
+    approving,
+    Outcome(
+      OrganizationApprovalFinished(
+        approving.credential,
+        organization.organization_id,
+        RegistrationChanged,
+      ),
+    ),
+    emit,
+  )
+  assert_true(console_page_read_state(conflict) is Loading)
+  assert_true(conflict.console.error_message.unwrap().contains("changed"))
+  assert_true(conflict.console.pending_organizations.is_empty())
+}
+
+///|
 test "invalidated commerce reads cannot replace the new organization or expire the session" {
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
   let initial = deferred_read_test_model(CostCenters)

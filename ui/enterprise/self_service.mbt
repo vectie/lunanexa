@@ -630,6 +630,25 @@ pub fn selected_organization_header(state : EnterpriseState) -> String? {
 }
 
 ///|
+/// Offline ordering uses the default project supplied for this membership.
+/// The editable project chosen for a model or workbench has its own scope.
+pub fn offline_order_project(state : EnterpriseState) -> String? {
+  guard state.membership is Some(membership) &&
+    membership.active &&
+    selected_organization_header(state) == Some(membership.organization_id) else {
+    return None
+  }
+  state.organizations
+  .iter()
+  .find_first(value => {
+    value.organization.organization_id == membership.organization_id &&
+    value.membership.active &&
+    value.membership.tenant_ref == membership.tenant_ref
+  })
+  .bind(value => value.default_project_id)
+}
+
+///|
 fn self_service_command(
   emit : @rabbita.Emit[EnterpriseMessage]?,
   message : SelfServiceMessage,

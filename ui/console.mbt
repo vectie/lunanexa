@@ -2131,6 +2131,7 @@ pub(all) struct ConsoleState {
   access_package_context : (String, String)?
   users : Array[UserAccessRow]
   pending_organizations : Array[PendingOrganizationRow]
+  approving_organization : String?
   access_grants : Array[AccessGrantRow]
   compute_leases : Array[ComputeLeaseRow]
   exclusive_node_leases : Array[ExclusiveNodeLeaseRow]
@@ -2399,6 +2400,7 @@ pub fn default_state() -> ConsoleState {
     access_packages: [],
     users: [],
     pending_organizations: [],
+    approving_organization: None,
     access_grants: [],
     compute_leases: [],
     exclusive_node_leases: [],
@@ -3015,6 +3017,7 @@ pub fn demo_state() -> ConsoleState {
       },
     ],
     pending_organizations: [],
+    approving_organization: None,
     users: [
       {
         user_id: "user-alice",
@@ -4625,14 +4628,6 @@ fn users_view(
           localized(state.locale, "Users & access", "用户与访问权限"),
         ),
       ]),
-      @html.span(
-        class="resource-count",
-        localized(
-          state.locale,
-          "\{profiles.total} users · \{grants.total} grants",
-          "\{profiles.total} 位用户 · \{grants.total} 项授权",
-        ),
-      ),
     ]),
     registered_access_records(state, emit),
     @html.details(class="trial-administration", [
@@ -4681,7 +4676,7 @@ fn users_view(
                 @html.button(
                   type_="button",
                   class="primary-button",
-                  disabled=state.loading,
+                  disabled=state.approving_organization is Some(_),
                   on_click=command(
                     emit,
                     ApproveOrganization(
@@ -4689,11 +4684,16 @@ fn users_view(
                       organization.legal_name,
                     ),
                   ),
-                  localized(
-                    state.locale,
-                    "Approve company registration",
-                    "审核通过企业注册",
-                  ),
+                  if state.approving_organization ==
+                    Some(organization.organization_id) {
+                    localized(state.locale, "Approving…", "正在审核…")
+                  } else {
+                    localized(
+                      state.locale,
+                      "Approve company registration",
+                      "审核通过企业注册",
+                    )
+                  },
                 ),
               ])
             }
@@ -5304,14 +5304,6 @@ fn users_view(
     ]),
     @html.div(class="subsection-heading", [
       @html.div([@html.h3(localized(state.locale, "Accounts", "账户"))]),
-      @html.span(
-        class="resource-count",
-        localized(
-          state.locale,
-          "\{accounts.total} accounts",
-          "\{accounts.total} 个账户",
-        ),
-      ),
     ]),
     list_controls(state, Accounts, accounts, emit),
     if state.accounts.length() == 0 {
@@ -11638,14 +11630,6 @@ fn audit_view(
           localized(state.locale, "Audit evidence", "审计证据"),
         ),
       ]),
-      @html.span(
-        class="resource-count",
-        localized(
-          state.locale,
-          "\{events.total} events",
-          "\{events.total} 个事件",
-        ),
-      ),
     ]),
     list_controls(state, AuditEvents, events, emit),
     if state.audit.length() == 0 {

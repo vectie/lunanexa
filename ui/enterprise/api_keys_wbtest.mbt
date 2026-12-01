@@ -10,9 +10,11 @@ test "key creation decodes nullable and legacy array API URLs" {
       "credential": credential,
       "secret": "fixture-secret",
       "api_base_url": url,
+      "trial_id": "trial-fixture",
     })
     assert_eq(issued.api_base_url, Some("https://api.example.invalid"))
     assert_eq(issued.secret, "fixture-secret")
+    assert_eq(issued.trial_id, Some("trial-fixture"))
   }
   for url in [Json::null(), ([] : Json)] {
     let issued : IssuedApiKeyView = @json.from_json({
@@ -21,6 +23,7 @@ test "key creation decodes nullable and legacy array API URLs" {
       "api_base_url": url,
     })
     assert_eq(issued.api_base_url, None)
+    assert_eq(issued.trial_id, None)
   }
 }
 

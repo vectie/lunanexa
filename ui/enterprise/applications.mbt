@@ -26,6 +26,8 @@ fn application_cards(
   state : EnterpriseState,
   emit : @rabbita.Emit[EnterpriseMessage]?,
 ) -> @rabbita.Html {
+  let explicit_source = state.webide_order_id is Some(_) ||
+    state.webide_model_alias is Some(_)
   @html.section(class="application-launcher", [
     @html.style_tag(
       ".application-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}.application-card{display:flex;flex-direction:column;align-items:flex-start;gap:1rem;min-width:0;padding:1.4rem;border:1px solid var(--line);border-radius:1rem;background:var(--panel)}.application-card.is-selected{border-color:var(--mint)}.application-card img{display:block;width:64px;height:64px;object-fit:contain;border-radius:15px}.application-card h3{margin:0;font-size:1.15rem}.application-card p{margin:0;color:var(--muted);font-size:.9rem}.application-card button{min-height:44px;margin-top:auto;width:100%}.application-settings>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:.5rem}.application-settings>summary:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.application-settings[open]>summary{margin-bottom:1rem}.application-settings-content{display:grid;gap:1rem}.delivery-new-service{margin-top:1rem}.delivery-new-service>summary,.record-main details>summary{min-height:44px;padding:.7rem 0;cursor:pointer}.delivery-new-service>summary:focus-visible,.record-main details>summary:focus-visible{outline:2px solid var(--mint);outline-offset:2px}@media(max-width:1250px){.application-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:540px){.application-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}.application-card{padding:1rem;gap:.75rem}.application-card img{width:48px;height:48px}.application-card h3{font-size:1rem;overflow-wrap:anywhere}.application-card button{padding:.6rem .4rem;white-space:normal}}@media(max-width:340px){.application-grid{grid-template-columns:minmax(0,1fr)}}",
@@ -90,7 +92,7 @@ fn application_cards(
           } else {
             None
           }
-          let ready = direct || comfy is Some(_)
+          let ready = direct || (comfy is Some(_) && !explicit_source)
           let logo = if id == "desktop-workspace" { "moondesk" } else { id }
           @html.article(
             class=if selected {
@@ -117,6 +119,12 @@ fn application_cards(
               } else {
                 @html.p(
                   match client {
+                    _ if explicit_source && comfy is Some(_) =>
+                      copy(
+                        state.locale,
+                        "Different model source",
+                        "需要切换模型来源",
+                      )
                     None => copy(state.locale, "Not configured", "暂未配置")
                     Some(client) if id == "comfyui" &&
                       !client.launch_uri.has_suffix("/comfyui/connect") =>
@@ -135,6 +143,12 @@ fn application_cards(
                         "Waiting for model",
                         "等待模型就绪",
                       )
+                    Some(client) if explicit_source && client.ready =>
+                      copy(
+                        state.locale,
+                        "Different model source",
+                        "需要切换模型来源",
+                      )
                     _ =>
                       copy(
                         state.locale,
@@ -151,16 +165,26 @@ fn application_cards(
                 on_click=command(
                   emit,
                   match comfy {
-                    Some(operation) =>
+                    Some(operation) if !explicit_source =>
                       Delivery(OpenWorkspace(operation.operation_id))
-                    None if direct => OpenApplication(id)
-                    None => SelectWebIde(id)
+                    Some(_) if client is None => SelectWebIdeOrder("")
+                    _ if direct => OpenApplication(id)
+                    _ => SelectWebIde(id)
                   },
                 ),
                 if ready {
                   copy(state.locale, "Open \{name}", "打开 \{name}")
+                } else if client is None && comfy is Some(_) {
+                  copy(
+                    state.locale,
+                    "Use all authorized models",
+                    "使用全部授权模型",
+                  )
                 } else if client is None {
                   copy(state.locale, "Unavailable", "暂未开放")
+                } else if explicit_source &&
+                  client.map_or(false, client => client.ready) {
+                  copy(state.locale, "View model source", "查看模型来源")
                 } else {
                   copy(
                     state.locale,

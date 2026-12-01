@@ -7,6 +7,47 @@ test "undertaking order authority covers the selected rental term" {
 }
 
 ///|
+test "offline draft retries keep the normalized request and original expiry" {
+  let now = 1800000000000L
+  let state = {
+    ..@offline_commerce.default_state(English, CustomerCommerce),
+    project_id: "project-a",
+  }
+  let (original, saved) = offline_draft_intent(state, now, () => {
+    "order-original"
+  })
+  assert_eq(original.requested_undertaking_term, Some("month"))
+  assert_eq(original.expires_unix_ms, offline_order_expiry(now, "month"))
+  let pending = {
+    ..state,
+    draft_retry: Some(saved),
+    project_id: "  project-a  ",
+    service_code: "  \{state.service_code}  ",
+  }
+  let later = now + 3000L
+  let (replay, _) = offline_draft_intent(pending, later, () => "must-not-use")
+  assert_eq(replay.to_json().stringify(), original.to_json().stringify())
+  let (traditional, _) = offline_draft_intent(
+    pending.update(DraftPathChanged(TraditionalContract)),
+    later,
+    () => "order-traditional",
+  )
+  assert_eq(traditional.idempotency_key, "order-traditional")
+  assert_eq(traditional.requested_undertaking_term, None)
+  assert_false(
+    traditional.to_json().stringify().contains("requested_undertaking_term"),
+  )
+  assert_eq(traditional.expires_unix_ms, offline_order_expiry(later, ""))
+  let (other_project, _) = offline_draft_intent(
+    { ..pending, project_id: "project-b", },
+    later,
+    () => "order-project-b",
+  )
+  assert_eq(other_project.idempotency_key, "order-project-b")
+  assert_eq(other_project.project_id, "project-b")
+}
+
+///|
 test "cancel notice distinguishes an unfulfilled order from access revocation" {
   assert_eq(
     offline_cancellation_notice(ChineseSimplified, Cancelled),
@@ -74,6 +115,7 @@ test "demo one-time key walkthrough creates no authority and dismissal clears fi
     machine_clock_generation: 0L,
     contract_preview_generation: 0L,
     contract_poll_generation: 0L,
+    pending_application_launch: None,
     portal: { ..portal, route: AccountAccess, api_key_issue_open: true, },
     login_email: "",
     login_password: "",
@@ -117,6 +159,7 @@ test "enterprise demo lease submission never claims an operator mutation" {
     machine_clock_generation: 0L,
     contract_preview_generation: 0L,
     contract_poll_generation: 0L,
+    pending_application_launch: None,
     portal: { ..@enterprise_ui.demo_state(), route: LeaseRequests, },
     login_email: "",
     login_password: "",
@@ -147,6 +190,7 @@ test "enterprise contract preview is reactive and generation fenced" {
     machine_clock_generation: 0L,
     contract_preview_generation: 0L,
     contract_poll_generation: 0L,
+    pending_application_launch: None,
     portal: { ..@enterprise_ui.demo_state(), route: ContractDocuments, },
     login_email: "",
     login_password: "",
@@ -212,6 +256,7 @@ test "demo machine termination mirrors the controller cleanup transition" {
     machine_clock_generation: 0L,
     contract_preview_generation: 0L,
     contract_poll_generation: 0L,
+    pending_application_launch: None,
     portal: { ..@enterprise_ui.demo_state(), route: MachineAccess, },
     login_email: "",
     login_password: "",
@@ -265,6 +310,7 @@ test "demo credential redemption is explicit and never contains a secret" {
     machine_clock_generation: 0L,
     contract_preview_generation: 0L,
     contract_poll_generation: 0L,
+    pending_application_launch: None,
     portal: { ..@enterprise_ui.demo_state(), route: MachineAccess, },
     login_email: "",
     login_password: "",
@@ -348,6 +394,7 @@ test "demo quote action never strands a changed configuration without a quote" {
     machine_clock_generation: 0L,
     contract_preview_generation: 0L,
     contract_poll_generation: 0L,
+    pending_application_launch: None,
     portal: { ..changed, route: SelfService, },
     login_email: "",
     login_password: "",
@@ -388,6 +435,7 @@ test "enterprise demo renews the selected effective contract packet" {
     machine_clock_generation: 0L,
     contract_preview_generation: 0L,
     contract_poll_generation: 0L,
+    pending_application_launch: None,
     portal: { ..@enterprise_ui.demo_state(), route: ContractDocuments, },
     login_email: "",
     login_password: "",
@@ -440,6 +488,7 @@ test "signed-out enterprise gate hides application navigation and actions" {
     machine_clock_generation: 0L,
     contract_preview_generation: 0L,
     contract_poll_generation: 0L,
+    pending_application_launch: None,
     portal: @enterprise_ui.default_state(1000L),
     login_email: "",
     login_password: "",
@@ -477,6 +526,7 @@ test "logout erases account key and one-time secret state and fences stale issue
     machine_clock_generation: 2L,
     contract_preview_generation: 3L,
     contract_poll_generation: 0L,
+    pending_application_launch: None,
     portal: {
       ..portal,
       one_time_api_key_secret: Some({
@@ -508,6 +558,7 @@ test "logout erases account key and one-time secret state and fences stale issue
     credential: portal.api_keys[0],
     secret: "lnx_stale_secret",
     api_base_url: None,
+    trial_id: None,
   }
   let (after_stale, _) = update(
     signed_out,
@@ -534,6 +585,7 @@ test "gateway bootstrap remains memory-only and generation fenced" {
     machine_clock_generation: 0L,
     contract_preview_generation: 0L,
     contract_poll_generation: 0L,
+    pending_application_launch: None,
     portal: @enterprise_ui.default_state(1000L),
     login_email: "",
     login_password: "MustBeClearedAfterSignIn",
@@ -580,6 +632,7 @@ test "matching browser-session expiry clears the local session" {
     machine_clock_generation: 9L,
     contract_preview_generation: 0L,
     contract_poll_generation: 0L,
+    pending_application_launch: None,
     portal: {
       ..portal,
       machine_access: { ..portal.machine_access, now_unix_ms: 500L, },
@@ -647,15 +700,15 @@ test "launch HTTP 401 recovers the shared session without replaying the launch" 
     token: "lnxs_expired",
     subject_ref: "subject-test",
     session_generation: 7L,
+    pending_application_launch: Some(("active-launch", DesktopApplication)),
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
   let (signed_out, _) = update(
     model,
-    Outcome(
+    scoped_outcome(
+      model,
       ApplicationLaunchCompleted(
-        7L,
-        model.portal.selected_organization_id,
-        None,
+        "active-launch",
         Err("Unable to open the desktop WebIDE: HTTP 401"),
       ),
     ),
@@ -776,6 +829,7 @@ test "enterprise demo checkout requires an explicit provider-link click" {
     machine_clock_generation: 0L,
     contract_preview_generation: 0L,
     contract_poll_generation: 0L,
+    pending_application_launch: None,
     portal: { ..portal, route: Costs, },
     login_email: "",
     login_password: "",
@@ -862,6 +916,7 @@ test "authenticated users without a company reach organization self-service" {
     machine_clock_generation: 0L,
     contract_preview_generation: 0L,
     contract_poll_generation: 0L,
+    pending_application_launch: None,
     portal,
     login_email: "",
     login_password: "",
@@ -1234,6 +1289,7 @@ fn gateway_auth_test_model() -> AppModel {
     machine_clock_generation: 0L,
     contract_preview_generation: 0L,
     contract_poll_generation: 0L,
+    pending_application_launch: None,
     portal: @enterprise_ui.default_state(1000L),
     login_email: "",
     login_password: "",

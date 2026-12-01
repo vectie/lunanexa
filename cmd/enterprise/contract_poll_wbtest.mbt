@@ -38,6 +38,7 @@ fn polling_fixture() -> AppModel {
     machine_clock_generation: 0L,
     contract_preview_generation: 0L,
     contract_poll_generation: 1L,
+    pending_application_launch: None,
     portal: {
       ..portal,
       route: ContractDocuments,

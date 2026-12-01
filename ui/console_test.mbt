@@ -199,6 +199,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
     access_organizations: [],
     access_packages: [],
     pending_organizations: [],
+    approving_organization: None,
     users: [
       {
         user_id: "user-1",
@@ -1577,6 +1578,41 @@ test "users route manages external accounts without exposing identity digests or
   assert_false(html.contains("identity_subject_sha256"))
   assert_false(html.contains("secret_sha256"))
   assert_false(html.contains("session_token"))
+}
+
+///|
+test "remote pagination labels pending and failed results without old totals" {
+  let state = console_state(Audit)
+  let page : @ui.RemoteListPage = {
+    total: 127,
+    page: 1,
+    cursor: "old-cursor",
+    previous_cursor: "",
+    next_cursor: "",
+    generation: 2L,
+    loading: false,
+    failed: false,
+  }
+  let loaded = @ui.render({
+    ..state,
+    remote_list_pages: Map([(AuditEvents, page)]),
+  })
+  assert_true(loaded.contains("2 / 6 · 127 records"))
+  let loading = @ui.render({
+    ..state,
+    remote_list_pages: Map([(AuditEvents, { ..page, loading: true, })]),
+  })
+  assert_true(loading.contains("Loading…"))
+  assert_false(loading.contains("127 records"))
+  assert_false(loading.contains("127 events"))
+  let failed = @ui.render({
+    ..state,
+    remote_list_pages: Map([(AuditEvents, { ..page, failed: true, })]),
+  })
+  assert_true(failed.contains("Could not load records."))
+  assert_true(failed.contains(">Retry</button>"))
+  assert_false(failed.contains("127 records"))
+  assert_false(failed.contains("127 events"))
 }
 
 ///|

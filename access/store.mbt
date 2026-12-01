@@ -241,21 +241,28 @@ fn AccessStore::issue_secret(
 }
 
 ///|
+/// Reserve a required external binding while the unused key ID is locked. The
+/// callback may leave a reusable reference if key persistence fails, and must
+/// not call back into this store.
 pub async fn AccessStore::issue(
   self : AccessStore,
   intent : ApiKeyIssueIntent,
   now_unix_ms : Int64,
+  reserve_binding? : async () -> Unit,
 ) -> IssuedApiKey {
   validate_api_key_intent(intent, now_unix_ms)
   let secret = self.issue_secret(intent, now_unix_ms)
   self.mutex.acquire()
   defer self.mutex.release()
-  let previous = self.credentials.copy()
-  let mut committed = false
-  defer (if !committed { self.credentials = previous })
   if self.credentials.contains(intent.key_id) {
     raise AlreadyExists(intent.key_id)
   }
+  if reserve_binding is Some(reserve) {
+    reserve()
+  }
+  let previous = self.credentials.copy()
+  let mut committed = false
+  defer (if !committed { self.credentials = previous })
   let credential : ApiCredential = {
     key_id: intent.key_id,
     tenant_ref: intent.tenant_ref,

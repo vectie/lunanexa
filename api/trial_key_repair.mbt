@@ -18,7 +18,7 @@ pub async fn ApiService::reconcile_trial_api_keys(
       is Some(trial) else {
       continue
     }
-    let candidates = access
+    let matching_keys = access
       .views_for_subject(trial.tenant_ref, account.subject_ref)
       .filter(key => {
         key.organization_id == Some(trial.organization_id) &&
@@ -32,6 +32,15 @@ pub async fn ApiService::reconcile_trial_api_keys(
         key.scopes.all(scope => scope is (ModelList | Inference)) &&
         trial.api_key_id.map_or(true, id => key.key_id == id)
       })
+    let candidates = []
+    for key in matching_keys {
+      // A paid key keeps its order authority and expiry across restarts.
+      if self.machine_commerce_store is Some(machine) &&
+        machine.order_for_access_key(key.key_id) is Some(_) {
+        continue
+      }
+      candidates.push(key)
+    }
     match candidates {
       [key] => {
         if access.cap_expiry_for_subject(

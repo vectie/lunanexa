@@ -386,9 +386,11 @@ async fn exercise_event_trial(
         } : Json).stringify(),
     )
     assert_eq(issued_reply.status, 201, msg=issued_reply.body)
-    let issued : @access.IssuedApiKeyView = @json.from_json(
-      @json.parse(issued_reply.body),
+    let issued_body = @json.parse(issued_reply.body)
+    assert_true(
+      issued_body is { "trial_id": String(id), .. } && id == trial.trial_id,
     )
+    let issued : @access.IssuedApiKeyView = @json.from_json(issued_body)
     assert_eq(issued.credential.expires_unix_ms, trial.expires_unix_ms)
     assert_eq(
       accounts.trial_for_account(registered.account.account_id).unwrap().api_key_id,

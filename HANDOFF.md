@@ -16,6 +16,21 @@ generation is acknowledged and matching nonterminal pods exit. Both adoption
 and refresh bound each status probe to five seconds. The console reads service
 state after an ambiguous write before offering another mutation.
 
+Choose the MaaS QR entrance from the selected inference key's authority. A
+model alias can be shared by a company service and a personal trial. Update the
+browser's trial binding from the matching `trial_id` in the issue response.
+Replay OpenAI streams using normalized deltas, one terminal usage summary and
+the recorded outcome. Commit the receipt before publishing the replay cache.
+Keep the stream payload budget bounded across cache entries and return 409
+when only a successful receipt remains. An in-process idempotency claim keeps
+duplicates from reaching the runtime while a receipt write is pending.
+
+Reserve paid-order API key bindings only after checking the unused key ID under
+the access-store lock. The valid order is a distinct authority from a personal
+trial. A foreign or already bound trial must leave the paid key untouched.
+Exclude paid bindings from trial-key repair at startup. If an old record has
+both bindings, use the paid order's quota and enforce its current lifecycle.
+
 The registry TLS certificate expired 2026-11-28. Existing cache-import
 maintenance can release verified immutable images to the pinned node `ubuntu`
 for `IfNotPresent` deployments. Require the active base, verify every candidate

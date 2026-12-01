@@ -781,11 +781,13 @@ pub async fn OfflineCommerceStore::register_template(
 }
 
 ///|
+/// Atomically return an exact replay or authorize and persist a new draft.
+/// The admission callback runs synchronously only for a new idempotency key.
 pub async fn OfflineCommerceStore::create_order(
   self : OfflineCommerceStore,
   order : @offline.CommercialOrder,
+  authorize_new~ : () -> Unit raise = () => (),
 ) -> @offline.CommercialOrder {
-  @offline.validate_order(order)
   if order.state != Draft ||
     order.technical_acceptance_waiver is Some(_) ||
     order.quote is Some(_) ||
@@ -796,13 +798,7 @@ pub async fn OfflineCommerceStore::create_order(
     )
   }
   self.mutex.acquire()
-  let before_orders = self.orders.copy()
-  let before_keys = self.order_keys.copy()
   defer self.mutex.release()
-  errdefer {
-    self.orders = before_orders
-    self.order_keys = before_keys
-  }
   let key = scoped_key(order.organization_id, order.idempotency_key)
   match self.order_keys.get(key) {
     Some(existing_id) => {
@@ -811,8 +807,7 @@ pub async fn OfflineCommerceStore::create_order(
           "broken order idempotency index",
         )
       }
-      if existing == order ||
-        (existing.state == Draft && same_order_intent(existing, order)) {
+      if same_order_intent(existing, order) {
         return existing
       }
       raise @offline.OfflineCommerceError::IdempotencyConflict(
@@ -821,8 +816,16 @@ pub async fn OfflineCommerceStore::create_order(
     }
     None => ()
   }
+  authorize_new()
+  @offline.validate_order(order)
   if self.orders.contains(order.order_id) {
     raise @offline.OfflineCommerceError::AlreadyExists(order.order_id)
+  }
+  let before_orders = self.orders.copy()
+  let before_keys = self.order_keys.copy()
+  errdefer {
+    self.orders = before_orders
+    self.order_keys = before_keys
   }
   self.orders[order.order_id] = order
   self.order_keys[key] = order.order_id

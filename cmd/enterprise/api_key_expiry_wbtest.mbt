@@ -87,6 +87,7 @@ test "successful key issuance closes the creation form and reveals only the one-
     credential: { ..portal.api_keys[0], maximum_requests: 0L, },
     secret: "fixture-only-secret",
     api_base_url: Some("https://api.example.invalid"),
+    trial_id: None,
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
   let (updated, _) = update(
@@ -99,4 +100,50 @@ test "successful key issuance closes the creation form and reveals only the one-
   assert_eq(updated.portal.route, Models)
   assert_eq(updated.portal.api_keys[0].maximum_requests, 0L)
   assert_true(updated.portal.one_time_api_key_secret is Some(_))
+}
+
+///|
+test "successful key issuance updates only its returned personal trial binding" {
+  let base = gateway_auth_test_model()
+  let portal = @enterprise_ui.demo_state()
+  let membership = portal.membership.unwrap()
+  let now = portal.machine_access.now_unix_ms
+  let trial : @enterprise_ui.TrialEntitlementView = {
+    consumed_requests: None,
+    max_output_tokens: Some(1024),
+    trial_id: "issued-trial",
+    organization_id: membership.organization_id,
+    tenant_ref: membership.tenant_ref,
+    project_id: portal.project_id,
+    allowed_models: ["text.qwen"],
+    maximum_requests: 100L,
+    starts_unix_ms: now - 1L,
+    expires_unix_ms: now + 3600000L,
+    api_key_id: None,
+    revoked_unix_ms: None,
+  }
+  let model = { ..base, portal: { ..portal, trial: Some(trial), }, }
+  let credential = { ..portal.api_keys[0], allowed_models: ["text.qwen"], }
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  for trial_id in [None, Some("another-trial"), Some(trial.trial_id)] {
+    let issued : @enterprise_ui.IssuedApiKeyView = {
+      credential,
+      secret: "fixture-only-secret",
+      api_base_url: None,
+      trial_id,
+    }
+    let (updated, _) = update(
+      model,
+      Outcome(ApiKeyIssued(model.session_generation, issued)),
+      emit,
+    )
+    assert_eq(
+      updated.portal.trial.unwrap().api_key_id,
+      if trial_id == Some(trial.trial_id) {
+        Some(credential.key_id)
+      } else {
+        None
+      },
+    )
+  }
 }

@@ -8,6 +8,8 @@ pub(all) struct MachineAccessState {
   confirmation_lease_ref : String?
   confirmation_text : String
   loading : Bool
+  refreshing : Bool
+  refresh_error : String?
 }
 
 ///|
@@ -16,6 +18,7 @@ pub extend MachineAccessState with Eq::{not_equal, equal}
 ///|
 #derive(Eq)
 pub(all) enum MachineAccessMessage {
+  RefreshMachines
   CopyAccessDetail(String)
   RedeemCredential(String, Int64)
   BeginTermination(String)
@@ -37,6 +40,8 @@ pub fn default_state(locale : @i18n.Locale) -> MachineAccessState {
     confirmation_lease_ref: None,
     confirmation_text: "",
     loading: false,
+    refreshing: false,
+    refresh_error: None,
   }
 }
 
@@ -46,6 +51,7 @@ pub fn MachineAccessState::update(
   message : MachineAccessMessage,
 ) -> MachineAccessState {
   match message {
+    RefreshMachines => { ..self, refreshing: true, refresh_error: None, }
     CopyAccessDetail(_) => self
     RedeemCredential(_, _) => { ..self, loading: true, }
     BeginTermination(lease_ref) =>
@@ -198,7 +204,7 @@ fn termination_panel(
     return @html.button(
       type_="button",
       class="danger-button",
-      disabled=state.loading,
+      disabled=state.loading || state.refreshing,
       on_click=command(emit, BeginTermination(machine.lease_ref)),
       machine_message(state.locale, LabelEndaccessearly),
     )
@@ -215,7 +221,7 @@ fn termination_panel(
       id="machine-termination-confirmation",
       value=state.confirmation_text,
       auto_complete="off",
-      attrs=@html.Attrs::build().disabled(state.loading),
+      attrs=@html.Attrs::build().disabled(state.loading || state.refreshing),
       on_input=text_command(emit),
     ),
     @html.div(class="termination-actions", [
@@ -229,7 +235,9 @@ fn termination_panel(
       @html.button(
         type_="button",
         class="danger-button",
-        disabled=state.loading || state.confirmation_text != expected,
+        disabled=state.loading ||
+          state.refreshing ||
+          state.confirmation_text != expected,
         on_click=command(
           emit,
           ConfirmTermination(machine.lease_ref, machine.generation, expected),
@@ -446,7 +454,7 @@ fn machine_card(
         @html.button(
           type_="button",
           class="redeem-button",
-          disabled=state.loading,
+          disabled=state.loading || state.refreshing,
           on_click=command(
             emit,
             RedeemCredential(machine.lease_ref, machine.generation),
@@ -499,8 +507,14 @@ fn machine_access_view(
     @html.style_tag(@controls.styles()),
     @html.header(class="machine-access-intro", [
       @html.div([@html.h2(machine_message(state.locale, LabelMymachineaccess))]),
+      @controls.icon_button(
+        Refresh,
+        machine_message(state.locale, RefreshAccess),
+        command(emit, RefreshMachines),
+        busy=state.loading || state.refreshing,
+      ),
     ]),
-    if state.loading {
+    if state.loading || state.refreshing {
       @html.p(
         class="machine-muted",
         attrs=@html.Attrs::build().role("status").aria_live("polite"),
@@ -509,8 +523,17 @@ fn machine_access_view(
     } else {
       @html.nothing
     },
+    match state.refresh_error {
+      Some(error) =>
+        @html.p(
+          class="machine-empty",
+          attrs=@html.Attrs::build().role("alert"),
+          error,
+        )
+      None => @html.nothing
+    },
     if state.machines.length() == 0 {
-      if state.loading {
+      if state.loading || state.refreshing || state.refresh_error is Some(_) {
         @html.nothing
       } else {
         @html.p(

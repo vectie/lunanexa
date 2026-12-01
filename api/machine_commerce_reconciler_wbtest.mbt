@@ -1263,7 +1263,95 @@ async fn exercise_dedicated_endpoint(
     machine_store.order_for_access_key("dedicated-key-a").unwrap().order_id,
     active.order_id,
   )
-  let portal_key = service.handle(
+  let account_store = @account.AccountStore::open(
+    "\{directory}/accounts.json",
+    "dedicated-account-session-secret-at-least-32-bytes",
+  )
+  let account_record : @account.HumanAccount = {
+    version: @account.contract_version,
+    account_id: "dedicated-purchaser",
+    subject_ref: "subject-a",
+    identity_issuer: "https://identity.example.invalid",
+    identity_subject_sha256: @account.identity_subject_digest(
+      "https://identity.example.invalid", "dedicated-purchaser",
+    ),
+    display_name: "Dedicated purchaser",
+    email: "purchaser@example.invalid",
+    identity_receipt: "fixture:dedicated-purchaser",
+    roles: [EnterpriseUser],
+    state: Active,
+    created_unix_ms: now,
+    updated_unix_ms: now,
+  }
+  let account = account_store.create(account_record)
+  let foreign_trial = account_store.ensure_trial(
+    {
+      trial_id: "dedicated-purchaser-trial",
+      account_id: account.account_id,
+      organization_id: "trial-org",
+      tenant_ref: "trial-tenant",
+      project_id: "trial-project",
+      allowed_models: ["text.default"],
+      maximum_requests: 100L,
+      expires_unix_ms: now + 120000L,
+    },
+    now,
+  )
+  let foreign_trial = account_store.bind_trial_api_key(
+    foreign_trial.trial_id,
+    "existing-trial-key",
+    now,
+  )
+  let paid_service = service.with_account_store(
+    account_store, "fixture-identity-assertion-secret",
+  )
+  let existing = access_store.issue(
+    {
+      key_id: "existing-unbound-key",
+      tenant_ref: "tenant-a",
+      subject_ref: "subject-a",
+      organization_id: "org-a",
+      project_id: "project-a",
+      display_name: "Existing unbound key",
+      scopes: [ModelList, Inference],
+      allowed_models: ["text.default"],
+      expires_unix_ms: now + 120000L,
+      maximum_requests: 100L,
+    },
+    now,
+  )
+  let duplicate_intent : Json = {
+    "key_id": existing.credential.key_id,
+    "project_id": "project-a",
+    "display_name": "Dedicated account key",
+    "scopes": ["ModelList", "Inference"],
+    "allowed_models": ["text.default"],
+    "expires_unix_ms": Json(now + 120000L),
+    "maximum_requests": Json(100L),
+  }
+  assert_eq(
+    paid_service.handle(
+      Post,
+      "/v1/portal/self/api-keys",
+      customer_headers,
+      duplicate_intent.stringify(),
+    ).status,
+    409,
+  )
+  assert_eq(
+    machine_store.order_for_access_key(existing.credential.key_id),
+    None,
+  )
+  assert_eq(
+    paid_service.handle(
+      Get,
+      "/v1/models",
+      { "Authorization": "Bearer \{existing.secret}" },
+      "",
+    ).status,
+    401,
+  )
+  let portal_key = paid_service.handle(
     Post,
     "/v1/portal/self/api-keys",
     customer_headers,
@@ -1275,14 +1363,96 @@ async fn exercise_dedicated_endpoint(
         "scopes": ["ModelList", "Inference"],
         "allowed_models": ["text.default"],
         "expires_unix_ms": Json(@async.now() + 60000L),
+        "lifetime_days": 1,
         "maximum_requests": Json(1000L),
       } : Json).stringify(),
   )
   assert_eq(portal_key.status, 201)
-  assert_true(portal_key.body.contains("lnx_"))
+  let paid_key_body = @json.parse(portal_key.body)
+  assert_true(paid_key_body is { "trial_id": Null, .. })
+  let paid_key : @access.IssuedApiKeyView = @json.from_json(paid_key_body)
+  assert_eq(
+    paid_key.credential.expires_unix_ms,
+    active.active_started_unix_ms.unwrap() + active.duration_seconds * 1000L,
+  )
+  assert_eq(
+    account_store.trial_for_account(account.account_id),
+    Some(foreign_trial),
+  )
   assert_eq(
     machine_store.order_for_access_key("dedicated-key-via-account").unwrap().order_id,
     active.order_id,
+  )
+  let paid_key_headers = { "Authorization": "Bearer \{paid_key.secret}" }
+  assert_eq(
+    paid_service.handle(Get, "/v1/models", paid_key_headers, "").status,
+    200,
+  )
+  ignore(access_store.revoke(existing.credential.key_id, @async.now()))
+  let overlapping_accounts = @account.AccountStore::open(
+    "\{directory}/overlapping-accounts.json",
+    "dedicated-account-session-secret-at-least-32-bytes",
+  )
+  ignore(overlapping_accounts.create(account_record))
+  let overlapping_trial = overlapping_accounts.ensure_trial(
+    {
+      trial_id: "dedicated-overlapping-trial",
+      account_id: account.account_id,
+      organization_id: active.organization_id,
+      tenant_ref: active.tenant_ref,
+      project_id: active.project_id,
+      allowed_models: ["text.default"],
+      maximum_requests: 1L,
+      expires_unix_ms: now + 60000L,
+    },
+    now,
+  )
+  let overlapping_service = service.with_account_store(
+    overlapping_accounts, "fixture-identity-assertion-secret",
+  )
+  assert_eq(
+    overlapping_service.reconcile_trial_api_keys(@async.now()),
+    (0, 0, 0),
+  )
+  assert_eq(
+    overlapping_accounts.trial_for_account(account.account_id),
+    Some(overlapping_trial),
+  )
+  let restored_key = access_store
+    .views()
+    .iter()
+    .find_first(key => key.key_id == paid_key.credential.key_id)
+    .unwrap()
+  assert_eq(restored_key.expires_unix_ms, paid_key.credential.expires_unix_ms)
+  // A historical dual binding must neither consume the trial's quota nor
+  // fall back to the trial after termination of the paid order.
+  ignore(
+    overlapping_accounts.bind_trial_api_key(
+      overlapping_trial.trial_id,
+      paid_key.credential.key_id,
+      @async.now(),
+    ),
+  )
+  assert_true(
+    overlapping_accounts.consume_trial_request(
+      overlapping_trial.trial_id,
+      0L,
+      @async.now(),
+    ),
+  )
+  assert_true(
+    overlapping_service.api_key_check(
+      paid_key_headers,
+      Inference,
+      Some(active.tenant_ref),
+      Some("text.default"),
+      true,
+    )
+    is KeyAuthorized(_),
+  )
+  assert_eq(
+    overlapping_accounts.trial_for_account(account.account_id).unwrap().consumed_requests,
+    Some(1L),
   )
   let webide_service = machine_webide_fixture(
     service,
@@ -1377,6 +1547,14 @@ async fn exercise_dedicated_endpoint(
       { "Authorization": "Bearer \{secret}" },
       "",
     ).status,
+    401,
+  )
+  assert_eq(
+    paid_service.handle(Get, "/v1/models", paid_key_headers, "").status,
+    401,
+  )
+  assert_eq(
+    overlapping_service.handle(Get, "/v1/models", paid_key_headers, "").status,
     401,
   )
   assert_eq(

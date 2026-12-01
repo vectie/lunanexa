@@ -31,6 +31,38 @@ test "rental setup preserves intent and same-company verification preserves purc
 }
 
 ///|
+test "offline ordering uses the selected company's authoritative project" {
+  let base = demo_state()
+  let organization = {
+    ..base.organizations[0],
+    default_project_id: Some("company-project"),
+  }
+  let state = {
+    ..base,
+    route: OfflineCommerce,
+    organizations: [organization],
+    project_id: "workbench-project",
+    offline_commerce: { ..base.offline_commerce, project_id: "stale-project", },
+  }
+  assert_eq(offline_order_project(state), Some("company-project"))
+  let missing = {
+    ..state,
+    organizations: [{ ..organization, default_project_id: None, }],
+  }
+  assert_eq(offline_order_project(missing), None)
+  assert_true(
+    render(missing).contains(
+      "Ask your administrator to set up a project for this company.",
+    ),
+  )
+  let inactive = {
+    ..state,
+    membership: Some({ ..state.membership.unwrap(), active: false, }),
+  }
+  assert_eq(offline_order_project(inactive), None)
+}
+
+///|
 test "enterprise rental carries the order through documents payment and company machines" {
   let base = demo_state()
   let packet = base.contract_documents.packets[2]

@@ -556,6 +556,7 @@ pub(all) struct ConsoleState {
   access_package_context : (String, String)?
   users : Array[UserAccessRow]
   pending_organizations : Array[PendingOrganizationRow]
+  approving_organization : String?
   access_grants : Array[AccessGrantRow]
   compute_leases : Array[ComputeLeaseRow]
   exclusive_node_leases : Array[ExclusiveNodeLeaseRow]
@@ -1287,6 +1288,7 @@ pub fn RequestMetrics::to_repr(Self) -> @debug.Repr
 #derive(Eq)
 pub(all) enum ResourceDeliveryMessage {
   RefreshResources
+  DeliveryReferenceChanged(String)
   SelectResourceLease(String)
   ToggleResourceNode(String)
   ConfirmResourceIdle
@@ -1304,6 +1306,7 @@ pub(all) struct ResourceDeliveryPanel {
   leases : Array[ResourceLeaseOption]
   reservations : Array[ResourceReservationRow]
   deliveries : Array[ResourceDeliveryRow]
+  delivery_reference : String
   undertaking_orders : Array[UndertakingAllocationRow]
   selected_undertaking_order : String
   undertaking_selected_nodes : Array[String]

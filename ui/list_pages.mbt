@@ -169,7 +169,16 @@ fn[T] list_controls(
   let label = list_label(state.locale, kind)
   let remote = state.remote_list_pages.get(kind)
   let loading = remote.map_or(false, page => page.loading)
-  let navigation_blocked = loading || remote.map_or(false, page => page.failed)
+  let failed = remote.map_or(false, page => page.failed)
+  let navigation_blocked = loading || failed
+  let status = if loading {
+    localized(state.locale, "Loading…", "加载中…")
+  } else if failed {
+    localized(state.locale, "Could not load records.", "记录加载失败。")
+  } else {
+    "\{page.page + 1} / \{page.pages} · " +
+    localized(state.locale, "\{page.total} records", "共 \{page.total} 条")
+  }
   @html.div(class="list-controls", [
     @html.div(class="field-group", [
       @html.label(for_=id, localized(state.locale, "Search ", "搜索") + label),
@@ -194,12 +203,7 @@ fn[T] list_controls(
         ),
         @html.span(
           attrs=@html.Attrs::build().role("status").aria_live("polite"),
-          "\{page.page + 1} / \{page.pages} · " +
-          localized(
-            state.locale,
-            "\{page.total} records",
-            "共 \{page.total} 条",
-          ),
+          status,
         ),
         @html.button(
           type_="button",
@@ -209,31 +213,16 @@ fn[T] list_controls(
         ),
       ],
     ),
-    if loading {
-      @html.p(
-        attrs=@html.Attrs::build().role("status"),
-        localized(state.locale, "Loading…", "加载中…"),
+    if failed {
+      @html.button(
+        type_="button",
+        on_click=command(emit, ListPageChanged(kind, page.page)),
+        localized(state.locale, "Retry", "重试"),
       )
-    } else if remote.map_or(false, page => page.failed) {
-      @html.div(class="notice is-warning", [
-        @html.span(
-          localized(
-            state.locale,
-            "Could not load records.",
-            "记录加载失败。",
-          ),
-        ),
-        @html.button(
-          type_="button",
-          on_click=command(emit, ListPageChanged(kind, page.page)),
-          localized(state.locale, "Retry", "重试"),
-        ),
-      ])
     } else {
       @html.nothing
     },
-    if !loading &&
-      !remote.map_or(false, page => page.failed) &&
+    if !navigation_blocked &&
       page.total == 0 &&
       state.list_pages
       .get(kind)

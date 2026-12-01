@@ -67,16 +67,16 @@ test "application infrastructure failure keeps the session and explains recovery
   let model = {
     ..base,
     token: "lnxs_test_session",
+    pending_application_launch: Some(("active-launch", DesktopApplication)),
     portal: @enterprise_ui.demo_state(),
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
   let (failed, _) = update(
     model,
-    Outcome(
+    scoped_outcome(
+      model,
       ApplicationLaunchCompleted(
-        model.session_generation,
-        model.portal.selected_organization_id,
-        None,
+        "active-launch",
         Err("HTTP 503 internal-host session-secret"),
       ),
     ),

@@ -68,6 +68,7 @@ pub(all) struct ResourceDeliveryPanel {
   leases : Array[ResourceLeaseOption]
   reservations : Array[ResourceReservationRow]
   deliveries : Array[ResourceDeliveryRow]
+  delivery_reference : String
   undertaking_orders : Array[UndertakingAllocationRow]
   selected_undertaking_order : String
   undertaking_selected_nodes : Array[String]
@@ -87,6 +88,7 @@ pub(all) struct ResourceDeliveryPanel {
 #derive(Eq)
 pub(all) enum ResourceDeliveryMessage {
   RefreshResources
+  DeliveryReferenceChanged(String)
   SelectResourceLease(String)
   ToggleResourceNode(String)
   ConfirmResourceIdle
@@ -103,6 +105,7 @@ pub fn default_resource_delivery_panel() -> ResourceDeliveryPanel {
     leases: [],
     reservations: [],
     deliveries: [],
+    delivery_reference: "",
     undertaking_orders: [],
     selected_undertaking_order: "",
     undertaking_selected_nodes: [],
@@ -124,10 +127,11 @@ pub fn ResourceDeliveryPanel::update(
   self : ResourceDeliveryPanel,
   message : ResourceDeliveryMessage,
 ) -> ResourceDeliveryPanel {
-  if self.loading {
+  if self.loading && !(message is DeliveryReferenceChanged(_)) {
     return self
   }
   match message {
+    DeliveryReferenceChanged(value) => { ..self, delivery_reference: value, }
     RefreshResources | ReserveResources | AllocateUndertaking =>
       { ..self, loading: true, error: None, }
     SelectUndertakingOrder(value) =>
@@ -720,59 +724,118 @@ fn resource_delivery_view(
       }),
     ),
     if state.access_package_context is None {
-      @html.fragment([
-        @html.h3(localized(state.locale, "Delivery progress", "交付进度")),
-        @html.ul(
-          panel.deliveries.map(row => {
-            @html.li([
-              @html.strong(
-                "\{row.template_id}@\{row.template_version} · \{row.kind}",
-              ),
-              @html.p(
-                "\{row.stage} · \{row.node_count} " +
-                localized(state.locale, "nodes", "台"),
-              ),
-              if row.cache_hit {
-                @html.p(
-                  localized(
-                    state.locale,
-                    "Verified cache reused",
-                    "复用已验证缓存",
-                  ),
-                )
-              } else {
-                @html.p("\{row.transferred_bytes / 1048576L} MiB")
-              },
-              match row.failure_code {
-                Some(code) =>
-                  @html.div(attrs=@html.Attrs::build().role("alert"), [
-                    @html.p(
-                      localized(
-                        state.locale,
-                        "Delivery needs attention. Inspect the model deployment and node state before retrying.",
-                        "交付需要处理，请先检查模型部署与节点状态，再重试。",
-                      ),
-                    ),
-                    @html.code(code),
-                    @html.button(
-                      type_="button",
-                      class="quiet-button",
-                      on_click=command(emit, Navigate(Deployments)),
-                      localized(
-                        state.locale,
-                        "Inspect deployments",
-                        "检查部署",
-                      ),
-                    ),
-                  ])
-                None => @html.nothing
-              },
-            ])
-          }),
-        ),
-      ])
+      delivery_progress_view(panel, state.locale, emit)
     } else {
       @html.nothing
+    },
+  ])
+}
+
+///|
+fn delivery_reference_id(reference : String) -> String {
+  let value = reference.trim().to_owned()
+  if value.has_prefix("Delivery:") {
+    // The copied failure reference also contains the failure code. An input
+    // can strip the line break when the entire reference is pasted.
+    value["Delivery:".length():]
+    .to_owned()
+    .split("Code:")
+    .next()
+    .unwrap_or("")
+    .trim()
+    .to_owned()
+  } else {
+    value
+  }
+}
+
+///|
+fn delivery_progress_view(
+  panel : ResourceDeliveryPanel,
+  locale : @i18n.Locale,
+  emit : @rabbita.Emit[ConsoleMessage]?,
+) -> @rabbita.Html {
+  let reference = delivery_reference_id(panel.delivery_reference)
+  let rows = if panel.delivery_reference.trim() == "" {
+    panel.deliveries
+  } else {
+    panel.deliveries.filter(row => row.operation_id == reference)
+  }
+  let input_id = "delivery-reference"
+  @html.fragment([
+    @html.h3(localized(locale, "Delivery progress", "交付进度")),
+    @html.div(class="field-group", [
+      @html.label(
+        for_=input_id,
+        localized(locale, "Delivery reference", "交付编号"),
+      ),
+      @html.input(
+        id=input_id,
+        value=panel.delivery_reference,
+        maxlength=256,
+        on_input=text_command(emit, value => {
+          ResourceDelivery(DeliveryReferenceChanged(value))
+        }),
+      ),
+    ]),
+    if rows.is_empty() {
+      if panel.loaded && !panel.loading && panel.error is None {
+        @html.p(
+          class="empty-state compact",
+          if panel.delivery_reference.trim() == "" {
+            localized(locale, "No deliveries yet.", "暂无交付记录。")
+          } else {
+            localized(
+              locale, "No delivery matches this reference.", "没有匹配此编号的交付记录。",
+            )
+          },
+        )
+      } else {
+        @html.nothing
+      }
+    } else {
+      @html.ul(
+        rows.map(row => {
+          @html.li([
+            @html.strong(
+              "\{row.template_id}@\{row.template_version} · \{row.kind}",
+            ),
+            @html.p(
+              "\{row.stage} · \{row.node_count} " +
+              localized(locale, "nodes", "台"),
+            ),
+            @html.code(row.operation_id),
+            match row.failure_code {
+              Some(code) =>
+                @html.p(attrs=@html.Attrs::build().role("alert"), [
+                  @html.code(code),
+                  @html.span(
+                    " · " +
+                    localized(
+                      locale, "The company can retry this delivery after repair.",
+                      "修复后，企业可重试本次交付。",
+                    ),
+                  ),
+                ])
+              None => @html.nothing
+            },
+            @controls.advanced(
+              localized(locale, "Transfer details", "传输详情"),
+              [
+                @html.p(
+                  if row.cache_hit {
+                    localized(
+                      locale, "Verified cache reused", "复用已验证缓存",
+                    )
+                  } else {
+                    "\{row.transferred_bytes / 1048576L} MiB"
+                  },
+                ),
+              ],
+            ),
+          ])
+        }),
+      )
     },
   ])
 }

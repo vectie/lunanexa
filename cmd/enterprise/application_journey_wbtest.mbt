@@ -100,40 +100,127 @@ test "direct application launch uses selected application and rejects repeat cli
 }
 
 ///|
-test "application completion from another company cannot overwrite current launch status" {
+#warnings("-alert_unstable")
+test "a delayed application reply is ignored after leaving and returning to the application page" {
+  let base = gateway_auth_test_model()
+  let route = @enterprise_ui.EnterpriseRoute::DesktopIde
+  let model = {
+    ..base,
+    token: "test-session",
+    demo_mode: false,
+    portal: { ..@enterprise_ui.demo_state(), route, },
+  }
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let (starting, _) = update(model, Portal(LaunchDesktopClient), emit)
+  let (old_id, _) = starting.pending_application_launch.unwrap()
+  let launch : DesktopClientHandoffLaunch = {
+    client_id: "desktop-workspace",
+    display_name: "Selected app",
+    launch_uri: "https://workspace.example.invalid/connect",
+    handoff_code: "test-one-time-code",
+    handoff_expires_unix_ms: current_unix_ms() + 60000L,
+    one_time: true,
+  }
+  let old_reply = scoped_outcome(
+    starting,
+    ApplicationLaunchCompleted(old_id, Ok(launch)),
+  )
+  let (away, _) = update(starting, Portal(Navigate(Models)), emit)
+  assert_true(away.pending_application_launch is None)
+  assert_false(away.portal.loading)
+  let (late, cmd) = update(away, old_reply, emit)
+  assert_true(late == away)
+  debug_inspect(cmd, content="[]")
+  let (returned, _) = update(away, Portal(Navigate(route)), emit)
+  let (retry, _) = update(returned, Portal(LaunchDesktopClient), emit)
+  let (new_id, _) = retry.pending_application_launch.unwrap()
+  assert_false(old_id == new_id)
+  let (late, cmd) = update(retry, old_reply, emit)
+  assert_true(late == retry)
+  debug_inspect(cmd, content="[]")
+  let other_company = {
+    ..retry,
+    portal: { ..retry.portal, selected_organization_id: Some("new-company"), },
+  }
+  let reply = scoped_outcome(
+    retry,
+    ApplicationLaunchCompleted(new_id, Ok(launch)),
+  )
+  let (other, cmd) = update(other_company, reply, emit)
+  assert_true(other == other_company)
+  debug_inspect(cmd, content="[]")
+  let (done, cmd) = update(retry, reply, emit)
+  assert_false(done.portal.loading)
+  assert_true(done.pending_application_launch is None)
+  assert_eq(done.portal.success_message, Some("Continue in Selected app."))
+  debug_inspect(
+    cmd,
+    content="NavLoad(\"https://workspace.example.invalid/connect#lunanexa_client_id=desktop-workspace&lunanexa_handoff=test-one-time-code&lunanexa_control=0\")",
+  )
+  let (duplicate, cmd) = update(done, reply, emit)
+  assert_true(duplicate == done)
+  debug_inspect(cmd, content="[]")
+}
+
+///|
+test "workspace control launch becomes retryable when a user leaves the page" {
   let base = gateway_auth_test_model()
   let model = {
     ..base,
-    portal: { ..@enterprise_ui.demo_state(), loading: true, },
+    token: "test-session",
+    demo_mode: false,
+    portal: { ..@enterprise_ui.demo_state(), route: DesktopIde, },
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
-  let (late, _) = update(
-    model,
-    Outcome(
-      ApplicationLaunchCompleted(
-        model.session_generation,
-        Some("old-company"),
-        None,
-        Ok("Old app"),
-      ),
-    ),
-    emit,
+  let controls = Portal(
+    ManageWebIde("https://workspace.example.invalid/workspace-control"),
   )
-  assert_true(late.portal == model.portal)
-  let (done, _) = update(
-    model,
-    Outcome(
-      ApplicationLaunchCompleted(
-        model.session_generation,
-        model.portal.selected_organization_id,
-        None,
-        Ok("Selected app"),
-      ),
-    ),
-    emit,
+  let (pending, _) = update(model, controls, emit)
+  assert_true(
+    pending.pending_application_launch is Some((_, WorkspaceControls)),
   )
-  assert_false(done.portal.loading)
-  assert_eq(done.portal.success_message, Some("Continue in Selected app."))
+  assert_true(pending.portal.loading)
+  let (duplicate, _) = update(pending, controls, emit)
+  assert_true(duplicate == pending)
+  let (away, _) = update(pending, Portal(Navigate(MachineAccess)), emit)
+  assert_true(away.pending_application_launch is None)
+  assert_false(away.portal.loading)
+  assert_true(away.portal.deliveries.loading)
+}
+
+///|
+#warnings("-alert_unstable")
+test "delivered-workspace launch cancellation leaves the new route refresh active" {
+  let base = gateway_auth_test_model()
+  let portal = @enterprise_ui.demo_state()
+  let panel = { ..portal.deliveries, loading: true, poll_generation: 7L, }
+  let model = {
+    ..base,
+    token: "test-session",
+    demo_mode: false,
+    pending_application_launch: Some(("old-workspace", DeliveredWorkspace(7L))),
+    portal: { ..portal, route: MachineAccess, deliveries: panel, },
+  }
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let (away, _) = update(model, Portal(Navigate(Models)), emit)
+  assert_true(away.pending_application_launch is None)
+  assert_true(away.portal.deliveries.loading)
+  let reply = scoped_outcome(
+    model,
+    ApplicationLaunchCompleted("old-workspace", Err("HTTP 401")),
+  )
+  let (late, cmd) = update(away, reply, emit)
+  assert_true(late == away)
+  debug_inspect(cmd, content="[]")
+  let client = { ..portal.desktop_client.unwrap(), client_id: "moontown", }
+  let apps = {
+    ..model,
+    portal: { ..model.portal, route: DesktopIde, desktop_clients: [client], },
+  }
+  let (changed, _) = update(apps, Portal(SelectWebIde(client.client_id)), emit)
+  assert_eq(changed.portal.desktop_client, Some(client))
+  assert_true(changed.pending_application_launch is None)
+  assert_false(changed.portal.deliveries.loading)
 }
 
 ///|

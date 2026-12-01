@@ -52,6 +52,7 @@ priv enum MachineMessage {
   HandoffUnavailableExplanation
   AccessClosingExplanation
   LabelMymachineaccess
+  RefreshAccess
   UpdatingAccess
   NoAssignedMachine
   MachineTime
@@ -159,6 +160,7 @@ fn machine_message(locale : @i18n.Locale, message : MachineMessage) -> String {
         "访问正在关闭或已关闭。机器将在撤销访问并验证清理完成前保持隔离。",
       )
     LabelMymachineaccess => ("My machine access", "我的机器访问")
+    RefreshAccess => ("Refresh machine access", "刷新机器访问")
     UpdatingAccess =>
       ("Updating machine access…", "正在更新机器访问…")
     NoAssignedMachine =>

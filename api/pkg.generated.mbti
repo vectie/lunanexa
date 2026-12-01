@@ -159,14 +159,15 @@ pub struct ApiService {
   version : String
   active : Map[String, @async.Task[(@runtimes.RuntimeInvocationResult, String)]]
   active_mutex : @async.Mutex
+  pending_workload_results : Map[String, Unit]
   response_cache : Map[String, @contracts.WorkloadResponse]
-  response_cache_order : Array[String]
   audit_mutex : @async.Mutex
   resource_mutex : @async.Mutex
   reservation_host : @reservation_host.ReservationHost?
   gpu_container_offering : GpuContainerOffering?
   reservation_node_names : Map[String, String]
   execution_slots : @semaphore.Semaphore?
+  // private fields
 }
 pub async fn ApiService::activate_machine_order_settled_payment(Self, String, @machinecommerce.MachinePaymentSettlement, Int64) -> (@machinecommerce.MachineOrder, @machinecommerce.IdempotencyResult)
 pub async fn ApiService::adopt_model_services_json(Self, String?) -> Self

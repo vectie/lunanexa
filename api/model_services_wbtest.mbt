@@ -311,6 +311,8 @@ async test "adoption bounds an unreachable status probe and keeps durable intent
     model.artifact_digest,
   )
   let calls : Array[(String, String)] = []
+  let hung_status : @async.Queue[String] = Queue(kind=Unbounded)
+  let mut status_cancelled = false
   let service = ApiService::new(
       @store.FileStore::open(root + "/state.json"),
       runtime,
@@ -323,8 +325,10 @@ async test "adoption bounds an unreachable status probe and keeps durable intent
     .with_runtime_controls({
       "unreachable": action => {
         calls.push(("unreachable", action))
-        @async.sleep(15000)
-        "Stopped"
+        defer {
+          status_cancelled = true
+        }
+        hung_status.get()
       },
       "healthy": action => {
         calls.push(("healthy", action))
@@ -332,12 +336,13 @@ async test "adoption bounds an unreachable status probe and keeps durable intent
       },
     })
   ignore(
-    @async.with_timeout(8000, () => {
+    @async.with_timeout(30000, () => {
       service.adopt_model_services_json(
         Some(Json([model, healthy]).stringify()),
       )
     }),
   )
+  assert_true(status_cancelled)
   assert_eq(calls, [("unreachable", "status"), ("healthy", "status")])
   let reopened = @deployment_store.FileDeploymentStore::open(
     path, "fixture-secret",
