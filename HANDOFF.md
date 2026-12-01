@@ -40,6 +40,11 @@ the visible price and version. If confirmation is missing, bypass prefetch
 and read the current inventory once. Disable the publish/pause actions during
 both calls. Catalog-only refresh and re-entry should not reload cluster state.
 
+For macOS-to-Linux browser release archives, use `COPYFILE_DISABLE=1` and
+`tar --no-xattrs`. Linux otherwise extracts companion files beside the two
+digest-named bundles and the OCI packer rejects the extra files. Use the
+existing `model-catalog-ui-` tag prefix for the browser registry publisher.
+
 The company approval poll must reconcile lost membership through the same
 scope reset as manual organization loading. An empty organization list does
 not confirm approval. Starting a manual refresh invalidates older approval
