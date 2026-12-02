@@ -182,7 +182,7 @@ async fn ApiService::start_paid_machine_order(
         order.unix_username is Some(unix_username) else {
         return
       }
-      let lease_id = "machine-order-lease-\{order.order_id}"
+      let lease_id = paid_machine_lease_ref(order.order_id)
       let lease = try
         leases.issue(
           {

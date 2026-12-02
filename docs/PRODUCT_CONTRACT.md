@@ -478,7 +478,10 @@ duration, receives an immutable signed quote, accepts the current readable
 machine terms, and completes an external checkout. Capacity is assigned only
 after an authenticated exact-amount payment callback. `DedicatedEndpoint`
 creates a managed deployment and never an exclusive lease; `BareMachine`
-creates an exclusive-node lease. Cancellation, provisioning failure and
+creates an exclusive-node lease. The purchaser can retrieve the SSH handoff
+when the order is active and its target is that exact lease in the selected
+company and tenant. The existing credential generation, expiry, and issuer
+checks apply. Cancellation, provisioning failure and
 capacity timeout enter durable compensation. Prepaid usage remains evidence and
 is not rated into a second payable ledger. A dedicated API key is durably bound
 to the exact active order and deployment; inference cannot fall back to shared

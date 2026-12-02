@@ -36,8 +36,10 @@ The enterprise portal deliberately presents six meaningful stages:
    bound to the paid order, model, project, expiry and selected deployment; an
    adapter that cannot enforce node-directed routing fails closed. A bare machine
    becomes an exclusive-node lease and appears in the existing secure SSH/WebIDE
-   credential handoff. The order page can be safely reloaded and resumes provider
-   actions and lifecycle state. Cancellation or failure displays compensation and
+   credential handoff. The purchaser selects the ordering company and can
+   redeem the handoff after delivery and issuer dispatch. The order page can be
+   safely reloaded and resumes provider actions and lifecycle state.
+   Cancellation or failure displays compensation and
    refund progress.
 
 The shared MaaS trial and API-key flow is separate from paid machine orders.

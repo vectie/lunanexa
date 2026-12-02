@@ -153,6 +153,20 @@ async fn customer_machine_test_service(
     )
     .with_portal_store(portal)
     .with_exclusive_lease_store(leases)
+  let credentials = customer_machine_test_credentials(directory, now)
+  (
+    service.with_credential_handoff_store(credentials),
+    leases,
+    portal,
+    credentials,
+  )
+}
+
+///|
+async fn customer_machine_test_credentials(
+  directory : String,
+  now : Int64,
+) -> @credential_store.CredentialHandoffStore {
   let unsigned_issuer : @credential.CredentialIssuerReadinessEvidence = {
     version: @credential.issuer_readiness_contract_version,
     adapter_id: "test-ssh-ca",
@@ -170,16 +184,10 @@ async fn customer_machine_test_service(
       unsigned_issuer, issuer_secret,
     ),
   }
-  let credentials = @credential_store.CredentialHandoffStore::open(
+  @credential_store.CredentialHandoffStore::open(
     "\{directory}/credential-handoffs.json",
     "customer-machine-credential-secret-more-than-32-bytes",
   ).with_issuer_readiness(issuer_evidence)
-  (
-    service.with_credential_handoff_store(credentials),
-    leases,
-    portal,
-    credentials,
-  )
 }
 
 ///|

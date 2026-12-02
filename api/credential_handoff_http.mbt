@@ -303,13 +303,7 @@ async fn ApiService::handle_credential_handoff(
   guard credential_lease_id(path, self_prefix, suffix) is Some(lease_id) &&
     leases.lease(lease_id) is Some(lease) &&
     lease.intent.subject_ref == subject_ref &&
-    portal_view.lease_requests.any(request => {
-      request.subject_ref == subject_ref &&
-      request.submission.tenant_ref == portal_view.membership.tenant_ref &&
-      request.submission.organization_id ==
-      portal_view.membership.organization_id &&
-      request.exclusive_lease_id == Some(lease_id)
-    }) else {
+    self.customer_lease_handoff_bound(portal_view, lease) else {
     return api_error(404, "NotFound", "credential handoff was not found", false)
   }
   if is_redeem {

@@ -1021,6 +1021,296 @@ async test "settled bare order provisions internally without leaking its node" {
   assert_eq(order_access.status, 200)
   assert_true(order_access.body.contains("/v1/machine-access/self"))
   assert_false(order_access.body.contains("physical-node-a"))
+  let accounts = @account.AccountStore::open(
+    "\{directory}/machine-accounts.json",
+    "paid-bare-machine-browser-session-fixture",
+  )
+  let issuer = "https://identity.example.invalid"
+  let identity = "paid-bare-machine-purchaser"
+  let browser_now = @async.now()
+  ignore(
+    accounts.create({
+      version: @account.contract_version,
+      account_id: identity,
+      subject_ref: "subject-a",
+      identity_issuer: issuer,
+      identity_subject_sha256: @account.identity_subject_digest(
+        issuer, identity,
+      ),
+      display_name: "Paid machine purchaser",
+      email: "bare-machine@example.invalid",
+      identity_receipt: "fixture:paid-bare-machine-purchaser",
+      roles: [EnterpriseUser],
+      state: Active,
+      created_unix_ms: browser_now,
+      updated_unix_ms: browser_now,
+    }),
+  )
+  let browser = accounts.issue_session(
+    issuer, identity, "paid-machine-test-assertion", 60000L, browser_now,
+  )
+  let credentials = customer_machine_test_credentials(directory, @async.now())
+  let issuer_token = "paid-machine-test-issuer-adapter-token"
+  let service = service
+    .with_account_store(accounts, "paid-machine-test-identity-assertion")
+    .with_credential_handoff_store(credentials)
+    .with_credential_issuer_adapter_token(issuer_token)
+  let lease_ref = active_lease.intent.lease_id
+  assert_true(portal.snapshot().lease_requests.is_empty())
+  let request : @credential.CredentialIssuerRequestIntent = {
+    request_id: "paid-bare-machine-handoff",
+    lease_id: lease_ref,
+    expected_generation: active_lease.generation,
+    host_alias: "paid-machine.example.invalid",
+    ssh_port: 2222,
+    host_key_fingerprint: "SHA256:abcdefghijklmnopqrstuvwxyzABCDEFG1234567890_-",
+  }
+  let queued = service.handle(
+    Post,
+    "/v1/machine-credentials/\{lease_ref}:request",
+    { "Authorization": "Bearer operator-token" },
+    request.to_json().stringify(),
+  )
+  assert_eq(queued.status, 202)
+  let issuer_headers = { "Authorization": "Bearer \{issuer_token}" }
+  let work = service.handle(
+    Get,
+    "/internal/v1/credential-issuer/requests",
+    issuer_headers,
+    "",
+  )
+  assert_eq(work.status, 200)
+  assert_true(work.body.contains(request.request_id))
+  assert_false(work.body.contains(active_lease.intent.node_id))
+  assert_false(work.body.contains(active_lease.intent.access_credential_ref))
+  let dispatched = service.handle(
+    Post,
+    "/internal/v1/credential-issuer/dispatch-receipts",
+    issuer_headers,
+    @credential.CredentialIssuerDispatchReceipt::{
+      request_id: request.request_id,
+      issuer_redirect_url: "https://issuer.example/redeem/paid-bare-machine-handoff",
+      accepted_unix_ms: @async.now(),
+    }
+    .to_json()
+    .stringify(),
+  )
+  assert_eq(dispatched.status, 200)
+  let access_path = "/v1/machine-access/self"
+  let credential_path = "\{access_path}/\{lease_ref}/credential"
+  let redeem_path = credential_path + ":redeem"
+  assert_eq(
+    service.handle_with_transport(
+      Get,
+      credential_path,
+      customer_headers,
+      "",
+      false,
+    ).status,
+    401,
+  )
+  let customer_headers = {
+    "Authorization": "Bearer \{browser.secret}",
+    "X-LunaNexa-Organization": "org-a",
+  }
+  let redeem_intent = ({ "expected_generation": active_lease.generation } : Json).stringify()
+  let ready : Array[@nodelease.CustomerExclusiveMachineView] = @json.from_json(
+    @json.parse(service.handle(Get, access_path, customer_headers, "").body),
+  )
+  assert_eq(ready[0].credential_handoff.state, Available)
+  let visible = service.handle_with_transport(
+    Get,
+    credential_path,
+    customer_headers,
+    "",
+    false,
+  )
+  assert_eq(visible.status, 200)
+  let details : @credential.CustomerCredentialHandoffView = @json.from_json(
+    @json.parse(visible.body),
+  )
+  assert_eq(details.lease_ref, lease_ref)
+  assert_true(details.can_redeem)
+  assert_false(visible.body.contains("issuer_redirect_url"))
+  let mismatched_leases = @nodelease_store.FileExclusiveLeaseStore::open(
+    "\{directory}/mismatched-exclusive.json",
+    "mismatched-machine-lease-test-secret",
+  )
+  let staged_at = @async.now()
+  let reserved = mismatched_leases.issue(
+    {
+      ..active_lease.intent,
+      idempotency_key: "portal-approval-mismatched-order",
+    },
+    staged_at,
+  )
+  let provisioning = mismatched_leases.transition(
+    lease_ref,
+    {
+      expected_generation: reserved.generation,
+      state: Provisioning,
+      evidence_receipt: "fixture:provisioning",
+    },
+    staged_at + 1L,
+  )
+  let mismatched = mismatched_leases.transition(
+    lease_ref,
+    {
+      expected_generation: provisioning.generation,
+      state: Active,
+      evidence_receipt: "fixture:active",
+    },
+    staged_at + 2L,
+  )
+  assert_eq(mismatched.generation, active_lease.generation)
+  let mismatched_service = service.with_exclusive_lease_store(mismatched_leases)
+  let unavailable : Array[@nodelease.CustomerExclusiveMachineView] = @json.from_json(
+    @json.parse(
+      mismatched_service.handle(Get, access_path, customer_headers, "").body,
+    ),
+  )
+  assert_eq(unavailable[0].credential_handoff.state, Closed)
+  assert_eq(
+    mismatched_service.handle(Get, credential_path, customer_headers, "").status,
+    404,
+  )
+  assert_eq(
+    mismatched_service.handle(
+      Post,
+      redeem_path,
+      customer_headers,
+      redeem_intent,
+    ).status,
+    404,
+  )
+  for
+    (subject, organization, membership_id) in [
+      ("subject-a", "another-company", "other-company-membership"),
+      ("another-purchaser", "org-a", "other-purchaser-membership"),
+    ] {
+    ignore(
+      portal.put_membership({
+        membership_id,
+        tenant_ref: "tenant-a",
+        organization_id: organization,
+        subject_ref: subject,
+        roles: [OrganizationAdministrator],
+        active: true,
+        created_unix_ms: @async.now(),
+      }),
+    )
+    let other_headers = {
+      "Authorization": "Bearer inference-token",
+      "X-LunaNexa-Subject": subject,
+      "X-LunaNexa-Organization": organization,
+    }
+    assert_eq(
+      service.handle(Get, credential_path, other_headers, "").status,
+      404,
+    )
+    assert_eq(
+      service.handle(Post, redeem_path, other_headers, redeem_intent).status,
+      404,
+    )
+  }
+  let valid_orders = machine_store.snapshot()
+  let wrong_binding = {
+    ..valid_orders,
+    orders: valid_orders.orders.map(order => {
+      if order.order_id == active_order.order_id {
+        { ..order, target_lease_ref: Some("another-exclusive-lease"), }
+      } else {
+        order
+      }
+    }),
+  }
+  machine_store.replace_from_snapshot(wrong_binding)
+  assert_eq(
+    service.handle(Get, credential_path, customer_headers, "").status,
+    404,
+  )
+  assert_eq(
+    service.handle(Post, redeem_path, customer_headers, redeem_intent).status,
+    404,
+  )
+  machine_store.replace_from_snapshot(valid_orders)
+  let old_generation = service.handle(
+    Post,
+    redeem_path,
+    customer_headers,
+    ({ "expected_generation": active_lease.generation - 1L } : Json).stringify(),
+  )
+  assert_eq(old_generation.status, 409)
+  assert_true(old_generation.body.contains("StaleGeneration"))
+  let redeemed = service.handle_with_transport(
+    Post,
+    redeem_path,
+    customer_headers,
+    redeem_intent,
+    false,
+  )
+  assert_eq(redeemed.status, 200)
+  let receipt : @credential.CredentialHandoffRedemption = @json.from_json(
+    @json.parse(redeemed.body),
+  )
+  assert_eq(receipt.lease_ref, lease_ref)
+  assert_true(receipt.one_time)
+  assert_false(receipt.raw_secret_included)
+  assert_false(redeemed.body.contains(active_lease.intent.node_id))
+  assert_false(
+    redeemed.body.contains(active_lease.intent.access_credential_ref),
+  )
+  let recovered = service.handle(
+    Post,
+    redeem_path,
+    customer_headers,
+    redeem_intent,
+  )
+  assert_eq(recovered.status, 200)
+  assert_eq(recovered.body, redeemed.body)
+  assert_true(credentials.revoke_for_lease(lease_ref, @async.now()))
+  let revoked = service.handle(Get, credential_path, customer_headers, "")
+  assert_eq(revoked.status, 200)
+  let view : @credential.CustomerCredentialHandoffView = @json.from_json(
+    @json.parse(revoked.body),
+  )
+  assert_false(view.can_redeem)
+  assert_false(view.can_recover)
+  assert_false(revoked.body.contains("issuer_redirect_url"))
+  let denied = service.handle(
+    Post,
+    redeem_path,
+    customer_headers,
+    redeem_intent,
+  )
+  assert_eq(denied.status, 409)
+  assert_true(denied.body.contains("CredentialRevoked"))
+  let current_order = machine_store.order(active_order.order_id).unwrap()
+  ignore(
+    machine_store.request_termination(
+      "subject-a",
+      current_order.order_id,
+      {
+        idempotency_key: "paid-bare-machine-terminate",
+        expected_generation: current_order.generation,
+        reason: "customer requested termination",
+      },
+      @async.now(),
+    ),
+  )
+  assert_eq(leases.lease(lease_ref).unwrap().state, Active)
+  assert_eq(
+    service.handle(Get, credential_path, customer_headers, "").status,
+    404,
+  )
+  assert_eq(
+    service.handle(Post, redeem_path, customer_headers, redeem_intent).status,
+    404,
+  )
+  let closing : Array[@nodelease.CustomerExclusiveMachineView] = @json.from_json(
+    @json.parse(service.handle(Get, access_path, customer_headers, "").body),
+  )
+  assert_eq(closing[0].credential_handoff.state, Closed)
   @fs.rmdir(directory, recursive=true)
 }
 

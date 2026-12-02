@@ -3017,3 +3017,11 @@ other visible applications with a workspace and contract. A fresh client
 projection may report readiness before the cached company model projection.
 Recheck the current source while that discrepancy blocks the launch, including
 when the first model read succeeds but still reports the model offline.
+
+## Paid bare-machine credentials — 2026-12-03
+
+The reconciler writes the paid order's exact exclusive-lease reference into the
+order store. It does not create a portal lease request. Both customer credential
+routes must recognize that active order binding in the selected company before
+applying the existing broker checks. Keep the original portal-approval path and
+preserve its historical projections.

@@ -5,6 +5,70 @@ fn customer_machine_access_path(path : String) -> Bool {
 }
 
 ///|
+const PAID_MACHINE_LEASE_PREFIX = "machine-order-lease-"
+
+///|
+fn paid_machine_lease_ref(order_id : String) -> String {
+  PAID_MACHINE_LEASE_PREFIX + order_id
+}
+
+///|
+fn customer_portal_lease_ref(
+  membership : @portal.EnterpriseMembership,
+  request : @portal.EnterpriseLeaseRequest,
+) -> String? {
+  guard request.subject_ref == membership.subject_ref &&
+    request.submission.tenant_ref == membership.tenant_ref &&
+    request.submission.organization_id == membership.organization_id else {
+    return None
+  }
+  request.exclusive_lease_id
+}
+
+///|
+fn customer_paid_machine_lease_ref(
+  membership : @portal.EnterpriseMembership,
+  order : @machinecommerce.MachineOrder,
+) -> String? {
+  let lease_ref = paid_machine_lease_ref(order.order_id)
+  guard order.purchaser_subject_ref == membership.subject_ref &&
+    order.organization_id == membership.organization_id &&
+    order.tenant_ref == membership.tenant_ref &&
+    order.offering_kind == BareMachine &&
+    order.target_lease_ref == Some(lease_ref) else {
+    return None
+  }
+  Some(lease_ref)
+}
+
+///|
+fn paid_machine_order_delivered(order : @machinecommerce.MachineOrder) -> Bool {
+  order.state == Active && order.active_started_unix_ms is Some(_)
+}
+
+///|
+async fn ApiService::customer_lease_handoff_bound(
+  self : ApiService,
+  view : @portal.EnterpriseSelfView,
+  lease : @nodelease.ExclusiveNodeLease,
+) -> Bool {
+  let lease_ref = lease.intent.lease_id
+  if !lease_ref.has_prefix(PAID_MACHINE_LEASE_PREFIX) {
+    return view.lease_requests.any(request => {
+      customer_portal_lease_ref(view.membership, request) == Some(lease_ref)
+    })
+  }
+  guard portal_lease_request_id(lease.intent) is None &&
+    self.machine_commerce_store is Some(store) else {
+    return false
+  }
+  let order_id = lease_ref[PAID_MACHINE_LEASE_PREFIX.length():].to_owned()
+  guard store.order(order_id) is Some(order) else { return false }
+  customer_paid_machine_lease_ref(view.membership, order) == Some(lease_ref) &&
+  paid_machine_order_delivered(order)
+}
+
+///|
 fn decode_customer_machine_termination(
   body : String,
 ) -> @nodelease.CustomerExclusiveLeaseTerminationRequest? {
@@ -48,6 +112,7 @@ async fn ApiService::customer_machine_view(
   self : ApiService,
   lease : @nodelease.ExclusiveNodeLease,
   now_unix_ms : Int64,
+  handoff_override~ : @nodelease.CustomerCredentialHandoffState? = None,
 ) -> @nodelease.CustomerExclusiveMachineView {
   let base = @nodelease.customer_machine_view(
     lease,
@@ -57,6 +122,20 @@ async fn ApiService::customer_machine_view(
   )
   if lease.state != Active || now_unix_ms >= lease.intent.expires_unix_ms {
     return base
+  }
+  let handoff_override = if lease.intent.lease_id.has_prefix(
+      PAID_MACHINE_LEASE_PREFIX,
+    ) &&
+    portal_lease_request_id(lease.intent) is Some(_) {
+    Some(@nodelease.CustomerCredentialHandoffState::Closed)
+  } else {
+    handoff_override
+  }
+  if handoff_override is Some(state) {
+    return {
+      ..base,
+      credential_handoff: { ..base.credential_handoff, state, },
+    }
   }
   let handoff_state = match self.credential_handoff_store {
     Some(credentials) if credentials.issuer_adapter_ready(now_unix_ms) =>
@@ -169,24 +248,28 @@ async fn ApiService::handle_customer_machine_access(
   }
   self.reconcile_expired_exclusive_leases()
   let now = @async.now()
-  let selected_lease_ids : Map[String, Unit] = Map([])
+  let selected_lease_ids : Map[
+    String,
+    @nodelease.CustomerCredentialHandoffState?,
+  ] = Map([])
   for request in portal_view.lease_requests {
-    if request.subject_ref == subject_ref &&
-      request.submission.tenant_ref == portal_view.membership.tenant_ref &&
-      request.submission.organization_id ==
-      portal_view.membership.organization_id &&
-      request.exclusive_lease_id is Some(lease_id) {
-      selected_lease_ids[lease_id] = ()
+    if customer_portal_lease_ref(portal_view.membership, request)
+      is Some(lease_id) {
+      selected_lease_ids[lease_id] = None
     }
   }
   match self.machine_commerce_store {
     Some(machine_store) =>
       for order in machine_store.orders_for_subject(subject_ref) {
-        if order.organization_id == portal_view.membership.organization_id &&
-          order.tenant_ref == portal_view.membership.tenant_ref &&
-          order.offering_kind == BareMachine &&
-          order.target_lease_ref is Some(lease_id) {
-          selected_lease_ids[lease_id] = ()
+        if customer_paid_machine_lease_ref(portal_view.membership, order)
+          is Some(lease_id) {
+          selected_lease_ids[lease_id] = if paid_machine_order_delivered(order) {
+            None
+          } else if order.state == Provisioning {
+            Some(Pending)
+          } else {
+            Some(Closed)
+          }
         }
       }
     None => ()
@@ -198,7 +281,13 @@ async fn ApiService::handle_customer_machine_access(
     (Get, "/v1/machine-access/self") => {
       let views : Array[@nodelease.CustomerExclusiveMachineView] = []
       for lease in subject_leases {
-        views.push(self.customer_machine_view(lease, now))
+        views.push(
+          self.customer_machine_view(
+            lease,
+            now,
+            handoff_override=selected_lease_ids[lease.intent.lease_id],
+          ),
+        )
       }
       return json_reply(200, Json(views))
     }
