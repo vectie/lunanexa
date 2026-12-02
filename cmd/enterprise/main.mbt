@@ -342,7 +342,8 @@ priv struct DesktopClientHandoffLaunch {
 
 ///|
 priv enum Outcome {
-  MemberInvitationIssued(Int64, String)
+  MemberInvitationFinished(MemberInvitationAttempt, MemberInvitationResult)
+  MemberInvitationClipboardFinished(String, Bool)
   OrganizationMembershipDenied(String)
   OrganizationsLoaded(
     Int64,
@@ -433,12 +434,6 @@ priv enum KeySecretPurpose {
   Reveal
   Copy
   ConnectionQr
-}
-
-///|
-#derive(FromJson)
-priv struct IssuedMemberInvitationResponse {
-  secret : String
 }
 
 ///|
@@ -3527,6 +3522,19 @@ fn update(
   emit : @rabbita.Emit[AppMessage],
 ) -> (AppModel, @rabbita.Cmd) {
   let (next, cmd) = update_message(model, message, emit)
+  let next = if (
+      next.session_generation != model.session_generation ||
+      next.portal.selected_organization_id !=
+      model.portal.selected_organization_id
+    ) &&
+    next.portal.member_invite_status is MemberInviteSubmitting(_) {
+    {
+      ..next,
+      portal: { ..next.portal, member_invite_status: MemberInviteIdle, },
+    }
+  } else {
+    next
+  }
   let next = if next.pending_api_key_issue is Some(attempt) &&
     !attempt.in_scope(next) {
     { ..next, pending_api_key_issue: None, }
@@ -4811,46 +4819,9 @@ fn update_message(
         start_api_key_issue(model, next, emit)
       }
     }
-    Portal(SubmitMemberInvite) => {
-      let email = model.portal.member_invite_email.trim().to_owned()
-      guard !model.demo_mode &&
-        model.token.has_prefix("lnxs_") &&
-        email.contains("@") &&
-        model.portal.membership is Some(membership) &&
-        membership.active &&
-        membership.roles.contains(OrganizationAdministrator) else {
-        return (model, @rabbita.none)
-      }
-      let next = { ..model, portal: model.portal.update(SubmitMemberInvite), }
-      let body = Json({ "email": Json(email) }).stringify()
-      let generation = model.session_generation
-      let cmd = @rabbita.perform(
-        result => emit(scoped_outcome(model, result)),
-        async fn() noraise {
-          try
-            @json.from_json(
-              @json.parse(
-                model.request("POST", "/v1/portal/self/invitations", body~),
-              ),
-            )
-          catch {
-            error =>
-              Failed(
-                model.portal.locale,
-                portal_copy(
-                  model.portal.locale,
-                  "Could not create the invitation: \{error.to_string()}",
-                  "无法创建邀请：\{error.to_string()}",
-                ),
-              )
-          } noraise {
-            (issued : IssuedMemberInvitationResponse) =>
-              MemberInvitationIssued(generation, issued.secret)
-          }
-        },
-      )
-      (next, cmd)
-    }
+    Portal(SubmitMemberInvite) => start_member_invitation(model, emit)
+    Portal(CopyMemberInviteSecret) =>
+      (model, copy_member_invitation(model, emit))
     Portal(ConfirmRevokeApiKey(key_id)) =>
       start_api_key_revocation(model, key_id, submit=true, emit)
     Portal(CheckApiKeyRevocation(key_id)) =>
@@ -5642,30 +5613,10 @@ fn update_message(
         (next, @rabbita.none)
       }
     }
-    Outcome(MemberInvitationIssued(generation, secret)) =>
-      if generation != model.session_generation {
-        (model, @rabbita.none)
-      } else {
-        (
-          {
-            ..model,
-            portal: {
-              ..model.portal,
-              member_invite_email: "",
-              member_invite_secret: Some(secret),
-              member_invite_loading: false,
-              success_message: Some(
-                portal_copy(
-                  model.portal.locale,
-                  "Invitation created. Share the one-time code with the teammate.",
-                  "邀请已创建，请将一次性邀请码发给同事。",
-                ),
-              ),
-            },
-          },
-          @rabbita.none,
-        )
-      }
+    Outcome(MemberInvitationFinished(attempt, result)) =>
+      finish_member_invitation(model, attempt, result, emit)
+    Outcome(MemberInvitationClipboardFinished(secret, copied)) =>
+      (finish_member_invitation_copy(model, secret, copied), @rabbita.none)
     Outcome(TrialApiTested(generation, result)) =>
       if generation != model.session_generation {
         (model, @rabbita.none)
@@ -6875,7 +6826,6 @@ fn update_message(
               ),
             },
             loading: false,
-            member_invite_loading: false,
             desktop_connect_phase: if model.portal.desktop_connect_phase ==
               IssuingHandoff {
               ConnectFailed

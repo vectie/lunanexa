@@ -20,7 +20,7 @@ fn clear_organization_data(state : EnterpriseState) -> EnterpriseState {
     model_connection_import: None,
     member_invite_email: "",
     member_invite_secret: None,
-    member_invite_loading: false,
+    member_invite_status: MemberInviteIdle,
     agreements: [],
     lease_requests: [],
     notifications: [],

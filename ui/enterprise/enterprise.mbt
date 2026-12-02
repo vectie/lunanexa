@@ -228,7 +228,7 @@ pub(all) struct EnterpriseState {
   model_connection_import : ModelConnectionImport?
   member_invite_email : String
   member_invite_secret : String?
-  member_invite_loading : Bool
+  member_invite_status : MemberInviteStatus
   agreements : Array[@portal.PortalAgreement]
   lease_requests : Array[@portal.EnterpriseLeaseRequest]
   notifications : Array[@notifications.NotificationRecord]
@@ -286,6 +286,7 @@ pub(all) enum EnterpriseMessage {
   MemberInviteEmailChanged(String)
   SubmitMemberInvite
   DismissMemberInviteSecret
+  CopyMemberInviteSecret
   CopyOneTimeApiKeySecret
   TestPersonalTrialApiKey
   TestSavedTrialApiKey(String)
@@ -369,7 +370,7 @@ pub fn default_state(now_unix_ms : Int64) -> EnterpriseState {
     model_connection_import: None,
     member_invite_email: "",
     member_invite_secret: None,
-    member_invite_loading: false,
+    member_invite_status: MemberInviteIdle,
     agreements: [],
     lease_requests: [],
     notifications: [],
@@ -1495,16 +1496,24 @@ pub fn EnterpriseState::update(
       }
     SubmitApiKeyIssue | TestPersonalTrialApiKey | TestSavedTrialApiKey(_) =>
       { ..self, loading: true, success_message: None, error_message: None, }
-    MemberInviteEmailChanged(value) => { ..self, member_invite_email: value, }
-    SubmitMemberInvite =>
+    MemberInviteEmailChanged(value) if !(self.member_invite_status
+      is MemberInviteSubmitting(_)) =>
       {
         ..self,
-        member_invite_loading: true,
-        success_message: None,
-        error_message: None,
+        member_invite_email: value,
+        member_invite_status: MemberInviteIdle,
       }
-    DismissMemberInviteSecret => { ..self, member_invite_secret: None, }
-    CopyOneTimeApiKeySecret
+    DismissMemberInviteSecret if self.member_invite_secret is Some(_) =>
+      {
+        ..self,
+        member_invite_secret: None,
+        member_invite_status: MemberInviteIdle,
+      }
+    MemberInviteEmailChanged(_)
+    | SubmitMemberInvite
+    | DismissMemberInviteSecret
+    | CopyMemberInviteSecret
+    | CopyOneTimeApiKeySecret
     | CopyFirstCallExample
     | CopyDetail(_)
     | ExportCosts => self
@@ -2926,10 +2935,6 @@ fn account_access_view(
     "active"
   }
   let history = ordered_keys.filter(key => !primary_key(key))
-  let company_active = state.organizations.any(value => {
-    value.organization.organization_id == membership.organization_id &&
-    value.organization.state == Active
-  })
   let personal_trial_available = match state.trial {
     Some(trial) if trial.organization_id == membership.organization_id &&
       trial.revoked_unix_ms is None =>
@@ -3073,88 +3078,7 @@ fn account_access_view(
         },
       ]),
     ]),
-    if membership.active && membership.roles.contains(OrganizationAdministrator) {
-      @html.details(
-        class="api-key-panel ln-advanced",
-        open=state.member_invite_loading ||
-          state.member_invite_secret is Some(_) ||
-          state.member_invite_email != "",
-        [
-          @html.summary(
-            copy(state.locale, "Invite a company member", "邀请企业成员"),
-          ),
-          @html.div(class="field", [
-            @html.label(
-              for_="member-invite-email",
-              copy(state.locale, "Teammate email", "同事邮箱"),
-            ),
-            @html.input(
-              id="member-invite-email",
-              value=state.member_invite_email,
-              maxlength=320,
-              on_input=text_command(emit, value => {
-                MemberInviteEmailChanged(value)
-              }),
-            ),
-          ]),
-          if company_active {
-            @html.nothing
-          } else {
-            @html.p(
-              class="notice is-warning",
-              copy(
-                state.locale,
-                "Company registration is awaiting platform review. You can invite members after approval.",
-                "企业注册正在等待平台管理员审核；审核通过后即可邀请成员。",
-              ),
-            )
-          },
-          @html.button(
-            type_="button",
-            class="primary-button",
-            disabled=!company_active ||
-              state.member_invite_loading ||
-              !state.member_invite_email.contains("@"),
-            on_click=command(emit, SubmitMemberInvite),
-            if state.member_invite_loading {
-              copy(
-                state.locale,
-                "Creating invitation…",
-                "正在创建邀请…",
-              )
-            } else {
-              copy(
-                state.locale,
-                "Create member invitation",
-                "创建成员邀请",
-              )
-            },
-          ),
-          match state.member_invite_secret {
-            Some(secret) =>
-              @html.div(class="terms-acceptance", [
-                @html.p(
-                  copy(
-                    state.locale,
-                    "Copy this one-time invitation code and send it to the teammate. It will not be displayed again.",
-                    "请复制一次性邀请码并发送给同事；关闭后不再显示。",
-                  ),
-                ),
-                @html.code(secret),
-                @html.button(
-                  type_="button",
-                  class="quiet-button",
-                  on_click=command(emit, DismissMemberInviteSecret),
-                  copy(state.locale, "Done", "完成"),
-                ),
-              ])
-            None => @html.nothing
-          },
-        ],
-      )
-    } else {
-      @html.nothing
-    },
+    member_invite_view(state, membership, emit),
     @html.section(class="api-key-panel", [
       @html.div(class="section-heading", [
         @html.div([@html.h2(enterprise_copy(state.locale, ApiKeys))]),
