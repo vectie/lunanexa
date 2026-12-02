@@ -63,6 +63,26 @@ bounded read-only grant search and require the exact matching record. Keep
 other pages usable while checking and never re-enable a revoked row from an
 older page response.
 
+Account actions send the reviewed public account view. Check it under the
+account mutation lock before dependent key revocation. A lost reply requires
+one exact account read, without repeating the write. A paged response can
+arrive later with an older account revision. The exact read has a dedicated
+`/view` segment, since existing named account collections can also be valid
+account IDs.
+The account and key stores persist independently. If account persistence
+fails after successful key revocation, the keys remain revoked and the
+account/session changes roll back. Use the exact account read for recovery.
+
+Filter enterprise lease history by tenant and organization before applying
+the member's role. A revoked membership remains historical ownership
+evidence for restoring its lease requests. Live portal authority still
+requires an active membership. An older controller cannot restore a snapshot
+with this previously unsupported history after revocation.
+On the customer portal, only denial from the selected company's authority read
+starts organization recovery. Clear its projections before the account-level
+list request and invalidate late replies. A sole remaining company still
+requires an explicit choice in this recovery flow.
+
 The minimal controller image has no `sha256sum`. After a host-binary rollout,
 verify the ready Deployment's hostPath and hash that mounted source on the
 management host. Check pod readiness and compare live service observations
@@ -72,6 +92,8 @@ For macOS-to-Linux browser release archives, use `COPYFILE_DISABLE=1` and
 `tar --no-xattrs`. Linux otherwise extracts companion files beside the two
 digest-named bundles and the OCI packer rejects the extra files. Use the
 existing `model-catalog-ui-` tag prefix for the browser registry publisher.
+Detached browser builds need the pinned OFL Noto Sans SC asset from
+`install-open-contract-fonts.mbtx`. The bundle copier verifies its SHA-256.
 Check the management node's DiskPressure condition before a rollout. OCI tar
 exports are disposable once the matching layout, blobs and registry digest
 are available. Staging accumulated enough duplicate exports to prevent

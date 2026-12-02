@@ -50,6 +50,29 @@ test "membership denial immediately retires A, preserves the session and asks be
     @enterprise_ui.selected_organization_header(recovering.portal),
     None,
   )
+  let polling = { ..model, portal: { ..model.portal, route: LeaseRequests, }, }
+  assert_true(waiting_for_lease_approval(polling))
+  let (poll_recovering, _) = apply_rental_wait(
+    polling,
+    polling.contract_poll_generation,
+    organization_id,
+    5,
+    Ok(MembershipDenied(organization_id)),
+    emit,
+  )
+  assert_eq(poll_recovering.portal.route, SelfService)
+  assert_eq(poll_recovering.portal.membership, None)
+  assert_true(poll_recovering.portal.lease_requests.is_empty())
+  let (late_poll, cmd) = apply_rental_wait(
+    poll_recovering,
+    polling.contract_poll_generation,
+    organization_id,
+    5,
+    Ok(MembershipDenied(organization_id)),
+    emit,
+  )
+  assert_true(late_poll == poll_recovering)
+  debug_inspect(cmd, content="[]")
   let (waiting, cmd) = update(recovering, Portal(Navigate(Models)), emit)
   assert_eq(waiting.portal.route, SelfService)
   assert_eq(@enterprise_ui.selected_organization_header(waiting.portal), None)
