@@ -2162,6 +2162,7 @@ pub(all) struct ConsoleState {
   qualified_services : Array[QualifiedServiceRow]
   offline_commerce : @offline_commerce.OfflineCommerceState
   contract_documents : @contract_documents.ContractDocumentsState
+  contract_approval_request : String?
   production_readiness : ProductionReadinessState
   confirmation : Confirmation?
   error_message : String?
@@ -2449,6 +2450,7 @@ pub fn default_state() -> ConsoleState {
       @i18n.default_locale(),
       actor_owner=ManagerOperator,
     ),
+    contract_approval_request: None,
     production_readiness: {
       ready: false,
       loading: true,

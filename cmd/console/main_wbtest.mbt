@@ -1280,6 +1280,10 @@ test "contract approval and governance controls route through the operator shell
     decided_unix_ms: None,
     decision_reason: None,
   }
+  let packet = {
+    ..@ui.demo_state().contract_documents.packets[0],
+    packet_id: approval.packet_id,
+  }
   let model : AppModel = {
     endpoint: "http://127.0.0.1:4174",
     credential: "operator-b-token",
@@ -1292,6 +1296,7 @@ test "contract approval and governance controls route through the operator shell
     alerts_window: Today,
     console: {
       ..@ui.default_state(),
+      operator_authenticated: true,
       route: ContractDocuments,
       contract_documents: {
         ..@contract_documents.default_state(
@@ -1299,9 +1304,10 @@ test "contract approval and governance controls route through the operator shell
           actor_owner=ManagerOperator,
         ),
         approvals: [approval],
+        packets: [packet],
       },
     },
-    console_read_groups: Map([]),
+    console_read_groups: Map([(ContractReads, ReadReady)]),
     next_directive_generation: 1L,
     contract_preview_generation: 0L,
     model_import_poll_generation: 0L,

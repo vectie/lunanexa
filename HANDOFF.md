@@ -20,6 +20,11 @@ the existing workload deadline plus a short reply window. A send timeout leaves
 the outcome unknown, retains the draft and releases the UI. Keep the current
 scope fences and avoid replaying the workload automatically.
 
+Match second-review receipts to the exact approval and invalidate ContractReads
+even when the operator left the review page. Drop pre-decision prefetches for
+the contract snapshot. Preserve the selected packet and same-revision edits on
+reentry, and refresh contract records only when a linked page is current.
+
 ## 2026-12-02 · Workflow and lifecycle review
 
 See [portal review ledger](docs/PORTAL_SIMPLIFICATION.md#2026-12-02-全面复审).

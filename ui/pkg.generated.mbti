@@ -612,6 +612,7 @@ pub(all) struct ConsoleState {
   qualified_services : Array[QualifiedServiceRow]
   offline_commerce : @offline_commerce.OfflineCommerceState
   contract_documents : @contract_documents.ContractDocumentsState
+  contract_approval_request : String?
   production_readiness : ProductionReadinessState
   confirmation : Confirmation?
   error_message : String?

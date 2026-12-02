@@ -322,6 +322,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
       @i18n.default_locale(),
       actor_owner=ManagerOperator,
     ),
+    contract_approval_request: None,
     production_readiness: {
       ready: false,
       loading: false,

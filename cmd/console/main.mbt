@@ -641,6 +641,17 @@ extern "js" fn prefetch_get(urls : FixedArray[String], token : String) -> Unit =
   #| }
 
 ///|
+extern "js" fn discard_prefetched_get(url : String) -> Unit =
+  #| (url) => {
+  #|   const cache = globalThis.__lunanexaGetCache;
+  #|   if (cache && Object.prototype.hasOwnProperty.call(cache, url)) {
+  #|     const pending = cache[url];
+  #|     delete cache[url];
+  #|     pending.catch(() => {});
+  #|   }
+  #| }
+
+///|
 /// The GET side of `request`: consume the prefetched promise for this exact URL
 /// when one is outstanding, and issue the request only when there is none. The
 /// entry is removed as it is taken, so a later refresh still reads fresh data.
@@ -701,9 +712,7 @@ fn console_read_group_paths(
     // Offer reads are bounded and explicitly bypass the prefetch cache.
     HostedApiReads => []
     ContractReads =>
-      [
-        "/v1/contract-documents/manifest/catalog", "/v1/contract-documents/operator/snapshot",
-      ]
+      ["/v1/contract-documents/manifest/catalog", CONTRACT_SNAPSHOT_PATH]
     CommerceReads =>
       if commercial_organization == "" {
         [
@@ -1468,6 +1477,7 @@ async fn load_console(
       locale,
       actor_owner=ManagerOperator,
     ),
+    contract_approval_request: None,
     production_readiness,
     confirmation: None,
     error_message: None,
@@ -1986,11 +1996,7 @@ async fn load_console_contract_reads(
     ),
   )
   let contract_snapshot : @contractdoc.ContractDocumentSnapshot = @json.from_json(
-    parse_console_json(
-      request(
-        "GET", endpoint, "/v1/contract-documents/operator/snapshot", token,
-      ),
-    ),
+    parse_console_json(request("GET", endpoint, CONTRACT_SNAPSHOT_PATH, token)),
   )
   let contract_packets = contract_snapshot.packets
   let contract_approvals = contract_snapshot.approvals.filter(approval => {
@@ -2482,11 +2488,15 @@ fn merge_console_group_read(
     GroupContracts(payload) =>
       {
         ..current,
-        contract_documents: merge_contract_read(
-          current.contract_documents,
-          payload.documents,
-          current.locale,
-        ),
+        contract_documents: {
+          ..merge_contract_read(
+            current.contract_documents,
+            payload.documents,
+            current.locale,
+          ),
+          loading: payload.documents.loading ||
+          current.contract_approval_request is Some(_),
+        },
       }
     GroupCommerce(payload) => {
       let previous = current.offline_commerce
@@ -2578,7 +2588,8 @@ priv enum LoadOutcome {
   ContractPacketUpdated(@contractdoc.ContractPacket)
   ContractLifecycleComplete(@i18n.Locale, @contractdoc.ContractPacket, String)
   ContractApprovalRequested(@i18n.Locale)
-  ContractApprovalDecided(@i18n.Locale, String)
+  ContractApprovalChecked(String, String, ContractApprovalResult)
+  ContractGovernanceExported(@i18n.Locale, String)
   ContractActionFailed(@i18n.Locale, String)
   ContractConflict(@i18n.Locale)
   ContractPreviewLoaded(Int64, @contractdoc.ContractPreviewDocument)
@@ -2818,6 +2829,7 @@ fn merge_loaded_console(
       locale: current.locale,
       preview_loading: false,
     },
+    contract_approval_request: current.contract_approval_request,
     success_message: current.success_message,
   }
 }
@@ -3098,62 +3110,6 @@ fn operator_contract_lifecycle_command(
 }
 
 ///|
-#warnings("-unused_value")
-fn operator_contract_approval_command(
-  model : AppModel,
-  approval_id : String,
-  approve : Bool,
-  reason : String,
-  emit : @rabbita.Emit[AppMessage],
-) -> @rabbita.Cmd {
-  @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
-    try {
-      let (path, body) = if approve {
-        ("/v1/contract-documents/operator/approvals/\{approval_id}:approve", "")
-      } else {
-        (
-          "/v1/contract-documents/operator/approvals/\{approval_id}:reject",
-          ({ "reason": reason } : Json).stringify(),
-        )
-      }
-      let _ = request("POST", model.endpoint, path, model.credential, body~)
-      ContractApprovalDecided(
-        model.console.locale,
-        console_copy(
-          model.console.locale,
-          if approve {
-            "Approval granted; the transition was applied."
-          } else {
-            "Approval request rejected."
-          },
-          if approve {
-            "已批准；过渡操作已执行。"
-          } else {
-            "审批请求已拒绝。"
-          },
-        ),
-      )
-    } catch {
-      error =>
-        if http_status_is(error, 409) {
-          ContractConflict(model.console.locale)
-        } else {
-          ContractActionFailed(
-            model.console.locale,
-            console_copy(
-              model.console.locale,
-              "Contract approval decision failed.",
-              "合同审批决定失败。",
-            ),
-          )
-        }
-    } noraise {
-      value => value
-    }
-  })
-}
-
-///|
 fn contract_governance_export_command(
   model : AppModel,
   tenant_ref : String,
@@ -3177,7 +3133,7 @@ fn contract_governance_export_command(
         "lunanexa-contract-governance-\{tenant_ref}.json",
         response,
       )
-      ContractApprovalDecided(
+      ContractGovernanceExported(
         model.console.locale,
         console_copy(
           model.console.locale,
@@ -4337,7 +4293,7 @@ fn console_session_lost(model : AppModel) -> AppModel {
     cluster_poll_generation: model.cluster_poll_generation + 1L,
     console_read_groups: Map([]),
     console: {
-      ..model.console,
+      ..clear_contract_approval_request(model.console),
       loading: false,
       operator_authenticated: false,
       approving_organization: None,
@@ -4376,6 +4332,11 @@ fn update_live(
 ) -> (AppModel, @rabbita.Cmd) {
   match message {
     GatewaySessionLoaded(session) => {
+      let console = if session.session_token == model.credential {
+        model.console
+      } else {
+        clear_contract_approval_request(model.console)
+      }
       let next = {
         ..model,
         credential: session.session_token,
@@ -4386,7 +4347,7 @@ fn update_live(
         login_password: "",
         personal_login: false,
         console: {
-          ..model.console,
+          ..console,
           loading: true,
           error_message: None,
           success_message: None,
@@ -4465,7 +4426,7 @@ fn update_live(
           model_import_poll_generation: model.model_import_poll_generation + 1L,
           cluster_poll_generation: model.cluster_poll_generation + 1L,
           console: {
-            ..model.console,
+            ..clear_contract_approval_request(model.console),
             operator_authenticated: false,
             capacity_planner: @capacity_planner.interrupt_refresh(
               model.console.capacity_planner,
@@ -4484,7 +4445,7 @@ fn update_live(
           model_import_poll_generation: model.model_import_poll_generation + 1L,
           cluster_poll_generation: model.cluster_poll_generation + 1L,
           console: {
-            ..model.console,
+            ..clear_contract_approval_request(model.console),
             operator_authenticated: false,
             capacity_planner: @capacity_planner.interrupt_refresh(
               model.console.capacity_planner,
@@ -5511,12 +5472,17 @@ fn update_live(
         ]),
       )
     }
-    Outcome(LoadFailed(dispatched_locale, message, authentication_rejected~)) =>
+    Outcome(LoadFailed(dispatched_locale, message, authentication_rejected~)) => {
+      let console = if authentication_rejected {
+        clear_contract_approval_request(model.console)
+      } else {
+        model.console
+      }
       (
         {
           ..model,
           console: {
-            ..model.console,
+            ..console,
             loading: false,
             cluster_snapshot_stale: true,
             operator_authenticated: model.console.operator_authenticated &&
@@ -5534,6 +5500,7 @@ fn update_live(
         },
         @rabbita.none,
       )
+    }
     Outcome(LocalCopyComplete(ok)) =>
       (
         {
@@ -6126,7 +6093,9 @@ fn update_live(
         },
         load_command(model, emit),
       )
-    Outcome(ContractApprovalDecided(dispatched_locale, message)) =>
+    Outcome(ContractApprovalChecked(id, credential, result)) =>
+      apply_contract_approval_result(model, id, credential, result, emit)
+    Outcome(ContractGovernanceExported(dispatched_locale, message)) =>
       (
         {
           ..model,
@@ -6141,8 +6110,8 @@ fn update_live(
                   model.console.locale,
                   dispatched_locale,
                   message,
-                  "Contract approval decision recorded.",
-                  "合同审批决定已记录。",
+                  "Contract governance report downloaded.",
+                  "合同治理报表已下载。",
                 ),
               ),
             },
@@ -6456,6 +6425,11 @@ fn update_live(
     Console(Navigate(route)) => {
       scroll_console_top()
       let console = dismiss_membership_review(model.console)
+      let documents = if route != model.console.route {
+        dismiss_contract_approval_confirmation(console.contract_documents)
+      } else {
+        console.contract_documents
+      }
       let next = {
         ..model,
         console: {
@@ -6463,6 +6437,7 @@ fn update_live(
           route,
           navigation_open: false,
           confirmation: None,
+          contract_documents: documents,
           account_check: clear_account_review(model.console.account_check),
           error_message: None,
           success_message: None,
@@ -9418,12 +9393,7 @@ fn update_live(
               @rabbita.none,
             )
           } else {
-            (
-              next,
-              operator_contract_approval_command(
-                model, approval_id, true, "", emit,
-              ),
-            )
+            start_contract_approval(model, action, approval_id, None, emit)
           }
         RejectApproval(approval_id, reason) =>
           if model.demo_mode {
@@ -9449,11 +9419,12 @@ fn update_live(
               @rabbita.none,
             )
           } else {
-            (
-              next,
-              operator_contract_approval_command(
-                model, approval_id, false, reason, emit,
-              ),
+            start_contract_approval(
+              model,
+              action,
+              approval_id,
+              Some(reason),
+              emit,
             )
           }
         _ =>
