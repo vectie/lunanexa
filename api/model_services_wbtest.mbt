@@ -354,3 +354,163 @@ async test "adoption bounds an unreachable status probe and keeps durable intent
   assert_true(retained.holds_resources())
   assert_eq(reopened.service(healthy.service_id).unwrap().observed, Running)
 }
+
+///|
+async test "stalled model service control retains its claim and releases other nodes" {
+  for stalled_step in ["status", "stop"] {
+    let root = @fs.tmpdir(prefix="service-control-timeout-")
+    defer @fs.rmdir(root, recursive=true)
+    let path = root + "/deployments.json"
+    let deployments = @deployment_store.FileDeploymentStore::open(
+      path, "fixture-secret",
+    )
+    let portal = @portal_store.FilePortalStore::open(root + "/portal.json")
+    ignore(
+      portal.put_membership({
+        membership_id: "membership-admin",
+        subject_ref: "admin",
+        tenant_ref: "tenant-a",
+        organization_id: "org-a",
+        roles: [OrganizationAdministrator],
+        active: true,
+        created_unix_ms: @async.now(),
+      }),
+    )
+    let slow : @deployment.ModelServiceInstance = {
+      service_id: "slow",
+      model_alias: "model-a",
+      artifact_digest: "sha256:" + "a".repeat(64),
+      owner: {
+        tenant_ref: "tenant-a",
+        organization_id: "org-a",
+        reservation_id: None,
+      },
+      node_ids: ["node-a"],
+      runtime_kind: ProcessGroup,
+      binding_ref: "slow-adapter",
+      exclusive: true,
+      generation: 4L,
+      desired_running: true,
+      observed: Running,
+      updated_unix_ms: @async.now(),
+    }
+    deployments.adopt_service(slow)
+    deployments.adopt_service({
+      ..slow,
+      service_id: "healthy",
+      model_alias: "model-b",
+      owner: { tenant_ref: "", organization_id: "", reservation_id: None, },
+      node_ids: ["node-b"],
+      binding_ref: "healthy-adapter",
+      desired_running: false,
+      observed: Stopped,
+    })
+    let runtime = @runtimes.OpenAiTextRuntime::new(
+      "https://fixture.invalid/v1/responses",
+      "",
+      "v1",
+      "sha256:" + "b".repeat(64),
+      slow.artifact_digest,
+    )
+    let entered : @async.Queue[Unit] = Queue(kind=Unbounded)
+    let stalled : @async.Queue[String] = Queue(kind=Unbounded)
+    let calls = []
+    let mut cancelled = false
+    let service = ApiService::new(
+        @store.FileStore::open(root + "/state.json"),
+        runtime,
+        "operator",
+        "inference",
+        "node",
+        "test",
+      )
+      .with_deployment_store(deployments)
+      .with_portal_store(portal)
+      .with_runtime_controls({
+        "slow-adapter": action => {
+          calls.push(action)
+          if action == stalled_step {
+            defer {
+              cancelled = true
+            }
+            entered.put(())
+            stalled.get()
+          } else {
+            "Running"
+          }
+        },
+        "healthy-adapter": action => {
+          if action == "status" {
+            "Stopped"
+          } else {
+            "Running"
+          }
+        },
+      })
+    @async.with_timeout(15000, () => {
+      @async.with_task_group <| group => {
+        let stop_result = group.spawn(() => {
+          if stalled_step == "status" {
+            let reply = service.handle(
+              Post,
+              "/v1/portal/self/model-services/slow:stop",
+              {
+                "Authorization": "Bearer inference",
+                "X-LunaNexa-Subject": "admin",
+              },
+              "{}",
+            )
+            assert_eq(reply.status, 409)
+            assert_true(
+              @json.parse(reply.body)
+              is {
+                "error": { "code": "ServiceConflict", "retryable": true, .. },
+                ..
+              },
+            )
+          } else {
+            try
+              service.apply_model_service_action(
+                "slow",
+                "stop",
+                control_timeout_ms=100,
+              )
+            catch {
+              @async.TimeoutError => ()
+              error => raise error
+            } noraise {
+              _ => fail("stalled dispatch reported success")
+            }
+          }
+        })
+        entered.get()
+        let reply = service.handle(
+          Post,
+          "/v1/model-services/healthy:start",
+          { "Authorization": "Bearer operator" },
+          "{}",
+        )
+        assert_eq(reply.status, 200)
+        assert_true(cancelled)
+        stop_result.wait()
+      }
+    })
+    assert_eq(
+      calls,
+      if stalled_step == "status" {
+        ["status"]
+      } else {
+        ["status", "stop"]
+      },
+    )
+    let reopened = @deployment_store.FileDeploymentStore::open(
+      path, "fixture-secret",
+    )
+    let stop = reopened.service("slow").unwrap()
+    assert_eq(stop.generation, slow.generation + 1L)
+    assert_false(stop.desired_running)
+    assert_eq(stop.observed, Unknown)
+    assert_true(stop.holds_resources())
+    assert_eq(reopened.service("healthy").unwrap().observed, Running)
+  }
+}

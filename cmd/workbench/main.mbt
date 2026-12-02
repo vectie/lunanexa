@@ -230,6 +230,9 @@ extern "js" fn random_identifier(prefix : String) -> String =
   #| }
 
 ///|
+let workbench_read_timeout_ms = 10000
+
+///|
 extern "js" fn request_promise(
   verb : String,
   url : String,
@@ -237,8 +240,10 @@ extern "js" fn request_promise(
   subject_ref : String,
   body : String,
   csrf : String,
+  timeout_ms : Int32,
+  response_limit : Int32,
 ) -> @js.Promise[@js.Value] =
-  #| async (verb, url, token, subject, body, csrf) => {
+  #| async (verb, url, token, subject, body, csrf, timeout, responseLimit) => {
   #|   const headers = {
   #|     "Accept": "application/json",
   #|     "Content-Type": "application/json"
@@ -246,64 +251,46 @@ extern "js" fn request_promise(
   #|   if (token) headers["Authorization"] = `Bearer ${token}`;
   #|   if (csrf) headers["X-LunaNexa-CSRF"] = csrf;
   #|   if (subject) headers["X-LunaNexa-Subject"] = subject;
-  #|   const response = await fetch(url, {
-  #|     method: verb,
-  #|     headers,
-  #|     credentials: "same-origin",
-  #|     cache: "no-store",
-  #|     redirect: "error",
-  #|     body: verb === "GET" ? undefined : body
-  #|   });
-  #|   const text = await response.text();
-  #|   if (text.length > 1048576) throw new Error("response limit");
+  #|   const workload = verb === "POST";
+  #|   const controller = new AbortController();
+  #|   const timer = setTimeout(() => controller.abort(), timeout);
+  #|   let response, text;
+  #|   try {
+  #|     response = await fetch(url, {
+  #|       method: verb,
+  #|       headers,
+  #|       credentials: "same-origin",
+  #|       cache: "no-store",
+  #|       redirect: "error",
+  #|       signal: controller.signal,
+  #|       body: workload ? body : undefined
+  #|     });
+  #|     text = await response.text();
+  #|   } catch (error) {
+  #|     if (!controller.signal.aborted) throw error;
+  #|     const denied = response?.status === 401 || response?.status === 403;
+  #|     const code = denied
+  #|       ? (response.status === 401 ? "Unauthenticated" : "Unauthorized")
+  #|       : (workload ? "WorkbenchWorkloadUnconfirmed" : "WorkbenchConnectionTimedOut");
+  #|     return JSON.stringify({public_error: {
+  #|       status: denied ? response.status : 408,
+  #|       code,
+  #|       message: "", retryable: false
+  #|     }});
+  #|   } finally {
+  #|     clearTimeout(timer);
+  #|   }
+  #|   if (text.length > responseLimit) throw new Error("response limit");
   #|   if (response.ok) return text;
   #|   let parsed = {};
   #|   try { parsed = JSON.parse(text); } catch (_) {}
-  #|   const source = parsed && typeof parsed.error === "object" ? parsed.error : {};
-  #|   const candidate = typeof parsed?.error === "string" ? parsed.error : source?.code;
-  #|   const code = typeof candidate === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(candidate)
+  #|   const source = parsed && typeof parsed.error === "object" ? parsed.error : null;
+  #|   const candidate = workload ? source?.code : typeof parsed?.error === "string" ? parsed.error : source?.code;
+  #|   const code = typeof candidate === "string" && (workload ? candidate.length <= 64 : /^[A-Za-z0-9_-]{1,64}$/.test(candidate))
   #|     ? candidate : "RequestRejected";
-  #|   return JSON.stringify({public_error: {
-  #|     status: response.status, code,
-  #|     message: "", retryable: response.status >= 500
-  #|   }});
-  #| }
-
-///|
-extern "js" fn workload_promise(
-  url : String,
-  token : String,
-  subject_ref : String,
-  body : String,
-  csrf : String,
-) -> @js.Promise[@js.Value] =
-  #| async (url, token, subject, body, csrf) => {
-  #|   const headers = {
-  #|     "Accept": "application/json",
-  #|     "Content-Type": "application/json"
-  #|   };
-  #|   if (token) headers["Authorization"] = "Bearer " + token;
-  #|   if (csrf) headers["X-LunaNexa-CSRF"] = csrf;
-  #|   if (subject) headers["X-LunaNexa-Subject"] = subject;
-  #|   const response = await fetch(url, {
-  #|     method: "POST",
-  #|     headers,
-  #|     credentials: "same-origin",
-  #|     cache: "no-store",
-  #|     redirect: "error",
-  #|     body
-  #|   });
-  #|   const text = await response.text();
-  #|   if (text.length > 1048576) throw new Error("response limit");
-  #|   if (response.ok) return text;
-  #|   let parsed = {};
-  #|   try { parsed = JSON.parse(text); } catch (_) {}
-  #|   const source = parsed && typeof parsed.error === "object" ? parsed.error : {};
-  #|   const code = typeof source.code === "string" && source.code.length <= 64
-  #|     ? source.code : "RequestRejected";
-  #|   const message = typeof source.message === "string" && source.message.length <= 256
+  #|   const message = workload && typeof source?.message === "string" && source.message.length <= 256
   #|     ? source.message : "";
-  #|   const retryable = source.retryable === true;
+  #|   const retryable = workload ? source?.retryable === true : response.status >= 500;
   #|   return JSON.stringify({
   #|     public_error: {
   #|       status: response.status,
@@ -340,6 +327,8 @@ async fn request(
     subject_ref,
     body,
     session.map(s => s.csrf_token).unwrap_or(""),
+    workbench_read_timeout_ms,
+    1048576,
   ).wait()
   let text : String = value.cast()
   validate_bootstrap_reply(text, path)
@@ -370,6 +359,7 @@ async fn workload_request(
   token : String,
   subject_ref : String,
   body : String,
+  deadline_unix_ms : Int64,
 ) -> String {
   let base = if endpoint.has_suffix("/") {
     endpoint[:-1].to_owned()
@@ -386,12 +376,24 @@ async fn workload_request(
   } else {
     "/v1/workloads"
   }
-  let value = workload_promise(
+  let remaining_ms = deadline_unix_ms - current_unix_ms()
+  guard remaining_ms > 0L else {
+    raise WorkbenchClientError::PublicRejected(
+      "WorkbenchConnectionTimedOut", "", "", false, false,
+    )
+  }
+  // The workload runtime budget stays unchanged. Allow a bounded grace period
+  // for the response after LunaNexa's own execution deadline.
+  let timeout_ms = (remaining_ms + 10000L).to_int()
+  let value = request_promise(
+    "POST",
     "\{base}\{path}",
     session.map(s => s.session_token).unwrap_or(token),
     subject_ref,
     body,
     session.map(s => s.csrf_token).unwrap_or(""),
+    timeout_ms,
+    1048576,
   ).wait()
   value.cast()
 }
@@ -617,6 +619,22 @@ fn public_failure_message(
         "工作负载未被接受，或未返回有效的公开响应。",
       )
     PublicDetail(code, message, retryable) => {
+      if code == "WorkbenchConnectionTimedOut" {
+        return app_copy(
+          locale, "The connection timed out. Try connecting again.", "连接超时，请重新连接。",
+        )
+      }
+      if code == "WorkbenchConnectionUnavailable" {
+        return app_copy(
+          locale, "The workspace connection is temporarily unavailable. Try connecting again.",
+          "工作区连接暂不可用，请重新连接。",
+        )
+      }
+      if code == "WorkbenchWorkloadUnconfirmed" {
+        return app_copy(
+          locale, "The response timed out. The request may have completed.", "等待响应超时。此次请求可能已执行。",
+        )
+      }
       let detail = if code == "Unauthenticated" && message == "" {
         app_copy(
           locale, "Sign in again through the enterprise portal, then reconnect this workbench.",
@@ -726,6 +744,7 @@ async fn send_workload(
     token,
     subject_ref,
     envelope.to_json().stringify(),
+    envelope.deadline_unix_ms,
   )
   let response_json = @json.parse(response_text)
   let response : @contracts.WorkloadResponse = @json.from_json(response_json) catch {
@@ -855,30 +874,37 @@ fn send_command(
     emit(Outcome(ConnectionBoundOutcome(model.clock_generation, outcome)))
   }
   @rabbita.perform(complete, async fn() noraise {
-    let outcome = try
-      send_workload(
-        model.endpoint,
-        model.scoped_token,
-        model.subject_ref,
-        model.workbench,
-      )
-    catch {
-      WorkbenchClientError::PublicRejected(
-        code,
-        message,
-        receipt,
-        stale,
-        retryable,
-      ) => PublicFailure(PublicDetail(code, message, retryable), receipt, stale)
-      _ => PublicFailure(WorkloadResponseInvalid, "", false)
-    } noraise {
-      result => RequestCompleted(result)
-    }
     DraftBoundOutcome(
       model.workbench.draft_import_generation,
-      InputBoundOutcome(model.workbench.draft_revision, outcome),
+      InputBoundOutcome(
+        model.workbench.draft_revision,
+        send_workload_outcome(model),
+      ),
     )
   })
+}
+
+///|
+async fn send_workload_outcome(model : AppModel) -> ClientOutcome noraise {
+  try
+    send_workload(
+      model.endpoint,
+      model.scoped_token,
+      model.subject_ref,
+      model.workbench,
+    )
+  catch {
+    WorkbenchClientError::PublicRejected(
+      code,
+      message,
+      receipt,
+      stale,
+      retryable,
+    ) => PublicFailure(PublicDetail(code, message, retryable), receipt, stale)
+    _ => PublicFailure(WorkloadResponseInvalid, "", false)
+  } noraise {
+    result => RequestCompleted(result)
+  }
 }
 
 ///|

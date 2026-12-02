@@ -102,3 +102,47 @@ test "deployment metadata enables only the page API origin" {
     @browser_transport.endpoint_allowed("http://platform.example:5003"),
   )
 }
+
+///|
+extern "js" fn install_gateway_fixture() -> () -> Unit =
+  #| () => {
+  #|   const originalFetch = globalThis.fetch;
+  #|   const location = globalThis.location;
+  #|   const waitForAbort = signal => new Promise((_, reject) => {
+  #|     const rejectAbort = () => reject(new Error("fixture aborted"));
+  #|     if (signal.aborted) rejectAbort();
+  #|     else signal.addEventListener("abort", rejectAbort, {once:true});
+  #|   });
+  #|   globalThis.location = {pathname:"/mana/"};
+  #|   globalThis.fetch = async (url, options) => {
+  #|     if (options.credentials !== "same-origin" || options.redirect !== "error") throw new Error("invalid gateway policy");
+  #|     if (url === "/mana/auth/session" && options.method === "GET") return waitForAbort(options.signal);
+  #|     if (url === "/mana/auth/password" && options.method === "POST") return {status:200,text:() => waitForAbort(options.signal)};
+  #|     if (url === "/mana/auth/rejected") return {status:403,text:async () => "denied"};
+  #|     throw new Error("unexpected gateway request");
+  #|   };
+  #|   return () => {
+  #|     globalThis.fetch = originalFetch;
+  #|     if (location === undefined) delete globalThis.location; else globalThis.location = location;
+  #|   };
+  #| }
+
+///|
+async test "gateway deadline covers headers and bodies while preserving a real denial" {
+  let restore = install_gateway_fixture()
+  defer restore()
+  for (path, payload) in [("/auth/session", ""), ("/auth/password", "{}")] {
+    let timed_out : String = @browser_transport.gateway_request(
+        "/mana", path, payload, 20,
+      )
+      .wait()
+      .cast()
+    assert_eq(timed_out, "{\"status\":0,\"body\":\"\"}")
+  }
+  let denied : String = @browser_transport.gateway_request(
+      "/mana", "/auth/rejected", "", 1000,
+    )
+    .wait()
+    .cast()
+  assert_eq(denied, "{\"status\":403,\"body\":\"denied\"}")
+}

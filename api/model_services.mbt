@@ -360,10 +360,15 @@ async fn ApiService::observe_service_binding(
 }
 
 ///|
+// Use the existing process-group control window, distinct from readiness.
+let model_service_control_timeout_ms : Int32 = 150000
+
+///|
 async fn ApiService::apply_model_service_action(
   self : ApiService,
   id : String,
   action : String,
+  control_timeout_ms~ : Int32 = model_service_control_timeout_ms,
 ) -> @deployment.ModelServiceInstance {
   guard self.deployment_store is Some(store) &&
     store.service(id) is Some(current) else {
@@ -407,11 +412,24 @@ async fn ApiService::apply_model_service_action(
   guard self.runtime_controls.get(current.binding_ref) is Some(control) else {
     raise Failure("runtime adapter unavailable")
   }
-  // Execution mechanics differ; admission, intent and retry semantics do not.
-  let before = control("status")
-  let already_satisfied = (action == "start" && before == "Running") ||
-    (action == "stop" && before == "Stopped")
-  let state = if already_satisfied { before } else { control(action) }
+  // A stalled adapter must release the cluster's shared admission lock. The
+  // generation-fenced cleanup above retains the claim if dispatch is uncertain.
+  let (state, already_satisfied) = @async.with_timeout(control_timeout_ms, () => {
+    let before = self.observe_service_binding(
+      current.runtime_kind,
+      current.binding_ref,
+    )
+    let already_satisfied = (action == "start" && before == "Running") ||
+      (action == "stop" && before == "Stopped")
+    (
+      if already_satisfied {
+        before
+      } else {
+        control(action)
+      },
+      already_satisfied,
+    )
+  })
   let observed = runtime_state(state)
   store.observe_service(id, desired.generation, observed, @async.now())
   guard observed != Unknown else { raise Failure("runtime state unavailable") }

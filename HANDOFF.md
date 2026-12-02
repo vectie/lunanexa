@@ -1,5 +1,25 @@
 # Product simplification — 2026-11-04
 
+## 2026-12-03 · Runtime control deadline
+
+Apply adapter deadlines on the shared start/stop path as well as on adoption
+and reconciliation. Process group HTTP requests can stay open when a host
+stops responding. Without a controller deadline, they hold the resource lock
+and delay changes on other nodes. Preserve the service generation and claim
+when a timed-out dispatch may have reached the adapter.
+
+## 2026-12-03 · Browser request deadlines
+
+Session restore and password exchange both set a gateway cookie. Wait for the
+bounded restore to settle before an operator submits credentials. Keep HTTP
+refusals and transport timeouts distinct. A registration timeout may follow a
+successful account create.
+
+Workbench read and send deadlines include the response body. The browser uses
+the existing workload deadline plus a short reply window. A send timeout leaves
+the outcome unknown, retains the draft and releases the UI. Keep the current
+scope fences and avoid replaying the workload automatically.
+
 ## 2026-12-02 · Workflow and lifecycle review
 
 See [portal review ledger](docs/PORTAL_SIMPLIFICATION.md#2026-12-02-全面复审).

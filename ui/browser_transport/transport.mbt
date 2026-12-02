@@ -33,3 +33,39 @@ extern "js" fn configured_http_origin() -> String =
 pub fn endpoint_allowed(endpoint : String) -> Bool {
   allows(endpoint, page_origin(), configured_http_origin())
 }
+
+///|
+/// Read a small same-origin authentication reply, including its HTTP status.
+/// The deadline includes body delivery and applies equally to failed replies.
+pub extern "js" fn gateway_request(
+  site : String,
+  path : String,
+  body : String,
+  timeout_ms : Int32,
+) -> @js.Promise[@js.Value] =
+  #| async (site, path, body, timeoutMs) => {
+  #|   const prefix = globalThis.location?.pathname?.startsWith(`${site}/`) ? site : "";
+  #|   const controller = new AbortController();
+  #|   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  #|   try {
+  #|     const headers = { "Accept": "application/json" };
+  #|     if (body) headers["Content-Type"] = "application/json";
+  #|     const response = await fetch(`${prefix}${path}`, {
+  #|       method: body ? "POST" : "GET",
+  #|       headers,
+  #|       credentials: "same-origin",
+  #|       cache: "no-store",
+  #|       redirect: "error",
+  #|       signal: controller.signal,
+  #|       body: body || undefined,
+  #|     });
+  #|     const text = await response.text();
+  #|     if (text.length > 4096) throw new Error("gateway reply exceeds its bound");
+  #|     return JSON.stringify({ status: response.status, body: text });
+  #|   } catch (error) {
+  #|     if (controller.signal.aborted) return JSON.stringify({ status: 0, body: "" });
+  #|     throw error;
+  #|   } finally {
+  #|     clearTimeout(timer);
+  #|   }
+  #| }

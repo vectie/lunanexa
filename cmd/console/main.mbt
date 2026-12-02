@@ -233,11 +233,11 @@ priv struct GatewayBrowserSession {
 }
 
 ///|
-/// What the gateway's username/password route answered. The status is kept
+/// What the gateway's authentication route answered. The status is kept
 /// apart from the body so a rejected login can be reported without echoing
 /// anything the gateway did not deliberately send.
 #derive(FromJson)
-priv struct PasswordLoginOutcome {
+priv struct GatewayAuthOutcome {
   status : Int32
   body : String
 }
@@ -445,28 +445,6 @@ extern "js" fn request_promise(
   #| }
 
 ///|
-extern "js" fn gateway_session_promise() -> @js.Promise[@js.Value] =
-  #| async () => {
-  #|   const prefix = globalThis.location?.pathname?.startsWith("/mana/") ? "/mana" : "";
-  #|   const response = await fetch(`${prefix}/auth/session`, {
-  #|     method: "GET",
-  #|     headers: { "Accept": "application/json" },
-  #|     credentials: "same-origin",
-  #|     cache: "no-store",
-  #|     redirect: "error"
-  #|   });
-  #|   if (response.status === 401 || response.status === 404) return "";
-  #|   if (response.status === 403) {
-  #|     const body = await response.json();
-  #|     if (body.error === "operator-access-denied") return "operator-access-denied";
-  #|   }
-  #|   if (!response.ok) throw new Error(`gateway session HTTP ${response.status}`);
-  #|   const text = await response.text();
-  #|   if (text.length > 4096) throw new Error("gateway session response exceeds its bound");
-  #|   return text;
-  #| }
-
-///|
 extern "js" fn gateway_logout_promise(
   csrf_token : String,
 ) -> @js.Promise[@js.Value] =
@@ -481,30 +459,6 @@ extern "js" fn gateway_logout_promise(
   #|     redirect: "error"
   #|   });
   #|   if (!response.ok && response.status !== 401) throw new Error(`gateway logout HTTP ${response.status}`);
-  #| }
-
-///|
-/// Submit the operator's username and password to the same-origin gateway.
-/// The audience is fixed by the caller, so the page cannot ask for the
-/// customer portal's audience from the operator page.
-extern "js" fn password_login_promise(
-  username : String,
-  password : String,
-  audience : String,
-) -> @js.Promise[@js.Value] =
-  #| async (username, password, audience) => {
-  #|   if (!username || !password) return JSON.stringify({ status: 0, body: "" });
-  #|   const prefix = globalThis.location?.pathname?.startsWith("/mana/") ? "/mana" : "";
-  #|   const response = await fetch(`${prefix}/auth/password`, {
-  #|     method: "POST",
-  #|     headers: { "Accept": "application/json", "Content-Type": "application/json" },
-  #|     credentials: "same-origin",
-  #|     cache: "no-store",
-  #|     redirect: "error",
-  #|     body: JSON.stringify({ username, password, audience })
-  #|   });
-  #|   const text = await response.text();
-  #|   return JSON.stringify({ status: response.status, body: text.slice(0, 4096) });
   #| }
 
 ///|
@@ -3596,13 +3550,21 @@ fn gateway_session_bootstrap_command(
 ) -> @rabbita.Cmd {
   @rabbita.perform(message => emit(message), async fn() noraise {
     try {
-      let text : String = gateway_session_promise().wait().cast()
-      if text == "operator-access-denied" {
+      let text : String = @browser_transport.gateway_request(
+          "/mana", "/auth/session", "", 8000,
+        )
+        .wait()
+        .cast()
+      let outcome : GatewayAuthOutcome = @json.from_json(@json.parse(text))
+      if outcome.status == 403 &&
+        password_login_error_code(outcome.body) == "operator-access-denied" {
         OperatorLoginRefused(locale, operator_access_denied_notice(locale))
-      } else if text == "" {
+      } else if outcome.status != 200 {
         GatewaySessionUnavailable
       } else {
-        let session : GatewayBrowserSession = @json.from_json(@json.parse(text))
+        let session : GatewayBrowserSession = @json.from_json(
+          @json.parse(outcome.body),
+        )
         if !session.session_token.has_prefix("lnxs_") ||
           session.csrf_token.trim() == "" ||
           session.expires_unix_ms <= current_unix_ms() {
@@ -3635,8 +3597,13 @@ fn password_login_error_code(body : String) -> String {
 ///|
 fn password_login_refusal(
   locale : @i18n.Locale,
-  outcome : PasswordLoginOutcome,
+  outcome : GatewayAuthOutcome,
 ) -> String {
+  if outcome.status == 0 {
+    return console_copy(
+      locale, "Sign-in timed out. Try again.", "登录超时，请重试。",
+    )
+  }
   match password_login_error_code(outcome.body) {
     "invalid-credentials" =>
       console_copy(
@@ -3688,10 +3655,20 @@ fn operator_login_command(
 ) -> @rabbita.Cmd {
   @rabbita.perform(message => emit(message), async fn() noraise {
     try {
-      let text : String = password_login_promise(username, password, "operator")
+      let body : Json = {
+        "username": username,
+        "password": password,
+        "audience": "operator",
+      }
+      let text : String = @browser_transport.gateway_request(
+          "/mana",
+          "/auth/password",
+          body.stringify(),
+          45000,
+        )
         .wait()
         .cast()
-      let outcome : PasswordLoginOutcome = @json.from_json(@json.parse(text))
+      let outcome : GatewayAuthOutcome = @json.from_json(@json.parse(text))
       if outcome.status != 200 {
         OperatorLoginRefused(locale, password_login_refusal(locale, outcome))
       } else {
@@ -4417,7 +4394,11 @@ fn update_live(
       }
       (next, load_command(next, emit))
     }
-    GatewaySessionUnavailable => (model, @rabbita.none)
+    GatewaySessionUnavailable =>
+      (
+        { ..model, console: { ..model.console, loading: false, }, },
+        @rabbita.none,
+      )
     PersonalLoginRequested =>
       (
         {
@@ -4432,7 +4413,7 @@ fn update_live(
     LoginPasswordChanged(value) =>
       ({ ..model, login_password: value, }, @rabbita.none)
     OperatorLoginSubmitted => {
-      if !operator_login_draft_complete(model) {
+      if model.console.loading || !operator_login_draft_complete(model) {
         return (model, @rabbita.none)
       }
       let next = {
@@ -10275,7 +10256,7 @@ fn login_view(
                 !operator_login_draft_complete(model) ||
                 model.console.loading,
               if model.console.loading {
-                console_copy(locale, "Signing in…", "正在登录…")
+                console_copy(locale, "Checking sign-in…", "正在验证…")
               } else {
                 console_copy(locale, "Sign in", "登录")
               },
@@ -10415,7 +10396,7 @@ fn main {
     console: {
       ..@ui.default_state(),
       locale,
-      loading: open_mode,
+      loading: true,
       offline_commerce: { ..@ui.default_state().offline_commerce, locale, },
     },
     console_read_groups: Map([]),

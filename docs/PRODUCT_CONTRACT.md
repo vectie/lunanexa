@@ -8,6 +8,11 @@ signed identity contact slot remains wire compatible for both contact types.
 Optional bounded acquisition source, campaign and entry attributes are private
 administrator marketing records, never inputs to authorization or role grants.
 
+Both portals bound their gateway session restore and credential submissions,
+including the reply body. The operator can submit credentials after the session
+restore settles. A timed-out registration offers sign-in because the account
+may already exist.
+
 ## Operator list reads
 
 `POST /v1/operator/list-page` accepts the `operator_read.PageQuery` envelope:
@@ -105,6 +110,12 @@ and confirmed termination still come from runtime observation. For 10 minutes
 the portals follow that observation automatically and repeated requests for the
 same transition reuse the accepted generation. If confirmation is still
 missing at the deadline, the portal offers a status refresh.
+
+Before dispatch, both action routes use the same five-second adapter status
+probe as reconciliation. The probe and adapter command share a 150-second
+control deadline. A timeout returns retryable `ServiceConflict` with the
+runtime state unconfirmed. The service retains its resource claim until
+reconciliation obtains confirmed stop evidence.
 
 Runtime execution adapters describe Kubernetes deployments, host-configured
 process groups or signed node assignments. A service has one durable owner and

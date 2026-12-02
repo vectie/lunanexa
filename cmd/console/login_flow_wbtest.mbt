@@ -38,3 +38,25 @@ test "operator denial has a customer portal exit and does not modify credential 
   assert_true(html.contains("没有平台运维权限"))
   assert_true(html.contains("注册邮箱／登录名"))
 }
+
+///|
+test "operator password submission waits for session bootstrap and prevents repeats" {
+  let base = deferred_read_test_model(Overview)
+  let checking = {
+    ..base,
+    credential: "",
+    login_username: "fixture@example.test",
+    login_password: "fixture-password-123",
+    console: { ..base.console, loading: true, operator_authenticated: false, },
+  }
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  assert_true(update_live(checking, OperatorLoginSubmitted, emit).0 == checking)
+  let (ready, _) = update_live(checking, GatewaySessionUnavailable, emit)
+  assert_false(ready.console.loading)
+  assert_eq(ready.login_username, checking.login_username)
+  let (submitted, _) = update_live(ready, OperatorLoginSubmitted, emit)
+  assert_true(submitted.console.loading)
+  assert_true(
+    update_live(submitted, OperatorLoginSubmitted, emit).0 == submitted,
+  )
+}

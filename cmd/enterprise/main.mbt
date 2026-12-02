@@ -803,21 +803,6 @@ extern "js" fn request_promise(
   #| }
 
 ///|
-extern "js" fn gateway_session_promise() -> @js.Promise[@js.Value] =
-  #| async () => {
-  #|   const prefix = globalThis.location?.pathname?.startsWith("/user/") ? "/user" : "";
-  #|   const response = await fetch(`${prefix}/auth/session`, {
-  #|     method: "GET",
-  #|     headers: { "Accept": "application/json" },
-  #|     credentials: "same-origin",
-  #|     cache: "no-store",
-  #|     redirect: "error",
-  #|   });
-  #|   if (!response.ok) throw new Error(`gateway session HTTP ${response.status}`);
-  #|   return await response.text();
-  #| }
-
-///|
 extern "js" fn gateway_logout_promise(
   csrf_token : String,
 ) -> @js.Promise[@js.Value] =
@@ -837,51 +822,16 @@ extern "js" fn gateway_logout_promise(
   #| }
 
 ///|
-/// Submit the customer's username and password to the same-origin gateway.
-/// The audience is fixed here, so the portal cannot ask the operator page's
-/// audience from a customer form. The password is read at submit time and goes
-/// straight into the request; it is never placed in a URL or browser storage.
-extern "js" fn password_login_promise(
-  username : String,
-  password : String,
-) -> @js.Promise[@js.Value] =
-  #| async (username, password) => {
-  #|   if (!username || !password) return JSON.stringify({ status: 0, body: "" });
-  #|   const prefix = globalThis.location?.pathname?.startsWith("/user/") ? "/user" : "";
-  #|   const response = await fetch(`${prefix}/auth/password`, {
-  #|     method: "POST",
-  #|     headers: { "Accept": "application/json", "Content-Type": "application/json" },
-  #|     credentials: "same-origin",
-  #|     cache: "no-store",
-  #|     redirect: "error",
-  #|     body: JSON.stringify({ username, password, audience: "enterprise" })
-  #|   });
-  #|   const text = await response.text();
-  #|   return JSON.stringify({ status: response.status, body: text.slice(0, 4096) });
-  #| }
-
-///|
-/// Ask the gateway to create the account and sign it in. Registration and
-/// sign-in answer with the same session document, so the portal treats a
-/// successful registration as a successful sign-in.
-extern "js" fn registration_promise(
-  email : String,
+/// Build the registered contact field with the gateway's phone syntax.
+extern "js" fn registration_body(
+  contact : String,
   display_name : String,
   password : String,
-) -> @js.Promise[@js.Value] =
-  #| async (email, displayName, password) => {
-  #|   if (!email || !displayName || !password) return JSON.stringify({ status: 0, body: "" });
-  #|   const prefix = globalThis.location?.pathname?.startsWith("/user/") ? "/user" : "";
-  #|   const response = await fetch(`${prefix}/auth/register`, {
-  #|     method: "POST",
-  #|     headers: { "Accept": "application/json", "Content-Type": "application/json" },
-  #|     credentials: "same-origin",
-  #|     cache: "no-store",
-  #|     redirect: "error",
-  #|     body: JSON.stringify({ ...(/^(?:\+86)?1\d{10}$/.test(email.trim()) ? {phone:email.trim()} : {email:email.trim()}), display_name: displayName, password, audience: "enterprise", acquisition:{source:'portal-direct',campaign:'none',entry:'/user/'} })
-  #|   });
-  #|   const text = await response.text();
-  #|   return JSON.stringify({ status: response.status, body: text.slice(0, 4096) });
+) -> String =
+  #| (contact, displayName, password) => {
+  #|   const value = contact.trim();
+  #|   const identity = /^(?:\+86)?1\d{10}$/.test(value) ? {phone:value} : {email:value};
+  #|   return JSON.stringify({ ...identity, display_name: displayName, password, audience: "enterprise", acquisition: {source:"portal-direct", campaign:"none", entry:"/user/"} });
   #| }
 
 ///| The raw one-time capability lives only in this browser operation. It is
@@ -2288,8 +2238,18 @@ fn bootstrap_command(
   let generation = model.session_generation
   @rabbita.perform(result => emit(result), async fn() noraise {
     try {
-      let body : String = gateway_session_promise().wait().cast()
-      let session : GatewayBrowserBootstrap = @json.from_json(@json.parse(body))
+      let text : String = @browser_transport.gateway_request(
+          "/user", "/auth/session", "", 8000,
+        )
+        .wait()
+        .cast()
+      let outcome : GatewayAuthOutcome = @json.from_json(@json.parse(text))
+      guard outcome.status == 200 else {
+        return BootstrapUnavailable(generation)
+      }
+      let session : GatewayBrowserBootstrap = @json.from_json(
+        @json.parse(outcome.body),
+      )
       if !session.session_token.has_prefix("lnxs_") ||
         session.session_token == rejected_token ||
         session.csrf_token == "" ||
@@ -2357,6 +2317,18 @@ fn gateway_auth_refusal(
   outcome : GatewayAuthOutcome,
   registering : Bool,
 ) -> String {
+  if outcome.status == 0 {
+    return if registering {
+      portal_copy(
+        locale, "Registration is unconfirmed. Try signing in with this account.",
+        "注册结果尚未确认，请尝试用该账号登录。",
+      )
+    } else {
+      portal_copy(
+        locale, "Sign-in timed out. Try again.", "登录超时，请重试。",
+      )
+    }
+  }
   match gateway_auth_error_code(outcome.body) {
     "email-taken" =>
       portal_copy(
@@ -2446,9 +2418,28 @@ fn gateway_auth_command(
   @rabbita.perform(result => emit(result), async fn() noraise {
     try {
       let text : String = if registering {
-        registration_promise(email, display_name, password).wait().cast()
+        @browser_transport.gateway_request(
+          "/user",
+          "/auth/register",
+          registration_body(email, display_name, password),
+          45000,
+        )
+        .wait()
+        .cast()
       } else {
-        password_login_promise(email, password).wait().cast()
+        let body : Json = {
+          "username": email,
+          "password": password,
+          "audience": "enterprise",
+        }
+        @browser_transport.gateway_request(
+          "/user",
+          "/auth/password",
+          body.stringify(),
+          45000,
+        )
+        .wait()
+        .cast()
       }
       let outcome : GatewayAuthOutcome = @json.from_json(@json.parse(text))
       guard outcome.status == 200 || outcome.status == 201 else {
@@ -6833,7 +6824,7 @@ fn app_view(
   let shell_styles =
     #|:root{color-scheme:dark}body{margin:0;background:#071016;color:#ecf5f2;font:14px/1.5 Inter,"PingFang SC","Noto Sans SC",system-ui,sans-serif}
     #|.login-gate{box-sizing:border-box;min-height:100vh;padding:clamp(1rem,5vw,3rem);display:grid;place-items:center;background:#071016}.login-card{box-sizing:border-box;width:min(28rem,100%);padding:clamp(1.25rem,4vw,2rem);border:1px solid #29424f;border-radius:1rem;background:#0d1820;box-shadow:0 1rem 3rem rgba(0,0,0,.2)}.login-brand{display:flex;align-items:center;gap:.75rem;margin-bottom:1.75rem;font-size:.85rem}.login-brand img{flex:none}.login-card h1{margin:0 0 1.5rem;font-size:1.5rem;line-height:1.25}
-    #|.login-sso-note{padding:.6rem .75rem;border-left:3px solid #7ee0bd;background:rgba(126,224,189,.06)}.sso-start{min-height:44px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:.65rem 1rem;border:1px solid #35505f;border-radius:.55rem;color:#ecf5f2;text-decoration:none;font-weight:650}.sso-start:hover{background:#172b35}.bootstrap-status{color:#9db0b6;text-align:center}
+    #|.login-sso-note{padding:.6rem .75rem;border-left:3px solid #7ee0bd;background:rgba(126,224,189,.06)}.sso-start{min-height:44px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:.65rem 1rem;border:1px solid #35505f;border-radius:.55rem;color:#ecf5f2;text-decoration:none;font-weight:650}.sso-start:hover{background:#172b35}
     #|.development-fallback{margin-top:1.5rem;border:1px solid #29424f;border-radius:.6rem}.development-fallback summary{min-height:44px;box-sizing:border-box;padding:.7rem .8rem;cursor:pointer;font-weight:650;color:#9db0b6}.development-form{display:grid;gap:1rem;padding:0 1rem 1rem}.login-card>.development-form{padding:0}.development-form label{display:block;margin-bottom:.35rem;font-weight:650}.development-form input{width:100%;min-height:44px;box-sizing:border-box;padding:.65rem .75rem;border:1px solid #35505f;border-radius:.55rem;background:#071218;color:#ecf5f2;font:inherit}.development-form button,.session-strip button{min-height:44px;padding:.65rem 1rem;border:1px solid #35bd8d;border-radius:.55rem;background:#7ee0bd;color:#06251a;font:inherit;font-weight:750;cursor:pointer}.development-form button:disabled{opacity:.45;cursor:not-allowed}
     #|.login-actions{display:grid;gap:.5rem}.login-actions button[type=button]{background:transparent;color:#b7cacb;border-color:transparent}.login-actions button[type=button]:hover{background:#172b35}.password-requirements{margin:.4rem 0 0;color:#9db0b6;font-size:.8rem}.login-card :is(button,a,input,select,summary):focus-visible{outline:2px solid #7ee0bd;outline-offset:3px}.login-divider{display:flex;align-items:center;gap:.6rem;margin:1.15rem 0;color:#9db0b6;font-size:.8rem}.login-divider::before,.login-divider::after{height:1px;flex:1;background:#29424f;content:""}
     #|.development-warning,.login-error{margin:.75rem 0 0;padding:.75rem;border-radius:.55rem}.development-warning{color:#f1c66c;background:rgba(241,198,108,.08)}.login-error{color:#ffadad;background:rgba(241,111,111,.1)}.session-strip{position:relative;z-index:45;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.65rem 1rem;border-bottom:1px solid #223743;background:#09151c;color:#9db0b6}.session-strip strong{color:#ecf5f2}.session-strip p{margin:0}.session-strip button{background:transparent;color:#ecf5f2;border-color:#35505f}.demo-flag{position:fixed;z-index:45;right:1rem;top:1rem;padding:.45rem .65rem;border:1px solid rgba(126,224,189,.3);border-radius:999px;background:#0b1720;color:#7ee0bd;font:800 .65rem/1 system-ui}
@@ -6987,7 +6978,9 @@ fn app_view(
                       model.register_display_name.trim() == ""
                     ),
                   if model.connecting {
-                    portal_copy(locale, "Connecting…", "正在连接…")
+                    portal_copy(
+                      locale, "Checking sign-in…", "正在验证…",
+                    )
                   } else if model.registering {
                     portal_copy(locale, "Create account", "创建账户")
                   } else {
@@ -7020,15 +7013,6 @@ fn app_view(
               href="/auth/oidc/start?audience=enterprise",
               portal_copy(locale, "Organization sign-in", "组织账户登录"),
             )
-          },
-          if model.connecting {
-            @html.p(
-              class="bootstrap-status",
-              attrs=@html.Attrs::build().role("status").aria_live("polite"),
-              portal_copy(locale, "Signing in…", "正在登录…"),
-            )
-          } else {
-            @html.nothing
           },
           match model.portal.error_message {
             Some(message) =>

@@ -13,6 +13,7 @@ if [ "${LUNANEXA_RUN_POSTGRES_TEST:-0}" = "1" ]; then
   sh scripts/postgres-integration-test.sh
 fi
 moon check --target js --warn-list +73 --deny-warn
+moon test ui/browser_transport --target js --warn-list +73 --deny-warn
 moon test ui --target js --warn-list +73 --deny-warn
 moon test ui/workbench --target js --warn-list +73 --deny-warn
 moon test ui/enterprise --target js --warn-list +73 --deny-warn
