@@ -1432,8 +1432,8 @@ fn update(
             Some(
               app_copy(
                 workbench.locale,
-                "Create a text API key in MaaS, then refresh the workspace.",
-                "请在 MaaS 创建文本 API 密钥，然后刷新工作区。",
+                "Create a key for a company text model in MaaS, then refresh the workspace.",
+                "请在 MaaS 为企业文本模型创建密钥，然后刷新工作区。",
               ),
             )
           } else {

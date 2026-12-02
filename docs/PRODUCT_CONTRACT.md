@@ -661,7 +661,7 @@ The workspace is one role-aware experience, not a shared unisolated process or
 filesystem: organization/project boundaries remain enforced. Platform
 administration does not disclose passwords or raw user secrets.
 
-On the company portal, a developer opens the workbench from WebIDE under the
+On the company portal, a developer opens the workbench from Applications under the
 selected company. The browser restores the same-origin account session and
 reads `GET /v1/portal/self/workbench` using that organization. Readiness needs
 the current company membership, a tenant grant and a TextGenerate lease. The

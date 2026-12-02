@@ -10897,11 +10897,11 @@
           "items": [
             {
               "title": "Open the company workbench",
-              "text": "Sign in to the enterprise portal, select your company, then open WebIDE → Open developer workbench. The workbench checks access using the current session."
+              "text": "Sign in to the enterprise portal, select your company, then open Applications → Open developer workbench. The workbench checks access using the current session."
             },
             {
               "title": "Choose a key and model",
-              "text": "The workbench uses a text API key from the selected company. If several keys are available, choose the one for your billing project. If none are available, open MaaS from the workbench, create a key and refresh. Your administrator can enable workspace access when a grant or lease is missing."
+              "text": "Choose the key for your billing project if several are available. If none are available, open MaaS, create a key for a company text model and refresh the workbench. Third-party offers use the MaaS API. Your administrator can enable workspace access when a grant or lease is missing."
             },
             {
               "title": "Edit locally",
