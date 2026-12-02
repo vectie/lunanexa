@@ -46,9 +46,12 @@ extern "js" fn fake_quick_deployment_fetch(
   post_body : String,
   get_status : Int32,
   get_body : String,
+  stall_post : Bool,
 ) -> (Bool) -> String =
-  #| (postStatus, postBody, getStatus, getBody) => {
+  #| (postStatus, postBody, getStatus, getBody, stallPost) => {
   #|   const original = globalThis.fetch;
+  #|   const originalTimer = globalThis.setTimeout;
+  #|   if (stallPost) globalThis.setTimeout = (callback, delay) => originalTimer(callback, delay === 15000 ? 0 : delay);
   #|   const requests = [];
   #|   globalThis.fetch = async (url, options) => {
   #|     const target = new URL(url);
@@ -57,10 +60,16 @@ extern "js" fn fake_quick_deployment_fetch(
   #|     requests.push({ path: target.pathname, method: options.method, body: options.body ? JSON.parse(options.body) : null });
   #|     const [status, body] = options.method === "POST" ? [postStatus, postBody] : [getStatus, getBody];
   #|     if (!status) throw new Error("dropped response");
-  #|     return { ok: status >= 200 && status < 300, status, text: async () => body };
+  #|     const text = stallPost && options.method === "POST"
+  #|       ? () => new Promise((_, reject) => options.signal.addEventListener("abort", () => reject(new Error("body timed out")), {once: true}))
+  #|       : async () => body;
+  #|     return { ok: status >= 200 && status < 300, status, text };
   #|   };
   #|   return restore => {
-  #|     if (restore) globalThis.fetch = original;
+  #|     if (restore) {
+  #|       globalThis.fetch = original;
+  #|       globalThis.setTimeout = originalTimer;
+  #|     }
   #|     return JSON.stringify(requests);
   #|   };
   #| }
@@ -149,7 +158,7 @@ async test "quick deployments match the complete typed receipt and only read aft
   for
     (submit, post_status, post_body, get_status, get_body, expected, count) in cases {
     let captured = fake_quick_deployment_fetch(
-      post_status, post_body, get_status, get_body,
+      post_status, post_body, get_status, get_body, false,
     )
     defer ignore(captured(true))
     match (check_quick_deployment(model, intent, submit~), expected) {
@@ -184,6 +193,19 @@ async test "quick deployments match the complete typed receipt and only read aft
       })
     }
   }
+  let stalled = fake_quick_deployment_fetch(
+    401,
+    "",
+    200,
+    Json(accepted).stringify(),
+    true,
+  )
+  defer ignore(stalled(true))
+  assert_true(
+    check_quick_deployment(model, intent, submit=true)
+    is DeploymentSessionExpired,
+  )
+  assert_true(@json.parse(stalled(false)) is [{ "method": "POST", .. }])
 }
 
 ///|

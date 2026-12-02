@@ -433,7 +433,13 @@ extern "js" fn request_promise(
   #|       signal: controller?.signal,
   #|       body: verb === "GET" ? undefined : body
   #|     });
-  #|     const text = await response.text();
+  #|     let text;
+  #|     try {
+  #|       text = await response.text();
+  #|     } catch (error) {
+  #|       if (!controller?.signal.aborted || response.ok) throw error;
+  #|       text = "";
+  #|     }
   #|     if (!response.ok) {
   #|       const detail = text.slice(0, 1024).replace(/[\r\n\t]+/g, " ");
   #|       throw new Error(`HTTP ${response.status}${detail ? `: ${detail}` : ""}`);
