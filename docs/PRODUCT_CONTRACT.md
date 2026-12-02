@@ -40,6 +40,11 @@ request bodies remain supported. An operator can read the exact current view
 with `GET /v1/accounts/{account_id}/view` after a missing mutation reply. The portal
 does not repeat the write while reconciling the selected account.
 
+Account changes that revoke credentials and personal trial API requests
+share an ordering before either store is written. Trial quota is charged
+only for the same active trial, bound key and eligible account that passed
+admission. A denied request does not consume the trial or key quota.
+
 An access record includes the public `membership` when available. Its active
 state is independent of WebIDE readiness. The operator console sends the
 reviewed membership as `expected_membership` to

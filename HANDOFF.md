@@ -76,6 +76,12 @@ account IDs.
 The account and key stores persist independently. If account persistence
 fails after successful key revocation, the keys remain revoked and the
 account/session changes roll back. Use the exact account read for recovery.
+Account mutations can hold the account store while revoking API keys. Personal
+trial-key admission can hold the access store while consuming shared trial
+quota. Order those two operations before taking either store lock. Preserve
+the exact trial and bound key selected during authorization when consuming
+quota. If that binding or the account role changed, deny the request before
+charging quota or dispatching it.
 
 Filter enterprise lease history by tenant and organization before applying
 the member's role. A revoked membership remains historical ownership

@@ -67,6 +67,7 @@ pub struct ApiService {
   model_pool : @model_pool.Pool?
   model_benchmark : ModelBenchmark?
   access_store : @access.AccessStore?
+  trial_account_mutex : @async.Mutex
   allow_legacy_unbound_access : Bool
   private_cloud_workspace_access : Bool
   management_database : @database.PostgresDatabase?
@@ -277,6 +278,7 @@ pub fn ApiService::new(
     stream_replay_cache: { retained: Map([]), units: 0, },
     audit_mutex: Mutex(),
     resource_mutex: Mutex(),
+    trial_account_mutex: Mutex(),
     reservation_host: None,
     gpu_container_offering: None,
     reservation_node_names: Map([]),
@@ -398,6 +400,7 @@ pub fn ApiService::with_registry(
     stream_replay_cache: { retained: Map([]), units: 0, },
     audit_mutex: Mutex(),
     resource_mutex: Mutex(),
+    trial_account_mutex: Mutex(),
     reservation_host: None,
     gpu_container_offering: None,
     reservation_node_names: Map([]),
@@ -520,6 +523,7 @@ pub fn ApiService::with_services(
     stream_replay_cache: { retained: Map([]), units: 0, },
     audit_mutex: Mutex(),
     resource_mutex: Mutex(),
+    trial_account_mutex: Mutex(),
     reservation_host: None,
     gpu_container_offering: None,
     reservation_node_names: Map([]),
@@ -644,6 +648,7 @@ pub fn ApiService::with_control_plane(
     stream_replay_cache: { retained: Map([]), units: 0, },
     audit_mutex: Mutex(),
     resource_mutex: Mutex(),
+    trial_account_mutex: Mutex(),
     reservation_host: None,
     gpu_container_offering: None,
     reservation_node_names: Map([]),

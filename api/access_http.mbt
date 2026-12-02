@@ -156,6 +156,43 @@ fn intersect_model_scope(
 }
 
 ///|
+/// Commit a trial-only request under the same outer lock as operator key
+/// revocation. The stores still validate the live key before charging the
+/// exact trial that authorized the request.
+async fn ApiService::consume_personal_trial_key(
+  self : ApiService,
+  secret : String,
+  scope : @access.ApiKeyScope,
+  model : String?,
+  trial : @account.TrialEntitlement,
+) -> @access.ApiAuthorization {
+  guard self.access_store is Some(store) &&
+    self.account_store is Some(accounts) &&
+    trial.api_key_id is Some(key_id) else {
+    raise @access.AccessError::Unauthorized
+  }
+  self.with_trial_account_lock(true, () => {
+    store.authorize(
+      secret,
+      scope,
+      tenant_ref=trial.tenant_ref,
+      model?,
+      @async.now(),
+      true,
+      unlimited_requests=trial.maximum_requests == 0L,
+      reserve_quota=legacy_consumed => {
+        accounts.consume_trial_request(
+          trial.trial_id,
+          legacy_consumed,
+          @async.now(),
+          expected_key_id=key_id,
+        )
+      },
+    )
+  })
+}
+
+///|
 async fn ApiService::api_key_check(
   self : ApiService,
   headers : Map[String, String],
@@ -327,31 +364,16 @@ async fn ApiService::api_key_details(
           None
         }
         let value = if consume {
-          if trial_active &&
-            dedicated_order is None &&
+          if dedicated_order is None &&
             !contract_active &&
-            self.account_store is Some(accounts) &&
-            accounts.active_trial_for_subject(preview.subject_ref, now)
-            is Some(trial) {
-            return KeyAuthorized({
-              authority: store.authorize(
-                secret,
-                scope,
-                tenant_ref=preview.tenant_ref,
-                model?,
-                now,
-                true,
-                unlimited_requests=trial.maximum_requests == 0L,
-                reserve_quota=legacy_consumed => {
-                  accounts.consume_trial_request(
-                    trial.trial_id,
-                    legacy_consumed,
-                    @async.now(),
-                  )
-                },
-              ),
-              allowed_models,
-            })
+            personal_trial is Some(trial) {
+            let authority = self.consume_personal_trial_key(
+              secret, scope, model, trial,
+            ) catch {
+              @access.AccessError::QuotaExceeded => return KeyQuotaExceeded
+              _ => return KeyDenied
+            }
+            return KeyAuthorized({ authority, allowed_models, })
           }
           match (tenant_ref, model) {
             (Some(tenant), Some(selected_model)) =>

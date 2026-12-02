@@ -163,7 +163,7 @@ pub async fn AccountStore::active_subject_has_role(Self, String, AccountRole) ->
 pub async fn AccountStore::active_trial_for_subject(Self, String, Int64) -> TrialEntitlement?
 pub async fn AccountStore::authorize(Self, String, Int64, required_role? : AccountRole) -> AccountAuthorization
 pub async fn AccountStore::bind_trial_api_key(Self, String, String, Int64) -> TrialEntitlement
-pub async fn AccountStore::consume_trial_request(Self, String, Int64, Int64) -> Bool
+pub async fn AccountStore::consume_trial_request(Self, String, Int64, Int64, expected_key_id? : String) -> Bool
 pub async fn AccountStore::create(Self, HumanAccount) -> AccountView
 pub async fn AccountStore::ensure_trial(Self, TrialEntitlementIntent, Int64, event_id? : String, operator_enrollment? : Bool) -> TrialEntitlement
 pub async fn AccountStore::event_for_tenant(Self, String) -> @event_trial.Policy?

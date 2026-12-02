@@ -82,6 +82,7 @@ pub struct ApiService {
   model_pool : @model_pool.Pool?
   model_benchmark : ModelBenchmark?
   access_store : @access.AccessStore?
+  trial_account_mutex : @async.Mutex
   allow_legacy_unbound_access : Bool
   private_cloud_workspace_access : Bool
   management_database : @database.PostgresDatabase?

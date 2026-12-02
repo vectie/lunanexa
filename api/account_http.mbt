@@ -122,6 +122,22 @@ async fn ApiService::revoke_account_credentials(
 }
 
 ///|
+/// These two operations acquire the account and access stores in opposite
+/// orders. Take a common outer lock before either operation takes a store lock.
+async fn[A] ApiService::with_trial_account_lock(
+  self : ApiService,
+  changes_credentials : Bool,
+  operation : async () -> A,
+) -> A {
+  if !changes_credentials {
+    return operation()
+  }
+  self.trial_account_mutex.acquire()
+  defer self.trial_account_mutex.release()
+  operation()
+}
+
+///|
 fn valid_account_roles(roles : Array[@account.AccountRole]) -> Bool {
   roles.length() > 0 &&
   roles.length() <= 3 &&
@@ -1151,11 +1167,14 @@ async fn ApiService::handle_accounts(
               )
           }
           let now = @async.now()
+          let revokes_keys = state == Suspended || state == Revoked
           let updated = try
-            accounts.set_state(account_id, state, now, expected_account?, before_commit=current => {
-              if state == Suspended || state == Revoked {
-                self.revoke_account_credentials(current.subject_ref, now)
-              }
+            self.with_trial_account_lock(revokes_keys, () => {
+              accounts.set_state(account_id, state, now, expected_account?, before_commit=current => {
+                if revokes_keys {
+                  self.revoke_account_credentials(current.subject_ref, now)
+                }
+              })
             })
           catch {
             error => return account_error(error)
@@ -1191,19 +1210,25 @@ async fn ApiService::handle_accounts(
             )
           }
           let now = @async.now()
+          let removes_access = !@account.role_allows(
+            intent.roles,
+            EnterpriseUser,
+          )
           let updated = try
-            accounts.set_roles(
-              account_id,
-              intent.roles,
-              now,
-              expected_account?,
-              before_commit=current => {
-                if @account.role_allows(current.roles, EnterpriseUser) &&
-                  !@account.role_allows(intent.roles, EnterpriseUser) {
-                  self.revoke_account_credentials(current.subject_ref, now)
-                }
-              },
-            )
+            self.with_trial_account_lock(removes_access, () => {
+              accounts.set_roles(
+                account_id,
+                intent.roles,
+                now,
+                expected_account?,
+                before_commit=current => {
+                  if removes_access &&
+                    @account.role_allows(current.roles, EnterpriseUser) {
+                    self.revoke_account_credentials(current.subject_ref, now)
+                  }
+                },
+              )
+            })
           catch {
             error => return account_error(error)
           } noraise {

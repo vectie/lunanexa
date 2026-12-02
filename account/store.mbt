@@ -597,6 +597,7 @@ pub async fn AccountStore::consume_trial_request(
   trial_id : String,
   legacy_consumed : Int64,
   now_unix_ms : Int64,
+  expected_key_id? : String,
 ) -> Bool {
   self.mutex.acquire()
   defer self.mutex.release()
@@ -608,6 +609,17 @@ pub async fn AccountStore::consume_trial_request(
     trial.starts_unix_ms <= now_unix_ms &&
     trial.expires_unix_ms > now_unix_ms &&
     trial.revoked_unix_ms is None else {
+    raise Unauthorized
+  }
+  if expected_key_id is Some(key_id) &&
+    (
+      trial.api_key_id != Some(key_id) ||
+      !self.accounts
+      .get(trial.account_id)
+      .map_or(false, owner => {
+        owner.state == Active && role_allows(owner.roles, EnterpriseUser)
+      })
+    ) {
     raise Unauthorized
   }
   let consumed = trial.consumed_requests.unwrap_or(0L).max(legacy_consumed)
