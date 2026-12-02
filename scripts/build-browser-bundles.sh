@@ -5,6 +5,7 @@ repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 output_root=${1:-"$repo_root/_build/browser-dist"}
 
 cd "$repo_root"
+moon run scripts/copy-open-contract-font-assets.mbtx -- "$repo_root" "$output_root"
 moon build cmd/console cmd/enterprise cmd/workbench cmd/installer-ui --target js --release --target-dir _build/browser-compiled
 
 # Workspace builds are module-qualified. Never package stale standalone output
@@ -78,7 +79,6 @@ cp assets/contracts/youthpolicy/undertaking-v1/moonleaf-preview-template.v1.json
 mkdir -p "$output_root/assets/contracts/youthpolicy/undertaking-ofl-v2"
 cp assets/contracts/youthpolicy/undertaking-ofl-v2/moonleaf-preview-template.v2.json "$output_root/assets/contracts/youthpolicy/undertaking-ofl-v2/moonleaf-preview-template.v2.json"
 cp assets/fonts/contract-fonts.css "$output_root/assets/fonts/contract-fonts.css"
-moon run scripts/copy-open-contract-font-assets.mbtx -- "$repo_root" "$output_root"
 moon run scripts/copy-private-contract-font-assets.mbtx -- "$repo_root" "$output_root"
 moon run scripts/prepare-browser-rollout.mbtx -- seed "$output_root"
 moon run scripts/verify-browser-bundle-output.mbtx -- "$repo_root" "$output_root"

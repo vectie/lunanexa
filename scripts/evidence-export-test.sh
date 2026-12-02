@@ -5,7 +5,7 @@ repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$repo_root"
 
 moon build cmd/evidence --target native
-binary="$repo_root/_build/native/debug/build/cmd/evidence/evidence.exe"
+binary="$repo_root/_build/native/debug/build/vectie/lunanexa/cmd/evidence/evidence.exe"
 test_directory=$(mktemp -d "${TMPDIR:-/tmp}/lunanexa-evidence-export.XXXXXX")
 trap 'rm -rf "$test_directory"' EXIT INT TERM
 

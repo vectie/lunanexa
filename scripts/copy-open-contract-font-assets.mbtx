@@ -15,11 +15,12 @@ async fn main {
   }
   let source = repo + "/assets/fonts/open/noto-sans-sc"
   let output = destination + "/assets/fonts/open/noto-sans-sc"
-  let font = @fs.read_file(source + "/NotoSansSC-Regular.ttf").binary()
-  guard @crypto.bytes_to_hex_string(@crypto.sha256(font.to_fixedarray())) ==
+  let font_path = source + "/NotoSansSC-Regular.ttf"
+  guard @fs.exists(font_path) &&
+    @crypto.bytes_to_hex_string(@crypto.sha256(@fs.read_file(font_path).binary().to_fixedarray())) ==
     "c7763f454946833081cc90e73186615f8e1189de9c5e5a5a8752871fd79fddbc" else {
     fail(
-      "OFL font missing or wrong version; run install-open-contract-fonts.mbtx",
+      "OFL font missing or invalid. Run moon run scripts/install-open-contract-fonts.mbtx -- REPO_ROOT /path/to/fonttools (4.60.2).",
     )
   }
   if !@fs.exists(output) {

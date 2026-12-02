@@ -86,10 +86,11 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 moon build cmd/control cmd/sim-node cmd/sim-runtime cmd/sim-seed --target native
-control_binary="$repo_root/_build/native/debug/build/cmd/control/control.exe"
-node_binary="$repo_root/_build/native/debug/build/cmd/sim-node/sim-node.exe"
-runtime_binary="$repo_root/_build/native/debug/build/cmd/sim-runtime/sim-runtime.exe"
-seed_binary="$repo_root/_build/native/debug/build/cmd/sim-seed/sim-seed.exe"
+native_build_dir="$repo_root/_build/native/debug/build/vectie/lunanexa/cmd"
+control_binary="$native_build_dir/control/control.exe"
+node_binary="$native_build_dir/sim-node/sim-node.exe"
+runtime_binary="$native_build_dir/sim-runtime/sim-runtime.exe"
+seed_binary="$native_build_dir/sim-seed/sim-seed.exe"
 
 env \
   LUNANEXA_SIMULATION_ONLY=1 \
@@ -175,6 +176,7 @@ start_controller() {
     LUNANEXA_LEASE_HELPER_RECEIPT_SECRET="simulation-helper-receipt-authority" \
     LUNANEXA_COSIGN_BINARY='/usr/bin/cosign' \
     LUNANEXA_COSIGN_PUBLIC_KEY_PATH="$simulation_directory/cosign.pub" \
+    LUNANEXA_COSIGN_TRUSTED_ROOT_PATH="$simulation_directory/trusted-root.json" \
     LUNANEXA_RUNTIME_CONCURRENCY=1 \
     "$control_binary" >>"$simulation_directory/controller-epoch-$epoch.log" 2>&1 &
   control_pid=$!
@@ -380,6 +382,18 @@ status=$(curl --silent --output "$simulation_directory/deployment-one-click-malf
   --header 'Content-Type: application/json' \
   --data '{' "$base_url/v1/service-deployments")
 test "$status" = '400'
+
+status=$(curl --silent --output "$simulation_directory/assignment-resource-conflict.json" \
+  --write-out '%{http_code}' --request PUT \
+  --header "Authorization: Bearer $operator_token" \
+  --header 'Content-Type: application/json' \
+  --data "$(assignment_body 1 "$assignment_expiry")" "$base_url/v1/assignments")
+test "$status" = '409'
+rg -q 'ResourceConflict' "$simulation_directory/assignment-resource-conflict.json"
+operator_post '/v1/service-deployments/deployment-one-click/rollback' '' \
+  "$simulation_directory/deployment-one-click-rolled-back.json"
+rg -q '"state":"RolledBack"' "$simulation_directory/deployment-one-click-rolled-back.json"
+wait_for_pattern '/v1/model-services' '"observed":"Stopped"'
 
 for index in 1 2 3 4; do
   body=$(assignment_body "$index" "$assignment_expiry")

@@ -116,7 +116,13 @@ bundle names serve the customer and management portals respectively.
 
 ## Local validation
 
-Run the consolidated repository gate:
+Generate the pinned browser font on a fresh checkout with FontTools 4.60.2.
+
+```sh
+moon run scripts/install-open-contract-fonts.mbtx -- "$PWD" /path/to/fonttools
+```
+
+Run the consolidated repository gate from that checkout.
 
 ```sh
 sh scripts/release-gate.sh

@@ -24,7 +24,13 @@ Use observed assignments and lease ownership for machine eligibility. Put
 empty-state labels in the rendered output so they do not become occupancy.
 Lease helper simulations resolve the MoonBit native binaries beneath the
 module-qualified build directory. Use the current output paths for both the
-helper and the fixture authorizer.
+helper and the fixture authorizer. The four-node simulation and evidence
+exporter also resolve binaries beneath `_build/native/debug/build/vectie/lunanexa/cmd`.
+The four-node fixture supplies the required trust-root reference and waits
+for its one-click deployment to report `Stopped` after rollback before it
+reassigns the GPU. Exercise the ownership conflict while the service holds it.
+Browser bundles validate the pinned OFL font before compiling. On a clean
+checkout, use the MoonBit font installer with FontTools 4.60.2 to reproduce it.
 
 Use the existing machine clock to expire signed quotes and payment links.
 On a lost order receipt, look up the exact signed order in the issuing company
