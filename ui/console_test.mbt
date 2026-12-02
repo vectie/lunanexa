@@ -1815,6 +1815,26 @@ test "leases route keeps owner, resource, status, expiry, and action together" {
 }
 
 ///|
+test "exclusive leases show issuer outage only with readiness evidence and an active lease" {
+  let base = console_state(Leases)
+  let ready = base.production_readiness
+  let blocked = { ..ready, blocker_codes: ["CredentialBrokerUnavailable"], }
+  let message = "SSH credential issuer is unavailable."
+  let html = @ui.render({ ..base, production_readiness: blocked, })
+  assert_true(html.contains(message))
+  assert_false(html.contains("Request SSH credentials"))
+  for
+    unchecked in [
+      base,
+      { ..base, production_readiness: { ..blocked, loading: true, }, },
+      { ..base, production_readiness: { ..blocked, error: Some("offline"), }, },
+      { ..base, production_readiness: blocked, exclusive_node_leases: [], },
+    ] {
+    assert_false(@ui.render(unchecked).contains(message))
+  }
+}
+
+///|
 test "exclusive lease termination confirmation explains cleanup quarantine" {
   let state = console_state(Leases)
   let html = @ui.render({

@@ -136,6 +136,13 @@ redemption, and `Recoverable` afterward while the lease remains valid. An `Activ
 lease alone never produces a false “ready to redeem” state. Production
 readiness also requires current signed health evidence from the external
 issuer; the controller's handoff store and issuer URL do not satisfy that gate.
+During an active lease's access window, an optional `waiting_reason` explains
+`Pending`.
+`IssuerUnavailable` means the request path lacks configuration or current
+issuer evidence, `AwaitingOperator` means the request path is ready for an
+operator to submit the intent, and `IssuerQueued` means the exact lease
+generation has an unexpired, undispatched request. The reason is omitted on
+older responses and does not grant redemption authority.
 
 Customers may end their own access early with
 `POST /v1/machine-access/self/{lease_ref}:terminate`. The request must carry the

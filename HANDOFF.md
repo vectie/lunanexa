@@ -1,5 +1,14 @@
 # Product simplification — 2026-11-04
 
+## 2026-12-03 · SSH handoff status
+
+Keep active lease status separate from SSH availability. A pending handoff can
+mean missing issuer configuration or evidence, an unsubmitted operator
+request, or an unexpired request queued for the exact lease generation. Read
+the queue and handoff under the same store lock so dispatch cannot introduce
+a misleading intermediate state. Continue to check signed issuer readiness
+and current lease authority when issuing or redeeming.
+
 ## 2026-12-03 · Company, delivery and deployment acknowledgements
 
 Company creation retains the original normalized intent on an unknown reply.

@@ -242,6 +242,7 @@ async test "customer machine listing is live tenant safe and secret free" {
   assert_eq(views[0].state, Active)
   assert_eq(views[0].reachability, Online)
   assert_eq(views[0].credential_handoff.state, Pending)
+  assert_eq(views[0].credential_handoff.waiting_reason, Some(IssuerUnavailable))
   assert_false(own.body.contains("customer-node-a"))
   assert_false(own.body.contains("internal-customer-a"))
   assert_false(own.body.contains("access_credential_ref"))
@@ -271,6 +272,7 @@ async test "customer machine listing is live tenant safe and secret free" {
     @json.parse(with_handoff.body),
   )
   assert_eq(issued_views[0].credential_handoff.state, Available)
+  assert_eq(issued_views[0].credential_handoff.waiting_reason, None)
   let other = service.handle(
     Get,
     "/v1/machine-access/self",

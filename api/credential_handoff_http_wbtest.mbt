@@ -172,18 +172,66 @@ async test "credential API issue and redeem is one-time tenant-safe and secret-f
     ),
   )
   assert_eq(recovered_machines[0].credential_handoff.state, Recoverable)
+  assert_eq(recovered_machines[0].credential_handoff.waiting_reason, None)
   @fs.rmdir(directory, recursive=true)
+}
+
+///|
+async fn listed_ssh_handoff(
+  service : ApiService,
+) -> @nodelease.CustomerCredentialHandoff {
+  let listed = service.handle(
+    Get,
+    "/v1/machine-access/self",
+    customer_headers("subject-a"),
+    "",
+  )
+  assert_eq(listed.status, 200)
+  assert_false(listed.body.contains("credential-issuer-request-a"))
+  assert_false(listed.body.contains("customer-a.cluster.example"))
+  assert_false(listed.body.contains("issuer.example/redeem"))
+  let views : Array[@nodelease.CustomerExclusiveMachineView] = @json.from_json(
+    @json.parse(listed.body),
+  )
+  views[0].credential_handoff
 }
 
 ///|
 async test "credential issuer adapter pulls minimal intent and atomically dispatches" {
   let directory = @fs.tmpdir(prefix="lunanexa-credential-issuer-api-")
   let now = @async.now()
-  let (base, leases, _, _) = customer_machine_test_service(directory, now)
+  let (base, leases, _, credentials) = customer_machine_test_service(
+    directory, now,
+  )
   let service = base.with_credential_issuer_adapter_token(
     "credential-issuer-adapter-machine-token-more-than-32-bytes",
   )
   let lease = leases.lease("lease-customer-a").unwrap()
+  let unavailable = listed_ssh_handoff({
+    ..service,
+    credential_handoff_store: None,
+  })
+  assert_eq(unavailable.state, Pending)
+  assert_eq(unavailable.waiting_reason, Some(IssuerUnavailable))
+  let without_evidence = @credential_store.CredentialHandoffStore::open(
+    "\{directory}/credential-handoffs.json",
+    "customer-machine-credential-secret-more-than-32-bytes",
+  )
+  let unverified = listed_ssh_handoff(
+    service.with_credential_handoff_store(without_evidence),
+  )
+  assert_eq(unverified.state, Pending)
+  assert_eq(unverified.waiting_reason, Some(IssuerUnavailable))
+  let scheduled_lease = {
+    ..lease,
+    intent: { ..lease.intent, starts_unix_ms: now + 10000L, },
+  }
+  let scheduled = service.customer_machine_view(scheduled_lease, now)
+  assert_eq(scheduled.credential_handoff.state, Pending)
+  assert_eq(scheduled.credential_handoff.waiting_reason, None)
+  let waiting = listed_ssh_handoff(service)
+  assert_eq(waiting.state, Pending)
+  assert_eq(waiting.waiting_reason, Some(AwaitingOperator))
   let intent : @credential.CredentialIssuerRequestIntent = {
     request_id: "credential-issuer-request-a",
     lease_id: lease.intent.lease_id,
@@ -200,6 +248,25 @@ async test "credential issuer adapter pulls minimal intent and atomically dispat
       intent.to_json().stringify(),
     ).status,
     202,
+  )
+  let queued = listed_ssh_handoff(service)
+  assert_eq(queued.state, Pending)
+  assert_eq(queued.waiting_reason, Some(IssuerQueued))
+  assert_eq(
+    credentials.handoff_progress_for_lease(
+      { ..lease, generation: lease.generation + 1L, },
+      @async.now(),
+      issuer_requests_enabled=true,
+    ),
+    (Pending, Some(AwaitingOperator)),
+  )
+  assert_eq(
+    credentials.handoff_progress_for_lease(
+      lease,
+      lease.intent.expires_unix_ms,
+      issuer_requests_enabled=true,
+    ),
+    (Pending, Some(AwaitingOperator)),
   )
   assert_eq(
     service.handle(
@@ -238,6 +305,9 @@ async test "credential issuer adapter pulls minimal intent and atomically dispat
   )
   assert_eq(dispatched.status, 200)
   assert_false(dispatched.body.contains("customer-node-a"))
+  let available = listed_ssh_handoff(service)
+  assert_eq(available.state, Available)
+  assert_eq(available.waiting_reason, None)
   assert_eq(
     service.handle(
       Post,
@@ -261,4 +331,16 @@ async test "credential issuer adapter pulls minimal intent and atomically dispat
     "[]",
   )
   @fs.rmdir(directory, recursive=true)
+}
+
+///|
+test "pending SSH handoffs accept old machine list JSON" {
+  let handoff : @nodelease.CustomerCredentialHandoff = @json.from_json({
+    "state": "Pending",
+    "credential_kind": "short-lived-ssh-certificate",
+    "valid_until_unix_ms": "10000",
+    "raw_secret_included": false,
+  })
+  assert_eq(handoff.state, Pending)
+  assert_eq(handoff.waiting_reason, None)
 }

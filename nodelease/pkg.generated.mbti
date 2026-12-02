@@ -83,6 +83,7 @@ pub fn ExclusiveLeaseError::to_repr(Self) -> @debug.Repr
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct CustomerCredentialHandoff {
   state : CustomerCredentialHandoffState
+  waiting_reason : CustomerCredentialWaitingReason?
   handoff_ref : String?
   credential_kind : String
   valid_until_unix_ms : Int64
@@ -106,6 +107,13 @@ pub fn CustomerCredentialHandoffState::from_json(@json.Json, @json.DecodeContext
 pub fn CustomerCredentialHandoffState::not_equal(Self, Self) -> Bool
 pub fn CustomerCredentialHandoffState::to_json(Self) -> @json.Json
 pub fn CustomerCredentialHandoffState::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) enum CustomerCredentialWaitingReason {
+  IssuerUnavailable
+  AwaitingOperator
+  IssuerQueued
+}
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct CustomerExclusiveLeaseTerminationRequest {

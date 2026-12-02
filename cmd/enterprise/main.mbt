@@ -5111,6 +5111,7 @@ fn update_message(
               credential_handoff: {
                 ..machine.credential_handoff,
                 state: Closed,
+                waiting_reason: None,
                 handoff_ref: None,
               },
               can_terminate: false,

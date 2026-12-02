@@ -120,7 +120,9 @@ async fn ApiService::customer_machine_view(
     now_unix_ms,
     self.global_settings.control_timing.heartbeat_timeout_ms,
   )
-  if lease.state != Active || now_unix_ms >= lease.intent.expires_unix_ms {
+  if lease.state != Active ||
+    now_unix_ms < lease.intent.starts_unix_ms ||
+    now_unix_ms >= lease.intent.expires_unix_ms {
     return base
   }
   let handoff_override = if lease.intent.lease_id.has_prefix(
@@ -137,21 +139,18 @@ async fn ApiService::customer_machine_view(
       credential_handoff: { ..base.credential_handoff, state, },
     }
   }
-  let handoff_state = match self.credential_handoff_store {
+  let (state, waiting_reason) = match self.credential_handoff_store {
     Some(credentials) if credentials.issuer_adapter_ready(now_unix_ms) =>
-      match
-        credentials.view_for_lease(lease, lease.intent.subject_ref, now_unix_ms) {
-        Some(view) if view.can_redeem =>
-          @nodelease.CustomerCredentialHandoffState::Available
-        Some(view) if view.can_recover => Recoverable
-        Some(_) => Closed
-        None => Pending
-      }
-    Some(_) | None => Pending
+      credentials.handoff_progress_for_lease(
+        lease,
+        now_unix_ms,
+        issuer_requests_enabled=self.credential_issuer_adapter_token is Some(_),
+      )
+    Some(_) | None => (Pending, Some(IssuerUnavailable))
   }
   {
     ..base,
-    credential_handoff: { ..base.credential_handoff, state: handoff_state, },
+    credential_handoff: { ..base.credential_handoff, state, waiting_reason, },
   }
 }
 

@@ -12,7 +12,7 @@ priv enum MachineMessage {
   LabelRequested
   LabelReserved
   LabelPreparingaccess
-  LabelReady
+  LabelLeaseActive
   LabelExpiring
   LabelEndingsessions
   LabelRevokingaccess
@@ -24,6 +24,9 @@ priv enum MachineMessage {
   LabelStatusdelayed
   LabelStatuspending
   CredentialPreparation
+  CredentialIssuerUnavailable
+  CredentialAwaitingOperator
+  CredentialIssuerQueued
   LabelReadytoredeem
   RecoverableDetailsStatus
   LabelClosed
@@ -99,7 +102,7 @@ fn machine_message(locale : @i18n.Locale, message : MachineMessage) -> String {
     LabelRequested => ("Requested", "已申请")
     LabelReserved => ("Reserved", "已预留")
     LabelPreparingaccess => ("Preparing access", "正在准备访问")
-    LabelReady => ("Ready", "已就绪")
+    LabelLeaseActive => ("Lease active", "租约生效")
     LabelExpiring => ("Expiring", "即将到期")
     LabelEndingsessions => ("Ending sessions", "正在结束会话")
     LabelRevokingaccess => ("Revoking access", "正在撤销访问")
@@ -110,10 +113,17 @@ fn machine_message(locale : @i18n.Locale, message : MachineMessage) -> String {
     LabelOnline => ("Online", "在线")
     LabelStatusdelayed => ("Status delayed", "状态延迟")
     LabelStatuspending => ("Status pending", "状态待确认")
-    CredentialPreparation =>
+    CredentialPreparation => ("SSH access pending", "SSH 访问待确认")
+    CredentialIssuerUnavailable =>
       (
-        "Credential issuer is preparing access", "凭据签发方正在准备访问",
+        "SSH issuer unavailable. Contact platform support.", "SSH 签发服务未就绪，请联系平台运维。",
       )
+    CredentialAwaitingOperator =>
+      (
+        "Waiting for an operator to request SSH access", "等待运维发起 SSH 签发",
+      )
+    CredentialIssuerQueued =>
+      ("SSH credential request queued", "SSH 凭据已排队")
     LabelReadytoredeem => ("Ready to redeem", "可领取")
     RecoverableDetailsStatus =>
       ("Access details recoverable", "可恢复访问详情")

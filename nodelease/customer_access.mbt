@@ -46,9 +46,19 @@ pub extend CustomerCredentialHandoffState with ToJson::{to_json}
 pub extend CustomerCredentialHandoffState with FromJson::{from_json}
 
 ///|
+/// Optional explanation for an active lease whose SSH handoff is pending.
+#derive(Debug, Eq, ToJson, FromJson)
+pub(all) enum CustomerCredentialWaitingReason {
+  IssuerUnavailable
+  AwaitingOperator
+  IssuerQueued
+}
+
+///|
 #derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CustomerCredentialHandoff {
   state : CustomerCredentialHandoffState
+  waiting_reason : CustomerCredentialWaitingReason?
   handoff_ref : String?
   credential_kind : String
   valid_until_unix_ms : Int64
@@ -170,11 +180,13 @@ pub fn customer_machine_view(
     raise InvalidIntent("customer machine projection timing is invalid")
   }
   let handoff_state = if lease.state == Active &&
+    now_unix_ms >= lease.intent.starts_unix_ms &&
     now_unix_ms < lease.intent.expires_unix_ms {
     CustomerCredentialHandoffState::Available
   } else if lease.state == Requested ||
     lease.state == Reserved ||
-    lease.state == Provisioning {
+    lease.state == Provisioning ||
+    (lease.state == Active && now_unix_ms < lease.intent.starts_unix_ms) {
     Pending
   } else {
     Closed
@@ -196,6 +208,7 @@ pub fn customer_machine_view(
     last_seen_unix_ms: heartbeat_unix_ms,
     credential_handoff: {
       state: handoff_state,
+      waiting_reason: None,
       // The broker reference is intentionally available only from the
       // subject-authorized credential endpoint, never this list projection.
       handoff_ref: None,

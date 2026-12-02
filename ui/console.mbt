@@ -5891,6 +5891,23 @@ fn leases_view(
         ),
       ]),
     ]),
+    if !state.production_readiness.loading &&
+      state.production_readiness.error is None &&
+      state.production_readiness.blocker_codes.contains(
+        "CredentialBrokerUnavailable",
+      ) &&
+      state.exclusive_node_leases.any(lease => lease.state == "Active") {
+      @html.p(
+        attrs=@html.Attrs::build().role("status"),
+        localized(
+          state.locale,
+          "SSH credential issuer is unavailable.",
+          "SSH 签发服务未就绪。",
+        ),
+      )
+    } else {
+      @html.nothing
+    },
     if state.exclusive_node_leases.length() == 0 {
       @html.p(
         class="empty-state",

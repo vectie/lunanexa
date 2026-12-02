@@ -155,7 +155,7 @@ fn state_label(
     Requested => machine_message(locale, LabelRequested)
     Reserved => machine_message(locale, LabelReserved)
     Provisioning => machine_message(locale, LabelPreparingaccess)
-    Active => machine_message(locale, LabelReady)
+    Active => machine_message(locale, LabelLeaseActive)
     Expiring => machine_message(locale, LabelExpiring)
     Draining => machine_message(locale, LabelEndingsessions)
     RevokingAccess => machine_message(locale, LabelRevokingaccess)
@@ -181,10 +181,19 @@ fn reachability_label(
 ///|
 fn handoff_label(
   locale : @i18n.Locale,
-  state : @nodelease.CustomerCredentialHandoffState,
+  handoff : @nodelease.CustomerCredentialHandoff,
 ) -> String {
-  match state {
-    Pending => machine_message(locale, CredentialPreparation)
+  match handoff.state {
+    Pending =>
+      machine_message(
+        locale,
+        match handoff.waiting_reason {
+          Some(IssuerUnavailable) => CredentialIssuerUnavailable
+          Some(AwaitingOperator) => CredentialAwaitingOperator
+          Some(IssuerQueued) => CredentialIssuerQueued
+          None => CredentialPreparation
+        },
+      )
     Available => machine_message(locale, LabelReadytoredeem)
     Recoverable => machine_message(locale, RecoverableDetailsStatus)
     Closed => machine_message(locale, LabelClosed)
@@ -261,8 +270,9 @@ fn machine_card(
       value.generation == machine.generation
     })
   let expired = machine.expires_unix_ms <= state.now_unix_ms
-  let active_access = machine.state == Active && !expired
-  let awaiting_access = machine.state is (Requested | Reserved | Provisioning)
+  let scheduled = state.now_unix_ms > 0L &&
+    state.now_unix_ms < machine.starts_unix_ms
+  let active_access = machine.state == Active && !expired && !scheduled
   @html.article(class="machine-access-card", [
     @html.div(class="machine-heading", [
       @html.div([
@@ -274,10 +284,10 @@ fn machine_card(
       ]),
       @html.span(
         class="machine-state",
-        if machine.state == Active && expired {
-          machine_message(state.locale, LabelExpired)
-        } else {
-          state_label(state.locale, machine.state)
+        match machine.state {
+          Active if expired => machine_message(state.locale, LabelExpired)
+          Active if scheduled => machine_message(state.locale, LabelReserved)
+          _ => state_label(state.locale, machine.state)
         },
       ),
     ]),
@@ -307,22 +317,38 @@ fn machine_card(
       ]),
       @html.div([
         @html.dt(machine_message(state.locale, LabelCredentialhandoff)),
-        @html.dd(handoff_label(state.locale, machine.credential_handoff.state)),
-      ]),
-      @html.div([
-        @html.dt(machine_message(state.locale, HandoffTime)),
         @html.dd(
-          remaining_label(
-            state.locale,
-            match redeemed {
-              Some(access) => access.valid_until_unix_ms
-              None => machine.credential_handoff.valid_until_unix_ms
-            },
-            state.now_unix_ms,
-          ),
+          if expired {
+            machine_message(state.locale, LabelExpired)
+          } else if machine.state == Active && scheduled {
+            machine_message(state.locale, CredentialPreparation)
+          } else {
+            handoff_label(state.locale, machine.credential_handoff)
+          },
         ),
-        @html.dd(machine_message(state.locale, HandoffLimit)),
       ]),
+      if active_access &&
+        (
+          machine.credential_handoff.state == Available ||
+          machine.credential_handoff.state == Recoverable
+        ) {
+        @html.div([
+          @html.dt(machine_message(state.locale, HandoffTime)),
+          @html.dd(
+            remaining_label(
+              state.locale,
+              match redeemed {
+                Some(access) => access.valid_until_unix_ms
+                None => machine.credential_handoff.valid_until_unix_ms
+              },
+              state.now_unix_ms,
+            ),
+          ),
+          @html.dd(machine_message(state.locale, HandoffLimit)),
+        ])
+      } else {
+        @html.nothing
+      },
       @html.div([
         @html.dt(machine_message(state.locale, LabelCleanupsupport)),
         @html.dd(cleanup_label(state.locale, machine.state)),
@@ -466,17 +492,10 @@ fn machine_card(
           },
         ),
       ])
-    } else if active_access || awaiting_access {
+    } else if active_access && machine.credential_handoff.state == Closed {
       @html.p(
         class="machine-muted",
-        machine_message(
-          state.locale,
-          if awaiting_access || machine.credential_handoff.state == Pending {
-            CredentialPreparation
-          } else {
-            HandoffUnavailableExplanation
-          },
-        ),
+        machine_message(state.locale, HandoffUnavailableExplanation),
       )
     } else {
       @html.nothing

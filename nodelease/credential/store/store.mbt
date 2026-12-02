@@ -644,6 +644,63 @@ pub async fn CredentialHandoffStore::issue(
 }
 
 ///|
+fn CredentialHandoffStore::record_for_lease_unlocked(
+  self : CredentialHandoffStore,
+  lease : @nodelease.ExclusiveNodeLease,
+  subject_ref : String,
+) -> @credential.CredentialHandoffRecord? {
+  self.records
+  .values()
+  .find_first(value => {
+    value.lease_id == lease.intent.lease_id &&
+    value.generation == lease.generation &&
+    value.subject_ref == subject_ref
+  })
+}
+
+///|
+/// Project the current generation's handoff and queue under the same lock.
+/// The caller supplies current issuer evidence and adapter configuration.
+pub async fn CredentialHandoffStore::handoff_progress_for_lease(
+  self : CredentialHandoffStore,
+  lease : @nodelease.ExclusiveNodeLease,
+  now_unix_ms : Int64,
+  issuer_requests_enabled~ : Bool,
+) -> (
+  @nodelease.CustomerCredentialHandoffState,
+  @nodelease.CustomerCredentialWaitingReason?,
+) {
+  self.mutex.acquire()
+  defer self.mutex.release()
+  let subject_ref = lease.intent.subject_ref
+  if self.record_for_lease_unlocked(lease, subject_ref) is Some(record) {
+    let view = @credential.customer_view(record, subject_ref, now_unix_ms)
+    if view.can_redeem {
+      return (Available, None)
+    }
+    if view.can_recover {
+      return (Recoverable, None)
+    }
+    return (Closed, None)
+  }
+  let reason = if !issuer_requests_enabled {
+    @nodelease.IssuerUnavailable
+  } else if self.issuer_requests
+    .values()
+    .any(request => {
+      request.lease_id == lease.intent.lease_id &&
+      request.expected_generation == lease.generation &&
+      request.issuer_redirect_url is None &&
+      now_unix_ms < request.expires_unix_ms
+    }) {
+    IssuerQueued
+  } else {
+    AwaitingOperator
+  }
+  (Pending, Some(reason))
+}
+
+///|
 pub async fn CredentialHandoffStore::view_for_lease(
   self : CredentialHandoffStore,
   lease : @nodelease.ExclusiveNodeLease,
@@ -651,13 +708,7 @@ pub async fn CredentialHandoffStore::view_for_lease(
   now_unix_ms : Int64,
 ) -> @credential.CustomerCredentialHandoffView? {
   self.mutex.acquire()
-  let record = self.records
-    .values()
-    .find_first(value => {
-      value.lease_id == lease.intent.lease_id &&
-      value.generation == lease.generation &&
-      value.subject_ref == subject_ref
-    })
+  let record = self.record_for_lease_unlocked(lease, subject_ref)
   self.mutex.release()
   match record {
     Some(value) =>

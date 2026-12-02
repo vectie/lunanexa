@@ -777,6 +777,7 @@ pub fn demo_state_at(now : Int64) -> EnterpriseState {
           last_seen_unix_ms: Some(now - 5000L),
           credential_handoff: {
             state: Available,
+            waiting_reason: None,
             handoff_ref: None,
             credential_kind: "short-lived-ssh-certificate",
             valid_until_unix_ms: now + 86400000L,

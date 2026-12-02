@@ -56,8 +56,11 @@ test "machine static catalog preserves English and Chinese labels" {
     machine_message(ChineseSimplified, LabelPreparingaccess),
     "正在准备访问",
   )
-  assert_eq(machine_message(English, LabelReady), "Ready")
-  assert_eq(machine_message(ChineseSimplified, LabelReady), "已就绪")
+  assert_eq(machine_message(English, LabelLeaseActive), "Lease active")
+  assert_eq(
+    machine_message(ChineseSimplified, LabelLeaseActive),
+    "租约生效",
+  )
   assert_eq(machine_message(English, LabelExpiring), "Expiring")
   assert_eq(machine_message(ChineseSimplified, LabelExpiring), "即将到期")
   assert_eq(machine_message(English, LabelEndingsessions), "Ending sessions")
@@ -92,11 +95,11 @@ test "machine static catalog preserves English and Chinese labels" {
   )
   assert_eq(
     machine_message(English, CredentialPreparation),
-    "Credential issuer is preparing access",
+    "SSH access pending",
   )
   assert_eq(
     machine_message(ChineseSimplified, CredentialPreparation),
-    "凭据签发方正在准备访问",
+    "SSH 访问待确认",
   )
   assert_eq(machine_message(English, LabelReadytoredeem), "Ready to redeem")
   assert_eq(machine_message(ChineseSimplified, LabelReadytoredeem), "可领取")
@@ -278,7 +281,7 @@ test "every machine message has both nonempty locale values" {
     LabelRequested,
     LabelReserved,
     LabelPreparingaccess,
-    LabelReady,
+    LabelLeaseActive,
     LabelExpiring,
     LabelEndingsessions,
     LabelRevokingaccess,
@@ -290,6 +293,9 @@ test "every machine message has both nonempty locale values" {
     LabelStatusdelayed,
     LabelStatuspending,
     CredentialPreparation,
+    CredentialIssuerUnavailable,
+    CredentialAwaitingOperator,
+    CredentialIssuerQueued,
     LabelReadytoredeem,
     RecoverableDetailsStatus,
     LabelClosed,

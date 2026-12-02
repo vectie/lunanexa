@@ -17,6 +17,7 @@ fn machine_view(
     last_seen_unix_ms: Some(4900L),
     credential_handoff: {
       state: handoff,
+      waiting_reason: None,
       handoff_ref: None,
       credential_kind: "short-lived-ssh-certificate",
       valid_until_unix_ms: 10000L,
@@ -45,6 +46,54 @@ test "machine access view explains safe handoff and live lifecycle" {
   assert_false(html.contains("lease-handoff:lease-visible-1:4"))
   assert_false(html.contains("node_id"))
   assert_false(html.contains("access_credential_ref"))
+}
+
+///|
+test "pending SSH handoff gives only the current reason and never offers redemption" {
+  let machine = machine_view(Active, Pending)
+  let state = { ..@machine_access.default_state(English), now_unix_ms: 5000L, }
+  let cases : Array[(@nodelease.CustomerCredentialWaitingReason?, String)] = [
+    (None, "SSH access pending"),
+    (
+      Some(IssuerUnavailable),
+      "SSH issuer unavailable. Contact platform support.",
+    ),
+    (Some(AwaitingOperator), "Waiting for an operator to request SSH access"),
+    (Some(IssuerQueued), "SSH credential request queued"),
+  ]
+  for entry in cases {
+    let (reason, message) = entry
+    let pending = {
+      ..state,
+      machines: [
+        {
+          ..machine,
+          credential_handoff: {
+            ..machine.credential_handoff,
+            waiting_reason: reason,
+          },
+        },
+      ],
+    }
+    let html = @machine_access.render(pending)
+    assert_true(html.contains("Lease active"))
+    assert_true(html.contains("Refresh machine access"))
+    for other in cases {
+      assert_eq(html.contains(other.1), other.1 == message)
+    }
+    assert_false(html.contains("Connection details retrieval remaining"))
+    assert_false(html.contains("Redeem SSH access"))
+    let expired = @machine_access.render({ ..pending, now_unix_ms: 10000L, })
+    assert_true(expired.contains("Expired"))
+    assert_false(expired.contains(message))
+  }
+  let scheduled = @machine_access.render({
+    ..state,
+    machines: [{ ..machine_view(Active, Available), starts_unix_ms: 6000L, }],
+  })
+  assert_true(scheduled.contains("Reserved"))
+  assert_true(scheduled.contains("SSH access pending"))
+  assert_false(scheduled.contains("Redeem SSH access"))
 }
 
 ///|
