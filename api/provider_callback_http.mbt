@@ -192,8 +192,7 @@ async fn ApiService::handle_provider_callback(
   }
   if record.kind == Payment &&
     record.state == Settled &&
-    record.entitlement_transaction_ref is Some(link) &&
-    link.has_prefix("machine-order:") {
+    machine_provider_order_id(record) is Some(order_id) {
     guard self.machine_commerce_store is Some(machine_store) else {
       ignore(
         self.commercial_integrations.replace_from_durable_snapshot(
@@ -204,12 +203,8 @@ async fn ApiService::handle_provider_callback(
         "payment targets an unavailable machine-commerce authority",
       )
     }
-    let order_id = link["machine-order:".length():].to_owned()
     guard machine_store.order(order_id) is Some(order) &&
-      order.organization_id == record.organization_id &&
-      record.expected_amount_minor is Some(amount_minor) &&
-      record.currency is Some(currency) &&
-      record.money_scale is Some(scale) else {
+      machine_checkout_matches_order(record, order) else {
       ignore(
         self.commercial_integrations.replace_from_durable_snapshot(
           before_integrations,
@@ -219,11 +214,6 @@ async fn ApiService::handle_provider_callback(
         "settled payment does not match a machine order",
       )
     }
-    let settled_amount : @commercial.FixedMoney = {
-      minor_units: amount_minor,
-      currency,
-      scale,
-    }
     try
       ignore(
         machine_store.activate_settled_payment(
@@ -231,7 +221,7 @@ async fn ApiService::handle_provider_callback(
           {
             provider_event_id: event_id,
             payment_ref: "provider:\{provider}:\{record.external_ref}",
-            settled_amount,
+            settled_amount: order.quoted_total,
           },
           event_unix_ms,
         ),

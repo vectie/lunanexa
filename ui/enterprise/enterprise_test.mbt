@@ -962,6 +962,21 @@ test "machine order gates and provisioning remain resumable and fail closed" {
   assert_false(
     cancelled.contains("<li class=\"is-complete\"><strong>Payment settled"),
   )
+  let refund_pending = @enterprise.render({
+    ..state,
+    route: SelfService,
+    self_service: {
+      ..state.self_service,
+      step: Provisioning,
+      order: Some({
+        ..order,
+        status: CancellationPending,
+        payment_confirmed: true,
+      }),
+    },
+  })
+  assert_true(refund_pending.contains("Waiting for refund confirmation."))
+  assert_false(refund_pending.contains("Open secure checkout"))
 }
 
 ///|

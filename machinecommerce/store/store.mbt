@@ -198,6 +198,22 @@ pub async fn MachineCommerceStore::order(
 }
 
 ///|
+pub async fn MachineCommerceStore::orders_by_id(
+  self : MachineCommerceStore,
+  order_ids : Array[String],
+) -> Map[String, @machinecommerce.MachineOrder] {
+  self.mutex.acquire()
+  defer self.mutex.release()
+  let orders = Map([])
+  for order_id in order_ids {
+    if self.core.order(order_id) is Some(order) {
+      orders[order_id] = order
+    }
+  }
+  orders
+}
+
+///|
 pub async fn MachineCommerceStore::quote(
   self : MachineCommerceStore,
   quote_id : String,

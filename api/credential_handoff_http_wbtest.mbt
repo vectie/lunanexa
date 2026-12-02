@@ -197,6 +197,89 @@ async fn listed_ssh_handoff(
 }
 
 ///|
+async test "customer handoff requires the current verified issuer origin" {
+  let directory = @fs.tmpdir(prefix="lunanexa-credential-origin-")
+  defer @fs.rmdir(directory, recursive=true)
+  let now = @async.now()
+  let (service, leases, _, credentials) = customer_machine_test_service(
+    directory, now,
+  )
+  let lease = leases.lease("lease-customer-a").unwrap()
+  let issue : @credential.CredentialHandoffIssueIntent = {
+    request_id: "credential-origin-request",
+    lease_id: lease.intent.lease_id,
+    expected_generation: lease.generation,
+    host_alias: "customer-a.cluster.example",
+    ssh_port: 2222,
+    host_key_fingerprint: "SHA256:abcdefghijklmnopqrstuvwxyzABCDEFG1234567890_-",
+    issuer_redirect_url: "https://issuer.example/redeem/credential-origin-request",
+  }
+  ignore(credentials.issue(issue, lease, now))
+  let path = "/v1/machine-access/self/lease-customer-a/credential"
+  let headers = customer_headers("subject-a")
+  let body = ({ "expected_generation": lease.generation } : Json).stringify()
+  let mut original_redemption = None
+  for
+    state in [@nodelease.CustomerCredentialHandoffState::Available, Recoverable] {
+    for
+      health_endpoint in [
+        "https://other-issuer.example/healthz", "https://issuer.example:444/healthz",
+      ] {
+      let changed = service.with_credential_handoff_store(
+        customer_machine_test_credentials(
+          directory,
+          @async.now(),
+          health_endpoint~,
+        ),
+      )
+      let status = listed_ssh_handoff(changed)
+      assert_eq(status.state, Pending)
+      assert_eq(status.waiting_reason, Some(IssuerUnavailable))
+      let detail = changed.handle(Get, path, headers, "")
+      assert_eq(detail.status, 200)
+      let view : @credential.CustomerCredentialHandoffView = @json.from_json(
+        @json.parse(detail.body),
+      )
+      assert_false(view.can_redeem)
+      assert_false(view.can_recover)
+      assert_false(detail.body.contains(issue.issuer_redirect_url))
+      let rejected = changed.handle(Post, path + ":redeem", headers, body)
+      assert_eq(rejected.status, 503)
+      assert_true(
+        @json.parse(rejected.body)
+        is {
+          "error": { "code": "CredentialIssuerNotReady", "retryable": true, .. },
+          ..
+        },
+      )
+      assert_false(rejected.body.contains(issue.issuer_redirect_url))
+    }
+    let matching = service.with_credential_handoff_store(
+      customer_machine_test_credentials(
+        directory,
+        @async.now(),
+        health_endpoint="https://issuer.example/rechecked",
+      ),
+    )
+    assert_eq(listed_ssh_handoff(matching).state, state)
+    let detail = matching.handle(Get, path, headers, "")
+    assert_eq(detail.status, 200)
+    let view : @credential.CustomerCredentialHandoffView = @json.from_json(
+      @json.parse(detail.body),
+    )
+    assert_eq(view.can_redeem, state == Available)
+    assert_eq(view.can_recover, state == Recoverable)
+    let redeemed = matching.handle(Post, path + ":redeem", headers, body)
+    assert_eq(redeemed.status, 200)
+    if original_redemption is Some(previous) {
+      assert_true(redeemed.body == previous)
+    } else {
+      original_redemption = Some(redeemed.body)
+    }
+  }
+}
+
+///|
 async test "credential issuer adapter pulls minimal intent and atomically dispatches" {
   let directory = @fs.tmpdir(prefix="lunanexa-credential-issuer-api-")
   let now = @async.now()

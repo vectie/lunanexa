@@ -166,11 +166,12 @@ async fn customer_machine_test_service(
 async fn customer_machine_test_credentials(
   directory : String,
   now : Int64,
+  health_endpoint~ : String = "https://issuer.example/healthz",
 ) -> @credential_store.CredentialHandoffStore {
   let unsigned_issuer : @credential.CredentialIssuerReadinessEvidence = {
     version: @credential.issuer_readiness_contract_version,
     adapter_id: "test-ssh-ca",
-    health_endpoint: "https://issuer.example/healthz",
+    health_endpoint,
     evidence_ref: "retained-test-issuer-health",
     checked_unix_ms: now,
     expires_unix_ms: now + 600000L,

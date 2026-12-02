@@ -195,6 +195,8 @@ pub(all) struct ExternalProviderIntent {
   provider : String
   environment : String
   external_ref : String
+  /// Provider-facing merchant reference of the original settled checkout.
+  original_checkout_ref : String?
   expected_amount_minor : Int64?
   currency : String?
   money_scale : Int32?

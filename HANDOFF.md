@@ -1,5 +1,28 @@
 # Product simplification — 2026-11-04
 
+## 2026-12-03 · Refund adapter correlation
+
+The refund reference identifies a refund attempt, while the original checkout
+reference identifies the settled provider transaction. Expose the original
+reference only through the authenticated provider outbox after checking the
+durable payment event, provider, environment, amount, organization, and order.
+
+## 2026-12-03 · Payment after cancellation
+
+Closing checkout cannot undo a provider payment in flight. Stop dispatching
+new checkout work and hide the action link when the order leaves AwaitingPayment.
+Retain the original provider evidence. A verified late settlement for an
+unpaid cancellation queues the full refund after the exact provider settlement
+is durable. It does not directly activate capacity or mark the refund complete.
+
+## 2026-12-03 · Bare-machine checkout admission
+
+Check SSH issuer readiness on new bare-machine quotes and new checkout
+dispatches. A retained order does not prove a payment session exists. Read the
+exact provider record and receipt under the commercial lock, using one
+timestamp when deciding whether to renew its expired action. Keep existing
+provider sessions, signed settlement, and cleanup available during outages.
+
 ## 2026-12-03 · SSH handoff status
 
 Keep active lease status separate from SSH availability. A pending handoff can
@@ -8,6 +31,10 @@ request, or an unexpired request queued for the exact lease generation. Read
 the queue and handoff under the same store lock so dispatch cannot introduce
 a misleading intermediate state. Continue to check signed issuer readiness
 and current lease authority when issuing or redeeming.
+Recheck the exact HTTPS origin against current evidence when projecting the
+customer's handoff actions and before returning the issuer URL. A surviving
+handoff can belong to an issuer from before a controller restart. Restoring
+verified evidence for its original origin permits the same bounded recovery.
 
 ## 2026-12-03 · Company, delivery and deployment acknowledgements
 

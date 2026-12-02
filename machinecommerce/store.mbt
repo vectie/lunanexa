@@ -566,14 +566,24 @@ pub fn MachineCommerceStore::activate_settled_payment(
     Some(_) => raise IdempotencyConflict(settlement.provider_event_id)
     None => ()
   }
-  if order.state != AwaitingPayment {
+  let cancelled_before_payment = order.state == Cancelled &&
+    order.failure_code == Some("CustomerCancellation") &&
+    order.payment_ref is None &&
+    order.payment_event_id is None &&
+    !order.capacity_reserved &&
+    order.target_lease_ref is None &&
+    order.target_deployment_ref is None &&
+    order.active_started_unix_ms is None &&
+    order.compensation_ref is None
+  if order.state != AwaitingPayment && !cancelled_before_payment {
     raise InvalidTransition("machine order is not awaiting payment")
   }
   if settlement.settled_amount != order.quoted_total {
     raise PriceMismatch
   }
-  let available = self.availability(order.offering_id, now_unix_ms)
-  let (state, failure_code, reserved) = if available.capacity_available <
+  let (state, failure_code, reserved) = if cancelled_before_payment {
+    (CancellationPending, Some(payment_after_cancellation_code), false)
+  } else if self.availability(order.offering_id, now_unix_ms).capacity_available <
     order.quantity {
     (CompensationPending, Some("CapacityUnavailableAfterPayment"), false)
   } else {
@@ -587,7 +597,7 @@ pub fn MachineCommerceStore::activate_settled_payment(
     payment_event_id: Some(settlement.provider_event_id),
     failure_code,
     capacity_reserved: reserved,
-    updated_unix_ms: now_unix_ms,
+    updated_unix_ms: now_unix_ms.max(order.updated_unix_ms),
   }
   self.orders[order_id] = updated
   self.payment_events[settlement.provider_event_id] = order_id

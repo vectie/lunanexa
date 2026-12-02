@@ -210,6 +210,21 @@ pub fn IntegrationStore::record_by_id(
 }
 
 ///|
+pub fn IntegrationStore::has_confirmed_settlement(
+  self : IntegrationStore,
+  record_id : String,
+  callback_id : String,
+) -> Bool {
+  self.callbacks
+  .get(callback_id)
+  .map_or(false, callback => {
+    callback.signature_verified &&
+    callback.record_id == record_id &&
+    callback.next_state == Settled
+  })
+}
+
+///|
 /// Records only that LunaNexa's configured outbound adapter accepted an
 /// idempotent request. This is not provider evidence: settlement, identity
 /// verification, and qualified-signature completion still require the signed
@@ -291,6 +306,7 @@ pub fn IntegrationStore::pending_provider_intents(
         provider: record.provider,
         environment: record.environment,
         external_ref: record.external_ref,
+        original_checkout_ref: None,
         expected_amount_minor: record.expected_amount_minor,
         currency: record.currency,
         money_scale: record.money_scale,
@@ -340,6 +356,20 @@ pub fn IntegrationStore::record_dispatch(
 }
 
 ///|
+/// Checks the retained action receipt without changing the provider record.
+pub fn IntegrationStore::dispatch_expired(
+  self : IntegrationStore,
+  record : ExternalRecord,
+  now_unix_ms : Int64,
+) -> Bool {
+  record.state == Submitted &&
+  now_unix_ms >= record.updated_unix_ms &&
+  self.dispatch_receipts
+  .get(record.record_id)
+  .map_or(false, receipt => receipt.action_expires_unix_ms <= now_unix_ms)
+}
+
+///|
 /// Reopens exactly one expired browser-action dispatch while retaining the old
 /// receipt as immutable audit evidence. The provider-facing reference remains
 /// stable, so an adapter must rotate/invalidate its old session rather than
@@ -363,11 +393,10 @@ pub fn IntegrationStore::renew_expired_dispatch(
   if record.state != Submitted {
     raise InvalidTransition("provider request is not renewable")
   }
-  guard self.dispatch_receipts.get(record_id) is Some(receipt) &&
-    receipt.action_expires_unix_ms <= now_unix_ms &&
-    now_unix_ms >= record.updated_unix_ms else {
+  guard self.dispatch_expired(record, now_unix_ms) else {
     raise InvalidTransition("provider action has not expired")
   }
+  let receipt = self.dispatch_receipts[record_id]
   self.dispatch_receipt_history.push(receipt)
   ignore(self.dispatch_receipts.remove(record_id))
   let renewed = { ..record, state: Pending, updated_unix_ms: now_unix_ms, }

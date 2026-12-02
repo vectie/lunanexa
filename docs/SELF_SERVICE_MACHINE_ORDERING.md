@@ -31,6 +31,9 @@ The enterprise portal deliberately presents six meaningful stages:
    purchaser from the authenticated membership, signs a 15-minute quote, creates
    the order, and sends the browser to the external checkout. No capacity is
    allocated before a valid exact-amount payment callback.
+   New bare-machine quotes, checkout creation and expired-link renewal require a
+   configured SSH issuer adapter with current signed readiness evidence. An
+   already queued or live checkout can continue during an issuer outage.
 6. **Provision and use.** A dedicated endpoint becomes a managed model deployment
    and exposes its canonical `/v1/workloads` path. Its one-time API key is durably
    bound to the paid order, model, project, expiry and selected deployment; an
@@ -78,6 +81,10 @@ Before exposing the journey, an operator must:
 8. pass the real-provider, object-storage, browser and physical-cluster release
    evidence gates.
 
+Bare-machine ordering also needs the independent SSH issuer adapter and its
+signed readiness evidence. Existing order history, payment callbacks,
+cancellation and cleanup remain available during an issuer outage.
+
 An offering's `capacity_total` is only a commercial ceiling. Customer-visible
 availability is the lower of that ceiling and fresh, healthy, SKU-compatible
 heartbeat inventory after existing exclusive leases and dedicated reservations.
@@ -97,6 +104,17 @@ price cannot become an order after repricing.
 reinterpret it as a new checkout. Capacity remains reserved until the signed
 `Refunded` callback completes compensation, preventing unpaid reuse or a false
 refund claim.
+The authorized provider outbox supplies `original_checkout_ref` for machine
+refunds with a matching settled checkout. The value is the provider-facing
+`external_ref` of the original `Payment`. Refund idempotency uses the refund's
+own `external_ref`. Customer and operator projections do not include the
+checkout link.
+
+Cancelling an unpaid order closes checkout creation and renewal. A provider
+may still confirm a payment already in flight. An authenticated settlement
+matching the order's original amount enters cancellation with a full refund
+pending. It reserves no capacity. The order returns to Cancelled after the
+provider confirms the refund.
 
 ## APIs
 

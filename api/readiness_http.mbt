@@ -105,12 +105,7 @@ pub async fn ApiService::management_readiness(
   }
   let offline_commerce = self.offline_readiness(now_unix_ms)
   let commercial_provider_adapter_configured = self.commercial_provider_adapter_ready()
-  let credential_broker_configured = match self.credential_handoff_store {
-    Some(store) =>
-      self.credential_issuer_adapter_token is Some(_) &&
-      store.issuer_adapter_ready(now_unix_ms)
-    None => false
-  }
+  let credential_broker_configured = self.credential_broker_ready(now_unix_ms)
   let machine_helper_receipt_verifier_configured = self.lease_helper_receipt_secret.length() >=
     32
   let eligible_enrolled_node_ids = match self.enrollment {

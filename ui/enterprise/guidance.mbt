@@ -156,6 +156,11 @@ pub fn friendly_failure(
     enterprise_copy(locale, AnExecutedMachineAgreementIsRequired)
   } else if raw.contains("MachineTermsUnavailable") {
     enterprise_copy(locale, PublishedMachineTermsAreRequired)
+  } else if raw.contains("MachineSshUnavailable") {
+    return copy(
+      locale, "SSH access is temporarily unavailable for new machine rentals. Try again later.",
+      "整机租用的 SSH 访问暂未就绪，请稍后重试。",
+    )
   } else if raw.contains("MachineOrderAccessDenied") ||
     raw.contains("lease requester role is required") {
     @i18n.copy(

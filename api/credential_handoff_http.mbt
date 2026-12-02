@@ -16,6 +16,17 @@ fn credential_issuer_adapter_path(path : String) -> Bool {
 }
 
 ///|
+fn ApiService::credential_broker_ready(
+  self : ApiService,
+  now_unix_ms : Int64,
+) -> Bool {
+  self.credential_issuer_adapter_token is Some(_) &&
+  self.credential_handoff_store.map_or(false, store => {
+    store.issuer_adapter_ready(now_unix_ms)
+  })
+}
+
+///|
 #derive(FromJson)
 priv struct CredentialRedemptionRequest {
   expected_generation : Int64
@@ -73,6 +84,11 @@ fn credential_error_reply(error : Error) -> HttpReply {
     @credential.CredentialHandoffError::IdempotencyConflict =>
       api_error(
         409, "IdempotencyConflict", "request identifier is already bound", false,
+      )
+    @credential.CredentialHandoffError::IssuerUnavailable =>
+      api_error(
+        503, "CredentialIssuerNotReady", "credential issuer is unavailable for this handoff",
+        true,
       )
     _ =>
       api_error(
@@ -188,8 +204,7 @@ async fn ApiService::handle_credential_handoff(
         401, "Unauthenticated", "valid operator authority is required", false,
       )
     }
-    if self.credential_issuer_adapter_token is None ||
-      !credentials.issuer_adapter_ready(@async.now()) {
+    if !self.credential_broker_ready(@async.now()) {
       return api_error(
         503, "CredentialIssuerNotReady", "credential issuer adapter authority or readiness evidence is unavailable",
         true,

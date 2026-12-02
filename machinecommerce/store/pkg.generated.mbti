@@ -33,6 +33,7 @@ pub async fn MachineCommerceStore::open(String, String) -> Self
 pub async fn MachineCommerceStore::open_postgres(@database.PostgresDatabase, String) -> Self
 pub async fn MachineCommerceStore::order(Self, String) -> @machinecommerce.MachineOrder?
 pub async fn MachineCommerceStore::order_for_access_key(Self, String) -> @machinecommerce.MachineOrder?
+pub async fn MachineCommerceStore::orders_by_id(Self, Array[String]) -> Map[String, @machinecommerce.MachineOrder]
 pub async fn MachineCommerceStore::orders_for_subject(Self, String) -> Array[@machinecommerce.MachineOrder]
 pub async fn MachineCommerceStore::put_offering(Self, @machinecommerce.MachineOffering) -> (@machinecommerce.MachineOffering, @machinecommerce.IdempotencyResult)
 pub async fn MachineCommerceStore::quote(Self, String) -> @machinecommerce.MachineQuote?

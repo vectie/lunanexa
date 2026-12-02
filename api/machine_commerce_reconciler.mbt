@@ -476,27 +476,47 @@ async fn ApiService::meter_active_machine_order(
 }
 
 ///|
+fn machine_order_refund_digest(order : @machinecommerce.MachineOrder) -> String {
+  provider_request_digest(
+    order.organization_id,
+    "machine-order-refund:\{order.order_id}",
+  )
+}
+
+///|
+fn machine_refund_matches_order(
+  record : @commercial_integrations.ExternalRecord,
+  order : @machinecommerce.MachineOrder,
+) -> Bool {
+  let refund_ref = "refund-" + machine_order_refund_digest(order)
+  record.organization_id == order.organization_id &&
+  record.kind == PaymentRefund &&
+  record.record_id == refund_ref &&
+  record.external_ref == refund_ref &&
+  record.expected_amount_minor == Some(order.quoted_total.minor_units) &&
+  record.currency == Some(order.quoted_total.currency) &&
+  record.money_scale == Some(order.quoted_total.scale) &&
+  record.entitlement_transaction_ref ==
+  Some(machine_payment_transaction_ref(order.order_id))
+}
+
+///|
 /// Returns authenticated provider refund evidence for this exact order.
 fn ApiService::machine_order_refund_ref(
   self : ApiService,
   order : @machinecommerce.MachineOrder,
 ) -> String? {
-  let link = machine_payment_transaction_ref(order.order_id)
-  self.commercial_integrations.durable_snapshot().records
-  .iter()
-  .find_first(record => {
-    record.organization_id == order.organization_id &&
-    record.kind == PaymentRefund &&
-    record.state == Refunded &&
-    record.entitlement_transaction_ref == Some(link)
+  let digest = machine_order_refund_digest(order)
+  self.commercial_integrations
+  .record_by_id("refund-" + digest)
+  .filter(record => {
+    record.state == Refunded && machine_refund_matches_order(record, order)
   })
   .map(record => "refund:\{record.record_id}")
 }
 
-///| Queues one explicit provider refund operation after cleanup. This is a
-
 ///|
-/// reversal request, never a negative or second Payment charge.
+/// Queues a refund for a cleaned order while the commercial lock is held.
 async fn ApiService::queue_machine_order_refund(
   self : ApiService,
   order : @machinecommerce.MachineOrder,
@@ -506,10 +526,7 @@ async fn ApiService::queue_machine_order_refund(
     return false
   }
   let entitlement_ref = machine_payment_transaction_ref(order.order_id)
-  let digest = provider_request_digest(
-    order.organization_id,
-    "machine-order-refund:\{order.order_id}",
-  )
+  let digest = machine_order_refund_digest(order)
   let record_id = "refund-\{digest}"
   let created_unix_ms = self.commercial_integrations
     .record_by_id(record_id)
@@ -517,22 +534,25 @@ async fn ApiService::queue_machine_order_refund(
     .unwrap_or(now_unix_ms)
   try {
     ignore(
-      self.queue_provider_record({
-        record_id,
-        organization_id: order.organization_id,
-        kind: PaymentRefund,
-        provider: self.commercial_provider_name.unwrap_or(""),
-        environment: self.commercial_provider_environment.unwrap_or(""),
-        external_ref: "refund-\{digest}",
-        state: Pending,
-        expected_amount_minor: Some(order.quoted_total.minor_units),
-        currency: Some(order.quoted_total.currency),
-        money_scale: Some(order.quoted_total.scale),
-        expected_document_hash: None,
-        entitlement_transaction_ref: Some(entitlement_ref),
-        created_unix_ms,
-        updated_unix_ms: created_unix_ms,
-      }),
+      self.queue_provider_record(
+        {
+          record_id,
+          organization_id: order.organization_id,
+          kind: PaymentRefund,
+          provider: self.commercial_provider_name.unwrap_or(""),
+          environment: self.commercial_provider_environment.unwrap_or(""),
+          external_ref: "refund-\{digest}",
+          state: Pending,
+          expected_amount_minor: Some(order.quoted_total.minor_units),
+          currency: Some(order.quoted_total.currency),
+          money_scale: Some(order.quoted_total.scale),
+          expected_document_hash: None,
+          entitlement_transaction_ref: Some(entitlement_ref),
+          created_unix_ms,
+          updated_unix_ms: created_unix_ms,
+        },
+        commercial_lock_held=true,
+      ),
     )
     true
   } catch {
@@ -621,6 +641,16 @@ async fn ApiService::reconcile_machine_compensation(
 ) -> Unit {
   let cleaned = self.cleanup_machine_order_resource(order, now_unix_ms)
   if !cleaned {
+    return
+  }
+  self.commercial_mutex.acquire()
+  defer self.commercial_mutex.release()
+  guard machine_store.order(order.order_id) == Some(order) else { return }
+  // Callback persistence writes the machine order and provider inbox
+  // separately. Wait for the exact intake receipt before issuing a late refund.
+  if order.failure_code ==
+    Some(@machinecommerce.payment_after_cancellation_code) &&
+    self.settled_machine_checkout(order) is None {
     return
   }
   ignore(self.queue_machine_order_refund(order, now_unix_ms))

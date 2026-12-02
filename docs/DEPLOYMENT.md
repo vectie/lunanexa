@@ -1573,10 +1573,16 @@ fail closed. Never reuse this token as an operator, inference, callback,
 credential-issuer or node authority.
 
 The same adapter contract carries `PaymentRefund` requests created by machine
-order compensation. Treat that kind as a refund of the named settled payment,
-not as another checkout. Submit the action receipt, then complete compensation
-only through an authenticated `Refunded` callback. The controller deliberately
-keeps capacity reserved until that callback. Before publishing machine commerce,
+order compensation. Read `original_checkout_ref` from the authenticated
+`GET /internal/v1/commercial-provider/requests` response. This value equals the
+original settled `Payment` intent's `external_ref`. Use it to locate the provider
+transaction and use the refund intent's own `external_ref` for refund idempotency.
+The field is additive and only present for machine refunds with a verified
+same-order, same-organization, same-provider-and-environment settlement. A
+missing or mismatched original settlement keeps the refund out of dispatch.
+Submit the action receipt, then complete compensation only through an
+authenticated `Refunded` callback. Existing capacity reservations remain held
+until that callback. Before publishing machine commerce,
 also seed one legally reviewed current `machine-self-service` agreement template
 with an immutable readable `document_uri`, and approved active offerings through
 `POST /v1/machine-commerce/operator/offerings`. See

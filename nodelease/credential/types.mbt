@@ -257,6 +257,7 @@ pub(all) suberror CredentialHandoffError {
   Revoked
   StaleGeneration
   IdempotencyConflict
+  IssuerUnavailable
 }
 
 ///|

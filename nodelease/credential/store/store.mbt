@@ -675,13 +675,13 @@ pub async fn CredentialHandoffStore::handoff_progress_for_lease(
   let subject_ref = lease.intent.subject_ref
   if self.record_for_lease_unlocked(lease, subject_ref) is Some(record) {
     let view = @credential.customer_view(record, subject_ref, now_unix_ms)
-    if view.can_redeem {
-      return (Available, None)
+    if !view.can_redeem && !view.can_recover {
+      return (Closed, None)
     }
-    if view.can_recover {
-      return (Recoverable, None)
+    if !self.issuer_redirect_ready(record.issuer_redirect_url, now_unix_ms) {
+      return (Pending, Some(IssuerUnavailable))
     }
-    return (Closed, None)
+    return (if view.can_redeem { Available } else { Recoverable }, None)
   }
   let reason = if !issuer_requests_enabled {
     @nodelease.IssuerUnavailable
@@ -711,8 +711,14 @@ pub async fn CredentialHandoffStore::view_for_lease(
   let record = self.record_for_lease_unlocked(lease, subject_ref)
   self.mutex.release()
   match record {
-    Some(value) =>
-      Some(@credential.customer_view(value, subject_ref, now_unix_ms))
+    Some(record) => {
+      let view = @credential.customer_view(record, subject_ref, now_unix_ms)
+      if self.issuer_redirect_ready(record.issuer_redirect_url, now_unix_ms) {
+        Some(view)
+      } else {
+        Some({ ..view, can_redeem: false, can_recover: false, })
+      }
+    }
     None => None
   }
 }
@@ -761,10 +767,6 @@ pub async fn CredentialHandoffStore::redeem(
 ) -> @credential.CredentialHandoffRedemption {
   self.mutex.acquire()
   defer self.mutex.release()
-  let previous = self.records.copy()
-  errdefer {
-    self.records = previous
-  }
   guard self.records.get(handoff_ref) is Some(record) else {
     raise @credential.CredentialHandoffError::NotFound
   }
@@ -785,12 +787,18 @@ pub async fn CredentialHandoffStore::redeem(
     now_unix_ms >= lease.intent.expires_unix_ms {
     raise @credential.CredentialHandoffError::Expired
   }
+  if !self.issuer_redirect_ready(record.issuer_redirect_url, now_unix_ms) {
+    raise @credential.CredentialHandoffError::IssuerUnavailable
+  }
   if record.redeemed_unix_ms is Some(_) {
     let recovered = self.redemption(record)
     return recovered
   }
   let redeemed = { ..record, redeemed_unix_ms: Some(now_unix_ms), }
-  self.records[handoff_ref] = { ..redeemed, }
+  self.records[handoff_ref] = redeemed
+  errdefer {
+    self.records[handoff_ref] = record
+  }
   self.persist()
   self.redemption(redeemed)
 }

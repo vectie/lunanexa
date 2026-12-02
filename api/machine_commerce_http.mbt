@@ -295,6 +295,85 @@ fn machine_payment_transaction_ref(order_id : String) -> String {
   "machine-order:\{order_id}"
 }
 
+///|
+fn machine_provider_order_id(
+  record : @commercial_integrations.ExternalRecord,
+) -> String? {
+  let prefix = "machine-order:"
+  guard record.kind is (Payment | PaymentRefund) &&
+    record.entitlement_transaction_ref is Some(reference) &&
+    reference.has_prefix(prefix) else {
+    return None
+  }
+  Some(reference[prefix.length():].to_owned())
+}
+
+///|
+fn machine_checkout_matches_order(
+  record : @commercial_integrations.ExternalRecord,
+  order : @machinecommerce.MachineOrder,
+) -> Bool {
+  let entitlement_ref = machine_payment_transaction_ref(order.order_id)
+  let digest = provider_request_digest(order.organization_id, entitlement_ref)
+  record.kind == Payment &&
+  machine_provider_order_id(record) == Some(order.order_id) &&
+  record.organization_id == order.organization_id &&
+  record.record_id == "payment-" + digest &&
+  record.external_ref == "checkout-" + digest &&
+  record.expected_amount_minor == Some(order.quoted_total.minor_units) &&
+  record.currency == Some(order.quoted_total.currency) &&
+  record.money_scale == Some(order.quoted_total.scale)
+}
+
+///|
+fn ApiService::settled_machine_checkout(
+  self : ApiService,
+  order : @machinecommerce.MachineOrder,
+) -> @commercial_integrations.ExternalRecord? {
+  guard order.payment_event_id is Some(payment_event_id) else { return None }
+  let digest = provider_request_digest(
+    order.organization_id,
+    machine_payment_transaction_ref(order.order_id),
+  )
+  self.commercial_integrations
+  .record_by_id("payment-" + digest)
+  .filter(payment => {
+    payment.state == Settled &&
+    machine_checkout_matches_order(payment, order) &&
+    self.commercial_integrations.has_confirmed_settlement(
+      payment.record_id,
+      payment_event_id,
+    ) &&
+    order.payment_ref ==
+    Some("provider:\{payment.provider}:\{payment.external_ref}")
+  })
+}
+
+///|
+fn machine_ssh_unavailable() -> HttpReply {
+  api_error(
+    503, "MachineSshUnavailable", "SSH access is temporarily unavailable for new bare-machine rentals",
+    true,
+  )
+}
+
+///|
+fn machine_checkout_closed(
+  order : @machinecommerce.MachineOrder,
+  issues_checkout : Bool,
+) -> Bool {
+  order.state is (Cancelled | CancellationPending) ||
+  (issues_checkout && order.state != AwaitingPayment)
+}
+
+///|
+fn closed_machine_checkout_reply() -> HttpReply {
+  api_error(
+    409, "MachineCheckoutClosed", "this machine order is not accepting a new checkout",
+    false,
+  )
+}
+
 ///| There must be one current Ready template for the self-service machine
 
 ///| agreement type. Operators supersede old versions before publishing a new
@@ -698,6 +777,17 @@ async fn ApiService::handle_machine_commerce(
           404, "NotFound", "machine offering was not found", false,
         )
       }
+      if offering.kind == BareMachine && !self.credential_broker_ready(now) {
+        guard machine_store.quote(request.quote_id) is Some(existing) &&
+          existing.purchaser_subject_ref == subject_ref &&
+          existing.tenant_ref == view.membership.tenant_ref &&
+          existing.organization_id == view.membership.organization_id &&
+          existing.project_id == request.project_id &&
+          existing.offering_id == request.offering_id &&
+          existing.idempotency_key == request.idempotency_key else {
+          return machine_ssh_unavailable()
+        }
+      }
       let live_availability = try
         self.live_machine_availability(machine_store, offering, now)
       catch {
@@ -811,6 +901,33 @@ async fn ApiService::handle_machine_commerce(
           )
         }
       }
+      let entitlement_ref = machine_payment_transaction_ref(request.order_id)
+      let digest = provider_request_digest(
+        quote.organization_id,
+        entitlement_ref,
+      )
+      let record_id = "payment-\{digest}"
+      let bare_machine = quote.offering_kind == BareMachine
+      // Cancellation, provider dispatch, and checkout creation share this
+      // lock. An adapter may already be working on an earlier checkout.
+      self.commercial_mutex.acquire()
+      defer self.commercial_mutex.release()
+      let now = @async.now()
+      let existing_checkout = self.commercial_integrations.record_by_id(
+        record_id,
+      )
+      let issues_checkout = existing_checkout.map_or(true, record => {
+        self.commercial_integrations.dispatch_expired(record, now)
+      })
+      if replay &&
+        machine_store
+        .order(request.order_id)
+        .map_or(false, order => machine_checkout_closed(order, issues_checkout)) {
+        return closed_machine_checkout_reply()
+      }
+      if bare_machine && !self.credential_broker_ready(now) && issues_checkout {
+        return machine_ssh_unavailable()
+      }
       if !self.commercial_provider_adapter_ready() {
         return api_error(
           503, "CommercialProviderUnavailable", "payment provider adapter is not ready",
@@ -828,40 +945,40 @@ async fn ApiService::handle_machine_commerce(
             project_id: quote.project_id,
             purchaser_subject_ref: subject_ref,
           },
-          @async.now(),
+          now,
         )
       catch {
         error => return machine_commerce_error_reply(error)
       } noraise {
         value => value
       }
-      let entitlement_ref = machine_payment_transaction_ref(order.order_id)
-      let digest = provider_request_digest(
-        order.organization_id,
-        entitlement_ref,
-      )
-      let record_id = "payment-\{digest}"
-      let created_unix_ms = self.commercial_integrations
-        .record_by_id(record_id)
+      if machine_checkout_closed(order, issues_checkout) {
+        return closed_machine_checkout_reply()
+      }
+      let created_unix_ms = existing_checkout
         .map(value => value.created_unix_ms)
         .unwrap_or(order.created_unix_ms)
       let checkout = try
-        self.queue_provider_record({
-          record_id,
-          organization_id: order.organization_id,
-          kind: Payment,
-          provider: self.commercial_provider_name.unwrap_or(""),
-          environment: self.commercial_provider_environment.unwrap_or(""),
-          external_ref: "checkout-\{digest}",
-          state: Pending,
-          expected_amount_minor: Some(order.quoted_total.minor_units),
-          currency: Some(order.quoted_total.currency),
-          money_scale: Some(order.quoted_total.scale),
-          expected_document_hash: None,
-          entitlement_transaction_ref: Some(entitlement_ref),
-          created_unix_ms,
-          updated_unix_ms: created_unix_ms,
-        })
+        self.queue_provider_record(
+          {
+            record_id,
+            organization_id: order.organization_id,
+            kind: Payment,
+            provider: self.commercial_provider_name.unwrap_or(""),
+            environment: self.commercial_provider_environment.unwrap_or(""),
+            external_ref: "checkout-\{digest}",
+            state: Pending,
+            expected_amount_minor: Some(order.quoted_total.minor_units),
+            currency: Some(order.quoted_total.currency),
+            money_scale: Some(order.quoted_total.scale),
+            expected_document_hash: None,
+            entitlement_transaction_ref: Some(entitlement_ref),
+            created_unix_ms,
+            updated_unix_ms: created_unix_ms,
+          },
+          commercial_lock_held=true,
+          now_unix_ms=now,
+        )
       catch {
         _ =>
           return api_error(
@@ -1053,6 +1170,10 @@ async fn ApiService::handle_machine_commerce(
         order.tenant_ref == view.membership.tenant_ref else {
         return api_error(404, "NotFound", "machine order was not found", false)
       }
+      if action_name == "cancel" {
+        self.commercial_mutex.acquire()
+      }
+      defer (if action_name == "cancel" { self.commercial_mutex.release() })
       let result = try {
         if action_name == "cancel" {
           machine_store.request_cancel(

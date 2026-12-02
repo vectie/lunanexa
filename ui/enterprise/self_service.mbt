@@ -2332,6 +2332,16 @@ fn provisioning_step(
                 attrs=@html.Attrs::build().role("alert"),
                 enterprise_copy(state.locale, ThisOrderFailedRefreshForThe),
               )
+            CancellationPending if order.payment_confirmed =>
+              @html.div(
+                class="notice is-warning",
+                attrs=@html.Attrs::build().role("status").aria_live("polite"),
+                copy(
+                  state.locale,
+                  "Waiting for refund confirmation.",
+                  "等待退款确认。",
+                ),
+              )
             CancellationPending | TerminationPending =>
               @html.div(
                 class="notice is-warning",

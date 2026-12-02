@@ -1050,6 +1050,19 @@ async fn ApiService::handle_enterprise_portal(
             }
         }
       })
+      let closed = self.closed_machine_checkouts(
+        [
+          for record in records if record.kind == Payment &&
+          record.action_url is Some(_) => record.record_id
+        ],
+      )
+      let records = records.map(record => {
+        if closed.contains(record.record_id) {
+          { ..record, action_url: None, action_expires_unix_ms: None, }
+        } else {
+          record
+        }
+      })
       json_reply(200, { ..snapshot, records, }.to_json())
     }
     (Post, "/v1/portal/payment-checkouts") => {

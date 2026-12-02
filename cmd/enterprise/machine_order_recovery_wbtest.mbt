@@ -4,8 +4,9 @@ extern "js" fn install_machine_order_fetch(
   checkout_json : String,
   first_read_fails : Bool,
   replay_checkout_json~ : String = "null",
+  submission_error~ : String = "",
 ) -> (Bool) -> String =
-  #| (orderJson, checkoutJson, firstReadFails, replayCheckoutJson) => {
+  #| (orderJson, checkoutJson, firstReadFails, replayCheckoutJson, submissionError) => {
   #|   const previous = globalThis.fetch;
   #|   const order = JSON.parse(orderJson);
   #|   const checkout = JSON.parse(checkoutJson);
@@ -19,6 +20,7 @@ extern "js" fn install_machine_order_fetch(
   #|     calls.push([options.method, path, options.headers["X-LunaNexa-Organization"], options.headers.Authorization]);
   #|     if (path === "/v1/portal/self/machine-orders" && options.method === "POST") {
   #|       calls.push(JSON.parse(options.body));
+  #|       if (submissionError) return response(503, {error: {code: submissionError}});
   #|       if (replayCheckout && ++submitCount === 1) {
   #|         return response(503, {error: {code: "CommercialPersistenceFailed", message: "machine order was retained but payment checkout could not be queued"}});
   #|       }
@@ -45,6 +47,44 @@ extern "js" fn install_machine_order_fetch(
   #|     return JSON.stringify(calls);
   #|   };
   #| }
+
+///|
+async test "checkout refusal for unavailable SSH clears the busy state without lookup" {
+  let (model, intent, _) = machine_order_recovery_fixture()
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let (pending, _) = update(
+    model,
+    Portal(SelfService(CreateMachineOrder)),
+    emit,
+  )
+  fetch_fixture_mutex.acquire()
+  defer fetch_fixture_mutex.release()
+  let inspect = install_machine_order_fetch(
+    "null",
+    "null",
+    false,
+    submission_error="MachineSshUnavailable",
+  )
+  defer ignore(inspect(true))
+  let result = submit_machine_order(pending, intent)
+  assert_true(result is OrderRejected(_))
+  let (resolved, _) = update(
+    pending,
+    scoped_outcome(pending, MachineOrderResolved(intent.quote_id, result)),
+    emit,
+  )
+  let rental = resolved.portal.self_service
+  assert_eq(rental.step, Quote)
+  assert_eq(rental.order, None)
+  assert_eq(rental.order_recovery_quote_id, None)
+  assert_false(rental.action_loading)
+  assert_true(rental.action_error.unwrap().contains("SSH"))
+  assert_false(rental.action_error.unwrap().contains("503"))
+  guard @json.parse(inspect(false)) is Array(calls) else {
+    fail("unexpected fetch calls")
+  }
+  assert_eq(calls.length(), 2) // The request plus its payload.
+}
 
 ///|
 fn machine_order_recovery_fixture() -> (

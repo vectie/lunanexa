@@ -74,6 +74,7 @@ pub(all) struct ExternalProviderIntent {
   provider : String
   environment : String
   external_ref : String
+  original_checkout_ref : String?
   expected_amount_minor : Int64?
   currency : String?
   money_scale : Int32?
@@ -203,8 +204,10 @@ pub struct IntegrationStore {
   mut dispatch_receipt_history : Array[ExternalDispatchReceipt]
   mut reconciliation_exception_counts : Map[String, Int32]
 }
+pub fn IntegrationStore::dispatch_expired(Self, ExternalRecord, Int64) -> Bool
 pub fn IntegrationStore::durable_snapshot(Self) -> IntegrationDurableSnapshot
 pub fn IntegrationStore::from_durable_snapshot(IntegrationDurableSnapshot) -> Self raise IntegrationError
+pub fn IntegrationStore::has_confirmed_settlement(Self, String, String) -> Bool
 pub fn IntegrationStore::mark_submitted(Self, String, Int64) -> (ExternalRecord, ReconciliationResult) raise IntegrationError
 pub fn IntegrationStore::new() -> Self
 pub fn IntegrationStore::pending_provider_intents(Self, String, String) -> Array[ExternalProviderIntent] raise IntegrationError

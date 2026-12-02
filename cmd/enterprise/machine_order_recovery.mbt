@@ -133,7 +133,8 @@ async fn submit_machine_order(
       let message = error.to_string()
       if [
           "HTTP 400", "HTTP 401", "HTTP 403", "HTTP 404", "HTTP 405", "HTTP 422",
-        ].any(status => message.contains(status)) {
+        ].any(status => message.contains(status)) ||
+        message.contains("HTTP 503 MachineSshUnavailable") {
         return OrderRejected(message)
       }
       // If the POST took effect, only resume the existing order. Replaying it

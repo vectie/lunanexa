@@ -5,6 +5,9 @@ pub let contract_version : String = "lunanexa.machine-commerce.v1"
 pub let snapshot_schema_version : String = "lunanexa.machine-commerce.snapshot.v1"
 
 ///|
+pub let payment_after_cancellation_code : String = "PaymentSettledAfterCancellation"
+
+///|
 #derive(Debug, Eq)
 pub(all) suberror MachineCommerceError {
   InvalidInput(String)

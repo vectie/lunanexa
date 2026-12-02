@@ -42,8 +42,8 @@ test "friendly failures preserve recovery and never technical secrets" {
   for
     code in [
       "TrialApiKeyRejected", "EffectiveMasterLeaseRequired", "PortalAccessDenied",
-      "AgreementRequired", "MachineTermsUnavailable", "401", "403", "409", "429",
-      "Timeout", "Network", "Unexpected",
+      "AgreementRequired", "MachineTermsUnavailable", "MachineSshUnavailable", "401",
+      "403", "409", "429", "Timeout", "Network", "Unexpected",
     ] {
     for locale in [@i18n.English, ChineseSimplified] {
       let result = @enterprise.friendly_failure(

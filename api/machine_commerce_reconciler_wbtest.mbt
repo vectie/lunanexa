@@ -245,6 +245,399 @@ async fn machine_dedicated_registry(
 }
 
 ///|
+async fn checkout_fixture_callback(
+  service : ApiService,
+  callback : @commercial_integrations.ExternalCallback,
+) -> HttpReply {
+  let body = callback.to_json().stringify()
+  let timestamp = callback.provider_event_unix_ms
+  service.handle(
+    Post,
+    "/v1/provider-callbacks/commercial",
+    {
+      "X-LunaNexa-Provider": callback.provider,
+      "X-LunaNexa-Environment": callback.environment,
+      "X-LunaNexa-Event-Id": callback.callback_id,
+      "X-LunaNexa-Event-Timestamp": timestamp.to_string(),
+      "X-LunaNexa-Signature": provider_callback_signature(
+        callback.provider,
+        callback.environment,
+        callback.callback_id,
+        timestamp,
+        body,
+        "provider-callback-secret-more-than-32-bytes",
+      ),
+    },
+    body,
+  )
+}
+
+///|
+async fn exercise_cancelled_checkouts(
+  service : ApiService,
+  machine_store : @machinecommerce_store.MachineCommerceStore,
+  leases : @nodelease_store.FileExclusiveLeaseStore,
+  customer_headers : Map[String, String],
+  quote_intent : TestMachineQuoteRequest,
+) -> Unit {
+  let orders = "/v1/portal/self/machine-orders"
+  let provider_path = "/internal/v1/commercial-provider/requests"
+  let adapter = {
+    "Authorization": "Bearer provider-adapter-token-more-than-32-bytes",
+  }
+  let before_leases = leases.leases()
+  for checkout_exists in [false, true] {
+    let order_id = if checkout_exists {
+      "cancelled-paid-late"
+    } else {
+      "cancelled-before-checkout"
+    }
+    let quote_id = order_id + "-quote"
+    let intent : TestMachineOrderRequest = {
+      order_id,
+      idempotency_key: order_id,
+      quote_id,
+    }
+    let quote_body = ToJson::to_json({
+      ..quote_intent,
+      quote_id,
+      idempotency_key: quote_id,
+    }).stringify()
+    assert_eq(
+      service.handle(
+        Post,
+        "/v1/portal/self/machine-quotes",
+        customer_headers,
+        quote_body,
+      ).status,
+      201,
+    )
+    let order_body = ToJson::to_json(intent).stringify()
+    let payment_id = "payment-" +
+      provider_request_digest(
+        "org-a",
+        machine_payment_transaction_ref(order_id),
+      )
+    let claimed_checkout = if checkout_exists {
+      assert_eq(
+        service.handle(Post, orders, customer_headers, order_body).status,
+        202,
+      )
+      let response = service.handle(Get, provider_path, adapter, "")
+      let intents : Array[@commercial_integrations.ExternalProviderIntent] = @json.from_json(
+        @json.parse(response.body),
+      )
+      let checkout = intents
+        .iter()
+        .find_first(intent => intent.record_id == payment_id)
+        .unwrap()
+      assert_eq(checkout.original_checkout_ref, None)
+      Some(checkout)
+    } else {
+      ignore(
+        machine_store.create_order(
+          {
+            order_id,
+            quote_id,
+            idempotency_key: intent.idempotency_key,
+            tenant_ref: "tenant-a",
+            organization_id: "org-a",
+            project_id: "project-a",
+            purchaser_subject_ref: "subject-a",
+          },
+          @async.now(),
+        ),
+      )
+      None
+    }
+    let waiting = machine_store.order(order_id).unwrap()
+    let cancel_body = @machinecommerce.MachineOrderAction::{
+        idempotency_key: order_id + "-cancel",
+        expected_generation: waiting.generation,
+        reason: "customer closed checkout",
+      }
+      .to_json()
+      .stringify()
+    let disabled = { ..service, credential_issuer_adapter_token: None, }
+    assert_eq(
+      disabled.handle(
+        Post,
+        "\{orders}/\{order_id}/cancel",
+        customer_headers,
+        cancel_body,
+      ).status,
+      200,
+    )
+    let cancelled = machine_store.order(order_id).unwrap()
+    assert_eq(cancelled.state, Cancelled)
+    assert_false(
+      service.handle(Get, provider_path, adapter, "").body.contains(payment_id),
+    )
+    let existing = service.commercial_integrations.record_by_id(payment_id)
+    let replay = service.handle(Post, orders, customer_headers, order_body)
+    assert_eq(replay.status, 409)
+    assert_true(replay.body.contains("MachineCheckoutClosed"))
+    assert_eq(
+      service.commercial_integrations.record_by_id(payment_id),
+      existing,
+    )
+    if !checkout_exists {
+      assert_eq(existing, None)
+      continue
+    }
+    let payment = existing.unwrap()
+    let accepted = @async.now()
+    let receipt : @commercial_integrations.ExternalDispatchReceipt = {
+      record_id: payment_id,
+      provider: payment.provider,
+      environment: payment.environment,
+      external_ref: payment.external_ref,
+      action_url: "https://provider.example/in-flight-cancelled-checkout",
+      action_expires_unix_ms: accepted + 2L,
+      accepted_unix_ms: accepted,
+    }
+    // A provider can finish dispatch it picked up before the cancellation.
+    assert_eq(
+      service.handle(
+        Post,
+        "/internal/v1/commercial-provider/dispatch-receipts",
+        adapter,
+        receipt.to_json().stringify(),
+      ).status,
+      200,
+    )
+    let visible = service.handle(
+      Get,
+      "/v1/portal/self/provider-requests",
+      customer_headers,
+      "",
+    )
+    assert_eq(visible.status, 200)
+    assert_true(visible.body.contains(payment_id))
+    assert_false(visible.body.contains(receipt.action_url))
+    while @async.now() < receipt.action_expires_unix_ms {
+      @async.sleep(1)
+    }
+    let replay = service.handle(Post, orders, customer_headers, order_body)
+    assert_eq(replay.status, 409)
+    assert_true(replay.body.contains("MachineCheckoutClosed"))
+    assert_eq(
+      service.commercial_integrations.record_by_id(payment_id).unwrap().state,
+      Submitted,
+    )
+    let paid : @commercial_integrations.ExternalCallback = {
+      callback_id: "cancelled-checkout-settled",
+      record_id: payment_id,
+      organization_id: cancelled.organization_id,
+      provider: payment.provider,
+      environment: payment.environment,
+      external_ref: payment.external_ref,
+      expected_previous_state: Submitted,
+      next_state: Settled,
+      amount_minor: Some(cancelled.quoted_total.minor_units),
+      currency: Some(cancelled.quoted_total.currency),
+      document_hash: None,
+      provider_event_unix_ms: accepted,
+      received_unix_ms: accepted,
+      signature_verified: false,
+    }
+    assert_eq(
+      checkout_fixture_callback(disabled, {
+        ..paid,
+        callback_id: "cancelled-checkout-underpaid",
+        amount_minor: Some(cancelled.quoted_total.minor_units - 1L),
+      }).status,
+      409,
+    )
+    let mismatched = {
+      ..payment,
+      record_id: "wrong-checkout-record",
+      external_ref: "wrong-checkout-payment",
+    }
+    ignore(service.commercial_integrations.register(mismatched))
+    assert_eq(
+      checkout_fixture_callback(disabled, {
+        ..paid,
+        callback_id: "wrong-checkout-settlement",
+        record_id: mismatched.record_id,
+        external_ref: mismatched.external_ref,
+        expected_previous_state: Pending,
+      }).status,
+      409,
+    )
+    assert_eq(machine_store.order(order_id), Some(cancelled))
+    let before_payment = service.commercial_integrations.durable_snapshot()
+    assert_eq(checkout_fixture_callback(disabled, paid).status, 200)
+    let pending_refund = machine_store.order(order_id).unwrap()
+    assert_eq(pending_refund.state, CancellationPending)
+    assert_eq(pending_refund.payment_event_id, Some(paid.callback_id))
+    assert_false(pending_refund.capacity_reserved)
+    assert_eq(pending_refund.target_lease_ref, None)
+    assert_eq(pending_refund.target_deployment_ref, None)
+    assert_eq(pending_refund.active_started_unix_ms, None)
+    assert_true(
+      checkout_fixture_callback(disabled, paid).body.contains("Replayed"),
+    )
+    assert_eq(machine_store.order(order_id), Some(pending_refund))
+    let refund_id = "refund-" + machine_order_refund_digest(pending_refund)
+    let interrupted = {
+      ..disabled,
+      commercial_integrations: @commercial_integrations.IntegrationStore::from_durable_snapshot(
+        before_payment,
+      ),
+    }
+    interrupted.reconcile_machine_compensation(
+      machine_store,
+      pending_refund,
+      @async.now(),
+    )
+    assert_eq(interrupted.commercial_integrations.record_by_id(refund_id), None)
+    for _ in 0..<2 {
+      disabled.reconcile_machine_compensation(
+        machine_store,
+        pending_refund,
+        @async.now(),
+      )
+    }
+    let refund = service.commercial_integrations
+      .record_by_id(refund_id)
+      .unwrap()
+    assert_eq(refund.kind, PaymentRefund)
+    assert_eq(refund.state, Pending)
+    assert_eq(refund.expected_amount_minor, paid.amount_minor)
+    assert_eq(refund.currency, paid.currency)
+    assert_eq(refund.money_scale, Some(cancelled.quoted_total.scale))
+    let claimed = service.handle(Get, provider_path, adapter, "")
+    assert_eq(claimed.status, 200)
+    let intents : Array[@commercial_integrations.ExternalProviderIntent] = @json.from_json(
+      @json.parse(claimed.body),
+    )
+    let refund_intent = intents
+      .iter()
+      .find_first(intent => intent.record_id == refund_id)
+      .unwrap()
+    let checkout = claimed_checkout.unwrap()
+    assert_eq(refund_intent.original_checkout_ref, Some(checkout.external_ref))
+    assert_eq(
+      refund_intent.expected_amount_minor,
+      checkout.expected_amount_minor,
+    )
+    let provider_payments = Map([(checkout.external_ref, paid)])
+    // The mock adapter can resolve the paid transaction using only its outbox.
+    let original = provider_payments
+      .get(refund_intent.original_checkout_ref.unwrap())
+      .unwrap()
+    let untrusted = service.handle(
+      Get,
+      provider_path,
+      { "Authorization": "Bearer operator-token" },
+      "",
+    )
+    assert_eq(untrusted.status, 401)
+    assert_false(untrusted.body.contains(checkout.external_ref))
+    for
+      (path, headers) in [
+        ("/v1/portal/self/provider-requests", customer_headers),
+        (
+          "/v1/commercial/organizations/org-a/integrations",
+          { "Authorization": "Bearer operator-token" },
+        ),
+      ] {
+      let public = service.handle(Get, path, headers, "")
+      assert_eq(public.status, 200)
+      assert_true(public.body.contains(refund_id))
+      assert_false(public.body.contains("original_checkout_ref"))
+      assert_false(public.body.contains(checkout.external_ref))
+    }
+    for
+      (original_payment, settlement_id) in [
+        (None, None),
+        (Some(payment), None),
+        (
+          Some({ ..payment, organization_id: "org-other", }),
+          Some(paid.callback_id),
+        ),
+        (
+          Some({ ..payment, provider: "provider-other", }),
+          Some(paid.callback_id),
+        ),
+        (
+          Some({ ..payment, environment: "other-environment", }),
+          Some(paid.callback_id),
+        ),
+        (Some(payment), Some("other-payment-event")),
+      ] {
+      let inbox = @commercial_integrations.IntegrationStore::new()
+      ignore(inbox.register(refund))
+      if original_payment is Some(payment) {
+        ignore(inbox.register(payment))
+        if settlement_id is Some(event_id) {
+          ignore(
+            inbox.reconcile_callback({
+              ..paid,
+              callback_id: event_id,
+              organization_id: payment.organization_id,
+              provider: payment.provider,
+              environment: payment.environment,
+              expected_previous_state: Pending,
+              signature_verified: true,
+            }),
+          )
+        }
+      }
+      let wrong = { ..service, commercial_integrations: inbox, }
+      let outbox = wrong.handle(Get, provider_path, adapter, "")
+      assert_eq(outbox.status, 200)
+      assert_false(outbox.body.contains(refund_id))
+      assert_eq(inbox.record_by_id(refund_id), Some(refund))
+    }
+    assert_eq(machine_store.order(order_id), Some(pending_refund))
+    let refunded_at = @async.now()
+    let dispatched = service.handle(
+      Post,
+      "/internal/v1/commercial-provider/dispatch-receipts",
+      adapter,
+      @commercial_integrations.ExternalDispatchReceipt::{
+        record_id: refund_intent.record_id,
+        provider: refund_intent.provider,
+        environment: refund_intent.environment,
+        external_ref: refund_intent.external_ref,
+        action_url: "https://provider.example/refunds/cancelled-checkout",
+        action_expires_unix_ms: refunded_at + 60000L,
+        accepted_unix_ms: refunded_at,
+      }
+      .to_json()
+      .stringify(),
+    )
+    assert_eq(dispatched.status, 200)
+    let refund_callback = {
+      ..original,
+      callback_id: "cancelled-checkout-refunded",
+      record_id: refund_intent.record_id,
+      external_ref: refund_intent.external_ref,
+      expected_previous_state: Submitted,
+      next_state: Refunded,
+      provider_event_unix_ms: refunded_at,
+      received_unix_ms: refunded_at,
+    }
+    assert_eq(checkout_fixture_callback(disabled, refund_callback).status, 200)
+    disabled.reconcile_machine_compensation(
+      machine_store,
+      pending_refund,
+      @async.now(),
+    )
+    let after = machine_store.order(order_id).unwrap()
+    assert_eq(after.state, Cancelled)
+    assert_eq(after.compensation_ref, Some("refund:" + refund_id))
+    assert_false(after.capacity_reserved)
+    assert_eq(leases.leases(), before_leases)
+    assert_eq(checkout_fixture_callback(disabled, paid).status, 200)
+    assert_eq(checkout_fixture_callback(disabled, refund_callback).status, 200)
+    assert_eq(machine_store.order(order_id), Some(after))
+  }
+}
+
+///|
 async test "settled bare order provisions internally without leaking its node" {
   let directory = @fs.tmpdir(prefix="lunanexa-machine-order-reconcile-")
   let now = @async.now()
@@ -436,7 +829,7 @@ async test "settled bare order provisions internally without leaking its node" {
       tenant_ref: "tenant-a",
       organization_id: "org-a",
       subject_ref: "subject-a",
-      roles: [LegalSigner, LeaseRequester],
+      roles: [LegalSigner, LeaseRequester, BillingViewer],
       active: true,
       created_unix_ms: now,
     }),
@@ -504,6 +897,15 @@ async test "settled bare order provisions internally without leaking its node" {
       region: "eu-west-1",
     }),
   )
+  ignore(
+    machine_store.put_offering({
+      ..base_offering,
+      offering_id: "dedicated-self-checkout",
+      sku: "rtx-5060ti-endpoint",
+      kind: DedicatedEndpoint,
+      allowed_model_template_refs: ["text-small:v1"],
+    }),
+  )
   let runtime = @runtimes.OpenAiTextRuntime::new(
     "http://127.0.0.1:1/v1/responses",
     "runtime-secret",
@@ -528,7 +930,13 @@ async test "settled bare order provisions internally without leaking its node" {
     .with_commercial_provider_adapter(
       "provider-adapter-token-more-than-32-bytes", "provider-a", "sandbox", "https://provider.example",
     )
-  let service = { ..configured, commercial_store: commercial, }
+  let without_evidence = { ..configured, commercial_store: commercial, }.with_credential_issuer_adapter_token(
+    "paid-machine-test-issuer-adapter-token",
+  )
+  let service = without_evidence.with_credential_handoff_store(
+    customer_machine_test_credentials(directory, now),
+  )
+  let issuer_unavailable = { ..service, credential_issuer_adapter_token: None, }
   let unverified_service = { ..service, machine_helper_adapter_evidence: None, }
   assert_eq(
     unverified_service.machine_bare_node(base_offering, @async.now()),
@@ -653,23 +1061,136 @@ async test "settled bare order provisions internally without leaking its node" {
   assert_eq(tainted_quote.status, 409)
   assert_true(tainted_quote.body.contains("CapacityUnavailable"))
   durable.put_heartbeat(heartbeat)
-  let self_quote = service.handle(
+  let quote_path = "/v1/portal/self/machine-quotes"
+  let order_path = "/v1/portal/self/machine-orders"
+  let self_quote_intent : TestMachineQuoteRequest = {
+    quote_id: "self-quote-b",
+    idempotency_key: "self-quote-b",
+    project_id: "project-a",
+    offering_id: "bare-self-checkout",
+    quantity: 1L,
+    duration_seconds: 3600L,
+    unix_username: Some("developer"),
+    requested_model_selector: None,
+    model_template_ref: None,
+  }
+  let self_quote_body = ToJson::to_json(self_quote_intent).stringify()
+  for unavailable in [without_evidence, issuer_unavailable] {
+    let blocked_quote = unavailable.handle(
+      Post,
+      quote_path,
+      customer_headers,
+      self_quote_body,
+    )
+    assert_eq(blocked_quote.status, 503)
+    assert_true(blocked_quote.body.contains("MachineSshUnavailable"))
+    assert_eq(machine_store.quote(self_quote_intent.quote_id), None)
+  }
+  let dedicated_quote = issuer_unavailable.handle(
     Post,
-    "/v1/portal/self/machine-quotes",
+    quote_path,
     customer_headers,
-    ToJson::to_json(TestMachineQuoteRequest::{
-      quote_id: "self-quote-b",
-      idempotency_key: "self-quote-b",
-      project_id: "project-a",
-      offering_id: "bare-self-checkout",
-      quantity: 1L,
-      duration_seconds: 3600L,
-      unix_username: Some("developer"),
-      requested_model_selector: None,
-      model_template_ref: None,
+    ToJson::to_json({
+      ..self_quote_intent,
+      quote_id: "dedicated-quote",
+      idempotency_key: "dedicated-quote",
+      offering_id: "dedicated-self-checkout",
+      unix_username: None,
+      requested_model_selector: Some("text-small"),
+      model_template_ref: Some("text-small:v1"),
     }).stringify(),
   )
+  assert_eq(dedicated_quote.status, 201)
+  let dedicated_checkout = issuer_unavailable.handle(
+    Post,
+    order_path,
+    customer_headers,
+    ToJson::to_json(TestMachineOrderRequest::{
+      order_id: "dedicated-order",
+      idempotency_key: "dedicated-order",
+      quote_id: "dedicated-quote",
+    }).stringify(),
+  )
+  assert_eq(dedicated_checkout.status, 202)
+  let dedicated_payment_id = "payment-" +
+    provider_request_digest(
+      "org-a",
+      machine_payment_transaction_ref("dedicated-order"),
+    )
+  let dedicated_payment = service.commercial_integrations
+    .record_by_id(dedicated_payment_id)
+    .unwrap()
+  let paid_at = @async.now()
+  assert_eq(
+    checkout_fixture_callback(issuer_unavailable, {
+      callback_id: "dedicated-order-paid",
+      record_id: dedicated_payment_id,
+      organization_id: "org-a",
+      provider: dedicated_payment.provider,
+      environment: dedicated_payment.environment,
+      external_ref: dedicated_payment.external_ref,
+      expected_previous_state: Pending,
+      next_state: Settled,
+      amount_minor: dedicated_payment.expected_amount_minor,
+      currency: dedicated_payment.currency,
+      document_hash: None,
+      provider_event_unix_ms: paid_at,
+      received_unix_ms: paid_at,
+      signature_verified: false,
+    }).status,
+    200,
+  )
+  let dedicated_paid = machine_store.order("dedicated-order").unwrap()
+  assert_eq(dedicated_paid.state, PaymentSettled)
+  assert_eq(
+    issuer_unavailable.handle(
+      Post,
+      order_path + "/dedicated-order/cancel",
+      customer_headers,
+      @machinecommerce.MachineOrderAction::{
+        idempotency_key: "cancel-dedicated-paid-order",
+        expected_generation: dedicated_paid.generation,
+        reason: "customer cancelled before provisioning",
+      }
+      .to_json()
+      .stringify(),
+    ).status,
+    200,
+  )
+  let dedicated_cancelled = machine_store.order("dedicated-order").unwrap()
+  assert_eq(dedicated_cancelled.state, CancellationPending)
+  assert_eq(dedicated_cancelled.failure_code, Some("CustomerCancellation"))
+  assert_eq(dedicated_cancelled.payment_event_id, Some("dedicated-order-paid"))
+  issuer_unavailable.reconcile_machine_compensation(
+    machine_store,
+    dedicated_cancelled,
+    @async.now(),
+  )
+  let refund_id = "refund-" + machine_order_refund_digest(dedicated_cancelled)
+  let refund = service.commercial_integrations.record_by_id(refund_id).unwrap()
+  assert_eq(refund.kind, PaymentRefund)
+  assert_eq(
+    refund.expected_amount_minor,
+    dedicated_payment.expected_amount_minor,
+  )
+  let self_quote = service.handle(
+    Post,
+    quote_path,
+    customer_headers,
+    self_quote_body,
+  )
   assert_eq(self_quote.status, 201)
+  let retained_quote = issuer_unavailable.handle(
+    Post,
+    quote_path,
+    customer_headers,
+    self_quote_body,
+  )
+  assert_eq(retained_quote.status, 200)
+  assert_eq(retained_quote.body, self_quote.body)
+  exercise_cancelled_checkouts(
+    service, machine_store, leases, customer_headers, self_quote_intent,
+  )
   let unavailable_quote = service.handle(
     Post,
     "/v1/portal/self/machine-quotes",
@@ -693,6 +1214,41 @@ async test "settled bare order provisions internally without leaking its node" {
     idempotency_key: "self-order-b",
     quote_id: "self-quote-b",
   }).stringify()
+  let payment_id = "payment-" +
+    provider_request_digest("org-a", "machine-order:self-order-b")
+  let rejected_checkout = issuer_unavailable.handle(
+    Post,
+    order_path,
+    customer_headers,
+    self_order_intent,
+  )
+  assert_eq(rejected_checkout.status, 503)
+  assert_true(rejected_checkout.body.contains("MachineSshUnavailable"))
+  assert_eq(machine_store.order("self-order-b"), None)
+  assert_eq(service.commercial_integrations.record_by_id(payment_id), None)
+  // A previous request can have saved an order before its checkout write failed.
+  let (retained_order, _) = machine_store.create_order(
+    {
+      order_id: "self-order-b",
+      idempotency_key: "self-order-b",
+      quote_id: "self-quote-b",
+      tenant_ref: "tenant-a",
+      organization_id: "org-a",
+      project_id: "project-a",
+      purchaser_subject_ref: "subject-a",
+    },
+    @async.now(),
+  )
+  let retry_without_checkout = issuer_unavailable.handle(
+    Post,
+    order_path,
+    customer_headers,
+    self_order_intent,
+  )
+  assert_eq(retry_without_checkout.status, 503)
+  assert_true(retry_without_checkout.body.contains("MachineSshUnavailable"))
+  assert_eq(machine_store.order("self-order-b"), Some(retained_order))
+  assert_eq(service.commercial_integrations.record_by_id(payment_id), None)
   let self_order = service.handle(
     Post,
     "/v1/portal/self/machine-orders",
@@ -702,13 +1258,80 @@ async test "settled bare order provisions internally without leaking its node" {
   assert_eq(self_order.status, 202)
   assert_true(self_order.body.contains("checkout"))
   assert_false(self_order.body.contains("physical-node-a"))
-  let payment_record = service.commercial_integrations.durable_snapshot().records
-    .iter()
-    .find_first(record => {
-      record.kind == Payment &&
-      record.entitlement_transaction_ref == Some("machine-order:self-order-b")
-    })
+  let payment_record = service.commercial_integrations
+    .record_by_id(payment_id)
     .unwrap()
+  assert_eq(payment_record.state, Pending)
+  let pending_checkout = issuer_unavailable.handle(
+    Post,
+    order_path,
+    customer_headers,
+    self_order_intent,
+  )
+  assert_eq(pending_checkout.status, 202)
+  assert_eq(pending_checkout.body, self_order.body)
+  assert_eq(
+    service.commercial_integrations.record_by_id(payment_id),
+    Some(payment_record),
+  )
+  for (lifetime, expires_now) in [(60000L, false), (2L, true)] {
+    let integrations = @commercial_integrations.IntegrationStore::from_durable_snapshot(
+      service.commercial_integrations.durable_snapshot(),
+    )
+    let with_issuer = { ..service, commercial_integrations: integrations, }
+    let without_issuer = {
+      ..issuer_unavailable,
+      commercial_integrations: integrations,
+    }
+    let accepted = @async.now()
+    let receipt : @commercial_integrations.ExternalDispatchReceipt = {
+      record_id: payment_id,
+      provider: payment_record.provider,
+      environment: payment_record.environment,
+      external_ref: payment_record.external_ref,
+      action_url: "https://provider.example/existing-machine-checkout",
+      action_expires_unix_ms: accepted + lifetime,
+      accepted_unix_ms: accepted,
+    }
+    assert_eq(
+      without_issuer.handle(
+        Post,
+        "/internal/v1/commercial-provider/dispatch-receipts",
+        { "Authorization": "Bearer provider-adapter-token-more-than-32-bytes" },
+        receipt.to_json().stringify(),
+      ).status,
+      200,
+    )
+    if expires_now {
+      while @async.now() < receipt.action_expires_unix_ms {
+        @async.sleep(1)
+      }
+    }
+    let prior = integrations.durable_snapshot()
+    let replay = without_issuer.handle(
+      Post,
+      order_path,
+      customer_headers,
+      self_order_intent,
+    )
+    assert_eq(integrations.durable_snapshot(), prior)
+    if expires_now {
+      assert_eq(replay.status, 503)
+      assert_true(replay.body.contains("MachineSshUnavailable"))
+      let renewed = with_issuer.handle(
+        Post,
+        order_path,
+        customer_headers,
+        self_order_intent,
+      )
+      assert_eq(renewed.status, 202)
+      assert_false(renewed.body.contains(receipt.action_url))
+      assert_eq(integrations.record_by_id(payment_id).unwrap().state, Pending)
+    } else {
+      assert_eq(replay.status, 200)
+      assert_true(replay.body.contains(receipt.action_url))
+    }
+  }
   let cross_time = @async.now()
   let cross_callback : @commercial_integrations.ExternalCallback = {
     callback_id: "machine-payment-cross-org",
@@ -789,7 +1412,7 @@ async test "settled bare order provisions internally without leaking its node" {
     ),
   }
   assert_eq(
-    service.handle(
+    issuer_unavailable.handle(
       Post,
       "/v1/provider-callbacks/commercial",
       settled_headers,
@@ -815,7 +1438,7 @@ async test "settled bare order provisions internally without leaking its node" {
     ).capacity_available,
     0L,
   )
-  let order_replay = service.handle(
+  let order_replay = issuer_unavailable.handle(
     Post,
     "/v1/portal/self/machine-orders",
     customer_headers,
@@ -992,7 +1615,7 @@ async test "settled bare order provisions internally without leaking its node" {
     assert_eq(ingested.usage_observations.length(), 2)
     assert_eq(ingested.ledger_entries.length(), 0)
   }
-  let customer = service.handle(
+  let customer = issuer_unavailable.handle(
     Get,
     "/v1/portal/self/machine-orders",
     customer_headers,
@@ -1286,18 +1909,22 @@ async test "settled bare order provisions internally without leaking its node" {
   assert_eq(denied.status, 409)
   assert_true(denied.body.contains("CredentialRevoked"))
   let current_order = machine_store.order(active_order.order_id).unwrap()
-  ignore(
-    machine_store.request_termination(
-      "subject-a",
-      current_order.order_id,
-      {
-        idempotency_key: "paid-bare-machine-terminate",
-        expected_generation: current_order.generation,
-        reason: "customer requested termination",
-      },
-      @async.now(),
-    ),
+  let issuer_disabled = { ..service, credential_issuer_adapter_token: None, }
+  let terminated = issuer_disabled.handle_with_transport(
+    Post,
+    "/v1/portal/self/machine-orders/\{current_order.order_id}/terminate",
+    customer_headers,
+    @machinecommerce.MachineOrderAction::{
+      idempotency_key: "paid-bare-machine-terminate",
+      expected_generation: current_order.generation,
+      reason: "customer requested termination",
+    }
+    .to_json()
+    .stringify(),
+    false,
   )
+  assert_eq(terminated.status, 200)
+  assert_true(terminated.body.contains("TerminationPending"))
   assert_eq(leases.lease(lease_ref).unwrap().state, Active)
   assert_eq(
     service.handle(Get, credential_path, customer_headers, "").status,

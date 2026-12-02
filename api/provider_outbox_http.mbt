@@ -79,6 +79,7 @@ async fn ApiService::queue_provider_record(
   self : ApiService,
   record : @commercial_integrations.ExternalRecord,
   commercial_lock_held~ : Bool = false,
+  now_unix_ms? : Int64,
 ) -> @commercial_integrations.ExternalRecordView {
   if !commercial_lock_held {
     self.commercial_mutex.acquire()
@@ -90,7 +91,7 @@ async fn ApiService::queue_provider_record(
       ignore(
         self.commercial_integrations.renew_expired_dispatch(
           record.record_id,
-          @async.now(),
+          now_unix_ms.unwrap_or(@async.now()),
         ),
       ) catch {
         // A still-live Submitted request is the idempotent current session.
@@ -129,6 +130,75 @@ async fn ApiService::queue_provider_record(
 }
 
 ///|
+/// Closed checkouts retain their provider evidence for any payment in flight.
+async fn ApiService::closed_machine_checkouts(
+  self : ApiService,
+  payment_record_ids : Array[String],
+) -> Set[String] {
+  let machine_checkouts : Map[String, String] = Map([])
+  for record_id in payment_record_ids {
+    if self.commercial_integrations.record_by_id(record_id) is Some(record) &&
+      machine_provider_order_id(record) is Some(order_id) {
+      machine_checkouts[record_id] = order_id
+    }
+  }
+  let closed = Set([])
+  if machine_checkouts.is_empty() {
+    return closed
+  }
+  let orders = match self.machine_commerce_store {
+    Some(store) => store.orders_by_id(machine_checkouts.values().to_array())
+    None => Map([])
+  }
+  for record_id, order_id in machine_checkouts {
+    if !orders
+      .get(order_id)
+      .map_or(false, order => order.state == AwaitingPayment) {
+      closed.insert(record_id)
+    }
+  }
+  closed
+}
+
+///|
+async fn ApiService::bind_provider_refund_checkouts(
+  self : ApiService,
+  intents : Array[@commercial_integrations.ExternalProviderIntent],
+) -> Array[@commercial_integrations.ExternalProviderIntent] {
+  let refund_orders : Map[String, String] = Map([])
+  for intent in intents {
+    if intent.kind == PaymentRefund &&
+      self.commercial_integrations.record_by_id(intent.record_id)
+      is Some(refund) &&
+      machine_provider_order_id(refund) is Some(order_id) {
+      refund_orders[intent.record_id] = order_id
+    }
+  }
+  let orders = match self.machine_commerce_store {
+    Some(store) if !refund_orders.is_empty() =>
+      store.orders_by_id(refund_orders.values().to_array())
+    _ => Map([])
+  }
+  intents.filter_map(intent => {
+    if intent.kind != PaymentRefund {
+      return Some(intent)
+    }
+    guard refund_orders.get(intent.record_id) is Some(order_id) &&
+      orders.get(order_id) is Some(order) &&
+      order.state is (CancellationPending | CompensationPending) &&
+      self.commercial_integrations.record_by_id(intent.record_id)
+      is Some(refund) &&
+      machine_refund_matches_order(refund, order) &&
+      self.settled_machine_checkout(order) is Some(payment) &&
+      payment.provider == refund.provider &&
+      payment.environment == refund.environment else {
+      return None
+    }
+    Some({ ..intent, original_checkout_ref: Some(payment.external_ref), })
+  })
+}
+
+///|
 async fn ApiService::handle_commercial_provider_adapter(
   self : ApiService,
   verb : ApiMethod,
@@ -161,7 +231,15 @@ async fn ApiService::handle_commercial_provider_adapter(
       } noraise {
         value => value
       }
-      json_reply(200, Json(intents))
+      let closed = self.closed_machine_checkouts(
+        [
+          for intent in intents if intent.kind == Payment => intent.record_id
+        ],
+      )
+      let available = intents.filter(intent => {
+        !closed.contains(intent.record_id)
+      })
+      json_reply(200, Json(self.bind_provider_refund_checkouts(available)))
     }
     (Post, "/internal/v1/commercial-provider/dispatch-receipts") => {
       let receipt : @commercial_integrations.ExternalDispatchReceipt? = try

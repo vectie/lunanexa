@@ -10,6 +10,8 @@ import {
 // Values
 pub let contract_version : String
 
+pub let payment_after_cancellation_code : String
+
 pub let snapshot_schema_version : String
 
 pub fn validate_offering(MachineOffering) -> Unit raise MachineCommerceError

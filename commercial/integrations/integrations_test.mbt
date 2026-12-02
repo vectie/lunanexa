@@ -278,6 +278,7 @@ test "provider outbox is minimal dispatch-bound idempotent and durable" {
   let intent_json = Json(intents).stringify()
   assert_false(intent_json.contains("organization_id"))
   assert_false(intent_json.contains("subject_ref"))
+  assert_false(intent_json.contains("original_checkout_ref"))
   let receipt : @integrations.ExternalDispatchReceipt = {
     record_id: record.record_id,
     provider: record.provider,
@@ -299,6 +300,38 @@ test "provider outbox is minimal dispatch-bound idempotent and durable" {
   let durable = store.durable_snapshot()
   let restored = @integrations.IntegrationStore::from_durable_snapshot(durable)
   assert_eq(restored.durable_snapshot(), durable)
+}
+
+///|
+#derive(FromJson)
+priv struct LegacyProviderIntent {
+  record_id : String
+  external_ref : String
+}
+
+///|
+test "refund checkout reference is optional and additive on the provider wire" {
+  let old : @integrations.ExternalProviderIntent = @json.from_json({
+    "record_id": "refund-record",
+    "kind": "PaymentRefund",
+    "provider": "dummy-pay",
+    "environment": "sandbox",
+    "external_ref": "refund-ref",
+    "created_unix_ms": "1000",
+  })
+  assert_eq(old.original_checkout_ref, None)
+  let bound = { ..old, original_checkout_ref: Some("checkout-ref"), }
+  let encoded = bound.to_json()
+  guard encoded is { "original_checkout_ref": String("checkout-ref"), .. } else {
+    fail("checkout reference must be a JSON string")
+  }
+  let roundtrip : @integrations.ExternalProviderIntent = @json.from_json(
+    encoded,
+  )
+  assert_eq(roundtrip, bound)
+  let legacy : LegacyProviderIntent = @json.from_json(encoded)
+  assert_eq(legacy.record_id, old.record_id)
+  assert_eq(legacy.external_ref, old.external_ref)
 }
 
 ///|

@@ -18,16 +18,18 @@ async test "credential PostgreSQL restart preserves single-use redemption" {
   let secret = "postgres-credential-issuer-secret-more-than-thirty-two-bytes"
   let now = @async.now()
   let lease = active_lease(now)
-  let store = @store.CredentialHandoffStore::open_postgres(database, secret).with_issuer_readiness({
-      version: @credential.issuer_readiness_contract_version,
-      adapter_id: "ssh-ca-postgres-test",
-      health_endpoint: "https://ssh-ca.example/healthz",
-      evidence_ref: "postgres-test-evidence",
-      checked_unix_ms: now,
-      expires_unix_ms: now + 86400000L,
-      healthy: true,
-      signature: "a".repeat(64),
-    },
+  let evidence : @credential.CredentialIssuerReadinessEvidence = {
+    version: @credential.issuer_readiness_contract_version,
+    adapter_id: "ssh-ca-postgres-test",
+    health_endpoint: "https://ssh-ca.example/healthz",
+    evidence_ref: "postgres-test-evidence",
+    checked_unix_ms: now,
+    expires_unix_ms: now + 86400000L,
+    healthy: true,
+    signature: "a".repeat(64),
+  }
+  let store = @store.CredentialHandoffStore::open_postgres(database, secret).with_issuer_readiness(
+    evidence,
   )
   let record = store.issue(issue_intent(), lease, now)
   let redeemed = store.redeem(
@@ -37,7 +39,9 @@ async test "credential PostgreSQL restart preserves single-use redemption" {
     4L,
     now + 1L,
   )
-  let reopened = @store.CredentialHandoffStore::open_postgres(database, secret)
+  let reopened = @store.CredentialHandoffStore::open_postgres(database, secret).with_issuer_readiness(
+    evidence,
+  )
   assert_eq(
     reopened.redeem(record.handoff_ref, lease, "subject-1", 4L, now + 2L),
     redeemed,

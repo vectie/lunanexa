@@ -166,7 +166,11 @@ async test "handoff is subject node generation bound one time and restart safe" 
   assert_true(redemption.redemption_receipt.has_prefix("lnxr_"))
   assert_false(redemption.raw_secret_included)
   assert_false(redemption.to_json().stringify().contains("private-node-1"))
-  let reopened = @store.CredentialHandoffStore::open(path, secret)
+  let unchecked = @store.CredentialHandoffStore::open(path, secret)
+  assert_false(
+    unchecked.view_for_lease(lease, "subject-1", now + 2L).unwrap().can_recover,
+  )
+  let reopened = ready_store(path, secret, now + 2L)
   let recovered_view = reopened
     .view_for_lease(lease, "subject-1", now + 2L)
     .unwrap()
