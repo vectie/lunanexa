@@ -39,6 +39,9 @@ the selected offer. Match the original offer and its requested state, including
 the visible price and version. If confirmation is missing, bypass prefetch
 and read the current inventory once. Disable the publish/pause actions during
 both calls. Catalog-only refresh and re-entry should not reload cluster state.
+The displayed terms also belong in the state-change request. A version alone
+can survive a configuration replacement with a different price. Compare the
+offer under the commercial lock before any state write, including on a replay.
 
 The customer key dialog pins the complete published hosted offer displayed at
 opening. The optional key-issue expectation protects that price and scope even
@@ -69,6 +72,15 @@ For macOS-to-Linux browser release archives, use `COPYFILE_DISABLE=1` and
 `tar --no-xattrs`. Linux otherwise extracts companion files beside the two
 digest-named bundles and the OCI packer rejects the extra files. Use the
 existing `model-catalog-ui-` tag prefix for the browser registry publisher.
+Check the management node's DiskPressure condition before a rollout. OCI tar
+exports are disposable once the matching layout, blobs and registry digest
+are available. Staging accumulated enough duplicate exports to prevent
+replacement pods from scheduling. Remove the redundant exports after use and
+wait for the node condition to clear before resuming.
+If both identity pods stall on a remote pull after disk pressure, check the
+saved OCI archive against the deployment's pinned digest. The 2026-12-02
+recovery restored that exact image to the management node and switched the
+live StatefulSet to `IfNotPresent`. Both replicas then became ready.
 
 The company approval poll must reconcile lost membership through the same
 scope reset as manual organization loading. An empty organization list does
