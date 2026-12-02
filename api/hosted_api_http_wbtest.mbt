@@ -271,6 +271,30 @@ async fn exercise_hosted_supplier(
     publish.stringify(),
   )
   assert_eq(replay.status, 200, msg=replay.body)
+  let restarted = base.with_hosted_api(config, provider_credentials)
+  assert_eq(
+    restarted.hosted_api.unwrap().catalog.offer(offer.model_alias),
+    Some({ ..offer, state: Published, }),
+  )
+  let revised_config = { ..config, offers: [stale_price], }
+  let revised = base.with_hosted_api(revised_config, provider_credentials)
+  assert_eq(
+    revised.hosted_api.unwrap().catalog.offer(offer.model_alias),
+    Some(stale_price),
+  )
+  let revised_catalog = revised.handle(
+    Get,
+    "/v1/portal/self/hosted-api/offers",
+    enterprise_headers,
+    "",
+  )
+  assert_eq(revised_catalog.status, 200, msg=revised_catalog.body)
+  assert_true(@json.parse(revised_catalog.body) is { "offers": [], .. })
+  let disconnected = base.with_hosted_api({ ..config, upstreams: [], }, Map([]))
+  assert_eq(
+    disconnected.hosted_api.unwrap().catalog.offer(offer.model_alias),
+    Some(offer),
+  )
   let rejected_replay = service.handle(
     Post,
     "/v1/operator/hosted-api/offers:state",
@@ -536,6 +560,13 @@ async fn exercise_hosted_supplier(
     reopened.hosted_api.unwrap().catalog.offer(offer.model_alias).unwrap().state,
     Paused,
   )
+  let revised_after_pause = service.with_hosted_api(
+    revised_config, provider_credentials,
+  )
+  assert_eq(
+    revised_after_pause.hosted_api.unwrap().catalog.offer(offer.model_alias),
+    Some({ ..stale_price, state: Paused, }),
+  )
   let paused_key = reopened.handle(
     Get,
     "/v1/models",
@@ -586,6 +617,43 @@ async fn exercise_hosted_supplier(
   assert_eq(restored.snapshot(intent.organization_id).finalized_periods, [
     statement,
   ])
+  let republished = revised_after_pause.handle(
+    Post,
+    "/v1/operator/hosted-api/offers:state",
+    operator,
+    (
+      {
+        "model_alias": offer.model_alias,
+        "expected_version": offer.version,
+        "expected_state": "Paused",
+        "expected_offer": Json({ ..stale_price, state: Paused, }),
+        "state": "Published",
+      } : Json).stringify(),
+  )
+  assert_eq(republished.status, 200, msg=republished.body)
+  let restarted_with_revision = base.with_hosted_api(
+    revised_config, provider_credentials,
+  )
+  assert_eq(
+    restarted_with_revision.hosted_api.unwrap().catalog.offer(offer.model_alias),
+    Some({ ..stale_price, state: Published, }),
+  )
+  let legacy_override : Map[String, Json] = Map([])
+  legacy_override[offer.model_alias] = {
+    "offer_id": offer.offer_id,
+    "offer_version": offer.version,
+    "state": "Published",
+  }
+  database.save_opaque_snapshot(
+    "hosted_api_offers",
+    hosted_offers_snapshot_schema,
+    Json(legacy_override).stringify(),
+  )
+  let legacy_restart = base.with_hosted_api(config, provider_credentials)
+  assert_eq(
+    legacy_restart.hosted_api.unwrap().catalog.offer(offer.model_alias),
+    Some({ ..offer, state: Published, }),
+  )
 }
 
 ///|

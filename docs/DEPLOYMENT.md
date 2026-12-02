@@ -191,6 +191,12 @@ specific to the offer version. The customer catalog only shows the offerings
 available to the selected company through its granted projects. Use the
 normal MaaS API base with a scoped LunaNexa key.
 
+Use a new version when changing commercial terms, especially for older
+publication records that only carry the offer ID and version. Current portal
+publications also save the reviewed terms. With such a record, a draft with
+revised terms stays a draft after restart. A draft with a removed binding also
+stays a draft. A saved pause stays in effect for the same offer version.
+
 Successful completions are rated to the project once. Use the current billing
 period workflow to finalize the statement and the approved provider integration
 to collect payment. Verify currency and scale with the commercial project

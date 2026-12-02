@@ -514,6 +514,11 @@ limits before saving the requested state. If those terms changed, the portal
 reloads the catalog so the operator can review the new offer. Legacy operator
 clients can still use the version and state preconditions.
 
+When the controller loads a draft, it restores a saved publication only while
+the approved terms still match and an upstream binding is present. A draft
+with revised terms can be published after the operator reviews it. A saved
+pause for the same offer version continues to apply after a terms change.
+
 The customer key form shows the price per successful request and the billing
 project. Its key creation request includes the displayed offer as
 `expected_hosted_offer`. The controller requires that exact published offer

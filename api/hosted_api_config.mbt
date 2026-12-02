@@ -30,6 +30,7 @@ priv struct HostedOfferStateOverride {
   offer_id : String
   offer_version : String
   state : @commercial.HostedApiOfferState
+  published_offer : @commercial.HostedApiOffer?
 }
 
 ///|
@@ -61,7 +62,17 @@ pub async fn ApiService::with_hosted_api(
   let offers = config.offers.map(offer => {
     match overrides.get(offer.model_alias) {
       Some(value) if value.offer_id == offer.offer_id &&
-        value.offer_version == offer.version => { ..offer, state: value.state, }
+        value.offer_version == offer.version =>
+        match value.state {
+          Published if !config.upstreams.any(route => {
+              route.model_alias == offer.model_alias
+            }) ||
+            (
+              value.published_offer is Some(reviewed) &&
+              reviewed != { ..offer, state: Published, }
+            ) => offer
+          _ => { ..offer, state: value.state, }
+        }
       _ => offer
     }
   })
@@ -260,6 +271,11 @@ async fn ApiService::change_hosted_api_offer_state(
     offer_id: offer.offer_id,
     offer_version: offer.version,
     state: intent.state,
+    published_offer: if intent.state == Published {
+      Some({ ..offer, state: Published, })
+    } else {
+      None
+    },
   }
   let offers = serving.catalog
     .offers()

@@ -457,6 +457,13 @@ billing subject on new receipts so the reconciler can post the original charge
 without a client retry. Old receipts without a recorded subject still accept
 an authorized replay. Never guess a billing subject from a current offer.
 
+The hosted publication snapshot stores the reviewed public offer. Applying a
+published override by alias, offer ID and version alone can activate revised
+draft prices after a controller restart. Restoring publication for a configured
+draft needs an upstream binding and matching reviewed terms. Keep a saved
+pause on same-version changes. Old snapshots carry only identity and state,
+so change the version when updating their terms.
+
 ## 2026-11-27 · MoonBit 1.0 RC on Mac and all five cluster machines
 
 - Installed the official November 26 release candidate: `moonc v1.0.0-rc1+3c0520448`, `moon` / `moonrun 0.1.20261126 (ccd306a)`. This is 1.0 RC1, not the final 1.0 release. Official announcement: https://www.moonbitlang.com/blog/moonbit-1-0-rc.
