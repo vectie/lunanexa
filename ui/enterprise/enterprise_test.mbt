@@ -1077,6 +1077,33 @@ test "pending organization exposes provider verification or an explicit blocker"
     self_service: { ..state.self_service, step: Organization, },
   })
   assert_true(blocked_html.contains("Waiting for company approval"))
+  assert_false(blocked_html.contains("Retry verification"))
+  let retry = {
+    ..blocked,
+    verification: Some({
+      required: true,
+      record: None,
+      blocker_code: Some("IdentityVerificationQueueRetryRequired"),
+    }),
+  }
+  let retry_state = {
+    ..state,
+    route: SelfService,
+    organizations: [retry],
+    self_service: { ..state.self_service, step: Organization, },
+  }
+  let retry_html = @enterprise.render(retry_state)
+  assert_true(retry_html.contains("Retry verification"))
+  assert_false(retry_html.contains("Refresh approval status"))
+  let busy = retry_state.update(SelfService(RetryOrganizationVerification))
+  assert_true(@enterprise.render(busy).contains("Starting verification…"))
+  let viewer = { ..retry.membership, roles: [BillingViewer], }
+  let viewer_html = @enterprise.render({
+    ..retry_state,
+    membership: Some(viewer),
+    organizations: [{ ..retry, membership: viewer, verification: None, }],
+  })
+  assert_false(viewer_html.contains("Retry verification"))
 }
 
 ///|

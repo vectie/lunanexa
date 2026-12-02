@@ -2994,3 +2994,12 @@ Preserve HTTP header normalization, bounded JSON depth and cancellation cleanup.
 Do not unpack a source copy containing moon.pkg under another module's output:
 the module planner discovers it. Private source-comparison copies live outside
 the workspace. Keep pre-existing finance/hardware/prototype work out of bulk staging.
+
+## Company verification dispatch recovery — 2026-12-03
+
+Company creation commits the company, default project and active membership
+before writing the optional verification outbox record. A missing record
+after a failed outbox write can be recovered with the selected company's
+scoped retry. The company registration form and GET polling should not write
+or regenerate the company. Existing provider records and completed or manual
+reviews return the current status without dispatching a second request.

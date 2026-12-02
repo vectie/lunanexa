@@ -439,6 +439,10 @@ customer record, or join an existing organization with a one-time invitation.
 Organization verification, membership roles, agreements, budgets, projects and
 orders remain LunaNexa authorities. Multi-organization requests must carry an
 explicit selected organization and fail closed when selection is ambiguous.
+If a configured provider's initial verification request could not be queued,
+the selected company's administrator or legal signer can retry that request.
+The retry uses the existing company and verification identity. Refresh only
+reads status and never advances verification.
 If no external organization-verification provider is configured, a pending
 company appears in the operator's Users & Access review queue. A platform
 operator can approve its submitted legal profile in the UI; this activates

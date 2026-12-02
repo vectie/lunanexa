@@ -106,7 +106,7 @@ fn rental_wait_request(
       } else if waiting_for_application(model) {
         Ok(Applications(request_application_clients(model)))
       } else if model.portal.route == SelfService {
-        Ok(Company(load_self_service_organizations(model)))
+        Ok(Company(load_self_service_organizations(model, timeout_ms=10000)))
       } else if model.portal.route != ContractDocuments {
         Ok(Access(load_company_self(model)))
       } else {
@@ -235,7 +235,19 @@ fn apply_rental_wait(
         )
       }
       pending = current.organization.state == PendingVerification
-      { ..model, portal: { ..model.portal, organizations, }, }
+      let portal = { ..model.portal, organizations, }
+      if @enterprise_ui.organization_verification_needs_retry(model.portal) &&
+        !@enterprise_ui.organization_verification_needs_retry(portal) {
+        {
+          ..model,
+          portal: {
+            ..portal,
+            self_service: { ..portal.self_service, action_error: None, },
+          },
+        }
+      } else {
+        { ..model, portal, }
+      }
     }
     Ok(Scans(artifacts)) if model.portal.route == ContractDocuments => {
       pending = !artifacts.any(artifact => artifact.kind == ExecutedContractScan) ||

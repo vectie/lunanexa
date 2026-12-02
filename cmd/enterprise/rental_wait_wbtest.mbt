@@ -62,6 +62,95 @@ test "company approval updates in place and stale waits cannot cross companies" 
 }
 
 ///|
+async test "verification retry sends one scoped action and polling resolves an unknown receipt" {
+  let base = polling_fixture()
+  let company = base.portal.organizations[0]
+  let organization = company.organization.organization_id
+  let pending = {
+    ..company,
+    organization: { ..company.organization, state: PendingVerification, },
+    verification: Some({
+      required: true,
+      record: None,
+      blocker_code: Some("IdentityVerificationQueueRetryRequired"),
+    }),
+  }
+  let model = {
+    ..base,
+    endpoint: "https://verification-fixture.invalid",
+    connecting: false,
+    portal: {
+      ..base.portal,
+      route: SelfService,
+      membership: Some(company.membership),
+      selected_organization_id: Some(organization),
+      organizations: [pending],
+      self_service: { ..base.portal.self_service, step: Organization, },
+    },
+  }
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let (busy, _) = update(
+    model,
+    Portal(SelfService(RetryOrganizationVerification)),
+    emit,
+  )
+  assert_true(busy.portal.self_service.action_loading)
+  assert_eq(busy.contract_poll_generation, model.contract_poll_generation + 1L)
+  let (duplicate, _) = update(
+    busy,
+    Portal(SelfService(RetryOrganizationVerification)),
+    emit,
+  )
+  assert_true(duplicate == busy)
+  fetch_fixture_mutex.acquire()
+  defer fetch_fixture_mutex.release()
+  let path = "/v1/portal/self/organizations:retry-verification"
+  let inspect = install_service_deadline_fixture(path, 200, false)
+  defer ignore(inspect(true))
+  let result = submit_organization_verification_retry(busy, company.membership)
+  guard result is Err(message) else {
+    fail("a stalled receipt cannot confirm verification")
+  }
+  assert_true(message.contains("Request timed out"))
+  let trace : ServiceDeadlineTrace = @json.from_json(
+    @json.parse(inspect(false)),
+  )
+  assert_eq(trace.calls, ["POST " + path])
+  assert_eq(trace.waits, [10000])
+  assert_eq(trace.aborts, 1)
+  let (uncertain, _) = update(
+    busy,
+    scoped_outcome(busy, OrganizationVerificationRetried(organization, result)),
+    emit,
+  )
+  assert_false(uncertain.portal.self_service.action_loading)
+  assert_true(uncertain.portal.self_service.action_error is Some(_))
+  let queued = {
+    ..pending,
+    verification: Some({ required: true, record: None, blocker_code: None, }),
+  }
+  let (checked, _) = apply_rental_wait(
+    uncertain,
+    uncertain.contract_poll_generation,
+    organization,
+    -1,
+    Ok(Company([queued])),
+    emit,
+  )
+  assert_eq(checked.portal.organizations, [queued])
+  assert_eq(checked.portal.self_service.action_error, None)
+  let (stale, _) = update(
+    { ..busy, session_generation: busy.session_generation + 1L, },
+    scoped_outcome(
+      busy,
+      OrganizationVerificationRetried(organization, Ok(queued)),
+    ),
+    emit,
+  )
+  assert_eq(stale.portal.organizations, [pending])
+}
+
+///|
 test "company approval polling clears a lost membership without choosing another company" {
   let base = polling_fixture()
   let company = base.portal.organizations[0]

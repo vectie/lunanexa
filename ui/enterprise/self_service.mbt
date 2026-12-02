@@ -230,6 +230,7 @@ pub(all) enum SelfServiceMessage {
   SubmitCreateCompany
   SubmitJoinCompany
   RefreshOrganizations
+  RetryOrganizationVerification
   ContinueWithOrganization
   RefreshOfferings
   SelectOffering(String)
@@ -437,6 +438,7 @@ fn SelfServiceState::update(
     SubmitCreateCompany
     | SubmitJoinCompany
     | RefreshOrganizations
+    | RetryOrganizationVerification
     | RequestQuote
     | AcceptMachineTerms
     | RefreshMachineOrders
@@ -874,6 +876,24 @@ fn customer_organization_ready(state : EnterpriseState) -> Bool {
 }
 
 ///|
+pub fn organization_verification_needs_retry(state : EnterpriseState) -> Bool {
+  guard state.membership is Some(membership) &&
+    membership.active &&
+    @portal.role_allows(membership.roles, LegalSigner) &&
+    state.selected_organization_id == Some(membership.organization_id) else {
+    return false
+  }
+  state.organizations.any(value => {
+    value.organization.organization_id == membership.organization_id &&
+    value.organization.state == PendingVerification &&
+    value.verification.map_or(false, verification => {
+      verification.blocker_code ==
+      Some("IdentityVerificationQueueRetryRequired")
+    })
+  })
+}
+
+///|
 fn organization_step(
   state : EnterpriseState,
   emit : @rabbita.Emit[EnterpriseMessage]?,
@@ -895,6 +915,7 @@ fn organization_step(
       let review_pending = selected.map_or(false, value => {
         value.organization.state == PendingVerification
       })
+      let needs_retry = organization_verification_needs_retry(state)
       let verification = match selected {
         Some(value) => value.verification
         None => None
@@ -927,13 +948,6 @@ fn organization_step(
             Some(value) if value.record is Some(record) &&
               record.action_url is Some(url) =>
               @html.div(class="terms-acceptance", [
-                @html.p(
-                  copy(
-                    state.locale,
-                    "Identity provider status: " + record.state,
-                    "身份验证服务商状态：" + record.state,
-                  ),
-                ),
                 @html.a(
                   class="primary-button action-link",
                   href=url,
@@ -963,14 +977,23 @@ fn organization_step(
                   IdentityVerificationProviderIsUnavailableMachine,
                 ),
               )
-            Some(value) if value.blocker_code ==
-              Some("IdentityVerificationQueueRetryRequired") =>
+            _ if needs_retry =>
               @html.div(
                 class="notice is-warning",
                 attrs=@html.Attrs::build().role("status").aria_live("polite"),
                 enterprise_copy(
                   state.locale,
                   VerificationDispatchNeedsRetryRefreshingThis,
+                ),
+              )
+            None =>
+              @html.div(
+                class="inline-state",
+                attrs=@html.Attrs::build().role("status").aria_live("polite"),
+                copy(
+                  state.locale,
+                  "Waiting for company approval.",
+                  "等待企业审核。",
                 ),
               )
             _ =>
@@ -1002,7 +1025,23 @@ fn organization_step(
             on_click=self_service_command(emit, PreviousSelfServiceStep),
             enterprise_copy(state.locale, Back),
           ),
-          if !organization_active {
+          if needs_retry {
+            @html.button(
+              type_="button",
+              class="primary-button",
+              disabled=state.self_service.action_loading,
+              on_click=self_service_command(emit, RetryOrganizationVerification),
+              if state.self_service.action_loading {
+                copy(
+                  state.locale,
+                  "Starting verification…",
+                  "正在发起核验…",
+                )
+              } else {
+                copy(state.locale, "Retry verification", "重试核验")
+              },
+            )
+          } else if !organization_active {
             @html.button(
               type_="button",
               class="quiet-button",

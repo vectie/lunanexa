@@ -353,6 +353,10 @@ priv enum Outcome {
   )
   OrganizationCreated(@enterprise_ui.SelfServiceOrganizationView)
   OrganizationCreationChecked(String, CompanyCreationResult)
+  OrganizationVerificationRetried(
+    String,
+    Result[@enterprise_ui.SelfServiceOrganizationView, String],
+  )
   OrganizationJoined(String)
   MachineCommerceLoaded(
     Array[@machinecommerce.MachineOfferingView],
@@ -4347,6 +4351,8 @@ fn update_message(
         (next, organization_join_command(next, emit))
       }
     }
+    Portal(SelfService(RetryOrganizationVerification)) =>
+      retry_organization_verification(model, emit)
     Portal(SelfService(RefreshOrganizations)) => {
       if model.connecting {
         return (model, @rabbita.none)
@@ -5837,6 +5843,10 @@ fn update_message(
     }
     Outcome(OrganizationCreationChecked(key, result)) =>
       apply_company_creation(model, key, result, emit)
+    Outcome(OrganizationVerificationRetried(organization_id, result)) =>
+      apply_organization_verification_retry(
+        model, organization_id, result, emit,
+      )
     Outcome(OrganizationCreated(created)) => {
       let organization_id = created.organization.organization_id
       let organizations = [

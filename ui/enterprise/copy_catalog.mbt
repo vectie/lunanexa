@@ -962,12 +962,11 @@ fn enterprise_copy(
       )
     VerificationDispatchNeedsRetryRefreshingThis =>
       @i18n.copy(
-        locale, "Verification could not start. Refresh to retry.", "验证未能发起，请刷新重试。",
+        locale, "Verification could not start for this company.", "此企业的核验尚未发起。",
       )
     TheVerificationRequestIsPendingWhile =>
       @i18n.copy(
-        locale, "The verification request is pending while the provider prepares the secure action.",
-        "验证请求已进入等待，服务商正在准备安全操作入口。",
+        locale, "The verification provider is preparing your link.", "核验链接准备中。",
       )
     Back => @i18n.copy(locale, "Back", "返回")
     RefreshVerification =>

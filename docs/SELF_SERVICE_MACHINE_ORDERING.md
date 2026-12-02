@@ -18,8 +18,12 @@ The enterprise portal deliberately presents six meaningful stages:
    while the user waits for company approval, the portal drops the old company
    state and returns to company selection.
 3. **Complete verification and terms.** Follow the external identity-verification
-   action when required. A legal signer reviews the immutable machine terms and
-   records clickwrap acceptance, or uses an already executed negotiated agreement.
+   action when required. If the company exists but its verification request was
+   not queued, an administrator or legal signer can select **Retry verification**
+   for that company. The retry reuses the original verification identity. It
+   leaves the company profile, membership and project intact. A legal signer
+   reviews the immutable machine terms and records clickwrap acceptance, or uses
+   an already executed negotiated agreement.
 4. **Choose service and capacity.** Select Shared MaaS, Dedicated MaaS, or Bare
    GPU. Machine offers show only commercial SKU, region, accelerator class/count,
    duration, price and live availability. Customers never choose a node or GPU ID.
@@ -97,6 +101,10 @@ refund claim.
 Customer APIs:
 
 - `GET/POST /v1/portal/self/organizations`
+- `POST /v1/portal/self/organizations:retry-verification` with an authenticated
+  enterprise session, explicit `X-LunaNexa-Organization` and an empty body.
+  Returns the current company projection. An existing provider record or a
+  company already reviewed returns that projection without another dispatch.
 - `POST /v1/portal/self/invitations:accept`
 - `GET /v1/portal/self/machine-offerings`
 - `GET /v1/portal/self/machine-terms`

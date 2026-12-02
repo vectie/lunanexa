@@ -508,13 +508,83 @@ async test "self-service organizations are session-bound idempotent and multi-or
       "self-organization-provider-adapter-token-more-than-32-bytes", "identity-provider",
       "sandbox", "https://identity-provider.example",
     )
-  let queued_reply = provider_service.handle(
-    Post,
+  let retry_path = "/v1/portal/self/organizations:retry-verification"
+  let record_id = self_service_verification_record_id(
+    first.organization.organization_id,
+  )
+  let before_commercial = provider_service.commercial_store
+    .durable_snapshot()
+    .to_json()
+  let before_memberships = portal.snapshot().memberships
+  let waiting = provider_service.handle(
+    Get,
     "/v1/portal/self/organizations",
     headers,
-    body,
+    "",
   )
+  assert_true(waiting.body.contains("IdentityVerificationQueueRetryRequired"))
+  assert_eq(
+    provider_service.commercial_integrations.record_by_id(record_id),
+    None,
+  )
+  assert_eq(provider_service.handle(Post, retry_path, Map([]), "").status, 401)
+  assert_eq(provider_service.handle(Post, retry_path, headers, "").status, 400)
+  assert_eq(
+    provider_service.handle(Post, retry_path, selected_headers, body).status,
+    400,
+  )
+  assert_eq(
+    provider_service.handle(Get, retry_path, selected_headers, "").status,
+    405,
+  )
+  for secret in [billing_session.secret, attacker_session.secret] {
+    assert_eq(
+      provider_service.handle(
+        Post,
+        retry_path,
+        {
+          "Authorization": "Bearer \{secret}",
+          "X-LunaNexa-Organization": first.organization.organization_id,
+        },
+        "",
+      ).status,
+      403,
+    )
+  }
+  let manual = service.handle(Post, retry_path, selected_headers, "")
+  assert_eq(manual.status, 200)
+  assert_true(manual.body.contains("OperatorReviewPending"))
+  assert_eq(
+    provider_service.commercial_integrations.record_by_id(record_id),
+    None,
+  )
+  if @env.get_env_var("LUNANEXA_TEST_DATABASE_URL") is Some(url) {
+    let database = @database.PostgresDatabase::open(url)
+    database.close()
+    let disconnected = provider_service.with_commercial_persistence(
+      provider_service.commercial_store,
+      provider_service.commercial_integrations,
+      database,
+    )
+    let failed = disconnected.handle(Post, retry_path, selected_headers, "")
+    assert_eq(failed.status, 503)
+    assert_true(failed.body.contains("IdentityVerificationQueueRetryRequired"))
+    assert_eq(
+      provider_service.commercial_integrations.record_by_id(record_id),
+      None,
+    )
+  }
+  let (queued_reply, queue_replay) = @async.with_task_group(group => {
+    let retry = () => {
+      provider_service.handle(Post, retry_path, selected_headers, "")
+    }
+    let first = group.spawn(retry)
+    let second = group.spawn(retry)
+    (first.wait(), second.wait())
+  })
   assert_eq(queued_reply.status, 200)
+  assert_eq(queue_replay.status, 200)
+  assert_eq(queue_replay.body, queued_reply.body)
   let queued : TestSelfServiceOrganizationView = @json.from_json(
     @json.parse(queued_reply.body),
   )
@@ -524,8 +594,23 @@ async test "self-service organizations are session-bound idempotent and multi-or
     queued.verification.unwrap().record is Some(record) &&
     record.state == Pending,
   )
-  let record_id = self_service_verification_record_id(
-    first.organization.organization_id,
+  assert_eq(queued.membership, first.membership)
+  assert_eq(queued.default_project_id, first.default_project_id)
+  assert_eq(
+    provider_service.commercial_store.durable_snapshot().to_json(),
+    before_commercial,
+  )
+  assert_eq(portal.snapshot().memberships, before_memberships)
+  assert_eq(
+    provider_service.commercial_integrations.snapshot(
+      first.organization.organization_id,
+    ).records.length(),
+    1,
+  )
+  assert_true(
+    provider_service.commercial_integrations.snapshot(
+      second.organization.organization_id,
+    ).records.is_empty(),
   )
   let internal_record = provider_service.commercial_integrations
     .record_by_id(record_id)
@@ -604,6 +689,15 @@ async test "self-service organizations are session-bound idempotent and multi-or
   assert_true(
     activated.verification.unwrap().record is Some(record) &&
     record.state == Verified,
+  )
+  let active_retry = recovered.handle(Post, retry_path, selected_headers, "")
+  assert_eq(active_retry.status, 200)
+  assert_true(active_retry.body.contains("\"state\":\"Active\""))
+  assert_eq(
+    recovered.commercial_integrations.snapshot(
+      first.organization.organization_id,
+    ).records.length(),
+    1,
   )
   let operator_headers = { "Authorization": "Bearer operator-token" }
   let pending = service.handle(

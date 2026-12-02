@@ -61,7 +61,8 @@ priv struct SelfServiceInvitationAcceptanceView {
 
 ///|
 fn self_service_organization_path(path : String) -> Bool {
-  path == "/v1/portal/self/organizations"
+  path == "/v1/portal/self/organizations" ||
+  path == "/v1/portal/self/organizations:retry-verification"
 }
 
 ///|
@@ -204,12 +205,49 @@ fn ApiService::self_service_verification_view(
     record,
     blocker_code: if !required || record is Some(_) {
       None
-    } else if self.commercial_provider_adapter_ready() {
+    } else if organization.legal_profile is Some(_) &&
+      self.commercial_provider_adapter_ready() {
       Some("IdentityVerificationQueueRetryRequired")
     } else {
       Some("OperatorReviewPending")
     },
   }
+}
+
+///|
+/// Called with the commercial mutex held, after membership is committed.
+async fn ApiService::queue_self_service_verification(
+  self : ApiService,
+  organization : @commercial.Organization,
+) -> Unit {
+  let organization_id = organization.organization_id
+  let record_id = self_service_verification_record_id(organization_id)
+  if self.commercial_integrations.record_by_id(record_id) is Some(_) {
+    return
+  }
+  ignore(
+    self.queue_provider_record(
+      {
+        record_id,
+        organization_id,
+        kind: IdentityVerification,
+        provider: self.commercial_provider_name.unwrap_or(""),
+        environment: self.commercial_provider_environment.unwrap_or(""),
+        external_ref: record_id,
+        state: Pending,
+        expected_amount_minor: None,
+        currency: None,
+        money_scale: None,
+        expected_document_hash: None,
+        entitlement_transaction_ref: Some(
+          "self-service-organization:\{organization_id}",
+        ),
+        created_unix_ms: organization.created_unix_ms,
+        updated_unix_ms: organization.created_unix_ms,
+      },
+      commercial_lock_held=true,
+    ),
+  )
 }
 
 ///|
@@ -465,40 +503,10 @@ async fn ApiService::create_self_service_organization(
     .organization(organization_id)
     .unwrap()
   if organization.state == PendingVerification &&
-    self.commercial_integrations.record_by_id(
-      self_service_verification_record_id(organization_id),
-    )
-    is None &&
     self.commercial_provider_adapter_ready() {
-    let verification_digest = provider_request_digest(
-      organization_id, "self-service-identity-verification-v1",
-    )
-    ignore(
-      self.queue_provider_record(
-        {
-          record_id: "identity-\{verification_digest}",
-          organization_id,
-          kind: IdentityVerification,
-          provider: self.commercial_provider_name.unwrap_or(""),
-          environment: self.commercial_provider_environment.unwrap_or(""),
-          external_ref: "identity-\{verification_digest}",
-          state: Pending,
-          expected_amount_minor: None,
-          currency: None,
-          money_scale: None,
-          expected_document_hash: None,
-          entitlement_transaction_ref: Some(
-            "self-service-organization:\{organization_id}",
-          ),
-          created_unix_ms: organization.created_unix_ms,
-          updated_unix_ms: organization.created_unix_ms,
-        },
-        commercial_lock_held=true,
-      ),
-    ) catch {
-      // The organization remains durably PendingVerification. Replaying the
-      // same registration repairs an interrupted or temporarily unavailable
-      // provider-outbox commit without duplicating the organization.
+    self.queue_self_service_verification(organization) catch {
+      // Company creation is committed. The projection exposes a separate
+      // retry for the missing verification record.
       _ => ()
     }
   }
@@ -517,6 +525,67 @@ async fn ApiService::create_self_service_organization(
     },
     ToJson::to_json(
       organization_view_from_snapshot(self, organization, membership, after),
+    ),
+  )
+}
+
+///|
+async fn ApiService::retry_self_service_verification(
+  self : ApiService,
+  portal : @portal_store.FilePortalStore,
+  subject_ref : String,
+  headers : Map[String, String],
+) -> HttpReply {
+  guard header(headers, "X-LunaNexa-Organization") is Some(organization_id) &&
+    @contracts.valid_identifier(organization_id) else {
+    return api_error(
+      400, "OrganizationSelectionRequired", "select a company to retry verification",
+      false,
+    )
+  }
+  self.commercial_mutex.acquire()
+  defer self.commercial_mutex.release()
+  let membership = try
+    portal.self_view_for_organization(subject_ref, organization_id).membership
+  catch {
+    error => return portal_error_reply(error)
+  } noraise {
+    value => value
+  }
+  if !@portal.role_allows(membership.roles, LegalSigner) {
+    return api_error(
+      403, "PortalAccessDenied", "company legal signer permission is required", false,
+    )
+  }
+  guard self.commercial_store.organization(organization_id)
+    is Some(organization) else {
+    return api_error(404, "NotFound", "company was not found", false)
+  }
+  let verification = self.self_service_verification_view(organization)
+  if verification.blocker_code == Some("IdentityVerificationQueueRetryRequired") {
+    self.queue_self_service_verification(organization) catch {
+      _ =>
+        return api_error(
+          503, "IdentityVerificationQueueRetryRequired", "company verification could not be queued",
+          true,
+        )
+    }
+    self.operator_audit_as(
+      subject_ref,
+      "organization.self-service.verification.retry",
+      organization_id,
+      self_service_verification_record_id(organization_id),
+    )
+  }
+  json_reply(
+    200,
+    ToJson::to_json(
+      organization_view_from_snapshot(
+        self,
+        organization,
+        membership,
+        self.commercial_store.durable_snapshot().commercial,
+      ),
     ),
   )
 }
@@ -728,6 +797,19 @@ async fn ApiService::handle_self_service_organizations(
         portal,
         authorization.account,
         intent,
+      )
+    }
+    (Post, "/v1/portal/self/organizations:retry-verification") => {
+      if body.trim() != "" && body.trim() != "{}" {
+        return api_error(
+          400, "InvalidRequest", "verification retry does not accept company details",
+          false,
+        )
+      }
+      self.retry_self_service_verification(
+        portal,
+        authorization.account.subject_ref,
+        headers,
       )
     }
     (Post, "/v1/portal/self/invitations:accept") => {
