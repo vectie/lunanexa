@@ -1066,14 +1066,12 @@ async fn main {
         credential_handoff_path, credential_handoff_issuer_secret,
       )
   }
-  let credential_handoff_store = match
-    @credential_store.load_issuer_readiness_evidence(
-      @env.get_env_var("LUNANEXA_CREDENTIAL_ISSUER_READINESS_PATH"),
-      @env.get_env_var("LUNANEXA_CREDENTIAL_ISSUER_READINESS_SECRET"),
-      @async.now(),
-    ) {
-    Some(evidence) => credential_handoff_store.with_issuer_readiness(evidence)
-    None => credential_handoff_store
+  let issuer_readiness_source = @credential_store.CredentialIssuerReadinessSource::from_config(
+    @env.get_env_var("LUNANEXA_CREDENTIAL_ISSUER_READINESS_PATH"),
+    @env.get_env_var("LUNANEXA_CREDENTIAL_ISSUER_READINESS_SECRET"),
+  )
+  if issuer_readiness_source is Some(source) {
+    credential_handoff_store.refresh_issuer_readiness(source, @async.now())
   }
   let client_handoff_issuer_secret = required_environment(
     "LUNANEXA_CLIENT_HANDOFF_ISSUER_SECRET",
@@ -1779,6 +1777,11 @@ async fn main {
     reuse_addr=true,
   )
   @async.with_task_group <| group => {
+    if issuer_readiness_source is Some(source) {
+      group.spawn_bg(allow_failure=false) <| () => {
+        run_issuer_readiness_refresh(credential_handoff_store, source)
+      }
+    }
     group.spawn_bg(allow_failure=false) <| () => {
       service.serve_identity_on(identity_server)
     }

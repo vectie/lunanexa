@@ -6413,14 +6413,15 @@ pub async fn ApiService::serve_on(
         }
       }
       let now = @async.now()
+      let budgets = self.openai_request_budgets(authority, value.model, now)
       let (workload, request_digest) = openai_workload(
-        value,
-        authority,
-        headers,
-        true,
-        now,
-        self.openai_request_budgets(authority, value.model, now),
-      )
+        value, authority, headers, true, now, budgets,
+      ) catch {
+        OpenAiRequestEntropyUnavailable => {
+          send_listener_reply(connection, openai_request_identity_unavailable())
+          return
+        }
+      }
       try @contracts.validate_workload(workload) catch {
         _ => {
           send_listener_reply(

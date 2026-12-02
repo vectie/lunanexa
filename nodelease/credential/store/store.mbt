@@ -5,108 +5,10 @@ enum CredentialPersistence {
 }
 
 ///|
-fn issuer_readiness_material(
-  evidence : @credential.CredentialIssuerReadinessEvidence,
-) -> String {
-  { ..evidence, signature: "", }.to_json().stringify()
-}
-
-///|
-/// Creates the signature used by the deployment evidence producer. This does
-/// not perform a network probe; production evidence must be emitted only after
-/// the deployment-owned issuer check succeeds.
-pub fn issuer_readiness_signature(
-  evidence : @credential.CredentialIssuerReadinessEvidence,
-  secret : String,
-) -> String {
-  if secret.length() < 32 || secret.length() > 4096 {
-    return ""
-  }
-  @crypto.bytes_to_hex_string(
-    @crypto.hmac(
-      @crypto.SHA256::new(),
-      @utf8.encode(secret).exact_view(),
-      @utf8.encode(issuer_readiness_material(evidence)).exact_view(),
-    ),
-  )
-}
-
-///|
-/// Loads a bounded signed issuer health document. Kubernetes projected Secret
-/// symlinks are accepted only when their resolved regular-file target stays
-/// beneath the configured mount. Missing configuration is an intentional
-/// pending state; partial or invalid configuration fails startup.
-pub async fn load_issuer_readiness_evidence(
-  path : String?,
-  secret : String?,
-  now_unix_ms : Int64,
-) -> @credential.CredentialIssuerReadinessEvidence? {
-  match (path, secret) {
-    (None, None) | (Some(""), None) | (None, Some("")) => None
-    (Some(path), Some(secret)) => {
-      if !path.has_prefix("/") || secret.length() < 32 || secret.length() > 4096 {
-        raise @credential.CredentialHandoffError::InvalidInput(
-          "credential issuer readiness configuration is invalid",
-        )
-      }
-      let resolved = @fs.realpath(path)
-      guard path.rev_find("/") is Some(separator) && separator > 0 else {
-        raise @credential.CredentialHandoffError::InvalidInput(
-          "credential issuer readiness path is invalid",
-        )
-      }
-      let configured_directory = @fs.realpath(path[:separator])
-      if !resolved.has_prefix("\{configured_directory}/") ||
-        @fs.kind(resolved, follow_symlink=true) != Regular {
-        raise @credential.CredentialHandoffError::InvalidInput(
-          "credential issuer readiness must resolve inside its configured directory",
-        )
-      }
-      let bytes = @fs.read_file(resolved).binary()
-      if bytes.length() == 0 || bytes.length() > 16384 {
-        raise @credential.CredentialHandoffError::InvalidInput(
-          "credential issuer readiness document size is invalid",
-        )
-      }
-      let evidence : @credential.CredentialIssuerReadinessEvidence = @json.from_json(
-        @json.parse(@utf8.decode(bytes)),
-      ) catch {
-        _ =>
-          raise @credential.CredentialHandoffError::InvalidInput(
-            "credential issuer readiness document is malformed",
-          )
-      }
-      let expected = issuer_readiness_signature(evidence, secret)
-      if !@credential.credential_issuer_evidence_ready(evidence, now_unix_ms) ||
-        expected.length() != evidence.signature.length() {
-        raise @credential.CredentialHandoffError::InvalidInput(
-          "credential issuer readiness evidence is invalid or expired",
-        )
-      }
-      let mut difference = 0
-      for index in 0..<expected.length() {
-        difference = difference |
-          (expected[index].to_int() ^ evidence.signature[index].to_int())
-      }
-      if difference != 0 {
-        raise @credential.CredentialHandoffError::InvalidInput(
-          "credential issuer readiness signature is invalid",
-        )
-      }
-      Some(evidence)
-    }
-    _ =>
-      raise @credential.CredentialHandoffError::InvalidInput(
-        "credential issuer readiness path and secret must be configured together",
-      )
-  }
-}
-
-///|
 pub struct CredentialHandoffStore {
   persistence : CredentialPersistence
   issuer_secret : String
-  issuer_readiness : @credential.CredentialIssuerReadinessEvidence?
+  priv mut issuer_readiness : IssuerReadinessHistory?
   mut records : Map[String, @credential.CredentialHandoffRecord]
   mut issuer_requests : Map[String, @credential.CredentialIssuerRequest]
   mutex : @async.Mutex
@@ -244,48 +146,6 @@ fn CredentialHandoffStore::empty(
     records: Map([]),
     issuer_requests: Map([]),
     mutex: Mutex(),
-  }
-}
-
-///|
-/// Installs bounded deployment-owned health evidence for the external issuer.
-/// The evidence is intentionally not persisted with customer handoff records.
-pub fn CredentialHandoffStore::with_issuer_readiness(
-  self : CredentialHandoffStore,
-  evidence : @credential.CredentialIssuerReadinessEvidence,
-) -> CredentialHandoffStore raise @credential.CredentialHandoffError {
-  if !@credential.credential_issuer_evidence_ready(
-      evidence,
-      evidence.checked_unix_ms,
-    ) {
-    raise InvalidInput("credential issuer readiness evidence is invalid")
-  }
-  { ..self, issuer_readiness: Some(evidence), }
-}
-
-///|
-pub fn CredentialHandoffStore::issuer_adapter_ready(
-  self : CredentialHandoffStore,
-  now_unix_ms : Int64,
-) -> Bool {
-  match self.issuer_readiness {
-    Some(evidence) =>
-      @credential.credential_issuer_evidence_ready(evidence, now_unix_ms)
-    None => false
-  }
-}
-
-///|
-pub fn CredentialHandoffStore::issuer_redirect_ready(
-  self : CredentialHandoffStore,
-  redirect_url : String,
-  now_unix_ms : Int64,
-) -> Bool {
-  match self.issuer_readiness {
-    Some(evidence) =>
-      @credential.credential_issuer_evidence_ready(evidence, now_unix_ms) &&
-      @credential.credential_issuer_origin_matches(evidence, redirect_url)
-    None => false
   }
 }
 
@@ -482,6 +342,7 @@ pub async fn CredentialHandoffStore::accept_issuer_dispatch(
   self : CredentialHandoffStore,
   receipt : @credential.CredentialIssuerDispatchReceipt,
   lease : @nodelease.ExclusiveNodeLease,
+  received_unix_ms~ : Int64 = @async.now(),
 ) -> (@credential.CredentialIssuerRequest, @credential.CredentialHandoffRecord) {
   self.mutex.acquire()
   defer self.mutex.release()
@@ -513,10 +374,7 @@ pub async fn CredentialHandoffStore::accept_issuer_dispatch(
     request.issuer_redirect_url is Some(_) ||
     receipt.accepted_unix_ms < request.created_unix_ms ||
     receipt.accepted_unix_ms >= request.expires_unix_ms ||
-    !self.issuer_redirect_ready(
-      receipt.issuer_redirect_url,
-      receipt.accepted_unix_ms,
-    ) {
+    !self.issuer_receipt_covered(receipt, request, received_unix_ms) {
     raise @credential.CredentialHandoffError::InvalidInput(
       "credential issuer dispatch is invalid",
     )

@@ -1,5 +1,22 @@
 # Product simplification — 2026-11-04
 
+## 2026-12-03 · Independent OpenAI requests
+
+OpenAI JSON and streaming arrivals without an explicit idempotency key need
+distinct identities even when they have the same body and millisecond. Use
+the native system entropy helper and preserve the existing explicit-key
+replay scope. Check both independent paid requests and keyed replay through
+the same disposable HTTPS supplier and finalized bill.
+
+## 2026-12-03 · SSH issuer evidence renewal
+
+The controller reloads the mounted SSH issuer evidence every 30 seconds when
+configured. Keep document reads and signature checks outside request handling.
+Use only the current proof for readiness and redemption. Retain older signed
+intervals for outstanding dispatch receipts within their original lease expiry,
+without covering gaps between intervals. A different issuer or HTTPS origin
+requires an explicit controller restart with its deployment-owned evidence.
+
 ## 2026-12-03 · Refund adapter correlation
 
 The refund reference identifies a refund attempt, while the original checkout

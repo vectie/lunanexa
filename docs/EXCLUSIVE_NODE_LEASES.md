@@ -123,6 +123,11 @@ lease, node or subject data to an arbitrary issuer URL. Missing/expired
 readiness, machine authority, or an origin mismatch fails closed, and
 `/v1/readiness` reports `CredentialBrokerUnavailable`.
 
+Renewing evidence for the same issuer keeps signed time intervals for delayed
+dispatch receipts attached to outstanding lease-bound requests. A receipt's
+acceptance time must fall in a verified interval. Gaps between proofs remain
+unverified. Receiving a receipt still requires current issuer readiness.
+
 The broker persists the first redemption time and derives a bounded redemption
 receipt from the subject, lease and generation. If the browser loses the first
 response or reloads, the same subject may recover the identical safe host,

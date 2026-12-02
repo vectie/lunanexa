@@ -35,6 +35,7 @@ async fn exercise_hosted_supplier(
 ) -> Unit {
   billing_fixture_database_mutex.acquire()
   defer billing_fixture_database_mutex.release()
+  let paid_requests = 4
   let directory = @fs.tmpdir(prefix="lunanexa-hosted-api-http-")
   defer @fs.rmdir(directory, recursive=true)
   let database = @database.PostgresDatabase::open(url)
@@ -86,7 +87,7 @@ async fn exercise_hosted_supplier(
     scopes: [ModelList, Inference],
     allowed_models: ["hosted.fixture"],
     expires_unix_ms: now + 60000L,
-    maximum_requests: 2L,
+    maximum_requests: paid_requests.to_int64(),
   }
   let foreign = access.issue(
       { ..intent, key_id: "foreign-key", tenant_ref: "another-tenant", },
@@ -142,7 +143,7 @@ async fn exercise_hosted_supplier(
     effective_until_unix_ms: now + 60000L,
     maximum_input_bytes: 4096,
     maximum_output_tokens: 32,
-    maximum_concurrent_requests: 1,
+    maximum_concurrent_requests: 2,
   }
   let config : HostedApiConfig = {
     offers: [offer],
@@ -446,14 +447,17 @@ async fn exercise_hosted_supplier(
         })
     }
     group.spawn_bg(no_wait=true, () => service.serve_on(entrance))
-    let call = async fn(secret : String, reply_key : String, stream : Bool) {
+    let call = async fn(secret : String, reply_key : String?, stream : Bool) {
+      let headers : Map[@http.CaseInsensitiveString, String] = {
+        "Authorization": "Bearer " + secret,
+        "Content-Type": "application/json",
+      }
+      if reply_key is Some(key) {
+        headers["Idempotency-Key"] = key
+      }
       let client = @http.post_stream(
         "http://\{entrance.addr}/v1/chat/completions",
-        headers={
-          "Authorization": "Bearer " + secret,
-          "Idempotency-Key": reply_key,
-          "Content-Type": "application/json",
-        },
+        headers~,
       )
       defer client.close()
       let body : Json = {
@@ -466,41 +470,52 @@ async fn exercise_hosted_supplier(
       (head.code, client.read_all().text())
     }
     for denied in [foreign, legacy, ungranted, "fixture-static"] {
-      let (status, _) = call(denied, "denied", false)
+      let (status, _) = call(denied, Some("denied"), false)
       assert_true(status == 401 || status == 403)
     }
     assert_eq(calls, 0)
-    let (status, body) = call(token, "hosted-http-json", false)
+    let (status, body) = call(token, Some("hosted-http-json"), false)
     assert_eq(status, 200, msg=body)
     assert_true(body.contains("json-ok"))
     assert_false(
       body.contains("vendor/model-2") || body.contains("fixture-provider"),
     )
-    let (status, body) = call(token, "hosted-http-sse", true)
+    let (status, body) = call(token, Some("hosted-http-sse"), true)
     assert_eq(status, 200, msg=body)
     assert_true(body.contains("stream-ok") && body.contains("data: [DONE]"))
-    let (status, body) = call(token, "hosted-http-sse", true)
+    let independent_first = group.spawn(() => call(token, None, false))
+    let independent_second = group.spawn(() => call(token, None, false))
+    let (first_status, first_body) = independent_first.wait()
+    let (second_status, second_body) = independent_second.wait()
+    assert_eq(first_status, 200, msg=first_body)
+    assert_eq(second_status, 200, msg=second_body)
+    guard @json.parse(first_body) is { "id": String(first_id), .. } &&
+      @json.parse(second_body) is { "id": String(second_id), .. } else {
+      fail("each independent reply must carry an ID")
+    }
+    assert_not_eq(first_id, second_id)
+    assert_true(
+      first_body.contains("json-ok") && second_body.contains("json-ok"),
+    )
+    assert_eq(calls, paid_requests)
+    let (status, body) = call(token, Some("hosted-http-sse"), true)
     assert_eq(status, 200, msg=body)
     assert_true(body.contains("stream-ok"))
-    let (status, body) = call(token, "hosted-http-json", false)
+    let (status, body) = call(token, Some("hosted-http-json"), false)
     assert_eq(status, 200, msg=body)
     assert_true(body.contains("json-ok"))
-    let (status, body) = call(token, "hosted-http-quota", false)
+    let (status, body) = call(token, Some("hosted-http-quota"), false)
     assert_eq(status, 429, msg=body)
     assert_true(body.contains("QuotaExceeded"))
-    assert_eq(calls, 2)
+    assert_eq(calls, paid_requests)
   })
   let result = commercial.snapshot(intent.organization_id)
-  assert_eq(result.ledger_entries.length(), 2)
+  assert_eq(result.ledger_entries.length(), paid_requests)
   assert_true(
     result.ledger_entries.all(entry => {
       entry.amount == offer.price_per_request &&
       entry.rate_card_version == offer.version
     }),
-  )
-  assert_eq(
-    result.ledger_entries[0].amount.add(result.ledger_entries[1].amount),
-    @commercial.money(2L, "CNY", 2),
   )
   let persisted = database
     .load_snapshot("commercial", @commercial.snapshot_schema_version)
@@ -509,7 +524,7 @@ async fn exercise_hosted_supplier(
     @json.from_json(@json.parse(persisted)),
   )
   assert_eq(after_reload.snapshot(intent.organization_id), result)
-  assert_eq(result.usage_observations.length(), 2)
+  assert_eq(result.usage_observations.length(), paid_requests)
   assert_true(
     result.usage_observations.all(usage => {
       usage.node_id == "" &&
@@ -603,8 +618,8 @@ async fn exercise_hosted_supplier(
     @json.parse(closed.body),
   )
   assert_eq(statement.organization_id, intent.organization_id)
-  assert_eq(statement.entry_ids.length(), 2)
-  assert_eq(statement.total, @commercial.money(2L, "CNY", 2))
+  assert_eq(statement.entry_ids.length(), paid_requests)
+  assert_eq(statement.total, @commercial.money(4L, "CNY", 2))
   let restored = @commercial.CommercialStore::from_durable_snapshot(
     @json.from_json(
       @json.parse(

@@ -48,6 +48,10 @@ import {
   "moonbitlang/core/string",
 }
 
+import {
+  "vectie/lunanexa/nodelease/credential",
+} for "wbtest"
+
 supported_targets = "native"
 
 pkgtype(kind: "executable")

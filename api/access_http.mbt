@@ -772,14 +772,13 @@ async fn ApiService::invoke_openai_chat(
   headers : Map[String, String],
 ) -> HttpReply {
   let now = @async.now()
+  let budgets = self.openai_request_budgets(authority, value.model, now)
   let (request, request_digest) = openai_workload(
-    value,
-    authority,
-    headers,
-    false,
-    now,
-    self.openai_request_budgets(authority, value.model, now),
-  )
+    value, authority, headers, false, now, budgets,
+  ) catch {
+    OpenAiRequestEntropyUnavailable =>
+      return openai_request_identity_unavailable()
+  }
   @contracts.validate_workload(request) catch {
     _ =>
       return api_error(
@@ -982,6 +981,19 @@ fn openai_chat_message_from_runtime(output : Json?) -> (String, Array[Json]) {
 }
 
 ///|
+priv suberror OpenAiRequestIdentityError {
+  OpenAiRequestEntropyUnavailable
+}
+
+///|
+fn openai_request_identity_unavailable() -> HttpReply {
+  api_error(
+    503, "RequestIdentityUnavailable", "a request identity could not be allocated; retry shortly",
+    true,
+  )
+}
+
+///|
 fn openai_workload(
   value : OpenAiChatRequest,
   authority : @access.ApiAuthorization,
@@ -989,21 +1001,29 @@ fn openai_workload(
   stream : Bool,
   now : Int64,
   budgets : @settings.RequestBudgetSettings,
-) -> (@contracts.WorkloadEnvelope, String) {
-  let request_identity : Json = [
-    body_identity(value),
-    authority.tenant_ref,
-    authority.key_id,
-    header(headers, "idempotency-key").unwrap_or(""),
-    now,
+  entropy~ : (Int32) -> Bytes? = @env.rand,
+) -> (@contracts.WorkloadEnvelope, String) raise OpenAiRequestIdentityError {
+  let explicit_key = header(headers, "idempotency-key")
+  let request_identity : Array[Json] = [
+    Json(body_identity(value)),
+    Json(authority.tenant_ref),
+    Json(authority.key_id),
+    Json(explicit_key.unwrap_or("")),
+    Json(now),
   ]
-  let request_digest = digest_hex(request_identity.stringify())
+  // Matching requests without an explicit retry key can arrive in the same
+  // millisecond. Allocate an independent identity for each arrival.
+  if explicit_key is None {
+    guard entropy(16) is Some(nonce) else {
+      raise OpenAiRequestEntropyUnavailable
+    }
+    request_identity.push(Json(@crypto.bytes_to_hex_string(nonce)))
+  }
+  let request_digest = digest_hex(Json(request_identity).stringify())
   let requested_output = value.max_tokens
     .unwrap_or(budgets.openai_default_output_units)
     .clamp(min=1, max=budgets.openai_max_output_units)
-  let idempotency = header(headers, "idempotency-key").unwrap_or(
-    "openai-\{request_digest[:32]}",
-  )
+  let idempotency = explicit_key.unwrap_or("openai-\{request_digest[:32]}")
   let workload_id = "openai-\{request_digest[32:64]}"
   let payload_fields : Map[String, Json] = { "messages": Json(value.messages) }
   // Explicit compute-state opt-in, separate from payload/response retention.

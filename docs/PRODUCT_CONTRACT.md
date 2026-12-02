@@ -606,8 +606,10 @@ outcome for an identical `Idempotency-Key` within its in-memory reply cache.
 It emits usage once per successful stream. After a receipt is recorded, retries
 use that receipt. A concurrent attempt while the original request is in progress
 returns retryable HTTP 409 `WorkloadAlreadyActive`. The API still authenticates and
-checks request quota on each attempt. Replay buffering uses the existing
-response-cache entry limit, plus 16,384 chunks and 2,097,152 serialized UTF-16
+checks request quota on each attempt. Requests without that header are
+independent, including simultaneous identical requests. Replay buffering uses
+the existing response-cache entry limit, plus 16,384 chunks and 2,097,152
+serialized UTF-16
 code units per stream, and 8,388,608 units across retained stream payloads.
 Larger streams continue normally while only their receipts are retained.
 After cache eviction, process restart or a stream exceeding this buffer, a
