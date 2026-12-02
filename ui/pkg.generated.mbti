@@ -68,6 +68,8 @@ pub fn empty_model_pool_panel() -> ModelPoolPanel
 
 pub fn empty_template_draft() -> TemplateDraft
 
+pub fn enterprise_lease_node_available(ConsoleState, String) -> Bool
+
 pub fn filter_alerts(Array[NotificationRow], AlertsWindow, Int64) -> Array[NotificationRow]
 
 pub fn group_alerts_by_day(Array[NotificationRow]) -> Array[(String, Array[NotificationRow])]
@@ -506,6 +508,7 @@ pub(all) enum ConsoleMessage {
   ApproveEnterpriseLease(String, Int64)
   ApproveOrganization(String, String)
   RejectEnterpriseLease(String, Int64)
+  RetryEnterpriseLeaseRead
   AcknowledgeAlert(String, Int64)
   AssignAlertToSelf(String, Int64)
   SilenceAlert(String, Int64)
@@ -604,6 +607,7 @@ pub(all) struct ConsoleState {
   cost_centers : Array[CostCenterRow]
   agreements : Array[AgreementRow]
   enterprise_lease_requests : Array[EnterpriseLeaseRequestRow]
+  lease_review : EnterpriseLeaseReview
   portal_node_id : String
   qualified_services : Array[QualifiedServiceRow]
   offline_commerce : @offline_commerce.OfflineCommerceState
@@ -718,6 +722,13 @@ pub fn EnterpriseLeaseRequestRow::from_json(@json.Json, @json.DecodeContext) -> 
 pub fn EnterpriseLeaseRequestRow::not_equal(Self, Self) -> Bool
 pub fn EnterpriseLeaseRequestRow::to_json(Self) -> @json.Json
 pub fn EnterpriseLeaseRequestRow::to_repr(Self) -> @debug.Repr
+
+#derive(Eq)
+pub(all) enum EnterpriseLeaseReview {
+  LeaseReviewIdle
+  LeaseReviewChecking(EnterpriseLeaseRequestRow, String)
+  LeaseReviewUnconfirmed(EnterpriseLeaseRequestRow)
+}
 
 #derive(Eq)
 pub(all) struct EventTrialDraft {

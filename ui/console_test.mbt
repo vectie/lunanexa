@@ -303,6 +303,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
         assigned_node_id: "—",
       },
     ],
+    lease_review: LeaseReviewIdle,
     portal_node_id: "node-1",
     hosted_api_offers: [],
     hosted_api_configured_models: [],
@@ -526,6 +527,30 @@ test "lease approval controls appear only when a request needs a decision" {
   assert_true(completed.contains("request-1"))
   assert_false(completed.contains("portal-node-id"))
   assert_true(@ui.render(state).contains("portal-node-id"))
+}
+
+///|
+test "lease decisions stay disabled until the reviewed status is verified" {
+  let state = console_state(Agreements)
+  let request = state.enterprise_lease_requests[0]
+  let pending = @ui.render({
+    ..state,
+    lease_review: LeaseReviewChecking(request, "pending-review"),
+  })
+  assert_true(pending.contains("Checking request request-1"))
+  assert_true(button_tag_for(pending, ">Approve</button>").contains("disabled"))
+  assert_true(button_tag_for(pending, ">Reject</button>").contains("disabled"))
+  let unverified = @ui.render({
+    ..state,
+    lease_review: LeaseReviewUnconfirmed(request),
+  })
+  assert_true(unverified.contains("Decision unconfirmed for request-1."))
+  assert_true(
+    button_tag_for(unverified, ">Reject</button>").contains("disabled"),
+  )
+  assert_false(
+    button_tag_for(unverified, ">Check status</button>").contains("disabled"),
+  )
 }
 
 ///|

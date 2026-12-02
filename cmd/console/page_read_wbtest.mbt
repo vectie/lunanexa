@@ -17,7 +17,7 @@ test "commerce refresh preserves the selected order instead of selecting history
       orders: [demo.orders[0], selected],
       selected_order_id: Some(demo.orders[0].order_id),
     },
-    node_lease_holders: [],
+    portal_snapshot_read: true,
   }
   let merged = merge_console_group_read(current, GroupCommerce(payload))
   assert_eq(merged.offline_commerce.selected_order_id, Some(selected.order_id))
@@ -269,7 +269,7 @@ test "invalidated commerce reads cannot replace the new organization or expire t
     qualified_services: [],
     enterprise_lease_requests: [],
     offline_commerce: @offline_commerce.default_state(English, OperatorCommerce),
-    node_lease_holders: [],
+    portal_snapshot_read: true,
   }
   for
     outcome in [

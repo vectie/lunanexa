@@ -2157,6 +2157,7 @@ pub(all) struct ConsoleState {
   cost_centers : Array[CostCenterRow]
   agreements : Array[AgreementRow]
   enterprise_lease_requests : Array[EnterpriseLeaseRequestRow]
+  lease_review : EnterpriseLeaseReview
   portal_node_id : String
   qualified_services : Array[QualifiedServiceRow]
   offline_commerce : @offline_commerce.OfflineCommerceState
@@ -2293,6 +2294,7 @@ pub(all) enum ConsoleMessage {
   ApproveEnterpriseLease(String, Int64)
   ApproveOrganization(String, String)
   RejectEnterpriseLease(String, Int64)
+  RetryEnterpriseLeaseRead
   AcknowledgeAlert(String, Int64)
   AssignAlertToSelf(String, Int64)
   SilenceAlert(String, Int64)
@@ -2434,6 +2436,7 @@ pub fn default_state() -> ConsoleState {
     cost_centers: [],
     agreements: [],
     enterprise_lease_requests: [],
+    lease_review: LeaseReviewIdle,
     portal_node_id: "",
     qualified_services: [],
     hosted_api_offers: [],
@@ -6782,7 +6785,7 @@ fn node_item(
     node.lease_holder
   }
   let active_assignment = if node.active_assignment == "" {
-    localized(locale, "Idle", "空闲")
+    localized(locale, "No managed deployments", "无托管部署")
   } else {
     node.active_assignment
   }
@@ -11524,7 +11527,13 @@ fn cost_centers_view(state : ConsoleState) -> @rabbita.Html {
 fn agreements_view(
   state : ConsoleState,
   emit : @rabbita.Emit[ConsoleMessage]?,
+  ready~ : Bool,
 ) -> @rabbita.Html {
+  let decision_ready = ready &&
+    !state.loading &&
+    state.lease_review is LeaseReviewIdle
+  let approval_ready = decision_ready &&
+    enterprise_lease_node_available(state, state.portal_node_id)
   @html.section(
     attrs=@html.Attrs::build().aria_labelledby("agreements-title"),
     [
@@ -11660,6 +11669,7 @@ fn agreements_view(
             ),
             @html.select(
               id="portal-node-id",
+              disabled=!decision_ready || state.cluster_snapshot_stale,
               on_change=text_command(emit, value => PortalNodeChanged(value)),
               [
                 @html.option(
@@ -11676,9 +11686,7 @@ fn agreements_view(
                     @html.option(
                       value=node.node_id,
                       selected=state.portal_node_id == node.node_id,
-                      disabled=node.state != Active ||
-                        node.lease_holder != "" ||
-                        node.active_assignment != "",
+                      disabled=!node.available_for_enterprise_lease(),
                       "\{node.node_id} · \{node.architecture} · \{memory_gib(node.free_memory_mib)}",
                     )
                   }
@@ -11690,6 +11698,34 @@ fn agreements_view(
           @html.nothing
         },
       ]),
+      match state.lease_review {
+        LeaseReviewIdle => @html.nothing
+        LeaseReviewChecking(request, _) =>
+          @html.p(
+            attrs=@html.Attrs::build().role("status"),
+            localized(
+              state.locale,
+              "Checking request \{request.request_id}…",
+              "正在核对申请 \{request.request_id}…",
+            ),
+          )
+        LeaseReviewUnconfirmed(request) =>
+          @html.div(class="table-actions", [
+            @html.span(
+              localized(
+                state.locale,
+                "Decision unconfirmed for \{request.request_id}.",
+                "申请 \{request.request_id} 的结果尚未确认。",
+              ),
+            ),
+            @html.button(
+              type_="button",
+              class="action-button",
+              on_click=command(emit, RetryEnterpriseLeaseRead),
+              localized(state.locale, "Check status", "核对状态"),
+            ),
+          ])
+      },
       if state.enterprise_lease_requests.length() == 0 {
         @html.p(
           class="empty-state",
@@ -11753,13 +11789,7 @@ fn agreements_view(
                             @html.button(
                               type_="button",
                               class="action-button primary",
-                              disabled=state.loading ||
-                                !state.nodes.any(node => {
-                                  node.node_id == state.portal_node_id &&
-                                  node.state == Active &&
-                                  node.lease_holder == "" &&
-                                  node.active_assignment == ""
-                                }),
+                              disabled=!approval_ready,
                               on_click=command(
                                 emit,
                                 ApproveEnterpriseLease(
@@ -11772,7 +11802,7 @@ fn agreements_view(
                             @html.button(
                               type_="button",
                               class="action-button",
-                              disabled=state.loading,
+                              disabled=!decision_ready,
                               on_click=command(
                                 emit,
                                 RejectEnterpriseLease(
@@ -13025,7 +13055,7 @@ fn console_view(
     Users => users_view(state, emit, account_ready, page_read_state is Ready)
     Leases => leases_view(state, emit)
     CostCenters => cost_centers_view(state)
-    Agreements => agreements_view(state, emit)
+    Agreements => agreements_view(state, emit, ready=page_read_state is Ready)
     OfflineCommerce => {
       let commerce = {
         ..state.offline_commerce,

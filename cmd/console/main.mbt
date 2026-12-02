@@ -993,11 +993,7 @@ fn portal_lease_holder(
         "Lease not loaded"
       }
   }
-  if locale.is_chinese() {
-    "未分配"
-  } else {
-    "Unassigned"
-  }
+  ""
 }
 
 ///|
@@ -1099,15 +1095,7 @@ fn build_node_rows(
           portal_snapshot,
           heartbeat.node_id,
         ),
-        active_assignment: if assignments == "" {
-          if locale.is_chinese() {
-            "无控制器托管部署（不代表机器空闲）"
-          } else {
-            "No controller-managed deployments (not machine idle)"
-          }
-        } else {
-          assignments
-        },
+        active_assignment: assignments,
         last_seen: heartbeat_age_label(
           locale,
           (now - heartbeat.timestamp_unix_ms).max(0L),
@@ -1516,6 +1504,7 @@ async fn load_console(
     cost_centers: [],
     agreements: [],
     enterprise_lease_requests: [],
+    lease_review: LeaseReviewIdle,
     portal_node_id: "",
     qualified_services: [],
     hosted_api_offers: [],
@@ -1751,16 +1740,15 @@ priv struct ContractReadPayload {
 }
 
 ///|
-/// The commerce read group's slice of the console state. `node_lease_holders`
-/// carries the portal projection of each node's current lessee so the node
-/// table can show it without holding the whole portal snapshot.
+/// The commerce read group's slice of the console state. A successful portal
+/// read can project known empty and occupied lessees onto the cached nodes.
 priv struct CommerceReadPayload {
   cost_centers : Array[@ui.CostCenterRow]
   agreements : Array[@ui.AgreementRow]
   qualified_services : Array[@ui.QualifiedServiceRow]
   enterprise_lease_requests : Array[@ui.EnterpriseLeaseRequestRow]
   offline_commerce : @offline_commerce.OfflineCommerceState
-  node_lease_holders : Array[(String, String)]
+  portal_snapshot_read : Bool
 }
 
 ///|
@@ -2290,22 +2278,7 @@ async fn load_console_commerce_reads(
   }
   let enterprise_lease_requests : Array[@ui.EnterpriseLeaseRequestRow] = match
     portal_snapshot {
-    Some(snapshot) =>
-      [
-        for request in snapshot.lease_requests => {
-          {
-            request_id: request.submission.request_id,
-            organization_id: request.submission.organization_id,
-            subject_ref: request.subject_ref,
-            project_id: request.submission.project_id,
-            unix_username: request.submission.unix_username,
-            requested_models: request.submission.requested_model_ids.join(", "),
-            state: "\{Repr(request.state)}",
-            generation: request.generation,
-            assigned_node_id: request.assigned_node_id.unwrap_or("—"),
-          }
-        }
-      ]
+    Some(snapshot) => snapshot.lease_requests.map(enterprise_lease_row)
     None => []
   }
   {
@@ -2349,7 +2322,7 @@ async fn load_console_commerce_reads(
       readiness_capabilities: offline_readiness.capabilities,
       readiness_blocker_codes: offline_readiness.blocker_codes,
     },
-    node_lease_holders: portal_node_lease_holders(portal_snapshot),
+    portal_snapshot_read: portal_snapshot is Some(_),
   }
 }
 
@@ -2357,35 +2330,22 @@ async fn load_console_commerce_reads(
 /// Node id to lessee label, projected from the portal snapshot the commerce
 /// read group just fetched.
 fn portal_node_lease_holders(
-  snapshot : @portal.PortalSnapshot?,
+  requests : Array[@ui.EnterpriseLeaseRequestRow],
 ) -> Array[(String, String)] {
-  let holders : Array[(String, String)] = []
-  match snapshot {
-    Some(value) =>
-      for request in value.lease_requests {
-        match request.assigned_node_id {
-          Some(node_id) =>
-            if request.state == Approved {
-              holders.push(
-                (
-                  node_id,
-                  "\{request.submission.organization_id} · \{request.submission.unix_username}",
-                ),
-              )
-            }
-          None => ()
-        }
-      }
-    None => ()
-  }
-  holders
+  [
+    for request in requests if request.state == "Approved" => {
+      (
+        request.assigned_node_id,
+        "\{request.organization_id} · \{request.unix_username}",
+      )
+    }
+  ]
 }
 
 ///|
 /// Apply freshly read lessee labels to the node rows already on screen. Every
 /// other node field is left untouched.
 fn node_rows_with_lease_holders(
-  locale : @i18n.Locale,
   rows : Array[@ui.NodeRow],
   holders : Array[(String, String)],
 ) -> Array[@ui.NodeRow] {
@@ -2394,10 +2354,7 @@ fn node_rows_with_lease_holders(
       .iter()
       .find_first(entry => entry.0 == row.node_id)
       .map(entry => entry.1)
-    let lease_holder = match holder {
-      Some(value) => value
-      None => if locale.is_chinese() { "未分配" } else { "Unassigned" }
-    }
+    let lease_holder = holder.unwrap_or("")
     { ..row, lease_holder, }
   })
 }
@@ -2601,18 +2558,25 @@ fn merge_console_group_read(
           commerce.update(SelectOrder(id))
         _ => commerce
       }
+      let enterprise_lease_requests = merge_enterprise_lease_rows(
+        current.enterprise_lease_requests,
+        payload.enterprise_lease_requests,
+      )
       {
         ..current,
         cost_centers: payload.cost_centers,
         agreements: payload.agreements,
         qualified_services: payload.qualified_services,
-        enterprise_lease_requests: payload.enterprise_lease_requests,
+        enterprise_lease_requests,
         offline_commerce: commerce,
-        nodes: node_rows_with_lease_holders(
-          current.locale,
-          current.nodes,
-          payload.node_lease_holders,
-        ),
+        nodes: if payload.portal_snapshot_read {
+          node_rows_with_lease_holders(
+            current.nodes,
+            portal_node_lease_holders(enterprise_lease_requests),
+          )
+        } else {
+          current.nodes
+        },
       }
     }
   }
@@ -2650,6 +2614,7 @@ priv enum LoadOutcome {
   AlertActionFinished(String, AlertActionResult)
   AccessGrantChecked(String, AccessGrantCheckResult)
   MembershipRevocationChecked(String, MembershipRevocationResult)
+  EnterpriseLeaseReviewChecked(String, String, EnterpriseLeaseReviewResult)
   AccountChangeChecked(String, AccountChangeResult)
   ModelServiceUpdated(String, ModelServiceUpdate)
   HostedApiOfferStateChanged(String, HostedApiOfferUpdate)
@@ -2890,6 +2855,7 @@ fn merge_loaded_console(
     agreements: current.agreements,
     qualified_services: current.qualified_services,
     enterprise_lease_requests: current.enterprise_lease_requests,
+    lease_review: current.lease_review,
     nodes: preserve_node_lease_holders(current.nodes, loaded.nodes),
     storage_nodes: loaded.storage_nodes,
     offline_commerce: { ..current.offline_commerce, locale: current.locale, },
@@ -4401,6 +4367,7 @@ fn console_session_lost(model : AppModel) -> AppModel {
       access_grant_check: GrantCheckIdle,
       membership_check: MembershipIdle,
       account_check: AccountCheckIdle,
+      lease_review: LeaseReviewIdle,
       confirmation: None,
       capacity_planner: @capacity_planner.interrupt_refresh(
         model.console.capacity_planner,
@@ -6016,6 +5983,8 @@ fn update_live(
       apply_access_grant_check(model, id, result)
     Outcome(MembershipRevocationChecked(id, result)) =>
       apply_membership_revocation(model, id, result)
+    Outcome(EnterpriseLeaseReviewChecked(id, credential, result)) =>
+      apply_enterprise_lease_read(model, id, credential, result)
     Outcome(AccountChangeChecked(id, result)) =>
       apply_account_change(model, id, result, emit)
     Outcome(HostedApiOfferStateChanged(read_id, result)) =>
@@ -8240,112 +8209,18 @@ fn update_live(
         { ..model, console: { ..model.console, portal_node_id: value, }, },
         @rabbita.none,
       )
-    Console(ApproveEnterpriseLease(request_id, generation)) => {
-      let node_id = model.console.portal_node_id.trim().to_owned()
-      if node_id == "" ||
-        !@contracts.valid_identifier(node_id, maximum_length=128) {
-        return (
-          {
-            ..model,
-            console: {
-              ..model.console,
-              error_message: Some(
-                console_copy(
-                  model.console.locale,
-                  "Choose a valid enrolled node before approval.",
-                  "批准前请选择一个有效的已纳管节点。",
-                ),
-              ),
-            },
-          },
-          @rabbita.none,
-        )
-      }
-      let body = @portal.LeaseReview::{
-          request_id,
-          expected_generation: generation,
-          decision: Approve,
-          node_id: Some(node_id),
-          evidence_receipt: "console:approve:\{request_id}:\{generation}",
-        }
-        .to_json()
-        .stringify()
-      let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
-        try
-          request(
-            "POST",
-            model.endpoint,
-            "/v1/portal/operator/lease-reviews",
-            model.credential,
-            body~,
-          )
-        catch {
-          _ =>
-            ActionFailed(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "The enterprise lease request could not be approved.",
-                "无法批准该企业租用申请。",
-              ),
-            )
-        } noraise {
-          _ =>
-            ActionComplete(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "Lease request \{request_id} reserved node \{node_id}.",
-                "租用申请 \{request_id} 已预留节点 \{node_id}。",
-              ),
-            )
-        }
-      })
-      ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
-    }
-    Console(RejectEnterpriseLease(request_id, generation)) => {
-      let body = @portal.LeaseReview::{
-          request_id,
-          expected_generation: generation,
-          decision: Reject,
-          node_id: None,
-          evidence_receipt: "console:reject:\{request_id}:\{generation}",
-        }
-        .to_json()
-        .stringify()
-      let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
-        try
-          request(
-            "POST",
-            model.endpoint,
-            "/v1/portal/operator/lease-reviews",
-            model.credential,
-            body~,
-          )
-        catch {
-          _ =>
-            ActionFailed(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "The enterprise lease request could not be rejected.",
-                "无法拒绝该企业租用申请。",
-              ),
-            )
-        } noraise {
-          _ =>
-            ActionComplete(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "Lease request \{request_id} was rejected.",
-                "租用申请 \{request_id} 已拒绝。",
-              ),
-            )
-        }
-      })
-      ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
-    }
+    Console(ApproveEnterpriseLease(request_id, generation)) =>
+      decide_enterprise_lease(
+        model,
+        request_id,
+        generation,
+        Some(model.console.portal_node_id),
+        emit,
+      )
+    Console(RejectEnterpriseLease(request_id, generation)) =>
+      decide_enterprise_lease(model, request_id, generation, None, emit)
+    Console(RetryEnterpriseLeaseRead) =>
+      retry_enterprise_lease_read(model, emit)
     Console(SubmitQuickDeployment) => {
       let prepared = quick_deployment_named(
         model.console,

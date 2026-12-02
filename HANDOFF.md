@@ -17,6 +17,11 @@ the shared resource lock. A failed portal review write can leave a durable
 reservation. Require the exact persisted approval before node delivery or
 credential dispatch. Cancel an unissued reservation only with matching durable
 rejection or expiry evidence. Keep cleanup reachable for legacy deliveries.
+The review console only accepts the receipt for the selected request and
+expected decision. If the reply is lost or the revision is stale, read the
+current request and keep repeat decisions unavailable until it is verified.
+Use observed assignments and lease ownership for machine eligibility. Put
+empty-state labels in the rendered output so they do not become occupancy.
 Lease helper simulations resolve the MoonBit native binaries beneath the
 module-qualified build directory. Use the current output paths for both the
 helper and the fixture authorizer.

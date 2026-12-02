@@ -360,6 +360,16 @@ async fn ApiService::handle_enterprise_portal(
     match (verb, path) {
       (Get, "/v1/portal/operator/snapshot") =>
         return json_reply(200, portal.snapshot().to_json())
+      (Get, _) if path.has_prefix("/v1/portal/operator/lease-requests/") => {
+        guard path_identifier(path, "/v1/portal/operator/lease-requests/", "")
+          is Some(request_id) &&
+          portal.lease_request(request_id) is Some(lease_request) else {
+          return api_error(
+            404, "NotFound", "portal record was not found", false,
+          )
+        }
+        return json_reply(200, lease_request.to_json())
+      }
       (Get, _) if path.has_prefix("/v1/portal/operator/memberships/") => {
         guard path_identifier(path, "/v1/portal/operator/memberships/", "")
           is Some(membership_id) &&

@@ -168,6 +168,15 @@ async test "enterprise user signs, requests, and operator assigns exactly one no
     node_id: Some("node-a"),
     evidence_receipt: "operator:approved:a",
   }
+  let review_path = "/v1/portal/operator/lease-requests/"
+  let pending = service.handle(
+    Get,
+    review_path + review.request_id,
+    operator,
+    "",
+  )
+  assert_eq(pending.status, 200)
+  assert_eq(pending.body, submitted.body)
   let unavailable = unverified_service.handle(
     Post,
     "/v1/portal/operator/lease-reviews",
@@ -224,6 +233,36 @@ async test "enterprise user signs, requests, and operator assigns exactly one no
   )
   assert_eq(final_request.state, Approved)
   assert_eq(final_request.assigned_node_id, Some("node-a"))
+  assert_eq(
+    service.handle(Get, review_path + review.request_id, tenant, "").status,
+    401,
+  )
+  assert_eq(
+    service.handle(Get, review_path + "not-a-request", operator, "").status,
+    404,
+  )
+  let stale = service.handle(
+    Post,
+    "/v1/portal/operator/lease-reviews",
+    operator,
+    {
+      ..review,
+      decision: Reject,
+      node_id: None,
+      evidence_receipt: "operator:rejected:a",
+    }
+    .to_json()
+    .stringify(),
+  )
+  assert_eq(stale.status, 409)
+  let observed = service.handle(
+    Get,
+    review_path + review.request_id,
+    operator,
+    "",
+  )
+  assert_eq(observed.status, 200)
+  assert_eq(observed.body, approved.body)
   assert_eq(exclusive_store.leases().length(), 1)
   assert_eq(exclusive_store.leases()[0], reserved)
   assert_eq(durable.node_directive("node-a").unwrap().desired_state, Cordoned)

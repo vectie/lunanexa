@@ -70,6 +70,8 @@ unconfirmed. Secret actions resume only when the current record is active.
 Operator endpoints require the operator authority:
 
 - `GET /v1/portal/operator/snapshot`
+- `GET /v1/portal/operator/lease-requests/{request_id}` reads the durable
+  state of one request after a decision with an uncertain outcome.
 - `POST /v1/portal/operator/memberships`
 - `POST /v1/portal/operator/agreements`
 - `POST /v1/portal/operator/lease-reviews`

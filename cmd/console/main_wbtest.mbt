@@ -1612,7 +1612,7 @@ test "node sensors reject expired future and workload-scoped samples" {
   assert_eq(row.power_watts, 11.46)
   assert_eq(row.temperature_celsius, -1)
   assert_eq(row.utilization_per_mille, -1)
-  assert_true(row.active_assignment.contains("not machine idle"))
+  assert_eq(row.active_assignment, "")
 }
 
 ///|
@@ -2207,13 +2207,23 @@ test "the commerce group carries node lessee labels without refetching nodes" {
       nodes: [cluster_poll_test_row("node-1", Active, "Unassigned")],
     },
   }
+  let request = enterprise_lease_request_fixture()
   let payload : CommerceReadPayload = {
     cost_centers: [],
     agreements: [],
     qualified_services: [],
-    enterprise_lease_requests: [],
+    enterprise_lease_requests: [
+      {
+        ..enterprise_lease_row(request),
+        organization_id: "org-northstar",
+        unix_username: "alice",
+        state: "Approved",
+        generation: 2L,
+        assigned_node_id: "node-1",
+      },
+    ],
     offline_commerce: @offline_commerce.default_state(English, OperatorCommerce),
-    node_lease_holders: [("node-1", "org-northstar · alice")],
+    portal_snapshot_read: true,
   }
   let (opened, _) = update_live(model, Console(Navigate(CostCenters)), emit)
   assert_true(opened.console_read_groups.contains(CommerceReads))
