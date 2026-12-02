@@ -153,7 +153,7 @@ async test "account changes send the reviewed snapshot and use only an exact acc
     }
     if !submit || count == 2 {
       assert_eq(requests[count - 1], {
-        "path": "/v1/accounts/account-aria",
+        "path": "/v1/accounts/account-aria/view",
         "method": "GET",
         "body": Json::null(),
       })

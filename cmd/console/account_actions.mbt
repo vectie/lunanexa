@@ -158,7 +158,13 @@ async fn request_account_change(
   try {
     let observed : @ui.AccountView = @json.from_json(
       parse_console_json(
-        request("GET", model.endpoint, path, model.credential, timeout_ms=8000),
+        request(
+          "GET",
+          model.endpoint,
+          path + "/view",
+          model.credential,
+          timeout_ms=8000,
+        ),
       ),
     )
     if same_operator_account(observed, account) &&

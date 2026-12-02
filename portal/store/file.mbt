@@ -76,22 +76,21 @@ fn FilePortalStore::restore_snapshot(
   if snapshot.schema_version != @portal.snapshot_schema_version {
     raise @portal.PortalError::InvalidInput("unsupported portal snapshot")
   }
-  let active_memberships : Map[String, Unit] = Map([])
+  let membership_scopes : Map[(String, String), Bool] = Map([])
   let organization_tenants : Map[String, String] = Map([])
   for membership in snapshot.memberships {
     @portal.validate_membership(membership)
     if self.memberships.contains(membership.membership_id) {
       raise @portal.PortalError::InvalidInput("duplicate portal membership")
     }
-    let active_scope = "\{membership.subject_ref}|\{membership.organization_id}"
-    if membership.active && active_memberships.contains(active_scope) {
+    let scope = (membership.subject_ref, membership.organization_id)
+    let active = membership_scopes.get(scope).unwrap_or(false)
+    if membership.active && active {
       raise @portal.PortalError::InvalidInput(
         "duplicate active portal organization membership",
       )
     }
-    if membership.active {
-      active_memberships[active_scope] = ()
-    }
+    membership_scopes[scope] = membership.active || active
     match organization_tenants.get(membership.organization_id) {
       Some(tenant_ref) if tenant_ref != membership.tenant_ref =>
         raise @portal.PortalError::InvalidInput(
@@ -119,17 +118,15 @@ fn FilePortalStore::restore_snapshot(
       self.lease_requests.contains(request.submission.request_id) {
       raise @portal.PortalError::InvalidInput("invalid portal lease request")
     }
-    guard self.membership_for_organization_unlocked(
-        request.subject_ref,
-        request.submission.organization_id,
-      )
-      is Some(membership) else {
+    let organization_id = request.submission.organization_id
+    // A revoked membership still establishes ownership of its historical requests.
+    guard membership_scopes.contains((request.subject_ref, organization_id)) else {
       raise @portal.PortalError::InvalidInput(
-        "portal lease request subject has no active membership",
+        "portal lease request subject has no matching membership",
       )
     }
-    if membership.tenant_ref != request.submission.tenant_ref ||
-      membership.organization_id != request.submission.organization_id {
+    if organization_tenants.get(organization_id) !=
+      Some(request.submission.tenant_ref) {
       raise @portal.PortalError::InvalidInput(
         "portal lease request crosses its membership boundary",
       )
@@ -294,18 +291,19 @@ fn FilePortalStore::self_view_for_membership_unlocked(
     value.tenant_ref == membership.tenant_ref &&
     value.organization_id == membership.organization_id
   })
-  let all_requests = sorted_requests(self.lease_requests)
-  let requests = if @portal.role_allows(
-      membership.roles,
-      OrganizationAdministrator,
-    ) {
-    all_requests.filter(value => {
+  let organization_admin = @portal.role_allows(
+    membership.roles,
+    OrganizationAdministrator,
+  )
+  let requests = self.lease_requests
+    .values()
+    .filter(value => {
       value.submission.tenant_ref == membership.tenant_ref &&
-      value.submission.organization_id == membership.organization_id
+      value.submission.organization_id == membership.organization_id &&
+      (organization_admin || value.subject_ref == subject_ref)
     })
-  } else {
-    all_requests.filter(value => value.subject_ref == subject_ref)
-  }
+    .to_array()
+  requests.sort_by_key(value => value.submission.request_id)
   {
     version: @portal.contract_version,
     membership,

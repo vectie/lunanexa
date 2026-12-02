@@ -440,3 +440,154 @@ async test "operator revocation closes exactly one membership and survives resta
     _ => fail("missing membership was revoked")
   }
 }
+
+///|
+async test "lease histories stay organization scoped after membership revocation and reopen" {
+  let directory = @fs.tmpdir(prefix="lunanexa-portal-lease-history-")
+  defer @fs.rmdir(directory, recursive=true)
+  let path = "\{directory}/portal.json"
+  let membership : @portal.EnterpriseMembership = {
+    membership_id: "member-a",
+    tenant_ref: "tenant-a",
+    organization_id: "org-a",
+    subject_ref: "subject-a",
+    roles: [LeaseRequester],
+    active: true,
+    created_unix_ms: 1000L,
+  }
+  let request : @portal.EnterpriseLeaseRequest = {
+    submission: {
+      request_id: "request-a",
+      idempotency_key: "submit-a",
+      tenant_ref: "tenant-a",
+      organization_id: "org-a",
+      project_id: "project-a",
+      unix_username: "alice",
+      starts_unix_ms: 2000L,
+      expires_unix_ms: 3000L,
+      requested_model_ids: ["model-a"],
+      justification: "Company A evaluation",
+    },
+    subject_ref: membership.subject_ref,
+    state: Submitted,
+    generation: 1L,
+    assigned_node_id: None,
+    exclusive_lease_id: None,
+    decision_receipt: None,
+    created_unix_ms: 1300L,
+    updated_unix_ms: 1300L,
+  }
+  let peer_request = {
+    ..request,
+    subject_ref: "subject-peer",
+    submission: {
+      ..request.submission,
+      request_id: "request-a-peer",
+      idempotency_key: "submit-a-peer",
+      unix_username: "peer",
+    },
+  }
+  let other_request = {
+    ..request,
+    submission: {
+      ..request.submission,
+      request_id: "request-b",
+      idempotency_key: "submit-b",
+      tenant_ref: "tenant-b",
+      organization_id: "org-b",
+      project_id: "project-b",
+      requested_model_ids: ["model-b"],
+      justification: "Company B evaluation",
+    },
+    state: Approved,
+    generation: 2L,
+    assigned_node_id: Some("spark-02"),
+    exclusive_lease_id: Some("exclusive-request-b"),
+    decision_receipt: Some("operator:approved:b"),
+    updated_unix_ms: 1400L,
+  }
+  let original : @portal.PortalSnapshot = {
+    schema_version: @portal.snapshot_schema_version,
+    memberships: [
+      membership,
+      {
+        ..membership,
+        membership_id: "member-a-peer",
+        subject_ref: "subject-peer",
+      },
+      {
+        ..membership,
+        membership_id: "member-a-admin",
+        subject_ref: "subject-admin",
+        roles: [OrganizationAdministrator],
+      },
+      {
+        ..membership,
+        membership_id: "member-b",
+        tenant_ref: "tenant-b",
+        organization_id: "org-b",
+      },
+    ],
+    agreements: [],
+    lease_requests: [request, peer_request, other_request],
+  }
+  @fs.write_file(
+    path,
+    original.to_json().stringify(),
+    create_mode=CreateOrTruncate,
+    permission=0o600,
+  )
+  let store = @store.FilePortalStore::open(path)
+  let original_history = store.snapshot().lease_requests
+  assert_eq(
+    store.self_view_for_organization("subject-a", "org-a").lease_requests,
+    [request],
+  )
+  assert_eq(
+    store.self_view_for_organization("subject-a", "org-b").lease_requests,
+    [other_request],
+  )
+
+  let revoked = store.revoke_membership("member-b")
+  assert_false(revoked.active)
+  let reopened = @store.FilePortalStore::open(path)
+  assert_eq(reopened.self_view("subject-a").lease_requests, [request])
+  assert_eq(reopened.self_view("subject-admin").lease_requests, [
+    request, peer_request,
+  ])
+  try reopened.self_view_for_organization("subject-a", "org-b") catch {
+    @portal.PortalError::Unauthorized(_) => ()
+    error => fail("unexpected company access error: \{Repr(error)}")
+  } noraise {
+    _ => fail("a revoked membership remained authorized")
+  }
+  try
+    reopened.submit_lease_request("subject-a", other_request.submission, 1500L)
+  catch {
+    @portal.PortalError::Unauthorized(_) => ()
+    error => fail("unexpected lease request error: \{Repr(error)}")
+  } noraise {
+    _ => fail("a revoked member replayed a historical request")
+  }
+  let history = reopened.snapshot()
+  assert_eq(history.lease_requests, original_history)
+
+  let wrong_tenant = {
+    ..other_request,
+    submission: { ..other_request.submission, tenant_ref: "tenant-a", },
+  }
+  let mismatched = { ..history, lease_requests: [wrong_tenant], }
+  let invalid_path = "\{directory}/invalid.json"
+  @fs.write_file(
+    invalid_path,
+    mismatched.to_json().stringify(),
+    create_mode=CreateOrTruncate,
+    permission=0o600,
+  )
+  try @store.FilePortalStore::open(invalid_path) catch {
+    @portal.PortalError::InvalidInput(_) => ()
+    error => fail("unexpected request history error: \{Repr(error)}")
+  } noraise {
+    _ => fail("a historical request was attached to the wrong tenant")
+  }
+}

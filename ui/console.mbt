@@ -4653,6 +4653,7 @@ fn access_existing_authority(
 fn users_view(
   state : ConsoleState,
   emit : @rabbita.Emit[ConsoleMessage]?,
+  account_ready : Bool,
 ) -> @rabbita.Html {
   let accounts = paged_rows(state, Accounts, state.accounts, account => {
     "\{account.display_name} \{account.email} \{account.account_id} " +
@@ -5392,7 +5393,7 @@ fn users_view(
             @html.tbody(
               [
                 for account in accounts.rows => {
-                  let disabled = !account_change_ready(state)
+                  let disabled = !account_ready
                   @html.tr([
                     @html.td([
                       @html.strong(account.display_name),
@@ -12070,6 +12071,7 @@ fn confirmation_view(
   locale : @i18n.Locale,
   confirmation : Confirmation?,
   emit : @rabbita.Emit[ConsoleMessage]?,
+  account_ready : Bool,
 ) -> @rabbita.Html {
   match confirmation {
     None => @html.nothing
@@ -12155,7 +12157,8 @@ fn confirmation_view(
             @html.button(
               type_="button",
               class="danger-button",
-              disabled=value.confirmed,
+              disabled=value.confirmed ||
+                (account_action is Some(_) && !account_ready),
               on_click=command(emit, ConfirmAction(value.action)),
               if recovery {
                 localized(locale, "Confirm redrive", "确认重新投递")
@@ -12938,6 +12941,7 @@ fn console_view(
   now_unix_ms : Int64,
   page_read_state : PageReadState,
 ) -> @rabbita.Html {
+  let account_ready = page_read_state is Ready && account_change_ready(state)
   let content = match state.route {
     Overview => overview_view(state, emit, now_unix_ms)
     Alerts =>
@@ -12948,7 +12952,7 @@ fn console_view(
         now_unix_ms,
         page_read_state is Refreshing,
       )
-    Users => users_view(state, emit)
+    Users => users_view(state, emit, account_ready)
     Leases => leases_view(state, emit)
     CostCenters => cost_centers_view(state)
     Agreements => agreements_view(state, emit)
@@ -13247,7 +13251,7 @@ fn console_view(
               ],
             )
         },
-        confirmation_view(state.locale, state.confirmation, emit),
+        confirmation_view(state.locale, state.confirmation, emit, account_ready),
       ]),
     ]),
   ])

@@ -37,7 +37,7 @@ The account console submits its reviewed `AccountView` as `expected_account`
 on activate, suspend, revoke and role changes. A stale view returns
 `409 AccountChanged` before credential revocation or a state write. Legacy
 request bodies remain supported. An operator can read the exact current view
-with `GET /v1/accounts/{account_id}` after a missing mutation reply. The portal
+with `GET /v1/accounts/{account_id}/view` after a missing mutation reply. The portal
 does not repeat the write while reconciling the selected account.
 
 `POST /v1/operator/node-ownership` projects the existing service ledger without
@@ -312,6 +312,12 @@ The sites run in the management role. A constrained profile may explicitly
 co-locate that role with compute, but co-location never makes management
 services compute capacity. Enterprise users cannot select or activate a
 hardware node.
+
+Enterprise lease history follows the selected tenant and organization.
+An organization administrator can read that organization's requests; other
+members can read only their own requests there. Revocation removes current
+customer access and retains historical requests for authorized audit and
+organization review across controller restarts.
 
 Hosted ComfyUI is a customer WebIDE, not a managed-node runtime or a second
 LunaNexa creative editor. Each tenant/subject/organization/project tuple receives

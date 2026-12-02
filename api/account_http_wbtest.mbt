@@ -1010,13 +1010,25 @@ async test "operator account creation returns only the safe public view" {
   assert_false(created.body.contains("raw-provider-subject"))
   assert_false(created.body.contains("identity_subject_sha256"))
   let account_path = "/v1/accounts/account-created"
+  let account_view_path = account_path + "/view"
   let administrator = { "Authorization": "Bearer operator-token" }
-  let read = service.handle(Get, account_path, administrator, "")
+  let read = service.handle(Get, account_view_path, administrator, "")
   assert_eq(read.status, 200)
   assert_eq(read.body, created.body)
   assert_eq(
-    service.handle(Get, "/v1/accounts/account-missing", administrator, "").status,
+    service.handle(Get, "/v1/accounts/account-missing/view", administrator, "").status,
     404,
+  )
+  let named = service.handle(
+    Post,
+    "/v1/accounts",
+    administrator,
+    "{\"account_id\":\"trial-summary\",\"subject_ref\":\"named-subject\",\"identity_issuer\":\"https://identity.example\",\"identity_subject\":\"named-provider-subject\",\"display_name\":\"Reserved label\",\"email\":\"named@example.invalid\",\"identity_receipt\":\"identity-proof:named\",\"roles\":[\"AuditReader\"],\"state\":\"Active\"}",
+  )
+  assert_eq(named.status, 201)
+  assert_eq(
+    service.handle(Get, "/v1/accounts/trial-summary/view", administrator, "").body,
+    named.body,
   )
   assert_false(
     @fs.read_file("\{directory}/accounts.json")
@@ -1033,7 +1045,10 @@ async test "operator account creation returns only the safe public view" {
   let audit_headers = { "Authorization": "Bearer \{audit_session.secret}" }
   assert_eq(service.handle(Get, "/v1/audit", audit_headers, "").status, 200)
   assert_eq(service.handle(Get, "/v1/accounts", audit_headers, "").status, 401)
-  assert_eq(service.handle(Get, account_path, audit_headers, "").status, 401)
+  assert_eq(
+    service.handle(Get, account_view_path, audit_headers, "").status,
+    401,
+  )
   let promoted = service.handle(
     Post,
     "/v1/accounts/account-created:set-roles",
@@ -1138,7 +1153,7 @@ async test "operator account creation returns only the safe public view" {
     assert_true(stale.body.contains("AccountChanged"))
   }
   assert_eq(
-    service.handle(Get, account_path, operator_headers, "").body,
+    service.handle(Get, account_view_path, operator_headers, "").body,
     promoted.body,
   )
   let malformed = service.handle(
@@ -1176,7 +1191,7 @@ async test "operator account creation returns only the safe public view" {
   assert_eq(unavailable.status, 500)
   assert_true(unavailable.body.contains("AccountCredentialRevocationFailed"))
   assert_eq(
-    service.handle(Get, account_path, operator_headers, "").body,
+    service.handle(Get, account_view_path, operator_headers, "").body,
     promoted.body,
   )
   @fs.rmdir(revoke_staging_path)

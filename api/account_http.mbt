@@ -1077,8 +1077,8 @@ async fn ApiService::handle_accounts(
       json_reply(201, issued.to_json())
     }
     (Get, "/v1/accounts") => json_reply(200, Json(accounts.views()))
-    (Get, _) if path.has_prefix("/v1/accounts/") => {
-      guard path_identifier(path, "/v1/accounts/", "") is Some(account_id) &&
+    (Get, _) if path.has_prefix("/v1/accounts/") && path.has_suffix("/view") => {
+      guard path_identifier(path, "/v1/accounts/", "/view") is Some(account_id) &&
         accounts.view(account_id) is Some(account) else {
         return api_error(404, "NotFound", "account record was not found", false)
       }
