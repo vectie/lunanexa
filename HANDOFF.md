@@ -31,6 +31,9 @@ for its one-click deployment to report `Stopped` after rollback before it
 reassigns the GPU. Exercise the ownership conflict while the service holds it.
 Browser bundles validate the pinned OFL font before compiling. On a clean
 checkout, use the MoonBit font installer with FontTools 4.60.2 to reproduce it.
+MoonLeaf preserves explicit DOCX line breaks in contract scenes. Regenerate
+the checked preview from the authoritative fillable DOCX and retain the byte
+comparison when that scene serialization changes.
 
 Use the existing machine clock to expire signed quotes and payment links.
 On a lost order receipt, look up the exact signed order in the issuing company
