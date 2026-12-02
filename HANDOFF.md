@@ -3000,6 +3000,11 @@ the workspace. Keep pre-existing finance/hardware/prototype work out of bulk sta
 Company creation commits the company, default project and active membership
 before writing the optional verification outbox record. A missing record
 after a failed outbox write can be recovered with the selected company's
-scoped retry. The company registration form and GET polling should not write
-or regenerate the company. Existing provider records and completed or manual
-reviews return the current status without dispatching a second request.
+scoped retry. Keep GET polling read-only and use the retry after registration
+has committed. Existing provider records and completed or manual reviews
+return the current status without dispatching a second request.
+
+The PostgreSQL worker pool opens lazily. The failure fixture reads a snapshot
+before closing its database handle so the subsequent write reaches a closed
+pool. Closing only the original startup connection does not exercise that
+failure path.
