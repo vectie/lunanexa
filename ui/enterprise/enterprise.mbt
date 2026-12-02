@@ -1306,7 +1306,8 @@ pub fn EnterpriseState::update(
           let project_id = value.default_project_id.unwrap_or("")
           if self.membership.map_or(false, previous => {
               previous.organization_id == organization_id &&
-              previous.tenant_ref == value.membership.tenant_ref
+              previous.tenant_ref == value.membership.tenant_ref &&
+              previous.membership_id == value.membership.membership_id
             }) {
             let selected_project = if self.project_id.trim() == "" ||
               self.trial.map_or(false, trial => {
@@ -3192,7 +3193,7 @@ fn account_access_view(
       if state.api_keys.length() == 0 {
         @html.p(
           class="empty-state",
-          enterprise_copy(state.locale, NoApiKeysExistForThis),
+          enterprise_copy(state.locale, NoCompanyApiKeys),
         )
       } else {
         @html.div(class="key-collection", [

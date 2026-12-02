@@ -5,8 +5,9 @@ extern "js" fn install_key_issue_fetch(
   lose_receipt : Bool,
   lose_first_read : Bool,
   retry_error_code : String,
+  reject_first~ : Bool = false,
 ) -> (Bool) -> String =
-  #| (credentialJson, secret, loseReceipt, loseFirstRead, retryErrorCode) => {
+  #| (credentialJson, secret, loseReceipt, loseFirstRead, retryErrorCode, rejectFirst) => {
   #|   const previous = globalThis.fetch;
   #|   const credential = JSON.parse(credentialJson);
   #|   const bodies = [];
@@ -22,7 +23,7 @@ extern "js" fn install_key_issue_fetch(
   #|     if (path === "/v1/portal/self/api-keys" && options.method === "POST") {
   #|       bodies.push(options.body);
   #|       if (JSON.parse(options.body).key_id !== credential.key_id) throw new Error("different key identity");
-  #|       if (created) return response(409, { error: { code: retryErrorCode, message: "fixture refused the retry" } });
+  #|       if (created || rejectFirst) return response(409, { error: { code: retryErrorCode, message: "fixture refused issuance" } });
   #|       created = true;
   #|       if (loseReceipt) throw new Error("connection reset after commit");
   #|       return response(201, { credential, secret, trial_id: null, api_base_url: null });
@@ -190,6 +191,96 @@ async test "API key submission recovers an accepted receipt and reuses the exact
   assert_true(ignored == switched)
   assert_true(ignored.portal.one_time_api_key_secret is None)
   assert_true(ignored.portal.api_keys.is_empty())
+}
+
+///|
+async test "a changed membership closes key creation and refreshes the original company without exposing a late secret" {
+  let demo = @enterprise_ui.demo_state()
+  let membership = demo.membership.unwrap()
+  let portal = {
+    ..demo,
+    route: AccountAccess,
+    api_key_issue_open: true,
+    api_key_issue_draft: {
+      ..demo.api_key_issue_draft,
+      display_name: "Fixture client",
+    },
+  }
+  let model = { ..gateway_auth_test_model(), token: "lnxs_fixture", portal, }
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let (pending, _) = update(model, Portal(SubmitApiKeyIssue), emit)
+  let attempt = pending.pending_api_key_issue.unwrap()
+  let intent = attempt.intent
+  assert_eq(intent.expected_membership_id, Some(membership.membership_id))
+  let credential = {
+    ..demo.api_keys[0],
+    key_id: intent.key_id,
+    organization_id: Some(membership.organization_id),
+    tenant_ref: membership.tenant_ref,
+    subject_ref: membership.subject_ref,
+    project_id: Some(intent.project_id),
+    display_name: intent.display_name,
+    scopes: intent.scopes,
+    allowed_models: intent.allowed_models,
+  }
+  let secret = "lnx_" + "a".repeat(64)
+  fetch_fixture_mutex.acquire()
+  defer fetch_fixture_mutex.release()
+  let inspect = install_key_issue_fetch(
+    Json(credential).stringify(),
+    secret,
+    false,
+    false,
+    "MembershipChanged",
+    reject_first=true,
+  )
+  defer ignore(inspect(true))
+  let result = submit_api_key_issue(model, attempt, false)
+  assert_true(result is KeyIssueMembershipChanged)
+  assert_true(
+    @json.parse(inspect(false))
+    is { "calls": ["POST /v1/portal/self/api-keys"], .. },
+  )
+  let (refreshing, _) = complete_api_key_issue(
+    pending,
+    intent.key_id,
+    result,
+    emit,
+  )
+  assert_true(refreshing.connecting)
+  assert_eq(refreshing.token, model.token)
+  assert_eq(refreshing.session_generation, model.session_generation + 1L)
+  assert_eq(
+    @enterprise_ui.selected_organization_header(refreshing.portal),
+    Some(membership.organization_id),
+  )
+  assert_true(refreshing.pending_api_key_issue is None)
+  assert_false(refreshing.portal.api_key_issue_open)
+  assert_true(refreshing.portal.api_keys.is_empty())
+  let rejoined = {
+    ..pending,
+    portal: {
+      ..pending.portal,
+      membership: Some({
+        ..membership,
+        membership_id: "replacement-membership",
+      }),
+    },
+  }
+  let late = KeyIssueAccepted({
+    credential,
+    secret,
+    api_base_url: None,
+    trial_id: None,
+  })
+  let (unchanged, _) = complete_api_key_issue(
+    rejoined,
+    intent.key_id,
+    late,
+    emit,
+  )
+  assert_true(unchanged == rejoined)
+  assert_true(unchanged.portal.one_time_api_key_secret is None)
 }
 
 ///|

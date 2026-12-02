@@ -90,9 +90,15 @@ requires an explicit choice in this recovery flow.
 Confirm member revocation from the exact person and company row. The membership
 can be active when its WebIDE readiness is false. Treat an ambiguous write as
 requiring an exact membership read. A company revoke does not remove the account
-or another company's permission. Previously issued credentials can be admitted
-again after a new membership for the same subject and company. Track issuance
-membership identity before claiming permanent credential invalidation.
+or another company's permission. Keys and handoffs store the issuing membership
+and check it before use or disclosure. A later invitation creates a different
+record. Legacy credentials require exact company scope with no revoked member
+history. Keep the historical rows for this check. An older controller can drop
+the new binding fields on writes. Recovery after bound credentials are issued
+requires a controller with the same membership checks.
+Key creation uses the open form's membership as a precondition. An explicit
+membership conflict closes the form, clears company data and refreshes the same
+company. Outdated replies and revealed secrets must not follow a rejoin.
 
 The minimal controller image has no `sha256sum`. After a host-binary rollout,
 verify the ready Deployment's hostPath and hash that mounted source on the

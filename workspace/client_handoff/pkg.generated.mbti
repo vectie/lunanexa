@@ -44,6 +44,8 @@ pub(all) struct ClientAuthorization {
   subject_ref : String
   organization_id : String
   project_id : String
+  membership_id : String?
+  allowed_models : Array[String]
 }
 pub fn ClientAuthorization::equal(Self, Self) -> Bool
 pub fn ClientAuthorization::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
@@ -98,6 +100,7 @@ pub fn ClientHandoffIssueIntent::to_repr(Self) -> @debug.Repr
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ClientHandoffRecord {
   delivery_id : String?
+  membership_id : String?
   version : String
   handoff_id : String
   request_id : String
@@ -126,6 +129,8 @@ pub fn ClientHandoffRecord::to_repr(Self) -> @debug.Repr
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ClientHandoffRedemption {
   handoff_id : String
+  membership_id : String?
+  delivery_id : String?
   client_id : String
   api_key_id : String
   api_secret : String

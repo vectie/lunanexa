@@ -6,7 +6,11 @@ async test "PostgreSQL handoffs recover redemption quota and revocation through 
   let issuer = "postgres-handoff-fixture-secret-more-than-32-bytes"
   let database = @database.PostgresDatabase::open(url)
   let store = @store.ClientHandoffStore::open_postgres(database, issuer)
-  let issued = store.issue(handoff_intent(100000L), 100000L)
+  let issued = store.issue(
+    handoff_intent(100000L),
+    100000L,
+    membership_id="member-postgres",
+  )
   let redeemed = store.redeem(issued.handoff_code, "desktop-client", 100001L)
   ignore(
     store.authorize(
@@ -42,6 +46,10 @@ async test "PostgreSQL handoffs recover redemption quota and revocation through 
   )
   assert_eq(recovered.snapshot(), before)
   assert_eq(recovered.snapshot().credentials[0].consumed_requests, 1L)
+  assert_eq(
+    recovered.authorize(redeemed.api_secret, ModelList, 100004L, false).membership_id,
+    Some("member-postgres"),
+  )
   try recovered.redeem(issued.handoff_code, "desktop-client", 100004L) catch {
     @handoff.ClientHandoffError::AlreadyRedeemed => ()
     error => fail("unexpected replay error: \{Repr(error)}")

@@ -194,6 +194,7 @@ async fn ApiService::handle_delivery_access_key(
       },
       now,
       delivery_id=id,
+      membership_id=view.membership.membership_id,
     )
   catch {
     error => return client_handoff_error_reply(error)
@@ -201,11 +202,21 @@ async fn ApiService::handle_delivery_access_key(
     value => value
   }
   let redeemed = try
-    handoffs.redeem(issued.handoff_code, "delivery-model-api", now)
+    handoffs.redeem(issued.handoff_code, "delivery-model-api", now, authorize_record=record => {
+      self.authorize_client_handoff_record(record)
+    })
   catch {
     error => return client_handoff_error_reply(error)
   } noraise {
     value => value
+  }
+  if !self.issuing_membership_active(view.membership) {
+    return credential_membership_changed()
+  }
+  if !self.credential_account_active(redeemed.subject_ref) {
+    return client_handoff_error_reply(
+      @client_handoff.ClientHandoffError::Unauthorized,
+    )
   }
   self.operator_audit("delivery.access-key.created", id, redeemed.api_key_id)
   json_reply(201, {

@@ -352,6 +352,22 @@ test "account route is bilingual and API key issue validation is bounded" {
 }
 
 ///|
+test "empty API keys belong to the selected company and allow a new key" {
+  let state = {
+    ..@enterprise.demo_state(),
+    route: AccountAccess,
+    locale: English,
+    api_keys: [],
+  }
+  let html = @enterprise.render(state)
+  assert_true(html.contains("You have no API keys for this company."))
+  assert_true(html.contains("title=\"Create a scoped API key\""))
+  let chinese = @enterprise.render({ ..state, locale: ChineseSimplified, })
+  assert_true(chinese.contains("您在此企业暂无 API 密钥。"))
+  assert_true(state.update(OpenApiKeyIssue).api_key_issue_open)
+}
+
+///|
 test "free trial shows one clear action, limits, and no machine promise" {
   let state = @enterprise.demo_state()
   let trial : @enterprise.TrialEntitlementView = {

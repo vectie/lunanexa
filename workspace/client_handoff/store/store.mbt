@@ -122,6 +122,9 @@ fn ClientHandoffStore::restore(
       !@contracts.valid_identifier(record.tenant_ref) ||
       !@contracts.valid_identifier(record.subject_ref) ||
       !valid_optional_attribution(record.organization_id, record.project_id) ||
+      record.membership_id.map_or(false, id => {
+        record.organization_id is None || !@contracts.valid_identifier(id)
+      }) ||
       !@contracts.valid_identifier(record.api_key_id) ||
       !@contracts.valid_sha256_digest(record.code_sha256) ||
       record.created_unix_ms <= 0L ||
@@ -330,6 +333,7 @@ pub async fn ClientHandoffStore::issue(
   intent : @handoff.ClientHandoffIssueIntent,
   now_unix_ms : Int64,
   delivery_id? : String,
+  membership_id? : String,
   allow_model_free~ : Bool = false,
 ) -> @handoff.IssuedClientHandoff {
   if allow_model_free && delivery_id is None {
@@ -343,6 +347,11 @@ pub async fn ClientHandoffStore::issue(
       "invalid delivery reference",
     )
   }
+  if membership_id is Some(value) && !@contracts.valid_identifier(value) {
+    raise @handoff.ClientHandoffError::InvalidInput(
+      "invalid membership reference",
+    )
+  }
   self.mutex.acquire()
   defer self.mutex.release()
   let previous_handoffs = self.handoffs.copy()
@@ -354,6 +363,7 @@ pub async fn ClientHandoffStore::issue(
   match self.by_request(intent.request_id) {
     Some(existing) if existing.client_id == intent.client_id &&
       existing.delivery_id == delivery_id &&
+      existing.membership_id == membership_id &&
       existing.tenant_ref == intent.tenant_ref &&
       existing.subject_ref == intent.subject_ref &&
       existing.organization_id == Some(intent.organization_id) &&
@@ -377,6 +387,7 @@ pub async fn ClientHandoffStore::issue(
   let code = self.handoff_code(intent, now_unix_ms)
   let record : @handoff.ClientHandoffRecord = {
     delivery_id,
+    membership_id,
     version: @handoff.contract_version,
     handoff_id,
     request_id: intent.request_id,
@@ -422,11 +433,27 @@ pub async fn ClientHandoffStore::issue(
 }
 
 ///|
+fn credential_matches_handoff(
+  credential : @handoff.ClientCredential,
+  record : @handoff.ClientHandoffRecord,
+) -> Bool {
+  credential.handoff_id == record.handoff_id &&
+  credential.key_id == record.api_key_id &&
+  credential.client_id == record.client_id &&
+  credential.tenant_ref == record.tenant_ref &&
+  credential.subject_ref == record.subject_ref &&
+  credential.organization_id == record.organization_id &&
+  credential.project_id == record.project_id &&
+  credential.delivery_id == record.delivery_id
+}
+
+///|
 pub async fn ClientHandoffStore::redeem(
   self : ClientHandoffStore,
   handoff_code : String,
   client_id : String,
   now_unix_ms : Int64,
+  authorize_record~ : async (@handoff.ClientHandoffRecord) -> Bool = _ => true,
 ) -> @handoff.ClientHandoffRedemption {
   if handoff_code.length() != 69 ||
     !handoff_code.has_prefix("lnxc_") ||
@@ -436,10 +463,6 @@ pub async fn ClientHandoffStore::redeem(
   let code_digest = digest_secret(handoff_code)
   self.mutex.acquire()
   defer self.mutex.release()
-  let previous = self.handoffs.copy()
-  errdefer {
-    self.handoffs = previous
-  }
   let mut matched : @handoff.ClientHandoffRecord? = None
   for record in self.handoffs.values() {
     if constant_time_equal(record.code_sha256, code_digest) {
@@ -466,9 +489,8 @@ pub async fn ClientHandoffStore::redeem(
   }
   guard record.organization_id is Some(organization_id) &&
     record.project_id is Some(project_id) &&
-    credential.organization_id == Some(organization_id) &&
-    credential.project_id == Some(project_id) &&
-    credential.delivery_id == record.delivery_id else {
+    credential_matches_handoff(credential, record) &&
+    authorize_record(record) else {
     raise @handoff.ClientHandoffError::Unauthorized
   }
   // Verify the deterministic secret before consuming the one-time record.
@@ -479,10 +501,15 @@ pub async fn ClientHandoffStore::redeem(
     raise @handoff.ClientHandoffError::Unauthorized
   }
   let redeemed = { ..record, redeemed_unix_ms: Some(now_unix_ms), }
+  errdefer {
+    self.handoffs[record.handoff_id] = record
+  }
   self.handoffs[record.handoff_id] = redeemed
   self.persist()
   {
     handoff_id: record.handoff_id,
+    membership_id: record.membership_id,
+    delivery_id: record.delivery_id,
     client_id: record.client_id,
     api_key_id: credential.key_id,
     api_secret: secret,
@@ -490,7 +517,7 @@ pub async fn ClientHandoffStore::redeem(
     subject_ref: record.subject_ref,
     organization_id,
     project_id,
-    allowed_models: record.allowed_models.copy(),
+    allowed_models: credential.allowed_models.copy(),
     expires_unix_ms: credential.expires_unix_ms,
     maximum_requests: credential.maximum_requests,
     one_time: true,
@@ -513,10 +540,6 @@ pub async fn ClientHandoffStore::authorize(
   let secret_digest = digest_secret(secret)
   self.mutex.acquire()
   defer self.mutex.release()
-  let previous = self.credentials.copy()
-  errdefer {
-    self.credentials = previous
-  }
   let mut matched : @handoff.ClientCredential? = None
   for credential in self.credentials.values() {
     if constant_time_equal(credential.secret_sha256, secret_digest) {
@@ -531,7 +554,7 @@ pub async fn ClientHandoffStore::authorize(
     raise @handoff.ClientHandoffError::Unauthorized
   }
   guard self.handoffs.get(current.handoff_id) is Some(record) &&
-    record.delivery_id == current.delivery_id &&
+    credential_matches_handoff(current, record) &&
     record.redeemed_unix_ms is Some(_) &&
     record.revoked_unix_ms is None else {
     raise @handoff.ClientHandoffError::Unauthorized
@@ -548,6 +571,9 @@ pub async fn ClientHandoffStore::authorize(
     raise @handoff.ClientHandoffError::QuotaExceeded
   }
   if consume {
+    errdefer {
+      self.credentials[current.key_id] = current
+    }
     self.credentials[current.key_id] = {
       ..current,
       consumed_requests: current.consumed_requests + 1L,
@@ -560,7 +586,28 @@ pub async fn ClientHandoffStore::authorize(
     subject_ref: current.subject_ref,
     organization_id,
     project_id,
+    membership_id: record.membership_id,
+    allowed_models: current.allowed_models.copy(),
   }
+}
+
+///|
+fn handoff_matches_scope(
+  record : @handoff.ClientHandoffRecord,
+  tenant_ref : String,
+  subject_ref : String,
+  organization_id : String?,
+  membership_id : String?,
+  legacy_binding_allowed : Bool,
+) -> Bool {
+  record.tenant_ref == tenant_ref &&
+  record.subject_ref == subject_ref &&
+  (organization_id is None || record.organization_id == organization_id) &&
+  (
+    membership_id is None ||
+    record.membership_id == membership_id ||
+    (record.membership_id is None && legacy_binding_allowed)
+  )
 }
 
 ///|
@@ -570,6 +617,9 @@ pub async fn ClientHandoffStore::revoke_for_subject(
   tenant_ref : String,
   subject_ref : String,
   now_unix_ms : Int64,
+  organization_id? : String,
+  membership_id? : String,
+  legacy_binding_allowed~ : Bool = true,
 ) -> @handoff.ClientHandoffView {
   self.mutex.acquire()
   defer self.mutex.release()
@@ -580,8 +630,9 @@ pub async fn ClientHandoffStore::revoke_for_subject(
     self.credentials = previous_credentials
   }
   guard self.handoffs.get(handoff_id) is Some(record) &&
-    record.tenant_ref == tenant_ref &&
-    record.subject_ref == subject_ref &&
+    handoff_matches_scope(
+      record, tenant_ref, subject_ref, organization_id, membership_id, legacy_binding_allowed,
+    ) &&
     self.credentials.get(record.api_key_id) is Some(credential) else {
     raise @handoff.ClientHandoffError::NotFound
   }
@@ -625,11 +676,16 @@ pub async fn ClientHandoffStore::views_for_subject(
   self : ClientHandoffStore,
   tenant_ref : String,
   subject_ref : String,
+  organization_id? : String,
+  membership_id? : String,
+  legacy_binding_allowed~ : Bool = true,
 ) -> Array[@handoff.ClientHandoffView] {
   self.mutex.acquire()
   let result : Array[@handoff.ClientHandoffView] = []
   for record in sorted_handoffs(self.handoffs) {
-    if record.tenant_ref == tenant_ref && record.subject_ref == subject_ref {
+    if handoff_matches_scope(
+        record, tenant_ref, subject_ref, organization_id, membership_id, legacy_binding_allowed,
+      ) {
       match self.credentials.get(record.api_key_id) {
         Some(credential) => result.push(handoff_view(record, credential))
         None => ()

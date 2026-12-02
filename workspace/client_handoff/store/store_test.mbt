@@ -188,35 +188,68 @@ async test "restored handoff model discovery follows the credential scope" {
 }
 
 ///|
-async test "delivery binding persists and cannot change on handoff retry" {
+async test "delivery and membership bindings persist and cannot change on handoff retry" {
   let directory = @fs.tmpdir(prefix="lunanexa-handoff-delivery-")
   defer @fs.rmdir(directory, recursive=true)
   let path = "\{directory}/handoffs.json"
   let now = @async.now()
   let store = test_store(path)
   let intent = handoff_intent(now)
-  let issued = store.issue(intent, now, delivery_id="delivery-a")
-  assert_eq(store.issue(intent, now, delivery_id="delivery-a"), issued)
-  try store.issue(intent, now, delivery_id="delivery-b") catch {
+  let issued = store.issue(
+    intent,
+    now,
+    delivery_id="delivery-a",
+    membership_id="member-a",
+  )
+  assert_eq(
+    store.issue(intent, now, delivery_id="delivery-a", membership_id="member-a"),
+    issued,
+  )
+  try
+    store.issue(intent, now, delivery_id="delivery-b", membership_id="member-a")
+  catch {
     @handoff.ClientHandoffError::IdempotencyConflict => ()
     error => raise error
   } noraise {
     _ => fail("delivery binding changed")
   }
-  try store.issue(intent, now) catch {
+  try store.issue(intent, now, membership_id="member-a") catch {
     @handoff.ClientHandoffError::IdempotencyConflict => ()
     error => raise error
   } noraise {
     _ => fail("delivery binding removed")
   }
+  for membership_id in [None, Some("member-b")] {
+    try
+      store.issue(intent, now, delivery_id="delivery-a", membership_id?)
+    catch {
+      @handoff.ClientHandoffError::IdempotencyConflict => ()
+      error => raise error
+    } noraise {
+      _ => fail("membership binding changed")
+    }
+  }
   let reopened = test_store(path)
   let snapshot = reopened.snapshot()
   assert_eq(snapshot.handoffs[0].delivery_id, Some("delivery-a"))
   assert_eq(snapshot.credentials[0].delivery_id, Some("delivery-a"))
+  assert_eq(snapshot.handoffs[0].membership_id, Some("member-a"))
+  try
+    reopened.redeem(issued.handoff_code, "desktop-client", now + 1L, authorize_record=record => {
+      record.membership_id == Some("member-b")
+    })
+  catch {
+    @handoff.ClientHandoffError::Unauthorized => ()
+    error => raise error
+  } noraise {
+    _ => fail("replaced membership redeemed the code")
+  }
+  assert_eq(reopened.snapshot(), snapshot)
   let redemption = reopened.redeem(
     issued.handoff_code,
     "desktop-client",
     now + 1L,
+    authorize_record=record => record.membership_id == Some("member-a"),
   )
   let authorization = reopened.authorize(
     redemption.api_secret,
@@ -225,10 +258,13 @@ async test "delivery binding persists and cannot change on handoff retry" {
     false,
   )
   assert_eq(authorization.key_id, redemption.api_key_id)
+  assert_eq(authorization.membership_id, Some("member-a"))
+  assert_eq(authorization.allowed_models, intent.allowed_models)
+  assert_eq(redemption.membership_id, authorization.membership_id)
 }
 
 ///|
-async test "legacy handoff snapshots without delivery fields still redeem" {
+async test "legacy handoff snapshots without binding fields still load" {
   let directory = @fs.tmpdir(prefix="lunanexa-handoff-legacy-delivery-")
   defer @fs.rmdir(directory, recursive=true)
   let path = "\{directory}/handoffs.json"
@@ -243,10 +279,12 @@ async test "legacy handoff snapshots without delivery fields still redeem" {
   for value in handoffs + credentials {
     guard value is Object(fields) else { fail("invalid fixture record") }
     fields.remove("delivery_id")
+    fields.remove("membership_id")
   }
   @fs.write_file(path, snapshot.stringify())
   let reopened = test_store(path)
   assert_eq(reopened.snapshot().credentials[0].delivery_id, None)
+  assert_eq(reopened.snapshot().handoffs[0].membership_id, None)
   assert_true(
     reopened.redeem(issued.handoff_code, "desktop-client", now + 1L).api_secret.has_prefix(
       "lnx_",

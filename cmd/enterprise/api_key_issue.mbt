@@ -15,6 +15,7 @@ priv enum ApiKeyIssueResult {
   KeyIssueAccepted(@enterprise_ui.IssuedApiKeyView)
   KeyIssueRejected(String)
   KeyIssueOfferChanged
+  KeyIssueMembershipChanged
   KeyIssueUnconfirmed
 }
 
@@ -29,6 +30,7 @@ fn PendingApiKeyIssue::in_scope(
   }) &&
   model.portal.membership.map_or(false, membership => {
     membership.active &&
+    Some(membership.membership_id) == self.intent.expected_membership_id &&
     membership.organization_id == self.organization_id &&
     membership.tenant_ref == self.tenant_ref &&
     membership.subject_ref == self.subject_ref
@@ -120,6 +122,9 @@ async fn submit_api_key_issue(
   } catch {
     error => {
       let message = error.to_string()
+      if message.contains("HTTP 409 MembershipChanged:") {
+        return KeyIssueMembershipChanged
+      }
       let offer_changed = attempt.intent.expected_hosted_offer is Some(_) &&
         (
           message.contains("HTTP 409 HostedApiOfferChanged:") ||
@@ -266,6 +271,28 @@ fn complete_api_key_issue(
     KeyIssueRejected(error) if model.token.has_prefix("lnxs_") &&
       error.contains("HTTP 401") =>
       update(next, Outcome(Failed(model.portal.locale, error)), emit)
+    KeyIssueMembershipChanged => {
+      let portal = model.portal.update(SelfService(SelectOrganization("")))
+      let refreshed = {
+        ..next,
+        session_generation: model.session_generation + 1L,
+        contract_poll_generation: model.contract_poll_generation + 1L,
+        connecting: true,
+        portal: {
+          ..portal,
+          selected_organization_id: Some(attempt.organization_id),
+          success_message: None,
+          error_message: Some(
+            portal_copy(
+              portal.locale,
+              "Your company access changed. Refreshing access…",
+              "企业权限已变更，正在刷新…",
+            ),
+          ),
+        },
+      }
+      (refreshed, load_command(refreshed, emit))
+    }
     KeyIssueOfferChanged => {
       let portal = {
         ..model.portal,

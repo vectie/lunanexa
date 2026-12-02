@@ -4436,25 +4436,33 @@ async fn ApiService::dispatch_with_transport(
         value => value
       }
       let allowed_models : Array[String] = []
+      let now = @async.now()
       if view.authorized &&
         self.account_store is Some(accounts) &&
-        accounts.active_trial_for_subject(subject_ref, @async.now())
-        is Some(trial) {
+        accounts.active_trial_for_subject(subject_ref, now) is Some(trial) &&
+        view.active_lease.map_or(false, lease => {
+          lease.tenant_ref == trial.tenant_ref
+        }) &&
+        self.portal_store is Some(portal) &&
+        portal.developer_membership(
+          subject_ref,
+          trial.tenant_ref,
+          trial.organization_id,
+        )
+        is Some(_) {
         for model in trial.allowed_models {
           allowed_models.push(model)
         }
       }
-      if view.authorized &&
-        self.access_store is Some(access) &&
-        view.active_lease is Some(lease) {
+      if view.authorized && view.active_lease is Some(lease) {
         for
-          credential in access.views_for_subject(lease.tenant_ref, subject_ref) {
-          if workspace_model_key_visible(credential, @async.now()) {
-            for model in credential.allowed_models {
-              if !allowed_models.contains(model) {
-                allowed_models.push(model)
-              }
-            }
+          model in self.workspace_credential_model_aliases(
+            lease.tenant_ref,
+            subject_ref,
+            now,
+          ) {
+          if !allowed_models.contains(model) {
+            allowed_models.push(model)
           }
         }
       }

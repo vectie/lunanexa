@@ -97,6 +97,7 @@ async fn ApiService::apply_master_lease_closure_effects(
     credential in access.views_for_subject(
       packet.tenant_ref,
       packet.subject_ref,
+      organization_id=packet.organization_id,
     ) {
     if credential.revoked_unix_ms is None {
       ignore(access.revoke(credential.key_id, now_unix_ms))

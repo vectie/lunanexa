@@ -258,6 +258,51 @@ async test "PostgreSQL portal registration and agreement survive restart" {
     before_invalid.lease_requests,
   )
   assert_eq(database.projection_count("portal_lease_requests"), 2L)
+  let rejoined = after_revocation.put_membership({
+    ..revoked,
+    membership_id: "member-postgres-rejoined",
+    roles: [Developer],
+    active: true,
+  })
+  let after_rejoin = @store.FilePortalStore::open_postgres(database)
+  assert_eq(
+    after_rejoin.developer_membership(
+      "subject-postgres", "tenant-postgres", "org-postgres",
+    ),
+    Some(rejoined),
+  )
+  assert_true(
+    after_rejoin.credential_membership_active(
+      "subject-postgres",
+      "tenant-postgres",
+      "org-postgres",
+      Some(rejoined.membership_id),
+    ),
+  )
+  assert_false(
+    after_rejoin.credential_membership_active(
+      "subject-postgres",
+      "tenant-postgres",
+      "org-postgres",
+      Some(revoked.membership_id),
+    ),
+  )
+  assert_false(
+    after_rejoin.credential_membership_active(
+      "subject-postgres",
+      "tenant-postgres",
+      "org-postgres",
+      None,
+    ),
+  )
+  assert_true(
+    after_rejoin.credential_membership_active(
+      "subject-postgres",
+      "tenant-postgres-second-org",
+      "org-postgres-second-org",
+      None,
+    ),
+  )
   reopened_database.close()
   database.close()
 }

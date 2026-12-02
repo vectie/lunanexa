@@ -7,16 +7,16 @@ pub async fn AccessStore::secret_for_subject(
   tenant_ref : String,
   subject_ref : String,
   now_unix_ms : Int64,
+  organization_id? : String,
 ) -> String {
   self.mutex.acquire()
   defer self.mutex.release()
   guard self.credentials.get(key_id) is Some(current) &&
-    current.tenant_ref == tenant_ref &&
-    current.subject_ref == subject_ref &&
+    current.matches_subject_scope(tenant_ref, subject_ref, organization_id) &&
     current.revoked_unix_ms is None &&
     current.expires_unix_ms > now_unix_ms &&
     now_unix_ms >= current.issued_unix_ms &&
-    current.organization_id is Some(organization_id) &&
+    current.organization_id is Some(credential_organization) &&
     current.project_id is Some(project_id) else {
     raise Unauthorized
   }
@@ -25,7 +25,7 @@ pub async fn AccessStore::secret_for_subject(
       key_id: current.key_id,
       tenant_ref: current.tenant_ref,
       subject_ref: current.subject_ref,
-      organization_id,
+      organization_id: credential_organization,
       project_id,
       display_name: current.display_name,
       scopes: current.scopes,

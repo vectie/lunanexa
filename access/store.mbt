@@ -139,6 +139,9 @@ fn AccessStore::restore(
         credential.organization_id,
         credential.project_id,
       ) ||
+      credential.membership_id.map_or(false, id => {
+        !@contracts.valid_identifier(id) || credential.organization_id is None
+      }) ||
       credential.secret_sha256.length() != 71 ||
       !credential.secret_sha256.has_prefix("sha256:") ||
       credential.issued_unix_ms <= 0L ||
@@ -243,14 +246,19 @@ fn AccessStore::issue_secret(
 ///|
 /// Reserve a required external binding while the unused key ID is locked. The
 /// callback may leave a reusable reference if key persistence fails, and must
-/// not call back into this store.
+/// not call back into this store. Membership binding is resolved by the caller
+/// from server authority rather than from the public issuance intent.
 pub async fn AccessStore::issue(
   self : AccessStore,
   intent : ApiKeyIssueIntent,
   now_unix_ms : Int64,
   reserve_binding? : async () -> Unit,
+  membership_id? : String,
 ) -> IssuedApiKey {
   validate_api_key_intent(intent, now_unix_ms)
+  if membership_id.map_or(false, id => !@contracts.valid_identifier(id)) {
+    raise InvalidInput("invalid API credential membership")
+  }
   let secret = self.issue_secret(intent, now_unix_ms)
   self.mutex.acquire()
   defer self.mutex.release()
@@ -269,6 +277,7 @@ pub async fn AccessStore::issue(
     subject_ref: intent.subject_ref,
     organization_id: Some(intent.organization_id),
     project_id: Some(intent.project_id),
+    membership_id,
     display_name: intent.display_name,
     secret_sha256: digest_secret(secret),
     scopes: intent.scopes,
@@ -297,14 +306,23 @@ pub async fn AccessStore::revoke(
 ) -> ApiCredential {
   self.mutex.acquire()
   defer self.mutex.release()
-  let previous = self.credentials.copy()
-  let mut committed = false
-  defer (if !committed { self.credentials = previous })
   guard self.credentials.get(key_id) is Some(current) else {
     raise NotFound(key_id)
   }
+  self.revoke_unlocked(current, now_unix_ms)
+}
+
+///|
+async fn AccessStore::revoke_unlocked(
+  self : AccessStore,
+  current : ApiCredential,
+  now_unix_ms : Int64,
+) -> ApiCredential {
+  let previous = self.credentials.copy()
+  let mut committed = false
+  defer (if !committed { self.credentials = previous })
   let revoked = { ..current, revoked_unix_ms: Some(now_unix_ms), }
-  self.credentials[key_id] = revoked
+  self.credentials[current.key_id] = revoked
   self.persist()
   committed = true
   revoked
@@ -443,44 +461,54 @@ pub async fn AccessStore::snapshot(self : AccessStore) -> AccessSnapshot {
 
 ///|
 pub async fn AccessStore::views(self : AccessStore) -> Array[ApiCredentialView] {
-  let snapshot = self.snapshot()
-  snapshot.credentials.map(value => {
-    key_id: value.key_id,
-    tenant_ref: value.tenant_ref,
-    subject_ref: value.subject_ref,
-    organization_id: value.organization_id,
-    project_id: value.project_id,
-    display_name: value.display_name,
-    scopes: value.scopes,
-    allowed_models: value.allowed_models,
-    issued_unix_ms: value.issued_unix_ms,
-    expires_unix_ms: value.expires_unix_ms,
-    maximum_requests: public_request_limit(value.maximum_requests),
-    consumed_requests: value.consumed_requests,
-    revoked_unix_ms: value.revoked_unix_ms,
-  })
+  self.snapshot().credentials.map(value => value.public_view())
+}
+
+///|
+/// Read one persisted key for controller authorization.
+pub async fn AccessStore::credential(
+  self : AccessStore,
+  key_id : String,
+) -> ApiCredential? {
+  self.mutex.acquire()
+  defer self.mutex.release()
+  self.credentials.get(key_id)
+}
+
+///|
+pub fn ApiCredential::public_view(self : ApiCredential) -> ApiCredentialView {
+  {
+    key_id: self.key_id,
+    tenant_ref: self.tenant_ref,
+    subject_ref: self.subject_ref,
+    organization_id: self.organization_id,
+    project_id: self.project_id,
+    display_name: self.display_name,
+    scopes: self.scopes,
+    allowed_models: self.allowed_models,
+    issued_unix_ms: self.issued_unix_ms,
+    expires_unix_ms: self.expires_unix_ms,
+    maximum_requests: public_request_limit(self.maximum_requests),
+    consumed_requests: self.consumed_requests,
+    revoked_unix_ms: self.revoked_unix_ms,
+  }
 }
 
 ///|
 pub fn IssuedApiKey::public_view(self : IssuedApiKey) -> IssuedApiKeyView {
-  {
-    credential: {
-      key_id: self.credential.key_id,
-      tenant_ref: self.credential.tenant_ref,
-      subject_ref: self.credential.subject_ref,
-      organization_id: self.credential.organization_id,
-      project_id: self.credential.project_id,
-      display_name: self.credential.display_name,
-      scopes: self.credential.scopes,
-      allowed_models: self.credential.allowed_models,
-      issued_unix_ms: self.credential.issued_unix_ms,
-      expires_unix_ms: self.credential.expires_unix_ms,
-      maximum_requests: public_request_limit(self.credential.maximum_requests),
-      consumed_requests: self.credential.consumed_requests,
-      revoked_unix_ms: self.credential.revoked_unix_ms,
-    },
-    secret: self.secret,
-  }
+  { credential: self.credential.public_view(), secret: self.secret, }
+}
+
+///|
+fn ApiCredential::matches_subject_scope(
+  self : ApiCredential,
+  tenant_ref : String,
+  subject_ref : String,
+  organization_id : String?,
+) -> Bool {
+  self.tenant_ref == tenant_ref &&
+  self.subject_ref == subject_ref &&
+  organization_id.map_or(true, id => self.organization_id == Some(id))
 }
 
 ///|
@@ -488,12 +516,27 @@ pub async fn AccessStore::views_for_subject(
   self : AccessStore,
   tenant_ref : String,
   subject_ref : String,
+  organization_id? : String,
+  membership_id? : String,
+  include_unbound~ : Bool = false,
 ) -> Array[ApiCredentialView] {
-  self
-  .views()
-  .filter(value => {
-    value.tenant_ref == tenant_ref && value.subject_ref == subject_ref
-  })
+  if membership_id.map_or(false, id => !@contracts.valid_identifier(id)) {
+    return []
+  }
+  self.mutex.acquire()
+  defer self.mutex.release()
+  let matched = self.credentials
+    .values()
+    .filter(value => {
+      value.matches_subject_scope(tenant_ref, subject_ref, organization_id) &&
+      membership_id.map_or(true, id => {
+        value.membership_id == Some(id) ||
+        (include_unbound && value.membership_id is None)
+      })
+    })
+    .to_array()
+  matched.sort_by_key(value => value.key_id)
+  matched.map(value => value.public_view())
 }
 
 ///|
@@ -503,14 +546,13 @@ pub async fn AccessStore::revoke_for_subject(
   tenant_ref : String,
   subject_ref : String,
   now_unix_ms : Int64,
+  organization_id? : String,
 ) -> ApiCredential {
   self.mutex.acquire()
+  defer self.mutex.release()
   guard self.credentials.get(key_id) is Some(current) &&
-    current.tenant_ref == tenant_ref &&
-    current.subject_ref == subject_ref else {
-    self.mutex.release()
+    current.matches_subject_scope(tenant_ref, subject_ref, organization_id) else {
     raise NotFound(key_id)
   }
-  self.mutex.release()
-  self.revoke(key_id, now_unix_ms)
+  self.revoke_unlocked(current, now_unix_ms)
 }

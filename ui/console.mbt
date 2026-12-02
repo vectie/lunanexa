@@ -12063,7 +12063,8 @@ fn confirmation_copy(
       )
     RevokeEnterpriseMembership(_) =>
       localized(
-        locale, "This person will lose access to this company.", "该人员将失去此企业的访问权限。",
+        locale, "This person will lose access to this company. Their previously issued API keys and app connection codes for this company will stop working. They can still access their other companies.",
+        "该人员将失去此企业的访问权限，此前为该企业签发的 API 密钥和应用连接码将失效。该人员仍可访问所属的其他企业。",
       )
     EndComputeLease(_) =>
       localized(

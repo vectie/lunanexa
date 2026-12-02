@@ -229,7 +229,11 @@ async fn ApiService::invoke_trial_session(
   let legacy_consumed = match self.access_store {
     Some(access) =>
       access
-      .views_for_subject(trial.tenant_ref, subject)
+      .views_for_subject(
+        trial.tenant_ref,
+        subject,
+        organization_id=trial.organization_id,
+      )
       .filter(value => Some(value.key_id) == trial.api_key_id)
       .get(0)
       .map(value => value.consumed_requests)

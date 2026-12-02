@@ -63,6 +63,7 @@ pub extend ClientHandoffIssueIntent with FromJson::{from_json}
 #derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ClientHandoffRecord {
   delivery_id : String?
+  membership_id : String?
   version : String
   handoff_id : String
   request_id : String
@@ -158,6 +159,8 @@ pub extend IssuedClientHandoff with FromJson::{from_json}
 #derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ClientHandoffRedemption {
   handoff_id : String
+  membership_id : String?
+  delivery_id : String?
   client_id : String
   api_key_id : String
   api_secret : String
@@ -242,6 +245,8 @@ pub(all) struct ClientAuthorization {
   subject_ref : String
   organization_id : String
   project_id : String
+  membership_id : String?
+  allowed_models : Array[String]
 }
 
 ///|

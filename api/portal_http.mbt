@@ -4,6 +4,14 @@ fn enterprise_portal_path(path : String) -> Bool {
 }
 
 ///|
+fn key_secret_unavailable() -> HttpReply {
+  api_error(
+    404, "KeySecretUnavailable", "this key is expired, revoked, unavailable, or not owned by this account",
+    false,
+  )
+}
+
+///|
 fn decode_portal_membership(body : String) -> @portal.EnterpriseMembership? {
   Some(@json.from_json(@json.parse(body))) catch {
     _ => None
@@ -100,6 +108,7 @@ priv struct PortalApiKeyIntent {
   expires_unix_ms : Int64
   lifetime_days : Int32?
   maximum_requests : Int64
+  expected_membership_id : String?
   expected_hosted_offer : @commercial.HostedApiOffer?
 }
 
@@ -488,6 +497,15 @@ async fn ApiService::handle_enterprise_portal(
       } noraise {
         value => value
       }
+      if !@portal.role_allows(view.membership.roles, Developer) {
+        return json_reply(200, [])
+      }
+      let include_unbound = portal.credential_membership_active(
+        subject_ref,
+        view.membership.tenant_ref,
+        view.membership.organization_id,
+        None,
+      )
       let private_access = self.private_workspace_authorized(
         view.membership.tenant_ref,
         subject_ref,
@@ -497,7 +515,13 @@ async fn ApiService::handle_enterprise_portal(
         200,
         Json(
           access
-          .views_for_subject(view.membership.tenant_ref, subject_ref)
+          .views_for_subject(
+            view.membership.tenant_ref,
+            subject_ref,
+            organization_id=view.membership.organization_id,
+            membership_id=view.membership.membership_id,
+            include_unbound~,
+          )
           .map(key => {
             if (
                 private_access &&
@@ -539,6 +563,11 @@ async fn ApiService::handle_enterprise_portal(
         error => return portal_error_reply(error)
       } noraise {
         value => value
+      }
+      if intent.expected_membership_id.map_or(false, id => {
+          id != view.membership.membership_id
+        }) {
+        return credential_membership_changed()
       }
       if !@portal.role_allows(view.membership.roles, Developer) {
         return api_error(
@@ -774,6 +803,7 @@ async fn ApiService::handle_enterprise_portal(
           },
           now,
           reserve_binding?,
+          membership_id=view.membership.membership_id,
         )
       catch {
         DedicatedKeyBindingRejected =>
@@ -787,6 +817,9 @@ async fn ApiService::handle_enterprise_portal(
           )
       } noraise {
         value => value
+      }
+      if !self.issuing_membership_active(view.membership) {
+        return credential_membership_changed()
       }
       match trial_authority {
         Some(value) =>
@@ -806,6 +839,7 @@ async fn ApiService::handle_enterprise_portal(
                       view.membership.tenant_ref,
                       subject_ref,
                       now,
+                      organization_id=view.membership.organization_id,
                     ),
                   ) catch {
                     _ => ()
@@ -819,6 +853,10 @@ async fn ApiService::handle_enterprise_portal(
             None => ()
           }
         _ => ()
+      }
+      if trial_authority is Some(_) &&
+        !self.issuing_membership_active(view.membership) {
+        return credential_membership_changed()
       }
       json_reply(201, {
         "credential": issued.public_view().credential.to_json(),
@@ -850,21 +888,32 @@ async fn ApiService::handle_enterprise_portal(
       } noraise {
         value => value
       }
+      guard access.credential(key_id) is Some(credential) &&
+        credential.subject_ref == subject_ref &&
+        credential.tenant_ref == view.membership.tenant_ref &&
+        credential.organization_id == Some(view.membership.organization_id) else {
+        return key_secret_unavailable()
+      }
       let secret = try
         access.secret_for_subject(
           key_id,
           view.membership.tenant_ref,
           subject_ref,
           @async.now(),
+          organization_id=view.membership.organization_id,
         )
       catch {
-        _ =>
-          return api_error(
-            404, "KeySecretUnavailable", "this key is expired, revoked, unavailable, or not owned by this account",
-            false,
-          )
+        _ => return key_secret_unavailable()
       } noraise {
         value => value
+      }
+      if !portal.credential_membership_active(
+          subject_ref,
+          view.membership.tenant_ref,
+          view.membership.organization_id,
+          credential.membership_id,
+        ) {
+        return key_secret_unavailable()
       }
       json_reply(200, { "key_id": key_id, "secret": secret })
     }
@@ -891,6 +940,7 @@ async fn ApiService::handle_enterprise_portal(
           view.membership.tenant_ref,
           subject_ref,
           @async.now(),
+          organization_id=view.membership.organization_id,
         )
       catch {
         _ => return api_error(404, "NotFound", "API key was not found", false)

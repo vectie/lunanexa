@@ -117,7 +117,7 @@ priv enum EnterpriseCopyMessage {
   AnActiveDeveloperMembershipOrAvailable
   Rotation
   AtomicRotationIsNotAvailableYet
-  NoApiKeysExistForThis
+  NoCompanyApiKeys
   Models
   AllEntitledModels
   QuotaExhausted148
@@ -616,9 +616,9 @@ fn enterprise_copy(
         locale, "Create a replacement key, update your client, then revoke the old key.",
         "创建新密钥并更新客户端后，再撤销旧密钥。",
       )
-    NoApiKeysExistForThis =>
+    NoCompanyApiKeys =>
       @i18n.copy(
-        locale, "No API keys exist for this account.", "此账户尚无 API 密钥。",
+        locale, "You have no API keys for this company.", "您在此企业暂无 API 密钥。",
       )
     Models => @i18n.copy(locale, "Models", "模型")
     AllEntitledModels =>

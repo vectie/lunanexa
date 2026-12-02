@@ -7,7 +7,8 @@ pub async fn ApiService::reconcile_trial_api_keys(
   now : Int64,
 ) -> (Int32, Int32, Int32) {
   guard self.account_store is Some(accounts) &&
-    self.access_store is Some(access) else {
+    self.access_store is Some(access) &&
+    self.portal_store is Some(portal) else {
     return (0, 0, 0)
   }
   let mut bound = 0
@@ -15,13 +16,30 @@ pub async fn ApiService::reconcile_trial_api_keys(
   let mut unresolved = 0
   for account in accounts.views() {
     guard accounts.active_trial_for_subject(account.subject_ref, now)
-      is Some(trial) else {
+      is Some(trial) &&
+      portal.developer_membership(
+        account.subject_ref,
+        trial.tenant_ref,
+        trial.organization_id,
+      )
+      is Some(membership) else {
       continue
     }
+    let include_unbound = portal.credential_membership_active(
+      account.subject_ref,
+      trial.tenant_ref,
+      trial.organization_id,
+      None,
+    )
     let matching_keys = access
-      .views_for_subject(trial.tenant_ref, account.subject_ref)
+      .views_for_subject(
+        trial.tenant_ref,
+        account.subject_ref,
+        organization_id=trial.organization_id,
+        membership_id=membership.membership_id,
+        include_unbound~,
+      )
       .filter(key => {
-        key.organization_id == Some(trial.organization_id) &&
         key.project_id == Some(trial.project_id) &&
         key.revoked_unix_ms is None &&
         key.expires_unix_ms > now &&

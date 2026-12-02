@@ -204,46 +204,26 @@ async fn ApiService::api_key_details(
             store.authorize(secret, scope, model=selected_model, now, false)
           (None, None) => store.authorize(secret, scope, now, false)
         }
-        let account_active = match self.account_store {
-          Some(accounts) =>
-            accounts
-            .views()
-            .iter()
-            .any(account => {
-              account.subject_ref == preview.subject_ref &&
-              account.state == Active &&
-              @account.role_allows(account.roles, EnterpriseUser)
-            })
-          None => self.allow_legacy_unbound_access
+        guard store.credential(preview.key_id) is Some(current) &&
+          current.revoked_unix_ms is None &&
+          self.credential_membership_active(
+            preview.subject_ref,
+            preview.tenant_ref,
+            preview.organization_id,
+            current.membership_id,
+          ) else {
+          return KeyDenied
         }
-        let membership_active = match self.portal_store {
-          Some(portal) =>
-            try {
-              let view = portal.self_view_for_organization(
-                preview.subject_ref,
-                preview.organization_id,
-              )
-              view.membership.tenant_ref == preview.tenant_ref &&
-              view.membership.active &&
-              @portal.role_allows(view.membership.roles, Developer)
-            } catch {
-              _ => false
-            }
-          None => self.allow_legacy_unbound_access
+        if !self.credential_account_active(preview.subject_ref) {
+          return KeyDenied
         }
+        let credential = current.public_view()
         let private_access = self.private_workspace_key_authorized(
           preview.key_id,
           preview.tenant_ref,
           preview.subject_ref,
           now,
         )
-        guard store
-          .views_for_subject(preview.tenant_ref, preview.subject_ref)
-          .iter()
-          .find_first(key => key.key_id == preview.key_id)
-          is Some(credential) else {
-          return KeyDenied
-        }
         let private_model = private_access &&
           self.private_model_key_scope(
             preview.tenant_ref,
@@ -302,9 +282,6 @@ async fn ApiService::api_key_details(
           !private_model &&
           !shared_trial_model &&
           !trial_active {
-          return KeyDenied
-        }
-        if !account_active || !membership_active {
           return KeyDenied
         }
         let (dedicated_order, order_denied) = self.dedicated_order_binding(
@@ -435,7 +412,13 @@ async fn ApiService::api_key_details(
             store.authorize(secret, scope, model=selected_model, now, false)
           None => store.authorize(secret, scope, now, false)
         }
-        if tenant_ref.map(tenant => tenant != value.tenant_ref).unwrap_or(false) {
+        if tenant_ref.map(tenant => tenant != value.tenant_ref).unwrap_or(false) ||
+          !self.credential_membership_active(
+            value.subject_ref,
+            value.tenant_ref,
+            value.organization_id,
+            value.membership_id,
+          ) {
           return KeyDenied
         }
         // Desktop credentials are lease capabilities, not independent API
@@ -476,37 +459,9 @@ async fn ApiService::api_key_details(
               )
             None => false
           })
-        let account_active = match self.account_store {
-          Some(accounts) =>
-            accounts
-            .views()
-            .iter()
-            .any(account => {
-              account.subject_ref == value.subject_ref &&
-              account.state == Active &&
-              @account.role_allows(account.roles, EnterpriseUser)
-            })
-          None => self.allow_legacy_unbound_access
-        }
-        let membership_active = match self.portal_store {
-          Some(portal) =>
-            try {
-              let view = portal.self_view_for_organization(
-                value.subject_ref,
-                value.organization_id,
-              )
-              view.membership.active &&
-              view.membership.tenant_ref == value.tenant_ref &&
-              @portal.role_allows(view.membership.roles, Developer)
-            } catch {
-              _ => false
-            }
-          None => self.allow_legacy_unbound_access
-        }
         if !workspace_active ||
           !contract_active ||
-          !account_active ||
-          !membership_active {
+          !self.credential_account_active(value.subject_ref) {
           return KeyDenied
         }
         let authority : @access.ApiAuthorization = {
@@ -536,19 +491,12 @@ async fn ApiService::api_key_details(
           )
         }
         let allowed_models = if scope == ModelList {
-          guard store
-            .views_for_subject(value.tenant_ref, value.subject_ref)
-            .iter()
-            .find_first(view => view.api_key_id == value.key_id)
-            is Some(view) else {
-            return KeyDenied
-          }
           let bound_models = dedicated_order.map(order => {
             order.requested_model_selector.map_or([], selected => [selected])
           })
           intersect_model_scope(
             Some(
-              view.allowed_models.filter(model_alias => {
+              value.allowed_models.filter(model_alias => {
                 !self.is_hosted_model(model_alias)
               }),
             ),
@@ -613,7 +561,24 @@ async fn ApiService::handle_access_management(
         }
         None => ()
       }
-      let issued = try store.issue(intent, @async.now()) catch {
+      let membership_id = match self.portal_store {
+        Some(portal) => {
+          guard portal.developer_membership(
+              intent.subject_ref,
+              intent.tenant_ref,
+              intent.organization_id,
+            )
+            is Some(membership) else {
+            return api_error(
+              403, "PortalAccessDenied", "active company developer membership is required",
+              false,
+            )
+          }
+          Some(membership.membership_id)
+        }
+        None => None
+      }
+      let issued = try store.issue(intent, @async.now(), membership_id?) catch {
         @access.AccessError::AlreadyExists(_) =>
           return api_error(
             409, "AlreadyExists", "API key identity already exists", false,
@@ -624,6 +589,15 @@ async fn ApiService::handle_access_management(
           )
       } noraise {
         value => value
+      }
+      if membership_id is Some(_) &&
+        !self.credential_membership_active(
+          intent.subject_ref,
+          intent.tenant_ref,
+          intent.organization_id,
+          membership_id,
+        ) {
+        return credential_membership_changed()
       }
       self.operator_audit(
         "access.api-key.issue",

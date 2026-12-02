@@ -59,6 +59,8 @@ pub(all) struct ApiCredential {
   // without both values are never authorized and must be reissued.
   organization_id : String?
   project_id : String?
+  /// Opaque server-reviewed membership at issuance. Older keys are unbound.
+  membership_id : String?
   display_name : String
   secret_sha256 : String
   scopes : Array[ApiKeyScope]

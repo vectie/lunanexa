@@ -385,6 +385,64 @@ pub async fn FilePortalStore::membership(
 }
 
 ///|
+/// Resolves the current membership for a new credential in this exact scope.
+pub async fn FilePortalStore::developer_membership(
+  self : FilePortalStore,
+  subject_ref : String,
+  tenant_ref : String,
+  organization_id : String,
+) -> @portal.EnterpriseMembership? {
+  self.mutex.acquire()
+  defer self.mutex.release()
+  self
+  .membership_for_organization_unlocked(subject_ref, organization_id)
+  .filter(membership => {
+    membership.tenant_ref == tenant_ref &&
+    @portal.role_allows(membership.roles, Developer)
+  })
+}
+
+///|
+/// An explicit membership cannot be replaced by a later grant. Without an
+/// issuance binding, only a scope with one active grant and no history is safe.
+pub async fn FilePortalStore::credential_membership_active(
+  self : FilePortalStore,
+  subject_ref : String,
+  tenant_ref : String,
+  organization_id : String,
+  membership_id : String?,
+) -> Bool {
+  self.mutex.acquire()
+  defer self.mutex.release()
+  let matches_scope = (membership : @portal.EnterpriseMembership) => {
+    membership.subject_ref == subject_ref &&
+    membership.tenant_ref == tenant_ref &&
+    membership.organization_id == organization_id
+  }
+  if membership_id is Some(id) {
+    return self.memberships
+      .get(id)
+      .map_or(false, membership => {
+        matches_scope(membership) &&
+        membership.active &&
+        @portal.role_allows(membership.roles, Developer)
+      })
+  }
+  let mut found = false
+  for membership in self.memberships.values() {
+    if matches_scope(membership) {
+      if found ||
+        !membership.active ||
+        !@portal.role_allows(membership.roles, Developer) {
+        return false
+      }
+      found = true
+    }
+  }
+  found
+}
+
+///|
 /// Revokes one exact membership; repeating the request is idempotent.
 pub async fn FilePortalStore::revoke_membership(
   self : FilePortalStore,

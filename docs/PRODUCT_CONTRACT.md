@@ -48,6 +48,22 @@ reviewed membership as `expected_membership` to
 On a missing response the console reads the same record with
 `GET /v1/portal/operator/memberships/{membership_id}` and avoids resubmission.
 
+New company API keys and application handoffs bind to the exact developer
+membership selected by the controller at issuance. Revoking that membership
+blocks new requests and secret disclosure on those credentials, including
+after the person accepts a new invitation to the same company. The account
+session and credentials issued for other companies remain usable. Existing
+credentials without an issuance binding remain usable when the exact person,
+tenant and company have an active developer membership and no earlier revoked
+membership in that scope. When older records cannot establish issuance
+authority after a rejoin, issue a replacement key or handoff. Historical
+credential records remain available to authorized operators. Membership
+revocation is independent of paid lease cancellation and workspace data.
+The customer key form sends the membership ID it is displaying as
+`expected_membership_id`. The controller rejects a changed membership before
+issuing a key. The portal reloads the same company and drops pending replies
+from the previous membership. Existing clients may omit the precondition.
+
 `POST /v1/operator/node-ownership` projects the existing service ledger without
 runtime probes. Fixed company claims remain visible when a service is stopped.
 The UI shows actual ownership separately from the node's registered pool label;

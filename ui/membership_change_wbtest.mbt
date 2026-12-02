@@ -95,7 +95,24 @@ test "membership revocation reviews the selected company's role-only membership"
     ),
   )
   assert_true(
-    review_html.contains("This person will lose access to this company."),
+    review_html.contains(
+      "Their previously issued API keys and app connection codes for this company will stop working. They can still access their other companies.",
+    ),
+  )
+  let chinese = render({
+    ..review,
+    locale: ChineseSimplified,
+    confirmation: Some(membership_confirmation(ChineseSimplified, target)),
+  })
+  assert_true(
+    chinese.contains(
+      "此前为该企业签发的 API 密钥和应用连接码将失效。该人员仍可访问所属的其他企业。",
+    ),
+  )
+  assert_true(
+    chinese.contains(
+      "Alice Chen · alice@example.test · Northstar Research · 账单查看者、签约人",
+    ),
   )
   assert_true(membership_confirmation_ready(review))
   assert_false(

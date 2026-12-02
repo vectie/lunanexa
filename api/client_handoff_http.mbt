@@ -217,6 +217,21 @@ async fn ApiService::serving_client_model_aliases(
 }
 
 ///|
+async fn ApiService::authorize_client_handoff_record(
+  self : ApiService,
+  record : @client_handoff.ClientHandoffRecord,
+) -> Bool {
+  guard record.organization_id is Some(organization_id) else { return false }
+  self.credential_membership_active(
+    record.subject_ref,
+    record.tenant_ref,
+    organization_id,
+    record.membership_id,
+  ) &&
+  self.credential_account_active(record.subject_ref)
+}
+
+///|
 async fn ApiService::handle_client_handoff(
   self : ApiService,
   verb : ApiMethod,
@@ -248,7 +263,9 @@ async fn ApiService::handle_client_handoff(
     }
     let now = @async.now()
     let redeemed = try
-      handoffs.redeem(request.handoff_code, request.client_id, now)
+      handoffs.redeem(request.handoff_code, request.client_id, now, authorize_record=record => {
+        self.authorize_client_handoff_record(record)
+      })
     catch {
       error => return client_handoff_error_reply(error)
     } noraise {
@@ -297,16 +314,31 @@ async fn ApiService::handle_client_handoff(
         redeemed.subject_ref,
         now,
       )
-    let (_, delivery_denied) = self.delivery_binding({
+    let authority : @access.ApiAuthorization = {
       key_id: redeemed.api_key_id,
       tenant_ref: redeemed.tenant_ref,
       subject_ref: redeemed.subject_ref,
       organization_id: redeemed.organization_id,
       project_id: redeemed.project_id,
-    })
+    }
+    let (_, delivery_denied) = self.delivery_binding(authority)
+    let (_, order_denied) = self.dedicated_order_binding(
+      authority,
+      None,
+      @async.now(),
+    )
+    let owner_active = self.credential_membership_active(
+        redeemed.subject_ref,
+        redeemed.tenant_ref,
+        redeemed.organization_id,
+        redeemed.membership_id,
+      ) &&
+      self.credential_account_active(redeemed.subject_ref)
     if !authorized ||
       !contracted ||
+      !owner_active ||
       delivery_denied is Some(_) ||
+      order_denied is Some(_) ||
       !config.allows_organization(redeemed.organization_id) {
       ignore(
         try
@@ -315,6 +347,7 @@ async fn ApiService::handle_client_handoff(
             redeemed.tenant_ref,
             redeemed.subject_ref,
             now,
+            organization_id=redeemed.organization_id,
           )
         catch {
           _ => ()
@@ -322,6 +355,14 @@ async fn ApiService::handle_client_handoff(
           _ => ()
         },
       )
+      if !owner_active {
+        return client_handoff_error_reply(
+          @client_handoff.ClientHandoffError::Unauthorized,
+        )
+      }
+      if order_denied is Some(reply) {
+        return reply
+      }
       return api_error(
         409, "ActiveLeaseRequired", "an active workspace lease and effective master lease are required",
         false,
@@ -357,12 +398,7 @@ async fn ApiService::handle_client_handoff(
       "maximum_requests": Json(redeemed.maximum_requests),
       "one_time": true,
     }
-    if handoffs.snapshot().credentials
-      .iter()
-      .find_first(credential => credential.key_id == redeemed.api_key_id)
-      is Some(credential) &&
-      credential.delivery_id is Some(delivery_id) &&
-      response is Object(fields) {
+    if redeemed.delivery_id is Some(delivery_id) && response is Object(fields) {
       fields["delivery_id"] = Json(delivery_id)
     }
     return json_reply(200, response)
@@ -435,9 +471,18 @@ async fn ApiService::handle_client_handoff(
       if !workspace_ready {
         blockers.push("ActiveWorkspaceLeaseRequired")
       }
+      let legacy_binding_allowed = portal.credential_membership_active(
+        subject_ref,
+        portal_view.membership.tenant_ref,
+        portal_view.membership.organization_id,
+        None,
+      )
       let subject_handoffs = handoffs.views_for_subject(
         portal_view.membership.tenant_ref,
         subject_ref,
+        organization_id=portal_view.membership.organization_id,
+        membership_id=portal_view.membership.membership_id,
+        legacy_binding_allowed~,
       )
       let views = configs
         .filter(config => {
@@ -787,6 +832,7 @@ async fn ApiService::handle_client_handoff(
           },
           now,
           delivery_id?=intent.delivery_id,
+          membership_id=portal_view.membership.membership_id,
           allow_model_free=delivery.map_or(false, operation => {
             operation.intent.kind == GpuContainer
           }),
@@ -803,7 +849,13 @@ async fn ApiService::handle_client_handoff(
         let binding_ok = try {
           guard self.machine_commerce_store is Some(machine_store) &&
             handoffs
-            .views_for_subject(order.tenant_ref, subject_ref)
+            .views_for_subject(
+              order.tenant_ref,
+              subject_ref,
+              organization_id=order.organization_id,
+              membership_id=portal_view.membership.membership_id,
+              legacy_binding_allowed=false,
+            )
             .filter(view => view.handoff_id == issued.handoff_id)
             .get(0)
             is Some(view) else {
@@ -839,6 +891,7 @@ async fn ApiService::handle_client_handoff(
               order.tenant_ref,
               subject_ref,
               @async.now(),
+              organization_id=order.organization_id,
             ),
           ) catch {
             _ => ()
@@ -848,6 +901,9 @@ async fn ApiService::handle_client_handoff(
             true,
           )
         }
+      }
+      if !self.issuing_membership_active(portal_view.membership) {
+        return credential_membership_changed()
       }
       json_reply(201, {
         "handoff_id": issued.handoff_id,
@@ -870,12 +926,21 @@ async fn ApiService::handle_client_handoff(
         return api_error(404, "NotFound", "client handoff was not found", false)
       }
       let handoff_id = path[prefix:path.length() - suffix].to_owned()
+      let legacy_binding_allowed = portal.credential_membership_active(
+        subject_ref,
+        portal_view.membership.tenant_ref,
+        portal_view.membership.organization_id,
+        None,
+      )
       let revoked = try
         handoffs.revoke_for_subject(
           handoff_id,
           portal_view.membership.tenant_ref,
           subject_ref,
           @async.now(),
+          organization_id=portal_view.membership.organization_id,
+          membership_id=portal_view.membership.membership_id,
+          legacy_binding_allowed~,
         )
       catch {
         error => return client_handoff_error_reply(error)

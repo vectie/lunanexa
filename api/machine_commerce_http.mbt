@@ -1004,6 +1004,7 @@ async fn ApiService::handle_machine_commerce(
               maximum_requests: request.maximum_requests,
             },
             now,
+            membership_id=view.membership.membership_id,
             reserve_binding=() => {
               reserve_dedicated_key_binding(
                 machine_store,
@@ -1030,6 +1031,9 @@ async fn ApiService::handle_machine_commerce(
             )
         } noraise {
           value => value
+        }
+        if !self.issuing_membership_active(view.membership) {
+          return credential_membership_changed()
         }
         return json_reply(201, {
           "access_key": issued.public_view().to_json(),

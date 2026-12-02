@@ -126,7 +126,7 @@ test "static enterprise catalog has complete unique bilingual entries" {
     AnActiveDeveloperMembershipOrAvailable,
     Rotation,
     AtomicRotationIsNotAvailableYet,
-    NoApiKeysExistForThis,
+    NoCompanyApiKeys,
     Models,
     AllEntitledModels,
     QuotaExhausted148,

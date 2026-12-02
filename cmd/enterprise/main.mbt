@@ -158,6 +158,7 @@ priv struct PortalApiKeyIssueIntent {
   expires_unix_ms : Int64
   lifetime_days : Int32
   maximum_requests : Int64
+  expected_membership_id : String?
   expected_hosted_offer : @commercial.HostedApiOffer?
 }
 
@@ -2294,6 +2295,9 @@ fn portal_api_key_issue_intent(
     allowed_models: @enterprise_ui.api_key_allowed_models(portal),
     expires_unix_ms: api_key_issue_expiry(portal, now_unix_ms),
     lifetime_days: draft.lifetime_days,
+    expected_membership_id: portal.membership.map(membership => {
+      membership.membership_id
+    }),
     expected_hosted_offer: portal.hosted_api_key.map(selection => {
       selection.offer
     }),
@@ -4294,7 +4298,9 @@ fn update_message(
       let next = {
         ..model,
         session_generation: if portal.selected_organization_id !=
-          model.portal.selected_organization_id {
+          model.portal.selected_organization_id ||
+          portal.membership.map(value => value.membership_id) !=
+          model.portal.membership.map(value => value.membership_id) {
           model.session_generation + 1L
         } else {
           model.session_generation
@@ -5872,7 +5878,9 @@ fn update_message(
           let next = {
             ..model,
             session_generation: if model.portal.selected_organization_id !=
-              Some(organization_id) {
+              Some(organization_id) ||
+              model.portal.membership.map(value => value.membership_id) !=
+              Some(selection.membership.membership_id) {
               model.session_generation + 1L
             } else {
               model.session_generation
@@ -6178,6 +6186,36 @@ fn update_message(
     ) => {
       if dispatched_session_generation != model.session_generation {
         return (model, @rabbita.none)
+      }
+      let membership_changed = model.portal.membership.map_or(false, previous => {
+          previous.membership_id != view.membership.membership_id
+        }) ||
+        model.portal.organizations.any(entry => {
+          entry.organization.organization_id == view.membership.organization_id &&
+          entry.membership.membership_id != view.membership.membership_id
+        })
+      let model = if membership_changed {
+        let base = {
+          ..model.portal,
+          organizations: model.portal.organizations.map(entry => {
+            if entry.organization.organization_id ==
+              view.membership.organization_id {
+              { ..entry, membership: view.membership, }
+            } else {
+              entry
+            }
+          }),
+        }
+        {
+          ..model,
+          session_generation: model.session_generation + 1L,
+          pending_api_key_issue: None,
+          portal: base.update(
+            SelfService(SelectOrganization(view.membership.organization_id)),
+          ),
+        }
+      } else {
+        model
       }
       let active_trial = match trial {
         Some(value) if value.revoked_unix_ms is None &&

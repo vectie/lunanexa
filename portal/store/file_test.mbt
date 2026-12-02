@@ -456,6 +456,103 @@ async test "operator revocation closes exactly one membership and survives resta
 }
 
 ///|
+async test "credential membership follows the exact company grant across revoke and rejoin" {
+  let directory = @fs.tmpdir(prefix="lunanexa-credential-membership-")
+  defer @fs.rmdir(directory, recursive=true)
+  let path = "\{directory}/portal.json"
+  let store = @store.FilePortalStore::open(path)
+  let subject = "subject-a"
+  let tenant = "tenant-shared"
+  let member_a = store.put_membership({
+    membership_id: "member-a",
+    tenant_ref: tenant,
+    organization_id: "org-a",
+    subject_ref: subject,
+    roles: [Developer],
+    active: true,
+    created_unix_ms: 1000L,
+  })
+  let member_b = store.put_membership({
+    ..member_a,
+    membership_id: "member-b",
+    organization_id: "org-b",
+    roles: [OrganizationAdministrator],
+  })
+  let billing_member = store.put_membership({
+    ..member_a,
+    membership_id: "member-billing",
+    organization_id: "org-billing",
+    roles: [BillingViewer],
+  })
+  assert_eq(
+    store.developer_membership(subject, tenant, "org-a"),
+    Some(member_a),
+  )
+  assert_eq(
+    store.developer_membership(subject, tenant, "org-b"),
+    Some(member_b),
+  )
+  assert_eq(store.developer_membership(subject, "tenant-other", "org-a"), None)
+  assert_eq(store.developer_membership(subject, tenant, "org-billing"), None)
+  assert_true(
+    store.credential_membership_active(subject, tenant, "org-a", None),
+  )
+  assert_false(
+    store.credential_membership_active(subject, tenant, "org-billing", None),
+  )
+  assert_false(
+    store.credential_membership_active(
+      subject,
+      tenant,
+      "org-billing",
+      Some(billing_member.membership_id),
+    ),
+  )
+
+  ignore(store.revoke_membership(member_a.membership_id))
+  assert_eq(store.developer_membership(subject, tenant, "org-a"), None)
+  assert_false(
+    store.credential_membership_active(
+      subject,
+      tenant,
+      "org-a",
+      Some(member_a.membership_id),
+    ),
+  )
+  assert_true(
+    store.credential_membership_active(subject, tenant, "org-b", None),
+  )
+  let rejoined = store.put_membership({
+    ..member_a,
+    membership_id: "member-a-rejoined",
+  })
+  let reopened = @store.FilePortalStore::open(path)
+  assert_eq(
+    reopened.developer_membership(subject, tenant, "org-a"),
+    Some(rejoined),
+  )
+  for
+    (owner, scope, company, membership_id, authorized) in [
+      (subject, tenant, "org-a", Some(rejoined.membership_id), true),
+      (subject, tenant, "org-a", Some(member_a.membership_id), false),
+      (subject, tenant, "org-a", None, false),
+      (subject, tenant, "org-b", Some(member_b.membership_id), true),
+      (subject, tenant, "org-b", None, true),
+      (subject, tenant, "org-b", Some(rejoined.membership_id), false),
+      (subject, "tenant-other", "org-a", Some(rejoined.membership_id), false),
+      ("subject-other", tenant, "org-a", Some(rejoined.membership_id), false),
+      (subject, tenant, "org-a", Some("missing"), false),
+    ] {
+    assert_eq(
+      reopened.credential_membership_active(
+        owner, scope, company, membership_id,
+      ),
+      authorized,
+    )
+  }
+}
+
+///|
 async test "lease histories stay organization scoped after membership revocation and reopen" {
   let directory = @fs.tmpdir(prefix="lunanexa-portal-lease-history-")
   defer @fs.rmdir(directory, recursive=true)

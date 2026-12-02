@@ -1190,6 +1190,23 @@ pub async fn AccountStore::views(self : AccountStore) -> Array[AccountView] {
 }
 
 ///|
+pub async fn AccountStore::active_subject_has_role(
+  self : AccountStore,
+  subject_ref : String,
+  role : AccountRole,
+) -> Bool {
+  self.mutex.acquire()
+  defer self.mutex.release()
+  self.accounts
+  .values()
+  .any(account => {
+    account.subject_ref == subject_ref &&
+    account.state == Active &&
+    role_allows(account.roles, role)
+  })
+}
+
+///|
 fn AccountStore::session_material(
   self : AccountStore,
   account_id : String,

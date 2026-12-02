@@ -91,8 +91,17 @@ async test "private cloud desktop and ComfyUI handoffs need no rental contract b
 }
 
 ///|
-async fn check_workspace_handoff(private_cloud : Bool) -> Unit {
+async test "client handoffs stay in their issuing company and do not revive after rejoin" {
+  check_workspace_handoff(true, check_membership=true)
+}
+
+///|
+async fn check_workspace_handoff(
+  private_cloud : Bool,
+  check_membership~ : Bool = false,
+) -> Unit {
   let temp = @fs.tmpdir(prefix="lunanexa-client-handoff-api-")
+  defer @fs.rmdir(temp, recursive=true)
   let now = @async.now()
   let accounts = @account.AccountStore::open(
     "\{temp}/accounts.json",
@@ -674,6 +683,152 @@ async fn check_workspace_handoff(private_cloud : Bool) -> Unit {
     ).status,
     200,
   )
+  if check_membership {
+    let original = portal
+      .developer_membership("subject-client", "tenant-client", "org-client")
+      .unwrap()
+    ignore(
+      portal.put_membership({
+        ..original,
+        membership_id: "membership-second",
+        organization_id: "org-second",
+      }),
+    )
+    let company_a = enterprise_headers.copy()
+    company_a["X-LunaNexa-Organization"] = "org-client"
+    let company_b = enterprise_headers.copy()
+    company_b["X-LunaNexa-Organization"] = "org-second"
+    let revoke_path = "/v1/portal/self/client-handoffs/\{handoff_id}:revoke"
+    let other_catalog = service.handle(
+      Get,
+      "/v1/portal/self/client",
+      company_b,
+      "",
+    )
+    assert_eq(other_catalog.status, 200)
+    assert_false(other_catalog.body.contains(handoff_id))
+    assert_eq(service.handle(Post, revoke_path, company_b, "").status, 404)
+
+    let issue_client = async fn(
+      headers : Map[String, String],
+      request_id : String,
+    ) {
+      let reply = service.handle(
+        Post,
+        "/v1/portal/self/client-handoffs",
+        headers,
+        issue_body.replace(old="desktop-request-1", new=request_id),
+      )
+      assert_eq(reply.status, 201, msg=reply.body)
+      guard @json.parse(reply.body)
+        is { "handoff_id": String(id), "handoff_code": String(code), .. } else {
+        fail("expected handoff receipt")
+      }
+      assert_false(reply.body.contains("membership_id"))
+      (id, code)
+    }
+    let redeem_client = async fn(code : String) {
+      let body : Json = { "client_id": "desktop-client", "handoff_code": code }
+      service.handle(
+        Post,
+        "/v1/client-handoffs:redeem",
+        Map([]),
+        body.stringify(),
+      )
+    }
+    let model_status = async fn(secret : String) {
+      service.handle(
+        Get,
+        "/v1/models",
+        { "Authorization": "Bearer \{secret}" },
+        "",
+      ).status
+    }
+    let (pending_id, pending_code) = issue_client(
+      company_a, "membership-pending-a",
+    )
+    let (other_id, other_code) = issue_client(company_b, "membership-issue-b")
+    let other = redeem_client(other_code)
+    assert_eq(other.status, 200, msg=other.body)
+    assert_false(other.body.contains("membership_id"))
+    guard @json.parse(other.body) is { "api_secret": String(other_secret), .. } else {
+      fail("company B did not receive a credential")
+    }
+    let pending_record = async fn() {
+      handoffs.snapshot().handoffs
+      .iter()
+      .find_first(record => record.handoff_id == pending_id)
+      .unwrap()
+    }
+    assert_eq(pending_record().membership_id, Some(original.membership_id))
+    ignore(accounts.set_state("account-client", Suspended, now + 3L))
+    assert_eq(redeem_client(pending_code).status, 404)
+    assert_true(pending_record().redeemed_unix_ms is None)
+    assert_eq(model_status(other_secret), 401)
+    ignore(accounts.set_state("account-client", Active, now + 4L))
+
+    ignore(portal.revoke_membership(original.membership_id))
+    assert_eq(redeem_client(pending_code).status, 404)
+    assert_eq(model_status(api_secret), 401)
+    assert_eq(model_status(other_secret), 200)
+    ignore(
+      portal.put_membership({
+        ..original,
+        membership_id: "membership-rejoined",
+        created_unix_ms: @async.now(),
+      }),
+    )
+    assert_eq(redeem_client(pending_code).status, 404)
+    assert_true(pending_record().redeemed_unix_ms is None)
+    assert_eq(model_status(api_secret), 401)
+    let used_requests = async fn() {
+      handoffs.snapshot().credentials
+      .iter()
+      .find_first(credential => credential.handoff_id == handoff_id)
+      .unwrap().consumed_requests
+    }
+    let before_denial = used_requests()
+    let workload : Json = {
+      "model": "text.default",
+      "messages": [{ "role": "user", "content": "hello" }],
+    }
+    assert_eq(
+      service.handle(
+        Post,
+        "/v1/chat/completions",
+        { "Authorization": "Bearer \{api_secret}" },
+        workload.stringify(),
+      ).status,
+      401,
+    )
+    assert_eq(used_requests(), before_denial)
+    assert_eq(service.handle(Post, revoke_path, company_a, "").status, 404)
+    let rejoined_catalog = service.handle(
+      Get,
+      "/v1/portal/self/client",
+      company_a,
+      "",
+    )
+    assert_eq(rejoined_catalog.status, 200)
+    for excluded in [handoff_id, pending_id, other_id] {
+      assert_false(rejoined_catalog.body.contains(excluded))
+    }
+    let (new_id, new_code) = issue_client(company_a, "membership-issue-new-a")
+    let rejoined = redeem_client(new_code)
+    assert_eq(rejoined.status, 200, msg=rejoined.body)
+    guard @json.parse(rejoined.body) is { "api_secret": String(new_secret), .. } else {
+      fail("rejoined member did not receive a credential")
+    }
+    let records = handoffs.snapshot().handoffs
+    let fresh = records
+      .iter()
+      .find_first(record => record.handoff_id == new_id)
+      .unwrap()
+    assert_eq(fresh.membership_id, Some("membership-rejoined"))
+    assert_eq(model_status(new_secret), 200)
+    assert_eq(model_status(other_secret), 200)
+    return
+  }
   ignore(directory.revoke_lease("lease-client", now + 10L))
   let after_termination = service.handle(
     Post,
