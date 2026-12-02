@@ -9531,7 +9531,7 @@
       "group_id": "quickstart",
       "title": "Use and safely leave a rented bare machine",
       "summary": "Understand the bare-machine lifecycle, claim scoped connection details, verify SSH identity, and save data before expiry without mistaking a credential handoff window for the machine lease itself.",
-      "audience": "User with an approved exclusive-machine lease",
+      "audience": "User renting or using an exclusive machine",
       "estimated_minutes": 6,
       "status": "documented",
       "tags": [
@@ -9551,11 +9551,15 @@
           "items": [
             {
               "title": "Wait for active access",
-              "text": "Select a published offer or submit your requirements through the authorized request path. The platform selects eligible capacity from policy and health; you do not type a physical node address. Manual requests need operator review; provisioning may still be pending after payment."
+              "text": "For self-service rental, open Orders & contracts → Get started, choose a published offer, and follow the contract and payment steps. Manual rental requests need operator approval. After payment, wait for the order to finish provisioning."
+            },
+            {
+              "title": "Cancel before access starts",
+              "text": "Under Recent machine orders, click Open order. Choose Cancel unpaid order while awaiting payment, or Request cancellation after payment has settled or while provisioning is underway. If a payment was confirmed, including after cancellation, the order shows Waiting for refund confirmation and changes to Cancelled once the provider confirms the refund. No further payment is needed."
             },
             {
               "title": "Claim and verify",
-              "text": "Choose Redeem SSH access once the lease is active. Copy the connection command and host fingerprint from the details. Follow the short-lived certificate issuer instructions and compare the host fingerprint before connecting; never disable SSH host verification."
+              "text": "In IaaS · Compute, wait for your lease to become active and the Redeem SSH access button to appear. Copy the connection command and host fingerprint from the details. Follow the short-lived certificate issuer instructions and compare the host fingerprint before connecting; never disable SSH host verification."
             },
             {
               "title": "Use a local tunnel when needed",
@@ -11169,7 +11173,7 @@
           "kind": "steps",
           "items": [
             "Select your company and open MaaS → Third-party APIs. Expand the offer to check its limits and copy its model ID.",
-            "With developer access, click Create key, choose an authorized billing project, and set the request quota. In your OpenAI-compatible client, enter the scoped LunaNexa key, the offer’s model ID, and the MaaS API base URL."
+            "Click Create key with developer access and select an authorized billing project. To change the quota, open Advanced → Request quota. In your OpenAI-compatible client, enter the scoped LunaNexa key, the offer’s model ID, and the MaaS API base URL."
           ]
         },
         {
@@ -11186,7 +11190,14 @@
         },
         {
           "kind": "paragraph",
-          "text": "Each successful completion adds one charge to the selected project at the published price. Review it in the existing company bill period and use the usual statement finalization and collection process."
+          "text": "Each successful request is charged to the selected project at the published price."
+        },
+        {
+          "kind": "bullets",
+          "items": [
+            "Operators can check provisional spend under Orders & billing → Cost centers. Finalize the period through the commercial API.",
+            "With billing access, open Usage & notifications → Usage & costs → Online payment. When the payment service is ready, click Create secure checkout for a finalized period with an amount due. Click Continue with payment provider when the link appears."
+          ]
         },
         {
           "kind": "cards",

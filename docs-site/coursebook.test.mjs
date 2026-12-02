@@ -215,6 +215,8 @@ test("newcomer guidance does not invent renewal or conflate expiry authorities",
   }
   assert.match(JSON.stringify(pageById.get("exclusive-machine-basics")), /staged tenant-account\/container\/volume cleanup/);
   assert.match(JSON.stringify(pageById.get("exclusive-machine-basics")), /no self-service machine-renewal button/);
+  assert.match(JSON.stringify(pageById.get("exclusive-machine-basics")), /Waiting for refund confirmation.+provider confirms the refund.+No further payment is needed/);
+  assert.match(JSON.stringify(zhBook.pages["exclusive-machine-basics"]), /等待退款确认.+确认退款后.+已取消.+无需再次付款/);
   assert.match(JSON.stringify(pageById.get("comfyui-quickstart")), /Logout or a container restart does not delete the personal volume/);
   assert.match(JSON.stringify(pageById.get("comfyui-quickstart")), /retention, expiry and explicit deletion/);
   assert.match(JSON.stringify(pageById.get("trial-quickstart")), /waiting for expiry does not create another trial/);
@@ -452,8 +454,10 @@ test("third-party API guide uses the live portals and a copyable MaaS base URL",
   const chinese = JSON.stringify(zhBook.pages["hosted-api"]);
   assert.match(english, /authorized billing project/);
   assert.match(chinese, /已获授权的计费项目/);
-  assert.match(english, /existing company bill period/);
-  assert.match(chinese, /企业现有账期/);
+  assert.match(english, /Advanced → Request quota/);
+  assert.match(chinese, /高级设置 → 请求配额/);
+  assert.match(english, /Usage & costs → Online payment.+payment service is ready.+finalized period with an amount due/);
+  assert.match(chinese, /用量与成本 → 在线支付.+支付服务就绪.+有应付金额的已结算账期/);
 });
 
 test("every page source exists in the evidence ledger", () => {

@@ -120,6 +120,28 @@
     },
     {
       "page_ids": [
+        "hosted-api"
+      ],
+      "source": "ui/console.mbt",
+      "helper": "localized",
+      "route": "CostCenters",
+      "en": "Cost centers",
+      "zh": "成本中心"
+    },
+    {
+      "page_ids": [
+        "hosted-api"
+      ],
+      "source": "ui/enterprise/payment_checkout.mbt",
+      "catalog": "ui/enterprise/copy_catalog.mbt",
+      "message": "ContinueWithPaymentProvider",
+      "renderer": "enterprise_copy",
+      "binding": "href=url",
+      "en": "Continue with payment provider",
+      "zh": "前往支付服务商继续办理"
+    },
+    {
+      "page_ids": [
         "client-api"
       ],
       "source": "ui/enterprise/delivery.mbt",
@@ -321,6 +343,39 @@
       "binding": "command(emit, CopyFirstCallExample)",
       "en": "Copy first-call example",
       "zh": "复制首次调用示例"
+    },
+    {
+      "page_ids": [
+        "exclusive-machine-basics"
+      ],
+      "source": "ui/enterprise/self_service.mbt",
+      "binding": "ResumeMachineOrder(order.order_id)",
+      "en": "Open order",
+      "zh": "查看订单"
+    },
+    {
+      "page_ids": [
+        "exclusive-machine-basics"
+      ],
+      "source": "ui/enterprise/self_service.mbt",
+      "catalog": "ui/enterprise/copy_catalog.mbt",
+      "message": "CancelUnpaidOrder",
+      "renderer": "enterprise_copy",
+      "binding": "CancelMachineOrder(order.order_id, order.generation)",
+      "en": "Cancel unpaid order",
+      "zh": "取消未支付订单"
+    },
+    {
+      "page_ids": [
+        "exclusive-machine-basics"
+      ],
+      "source": "ui/enterprise/self_service.mbt",
+      "catalog": "ui/enterprise/copy_catalog.mbt",
+      "message": "RequestCancellation",
+      "renderer": "enterprise_copy",
+      "binding": "CancelMachineOrder(order.order_id, order.generation)",
+      "en": "Request cancellation",
+      "zh": "申请取消"
     },
     {
       "page_ids": [
