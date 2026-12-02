@@ -177,7 +177,8 @@ from the repository root to exercise the sale before any provider credentials
 are available. The fixture uses a temporary PostgreSQL cluster and local HTTPS
 supplier, with its certificate authority trusted only for the test. It exercises
 draft publication, project access, key issuance, JSON and streaming requests,
-replay, and two ¥0.01 charges in the test ledger. It requires OpenSSL, `initdb`
+replay, quota and pausing the offer. It closes the test billing period and
+reloads the resulting ¥0.02 statement from PostgreSQL. It requires OpenSSL, `initdb`
 and `pg_ctl`. On macOS, when the system LibreSSL ignores the temporary CA,
 set `LUNANEXA_FIXTURE_OPENSSL_LIB` to a local OpenSSL 3 library, for example
 `/opt/homebrew/opt/openssl@3/lib/libssl.3.dylib`. The override applies only to

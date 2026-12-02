@@ -489,6 +489,7 @@ async fn exercise_hosted_supplier(
   assert_true(
     result.usage_observations.all(usage => {
       usage.node_id == "" &&
+      usage.project_id == intent.project_id &&
       usage.meter == @commercial.HOSTED_API_REQUEST_METER &&
       usage.quantity == 1L &&
       usage.unit == "request"
@@ -535,6 +536,56 @@ async fn exercise_hosted_supplier(
     reopened.hosted_api.unwrap().catalog.offer(offer.model_alias).unwrap().state,
     Paused,
   )
+  let paused_key = reopened.handle(
+    Get,
+    "/v1/models",
+    { "Authorization": "Bearer " + token },
+    "",
+  )
+  assert_eq(paused_key.status, 200, msg=paused_key.body)
+  assert_true(@json.parse(paused_key.body) is { "data": [], .. })
+  let ended = @async.now() + 1L
+  @async.with_timeout(1000, () => {
+    while @async.now() < ended {
+      @async.sleep(1)
+    }
+  })
+  let period : Json = {
+    "period_id": "hosted-http-statement",
+    "organization_id": intent.organization_id,
+    "started_unix_ms": Json(now),
+    "ended_unix_ms": Json(ended),
+    "billing_timezone": "UTC",
+    "currency": "CNY",
+    "scale": 2,
+    "finalized_by": "fixture-finance",
+    "finalized_unix_ms": Json(ended),
+  }
+  let closed = reopened.handle(
+    Post,
+    "/v1/commercial/periods:finalize",
+    operator,
+    period.stringify(),
+  )
+  assert_eq(closed.status, 201, msg=closed.body)
+  let statement : @commercial.FinalizedPeriod = @json.from_json(
+    @json.parse(closed.body),
+  )
+  assert_eq(statement.organization_id, intent.organization_id)
+  assert_eq(statement.entry_ids.length(), 2)
+  assert_eq(statement.total, @commercial.money(2L, "CNY", 2))
+  let restored = @commercial.CommercialStore::from_durable_snapshot(
+    @json.from_json(
+      @json.parse(
+        database
+        .load_snapshot("commercial", @commercial.snapshot_schema_version)
+        .unwrap(),
+      ),
+    ),
+  )
+  assert_eq(restored.snapshot(intent.organization_id).finalized_periods, [
+    statement,
+  ])
 }
 
 ///|

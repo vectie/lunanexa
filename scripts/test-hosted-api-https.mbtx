@@ -110,6 +110,6 @@ async fn main {
     extra_env=test_env,
   )
   println(
-    "Verified configured HTTPS, draft publication, scoped key, JSON, SSE, replay, quota and CNY 0.02 total.",
+    "Verified HTTPS supplier, publication, scoped key, JSON, SSE, replay, quota, pause and CNY 0.02 finalized in PostgreSQL.",
   )
 }
