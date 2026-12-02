@@ -234,6 +234,7 @@ fn connection_key_eligible(
     key.organization_id.unwrap_or(membership.organization_id) ==
     membership.organization_id &&
     key.scopes.contains(Inference) &&
+    !api_key_revocation_unverified(state, key.key_id) &&
     key.revoked_unix_ms is None &&
     key.expires_unix_ms > state.machine_access.now_unix_ms &&
     (key.allowed_models.is_empty() || key.allowed_models.contains(model)) else {

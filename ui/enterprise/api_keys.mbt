@@ -1,4 +1,50 @@
 ///|
+#derive(Debug, Eq)
+pub(all) enum ApiKeyRevocationState {
+  RevokeReady
+  RevokeChecking(String, String)
+  RevokeUnconfirmed(String)
+}
+
+///|
+pub fn api_key_revocation_unverified(
+  state : EnterpriseState,
+  key_id : String,
+) -> Bool {
+  match state.api_key_revocation {
+    RevokeChecking(id, _) | RevokeUnconfirmed(id) => id == key_id
+    RevokeReady => false
+  }
+}
+
+///|
+fn can_revoke_api_key(state : EnterpriseState, key : ApiCredentialView) -> Bool {
+  guard state.route == AccountAccess &&
+    !state.loading &&
+    state.api_key_revocation is RevokeReady &&
+    state.membership is Some(membership) &&
+    membership.active else {
+    return false
+  }
+  key.tenant_ref == membership.tenant_ref &&
+  key.subject_ref == membership.subject_ref &&
+  key.organization_id.unwrap_or(membership.organization_id) ==
+  membership.organization_id &&
+  key.revoked_unix_ms is None &&
+  key.expires_unix_ms > state.machine_access.now_unix_ms
+}
+
+///|
+pub fn revocable_api_key(
+  state : EnterpriseState,
+  key_id : String,
+) -> ApiCredentialView? {
+  state.api_keys
+  .iter()
+  .find_first(key => key.key_id == key_id && can_revoke_api_key(state, key))
+}
+
+///|
 /// Normalize the older controller's explicit Option encoding as well as the
 /// nullable public JSON contract. A successful issuance must reach the secret
 /// view even while controller and browser releases are being rolled out.
@@ -60,7 +106,8 @@ fn saved_api_key_controls(
   emit : @rabbita.Emit[EnterpriseMessage]?,
 ) -> @rabbita.Html {
   let active = key.revoked_unix_ms is None &&
-    key.expires_unix_ms > state.machine_access.now_unix_ms
+    key.expires_unix_ms > state.machine_access.now_unix_ms &&
+    !api_key_revocation_unverified(state, key.key_id)
   let secret = if active {
     state.revealed_api_key.filter(value => value.key_id == key.key_id)
   } else {

@@ -135,6 +135,7 @@ fn saved_trial_api_test_command(
 ) -> (AppModel, @rabbita.Cmd) {
   guard !model.demo_mode &&
     !model.portal.loading &&
+    !@enterprise_ui.api_key_revocation_unverified(model.portal, key_id) &&
     model.portal.trial is Some(trial) &&
     trial.api_key_id == Some(key_id) &&
     trial.revoked_unix_ms is None &&

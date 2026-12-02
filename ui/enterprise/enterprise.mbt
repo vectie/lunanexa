@@ -220,6 +220,7 @@ pub(all) struct EnterpriseState {
   api_key_issue_draft : ApiKeyIssueDraft
   api_key_issue_open : Bool
   api_key_revoke_id : String?
+  api_key_revocation : ApiKeyRevocationState
   one_time_api_key_secret : OneTimeApiKeySecret?
   revealed_api_key : RevealedApiKey?
   api_key_secret_request : String?
@@ -298,6 +299,7 @@ pub(all) enum EnterpriseMessage {
   BeginRevokeApiKey(String)
   CancelRevokeApiKey
   ConfirmRevokeApiKey(String)
+  CheckApiKeyRevocation(String)
   ProjectChanged(String)
   UsernameChanged(String)
   ModelsChanged(String)
@@ -359,6 +361,7 @@ pub fn default_state(now_unix_ms : Int64) -> EnterpriseState {
     },
     api_key_issue_open: false,
     api_key_revoke_id: None,
+    api_key_revocation: RevokeReady,
     one_time_api_key_secret: None,
     revealed_api_key: None,
     api_key_secret_request: None,
@@ -1024,6 +1027,7 @@ pub fn EnterpriseState::update(
     ToggleApiKeySecret(key_id) => {
       let active = self.api_keys.any(key => {
         key.key_id == key_id &&
+        !api_key_revocation_unverified(self, key_id) &&
         key.revoked_unix_ms is None &&
         key.expires_unix_ms > self.machine_access.now_unix_ms
       })
@@ -1072,6 +1076,7 @@ pub fn EnterpriseState::update(
     CopySavedApiKey(key_id) =>
       if self.api_keys.any(key => {
           key.key_id == key_id &&
+          !api_key_revocation_unverified(self, key_id) &&
           key.revoked_unix_ms is None &&
           key.expires_unix_ms > self.machine_access.now_unix_ms
         }) {
@@ -1206,6 +1211,9 @@ pub fn EnterpriseState::update(
     Navigate(route) => {
       if self.navigation_open {
         return { ..self, navigation_open: false, }.update(message)
+      }
+      if route != AccountAccess && self.api_key_revoke_id is Some(_) {
+        return { ..self, api_key_revoke_id: None, }.update(message)
       }
       if route == OfflineCommerce && !customer_organization_ready(self) {
         return {
@@ -1507,7 +1515,7 @@ pub fn EnterpriseState::update(
         api_key_secret_request: None,
         api_key_secret_generation: self.api_key_secret_generation + 1L,
       }
-    BeginRevokeApiKey(key_id) =>
+    BeginRevokeApiKey(key_id) if revocable_api_key(self, key_id) is Some(_) =>
       {
         ..self,
         api_key_issue_open: false,
@@ -1517,8 +1525,8 @@ pub fn EnterpriseState::update(
         error_message: None,
       }
     CancelRevokeApiKey => { ..self, api_key_revoke_id: None, }
-    ConfirmRevokeApiKey(_) =>
-      { ..self, loading: true, success_message: None, error_message: None, }
+    BeginRevokeApiKey(_) | ConfirmRevokeApiKey(_) | CheckApiKeyRevocation(_) =>
+      self
     ProjectChanged(value) => { ..self, project_id: value, }
     UsernameChanged(value) => { ..self, unix_username: value, }
     ModelsChanged(value) => { ..self, model_ids: value, }
@@ -2846,12 +2854,10 @@ fn revoke_api_key_dialog(
   emit : @rabbita.Emit[EnterpriseMessage]?,
 ) -> @rabbita.Html {
   guard state.api_key_revoke_id is Some(key_id) else { return @html.nothing }
-  let key = state.api_keys.iter().find_first(value => value.key_id == key_id)
-  let scope = key
-    .map(value => {
-      "\{value.display_name} · \{value.scopes.map(item => api_key_scope_label(state.locale, item)).join(", ")}"
-    })
-    .unwrap_or(key_id)
+  guard revocable_api_key(state, key_id) is Some(key) else {
+    return @html.nothing
+  }
+  let scope = "\{key.display_name} · \{key.scopes.map(item => api_key_scope_label(state.locale, item)).join(", ")}"
   @html.div(class="modal-backdrop", [
     @html.section(
       class="confirmation-dialog account-dialog",
@@ -2874,7 +2880,6 @@ fn revoke_api_key_dialog(
           @html.button(
             type_="button",
             class="quiet-button",
-            disabled=state.loading,
             on_click=command(emit, CancelRevokeApiKey),
             id="api-key-revoke-cancel",
             enterprise_copy(state.locale, Cancel),
@@ -2882,13 +2887,8 @@ fn revoke_api_key_dialog(
           @html.button(
             type_="button",
             class="danger-button",
-            disabled=state.loading,
             on_click=command(emit, ConfirmRevokeApiKey(key_id)),
-            if state.loading {
-              enterprise_copy(state.locale, Revoking)
-            } else {
-              enterprise_copy(state.locale, RevokeKey)
-            },
+            enterprise_copy(state.locale, RevokeKey),
           ),
         ]),
       ],
@@ -2919,6 +2919,12 @@ fn account_access_view(
       0L - key.issued_unix_ms,
     )
   })
+  let primary_key = fn(key : ApiCredentialView) {
+    api_key_revocation_unverified(state, key.key_id) ||
+    api_key_state(state.locale, key, state.machine_access.now_unix_ms).1 ==
+    "active"
+  }
+  let history = ordered_keys.filter(key => !primary_key(key))
   let company_active = state.organizations.any(value => {
     value.organization.organization_id == membership.organization_id &&
     value.organization.state == Active
@@ -3194,25 +3200,11 @@ fn account_access_view(
             class="api-key-list",
             [
               ..ordered_keys
-              .filter(key => {
-                api_key_state(
-                  state.locale,
-                  key,
-                  state.machine_access.now_unix_ms,
-                ).1 ==
-                "active"
-              })
+              .filter(primary_key)
               .map(key => api_key_card(state, key, emit)),
             ],
           ),
-          if ordered_keys.any(key => {
-              api_key_state(state.locale, key, state.machine_access.now_unix_ms).1 !=
-              "active"
-            }) {
-            let history = ordered_keys.filter(key => {
-              api_key_state(state.locale, key, state.machine_access.now_unix_ms).1 !=
-              "active"
-            })
+          if !history.is_empty() {
             @controls.advanced(
               copy(
                 state.locale,

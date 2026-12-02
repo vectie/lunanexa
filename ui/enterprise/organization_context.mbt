@@ -12,6 +12,7 @@ fn clear_organization_data(state : EnterpriseState) -> EnterpriseState {
     api_key_issue_draft: empty.api_key_issue_draft,
     api_key_issue_open: false,
     api_key_revoke_id: None,
+    api_key_revocation: RevokeReady,
     one_time_api_key_secret: None,
     revealed_api_key: None,
     api_key_secret_request: None,

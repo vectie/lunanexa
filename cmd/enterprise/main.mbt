@@ -419,7 +419,7 @@ priv enum Outcome {
   ApiKeyIssued(Int64, @enterprise_ui.IssuedApiKeyView, Int32?)
   ApiKeyIssueCompleted(String, ApiKeyIssueResult)
   TrialApiTested(Int64, Result[String, String])
-  ApiKeyRevoked(Int64, String, Int64?)
+  ApiKeyRevocationChecked(String, ApiKeyRevocationResult)
   ApiKeySecretLoaded(Int64, Int64, String, String, KeySecretPurpose)
   ApiKeySecretLoadFailed(Int64, Int64)
   ApiKeySecretCopied(Int64, Int64, @enterprise_ui.EnterpriseRoute)
@@ -2279,47 +2279,6 @@ fn portal_api_key_issue_intent(
       draft.maximum_requests
     },
   }
-}
-
-///|
-async fn revoke_api_key(
-  model : AppModel,
-  key_id : String,
-) -> PortalApiKeyRevokeView {
-  let response = model.request(
-    "POST",
-    "/v1/portal/self/api-keys/\{key_id}:revoke",
-    body="{}",
-  )
-  @json.from_json(@json.parse(response))
-}
-
-///|
-fn api_key_revoke_command(
-  model : AppModel,
-  key_id : String,
-  emit : @rabbita.Emit[AppMessage],
-) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
-    try revoke_api_key(model, key_id) catch {
-      error =>
-        Failed(
-          model.portal.locale,
-          portal_copy(
-            model.portal.locale,
-            "Unable to revoke the API key: \{error.to_string()}",
-            "无法撤销 API 密钥：\{error.to_string()}",
-          ),
-        )
-    } noraise {
-      value =>
-        ApiKeyRevoked(
-          model.session_generation,
-          value.key_id,
-          value.revoked_unix_ms,
-        )
-    }
-  })
 }
 
 ///|
@@ -4822,34 +4781,10 @@ fn update_message(
       )
       (next, cmd)
     }
-    Portal(ConfirmRevokeApiKey(key_id)) => {
-      let next = model.portal.update(ConfirmRevokeApiKey(key_id))
-      if model.demo_mode {
-        (
-          {
-            ..model,
-            portal: {
-              ..next,
-              loading: false,
-              api_key_revoke_id: None,
-              success_message: Some(
-                portal_copy(
-                  next.locale,
-                  "Demo preview only; no API key was revoked.",
-                  "仅为演示预览；未撤销 API 密钥。",
-                ),
-              ),
-            },
-          },
-          @rabbita.none,
-        )
-      } else {
-        (
-          { ..model, portal: next, },
-          api_key_revoke_command(model, key_id, emit),
-        )
-      }
-    }
+    Portal(ConfirmRevokeApiKey(key_id)) =>
+      start_api_key_revocation(model, key_id, submit=true, emit)
+    Portal(CheckApiKeyRevocation(key_id)) =>
+      start_api_key_revocation(model, key_id, submit=false, emit)
     Portal(CopyOneTimeApiKeySecret) =>
       match model.portal.one_time_api_key_secret {
         Some(value) =>
@@ -5777,6 +5712,7 @@ fn update_message(
       if generation != model.session_generation ||
         nonce != model.portal.api_key_secret_generation ||
         model.portal.api_key_secret_request != Some(key_id) ||
+        @enterprise_ui.api_key_revocation_unverified(model.portal, key_id) ||
         !model.portal.api_keys.any(key => {
           key.key_id == key_id &&
           key.revoked_unix_ms is None &&
@@ -5822,41 +5758,8 @@ fn update_message(
             )
         }
       }
-    Outcome(ApiKeyRevoked(generation, key_id, revoked_unix_ms)) =>
-      if generation != model.session_generation {
-        (model, @rabbita.none)
-      } else {
-        let revoked_at = revoked_unix_ms.unwrap_or(current_unix_ms())
-        let api_keys = model.portal.api_keys.map(key => {
-          if key.key_id == key_id {
-            { ..key, revoked_unix_ms: Some(revoked_at), }
-          } else {
-            key
-          }
-        })
-        (
-          {
-            ..model,
-            portal: {
-              ..model.portal,
-              api_keys,
-              api_key_revoke_id: None,
-              revealed_api_key: None,
-              api_key_secret_request: None,
-              loading: false,
-              success_message: Some(
-                portal_copy(
-                  model.portal.locale,
-                  "API key revoked. Requests using it now fail.",
-                  "API 密钥已撤销，使用该密钥的请求现将失败。",
-                ),
-              ),
-              error_message: None,
-            },
-          },
-          @rabbita.none,
-        )
-      }
+    Outcome(ApiKeyRevocationChecked(request_id, result)) =>
+      apply_api_key_revocation(model, request_id, result, emit)
     Outcome(ApiKeySecretCopied(generation, nonce, route)) =>
       if generation != model.session_generation ||
         nonce != model.portal.api_key_secret_generation ||
@@ -6227,6 +6130,17 @@ fn update_message(
           }
         None => contract_packets.get(0)
       }
+      let api_keys = preserve_confirmed_key_revocations(
+        model.portal.api_keys,
+        api_keys,
+      )
+      let api_key_revocation : @enterprise_ui.ApiKeyRevocationState = match
+        model.portal.api_key_revocation {
+        RevokeUnconfirmed(key_id) if !api_keys.any(key => {
+            key.key_id == key_id && key.revoked_unix_ms is None
+          }) => RevokeReady
+        status => status
+      }
       let next = {
         ..model,
         connecting: false,
@@ -6238,6 +6152,7 @@ fn update_message(
           trial,
           browser_sessions,
           api_keys,
+          api_key_revocation,
           api_key_issue_draft: match active_trial {
             Some(value) if model.portal.hosted_api_key is None =>
               {

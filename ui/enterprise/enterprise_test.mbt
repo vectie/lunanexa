@@ -307,10 +307,10 @@ test "API key dialogs expose accessible semantics and one-time erasure" {
   assert_false(
     @enterprise.render(erased).contains("lnx_example_one_time_secret"),
   )
-  let revoke = @enterprise.render({
-    ..state.update(BeginRevokeApiKey("key-notebook-active")),
-    route: AccountAccess,
-  })
+  let account = { ..state, route: AccountAccess, }
+  let revoke = @enterprise.render(
+    account.update(BeginRevokeApiKey("key-notebook-active")),
+  )
   assert_true(revoke.contains("Requests using this key will fail immediately"))
   assert_true(revoke.contains("role=\"alertdialog\""))
 }

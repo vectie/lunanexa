@@ -62,6 +62,11 @@ clients):
 - `GET /v1/portal/self/provider-requests`
 - `POST /v1/portal/lease-requests`
 
+On the account page, revocation acts on the key shown in the confirmation.
+A missing or mismatched response triggers a scoped read of the saved key list.
+The key card offers a read-only status check when its revocation remains
+unconfirmed. Secret actions resume only when the current record is active.
+
 Operator endpoints require the operator authority:
 
 - `GET /v1/portal/operator/snapshot`

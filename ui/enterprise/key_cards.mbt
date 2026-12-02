@@ -4,17 +4,28 @@ fn api_key_card(
   key : ApiCredentialView,
   emit : @rabbita.Emit[EnterpriseMessage]?,
 ) -> @rabbita.Html {
-  let (status, status_class) = api_key_state(
-    state.locale,
-    key,
-    state.machine_access.now_unix_ms,
-  )
+  let (status, status_class) = match state.api_key_revocation {
+    RevokeChecking(id, _) if id == key.key_id =>
+      (enterprise_copy(state.locale, Revoking), "pending")
+    RevokeUnconfirmed(id) if id == key.key_id =>
+      (
+        copy(state.locale, "Revocation unconfirmed", "撤销未确认"),
+        "pending",
+      )
+    _ => api_key_state(state.locale, key, state.machine_access.now_unix_ms)
+  }
+  let checking = api_key_revocation_unverified(state, key.key_id)
   @html.article(class="api-key-card", [
     @html.div(class="api-key-card-heading", [
       @html.div([@html.h3(key.display_name)]),
-      @html.span(class="state-pill api-key-state-\{status_class}", status),
+      @html.span(
+        class="state-pill api-key-state-\{status_class}",
+        attrs=@html.Attrs::build().aria_live("polite"),
+        status,
+      ),
     ]),
-    if key.revoked_unix_ms is None &&
+    if !checking &&
+      key.revoked_unix_ms is None &&
       key.expires_unix_ms > state.machine_access.now_unix_ms {
       saved_api_key_controls(state, key, emit)
     } else {
@@ -75,15 +86,23 @@ fn api_key_card(
         ])
       },
     ]),
-    if key.revoked_unix_ms is None &&
+    if state.api_key_revocation is RevokeUnconfirmed(id) && id == key.key_id {
+      @html.div(class="api-key-actions", [
+        @html.button(
+          type_="button",
+          class="quiet-button",
+          on_click=command(emit, CheckApiKeyRevocation(key.key_id)),
+          copy(state.locale, "Check status", "核对状态"),
+        ),
+      ])
+    } else if !checking &&
+      key.revoked_unix_ms is None &&
       key.expires_unix_ms > state.machine_access.now_unix_ms {
       @html.div(class="api-key-actions", [
         @html.button(
           type_="button",
           class="quiet-button",
-          disabled=key.revoked_unix_ms is Some(_) ||
-            key.expires_unix_ms <= state.machine_access.now_unix_ms ||
-            state.loading,
+          disabled=!can_revoke_api_key(state, key),
           on_click=command(emit, BeginRevokeApiKey(key.key_id)),
           enterprise_copy(state.locale, Revoke),
         ),

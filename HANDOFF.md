@@ -47,6 +47,12 @@ requires a fresh catalog read. After an ambiguous first POST, check the exact
 key before treating a later rejection as proof of failure. The first-call
 sample uses the output limit from the pinned offer.
 
+An API-key revocation must start from the matching confirmation. Only a
+matching receipt with a persisted timestamp, or a scoped list read showing
+that timestamp, proves success. Keep an unresolved key on the main list and
+block secret and QR actions until the read-only check succeeds. An older list
+response cannot turn a confirmed revoked key back into an active one.
+
 The minimal controller image has no `sha256sum`. After a host-binary rollout,
 verify the ready Deployment's hostPath and hash that mounted source on the
 management host. Check pod readiness and compare live service observations
