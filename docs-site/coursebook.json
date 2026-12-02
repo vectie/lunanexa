@@ -10896,24 +10896,24 @@
           "kind": "steps",
           "items": [
             {
-              "title": "Connect identity",
-              "text": "The browser reads /v1/workspace/self through trusted ingress and displays the mapped subject's current authorization."
+              "title": "Open the company workbench",
+              "text": "Sign in to the enterprise portal, select your company, then open WebIDE → Open developer workbench. The workbench checks access using the current session."
             },
             {
-              "title": "Confirm active capability",
-              "text": "A valid user, tenant grant, active time window, and TextGenerate lease must agree before Send request is enabled."
+              "title": "Choose a key and model",
+              "text": "The workbench uses a text API key from the selected company. If several keys are available, choose the one for your billing project. If none are available, open MaaS from the workbench, create a key and refresh. Your administrator can enable workspace access when a grant or lease is missing."
             },
             {
               "title": "Edit locally",
               "text": "Project drafts remain browser-local; the workbench is not a remote DGX filesystem or shell."
             },
             {
-              "title": "Invoke explicitly",
-              "text": "The client sends a canonical ephemeral request with bounded input/output and a unique workload/idempotency identity."
+              "title": "Send your first request",
+              "text": "Select a model, enter an instruction and choose Send request. The selected key's project receives the usage record."
             },
             {
-              "title": "Inspect result evidence",
-              "text": "Read normalized output, status, usage, timing, and receipt; server rejection remains authoritative if a lease expires mid-session."
+              "title": "View the result",
+              "text": "The response and its receipt appear below the editor. If access or the lease expires, refresh after it is renewed."
             }
           ]
         },

@@ -2867,6 +2867,71 @@ async fn ApiService::stop_assignment(
 }
 
 ///|
+async fn ApiService::invoke_canonical_workload(
+  self : ApiService,
+  request : @contracts.WorkloadEnvelope,
+  headers : Map[String, String],
+  allow_asserted_subject : Bool,
+  sync_trial~ : Bool = true,
+) -> HttpReply {
+  if !ephemeral_only(request) {
+    return api_error(
+      503, "RetentionUnavailable", "this deployment has no configured encrypted retention provider",
+      false,
+    )
+  }
+  let (workspace_error, reserved) = self.workspace_admit(
+    headers,
+    request,
+    allow_asserted_subject,
+    sync_trial~,
+  )
+  if workspace_error is Some(reply) {
+    return reply
+  }
+  defer @async.protect_from_cancel(() => {
+    self.release_workspace_admission(request, reserved)
+  })
+  let authority : @access.ApiAuthorization = if bearer_authorized(
+      headers,
+      self.inference_token,
+    ) {
+    {
+      key_id: "static-inference-authority",
+      tenant_ref: request.tenant_ref,
+      subject_ref: "static-inference-subject",
+      organization_id: header(headers, "x-lunanexa-organization").unwrap_or(
+        "default-organization",
+      ),
+      project_id: header(headers, "x-lunanexa-project").unwrap_or(
+        "default-project",
+      ),
+    }
+  } else {
+    match
+      self.api_key_check(
+        headers,
+        Inference,
+        Some(request.tenant_ref),
+        Some(request.model_selector),
+        !(self.require_workspace_lease && !reserved),
+      ) {
+      KeyAuthorized(value) => value
+      KeyQuotaExceeded =>
+        return api_error(
+          429, "QuotaExceeded", "API key request quota is exhausted", false,
+        )
+      KeyDenied =>
+        return api_error(
+          401, "Unauthenticated", "valid tenant-scoped inference authority is required",
+          false,
+        )
+    }
+  }
+  self.invoke_workload(request, authority)
+}
+
+///|
 async fn ApiService::invoke_workload(
   self : ApiService,
   request : @contracts.WorkloadEnvelope,
@@ -4053,6 +4118,10 @@ async fn ApiService::dispatch_with_transport(
       )
     }
     return self.invoke_trial_session(headers, body)
+  }
+  if path == "/v1/portal/self/workbench" ||
+    path == "/v1/portal/self/workbench/workloads" {
+    return self.handle_company_workbench(verb, path, headers, body)
   }
   if account_path(path) {
     return self.handle_accounts(
@@ -5652,58 +5721,7 @@ async fn ApiService::dispatch_with_transport(
           400, "InvalidRequest", "invalid canonical workload", false,
         )
       }
-      if !ephemeral_only(request) {
-        return api_error(
-          503, "RetentionUnavailable", "this deployment has no configured encrypted retention provider",
-          false,
-        )
-      }
-      let (workspace_error, reserved) = self.workspace_admit(
-        headers, request, allow_asserted_subject,
-      )
-      if workspace_error is Some(reply) {
-        return reply
-      }
-      defer @async.protect_from_cancel(() => {
-        self.release_workspace_admission(request, reserved)
-      })
-      let authority : @access.ApiAuthorization = if bearer_authorized(
-          headers,
-          self.inference_token,
-        ) {
-        {
-          key_id: "static-inference-authority",
-          tenant_ref: request.tenant_ref,
-          subject_ref: "static-inference-subject",
-          organization_id: header(headers, "x-lunanexa-organization").unwrap_or(
-            "default-organization",
-          ),
-          project_id: header(headers, "x-lunanexa-project").unwrap_or(
-            "default-project",
-          ),
-        }
-      } else {
-        match
-          self.api_key_check(
-            headers,
-            Inference,
-            Some(request.tenant_ref),
-            Some(request.model_selector),
-            !(self.require_workspace_lease && !reserved),
-          ) {
-          KeyAuthorized(value) => value
-          KeyQuotaExceeded =>
-            return api_error(
-              429, "QuotaExceeded", "API key request quota is exhausted", false,
-            )
-          KeyDenied =>
-            return api_error(
-              401, "Unauthenticated", "valid tenant-scoped inference authority is required",
-              false,
-            )
-        }
-      }
-      self.invoke_workload(request, authority)
+      self.invoke_canonical_workload(request, headers, allow_asserted_subject)
     }
     (Get, _) if path.has_prefix("/v1/workloads/") => {
       if !bearer_authorized(headers, self.inference_token) {

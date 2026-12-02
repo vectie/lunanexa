@@ -138,6 +138,7 @@ pub(all) struct WorkbenchState {
   active_path : String
   model_selector : String
   allowed_models : Array[String]
+  restricted_models : Bool
   instruction : String
   output_text : String
   receipt : String

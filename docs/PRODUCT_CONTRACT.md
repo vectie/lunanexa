@@ -661,6 +661,20 @@ The workspace is one role-aware experience, not a shared unisolated process or
 filesystem: organization/project boundaries remain enforced. Platform
 administration does not disclose passwords or raw user secrets.
 
+On the company portal, a developer opens the workbench from WebIDE under the
+selected company. The browser restores the same-origin account session and
+reads `GET /v1/portal/self/workbench` using that organization. Readiness needs
+the current company membership, a tenant grant and a TextGenerate lease. The
+allowed models come from the account's eligible company MaaS keys
+and retain each key's billing project. The response provides key labels and
+scope metadata. Key secrets stay inside the controller.
+
+`POST /v1/portal/self/workbench/workloads` accepts the selected key ID and an
+ephemeral canonical text workload. The controller rechecks company, key and
+lease authority, then uses scoped admission, routing, quota and usage
+accounting. Trial workspaces keep the trial entry and quota. Hosted partner
+offers use their dedicated MaaS API entry.
+
 Commercial rental supports a parallel undertaking-letter admission path: the
 customer signs the selected immutable undertaking and the managing party
 approves that exact revision, instead of requiring bilateral execution. This

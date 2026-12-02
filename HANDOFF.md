@@ -1,5 +1,16 @@
 # Product simplification — 2026-11-04
 
+## 2026-12-03 · Company Workbench handoff
+
+Keep the selected company in the Workbench launch and MaaS recovery links.
+The browser gets a fresh same-origin session for each operation. A workspace
+grant and lease are tenant scoped, so enforce the selected company membership
+and key project separately, including when two companies share a tenant.
+Bind canonical replay to that company, member and key. The bootstrap model
+metadata covers direct external tenant routes as well as registry aliases.
+Only project key names and model metadata, including when recovering access.
+Do not reuse the personal trial route for company inference.
+
 ## 2026-12-03 · Runtime control deadline
 
 Apply adapter deadlines on the shared start/stop path as well as on adoption

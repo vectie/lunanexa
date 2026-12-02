@@ -20,6 +20,150 @@ test "application launcher shows authorized applications without unavailable pla
 
 ///|
 #warnings("-alert_unstable")
+test "company developer workbench opens separately from the application cards" {
+  let base = demo_state()
+  let client = base.desktop_client.unwrap()
+  let state = {
+    ..base,
+    route: DesktopIde,
+    locale: ChineseSimplified,
+    desktop_clients: [
+      client,
+      { ..client, client_id: "comfyui", display_name: "ComfyUI", },
+      { ..client, client_id: "moonrobo", display_name: "MoonRobo", },
+      { ..client, client_id: "moontown", display_name: "MoonTown", },
+    ],
+  }
+  let cards = application_cards(state, None).render_to_string()
+  assert_eq(cards.split("<article ").to_array().length(), 5)
+  assert_false(cards.contains("/user/workbench/"))
+  let page = enterprise_view(state, None, true).render_to_string()
+  assert_true(page.contains("打开开发工作台"))
+  assert_true(
+    page.contains("href=\"/user/workbench/?organization=org-northstar\""),
+  )
+  assert_false(
+    enterprise_view(state, None, false)
+    .render_to_string()
+    .contains("/user/workbench/?organization="),
+  )
+  assert_false(
+    enterprise_view({ ..state, route: Models, }, None, true)
+    .render_to_string()
+    .contains("/user/workbench/?organization="),
+  )
+}
+
+///|
+#warnings("-alert_unstable")
+test "workbench link follows the settled company and developer permission" {
+  let base = { ..demo_state(), route: DesktopIde, }
+  let first = base.organizations[0]
+  let membership = {
+    ..first.membership,
+    membership_id: "membership-second",
+    organization_id: "org:second",
+    tenant_ref: "tenant-second",
+    roles: [Developer],
+  }
+  let second = {
+    ..first,
+    organization: {
+      ..first.organization,
+      organization_id: membership.organization_id,
+    },
+    membership,
+  }
+  let before = { ..base, organizations: [first, second], }
+  let selected = before.update(SelfService(SelectOrganization("org:second")))
+  let link = fn(state, enabled) {
+    company_workbench_action(state, enabled).render_to_string()
+  }
+  assert_true(link(before, true).contains("organization=org-northstar"))
+  assert_false(link(selected, false).contains("href="))
+  assert_true(
+    link(selected, true).contains(
+      "href=\"/user/workbench/?organization=org%3Asecond\"",
+    ),
+  )
+  assert_false(link(selected, true).contains("org-northstar"))
+  assert_true(
+    link(
+      {
+        ..selected,
+        membership: Some({ ..membership, roles: [OrganizationAdministrator], }),
+      },
+      true,
+    ).contains("href="),
+  )
+  for
+    blocked in [
+      { ..selected, account: None, },
+      { ..selected, loading: true, },
+      { ..selected, selected_organization_id: None, },
+      { ..selected, membership: Some(first.membership), },
+      {
+        ..selected,
+        membership: Some({ ..membership, roles: [BillingViewer], }),
+      },
+      { ..selected, membership: Some({ ..membership, active: false, }), },
+      {
+        ..selected,
+        organizations: [
+          first,
+          {
+            ..second,
+            membership: { ..membership, membership_id: "different-membership", },
+          },
+        ],
+      },
+      {
+        ..selected,
+        organizations: [
+          first,
+          {
+            ..second,
+            organization: { ..second.organization, state: PendingVerification, },
+          },
+        ],
+      },
+    ] {
+    assert_false(link(blocked, true).contains("href="))
+  }
+}
+
+///|
+#warnings("-alert_unstable")
+test "the generic trial remains on the trial workbench entry" {
+  let base = demo_state()
+  let membership = base.membership.unwrap()
+  let trial : TrialEntitlementView = {
+    consumed_requests: None,
+    max_output_tokens: None,
+    trial_id: "active-trial",
+    organization_id: membership.organization_id,
+    tenant_ref: membership.tenant_ref,
+    project_id: base.project_id,
+    allowed_models: ["text.trial"],
+    maximum_requests: 100L,
+    starts_unix_ms: base.machine_access.now_unix_ms - 1L,
+    expires_unix_ms: base.machine_access.now_unix_ms + 1000L,
+    api_key_id: None,
+    revoked_unix_ms: None,
+  }
+  let trial_portal = { ..base, trial: Some(trial), }
+  let overview = enterprise_view(trial_portal, None, true).render_to_string()
+  assert_true(overview.contains("href=\"/user/workbench/?trial=1\""))
+  let app_page = enterprise_view(
+    { ..trial_portal, route: DesktopIde, },
+    None,
+    true,
+  ).render_to_string()
+  assert_false(app_page.contains("/user/workbench/?organization="))
+}
+
+///|
+#warnings("-alert_unstable")
 test "additional application cards come only from the authorized catalog" {
   let base = demo_state()
   let client = {

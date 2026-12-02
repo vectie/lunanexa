@@ -1,14 +1,14 @@
 ///|
 #derive(FromJson)
-priv struct TrialBrowserSession {
+priv struct WorkbenchBrowserSession {
   session_token : String
   csrf_token : String
   expires_unix_ms : Int64
 }
 
 ///|
-fn valid_trial_browser_session(
-  session : TrialBrowserSession,
+fn valid_browser_session(
+  session : WorkbenchBrowserSession,
   now : Int64,
 ) -> Bool {
   session.session_token.has_prefix("lnxs_") &&
@@ -20,10 +20,11 @@ fn valid_trial_browser_session(
 ///|
 // Re-bootstrap each operation: no reusable session token enters app state,
 // storage, URLs or exports; gateway logout/expiry is checked before every call.
-async fn load_trial_browser_session(endpoint : String) -> TrialBrowserSession {
+async fn load_browser_session(endpoint : String) -> WorkbenchBrowserSession {
   let text : String = request_promise(
       "GET",
       endpoint + "/auth/session",
+      "",
       "",
       "",
       "",
@@ -58,8 +59,8 @@ async fn load_trial_browser_session(endpoint : String) -> TrialBrowserSession {
     )
   }
   try {
-    let session : TrialBrowserSession = @json.from_json(value)
-    guard valid_trial_browser_session(session, current_unix_ms()) else {
+    let session : WorkbenchBrowserSession = @json.from_json(value)
+    guard valid_browser_session(session, current_unix_ms()) else {
       fail("invalid or expired browser session")
     }
     session

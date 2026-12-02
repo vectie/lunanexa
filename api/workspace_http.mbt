@@ -53,6 +53,7 @@ async fn ApiService::workspace_admit(
   headers : Map[String, String],
   request : @contracts.WorkloadEnvelope,
   allow_asserted_subject : Bool,
+  sync_trial~ : Bool = true,
 ) -> (HttpReply?, Bool) {
   if !self.require_workspace_lease {
     return (None, false)
@@ -92,17 +93,19 @@ async fn ApiService::workspace_admit(
     )
   }
   let now = @async.now()
-  self.sync_subject_trial_output(subject_ref, now) catch {
-    _ =>
-      return (
-        Some(
-          api_error(
-            503, "TrialOutputSyncPending", "trial workspace synchronization is pending",
-            true,
+  if sync_trial {
+    self.sync_subject_trial_output(subject_ref, now) catch {
+      _ =>
+        return (
+          Some(
+            api_error(
+              503, "TrialOutputSyncPending", "trial workspace synchronization is pending",
+              true,
+            ),
           ),
-        ),
-        false,
-      )
+          false,
+        )
+    }
   }
   guard workspace_capability(request.capability) is Some(capability) else {
     return (

@@ -348,11 +348,11 @@ async fn ApiService::external_text_observation(
 }
 
 ///|
-async fn ApiService::external_route_observation(
+async fn ApiService::external_route_model_approved(
   self : ApiService,
   route : ExternalTextRoute,
-) -> (Bool, Int32?) {
-  guard self.registry is Some(registry) else { return (false, None) }
+) -> Bool {
+  guard self.registry is Some(registry) else { return false }
   let snapshot = registry.snapshot()
   guard snapshot.aliases
     .iter()
@@ -367,8 +367,17 @@ async fn ApiService::external_route_observation(
       model.artifact.digest == route.runtime.artifact_digest()
     })
     is Some(_) else {
-    return (false, None)
+    return false
   }
+  true
+}
+
+///|
+async fn ApiService::external_route_observation(
+  self : ApiService,
+  route : ExternalTextRoute,
+) -> (Bool, Int32?) {
+  guard self.external_route_model_approved(route) else { return (false, None) }
   try
     @async.with_timeout(5000, () => {
       let (health, _) = @http.get("\{route.origin}/health")

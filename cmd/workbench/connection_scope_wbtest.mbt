@@ -11,6 +11,7 @@ fn ready_connection_fixture(
       endpoint: "https://controller.example",
       scoped_token: "TEST-ONLY",
       subject_ref: lease.subject_ref,
+      company: None,
       demo_mode: false,
       connecting: true,
       clock_generation: 7L,

@@ -60,6 +60,7 @@ fn draft_test_model() -> AppModel {
     endpoint: "https://controller.invalid",
     scoped_token: "PRIVATE-CREDENTIAL-FIXTURE",
     subject_ref: "subject-fixture",
+    company: None,
     demo_mode: true,
     connecting: false,
     clock_generation: 3L,

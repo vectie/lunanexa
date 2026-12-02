@@ -306,6 +306,14 @@ VS Code, CodeBuddy, WorkBuddy, Trae, Qoder and future integrations use scoped
 northbound contracts in managed-service mode; any user runtime on a DGX exists
 only inside an explicit exclusive lease.
 
+The company workbench opens in the enterprise browser audience. Its launch URL
+carries the selected organization ID. The session, tenant workspace grant and
+lease, and the key's membership, organization and billing project are checked
+by the controller. The bootstrap projects eligible text model metadata so
+sending needs a session refresh and one workload request. Canonical inference
+keeps its scoped key quota and routing policy. The browser does not assert a
+controller subject or receive the key secret through these routes.
+
 ### Exclusive access plane
 
 Each node has one effective operating mode: `ManagedService` or

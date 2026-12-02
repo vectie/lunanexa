@@ -22,6 +22,47 @@ fn application_choices(state : EnterpriseState) -> Array[(String, String)] {
 }
 
 ///|
+extern "js" fn encode_workbench_organization(
+  organization_id : String,
+) -> String =
+  #| organizationId => encodeURIComponent(organizationId)
+
+///|
+fn company_workbench_action(
+  state : EnterpriseState,
+  enabled : Bool,
+) -> @rabbita.Html {
+  guard enabled &&
+    !state.loading &&
+    has_customer_membership(state) &&
+    state.selected_organization_id is Some(organization_id) &&
+    state.membership is Some(membership) &&
+    membership.organization_id == organization_id &&
+    @portal.role_allows(membership.roles, Developer) &&
+    state.account is Some(account) &&
+    account.state == Active &&
+    account.subject_ref == membership.subject_ref &&
+    state.organizations.any(item => {
+      item.organization.organization_id == organization_id &&
+      item.organization.state == Active &&
+      item.membership.active &&
+      item.membership.membership_id == membership.membership_id &&
+      item.membership.tenant_ref == membership.tenant_ref &&
+      item.membership.subject_ref == membership.subject_ref
+    }) else {
+    return @html.nothing
+  }
+  @html.div(class="section-actions", [
+    @html.a(
+      class="quiet-button compact-button external-action",
+      href="/user/workbench/?organization=" +
+        encode_workbench_organization(organization_id),
+      copy(state.locale, "Open developer workbench", "打开开发工作台"),
+    ),
+  ])
+}
+
+///|
 fn application_cards(
   state : EnterpriseState,
   emit : @rabbita.Emit[EnterpriseMessage]?,

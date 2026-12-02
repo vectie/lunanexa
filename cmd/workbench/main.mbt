@@ -36,6 +36,7 @@ priv enum PublicFailureKind {
 ///|
 priv enum ClientOutcome {
   WorkspaceLoaded(@workspace.WorkspaceSelfContract, Array[String])
+  CompanyWorkspaceLoaded(@workspace.WorkspaceSelfContract, Array[CompanyKey])
   RequestCompleted(RequestResult)
   PublicFailure(PublicFailureKind, String, Bool)
   ClockAdvanced(Int64, Int64)
@@ -51,6 +52,7 @@ priv struct AppModel {
   endpoint : String
   scoped_token : String
   subject_ref : String
+  company : CompanyConnection?
   demo_mode : Bool
   connecting : Bool
   clock_generation : Int64
@@ -62,6 +64,7 @@ priv enum AppMessage {
   EndpointChanged(String)
   TokenChanged(String)
   SubjectChanged(String)
+  CompanyKeyChanged(String)
   Connect
   Workbench(@workbench_ui.WorkbenchMessage)
   Outcome(ClientOutcome)
@@ -161,7 +164,9 @@ fn sync_document_locale(locale : @i18n.Locale) -> Unit {
 fn configured_endpoint() -> String {
   let site = site_api_endpoint(browser_origin(), browser_path())
   let configured = configured_api_override()
-  if browser_trial_requested() || configured.is_empty() {
+  if browser_trial_requested() ||
+    browser_company_organization() is Some(_) ||
+    configured.is_empty() {
     site
   } else {
     configured
@@ -171,6 +176,7 @@ fn configured_endpoint() -> String {
 ///|
 fn trial_session_mode(endpoint : String) -> Bool {
   browser_trial_requested() &&
+  browser_company_organization() is None &&
   endpoint == site_api_endpoint(browser_origin(), browser_path())
 }
 
@@ -240,10 +246,11 @@ extern "js" fn request_promise(
   subject_ref : String,
   body : String,
   csrf : String,
+  organization_id : String,
   timeout_ms : Int32,
   response_limit : Int32,
 ) -> @js.Promise[@js.Value] =
-  #| async (verb, url, token, subject, body, csrf, timeout, responseLimit) => {
+  #| async (verb, url, token, subject, body, csrf, organization, timeout, responseLimit) => {
   #|   const headers = {
   #|     "Accept": "application/json",
   #|     "Content-Type": "application/json"
@@ -251,6 +258,7 @@ extern "js" fn request_promise(
   #|   if (token) headers["Authorization"] = `Bearer ${token}`;
   #|   if (csrf) headers["X-LunaNexa-CSRF"] = csrf;
   #|   if (subject) headers["X-LunaNexa-Subject"] = subject;
+  #|   if (organization) headers["X-LunaNexa-Organization"] = organization;
   #|   const workload = verb === "POST";
   #|   const controller = new AbortController();
   #|   const timer = setTimeout(() => controller.abort(), timeout);
@@ -309,14 +317,18 @@ async fn request(
   token : String,
   subject_ref : String,
   body~ : String = "",
+  organization_id? : String,
 ) -> String {
+  if organization_id is Some(_) && !company_workspace_endpoint(endpoint) {
+    raise WorkbenchClientError::InvalidPublicResponse
+  }
   let base = if endpoint.has_suffix("/") {
     endpoint[:-1].to_owned()
   } else {
     endpoint
   }
-  let session = if trial_session_mode(endpoint) {
-    Some(load_trial_browser_session(endpoint))
+  let session = if organization_id is Some(_) || trial_session_mode(endpoint) {
+    Some(load_browser_session(endpoint))
   } else {
     None
   }
@@ -324,9 +336,14 @@ async fn request(
     verb,
     "\{base}\{path}",
     session.map(s => s.session_token).unwrap_or(token),
-    subject_ref,
+    if organization_id is Some(_) {
+      ""
+    } else {
+      subject_ref
+    },
     body,
     session.map(s => s.csrf_token).unwrap_or(""),
+    organization_id.unwrap_or(""),
     workbench_read_timeout_ms,
     1048576,
   ).wait()
@@ -360,21 +377,38 @@ async fn workload_request(
   subject_ref : String,
   body : String,
   deadline_unix_ms : Int64,
+  company? : CompanyInvocation,
 ) -> String {
+  if company is Some(_) && !company_workspace_endpoint(endpoint) {
+    raise WorkbenchClientError::InvalidPublicResponse
+  }
   let base = if endpoint.has_suffix("/") {
     endpoint[:-1].to_owned()
   } else {
     endpoint
   }
-  let session = if trial_session_mode(endpoint) {
-    Some(load_trial_browser_session(endpoint))
+  let session = if company is Some(_) || trial_session_mode(endpoint) {
+    Some(load_browser_session(endpoint))
   } else {
     None
   }
-  let path = if session is Some(_) {
-    "/v1/portal/self/trial/workloads"
-  } else {
-    "/v1/workloads"
+  let (path, outgoing_body, organization_id) = match company {
+    Some(invocation) =>
+      (
+        "/v1/portal/self/workbench/workloads",
+        ({ "key_id": invocation.key_id, "workload": @json.parse(body) } : Json).stringify(),
+        invocation.organization_id,
+      )
+    None =>
+      (
+        if session is Some(_) {
+          "/v1/portal/self/trial/workloads"
+        } else {
+          "/v1/workloads"
+        },
+        body,
+        "",
+      )
   }
   let remaining_ms = deadline_unix_ms - current_unix_ms()
   guard remaining_ms > 0L else {
@@ -389,9 +423,14 @@ async fn workload_request(
     "POST",
     "\{base}\{path}",
     session.map(s => s.session_token).unwrap_or(token),
-    subject_ref,
-    body,
+    if company is Some(_) {
+      ""
+    } else {
+      subject_ref
+    },
+    outgoing_body,
     session.map(s => s.csrf_token).unwrap_or(""),
+    organization_id,
     timeout_ms,
     1048576,
   ).wait()
@@ -630,6 +669,17 @@ fn public_failure_message(
           "工作区连接暂不可用，请重新连接。",
         )
       }
+      if code == "WorkbenchKeyUnavailable" || code == "WorkbenchKeyDenied" {
+        return app_copy(
+          locale, "Refresh and select an active text API key.", "请刷新工作区，然后选择有效的文本 API 密钥。",
+        )
+      }
+      if code == "CompanyWorkspaceAccessUnavailable" {
+        return app_copy(
+          locale, "Check the selected company and ask your administrator to enable workspace access.",
+          "请核对所选企业，并联系管理员开通工作区。",
+        )
+      }
       if code == "WorkbenchWorkloadUnconfirmed" {
         return app_copy(
           locale, "The response timed out. The request may have completed.", "等待响应超时。此次请求可能已执行。",
@@ -722,9 +772,13 @@ async fn send_workload(
   token : String,
   subject_ref : String,
   state : @workbench_ui.WorkbenchState,
+  company? : CompanyInvocation,
 ) -> RequestResult {
   let trial = trial_session_mode(endpoint)
-  let memory_ceiling_mib = if trial {
+  let browser_workspace = trial || company is Some(_)
+  let memory_ceiling_mib = if company is Some(invocation) {
+    invocation.model_memory_mib
+  } else if trial {
     let catalog = request(
       "GET", endpoint, "/v1/portal/self/models", token, subject_ref,
     )
@@ -736,8 +790,8 @@ async fn send_workload(
     state,
     current_unix_ms(),
     memory_ceiling_mib~,
-    runtime_ms=if trial { 120000L } else { 30000L },
-    classification=if trial { Confidential } else { Internal },
+    runtime_ms=if browser_workspace { 120000L } else { 30000L },
+    classification=if browser_workspace { Confidential } else { Internal },
   )
   let response_text = workload_request(
     endpoint,
@@ -745,6 +799,7 @@ async fn send_workload(
     subject_ref,
     envelope.to_json().stringify(),
     envelope.deadline_unix_ms,
+    company?,
   )
   let response_json = @json.parse(response_text)
   let response : @contracts.WorkloadResponse = @json.from_json(response_json) catch {
@@ -836,19 +891,54 @@ fn lease_clock_command(
 
 ///|
 async fn read_workspace_outcome(model : AppModel) -> ClientOutcome noraise {
-  try
-    load_workspace(model.endpoint, model.scoped_token, model.subject_ref)
-  catch {
+  try {
+    match model.company {
+      Some(company) => {
+        let (contract, keys) = load_company_workspace(
+          model.endpoint,
+          company.organization_id,
+        )
+        CompanyWorkspaceLoaded(contract, keys)
+      }
+      None => {
+        let (contract, aliases) = load_workspace(
+          model.endpoint,
+          model.scoped_token,
+          model.subject_ref,
+        )
+        WorkspaceLoaded(contract, aliases)
+      }
+    }
+  } catch {
     WorkbenchClientError::PublicRejected(
       code,
       message,
       receipt,
       stale,
       retryable,
-    ) => PublicFailure(PublicDetail(code, message, retryable), receipt, stale)
-    _ => PublicFailure(WorkspaceLoadUnavailable, "", true)
-  } noraise {
-    (contract, aliases) => WorkspaceLoaded(contract, aliases)
+    ) =>
+      if model.company is Some(_) &&
+        [
+          "PortalAccessDenied", "WorkspaceAccessDenied", "OrganizationSelectionRequired",
+        ].contains(code) {
+        PublicFailure(
+          PublicDetail("CompanyWorkspaceAccessUnavailable", "", false),
+          receipt,
+          stale,
+        )
+      } else {
+        PublicFailure(PublicDetail(code, message, retryable), receipt, stale)
+      }
+    _ =>
+      if model.company is Some(_) {
+        PublicFailure(
+          PublicDetail("WorkbenchConnectionUnavailable", "", true),
+          "",
+          true,
+        )
+      } else {
+        PublicFailure(WorkspaceLoadUnavailable, "", true)
+      }
   }
 }
 
@@ -886,12 +976,33 @@ fn send_command(
 
 ///|
 async fn send_workload_outcome(model : AppModel) -> ClientOutcome noraise {
+  let company = match model.company {
+    Some(company) => {
+      guard model.selected_company_key() is Some(key) &&
+        key.allowed_models.contains(model.workbench.model_selector) &&
+        key.model_memory_mib.get(model.workbench.model_selector) is Some(memory) &&
+        memory > 0 else {
+        return PublicFailure(
+          PublicDetail("WorkbenchKeyUnavailable", "", false),
+          "",
+          true,
+        )
+      }
+      Some({
+        organization_id: company.organization_id,
+        key_id: key.key_id,
+        model_memory_mib: memory,
+      })
+    }
+    None => None
+  }
   try
     send_workload(
       model.endpoint,
       model.scoped_token,
       model.subject_ref,
       model.workbench,
+      company?,
     )
   catch {
     WorkbenchClientError::PublicRejected(
@@ -1083,25 +1194,30 @@ fn update(
         },
         @rabbita.none,
       )
+    EndpointChanged(_) | TokenChanged(_) | SubjectChanged(_) if model.company
+      is Some(_) => (model, @rabbita.none)
     EndpointChanged(value) =>
       ({ ..clear_connection_scope(model), endpoint: value, }, @rabbita.none)
     TokenChanged(value) =>
       ({ ..clear_connection_scope(model), scoped_token: value, }, @rabbita.none)
     SubjectChanged(value) =>
       ({ ..clear_connection_scope(model), subject_ref: value, }, @rabbita.none)
+    CompanyKeyChanged(value) => (model.select_company_key(value), @rabbita.none)
     Connect => {
       if model.connecting || model.workbench.loading {
         return (model, @rabbita.none)
       }
       let model = {
         ..model,
+        company: model.company.map(company => { ..company, keys: [], }),
         workbench: without_workspace_authority(
           model.workbench.update(CancelDraftImport).update(CancelDraftEdit),
         ),
       }
       let endpoint = model.endpoint.trim().to_owned()
       let subject_ref = model.subject_ref.trim().to_owned()
-      if !endpoint_is_safe(endpoint) {
+      if !endpoint_is_safe(endpoint) ||
+        (model.company is Some(_) && !company_workspace_endpoint(endpoint)) {
         return (
           {
             ..model,
@@ -1220,6 +1336,10 @@ fn update(
       }
     }
     Workbench(ModelChanged(value)) => {
+      if model.company is Some(_) &&
+        !model.workbench.allowed_models.contains(value) {
+        return (model, @rabbita.none)
+      }
       persist_local_preferences(
         {
           ..@settings.default_user_local_preferences(),
@@ -1277,6 +1397,58 @@ fn update(
         },
         @rabbita.none,
       )
+    Outcome(CompanyWorkspaceLoaded(contract, keys)) => {
+      guard model.company is Some(company) else {
+        return (model, @rabbita.none)
+      }
+      let workbench = {
+        ..state_from_workspace(model.workbench, contract),
+        allowed_models: [],
+      }
+      let ready = @workbench_ui.lease_ready(workbench)
+      let next = {
+        ..model,
+        connecting: false,
+        company: Some({
+          ..company,
+          keys: if ready {
+            keys
+          } else {
+            []
+          },
+          selected_key_id: "",
+        }),
+        workbench: {
+          ..workbench,
+          error_message: if !ready {
+            Some(
+              app_copy(
+                workbench.locale,
+                "Ask your administrator to enable workspace access.",
+                "请联系管理员开通工作区。",
+              ),
+            )
+          } else if keys.is_empty() {
+            Some(
+              app_copy(
+                workbench.locale,
+                "Create a text API key in MaaS, then refresh the workspace.",
+                "请在 MaaS 创建文本 API 密钥，然后刷新工作区。",
+              ),
+            )
+          } else {
+            None
+          },
+        },
+      }
+      let selected = if ready && keys.length() == 1 {
+        keys[0].key_id
+      } else {
+        company.selected_key_id
+      }
+      let next = next.select_company_key(selected)
+      (next, lease_clock_command(next.workbench, next.clock_generation, emit))
+    }
     Outcome(WorkspaceLoaded(contract, aliases)) => {
       let workbench = state_from_workspace(model.workbench, contract)
       let ready = @workbench_ui.lease_ready(workbench)
@@ -1308,6 +1480,15 @@ fn update(
         {
           ..model,
           connecting: false,
+          company: if authorization_stale {
+            model.company.map(company => {
+              ..company,
+              keys: [],
+              selected_key_id: "",
+            })
+          } else {
+            model.company
+          },
           workbench: state_after_public_failure(
             model.workbench,
             public_failure_message(model.workbench.locale, kind),
@@ -1353,6 +1534,11 @@ fn app_view(
         #|.workbench-app{position:relative;min-height:100vh;background:#070b11}
         #|.demo-flag{position:fixed;z-index:40;right:1rem;bottom:1rem;padding:.48rem .7rem;border:1px solid rgba(117,230,182,.35);border-radius:999px;background:#0a1019;color:#75e6b6;font:800 .66rem/1 system-ui;box-shadow:0 12px 36px rgba(0,0,0,.3)}
         #|.connection-panel{color:var(--ink,#f4f7fb)}
+        #|.company-connection{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.65rem;padding:.6rem 1rem;background:#0a1019;color:#f4f7fb;border-bottom:1px solid #253248}
+        #|.company-connection-field{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;min-width:0}
+        #|.company-connection select,.company-connection button{min-height:2.75rem;max-width:100%;padding:.25rem .55rem;border:1px solid #33445f;border-radius:.45rem;background:#111c2a;color:inherit}
+        #|.company-connection a{color:#75e6b6;padding:.45rem .25rem}
+        #|.company-connection :disabled{opacity:.6}
         #|.connection-panel>summary{list-style:none}
         #|.connection-panel>summary::-webkit-details-marker{display:none}
         #|.connection-summary{min-height:2.6rem;padding:.45rem 1rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;border-bottom:1px solid var(--line,#253248);background:#0a1019;cursor:pointer}
@@ -1399,163 +1585,167 @@ fn app_view(
     } else {
       @html.nothing
     },
-    @html.details(
-      class=if ready {
-        "connection-panel is-connected"
-      } else {
-        "connection-panel is-gated"
-      },
-      open=!ready,
-      attrs=@html.Attrs::build().aria_label(
-        app_copy(locale, "Workspace connection", "工作区连接"),
-      ),
-      [
-        @html.summary(class="connection-summary", [
-          @html.div([
-            @html.span(class="summary-indicator", ""),
-            @html.strong(
-              app_copy(locale, "Controller connection", "控制器连接"),
-            ),
+    if model.company is Some(company) {
+      company_connection_view(model, company, emit)
+    } else {
+      @html.details(
+        class=if ready {
+          "connection-panel is-connected"
+        } else {
+          "connection-panel is-gated"
+        },
+        open=!ready,
+        attrs=@html.Attrs::build().aria_label(
+          app_copy(locale, "Workspace connection", "工作区连接"),
+        ),
+        [
+          @html.summary(class="connection-summary", [
+            @html.div([
+              @html.span(class="summary-indicator", ""),
+              @html.strong(
+                app_copy(locale, "Controller connection", "控制器连接"),
+              ),
+            ]),
+            @html.span(class="summary-endpoint", model.endpoint),
           ]),
-          @html.span(class="summary-endpoint", model.endpoint),
-        ]),
-        @html.div(class="connection-body", [
-          @html.div(class="connection-heading", [
-            @html.h2(
-              app_copy(locale, "Connect to LunaNexa", "连接到 LunaNexa"),
-            ),
-          ]),
-          @html.div(class="connection-primary", [
-            if trial_session_mode(model.endpoint) {
+          @html.div(class="connection-body", [
+            @html.div(class="connection-heading", [
+              @html.h2(
+                app_copy(locale, "Connect to LunaNexa", "连接到 LunaNexa"),
+              ),
+            ]),
+            @html.div(class="connection-primary", [
+              if trial_session_mode(model.endpoint) {
+                @html.p(
+                  app_copy(
+                    locale, "Connect with your current trial session.", "使用当前试用会话连接。",
+                  ),
+                )
+              } else {
+                @html.div(class="connection-field", [
+                  @html.label(
+                    for_="workspace-token",
+                    app_copy(
+                      locale, "Scoped inference token", "限定范围的推理令牌",
+                    ),
+                  ),
+                  @html.input(
+                    id="workspace-token",
+                    input_type=Password,
+                    value=model.scoped_token,
+                    placeholder=app_copy(
+                      locale, "Paste your expiring token", "粘贴有时效的令牌",
+                    ),
+                    auto_complete="off",
+                    attrs=@html.Attrs::build().disabled(
+                      !transport_allowed ||
+                      model.connecting ||
+                      model.workbench.loading,
+                    ),
+                    on_input=emit.map(value => TokenChanged(value)),
+                  ),
+                ])
+              },
+              @html.button(
+                type_="button",
+                disabled=model.endpoint.trim() == "" ||
+                  !transport_allowed ||
+                  (
+                    model.scoped_token == "" &&
+                    !trial_session_mode(model.endpoint)
+                  ) ||
+                  model.connecting ||
+                  model.workbench.loading,
+                on_click=emit(Connect),
+                app_copy(locale, "Connect / refresh", "连接 / 刷新"),
+              ),
+            ]),
+            if !transport_allowed {
               @html.p(
+                class="connection-transport-warning",
+                attrs=@html.Attrs::build().role("alert"),
                 app_copy(
-                  locale, "Connect with your current trial session.", "使用当前试用会话连接。",
+                  locale, "Credential entry is blocked on public plain HTTP. Use HTTPS, or a localhost-only acceptance tunnel.",
+                  "公共明文 HTTP 已禁止输入凭据。请使用 HTTPS，或仅限本机回环的验收隧道。",
+                ),
+              )
+            } else if model.endpoint.has_prefix("http://") {
+              @html.p(
+                class="connection-transport-warning",
+                app_copy(
+                  locale, "HTTP traffic is not encrypted. Use this temporary connection only on a trusted network.",
+                  "HTTP 流量未加密。此临时连接仅适用于可信网络。",
                 ),
               )
             } else {
-              @html.div(class="connection-field", [
-                @html.label(
-                  for_="workspace-token",
-                  app_copy(
-                    locale, "Scoped inference token", "限定范围的推理令牌",
-                  ),
-                ),
-                @html.input(
-                  id="workspace-token",
-                  input_type=Password,
-                  value=model.scoped_token,
-                  placeholder=app_copy(
-                    locale, "Paste your expiring token", "粘贴有时效的令牌",
-                  ),
-                  auto_complete="off",
-                  attrs=@html.Attrs::build().disabled(
-                    !transport_allowed ||
-                    model.connecting ||
-                    model.workbench.loading,
-                  ),
-                  on_input=emit.map(value => TokenChanged(value)),
-                ),
-              ])
+              @html.nothing
             },
-            @html.button(
-              type_="button",
-              disabled=model.endpoint.trim() == "" ||
-                !transport_allowed ||
-                (
-                  model.scoped_token == "" &&
-                  !trial_session_mode(model.endpoint)
-                ) ||
-                model.connecting ||
-                model.workbench.loading,
-              on_click=emit(Connect),
-              app_copy(locale, "Connect / refresh", "连接 / 刷新"),
-            ),
-          ]),
-          if !transport_allowed {
-            @html.p(
-              class="connection-transport-warning",
-              attrs=@html.Attrs::build().role("alert"),
-              app_copy(
-                locale, "Credential entry is blocked on public plain HTTP. Use HTTPS, or a localhost-only acceptance tunnel.",
-                "公共明文 HTTP 已禁止输入凭据。请使用 HTTPS，或仅限本机回环的验收隧道。",
-              ),
-            )
-          } else if model.endpoint.has_prefix("http://") {
-            @html.p(
-              class="connection-transport-warning",
-              app_copy(
-                locale, "HTTP traffic is not encrypted. Use this temporary connection only on a trusted network.",
-                "HTTP 流量未加密。此临时连接仅适用于可信网络。",
-              ),
-            )
-          } else {
-            @html.nothing
-          },
-          @html.details(class="connection-advanced", [
-            @html.summary(
-              app_copy(
-                locale, "Advanced connection settings", "高级连接设置",
-              ),
-            ),
-            @html.div(class="advanced-grid", [
-              @html.div(class="connection-field", [
-                @html.label(
-                  for_="workspace-endpoint",
-                  app_copy(locale, "Controller endpoint", "控制器端点"),
+            @html.details(class="connection-advanced", [
+              @html.summary(
+                app_copy(
+                  locale, "Advanced connection settings", "高级连接设置",
                 ),
-                @html.input(
-                  id="workspace-endpoint",
-                  value=model.endpoint,
-                  placeholder="https://controller.example",
-                  attrs=@html.Attrs::build().disabled(
-                    model.connecting || model.workbench.loading,
+              ),
+              @html.div(class="advanced-grid", [
+                @html.div(class="connection-field", [
+                  @html.label(
+                    for_="workspace-endpoint",
+                    app_copy(locale, "Controller endpoint", "控制器端点"),
                   ),
-                  on_input=emit.map(value => EndpointChanged(value)),
-                ),
+                  @html.input(
+                    id="workspace-endpoint",
+                    value=model.endpoint,
+                    placeholder="https://controller.example",
+                    attrs=@html.Attrs::build().disabled(
+                      model.connecting || model.workbench.loading,
+                    ),
+                    on_input=emit.map(value => EndpointChanged(value)),
+                  ),
+                ]),
+                @html.div(class="connection-field", [
+                  @html.label(
+                    for_="workspace-subject",
+                    app_copy(
+                      locale, "Opaque subject reference (loopback acceptance)", "不透明主体引用（回环验收）",
+                    ),
+                  ),
+                  @html.input(
+                    id="workspace-subject",
+                    value=model.subject_ref,
+                    placeholder="subject-opaque",
+                    auto_complete="off",
+                    attrs=@html.Attrs::build().disabled(
+                      model.connecting || model.workbench.loading,
+                    ),
+                    on_input=emit.map(value => SubjectChanged(value)),
+                  ),
+                ]),
               ]),
-              @html.div(class="connection-field", [
-                @html.label(
-                  for_="workspace-subject",
-                  app_copy(
-                    locale, "Opaque subject reference (loopback acceptance)", "不透明主体引用（回环验收）",
-                  ),
+              @html.p(
+                class="connection-security",
+                app_copy(
+                  locale, "The token stays in memory for this tab.", "令牌仅保留在当前标签页的内存中。",
                 ),
-                @html.input(
-                  id="workspace-subject",
-                  value=model.subject_ref,
-                  placeholder="subject-opaque",
-                  auto_complete="off",
-                  attrs=@html.Attrs::build().disabled(
-                    model.connecting || model.workbench.loading,
-                  ),
-                  on_input=emit.map(value => SubjectChanged(value)),
-                ),
-              ]),
+              ),
             ]),
-            @html.p(
-              class="connection-security",
-              app_copy(
-                locale, "The token stays in memory for this tab.", "令牌仅保留在当前标签页的内存中。",
-              ),
-            ),
+            if model.connecting {
+              @html.p(
+                class="connection-loading",
+                attrs=@html.Attrs::build()
+                  .role("status")
+                  .aria_live("polite")
+                  .aria_busy("true"),
+                app_copy(
+                  locale, "Loading workspace authorization…", "正在加载工作区访问权限…",
+                ),
+              )
+            } else {
+              @html.nothing
+            },
           ]),
-          if model.connecting {
-            @html.p(
-              class="connection-loading",
-              attrs=@html.Attrs::build()
-                .role("status")
-                .aria_live("polite")
-                .aria_busy("true"),
-              app_copy(
-                locale, "Loading workspace authorization…", "正在加载工作区访问权限…",
-              ),
-            )
-          } else {
-            @html.nothing
-          },
-        ]),
-      ],
-    ),
+        ],
+      )
+    },
     @workbench_ui.interactive_view(
       model.workbench,
       emit.map(message => Workbench(message)),
@@ -1569,20 +1759,36 @@ fn main {
   let locale = @i18n.parse_locale(local_preferences.locale)
   let now = current_unix_ms()
   sync_document_locale(locale)
-  @rabbita.elmish(
-    model={
-      endpoint: configured_endpoint(),
-      scoped_token: "",
-      subject_ref: "",
-      demo_mode: false,
-      connecting: false,
-      clock_generation: 0L,
-      workbench: {
-        ..@workbench_ui.default_state(now).update(LocaleChanged(locale)),
-        model_selector: local_preferences.default_model_alias,
-      },
+  let company : CompanyConnection? = browser_company_organization().map(organization_id => {
+    organization_id,
+    keys: [],
+    selected_key_id: "",
+  })
+  let initial : AppModel = {
+    endpoint: configured_endpoint(),
+    scoped_token: "",
+    subject_ref: "",
+    company,
+    demo_mode: false,
+    connecting: false,
+    clock_generation: 0L,
+    workbench: {
+      ..@workbench_ui.default_state(now).update(LocaleChanged(locale)),
+      model_selector: local_preferences.default_model_alias,
+      restricted_models: company is Some(_),
     },
-    view=app_view,
-    update~,
-  ).mount("app")
+  }
+  @rabbita.new(fn() {
+    let (model, emit) = @rabbita.create_state_with_init(
+      init=fn(emit) {
+        if company is Some(_) {
+          update(initial, Connect, emit)
+        } else {
+          (initial, @rabbita.none)
+        }
+      },
+      update~,
+    )
+    model.map(model => app_view(model, emit))
+  }).mount("app")
 }

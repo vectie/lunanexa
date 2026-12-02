@@ -35,20 +35,17 @@ test "model choices require an explicit valid server allowlist" {
 
 ///|
 test "trial bootstrap rejects expired wrong-type and missing-CSRF sessions" {
-  let session : TrialBrowserSession = {
+  let session : WorkbenchBrowserSession = {
     session_token: "lnxs_test-only",
     csrf_token: "csrf-test-only",
     expires_unix_ms: 100L,
   }
-  assert_true(valid_trial_browser_session(session, 99L))
-  assert_false(valid_trial_browser_session(session, 100L))
+  assert_true(valid_browser_session(session, 99L))
+  assert_false(valid_browser_session(session, 100L))
   assert_false(
-    valid_trial_browser_session(
-      { ..session, session_token: "lnxk_test-only", },
-      99L,
-    ),
+    valid_browser_session({ ..session, session_token: "lnxk_test-only", }, 99L),
   )
-  assert_false(valid_trial_browser_session({ ..session, csrf_token: "", }, 99L))
+  assert_false(valid_browser_session({ ..session, csrf_token: "", }, 99L))
 }
 
 ///|
@@ -80,6 +77,7 @@ test "public plain HTTP workbench blocks credential entry before transport" {
     endpoint: "http://203.0.113.10:3000",
     scoped_token: "",
     subject_ref: "",
+    company: None,
     demo_mode: false,
     connecting: false,
     clock_generation: 0L,

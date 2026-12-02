@@ -1,4 +1,16 @@
 ///|
+async fn ApiService::delivery_key_binding(
+  self : ApiService,
+  key_id : String,
+) -> String? {
+  guard self.client_handoff_store is Some(handoffs) else { return None }
+  handoffs.snapshot().credentials
+  .iter()
+  .find_first(value => value.key_id == key_id)
+  .bind(value => value.delivery_id)
+}
+
+///|
 /// A bound credential never falls back to shared placement when its delivery
 /// becomes unavailable. All callers, including cached-result paths, can use this
 /// check before accepting a key or consuming quota.
@@ -6,12 +18,7 @@ async fn ApiService::delivery_binding(
   self : ApiService,
   authority : @access.ApiAuthorization,
 ) -> (@delivery.Operation?, HttpReply?) {
-  guard self.client_handoff_store is Some(handoffs) else { return (None, None) }
-  guard handoffs.snapshot().credentials
-    .iter()
-    .find_first(value => value.key_id == authority.key_id)
-    is Some(credential) &&
-    credential.delivery_id is Some(id) else {
+  guard self.delivery_key_binding(authority.key_id) is Some(id) else {
     return (None, None)
   }
   let denied = api_error(

@@ -285,6 +285,9 @@ Gate:
 
 - management UI grants access and issues a bounded lease; the user workbench
   reflects that authority without acquiring administrator permissions;
+- a company Developer opens WebIDE, uses the selected company and billing key,
+  and sees a receipt for the first request; switching to a company that shares
+  the tenant still cannot use the other company's key or replay its request;
 - an expired or revoked lease cannot start a new workload;
 - Web IDE and external editor clients use the same scoped provider contract;
 - keyboard navigation, empty/error/expired states and narrow-screen layout are

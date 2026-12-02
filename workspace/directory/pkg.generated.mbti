@@ -46,6 +46,7 @@ pub async fn FileWorkspaceDirectory::revoke_lease(Self, String, Int64) -> @works
 pub async fn FileWorkspaceDirectory::revoke_user(Self, String, Int64) -> @workspace.WorkspaceUser
 pub async fn FileWorkspaceDirectory::revoke_user_with_prior(Self, String, Int64) -> (@workspace.WorkspaceUser, @workspace.WorkspaceUser)
 pub async fn FileWorkspaceDirectory::self_view(Self, String, Int64) -> @workspace.WorkspaceSelfContract
+pub async fn FileWorkspaceDirectory::self_view_for_tenant_capability(Self, String, String, @workspace.WorkspaceCapability, Int64) -> @workspace.WorkspaceSelfContract
 pub async fn FileWorkspaceDirectory::snapshot(Self, Int64) -> @workspace.WorkspaceDirectorySnapshot
 pub async fn FileWorkspaceDirectory::suspend_user(Self, String, Int64) -> @workspace.WorkspaceUser
 pub async fn FileWorkspaceDirectory::suspend_user_with_prior(Self, String, Int64) -> (@workspace.WorkspaceUser, @workspace.WorkspaceUser)

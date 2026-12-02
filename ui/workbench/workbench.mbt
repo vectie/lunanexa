@@ -53,6 +53,7 @@ pub(all) struct WorkbenchState {
   active_path : String
   model_selector : String
   allowed_models : Array[String]
+  restricted_models : Bool
   instruction : String
   output_text : String
   receipt : String
@@ -165,6 +166,7 @@ pub fn default_state(now_unix_ms : Int64) -> WorkbenchState {
     active_path: "src/main.mbt",
     model_selector: "text.default",
     allowed_models: [],
+    restricted_models: false,
     instruction: "Explain the selected code and suggest one focused test.",
     output_text: "",
     receipt: "",
@@ -220,6 +222,7 @@ pub fn demo_state() -> WorkbenchState {
     }),
     model_selector: "text.default",
     allowed_models: ["text.default"],
+    restricted_models: false,
     usage: {
       requests_used: 42,
       requests_limit: 200,
@@ -248,6 +251,10 @@ pub fn can_send(state : WorkbenchState) -> Bool {
   active_file(state) is Some(_) &&
   state.model_selector != "" &&
   @workspace.valid_identifier(state.model_selector) &&
+  (
+    !state.restricted_models ||
+    state.allowed_models.contains(state.model_selector)
+  ) &&
   state.instruction.trim() != "" &&
   state.instruction.length() <= 4096 &&
   state.draft_edit is None &&
@@ -499,12 +506,25 @@ fn lease_gate(
           static_message(state.locale, ThisCapacityLeaseIsAwaitingApproval)
         Active => static_message(state.locale, TheActiveLeaseIsOutsideIts)
       }
-    None => static_message(state.locale, ConnectWithAScopedInferenceToken)
+    None =>
+      if state.restricted_models {
+        @i18n.copy(
+          state.locale,
+          "Use your company account to check access.",
+          "使用企业账号检查工作区权限。",
+        )
+      } else {
+        static_message(state.locale, ConnectWithAScopedInferenceToken)
+      }
   }
   @html.main_(id="main", class="entry-gate", [
     @html.div(class="gate-copy", [
       @html.h1(static_message(state.locale, YourWorkspaceIsNotReady)),
-      @html.p(class="gate-lede", gate_message),
+      if state.restricted_models && state.error_message is Some(_) {
+        @html.nothing
+      } else {
+        @html.p(class="gate-lede", gate_message)
+      },
       @html.a(
         class="primary-action",
         href="/user/",
@@ -523,42 +543,65 @@ fn lease_gate(
       } else {
         @html.nothing
       },
-      @html.details(class="gate-steps", [
-        @html.summary(
-          @i18n.copy(state.locale, "Access requirements", "查看开通条件"),
-        ),
-        @html.div(class="gate-step", [
-          @html.span(class="step-number", "01"),
-          @html.div([
-            @html.strong(static_message(state.locale, VerifyIdentity)),
-            @html.span(
-              static_message(state.locale, LoadAnOpaqueSubjectThroughTrusted),
+      if state.restricted_models {
+        @html.details(class="gate-steps", [
+          @html.summary(
+            @i18n.copy(
+              state.locale,
+              "Access requirements",
+              "查看开通条件",
             ),
-          ]),
-        ]),
-        @html.div(class="gate-step", [
-          @html.span(class="step-number", "02"),
-          @html.div([
-            @html.strong(static_message(state.locale, CheckCapacity)),
-            @html.span(
-              static_message(state.locale, ConfirmAScopedTimeBoundedLease),
+          ),
+          @html.p(
+            @i18n.copy(
+              state.locale,
+              "Developer access and an active workspace lease are required.",
+              "需要企业开发者权限和有效的工作区租约。",
             ),
-          ]),
-        ]),
-        @html.div(class="gate-step", [
-          @html.span(class="step-number", "03"),
-          @html.div([
-            @html.strong(static_message(state.locale, StartBuilding)),
-            @html.span(
-              static_message(state.locale, OpenTheLocalEditorAndGeneric),
+          ),
+        ])
+      } else {
+        @html.details(class="gate-steps", [
+          @html.summary(
+            @i18n.copy(
+              state.locale,
+              "Access requirements",
+              "查看开通条件",
             ),
+          ),
+          @html.div(class="gate-step", [
+            @html.span(class="step-number", "01"),
+            @html.div([
+              @html.strong(static_message(state.locale, VerifyIdentity)),
+              @html.span(
+                static_message(state.locale, LoadAnOpaqueSubjectThroughTrusted),
+              ),
+            ]),
           ]),
-        ]),
-        @html.p(class="boundary-note gate-boundary", [
-          @html.strong(static_message(state.locale, TrustBoundary)),
-          @html.span(static_message(state.locale, ALeaseNeverGrantsADgx)),
-        ]),
-      ]),
+          @html.div(class="gate-step", [
+            @html.span(class="step-number", "02"),
+            @html.div([
+              @html.strong(static_message(state.locale, CheckCapacity)),
+              @html.span(
+                static_message(state.locale, ConfirmAScopedTimeBoundedLease),
+              ),
+            ]),
+          ]),
+          @html.div(class="gate-step", [
+            @html.span(class="step-number", "03"),
+            @html.div([
+              @html.strong(static_message(state.locale, StartBuilding)),
+              @html.span(
+                static_message(state.locale, OpenTheLocalEditorAndGeneric),
+              ),
+            ]),
+          ]),
+          @html.p(class="boundary-note gate-boundary", [
+            @html.strong(static_message(state.locale, TrustBoundary)),
+            @html.span(static_message(state.locale, ALeaseNeverGrantsADgx)),
+          ]),
+        ])
+      },
     ]),
   ])
 }
@@ -914,24 +957,32 @@ fn run_panel(
           ],
         ],
       ),
-      @html.details([
-        @html.summary(message_text(state.locale, AdvancedModel)),
-        @html.label(
-          for_="manual-model-selector",
-          static_message(state.locale, ModelAlias),
-        ),
-        @html.input(
-          id="manual-model-selector",
-          value=state.model_selector,
-          attrs=@html.Attrs::build().disabled(state.loading),
-          on_input=text_command(emit, value => ModelChanged(value)),
-        ),
-      ]),
-      @html.p(
-        id="model-selector-help",
-        class="privacy-copy",
-        static_message(state.locale, ChooseAnAuthorizedAliasManualInput),
-      ),
+      if state.restricted_models {
+        @html.nothing
+      } else {
+        @html.details([
+          @html.summary(message_text(state.locale, AdvancedModel)),
+          @html.label(
+            for_="manual-model-selector",
+            static_message(state.locale, ModelAlias),
+          ),
+          @html.input(
+            id="manual-model-selector",
+            value=state.model_selector,
+            attrs=@html.Attrs::build().disabled(state.loading),
+            on_input=text_command(emit, value => ModelChanged(value)),
+          ),
+        ])
+      },
+      if state.restricted_models {
+        @html.nothing
+      } else {
+        @html.p(
+          id="model-selector-help",
+          class="privacy-copy",
+          static_message(state.locale, ChooseAnAuthorizedAliasManualInput),
+        )
+      },
       @html.label(for_="instruction", static_message(state.locale, Instruction)),
       if state.lease is Some(lease) &&
         @workspace.capability_limit(lease, TextGenerate) is Some(limit) {

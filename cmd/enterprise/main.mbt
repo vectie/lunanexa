@@ -553,6 +553,17 @@ extern "js" fn stored_organization_preference() -> String =
   #| }
 
 ///|
+extern "js" fn maas_organization_parameter() -> String =
+  #| () => {
+  #|   try {
+  #|     const url = new URL(globalThis.location.href);
+  #|     if (url.pathname !== "/user/" || url.searchParams.get("view") !== "maas") return "";
+  #|     const choices = url.searchParams.getAll("organization");
+  #|     return choices.length === 1 ? choices[0] : "";
+  #|   } catch (_) { return ""; }
+  #| }
+
+///|
 extern "js" fn store_organization_preference(organization_id : String) -> Unit =
   #| organizationId => {
   #|   try {
@@ -7262,6 +7273,8 @@ fn app_view(
         },
       },
       emit.map(message => Portal(message)),
+      company_workbench_enabled=model.token.has_prefix("lnxs_") &&
+        !model.connecting,
     ),
   ])
 }
@@ -7283,6 +7296,12 @@ fn main {
   install_dialog_focus()
   let initial_locale = @i18n.parse_locale(stored_locale_preference())
   apply_enterprise_locale(initial_locale)
+  let maas_organization = maas_organization_parameter()
+  let initial_company = if @contracts.valid_identifier(maas_organization) {
+    Some(maas_organization)
+  } else {
+    None
+  }
   @rabbita.elmish(
     model={
       endpoint: configured_endpoint(),
@@ -7302,6 +7321,12 @@ fn main {
       pending_api_key_issue: None,
       portal: {
         ..@enterprise_ui.default_state(current_unix_ms()),
+        selected_organization_id: initial_company,
+        route: if initial_company is Some(_) {
+          Models
+        } else {
+          Overview
+        },
         docs_base_url: if configured_docs_url() == "" {
           None
         } else {

@@ -78,12 +78,23 @@ fn subject_self_contract(
   snapshot : @workspace.WorkspaceDirectorySnapshot,
   subject_ref : String,
   now_unix_ms : Int64,
+  tenant_ref? : String,
+  capability? : @workspace.WorkspaceCapability,
 ) -> @workspace.WorkspaceSelfContract raise {
   let user = find_subject_user(snapshot, subject_ref)
   let grants = snapshot.access_grants.filter(grant => {
-    grant.user_id == user.user_id
+    grant.user_id == user.user_id &&
+    tenant_ref.map_or(true, tenant => grant.tenant_ref == tenant)
   })
-  let leases = snapshot.leases.filter(lease => lease.subject_ref == subject_ref)
+  let leases = snapshot.leases.filter(lease => {
+    lease.subject_ref == subject_ref &&
+    tenant_ref.map_or(true, tenant => lease.tenant_ref == tenant) &&
+    capability.map_or(true, capability => {
+      @workspace.capability_limit(lease, capability) is Some(limit) &&
+      limit.max_concurrent_requests >= 1 &&
+      limit.max_requests_per_hour >= 0
+    })
+  })
   if user.state != UserActive {
     return {
       version: @workspace.contract_version,
@@ -150,6 +161,23 @@ pub async fn FileWorkspaceDirectory::self_view(
     )
   }
   subject_self_contract(self.snapshot(now_unix_ms), subject_ref, now_unix_ms)
+}
+
+///|
+pub async fn FileWorkspaceDirectory::self_view_for_tenant_capability(
+  self : FileWorkspaceDirectory,
+  subject_ref : String,
+  tenant_ref : String,
+  capability : @workspace.WorkspaceCapability,
+  now_unix_ms : Int64,
+) -> @workspace.WorkspaceSelfContract {
+  subject_self_contract(
+    self.snapshot(now_unix_ms),
+    subject_ref,
+    now_unix_ms,
+    tenant_ref~,
+    capability~,
+  )
 }
 
 ///|

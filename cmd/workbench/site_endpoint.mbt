@@ -19,5 +19,26 @@ extern "js" fn browser_trial_requested() -> Bool =
   #| }
 
 ///|
+extern "js" fn browser_company_parameter() -> String =
+  #| () => {
+  #|   try {
+  #|     const url = new URL(globalThis.location.href);
+  #|     if (url.pathname !== "/user/workbench/") return "";
+  #|     const choices = url.searchParams.getAll("organization");
+  #|     return choices.length === 1 ? choices[0] : "";
+  #|   } catch (_) { return ""; }
+  #| }
+
+///|
+fn browser_company_organization() -> String? {
+  let value = browser_company_parameter()
+  if @workspace.valid_identifier(value) {
+    Some(value)
+  } else {
+    None
+  }
+}
+
+///|
 extern "js" fn configured_api_override() -> String =
   #| () => globalThis.LUNANEXA_API_ENDPOINT || ""
