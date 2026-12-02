@@ -1,5 +1,16 @@
 # Product simplification — 2026-11-04
 
+## 2026-12-03 · Company, delivery and deployment acknowledgements
+
+Company creation retains the original normalized intent on an unknown reply.
+Read the selected account's companies once and match the existing v1 durable
+identity, membership and submitted profile. A 401 recovers the current session.
+Keep browser deadlines through response-body reads and preserve the HTTP status
+when refusal headers have arrived. Ancillary launch-option failure must not
+stop progress updates from a current delivery list. A quick deployment HTTP
+202 can carry a durable Blocked record. Display the verified operation state,
+and recover an unknown response by the same deployment ID before another write.
+
 ## 2026-12-03 · Company Workbench handoff
 
 Keep the selected company in the Workbench launch and MaaS recovery links.

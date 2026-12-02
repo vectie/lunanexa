@@ -1883,7 +1883,9 @@ management plane is reachable:
 6. select **Deploy model service** once. The controller performs the
    authoritative preflight and creates one durable, idempotent operation;
 7. follow the operation in **Service operations** until it is ready, then
-   promote it if the template requires explicit promotion.
+   promote it if the template requires explicit promotion. A blocked operation
+   shows its preflight findings. If the submission result is unknown, check
+   the original operation from the deployment form before another submission.
 
 The browser keeps credentials in memory and does not persist them in cluster
 metadata. Retrying the same service name uses the same console idempotency key.

@@ -356,6 +356,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
     operation_name: "register-model",
     operation_body: "{}",
     quick_deployment_id: "",
+    quick_deployment_check: QuickDeploymentIdle,
     quick_template: "",
     quick_topology: SingleMachine,
   }
@@ -551,6 +552,59 @@ test "lease decisions stay disabled until the reviewed status is verified" {
   )
   assert_false(
     button_tag_for(unverified, ">Check status</button>").contains("disabled"),
+  )
+}
+
+///|
+test "quick deployment uses the reported blocker and disables repeat writes" {
+  let demo = @ui.demo_state()
+  let operation = demo.service_deployments[0]
+  let state = {
+    ..demo,
+    locale: English,
+    route: Catalog,
+    quick_deployment_id: operation.deployment_id,
+    quick_deployment_check: QuickDeploymentResolved,
+    service_deployments: [
+      {
+        ..operation,
+        state: Blocked,
+        plan: {
+          ..operation.plan,
+          executable: false,
+          findings: [
+            {
+              code: NoCompatibleNode,
+              severity: Blocking,
+              message: "raw finding detail",
+            },
+          ],
+        },
+      },
+    ],
+  }
+  let blocked = @ui.render(state)
+  assert_true(blocked.contains("No eligible machine matches this template."))
+  assert_true(blocked.contains("After resolving it, enter a new service name."))
+  assert_false(blocked.contains("raw finding detail"))
+  assert_true(
+    button_tag_for(blocked, ">Deploy model service</button>").contains(
+      "disabled",
+    ),
+  )
+  let unconfirmed = @ui.render({
+    ..state,
+    service_deployments: [],
+    quick_deployment_check: QuickDeploymentUnconfirmed(operation.plan.intent),
+  })
+  assert_true(unconfirmed.contains("Deployment status unconfirmed."))
+  assert_true(
+    button_tag_for(unconfirmed, ">Deploy model service</button>").contains(
+      "disabled",
+    ),
+  )
+  assert_false(
+    button_tag_for(unconfirmed, ">Check status</button>").contains("disabled"),
   )
 }
 
@@ -985,11 +1039,13 @@ test "one-click deployment offers only the two admitted topologies" {
 
 ///|
 test "one-click deployment is offered only to an authenticated operator" {
+  let template = @ui.demo_state().catalog_templates[0]
   let base = {
     ..console_state(Catalog),
     confirmation: None,
     quick_deployment_id: "text-service",
-    quick_template: "text-small@v1",
+    quick_template: "\{template.template_id}@\{template.version}",
+    catalog_templates: [template],
   }
   let authenticated = @ui.render({ ..base, operator_authenticated: true, })
   let authenticated_tag = quick_deploy_button_tag(authenticated)
@@ -1075,6 +1131,23 @@ test "one-click form blocks hostile names and fixes capacity to one machine" {
   assert_true(hostile_name.contains("aria-invalid=\"true\""))
   assert_true(hostile_name.contains("field-help field-error"))
   assert_true(hostile_name.contains("disabled"))
+  for
+    rejected_name in [
+      "NOT-LOWERCASE",
+      "leading_underscore",
+      "some.name",
+      "trailing-",
+      ".".repeat(58),
+      "a".repeat(59),
+    ] {
+    let rejected = @ui.render({
+      ..demo,
+      route: Catalog,
+      quick_deployment_id: rejected_name,
+    })
+    assert_true(rejected.contains("aria-invalid=\"true\""))
+    assert_true(quick_deploy_button_tag(rejected).contains("disabled"))
+  }
   let valid = @ui.render({
     ..demo,
     route: Catalog,

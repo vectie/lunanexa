@@ -90,12 +90,12 @@ test "console quick-deployment fuzz matches the public intent boundary" {
       { ..base, quick_deployment_id: "a".repeat(length), },
       length.to_int64(),
     )
-    assert_eq(candidate is Some(_), length > 0 && length <= 128)
+    assert_eq(candidate is Some(_), length > 0 && length <= 58)
   }
   for
     hostile in [
       "../service", "service/name", "service name", "service\nname", "<script>alert(1)</script>",
-      "服务",
+      "服务", "Uppercase", "trailing-", "-leading", "punctuation.name", "colon:name",
     ] {
     assert_true(
       quick_deployment_intent({ ..base, quick_deployment_id: hostile, }, 1L)

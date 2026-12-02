@@ -2,7 +2,15 @@
 async fn request_machine_access(
   model : AppModel,
 ) -> Array[@nodelease.CustomerExclusiveMachineView] {
-  @json.from_json(@json.parse(model.request("GET", "/v1/machine-access/self")))
+  @json.from_json(
+    @json.parse(
+      model.request(
+        "GET",
+        "/v1/machine-access/self",
+        timeout_ms=delivery_read_timeout_ms,
+      ),
+    ),
+  )
 }
 
 ///|

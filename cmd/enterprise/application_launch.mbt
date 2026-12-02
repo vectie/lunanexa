@@ -95,7 +95,17 @@ fn complete_application_launch(
       (next, cmd)
     }
     Err(error) => {
-      let error = Some(portal_failure_message(portal.locale, error))
+      let error = Some(
+        if error.contains("Request timed out") {
+          portal_copy(
+            portal.locale,
+            "Opening the application timed out. Try opening it again.",
+            "打开应用超时，请重试。",
+          )
+        } else {
+          portal_failure_message(portal.locale, error)
+        },
+      )
       let portal = if kind is DeliveredWorkspace(_) {
         {
           ..portal,
@@ -114,4 +124,19 @@ fn complete_application_launch(
       ({ ..next, portal, }, @rabbita.none)
     }
   }
+}
+
+///|
+async fn request_application_clients(
+  model : AppModel,
+) -> Array[DesktopClientResponse] {
+  @json.from_json(
+    @json.parse(
+      model.request(
+        "GET",
+        "/v1/portal/self/clients",
+        timeout_ms=delivery_read_timeout_ms,
+      ),
+    ),
+  )
 }

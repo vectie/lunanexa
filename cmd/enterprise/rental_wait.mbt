@@ -104,13 +104,7 @@ fn rental_wait_request(
       if !onboarding_page_visible() {
         Err("page_hidden")
       } else if waiting_for_application(model) {
-        Ok(
-          Applications(
-            @json.from_json(
-              @json.parse(model.request("GET", "/v1/portal/self/clients")),
-            ),
-          ),
-        )
+        Ok(Applications(request_application_clients(model)))
       } else if model.portal.route == SelfService {
         Ok(Company(load_self_service_organizations(model)))
       } else if model.portal.route != ContractDocuments {

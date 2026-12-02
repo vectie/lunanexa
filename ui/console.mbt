@@ -2187,6 +2187,7 @@ pub(all) struct ConsoleState {
   operation_name : String
   operation_body : String
   quick_deployment_id : String
+  quick_deployment_check : QuickDeploymentCheck
   quick_template : String
   quick_topology : QuickTopology
 }
@@ -2291,6 +2292,7 @@ pub(all) enum ConsoleMessage {
   QuickTemplateChanged(String)
   QuickTopologyChanged(String)
   SubmitQuickDeployment
+  RetryQuickDeploymentRead
   PortalNodeChanged(String)
   ApproveEnterpriseLease(String, Int64)
   ApproveOrganization(String, String)
@@ -2485,6 +2487,7 @@ pub fn default_state() -> ConsoleState {
     operation_name: "register-model",
     operation_body: "",
     quick_deployment_id: "",
+    quick_deployment_check: QuickDeploymentIdle,
     quick_template: "",
     quick_topology: SingleMachine,
   }
@@ -8640,7 +8643,17 @@ fn model_alias_form_row(
 
 ///|
 fn quick_service_name_valid(value : String) -> Bool {
-  @contracts.valid_identifier(value.trim().to_owned(), maximum_length=128)
+  // Match the controller's deployment intent name, which becomes a DNS label.
+  let name = value.trim().to_owned()
+  name != "" &&
+  name.length() <= 58 &&
+  !name.has_prefix("-") &&
+  !name.has_suffix("-") &&
+  name.all(character => {
+    (character >= 'a' && character <= 'z') ||
+    (character >= '0' && character <= '9') ||
+    character == '-'
+  })
 }
 
 ///|
@@ -9210,6 +9223,7 @@ fn catalog_view(
       ),
     )
   }
+  let form_locked = state.quick_deployment_check.locks_form()
   let service_name_present = state.quick_deployment_id.trim() != ""
   let service_name_valid = !service_name_present ||
     quick_service_name_valid(state.quick_deployment_id)
@@ -9287,28 +9301,37 @@ fn catalog_view(
         @html.div(class="field-group", [
           @html.label(
             for_="quick-deployment-id",
-            localized(
-              state.locale,
-              "Service name (optional)",
-              "服务名称（可选）",
-            ),
+            if state.quick_deployment_check is QuickDeploymentIdle {
+              localized(
+                state.locale,
+                "Service name (optional)",
+                "服务名称（可选）",
+              )
+            } else {
+              localized(state.locale, "Service name", "服务名称")
+            },
           ),
           @html.input(
             input_type=Text,
             id="quick-deployment-id",
-            maxlength=128,
+            maxlength=58,
             attrs=if service_name_present && !service_name_valid {
               @html.Attrs::build()
+              .disabled(form_locked)
               .aria_describedby("quick-deployment-id-help")
               .aria_invalid("true")
             } else {
-              @html.Attrs::build().aria_invalid("false")
+              @html.Attrs::build().disabled(form_locked).aria_invalid("false")
             },
-            placeholder=localized(
-              state.locale,
-              "Generated automatically when empty",
-              "留空自动生成",
-            ),
+            placeholder=if state.quick_deployment_check is QuickDeploymentIdle {
+              localized(
+                state.locale,
+                "Generated automatically when empty",
+                "留空自动生成",
+              )
+            } else {
+              ""
+            },
             value=state.quick_deployment_id,
             on_input=text_command(emit, value => QuickDeploymentIdChanged(value)),
           ),
@@ -9318,8 +9341,8 @@ fn catalog_view(
               class="field-help field-error",
               localized(
                 state.locale,
-                "Use 1–128 letters, numbers, hyphens, underscores, dots, or colons.",
-                "使用 1–128 个字母、数字、连字符、下划线、点或冒号。",
+                "Use 1–58 lowercase letters, digits or hyphens. Start and end with a letter or digit.",
+                "使用 1–58 个小写字母、数字或连字符，首尾须为小写字母或数字。",
               ),
             )
           } else {
@@ -9333,6 +9356,7 @@ fn catalog_view(
           ),
           @html.select(
             id="quick-template",
+            disabled=form_locked,
             on_change=text_command(emit, value => QuickTemplateChanged(value)),
             template_options,
           ),
@@ -9351,6 +9375,7 @@ fn catalog_view(
               ),
               @html.select(
                 id="quick-topology",
+                disabled=form_locked,
                 on_change=text_command(emit, value => {
                   QuickTopologyChanged(value)
                 }),
@@ -9422,14 +9447,12 @@ fn catalog_view(
         @html.button(
           type_="button",
           class="primary-button",
-          disabled=!state.operator_authenticated ||
-            state.loading ||
-            !service_name_valid ||
-            state.quick_template == "",
+          disabled=!quick_deployment_can_submit(state),
           on_click=command(emit, SubmitQuickDeployment),
           localized(state.locale, "Deploy model service", "部署模型服务"),
         ),
       ]),
+      quick_deployment_feedback(state, emit),
     ]),
     list_controls(state, ServiceCatalog, templates, emit),
     if state.catalog_templates.length() == 0 {

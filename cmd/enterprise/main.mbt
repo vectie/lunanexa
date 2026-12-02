@@ -352,6 +352,7 @@ priv enum Outcome {
     @enterprise_ui.AccountView?,
   )
   OrganizationCreated(@enterprise_ui.SelfServiceOrganizationView)
+  OrganizationCreationChecked(String, CompanyCreationResult)
   OrganizationJoined(String)
   MachineCommerceLoaded(
     Array[@machinecommerce.MachineOfferingView],
@@ -792,6 +793,10 @@ extern "js" fn request_promise(
   #|       body: verb === "GET" ? undefined : body
   #|     });
   #|     text = await response.text();
+  #|   } catch (error) {
+  #|     if (!controller?.signal.aborted) throw error;
+  #|     if (response && !response.ok) throw new Error(`HTTP ${response.status}`);
+  #|     throw new Error("Request timed out");
   #|   } finally {
   #|     if (timer !== undefined) clearTimeout(timer);
   #|   }
@@ -1113,19 +1118,6 @@ fn company_creation_intent(
 }
 
 ///|
-async fn create_self_service_organization(
-  model : AppModel,
-  intent : SelfServiceOrganizationCreateIntent,
-) -> @enterprise_ui.SelfServiceOrganizationView {
-  let response = model.request(
-    "POST",
-    "/v1/portal/self/organizations",
-    body=intent.to_json().stringify(),
-  )
-  @json.from_json(@json.parse(response))
-}
-
-///|
 async fn join_self_service_organization(
   model : AppModel,
 ) -> @portal.EnterpriseMembership {
@@ -1145,29 +1137,6 @@ async fn join_self_service_organization(
   )
   ignore(accepted.invitation)
   accepted.membership
-}
-
-///|
-fn organization_create_command(
-  model : AppModel,
-  intent : SelfServiceOrganizationCreateIntent,
-  emit : @rabbita.Emit[AppMessage],
-) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
-    try create_self_service_organization(model, intent) catch {
-      error =>
-        Failed(
-          model.portal.locale,
-          portal_copy(
-            model.portal.locale,
-            "Unable to create the company: \{error.to_string()}",
-            "无法创建公司：\{error.to_string()}",
-          ),
-        )
-    } noraise {
-      value => OrganizationCreated(value)
-    }
-  })
 }
 
 ///|
@@ -1639,19 +1608,15 @@ async fn request_desktop_handoff(
     is Some((order_id, project_id, allowed_models)) else {
     raise Failure("the selected WebIDE model source is not active and ready")
   }
-  let response = model.request(
-    "POST",
-    "/v1/portal/self/client-handoffs",
-    body=desktop_handoff_payload(
+  let launch = request_application_handoff(
+    model,
+    desktop_handoff_payload(
       request_id,
       client.client_id,
       project_id,
       order_id,
       allowed_models,
-    ).stringify(),
-  )
-  let launch : DesktopClientHandoffLaunch = @json.from_json(
-    @json.parse(response),
+    ),
   )
   if !launch.one_time ||
     launch.client_id != client.client_id ||
@@ -1659,6 +1624,23 @@ async fn request_desktop_handoff(
     raise Failure("controller returned an invalid desktop handoff")
   }
   launch
+}
+
+///|
+async fn request_application_handoff(
+  model : AppModel,
+  body : Json,
+) -> DesktopClientHandoffLaunch {
+  @json.from_json(
+    @json.parse(
+      model.request(
+        "POST",
+        "/v1/portal/self/client-handoffs",
+        body=body.stringify(),
+        timeout_ms=20000,
+      ),
+    ),
+  )
 }
 
 ///|
@@ -1825,9 +1807,7 @@ async fn load_self(
     @json.parse(model.request("GET", "/v1/contract-documents/self/governance")),
   )
   let desktop_client : Array[@enterprise_ui.EnterpriseDesktopClient] = try {
-    let responses : Array[DesktopClientResponse] = @json.from_json(
-      @json.parse(model.request("GET", "/v1/portal/self/clients")),
-    )
+    let responses = request_application_clients(model)
     responses.map(response => {
       (
         {
@@ -1845,6 +1825,7 @@ async fn load_self(
         } : @enterprise_ui.EnterpriseDesktopClient)
     })
   } catch {
+    error if error.to_string().contains("HTTP 401") => raise error
     _ => []
   } noraise {
     value => value
@@ -5854,6 +5835,8 @@ fn update_message(
         }
       }
     }
+    Outcome(OrganizationCreationChecked(key, result)) =>
+      apply_company_creation(model, key, result, emit)
     Outcome(OrganizationCreated(created)) => {
       let organization_id = created.organization.organization_id
       let organizations = [

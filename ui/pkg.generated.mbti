@@ -112,6 +112,8 @@ pub fn pool_scope_names(ModelPoolPanel, ModelPoolView) -> Map[String, String]
 
 pub fn pool_scope_nodes(ModelPoolPanel, ModelPoolView) -> Array[String]
 
+pub fn quick_deployment_can_submit(ConsoleState) -> Bool
+
 pub fn registered_access_ready(ConsoleState) -> Bool
 
 pub fn render(ConsoleState) -> String
@@ -504,6 +506,7 @@ pub(all) enum ConsoleMessage {
   QuickTemplateChanged(String)
   QuickTopologyChanged(String)
   SubmitQuickDeployment
+  RetryQuickDeploymentRead
   PortalNodeChanged(String)
   ApproveEnterpriseLease(String, Int64)
   ApproveOrganization(String, String)
@@ -635,6 +638,7 @@ pub(all) struct ConsoleState {
   operation_name : String
   operation_body : String
   quick_deployment_id : String
+  quick_deployment_check : QuickDeploymentCheck
   quick_template : String
   quick_topology : QuickTopology
 }
@@ -1306,6 +1310,18 @@ pub fn QualifiedServiceRow::from_json(@json.Json, @json.DecodeContext) -> Self r
 pub fn QualifiedServiceRow::not_equal(Self, Self) -> Bool
 pub fn QualifiedServiceRow::to_json(Self) -> @json.Json
 pub fn QualifiedServiceRow::to_repr(Self) -> @debug.Repr
+
+#derive(Eq)
+pub(all) enum QuickDeploymentCheck {
+  QuickDeploymentIdle
+  QuickDeploymentChecking(@deployment.ModelServiceIntent, String)
+  QuickDeploymentUnconfirmed(@deployment.ModelServiceIntent)
+  QuickDeploymentMissing(String)
+  QuickDeploymentNameTaken(String)
+  QuickDeploymentRejected(String, access_denied~ : Bool)
+  QuickDeploymentResolved
+}
+pub fn QuickDeploymentCheck::locks_form(Self) -> Bool
 
 #derive(Eq, @debug.Debug)
 pub(all) enum QuickTopology {

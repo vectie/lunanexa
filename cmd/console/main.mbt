@@ -708,7 +708,7 @@ fn console_read_group_paths(
     /// Desired assignments and service deployments are read by `Deployments`
     /// and `Catalog` and by nothing else. Assignments are the only source of
     /// the deployment rows, so they travel with the pages that list them.
-    DeploymentReads => ["/v1/assignments", "/v1/service-deployments"]
+    DeploymentReads => ["/v1/assignments", SERVICE_DEPLOYMENTS_PATH]
     // Offer reads are bounded and explicitly bypass the prefetch cache.
     HostedApiReads => []
     ContractReads =>
@@ -1168,7 +1168,7 @@ fn quick_deployment_intent(
     is Some(template) else {
     return None
   }
-  Some({
+  let intent : @deployment.ModelServiceIntent = {
     version: @contracts.contract_version,
     idempotency_key: "console:\{deployment_id}",
     deployment_id,
@@ -1178,7 +1178,12 @@ fn quick_deployment_intent(
     lease_duration_ms: 86400000L,
     promote_when_ready: false,
     topology_profile: state.quick_topology.topology_profile(),
-  })
+  }
+  try @deployment.validate_intent(intent) catch {
+    _ => None
+  } noraise {
+    _ => Some(intent)
+  }
 }
 
 ///|
@@ -1507,6 +1512,7 @@ async fn load_console(
     operation_name: "register-model",
     operation_body: "",
     quick_deployment_id: "",
+    quick_deployment_check: QuickDeploymentIdle,
     quick_template: catalog_templates
     .get(0)
     .map(catalog_template_key)
@@ -1914,7 +1920,7 @@ async fn load_console_deployment_reads(
   )
   let service_deployments : Array[@deployment.DeploymentOperation] = @json.from_json(
     parse_console_json(
-      request("GET", endpoint, "/v1/service-deployments", token),
+      request("GET", endpoint, SERVICE_DEPLOYMENTS_PATH, token),
     ),
   )
   let services = load_model_service_rows(endpoint, token)
@@ -2579,6 +2585,7 @@ priv enum LoadOutcome {
   AccessGrantChecked(String, AccessGrantCheckResult)
   MembershipRevocationChecked(String, MembershipRevocationResult)
   EnterpriseLeaseReviewChecked(String, String, EnterpriseLeaseReviewResult)
+  QuickDeploymentChecked(String, String, QuickDeploymentResult)
   AccountChangeChecked(String, AccountChangeResult)
   ModelServiceUpdated(String, ModelServiceUpdate)
   HostedApiOfferStateChanged(String, HostedApiOfferUpdate)
@@ -2763,6 +2770,7 @@ fn merge_loaded_console(
       },
     },
     quick_deployment_id: current.quick_deployment_id,
+    quick_deployment_check: current.quick_deployment_check,
     quick_template: if current.quick_template == "" {
       loaded.quick_template
     } else {
@@ -4301,6 +4309,7 @@ fn console_session_lost(model : AppModel) -> AppModel {
       membership_check: MembershipIdle,
       account_check: AccountCheckIdle,
       lease_review: LeaseReviewIdle,
+      quick_deployment_check: QuickDeploymentIdle,
       confirmation: None,
       capacity_planner: @capacity_planner.interrupt_refresh(
         model.console.capacity_planner,
@@ -4335,7 +4344,10 @@ fn update_live(
       let console = if session.session_token == model.credential {
         model.console
       } else {
-        clear_contract_approval_request(model.console)
+        {
+          ..clear_contract_approval_request(model.console),
+          quick_deployment_check: QuickDeploymentIdle,
+        }
       }
       let next = {
         ..model,
@@ -4428,6 +4440,7 @@ fn update_live(
           console: {
             ..clear_contract_approval_request(model.console),
             operator_authenticated: false,
+            quick_deployment_check: QuickDeploymentIdle,
             capacity_planner: @capacity_planner.interrupt_refresh(
               model.console.capacity_planner,
             ),
@@ -4447,6 +4460,7 @@ fn update_live(
           console: {
             ..clear_contract_approval_request(model.console),
             operator_authenticated: false,
+            quick_deployment_check: QuickDeploymentIdle,
             capacity_planner: @capacity_planner.interrupt_refresh(
               model.console.capacity_planner,
             ),
@@ -5474,7 +5488,10 @@ fn update_live(
     }
     Outcome(LoadFailed(dispatched_locale, message, authentication_rejected~)) => {
       let console = if authentication_rejected {
-        clear_contract_approval_request(model.console)
+        {
+          ..clear_contract_approval_request(model.console),
+          quick_deployment_check: QuickDeploymentIdle,
+        }
       } else {
         model.console
       }
@@ -5933,6 +5950,8 @@ fn update_live(
       apply_membership_revocation(model, id, result)
     Outcome(EnterpriseLeaseReviewChecked(id, credential, result)) =>
       apply_enterprise_lease_read(model, id, credential, result)
+    Outcome(QuickDeploymentChecked(id, credential, result)) =>
+      apply_quick_deployment_result(model, id, credential, result, emit)
     Outcome(AccountChangeChecked(id, result)) =>
       apply_account_change(model, id, result, emit)
     Outcome(HostedApiOfferStateChanged(read_id, result)) =>
@@ -8139,6 +8158,10 @@ fn update_live(
         { ..model, console: { ..model.console, operation_body: value, }, },
         @rabbita.none,
       )
+    Console(QuickDeploymentIdChanged(_))
+    | Console(QuickTemplateChanged(_))
+    | Console(QuickTopologyChanged(_)) if model.console.quick_deployment_check.locks_form() =>
+      (model, @rabbita.none)
     Console(QuickDeploymentIdChanged(value)) =>
       (
         { ..model, console: { ..model.console, quick_deployment_id: value, }, },
@@ -8177,63 +8200,9 @@ fn update_live(
       decide_enterprise_lease(model, request_id, generation, None, emit)
     Console(RetryEnterpriseLeaseRead) =>
       retry_enterprise_lease_read(model, emit)
-    Console(SubmitQuickDeployment) => {
-      let prepared = quick_deployment_named(
-        model.console,
-        random_identifier("service"),
-      )
-      guard quick_deployment_intent(prepared, current_unix_ms()) is Some(intent) else {
-        return (
-          {
-            ..model,
-            console: {
-              ..model.console,
-              error_message: Some(
-                console_copy(
-                  model.console.locale,
-                  "Choose an approved template and a valid service name.",
-                  "请选择已批准模板和有效服务名称。",
-                ),
-              ),
-            },
-          },
-          @rabbita.none,
-        )
-      }
-      let deployment_id = intent.deployment_id
-      let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
-        try
-          request(
-            "POST",
-            model.endpoint,
-            "/v1/service-deployments",
-            model.credential,
-            body=intent.to_json().stringify(),
-          )
-        catch {
-          _ =>
-            ActionFailed(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "Deployment preflight blocked or rejected this model service.",
-                "部署预检阻止或拒绝了此模型服务。",
-              ),
-            )
-        } noraise {
-          _ =>
-            ActionComplete(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "Model service \{deployment_id} entered reconciliation.",
-                "模型服务 \{deployment_id} 已进入协调流程。",
-              ),
-            )
-        }
-      })
-      ({ ..model, console: { ..prepared, loading: true, }, }, cmd)
-    }
+    Console(SubmitQuickDeployment) => submit_quick_deployment(model, emit)
+    Console(RetryQuickDeploymentRead) =>
+      retry_quick_deployment_read(model, emit)
     Console(SubmitOperation) => {
       let (verb, path, inference) = match model.console.operation_name {
         "issue-enrollment-token" => ("POST", "/v1/enrollment/tokens", false)

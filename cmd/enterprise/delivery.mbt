@@ -1,4 +1,14 @@
 ///|
+let delivery_read_timeout_ms = 10000
+
+///|
+fn delivery_read_remaining(deadline : Int64) -> Int32 raise {
+  let remaining = deadline - current_unix_ms()
+  guard remaining > 0L else { fail("Delivery status read timed out") }
+  remaining.min(delivery_read_timeout_ms.to_int64()).to_int()
+}
+
+///|
 fn delivery_command(
   model : AppModel,
   action : @enterprise_ui.DeliveryMessage?,
@@ -54,6 +64,7 @@ fn delivery_command(
                 "POST",
                 "/v1/portal/self/undertaking-workspace",
                 body="{}",
+                timeout_ms=30000,
               ),
             )
           Some(Start) => {
@@ -74,6 +85,7 @@ fn delivery_command(
                 "POST",
                 "/v1/portal/self/deliveries",
                 body=body.stringify(),
+                timeout_ms=30000,
               ),
             )
           }
@@ -95,18 +107,26 @@ fn delivery_command(
                 "POST",
                 "/v1/portal/self/deliveries/\{id}\{suffix}",
                 body=body.stringify(),
+                timeout_ms=30000,
               ),
             )
           }
           _ => ()
         }
+        let deadline = current_unix_ms() + 15000L
         // Enterprise model control belongs to the organization administrator;
         // personal deliveries require Developer access. A missing personal
         // lease must not hide the shared model's status or stop action.
         let operations : Array[@enterprise_ui.DeliveryView]? = try
           Some(
             @json.from_json(
-              @json.parse(model.request("GET", "/v1/portal/self/deliveries")),
+              @json.parse(
+                model.request(
+                  "GET",
+                  "/v1/portal/self/deliveries",
+                  timeout_ms=delivery_read_remaining(deadline),
+                ),
+              ),
             ),
           )
         catch {
@@ -118,7 +138,11 @@ fn delivery_command(
         let (options, option_error) : (@enterprise_ui.DeliveryOptions, String?) = (
           @json.from_json(
             @json.parse(
-              model.request("GET", "/v1/portal/self/delivery-options"),
+              model.request(
+                "GET",
+                "/v1/portal/self/delivery-options",
+                timeout_ms=delivery_read_remaining(deadline),
+              ),
             ),
           ),
           None,
@@ -147,7 +171,9 @@ fn delivery_command(
           model.portal.route == MachineAccess ||
           model.portal.route == DesktopIde {
           try {
-            let services = model.read_company_models()
+            let services = model.read_company_models(
+              timeout_ms=delivery_read_remaining(deadline),
+            )
             (
               selected_company_model(panel.external_model, services),
               services,
@@ -183,7 +209,11 @@ fn delivery_command(
           Some(
             @json.from_json(
               @json.parse(
-                model.request("GET", "/v1/portal/self/undertaking-workspace"),
+                model.request(
+                  "GET",
+                  "/v1/portal/self/undertaking-workspace",
+                  timeout_ms=delivery_read_remaining(deadline),
+                ),
               ),
             ),
           )
@@ -204,11 +234,19 @@ fn delivery_command(
           Err("HTTP 401 Unauthenticated")
         _ =>
           Err(
-            portal_copy(
-              model.portal.locale,
-              "Unable to update the delivery. Refresh its status before retrying; no additional resources are requested by refresh.",
-              "无法更新服务交付。请先刷新状态再重试；刷新不会申请额外资源。",
-            ),
+            if action is Some(_) {
+              portal_copy(
+                model.portal.locale,
+                "Delivery update unconfirmed. Refresh its status before retrying.",
+                "交付操作结果待确认，请先刷新状态。",
+              )
+            } else {
+              portal_copy(
+                model.portal.locale,
+                "Delivery status is unavailable. Refresh to try again.",
+                "暂时无法读取交付状态，请刷新。",
+              )
+            },
           )
       }
     },
@@ -229,19 +267,7 @@ fn delivery_poll_command(
     model.portal.deliveries.loading {
     return @rabbita.none
   }
-  let panel = model.portal.deliveries
-  if panel.error is Some(_) ||
-    panel.operations_stale ||
-    !panel.operations.any(operation => {
-      (model.portal.route != Models || operation.kind == "ModelApi") &&
-      (
-        operation.stage == "Reserving" ||
-        operation.stage == "PreparingModel" ||
-        operation.stage == "LoadingModel" ||
-        operation.stage == "StartingWorkspace" ||
-        operation.stage == "Stopping"
-      )
-    }) {
+  if !delivery_progress_pending(model.portal.deliveries, model.portal.route) {
     return company_model_poll_command(model, emit)
   }
   @rabbita.perform(
@@ -260,6 +286,25 @@ fn delivery_poll_command(
       }
     },
   )
+}
+
+///|
+fn delivery_progress_pending(
+  panel : @enterprise_ui.DeliveryPanel,
+  route : @enterprise_ui.EnterpriseRoute,
+) -> Bool {
+  // Launch options or ancillary model status can be unavailable while the
+  // authoritative delivery list is still current and making progress.
+  !panel.operations_stale &&
+  panel.operations.any(operation => {
+    (route != Models || operation.kind == "ModelApi") &&
+    operation.stage
+    is ("Reserving"
+    | "PreparingModel"
+    | "LoadingModel"
+    | "StartingWorkspace"
+    | "Stopping")
+  })
 }
 
 ///|
@@ -291,9 +336,7 @@ fn delivery_workspace_command(
           is Some(operation) else {
           raise Failure("delivery unavailable")
         }
-        let clients : Array[DesktopClientResponse] = @json.from_json(
-          @json.parse(model.request("GET", "/v1/portal/self/clients")),
-        )
+        let clients = request_application_clients(model)
         guard clients.iter().find_first(client => client.client_id == client_id)
           is Some(client) else {
           raise Failure("public workspace integration unavailable")
@@ -311,15 +354,7 @@ fn delivery_workspace_command(
           ),
           "delivery_id": operation_id,
         }
-        let launch : DesktopClientHandoffLaunch = @json.from_json(
-          @json.parse(
-            model.request(
-              "POST",
-              "/v1/portal/self/client-handoffs",
-              body=body.stringify(),
-            ),
-          ),
-        )
+        let launch = request_application_handoff(model, body)
         if !launch.one_time ||
           launch.client_id != client.client_id ||
           launch.handoff_expires_unix_ms <= current_unix_ms() ||
@@ -337,7 +372,8 @@ fn delivery_workspace_command(
         }
         Ok(launch)
       } catch {
-        error if error.to_string().contains("HTTP 401") =>
+        error if error.to_string().contains("HTTP 401") ||
+          error.to_string().contains("Request timed out") =>
           Err(error.to_string())
         _ =>
           Err(
