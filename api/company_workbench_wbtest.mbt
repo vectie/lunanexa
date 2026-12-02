@@ -142,8 +142,8 @@ async test "company workbench binds session, key, model and accounting to its se
     for
       (scope, capability) in [
         (tenant, @workspace.TextGenerate),
-        ("other-workbench-tenant", @workspace.VideoGenerate),
-        ("trial-tenant-example", @workspace.TextGenerate),
+        ("other-workbench-tenant", VideoGenerate),
+        ("trial-tenant-example", TextGenerate),
       ] {
       ignore(
         directory.issue_access_grant(
