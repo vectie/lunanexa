@@ -705,6 +705,11 @@ fn AccountStore::invitation_secret(
 }
 
 ///|
+fn invitation_recipient(email : String) -> StringView {
+  email.trim().to_lower()
+}
+
+///|
 pub async fn AccountStore::issue_invitation(
   self : AccountStore,
   intent : AccountInvitationIntent,
@@ -721,6 +726,7 @@ pub async fn AccountStore::issue_invitation(
     intent.expires_unix_ms - now_unix_ms > 2592000000L {
     raise InvalidInput("invalid account invitation")
   }
+  let recipient = invitation_recipient(intent.email)
   let secret = self.invitation_secret(intent, now_unix_ms)
   self.mutex.acquire()
   defer self.mutex.release()
@@ -732,7 +738,9 @@ pub async fn AccountStore::issue_invitation(
     self.invitations
     .values()
     .any(invitation => {
-      invitation.email.to_lower() == intent.email.to_lower() &&
+      invitation.tenant_ref == intent.tenant_ref &&
+      invitation.organization_id == intent.organization_id &&
+      invitation_recipient(invitation.email) == recipient &&
       invitation.consumed_unix_ms is None &&
       invitation.expires_unix_ms > now_unix_ms
     }) {
@@ -801,7 +809,8 @@ pub async fn AccountStore::accept_invitation(
     }
   }
   guard matched is Some(invitation) &&
-    invitation.email.to_lower() == account.email.to_lower() else {
+    invitation_recipient(invitation.email) ==
+    invitation_recipient(account.email) else {
     raise Unauthorized
   }
   let consumed = match invitation.consumed_account_id {
@@ -874,7 +883,8 @@ pub async fn AccountStore::register_with_invitation(
       }
     }
     guard matched is Some(invitation) else { raise Unauthorized }
-    if invitation.email.to_lower() != identity_email.to_lower() {
+    if invitation_recipient(invitation.email) !=
+      invitation_recipient(identity_email) {
       raise Unauthorized
     }
     if invitation.expires_unix_ms <= now_unix_ms {
@@ -895,7 +905,8 @@ pub async fn AccountStore::register_with_invitation(
           Some(existing) =>
             if existing.identity_issuer != identity_issuer ||
               existing.identity_subject_sha256 != external_digest ||
-              existing.email.to_lower() != identity_email.to_lower() ||
+              invitation_recipient(existing.email) !=
+              invitation_recipient(identity_email) ||
               existing.state != Active ||
               !role_allows(existing.roles, EnterpriseUser) {
               raise AlreadyExists(account_id)
@@ -916,7 +927,7 @@ pub async fn AccountStore::register_with_invitation(
               identity_issuer,
               identity_subject_sha256: external_digest,
               display_name,
-              email: invitation.email,
+              email: invitation.email.trim().to_owned(),
               identity_receipt: "invitation:\{invitation.invitation_id}",
               roles: [EnterpriseUser],
               state: Active,

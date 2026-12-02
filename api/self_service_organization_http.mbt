@@ -659,14 +659,15 @@ async fn ApiService::issue_self_service_invitation(
     )
   }
   let now = @async.now()
-  let invitation_id = "member-invite-\{digest_hex("\{account.account_id}\n\{email}\n\{now}")[:24]}"
+  let membership = view.membership
+  let invitation_id = "member-invite-\{digest_hex("\{account.account_id}\n\{membership.tenant_ref}\n\{membership.organization_id}\n\{email}\n\{now}")[:24]}"
   let issued = try
     accounts.issue_invitation(
       {
         invitation_id,
         email,
-        organization_id: view.membership.organization_id,
-        tenant_ref: view.membership.tenant_ref,
+        organization_id: membership.organization_id,
+        tenant_ref: membership.tenant_ref,
         project_id: project.project_id,
         created_by: account.subject_ref,
         expires_unix_ms: now + 604800000L,
@@ -674,6 +675,11 @@ async fn ApiService::issue_self_service_invitation(
       now,
     )
   catch {
+    @account.AccountError::AlreadyExists(_) =>
+      return api_error(
+        409, "MemberInvitationAlreadyPending", "a pending invitation already exists for this recipient in this company",
+        false,
+      )
     error => return account_error(error)
   } noraise {
     value => value

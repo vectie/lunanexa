@@ -100,6 +100,11 @@ Key creation uses the open form's membership as a precondition. An explicit
 membership conflict closes the form, clears company data and refreshes the same
 company. Outdated replies and revealed secrets must not follow a rejoin.
 
+Pending invitations are unique for the exact company, tenant and normalized
+recipient. Use those same fields when deriving the invitation ID and matching
+its receipt. Two companies can invite the same account independently. A
+duplicate must stay beside the email field and must not reset another workflow.
+
 The minimal controller image has no `sha256sum`. After a host-binary rollout,
 verify the ready Deployment's hostPath and hash that mounted source on the
 management host. Check pod readiness and compare live service observations

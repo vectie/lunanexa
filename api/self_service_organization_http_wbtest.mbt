@@ -620,7 +620,7 @@ async test "self-service organizations are session-bound idempotent and multi-or
   )
   let review_path = "/v1/commercial/organizations/\{second.organization.organization_id}:approve"
   assert_eq(
-    service.handle(
+    recovered.handle(
       Post,
       review_path,
       operator_headers,
@@ -628,7 +628,7 @@ async test "self-service organizations are session-bound idempotent and multi-or
     ).status,
     409,
   )
-  let approval = service.handle(
+  let approval = recovered.handle(
     Post,
     review_path,
     operator_headers,
@@ -636,7 +636,7 @@ async test "self-service organizations are session-bound idempotent and multi-or
   )
   assert_eq(approval.status, 200)
   assert_eq(
-    service.commercial_store
+    recovered.commercial_store
     .organization(second.organization.organization_id)
     .unwrap().state,
     Active,
@@ -645,16 +645,101 @@ async test "self-service organizations are session-bound idempotent and multi-or
     "Authorization": "Bearer \{session.secret}",
     "X-LunaNexa-Organization": second.organization.organization_id,
   }
-  let invitation_issue = service.handle(
+  let first_invitation = recovered.handle(
+    Post,
+    "/v1/portal/self/invitations",
+    selected_headers,
+    "{\"email\":\" New-Member@example.invalid \"}",
+  )
+  assert_eq(first_invitation.status, 201)
+  let second_invitation = recovered.handle(
     Post,
     "/v1/portal/self/invitations",
     second_headers,
     "{\"email\":\"new-member@example.invalid\"}",
   )
-  assert_eq(invitation_issue.status, 201)
-  assert_true(invitation_issue.body.contains("lnxi_"))
+  assert_eq(second_invitation.status, 201)
+  let duplicate = recovered.handle(
+    Post,
+    "/v1/portal/self/invitations",
+    selected_headers,
+    "{\"email\":\"NEW-MEMBER@EXAMPLE.INVALID\"}",
+  )
+  assert_eq(duplicate.status, 409)
+  assert_true(duplicate.body.contains("MemberInvitationAlreadyPending"))
+  assert_false(duplicate.body.contains("lnxi_"))
+  let first_issued : @account.IssuedAccountInvitation = @json.from_json(
+    @json.parse(first_invitation.body),
+  )
+  let second_issued : @account.IssuedAccountInvitation = @json.from_json(
+    @json.parse(second_invitation.body),
+  )
+  assert_true(
+    first_issued.invitation.invitation_id !=
+    second_issued.invitation.invitation_id,
+  )
+  assert_true(first_issued.secret != second_issued.secret)
+  let recipient = accounts.register_open(
+    "https://identity.example/realms/lunanexa",
+    "provider-subject-new-company-member",
+    "new-company-member-registration",
+    "New Company Member",
+    "new-member@example.invalid",
+    60000L,
+    @async.now(),
+  )
+  let member_headers = { "Authorization": "Bearer \{recipient.session.secret}" }
+  for (issued, company) in [(first_issued, first), (second_issued, second)] {
+    assert_eq(
+      issued.invitation.organization_id,
+      company.organization.organization_id,
+    )
+    assert_eq(issued.invitation.tenant_ref, company.membership.tenant_ref)
+    assert_eq(Some(issued.invitation.project_id), company.default_project_id)
+    let accept_body = ToJson::to_json(TestSelfServiceInvitationAcceptanceIntent::{
+      invitation_secret: issued.secret,
+    }).stringify()
+    assert_eq(
+      recovered.handle(
+        Post,
+        "/v1/portal/self/invitations:accept",
+        { "Authorization": "Bearer \{developer_session.secret}" },
+        accept_body,
+      ).status,
+      401,
+    )
+    let accepted = recovered.handle(
+      Post,
+      "/v1/portal/self/invitations:accept",
+      member_headers,
+      accept_body,
+    )
+    assert_eq(accepted.status, 201)
+    let joined : TestSelfServiceInvitationAcceptanceView = @json.from_json(
+      @json.parse(accepted.body),
+    )
+    assert_eq(joined.invitation.invitation_id, issued.invitation.invitation_id)
+    assert_eq(
+      joined.membership.organization_id,
+      company.organization.organization_id,
+    )
+    assert_eq(joined.membership.tenant_ref, company.membership.tenant_ref)
+    assert_eq(joined.membership.subject_ref, recipient.account.subject_ref)
+    assert_eq(joined.membership.roles, [Developer])
+  }
+  let member_companies = recovered.handle(
+    Get,
+    "/v1/portal/self/organizations",
+    member_headers,
+    "",
+  )
+  assert_eq(member_companies.status, 200)
+  let member_view : TestSelfServiceOrganizationsView = @json.from_json(
+    @json.parse(member_companies.body),
+  )
+  assert_eq(member_view.organizations.length(), 2)
   assert_eq(
-    service.handle(
+    recovered.handle(
       Post,
       "/v1/portal/self/invitations",
       {

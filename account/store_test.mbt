@@ -409,7 +409,7 @@ async test "enterprise invitation self-registration is hashed durable and role b
   let issued = store.issue_invitation(
     {
       invitation_id: "invitation-one",
-      email: "invited@example.invalid",
+      email: " invited@example.invalid ",
       organization_id: "organization-one",
       tenant_ref: "tenant-one",
       project_id: "project-one",
@@ -486,7 +486,7 @@ async test "an existing account accepts one email-bound invitation idempotently"
   let issued = store.issue_invitation(
     {
       invitation_id: "invitation-existing",
-      email: "EXISTING@example.invalid",
+      email: " EXISTING@example.invalid ",
       organization_id: "organization-existing",
       tenant_ref: "tenant-existing",
       project_id: "project-existing",

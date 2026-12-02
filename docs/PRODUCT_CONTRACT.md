@@ -427,7 +427,11 @@ company appears in the operator's Users & Access review queue. A platform
 operator can approve its submitted legal profile in the UI; this activates
 the company but does not approve any machine, payment or model. The creator
 has `OrganizationAdministrator` authority and can issue one-time,
-email-bound Developer invitations in the enterprise UI. Each member's WebIDE
+email-bound Developer invitations in the enterprise UI. Pending invitations
+are unique per tenant, company, and recipient email, so the same person can
+receive invitations from multiple companies. A second pending invitation in the
+same company returns HTTP 409 with code `MemberInvitationAlreadyPending`.
+Each member's WebIDE
 and saved application work is personal; machine leases and model endpoints
 belong to the selected company and may be shared under its authorization.
 
