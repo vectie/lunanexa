@@ -287,6 +287,7 @@ test "paid WebIDE selection pins project and model and never silently falls back
     deployment_ref: Some("paid-deployment"),
     generation: 1L,
     updated_unix_ms: 100L,
+    closeout_pending: false,
   }
   let state = {
     ..demo,

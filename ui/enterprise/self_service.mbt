@@ -135,6 +135,7 @@ pub(all) struct SelfServiceOrderView {
   deployment_ref : String?
   generation : Int64
   updated_unix_ms : Int64
+  closeout_pending : Bool
 }
 
 ///| Payment-provider projection returned with a newly created machine order.
@@ -315,6 +316,7 @@ fn demo_self_service_state(now_unix_ms : Int64) -> SelfServiceState {
     deployment_ref: Some("deployment-qwen-demo"),
     generation: 3L,
     updated_unix_ms: now_unix_ms - 30000L,
+    closeout_pending: false,
   }
   {
     ..default_self_service_state(),
@@ -2150,7 +2152,8 @@ fn contract_payment_step(
               ),
             ]),
             match checkout_url {
-              Some(url) if order.status == AwaitingPayment =>
+              Some(url) if order.status == AwaitingPayment &&
+                !order.closeout_pending =>
                 @html.div(class="gate-actions", [
                   @html.a(
                     class="primary-button action-link",
@@ -2170,6 +2173,7 @@ fn contract_payment_step(
               _ if state.self_service.checkout_repair is Some(repair) &&
                 repair.order_id == order.order_id &&
                 repair.missing_record_confirmed &&
+                !order.closeout_pending &&
                 order.status == AwaitingPayment =>
                 @html.div(class="gate-actions", [
                   @html.button(
@@ -2199,7 +2203,7 @@ fn contract_payment_step(
                   class="primary-button",
                   disabled=refreshing,
                   on_click=self_service_command(emit, RefreshMachineOrders),
-                  if order.status == AwaitingPayment {
+                  if order.status == AwaitingPayment && !order.closeout_pending {
                     enterprise_copy(state.locale, RefreshPaymentStatus)
                   } else {
                     enterprise_copy(state.locale, RefreshOrder)
@@ -2223,7 +2227,7 @@ fn contract_payment_step(
           } else {
             @html.nothing
           },
-          if order.status == AwaitingPayment {
+          if order.status == AwaitingPayment && !order.closeout_pending {
             @html.button(
               type_="button",
               class="danger-button",
@@ -2248,7 +2252,8 @@ fn contract_payment_step(
       @html.button(
         type_="button",
         class="quiet-button",
-        disabled=refreshing,
+        disabled=refreshing ||
+          state.self_service.order.map_or(false, order => order.closeout_pending),
         on_click=self_service_command(emit, PreviousSelfServiceStep),
         enterprise_copy(state.locale, BackToQuote),
       ),
@@ -2403,7 +2408,7 @@ fn provisioning_step(
               @html.nothing
             },
           ]),
-          if order.status == ActiveOrder {
+          if order.status == ActiveOrder && !order.closeout_pending {
             @html.div(class="wizard-actions", [
               @html.button(
                 type_="button",
@@ -2435,14 +2440,20 @@ fn provisioning_step(
                 enterprise_copy(state.locale, TerminateService),
               ),
             ])
-          } else {
+          } else if !order.closeout_pending {
             @html.p(
               class="inline-state",
               attrs=@html.Attrs::build().role("status").aria_live("polite"),
               enterprise_copy(state.locale, YouCanSafelyLeaveThisPage),
             )
+          } else {
+            @html.nothing
           },
-          if order.status == PaymentSettled || order.status == ProvisioningOrder {
+          if !order.closeout_pending &&
+            (
+              order.status == PaymentSettled ||
+              order.status == ProvisioningOrder
+            ) {
             @html.button(
               type_="button",
               class="danger-button",
@@ -2516,6 +2527,26 @@ fn self_service_view(
         class="notice is-error",
         attrs=@html.Attrs::build().role("alert"),
         error,
+      )
+    } else if state.self_service.order.map_or(false, order => {
+        order.closeout_pending
+      }) {
+      @html.div(
+        class="notice is-warning",
+        attrs=@html.Attrs::build().role("status").aria_live("polite"),
+        if state.self_service.action_loading {
+          copy(
+            state.locale,
+            "Checking order status…",
+            "正在核对订单状态…",
+          )
+        } else {
+          copy(
+            state.locale,
+            "The order result is still unknown. Refresh its status.",
+            "订单结果尚未确认，请刷新状态。",
+          )
+        },
       )
     } else {
       @html.nothing

@@ -362,7 +362,10 @@ priv enum Outcome {
   MachineQuoteLoaded(@machinecommerce.MachineQuote)
   MachineTermsAccepted
   MachineOrderResolved(String, MachineOrderSubmissionResult)
-  MachineOrderUpdated(@machinecommerce.MachineOrder, String)
+  MachineOrderCloseoutChecked(
+    @enterprise_ui.SelfServiceOrderView,
+    MachineOrderCloseoutResult,
+  )
   Loaded(
     Int64,
     @portal.EnterpriseSelfView,
@@ -1348,6 +1351,7 @@ fn machine_order_view(
     deployment_ref: order.target_deployment_ref,
     generation: order.generation,
     updated_unix_ms: order.updated_unix_ms,
+    closeout_pending: false,
   }
 }
 
@@ -1657,63 +1661,6 @@ fn machine_order_creation_intent(
     idempotency_key: "order-create-" + fingerprint[7:].to_owned(),
     quote_id,
   }
-}
-
-///|
-async fn update_machine_order(
-  model : AppModel,
-  order_id : String,
-  generation : Int64,
-  action : String,
-) -> @machinecommerce.MachineOrder {
-  let intent : SelfServiceMachineOrderAction = {
-    idempotency_key: random_identifier("order-" + action),
-    expected_generation: generation,
-    reason: if action == "cancel" {
-      "Customer requested cancellation from enterprise self-service"
-    } else {
-      "Customer requested termination from enterprise self-service"
-    },
-  }
-  @json.from_json(
-    @json.parse(
-      model.request(
-        "POST",
-        "/v1/portal/self/machine-orders/" + order_id + "/" + action,
-        body=intent.to_json().stringify(),
-      ),
-    ),
-  )
-}
-
-///|
-fn machine_order_action_command(
-  model : AppModel,
-  order_id : String,
-  generation : Int64,
-  action : String,
-  emit : @rabbita.Emit[AppMessage],
-) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
-    try update_machine_order(model, order_id, generation, action) catch {
-      error =>
-        Failed(
-          model.portal.locale,
-          portal_copy(
-            model.portal.locale,
-            "Unable to \{action} the machine order: \{error.to_string()}",
-            (if action == "cancel" {
-              "无法取消机器订单："
-            } else {
-              "无法终止机器订单："
-            }) +
-            "\{error.to_string()}",
-          ),
-        )
-    } noraise {
-      order => MachineOrderUpdated(order, action)
-    }
-  })
 }
 
 ///|
@@ -4444,6 +4391,12 @@ fn update_message(
         (next, organization_bootstrap_command(next, emit))
       }
     }
+    Portal(SelfService(ResumeMachineOrder(_)))
+    | Portal(SelfService(RestartSelfService))
+    | Portal(SelfService(SelectProduct(_))) if model.portal.self_service.action_loading &&
+      model.portal.self_service.order.map_or(false, order => {
+        order.closeout_pending
+      }) => (model, @rabbita.none)
     Portal(SelfService(ResumeMachineOrder(order_id))) => {
       let portal = model.portal.update(
         SelfService(ResumeMachineOrder(order_id)),
@@ -4451,10 +4404,17 @@ fn update_message(
       let next = { ..model, portal, }
       if model.demo_mode {
         (next, @rabbita.none)
+      } else if portal.self_service.order is Some(order) &&
+        order.closeout_pending {
+        update(next, Portal(SelfService(RefreshMachineOrders)), emit)
       } else {
         (next, machine_commerce_command(next, emit))
       }
     }
+    Portal(SelfService(PreviousSelfServiceStep)) if model.portal.self_service.order.map_or(
+        false,
+        order => order.closeout_pending,
+      ) => (model, @rabbita.none)
     Portal(SelfService(PreviousSelfServiceStep)) if (
         model.portal.self_service.step == Quote ||
         (
@@ -4499,7 +4459,13 @@ fn update_message(
       }
       let portal = model.portal.update(SelfService(action))
       let next = { ..model, portal, }
-      (next, machine_commerce_command(next, emit))
+      if action == RefreshMachineOrders &&
+        portal.self_service.order is Some(order) &&
+        order.closeout_pending {
+        (next, machine_order_closeout_command(next, order, None, emit))
+      } else {
+        (next, machine_commerce_command(next, emit))
+      }
     }
     Portal(SelfService(RequestQuote)) => {
       let state = model.portal.self_service
@@ -4670,6 +4636,7 @@ fn update_message(
         repair.missing_record_confirmed &&
         state.order is Some(order) &&
         order.order_id == order_id &&
+        !order.closeout_pending &&
         order.status == AwaitingPayment &&
         state.quote is Some(quote) &&
         quote.quote_id == order.quote_id &&
@@ -4695,6 +4662,7 @@ fn update_message(
         model.portal.self_service.order is Some(order) &&
         order.order_id == order_id &&
         order.generation == generation &&
+        !order.closeout_pending &&
         (
           order.status == AwaitingPayment ||
           order.status == PaymentSettled ||
@@ -4729,12 +4697,7 @@ fn update_message(
           @rabbita.none,
         )
       } else {
-        (
-          next,
-          machine_order_action_command(
-            next, order_id, generation, "cancel", emit,
-          ),
-        )
+        start_machine_order_closeout(next, order, CancelOrder, emit)
       }
     }
     Portal(SelfService(TerminateMachineOrder(order_id, generation))) => {
@@ -4742,6 +4705,7 @@ fn update_message(
         model.portal.self_service.order is Some(order) &&
         order.order_id == order_id &&
         order.generation == generation &&
+        !order.closeout_pending &&
         order.status == ActiveOrder else {
         return (model, @rabbita.none)
       }
@@ -4776,12 +4740,7 @@ fn update_message(
           @rabbita.none,
         )
       } else {
-        (
-          next,
-          machine_order_action_command(
-            next, order_id, generation, "terminate", emit,
-          ),
-        )
+        start_machine_order_closeout(next, order, TerminateOrder, emit)
       }
     }
     Portal(SubmitApiKeyIssue) => {
@@ -5954,7 +5913,11 @@ fn update_message(
     ) => {
       let rental = model.portal.self_service
       let offerings = raw_offerings.map(machine_offering_view)
-      let orders = raw_orders.map(order => machine_order_view(order, offerings))
+      let orders = refresh_machine_order_history(
+        rental.orders,
+        raw_orders,
+        offerings,
+      )
       let preferred_id = rental.order.map(value => value.order_id)
       let current = match preferred_id {
         Some(order_id) =>
@@ -5963,12 +5926,27 @@ fn update_message(
       }
       let selected_raw = raw_orders
         .iter()
-        .find_first(order => Some(order.order_id) == preferred_id)
-      let checkout = checkout_for_order(
-        selected_raw,
-        provider_requests,
-        current_unix_ms(),
-      )
+        .find_first(order => {
+          current.map_or(false, view => {
+            order.order_id == view.order_id &&
+            order.generation == view.generation &&
+            !view.closeout_pending
+          })
+        })
+      let checking_closeout = current.map_or(false, order => {
+        order.closeout_pending
+      })
+      let checkout = if selected_raw is Some(_) {
+        checkout_for_order(selected_raw, provider_requests, current_unix_ms())
+      } else {
+        current.bind(order => {
+          if !order.closeout_pending && order.status == AwaitingPayment {
+            rental.checkout
+          } else {
+            None
+          }
+        })
+      }
       let checking_order = rental.order_recovery_quote_id is Some(quote_id) &&
         rental.quote.map(quote => quote.quote_id) == Some(quote_id)
       let next = {
@@ -6008,8 +5986,9 @@ fn update_message(
                 .map(_ => { ..repair, missing_record_confirmed: true, })
               }
             }),
-            action_loading: checking_order && rental.action_loading,
-            action_error: if checking_order {
+            action_loading: (checking_order || checking_closeout) &&
+            rental.action_loading,
+            action_error: if checking_order || checking_closeout {
               rental.action_error
             } else {
               None
@@ -6065,53 +6044,8 @@ fn update_message(
       )
     Outcome(MachineOrderResolved(quote_id, result)) =>
       apply_machine_order_submission(model, quote_id, result, emit)
-    Outcome(MachineOrderUpdated(raw_order, action)) => {
-      let order = machine_order_view(
-        raw_order,
-        model.portal.self_service.offerings,
-      )
-      let orders = [
-        order,
-        ..model.portal.self_service.orders.filter(value => {
-          value.order_id != order.order_id
-        }),
-      ]
-      (
-        {
-          ..model,
-          portal: {
-            ..model.portal,
-            self_service: {
-              ..model.portal.self_service,
-              order: Some(order),
-              orders,
-              step: Provisioning,
-              checkout: None,
-              checkout_repair: None,
-              action_loading: false,
-              action_error: None,
-            },
-            success_message: Some(
-              portal_copy(
-                model.portal.locale,
-                if action == "cancel" {
-                  "Cancellation request recorded. Cleanup continues asynchronously."
-                } else {
-                  "Termination request recorded. Cleanup continues asynchronously."
-                },
-                if action == "cancel" {
-                  "取消请求已记录；清理将在后台继续。"
-                } else {
-                  "终止请求已记录；清理将在后台继续。"
-                },
-              ),
-            ),
-            error_message: None,
-          },
-        },
-        @rabbita.none,
-      )
-    }
+    Outcome(MachineOrderCloseoutChecked(order, result)) =>
+      apply_machine_order_closeout(model, order, result, emit)
     Outcome(
       Loaded(
         dispatched_session_generation,

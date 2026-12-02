@@ -43,7 +43,8 @@ does not repeat the write while reconciling the selected account.
 Account changes that revoke credentials and personal trial API requests
 share an ordering before either store is written. Trial quota is charged
 only for the same active trial, bound key and eligible account that passed
-admission. A denied request does not consume the trial or key quota.
+admission. A request rejected by the trial, key or account authorization
+check does not debit either quota.
 
 An access record includes the public `membership` when available. Its active
 state is independent of WebIDE readiness. The operator console sends the
@@ -468,6 +469,11 @@ is not rated into a second payable ledger. A dedicated API key is durably bound
 to the exact active order and deployment; inference cannot fall back to shared
 capacity when that order ends or its routing cannot be enforced. See
 `docs/SELF_SERVICE_MACHINE_ORDERING.md`.
+
+The enterprise portal checks the selected order in the purchaser's company
+after an unconfirmed cancellation or termination. It hides the payment link
+and repeat action while checking. An unchanged read permits a user-initiated
+retry with the same operation, expected generation and idempotency key.
 
 Keys scoped exclusively to an explicitly registered company-owned private model
 have no request-count cap when the caller has current private-cloud access.

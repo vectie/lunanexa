@@ -27,6 +27,11 @@ before offering the next action. Reuse the original identity for an explicit
 checkout retry only after a checkout-persistence error and a fresh read that
 confirms the payment record is missing.
 
+Recover a missing cancellation or termination receipt by reading the exact
+order from the current purchaser's company list. Hide the previous payment
+link and closeout action while that result is unknown. An explicit retry
+after an unchanged read reuses the same order, action and generation intent.
+
 The finalized-billing payment action carries the exact selected period ID.
 Historical records are read-only. A late or missing checkout reply must be
 matched against the issuing company, period digest and immutable money fields.
