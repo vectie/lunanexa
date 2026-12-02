@@ -116,6 +116,9 @@ across IaaS, MaaS and PaaS pages. A model-to-application handoff carries its mod
 scope into the selected published client; a missing or incompatible model must
 not silently fall back to shared inference. Ready applications open from their
 own action, while workspace provisioning keeps its separate readiness checks.
+A waiting published application updates in place when its model starts, even
+when another application is ready. Refreshes preserve the selected source and
+stay scoped to the current session and organization.
 Operators retain the intended user and organization through access, contract,
 model deployment and resource allocation, with a direct return to access status.
 Existing services precede new-service controls. Legal approval, resource

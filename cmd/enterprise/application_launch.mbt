@@ -129,14 +129,28 @@ fn complete_application_launch(
 ///|
 async fn request_application_clients(
   model : AppModel,
+  timeout_ms~ : Int32 = delivery_read_timeout_ms,
 ) -> Array[DesktopClientResponse] {
   @json.from_json(
-    @json.parse(
-      model.request(
-        "GET",
-        "/v1/portal/self/clients",
-        timeout_ms=delivery_read_timeout_ms,
-      ),
-    ),
+    @json.parse(model.request("GET", "/v1/portal/self/clients", timeout_ms~)),
   )
+}
+
+///|
+fn DesktopClientResponse::application_view(
+  self : DesktopClientResponse,
+) -> @enterprise_ui.EnterpriseDesktopClient {
+  {
+    client_id: self.client_id,
+    display_name: self.display_name,
+    launch_uri: self.launch_uri,
+    handoff_lifetime_ms: self.handoff_lifetime_ms,
+    connected_handoffs: self.handoffs.length(),
+    contract_ready: self.contract_ready,
+    workspace_ready: self.workspace_ready,
+    models_ready: self.models_ready,
+    ready: self.ready,
+    blocker_codes: self.blocker_codes,
+    approved_model_aliases: self.approved_model_aliases,
+  }
 }

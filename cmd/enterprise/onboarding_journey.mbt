@@ -107,7 +107,10 @@ fn waiting_for_application(model : AppModel) -> Bool {
   }) &&
   !model.portal.desktop_clients.any(client => client.ready) &&
   (
-    model.portal.route == DesktopIde ||
+    (
+      model.portal.route == DesktopIde &&
+      !application_observation_eligible(model)
+    ) ||
     (
       model.portal.route == SelfService &&
       model.portal.self_service.step == Organization &&

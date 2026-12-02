@@ -502,6 +502,19 @@ priv enum AppMessage {
   ContractPollDue(Int64, String, Int32)
   RentalWaitDue(Int64, String, Int32)
   RentalWaitLoaded(Int64, String, Int32, Result[RentalWaitResult, String])
+  ApplicationObservationDue(ApplicationObservation)
+  ApplicationObservationLoaded(
+    ApplicationObservation,
+    Result[Array[DesktopClientResponse], ApplicationObservationFailure],
+  )
+  ApplicationModelStatusLoaded(
+    ApplicationObservation,
+    Int64,
+    Result[
+      Array[@enterprise_ui.ExternalModelServiceView],
+      ApplicationObservationFailure,
+    ],
+  )
   ContractPollResult(
     Int64,
     String,
@@ -1810,25 +1823,11 @@ async fn load_self(
   let contract_governance : ContractSelfGovernance = @json.from_json(
     @json.parse(model.request("GET", "/v1/contract-documents/self/governance")),
   )
-  let desktop_client : Array[@enterprise_ui.EnterpriseDesktopClient] = try {
-    let responses = request_application_clients(model)
-    responses.map(response => {
-      (
-        {
-          client_id: response.client_id,
-          display_name: response.display_name,
-          launch_uri: response.launch_uri,
-          handoff_lifetime_ms: response.handoff_lifetime_ms,
-          connected_handoffs: response.handoffs.length(),
-          contract_ready: response.contract_ready,
-          workspace_ready: response.workspace_ready,
-          models_ready: response.models_ready,
-          ready: response.ready,
-          blocker_codes: response.blocker_codes,
-          approved_model_aliases: response.approved_model_aliases,
-        } : @enterprise_ui.EnterpriseDesktopClient)
+  let desktop_client : Array[@enterprise_ui.EnterpriseDesktopClient] = try
+    request_application_clients(model).map(response => {
+      response.application_view()
     })
-  } catch {
+  catch {
     error if error.to_string().contains("HTTP 401") => raise error
     _ => []
   } noraise {
@@ -3553,6 +3552,28 @@ fn update_message(
       apply_rental_wait(
         model, generation, organization, remaining, result, emit,
       )
+    ApplicationObservationDue(observation) =>
+      (
+        model,
+        read_application_observation(
+          model,
+          observation,
+          current_unix_ms(),
+          emit,
+        ),
+      )
+    ApplicationObservationLoaded(observation, result) =>
+      apply_application_observation(
+        model,
+        observation,
+        current_unix_ms(),
+        result,
+        emit,
+      )
+    ApplicationModelStatusLoaded(observation, generation, result) =>
+      apply_application_model_status(
+        model, observation, generation, result, emit,
+      )
     ContractPollDue(generation, packet_id, remaining) =>
       if contract_poll_active(model, generation, packet_id) && remaining > 0 {
         (
@@ -5049,7 +5070,11 @@ fn update_message(
       (next, desktop_client_command(next, request_id, true, emit))
     }
     Portal(RefreshDesktopStatus) => {
-      let next = { ..model, portal: model.portal.update(RefreshDesktopStatus), }
+      let next = {
+        ..model,
+        portal: model.portal.update(RefreshDesktopStatus),
+        contract_poll_generation: model.contract_poll_generation + 1L,
+      }
       if model.demo_mode {
         ({ ..next, portal: { ..next.portal, loading: false, }, }, @rabbita.none)
       } else {

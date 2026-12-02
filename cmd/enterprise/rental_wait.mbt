@@ -69,26 +69,34 @@ fn start_rental_wait(
   let scan = model.portal.route == ContractDocuments &&
     model.portal.contract_documents.confirmation
     is Some(SubmitUndertaking(_, _, _, _))
+  let observe_applications = application_observation_eligible(model)
   if !pending_company &&
     !scan &&
     !waiting_for_lease_approval(model) &&
     !waiting_for_membership(model) &&
-    !waiting_for_application(model) {
+    !waiting_for_application(model) &&
+    !observe_applications {
     return (model, @rabbita.none)
   }
   let next = {
     ..model,
     contract_poll_generation: model.contract_poll_generation + 1L,
   }
-  if rental_wait_active(
+  let rental_wait = if rental_wait_active(
       next,
       next.contract_poll_generation,
       next.portal.selected_organization_id.unwrap_or(""),
     ) {
-    (next, rental_wait_timer(next, if scan { 100 } else { -1 }, emit))
+    rental_wait_timer(next, if scan { 100 } else { -1 }, emit)
   } else {
-    (next, @rabbita.none)
+    @rabbita.none
   }
+  let cmd = if observe_applications {
+    @rabbita.batch([rental_wait, start_application_observation(next, emit)])
+  } else {
+    rental_wait
+  }
+  (next, cmd)
 }
 
 ///|

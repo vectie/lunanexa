@@ -3008,3 +3008,12 @@ The PostgreSQL worker pool opens lazily. The failure fixture reads a snapshot
 before closing its database handle so the subsequent write reaches a closed
 pool. Closing only the original startup connection does not exercise that
 failure path.
+
+## Application readiness — 2026-12-03
+
+Application readiness belongs to each published client. Any-ready is sufficient
+for onboarding to enter Applications, but it does not end observations for
+other visible applications with a workspace and contract. A fresh client
+projection may report readiness before the cached company model projection.
+Recheck the current source while that discrepancy blocks the launch, including
+when the first model read succeeds but still reports the model offline.
