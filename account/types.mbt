@@ -423,6 +423,7 @@ pub(all) suberror AccountError {
   Changed(String)
   InvalidTransition(String)
   Unauthorized
+  InvitationRejected
   AssertionReplayed
   InvalidSnapshot(String)
 }

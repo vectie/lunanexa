@@ -451,3 +451,88 @@ async test "node ownership retains stopped fixed allocations without probing run
     401,
   )
 }
+
+///|
+async test "operator node observations use the controller clock and timing with the signed evidence intact" {
+  let root = @fs.tmpdir(prefix="lunanexa-node-observation-")
+  defer @fs.rmdir(root, recursive=true)
+  let store = @store.FileStore::open(root + "/control")
+  let now = @async.now()
+  let base = customer_machine_test_heartbeat(now)
+  let expected : Map[String, @contracts.NodeState] = {
+    "stale": Unreachable,
+    "fresh": Active,
+    "future-skew": Active,
+    "retired": Retired,
+  }
+  let nodes = [
+    ("stale", -20000L, @contracts.Active),
+    ("fresh", -5000L, Active),
+    ("future-skew", 2000L, Active),
+    ("retired", -120000L, Retired),
+  ]
+  for (node_id, offset, state) in nodes {
+    let hb = {
+      ..base,
+      node_id,
+      state,
+      inventory: { ..base.inventory, node_id, },
+      timestamp_unix_ms: now + offset,
+    }
+    store.put_heartbeat({
+      ..hb,
+      signature: @node.heartbeat_signature(hb, "node-fixture"),
+    })
+  }
+  let runtime = @runtimes.OpenAiTextRuntime::new(
+    "https://runtime.invalid/v1/responses",
+    "runtime-fixture",
+    "v1",
+    "sha256:" + "a".repeat(64),
+    "sha256:" + "b".repeat(64),
+  )
+  let configuration = @settings.default_global_admin_settings()
+  let service = ApiService::new(
+      store, runtime, "operator", "inference", "node", "test",
+    )
+    .with_global_admin_settings({
+      ..configuration,
+      control_timing: {
+        ..configuration.control_timing,
+        heartbeat_timeout_ms: 17000L,
+      },
+    })
+    .with_reconciliation_only(true)
+  let path = @operator_read.node_observations_path
+  assert_eq(service.handle(Get, path, Map([]), "").status, 401)
+  assert_eq(
+    service.handle(Get, path, { "Authorization": "Bearer inference" }, "").status,
+    401,
+  )
+  let operator = { "Authorization": "Bearer operator" }
+  assert_eq(service.handle(Post, path, operator, "{}").status, 405)
+  let old = service.handle(Get, "/v1/nodes", operator, "")
+  assert_eq(old.status, 200)
+  assert_eq(old.body, Json(store.heartbeats()).stringify())
+  let reply = service.handle(Get, path, operator, "")
+  assert_eq(reply.status, 200)
+  let snapshot : @operator_read.NodeObservationSnapshot = @json.from_json(
+    @json.parse(reply.body),
+  )
+  assert_eq(snapshot.heartbeat_timeout_ms, 17000L)
+  assert_true(snapshot.observed_unix_ms >= now)
+  assert_eq(snapshot.nodes.length(), 4)
+  assert_eq(snapshot.nodes.map(node => node.heartbeat), store.heartbeats())
+  for observation in snapshot.nodes {
+    let hb = observation.heartbeat
+    assert_eq(observation.observed_state, expected[hb.node_id])
+    assert_eq(hb.signature, @node.heartbeat_signature(hb, "node-fixture"))
+  }
+  let raw_bytes = @utf8.encode(old.body).length()
+  let observed_bytes = @utf8.encode(reply.body).length()
+  let overhead = observed_bytes - raw_bytes
+  assert_true(overhead > 0 && overhead <= 300)
+  println(
+    "Four-node response: \{raw_bytes} bytes raw, \{observed_bytes} bytes observed (+\{overhead})",
+  )
+}

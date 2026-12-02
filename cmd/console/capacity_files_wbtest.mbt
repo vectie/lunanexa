@@ -160,7 +160,9 @@ test "legacy console telemetry keeps node metrics and old benchmark summaries av
   assert_eq(snapshot.benchmark_summaries[0].run_id, "legacy-summary")
   assert_eq(snapshot.benchmark_summaries[0].latency_p95_ms, 31)
   let rows = build_node_rows(
-    [node_row_heartbeat("node-1", declared_memory_mib=1000)],
+    node_observation_fixture([
+      node_row_heartbeat("node-1", declared_memory_mib=1000),
+    ]),
     snapshot,
     None,
     English,

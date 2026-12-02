@@ -4074,7 +4074,14 @@ fn exclusive_lease_state_badge(
 fn node_state_badge(
   locale : @i18n.Locale,
   state : @contracts.NodeState,
+  snapshot_stale~ : Bool = false,
 ) -> @rabbita.Html {
+  if snapshot_stale {
+    return status_badge(
+      localized(locale, "Status unavailable", "状态暂不可用"),
+      "warning",
+    )
+  }
   match state {
     Active => status_badge(localized(locale, "Active", "正常"), "ok")
     Enrolling =>
@@ -6697,7 +6704,11 @@ fn cluster_topology(
                             architecture_label(state.locale, node.architecture),
                           ),
                         ]),
-                        node_state_badge(state.locale, node.state),
+                        node_state_badge(
+                          state.locale,
+                          node.state,
+                          snapshot_stale=state.cluster_snapshot_stale,
+                        ),
                       ])
                     }
                   ],
@@ -6799,6 +6810,19 @@ fn node_item(
   owner~ : String? = None,
   snapshot_stale~ : Bool = false,
 ) -> @rabbita.Html {
+  let current = !snapshot_stale && !(node.state is (Unreachable | Retired))
+  let node = if current {
+    node
+  } else {
+    {
+      ..node,
+      utilization_per_mille: -1,
+      memory_measured: false,
+      cpu_measured: false,
+      temperature_celsius: -1,
+      power_watts: -1.0,
+    }
+  }
   let lease_holder = if owner is Some(value) {
     value
   } else if node.lease_holder == "" {
@@ -6844,7 +6868,7 @@ fn node_item(
       ]),
       @html.div(class="node-summary-cell", [
         @html.span(localized(locale, "State", "状态")),
-        node_state_badge(locale, node.state),
+        node_state_badge(locale, node.state, snapshot_stale~),
       ]),
       @html.div(class="node-summary-cell node-memory-summary", [
         @html.span(memory_label),
@@ -6887,7 +6911,7 @@ fn node_item(
         @html.div([
           @html.p(
             class="eyebrow",
-            if snapshot_stale {
+            if !current {
               localized(locale, "Last known snapshot", "上次记录")
             } else {
               localized(locale, "Live node evidence", "节点实时证据")
@@ -7016,7 +7040,15 @@ fn node_item(
           @html.dd(lease_holder),
         ]),
         @html.div([
-          @html.dt(localized(locale, "Assignment", "当前分配")),
+          @html.dt(
+            if current {
+              localized(locale, "Assignment", "当前分配")
+            } else {
+              localized(
+                locale, "Last reported assignment", "最近上报的分配",
+              )
+            },
+          ),
           @html.dd(class="mono", active_assignment),
         ]),
         @html.div([
@@ -9786,7 +9818,8 @@ fn deployment_item(
         localized(locale, "Stop unconfirmed", "停止未确认")
     }
     status_badge(label, if transition_expired { "warning" } else { "pending" })
-  } else if deployment.runtime_status_unknown() {
+  } else if deployment.runtime_status_unknown() ||
+    (!managed && deployment.observed == Pending) {
     status_badge(
       localized(locale, "Status unconfirmed", "状态未确认"),
       "warning",

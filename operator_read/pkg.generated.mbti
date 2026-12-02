@@ -2,14 +2,30 @@
 package "vectie/lunanexa/operator_read"
 
 import {
+  "moonbitlang/core/debug",
   "moonbitlang/core/json",
+  "vectie/lunanexa/contracts",
 }
 
 // Values
+pub let node_observations_path : String
 
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct NodeObservation {
+  heartbeat : @contracts.NodeHeartbeat
+  observed_state : @contracts.NodeState
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct NodeObservationSnapshot {
+  observed_unix_ms : Int64
+  heartbeat_timeout_ms : Int64
+  nodes : Array[NodeObservation]
+}
+
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct PageQuery {
   list : String

@@ -186,6 +186,8 @@ pub(all) struct SelfServiceState {
   // In-memory key and normalized intent digest for an uncertain submission.
   company_creation_retry : (String, String)?
   invitation_code : String
+  invitation_joining : Bool
+  invitation_error : String?
   offerings : Array[SelfServiceOfferingView]
   offerings_loading : Bool
   offerings_loaded : Bool
@@ -273,6 +275,8 @@ pub fn default_self_service_state() -> SelfServiceState {
     billing_email: "",
     company_creation_retry: None,
     invitation_code: "",
+    invitation_joining: false,
+    invitation_error: None,
     offerings: [],
     offerings_loading: false,
     offerings_loaded: false,
@@ -434,9 +438,20 @@ fn SelfServiceState::update(
     TaxIdentifierChanged(value) => { ..self, tax_identifier: value, }
     BillingContactNameChanged(value) => { ..self, billing_contact_name: value, }
     BillingEmailChanged(value) => { ..self, billing_email: value, }
-    InvitationCodeChanged(value) => { ..self, invitation_code: value, }
+    InvitationCodeChanged(value) =>
+      if self.invitation_joining {
+        self
+      } else {
+        { ..self, invitation_code: value, invitation_error: None, }
+      }
+    SubmitJoinCompany =>
+      {
+        ..self,
+        invitation_joining: true,
+        invitation_error: None,
+        action_error: None,
+      }
     SubmitCreateCompany
-    | SubmitJoinCompany
     | RefreshOrganizations
     | RetryOrganizationVerification
     | RequestQuote
@@ -567,6 +582,8 @@ fn SelfServiceState::with_new_organization(
     region: "",
     model_selector: "",
     model_template_ref: "",
+    invitation_joining: false,
+    invitation_error: None,
     quote: None,
     order: None,
     orders: [],
@@ -598,13 +615,17 @@ pub fn company_creation_valid(state : SelfServiceState) -> Bool {
   state.billing_contact_name.length() <= 128 &&
   state.billing_email.trim().contains("@") &&
   state.billing_email.length() <= 320 &&
-  !state.action_loading
+  !state.action_loading &&
+  !state.invitation_joining
 }
 
 ///|
 pub fn company_join_valid(state : SelfServiceState) -> Bool {
   let value = state.invitation_code.trim()
-  value.length() >= 8 && value.length() <= 512 && !state.action_loading
+  value.length() >= 8 &&
+  value.length() <= 512 &&
+  !state.action_loading &&
+  !state.invitation_joining
 }
 
 ///|
@@ -1346,40 +1367,7 @@ fn organization_step(
               ),
             ])
           } else {
-            @html.div(class="guided-form", [
-              @html.div(class="field", [
-                @html.label(
-                  for_="company-invitation",
-                  enterprise_copy(state.locale, InvitationCode),
-                ),
-                @html.input(
-                  id="company-invitation",
-                  value=state.self_service.invitation_code,
-                  maxlength=512,
-                  auto_complete="off",
-                  on_input=self_service_text_command(emit, value => {
-                    InvitationCodeChanged(value)
-                  }),
-                ),
-                @html.small(
-                  enterprise_copy(
-                    state.locale,
-                    TheSignedOneTimeInvitationSelects,
-                  ),
-                ),
-              ]),
-              @html.button(
-                type_="button",
-                class="primary-button",
-                disabled=!company_join_valid(state.self_service),
-                on_click=self_service_command(emit, SubmitJoinCompany),
-                if state.self_service.action_loading {
-                  enterprise_copy(state.locale, JoiningCompany)
-                } else {
-                  enterprise_copy(state.locale, JoinCompany)
-                },
-              ),
-            ])
+            company_invitation_form(state, emit)
           },
         ]),
         @html.div(class="wizard-actions", [
@@ -1392,6 +1380,55 @@ fn organization_step(
         ]),
       ])
   }
+}
+
+///|
+fn company_invitation_form(
+  state : EnterpriseState,
+  emit : @rabbita.Emit[EnterpriseMessage]?,
+) -> @rabbita.Html {
+  let draft = state.self_service
+  @html.div(class="guided-form", [
+    @html.div(class="field", [
+      @html.label(
+        for_="company-invitation",
+        enterprise_copy(state.locale, InvitationCode),
+      ),
+      @html.input(
+        id="company-invitation",
+        value=draft.invitation_code,
+        maxlength=512,
+        auto_complete="off",
+        read_only=draft.invitation_joining,
+        on_input=self_service_text_command(emit, value => {
+          InvitationCodeChanged(value)
+        }),
+      ),
+      @html.small(
+        enterprise_copy(state.locale, TheSignedOneTimeInvitationSelects),
+      ),
+    ]),
+    if draft.invitation_error is Some(error) {
+      @html.p(
+        class="notice is-error",
+        attrs=@html.Attrs::build().role("alert"),
+        error,
+      )
+    } else {
+      @html.nothing
+    },
+    @html.button(
+      type_="button",
+      class="primary-button",
+      disabled=!company_join_valid(draft),
+      on_click=self_service_command(emit, SubmitJoinCompany),
+      if draft.invitation_joining {
+        enterprise_copy(state.locale, JoiningCompany)
+      } else {
+        enterprise_copy(state.locale, JoinCompany)
+      },
+    ),
+  ])
 }
 
 ///|

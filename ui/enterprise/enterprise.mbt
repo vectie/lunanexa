@@ -3079,6 +3079,21 @@ fn account_access_view(
         },
       ]),
     ]),
+    if state.account is Some({ state: Active, .. }) {
+      @html.details(
+        class="ln-advanced company-join",
+        open=state.self_service.invitation_error is Some(_) ||
+          state.self_service.invitation_joining,
+        [
+          @html.summary(
+            copy(state.locale, "Join another company", "加入其他企业"),
+          ),
+          company_invitation_form(state, emit),
+        ],
+      )
+    } else {
+      @html.nothing
+    },
     member_invite_view(state, membership, emit),
     @html.section(class="api-key-panel", [
       @html.div(class="section-heading", [

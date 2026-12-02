@@ -186,7 +186,11 @@ fn fleet_node_card(
   let (tone, posture, explanation) = fleet_node_posture(
     state, node, now_unix_ms,
   )
-  let memory = if node.memory_measured {
+  let current = !state.cluster_snapshot_stale &&
+    !(node.state is (Unreachable | Retired))
+  let memory = if !current {
+    localized(state.locale, "Unverified", "未核实")
+  } else if node.memory_measured {
     localized(
       state.locale,
       "\{memory_gib(node.free_memory_mib)} free / \{memory_gib(node.total_memory_mib)}",
@@ -195,7 +199,7 @@ fn fleet_node_card(
   } else {
     localized(state.locale, "Not measured", "未实测")
   }
-  let utilization = if node.utilization_per_mille >= 0 {
+  let utilization = if current && node.utilization_per_mille >= 0 {
     "\{node.utilization_per_mille / 10}.\{node.utilization_per_mille % 10}%"
   } else {
     localized(state.locale, "No fresh sample", "无新近采样")
@@ -284,7 +288,7 @@ fn fleet_node_card(
                 @html.div(class="fleet-device", [
                   @html.strong(title=device.device_id, "GPU \{index + 1}"),
                   @html.span(
-                    if node.state == Unreachable {
+                    if !current {
                       if device.healthy {
                         localized(
                           state.locale,

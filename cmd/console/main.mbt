@@ -753,8 +753,8 @@ fn prefetch_console_reads(
     endpoint
   }
   let paths = [
-    "/v1/nodes", "/v1/storage-nodes", "/v1/registry", "/v1/scheduler", "/v1/telemetry",
-    "/v1/catalog/templates",
+    @operator_read.node_observations_path, "/v1/storage-nodes", "/v1/registry", "/v1/scheduler",
+    "/v1/telemetry", "/v1/catalog/templates",
   ]
   match console_read_group_for_route(route) {
     Some(group) =>
@@ -853,8 +853,11 @@ fn latest_node_metric_value(
   samples : Array[@contracts.TelemetrySample],
   node_id : String,
   metric : String,
+  now_unix_ms~ : Int64 = current_unix_ms(),
 ) -> Int32? {
-  latest_node_sensor_value(samples, node_id, metric).map(value => value.to_int())
+  latest_node_sensor_value(samples, node_id, metric, now_unix_ms~).map(value => {
+    value.to_int()
+  })
 }
 
 ///|
@@ -862,16 +865,16 @@ fn latest_node_sensor_value(
   samples : Array[@contracts.TelemetrySample],
   node_id : String,
   metric : String,
+  now_unix_ms~ : Int64 = current_unix_ms(),
 ) -> Double? {
   let mut latest_timestamp = 0L
   let mut value : Double? = None
-  let now = current_unix_ms()
   for sample in samples {
     if sample.node_id == node_id &&
       sample.deployment_id == "" &&
       sample.metric == metric &&
-      sample.timestamp_unix_ms <= now + 5000L &&
-      now - sample.timestamp_unix_ms < node_heartbeat_stale_ms &&
+      sample.timestamp_unix_ms <= now_unix_ms + 5000L &&
+      now_unix_ms - sample.timestamp_unix_ms < node_telemetry_max_age_ms &&
       sample.timestamp_unix_ms >= latest_timestamp {
       latest_timestamp = sample.timestamp_unix_ms
       value = Some(sample.value)
@@ -885,23 +888,30 @@ fn latest_node_metric(
   samples : Array[@contracts.TelemetrySample],
   node_id : String,
   metric : String,
+  now_unix_ms~ : Int64 = current_unix_ms(),
 ) -> Int32 {
-  latest_node_metric_value(samples, node_id, metric).unwrap_or(-1)
+  latest_node_metric_value(samples, node_id, metric, now_unix_ms~).unwrap_or(-1)
 }
 
 ///|
-/// One node liveness threshold for node state, the deployment reachability
-/// filter, and the last-seen label. It must match the controller's
-/// `control_timing.heartbeat_timeout_ms`, which this console binds to.
-let node_heartbeat_stale_ms : Int64 = 60000L
+/// Display window for individual telemetry samples. Node liveness comes from
+/// the controller's independent heartbeat policy.
+let node_telemetry_max_age_ms : Int64 = 60000L
 
 ///|
 fn heartbeat_age_label(locale : @i18n.Locale, age_ms : Int64) -> String {
-  if age_ms < node_heartbeat_stale_ms {
+  if age_ms < 1000L {
     if locale.is_chinese() {
       "刚刚"
     } else {
       "Just now"
+    }
+  } else if age_ms < 60000L {
+    let seconds = age_ms / 1000L
+    if locale.is_chinese() {
+      "\{seconds} 秒前"
+    } else {
+      "\{seconds} sec ago"
     }
   } else {
     let minutes = age_ms / 60000L
@@ -967,36 +977,46 @@ fn portal_lease_holder(
 
 ///|
 fn build_node_rows(
-  heartbeats : Array[@contracts.NodeHeartbeat],
+  snapshot : @operator_read.NodeObservationSnapshot,
   telemetry : ConsoleTelemetrySnapshot,
   portal_snapshot : @portal.PortalSnapshot?,
   locale : @i18n.Locale,
 ) -> Array[@ui.NodeRow] {
-  let now = current_unix_ms()
+  let now = snapshot.observed_unix_ms
   [
-    for heartbeat in heartbeats => {
+    for observation in snapshot.nodes => {
+      let heartbeat = observation.heartbeat
+      let samples = if observation.observed_state is (Unreachable | Retired) {
+        []
+      } else {
+        telemetry.samples
+      }
       // Memory is read as a pair: a total and a used figure from different
       // pools would make the derived free and percentage meaningless, so the
       // earlier source is used whole or not at all.
       let host_total = latest_node_metric_value(
-        telemetry.samples,
+        samples,
         heartbeat.node_id,
         "host_memory_total_mib",
+        now_unix_ms=now,
       )
       let host_used = latest_node_metric_value(
-        telemetry.samples,
+        samples,
         heartbeat.node_id,
         "host_memory_used_mib",
+        now_unix_ms=now,
       )
       let accelerator_total = latest_node_metric_value(
-        telemetry.samples,
+        samples,
         heartbeat.node_id,
         "accelerator_memory_total_mib",
+        now_unix_ms=now,
       )
       let accelerator_used = latest_node_metric_value(
-        telemetry.samples,
+        samples,
         heartbeat.node_id,
         "accelerator_memory_used_mib",
+        now_unix_ms=now,
       )
       // Measured memory wins over the declared inventory, and host memory wins
       // over accelerator telemetry: on a unified-memory node the accelerator
@@ -1020,18 +1040,15 @@ fn build_node_rows(
       let total_memory_mib = measured_total.unwrap_or(total_memory(heartbeat))
       let used_memory_mib = measured_used.unwrap_or(0)
       let cpu = latest_node_metric_value(
-        telemetry.samples,
+        samples,
         heartbeat.node_id,
         "host_cpu_utilization_per_mille",
+        now_unix_ms=now,
       )
       let assignments = heartbeat.running_deployments.join(", ")
       {
         node_id: heartbeat.node_id,
-        state: if now - heartbeat.timestamp_unix_ms > node_heartbeat_stale_ms {
-          Unreachable
-        } else {
-          heartbeat.state
-        },
+        state: observation.observed_state,
         architecture: architecture(heartbeat),
         usage_pool: heartbeat.inventory.labels
         .get("lunanexa.io/usage-pool")
@@ -1042,21 +1059,24 @@ fn build_node_rows(
         used_memory_mib,
         memory_measured,
         utilization_per_mille: latest_node_metric(
-          telemetry.samples,
+          samples,
           heartbeat.node_id,
           "accelerator_utilization_per_mille",
+          now_unix_ms=now,
         ),
         cpu_per_mille: cpu.unwrap_or(0),
         cpu_measured: cpu is Some(_),
         temperature_celsius: latest_node_metric(
-          telemetry.samples,
+          samples,
           heartbeat.node_id,
           "accelerator_temperature_celsius",
+          now_unix_ms=now,
         ),
         power_watts: latest_node_sensor_value(
-          telemetry.samples,
+          samples,
           heartbeat.node_id,
           "accelerator_power_watts",
+          now_unix_ms=now,
         ).unwrap_or(-1.0),
         workloads: heartbeat.running_deployments.length(),
         lease_holder: portal_lease_holder(
@@ -1072,6 +1092,67 @@ fn build_node_rows(
       }
     }
   ]
+}
+
+///|
+async fn read_node_observations(
+  endpoint : String,
+  token : String,
+) -> @operator_read.NodeObservationSnapshot? {
+  let response = try
+    request("GET", endpoint, @operator_read.node_observations_path, token)
+  catch {
+    error if http_status_is(error, 404) => return None
+    error => raise error
+  } noraise {
+    value => value
+  }
+  Some(@json.from_json(parse_console_json(response)))
+}
+
+///|
+fn assignment_observed_deployment_state(
+  node_id : String,
+  deployment_id : String,
+  observations : @operator_read.NodeObservationSnapshot?,
+) -> @contracts.DeploymentState {
+  guard observations is Some(snapshot) &&
+    snapshot.nodes
+    .iter()
+    .find_first(node => {
+      node.heartbeat.node_id == node_id &&
+      !(node.observed_state is (Unreachable | Retired))
+    })
+    is Some(node) else {
+    // Pending means there is no current observation of this signed assignment.
+    return Pending
+  }
+  if node.heartbeat.running_deployments.contains(deployment_id) {
+    Ready
+  } else {
+    Preparing
+  }
+}
+
+///|
+fn refresh_assignment_observations(
+  rows : Array[@ui.DeploymentRow],
+  observations : @operator_read.NodeObservationSnapshot?,
+) -> Array[@ui.DeploymentRow] {
+  rows.map(row => {
+    if row.assignment_id.has_prefix("service:") {
+      row
+    } else {
+      {
+        ..row,
+        observed: assignment_observed_deployment_state(
+          row.node_id,
+          row.deployment_id,
+          observations,
+        ),
+      }
+    }
+  })
 }
 
 ///|
@@ -1295,9 +1376,7 @@ async fn load_console(
 ) -> @ui.ConsoleState {
   prefetch_console_reads(endpoint, token, route, commercial_organization)
   let production_readiness = load_production_readiness(endpoint, token)
-  let heartbeats : Array[@contracts.NodeHeartbeat] = @json.from_json(
-    parse_console_json(request("GET", endpoint, "/v1/nodes", token)),
-  )
+  let observations = read_node_observations(endpoint, token)
   let storage_nodes : Array[@ui.StorageNodeRow] = @json.from_json(
     parse_console_json(request("GET", endpoint, "/v1/storage-nodes", token)),
   )
@@ -1340,7 +1419,9 @@ async fn load_console(
   // service deployments, and deployment rows are the deployment read group;
   // both are read by `load_console_group_reads` when the operator opens a route
   // that needs them, so the first paint only waits on the core read set above.
-  let nodes = build_node_rows(heartbeats, telemetry, None, locale)
+  let nodes = observations.map_or([], snapshot => {
+    build_node_rows(snapshot, telemetry, None, locale)
+  })
   let node_ownership = load_node_ownership(endpoint, token)
   let models : Array[@ui.ModelRow] = [
     for model in registry.models => {
@@ -1376,7 +1457,7 @@ async fn load_console(
     navigation_open: false,
     overview: {
       active_nodes,
-      total_nodes: heartbeats.length(),
+      total_nodes: nodes.length(),
       active_models: models.count_if(model => model.state == Approved),
       queue_depth: scheduler.queued_count.unwrap_or(scheduler.active.length()),
       alerts: alerts.notifications.count_if(record => {
@@ -1386,7 +1467,7 @@ async fn load_console(
     },
     nodes,
     node_ownership,
-    cluster_snapshot_stale: false,
+    cluster_snapshot_stale: observations is None,
     storage_nodes,
     models,
     // Owned by the deployment read group.
@@ -1701,8 +1782,8 @@ priv struct AccessReadPayload {
 /// The deployment read group's slice of the console state. Assignments are the
 /// only source of the deployment rows and are read by the `Catalog` and
 /// `Deployments` pages and by nothing else. Each row's `observed` state
-/// compares the assignment with the node heartbeats, so the loader reads
-/// `/v1/nodes` itself instead of approximating the flag from the core read set.
+/// compares the assignment with the controller's current node observations,
+/// so the loader reads them again when the group is opened or refreshed.
 priv struct DeploymentReadPayload {
   model_pool : @ui.ModelPoolView?
   deployments : Array[@ui.DeploymentRow]
@@ -1829,7 +1910,13 @@ async fn load_console_access_reads(
   ])
   let organizations : Array[@commercial.Organization] = @json.from_json(
     parse_console_json(
-      request("GET", endpoint, "/v1/commercial/organizations/pending", token),
+      request(
+        "GET",
+        endpoint,
+        "/v1/commercial/organizations/pending",
+        token,
+        timeout_ms=8000,
+      ),
     ),
   )
   let access_organizations : Array[@ui.AccessOrganizationOption] = @json.from_json(
@@ -1915,12 +2002,7 @@ async fn load_console_deployment_reads(
   endpoint : String,
   token : String,
 ) -> DeploymentReadPayload {
-  // The heartbeats are part of the core read set, but the merge of a group read
-  // only sees the state it returns. Reading `/v1/nodes` again here keeps each
-  // row's `observed` flag a truthful comparison instead of an approximation.
-  let heartbeats : Array[@contracts.NodeHeartbeat] = @json.from_json(
-    parse_console_json(request("GET", endpoint, "/v1/nodes", token)),
-  )
+  let observations = read_node_observations(endpoint, token)
   let assignments : Array[@contracts.DesiredAssignment] = @json.from_json(
     parse_console_json(request("GET", endpoint, "/v1/assignments", token)),
   )
@@ -1930,7 +2012,6 @@ async fn load_console_deployment_reads(
     ),
   )
   let services = load_model_service_rows(endpoint, token)
-  let now = current_unix_ms()
   {
     model_pool: Some(
       @ui.decode_model_pool_view(
@@ -1943,20 +2024,15 @@ async fn load_console_deployment_reads(
     [
       for assignment in assignments if assignment.runtime.name !=
       "lunanexa-artifact-preparation" => {
-        let running = heartbeats.any(heartbeat => {
-          heartbeat.node_id == assignment.node_id &&
-          now - heartbeat.timestamp_unix_ms <= node_heartbeat_stale_ms &&
-          heartbeat.running_deployments.any(id => id == assignment.deployment_id)
-        })
         {
           assignment_id: assignment.assignment_id,
           deployment_id: assignment.deployment_id,
           desired: Ready,
-          observed: if running {
-            Ready
-          } else {
-            Preparing
-          },
+          observed: assignment_observed_deployment_state(
+            assignment.node_id,
+            assignment.deployment_id,
+            observations,
+          ),
           placement_reason: "\{assignment.node_id} · #\{assignment.generation}",
           transition: None,
           model_digest: assignment.artifact.digest,
@@ -2579,7 +2655,12 @@ priv enum LoadOutcome {
   ModelLocalDirectoriesLoaded(@i18n.Locale, Array[@ui.ModelLocalDirectoryRow])
   ModelImportsPolled(Int64, Array[@ui.ModelImportRow])
   ModelImportPollFailed(Int64, @i18n.Locale)
-  ClusterPolled(Int64, Array[@ui.NodeRow], Array[@ui.StorageNodeRow])
+  ClusterPolled(
+    Int64,
+    Array[@ui.NodeRow],
+    Array[@ui.StorageNodeRow],
+    @operator_read.NodeObservationSnapshot,
+  )
   ClusterPollFailed(Int64, Bool)
   DeferredReadLoaded(@i18n.Locale, ConsoleReadGroup, String, ConsoleGroupRead)
   DeferredReadFailed(ConsoleReadGroup, String, Bool)
@@ -2826,7 +2907,11 @@ fn merge_loaded_console(
     exclusive_node_leases: current.exclusive_node_leases,
     resource_delivery: current.resource_delivery,
     access_package_context: current.access_package_context,
-    deployments: current.deployments,
+    deployments: if loaded.cluster_snapshot_stale {
+      refresh_assignment_observations(current.deployments, None)
+    } else {
+      current.deployments
+    },
     hosted_api_offers: current.hosted_api_offers,
     hosted_api_configured_models: current.hosted_api_configured_models,
     service_deployments: current.service_deployments,
@@ -2835,7 +2920,11 @@ fn merge_loaded_console(
     qualified_services: current.qualified_services,
     enterprise_lease_requests: current.enterprise_lease_requests,
     lease_review: current.lease_review,
-    nodes: preserve_node_lease_holders(current.nodes, loaded.nodes),
+    nodes: if loaded.cluster_snapshot_stale {
+      current.nodes
+    } else {
+      preserve_node_lease_holders(current.nodes, loaded.nodes)
+    },
     storage_nodes: loaded.storage_nodes,
     offline_commerce: { ..current.offline_commerce, locale: current.locale, },
     contract_documents: {
@@ -4267,32 +4356,38 @@ fn cluster_poll_request_command(
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
   @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
-    try {
-      let heartbeats : Array[@contracts.NodeHeartbeat] = @json.from_json(
-        parse_console_json(
-          request("GET", model.endpoint, "/v1/nodes", model.credential),
-        ),
-      )
-      let storage_nodes : Array[@ui.StorageNodeRow] = @json.from_json(
-        parse_console_json(
-          request("GET", model.endpoint, "/v1/storage-nodes", model.credential),
-        ),
-      )
-      let telemetry : ConsoleTelemetrySnapshot = @capacity_planner.decode_telemetry(
-        parse_console_json(
-          request("GET", model.endpoint, "/v1/telemetry", model.credential),
-        ),
-      )
-      let existing = model.console.nodes
-      let nodes = preserve_node_lease_holders(
-        existing,
-        build_node_rows(heartbeats, telemetry, None, model.console.locale),
-      )
-      ClusterPolled(generation, nodes, storage_nodes)
-    } catch {
-      error => ClusterPollFailed(generation, http_status_is(error, 401))
-    }
+    read_cluster_poll(model, generation)
   })
+}
+
+///|
+async fn read_cluster_poll(
+  model : AppModel,
+  generation : Int64,
+) -> LoadOutcome noraise {
+  try {
+    guard read_node_observations(model.endpoint, model.credential)
+      is Some(observations) else {
+      return ClusterPollFailed(generation, false)
+    }
+    let storage_nodes : Array[@ui.StorageNodeRow] = @json.from_json(
+      parse_console_json(
+        request("GET", model.endpoint, "/v1/storage-nodes", model.credential),
+      ),
+    )
+    let telemetry : ConsoleTelemetrySnapshot = @capacity_planner.decode_telemetry(
+      parse_console_json(
+        request("GET", model.endpoint, "/v1/telemetry", model.credential),
+      ),
+    )
+    let nodes = preserve_node_lease_holders(
+      model.console.nodes,
+      build_node_rows(observations, telemetry, None, model.console.locale),
+    )
+    ClusterPolled(generation, nodes, storage_nodes, observations)
+  } catch {
+    error => ClusterPollFailed(generation, http_status_is(error, 401))
+  }
 }
 
 ///|
@@ -5781,7 +5876,7 @@ fn update_live(
           },
         )
       }
-    Outcome(ClusterPolled(generation, nodes, storage_nodes)) =>
+    Outcome(ClusterPolled(generation, nodes, storage_nodes, observations)) =>
       if generation != model.cluster_poll_generation ||
         !model.console.operator_authenticated {
         (model, @rabbita.none)
@@ -5793,6 +5888,10 @@ fn update_live(
             nodes,
             cluster_snapshot_stale: false,
             storage_nodes,
+            deployments: refresh_assignment_observations(
+              model.console.deployments,
+              Some(observations),
+            ),
             overview: {
               ..model.console.overview,
               active_nodes: nodes.count_if(node => node.state == Active),
@@ -5828,7 +5927,14 @@ fn update_live(
       } else {
         let next = {
           ..model,
-          console: { ..model.console, cluster_snapshot_stale: true, },
+          console: {
+            ..model.console,
+            cluster_snapshot_stale: true,
+            deployments: refresh_assignment_observations(
+              model.console.deployments,
+              None,
+            ),
+          },
         }
         // A failed cluster read cannot stop an independent service
         // observation on the same polling cadence.
@@ -6909,7 +7015,6 @@ fn update_live(
         }) else {
         return (model, @rabbita.none)
       }
-      let body = Json({ "expected_legal_name": Json(legal_name) }).stringify()
       let cmd = @rabbita.perform(
         result => {
           emit(
@@ -6923,26 +7028,12 @@ fn update_live(
           )
         },
         async fn() noraise {
-          try
-            request(
-              "POST",
-              model.endpoint,
-              "/v1/commercial/organizations/\{organization_id}:approve",
-              model.credential,
-              body~,
-            )
-          catch {
-            error =>
-              if http_status_is(error, 401) {
-                RegistrationSessionExpired
-              } else if http_status_is(error, 409) {
-                RegistrationChanged
-              } else {
-                RegistrationApprovalFailed
-              }
-          } noraise {
-            _ => RegistrationApproved
-          }
+          submit_organization_approval(
+            model.endpoint,
+            model.credential,
+            organization_id,
+            legal_name,
+          )
         },
       )
       (

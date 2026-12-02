@@ -1,5 +1,36 @@
 # Product simplification — 2026-11-04
 
+## 2026-12-03 · Controller-owned node observations
+
+Use the controller's configured heartbeat timeout and clock for nodes, the
+machine picker and signed assignment observations. Keep the original signed
+heartbeats available through their existing endpoint. Reuse the cluster poll
+and mark cached states unconfirmed after a failed observation. A missing live
+node observation does not prove deployment preparation or stoppage.
+
+## 2026-12-03 · Joining a second company
+
+Show the invitation form on the account page even when the organization
+selector is hidden for a single membership. Keep the selected company while
+the invitation is rejected or unconfirmed. Bound the original POST through
+its response body. Only switch on a matching invitation and membership
+acknowledgement, with the current session and form request still in scope.
+
+## 2026-12-03 · Workbench key quota recovery
+
+Apply the canonical company Workbench's HTTP 429 `QuotaExceeded` only to
+the matching connection, request, company and key. Keep the lease and other
+project keys available. Require an explicit choice of replacement key and
+reuse the same-company MaaS link when no usable key remains.
+
+## 2026-12-03 · Organization approval acknowledgements
+
+Bound the approval request and wait for the complete organization response.
+Only a matching active organization with an operator verification reference
+confirms approval. On a missing or mismatched receipt, reuse the current
+pending review read and only permit another submission if the company remains
+in that list.
+
 ## 2026-12-03 · Independent OpenAI requests
 
 OpenAI JSON and streaming arrivals without an explicit idempotency key need

@@ -9477,7 +9477,7 @@
           "items": [
             {
               "title": "Choose your organization",
-              "text": "After sign-in, create an Individual or Company customer record, or accept an invitation. Select the intended organization before working; a customer record is not a resource grant. The operator console and customer portal keep separate role checks. On this platform, the portal and approved same-origin business applications share the signed-in session across HTTPS 443 and 8443."
+              "text": "After sign-in, create a customer record or accept an invitation. To join a second company, open Account & API keys → Join another company. The portal switches companies after accepting the invitation. Check the selected company before using its resources. The portal and approved same-origin applications share the signed-in session across HTTPS 443 and 8443."
             },
             {
               "title": "Choose your delivery path",

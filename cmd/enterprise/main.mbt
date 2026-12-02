@@ -72,22 +72,6 @@ extend SelfServiceOrganizationCreateIntent with ToJson::{to_json}
 
 ///|
 #derive(ToJson)
-priv struct SelfServiceInvitationAcceptIntent {
-  invitation_secret : String
-}
-
-///|
-extend SelfServiceInvitationAcceptIntent with ToJson::{to_json}
-
-///|
-#derive(FromJson)
-priv struct SelfServiceInvitationAcceptView {
-  invitation : Json
-  membership : @portal.EnterpriseMembership
-}
-
-///|
-#derive(ToJson)
 priv struct SelfServiceMachineQuoteIntent {
   quote_id : String
   idempotency_key : String
@@ -357,7 +341,7 @@ priv enum Outcome {
     String,
     Result[@enterprise_ui.SelfServiceOrganizationView, String],
   )
-  OrganizationJoined(String)
+  CompanyJoinFinished(String, CompanyJoinResult)
   MachineCommerceLoaded(
     Array[@machinecommerce.MachineOfferingView],
     Array[@machinecommerce.MachineOrder],
@@ -1132,50 +1116,6 @@ fn company_creation_intent(
     _ => fresh_key()
   }
   ({ ..intent, idempotency_key: key, }, (key, digest))
-}
-
-///|
-async fn join_self_service_organization(
-  model : AppModel,
-) -> @portal.EnterpriseMembership {
-  let response = model.request(
-    "POST",
-    "/v1/portal/self/invitations:accept",
-    body=SelfServiceInvitationAcceptIntent::{
-        invitation_secret: model.portal.self_service.invitation_code
-        .trim()
-        .to_owned(),
-      }
-      .to_json()
-      .stringify(),
-  )
-  let accepted : SelfServiceInvitationAcceptView = @json.from_json(
-    @json.parse(response),
-  )
-  ignore(accepted.invitation)
-  accepted.membership
-}
-
-///|
-fn organization_join_command(
-  model : AppModel,
-  emit : @rabbita.Emit[AppMessage],
-) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
-    try join_self_service_organization(model) catch {
-      error =>
-        Failed(
-          model.portal.locale,
-          portal_copy(
-            model.portal.locale,
-            "Unable to accept the company invitation: \{error.to_string()}",
-            "无法接受公司邀请：\{error.to_string()}",
-          ),
-        )
-    } noraise {
-      membership => OrganizationJoined(membership.organization_id)
-    }
-  })
 }
 
 ///|
@@ -4340,6 +4280,8 @@ fn update_message(
     }
     Portal(SelfService(SubmitJoinCompany)) => {
       if !@enterprise_ui.company_join_valid(model.portal.self_service) ||
+        !company_join_open(model.portal) ||
+        model.connecting ||
         !model.token.has_prefix("lnxs_") {
         return (model, @rabbita.none)
       }
@@ -4355,7 +4297,7 @@ fn update_message(
               ..next.portal,
               self_service: {
                 ..next.portal.self_service,
-                action_loading: false,
+                invitation_joining: false,
               },
               success_message: Some(
                 portal_copy(
@@ -5914,16 +5856,8 @@ fn update_message(
       }
       (next, load_command(next, emit))
     }
-    Outcome(OrganizationJoined(organization_id)) => {
-      let without_invitation = {
-        ..model,
-        portal: {
-          ..model.portal,
-          self_service: { ..model.portal.self_service, invitation_code: "", },
-        },
-      }
-      reload_added_organization(without_invitation, organization_id, emit)
-    }
+    Outcome(CompanyJoinFinished(code_digest, result)) =>
+      finish_company_join(model, code_digest, result, emit)
     Outcome(
       MachineCommerceLoaded(
         raw_offerings,

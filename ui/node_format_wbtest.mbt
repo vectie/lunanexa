@@ -10,9 +10,21 @@ test "node capacity units preserve readable scale at storage boundaries" {
 }
 
 ///|
-test "stale node snapshots stay visible and failed initial reads do not show enrollment actions" {
+test "stale node snapshots stay visible without current health or capacity" {
   let base = demo_state()
-  let node = { ..base.nodes[0], last_seen: "frozen-heartbeat-fixture", }
+  let node = {
+    ..base.nodes[0],
+    last_seen: "frozen-heartbeat-fixture",
+    accelerators: [
+      {
+        device_id: "gpu-stale",
+        architecture: "gb10",
+        memory_total_mib: 65536,
+        memory_free_mib: 1024,
+        healthy: true,
+      },
+    ],
+  }
   let stale = {
     ..base,
     locale: English,
@@ -26,10 +38,14 @@ test "stale node snapshots stay visible and failed initial reads do not show enr
   assert_true(nodes.contains(node.node_id))
   assert_true(nodes.contains("Current heartbeat unknown"))
   assert_false(nodes.contains("frozen-heartbeat-fixture"))
+  assert_false(nodes.contains(">Active</span>"))
+  assert_false(nodes.contains("available ·"))
+  assert_true(nodes.contains("Status unavailable"))
   let overview = render({ ..stale, route: Overview, })
   assert_true(overview.contains("Node status unavailable"))
   assert_false(overview.contains("Node heartbeats healthy"))
   assert_false(overview.contains("frozen-heartbeat-fixture"))
+  assert_true(overview.contains("Last inventory: healthy"))
   let empty = render({ ..stale, nodes: [], })
   assert_true(empty.contains("Could not load node data"))
   assert_false(empty.contains("No nodes enrolled"))

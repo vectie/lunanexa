@@ -22,6 +22,7 @@ priv struct CompanyConnection {
   organization_id : String
   keys : Array[CompanyKey]
   selected_key_id : String
+  require_key_selection : Bool
 }
 
 ///|
@@ -73,7 +74,11 @@ fn AppModel::select_company_key(self : AppModel, key_id : String) -> AppModel {
   }
   {
     ..self,
-    company: Some({ ..company, selected_key_id: key_id, }),
+    company: Some({
+      ..company,
+      selected_key_id: key_id,
+      require_key_selection: false,
+    }),
     workbench: {
       ..workbench.update(ModelChanged(model_selector)),
       allowed_models: key.allowed_models,
@@ -81,6 +86,51 @@ fn AppModel::select_company_key(self : AppModel, key_id : String) -> AppModel {
       receipt: "",
       success_message: None,
       error_message: None,
+    },
+  }
+}
+
+///|
+fn AppModel::retire_exhausted_company_key(
+  self : AppModel,
+  organization_id : String,
+  key_id : String,
+) -> AppModel {
+  guard self.company is Some(company) &&
+    company.organization_id == organization_id &&
+    self.selected_company_key().map(key => key.key_id) == Some(key_id) else {
+    return self
+  }
+  let keys = company.keys.filter(key => key.key_id != key_id)
+  let workbench = workbench_at(self.workbench, current_unix_ms())
+  {
+    ..self,
+    company: Some({
+      ..company,
+      keys,
+      selected_key_id: "",
+      require_key_selection: true,
+    }),
+    workbench: {
+      ..workbench,
+      allowed_models: [],
+      model_selector: "",
+      loading: false,
+      error_message: Some(
+        if keys.is_empty() {
+          app_copy(
+            workbench.locale,
+            "This key has reached its request limit. Create a new key in MaaS, then refresh.",
+            "此密钥的请求额度已用完。请在 MaaS 创建新密钥，然后刷新工作台。",
+          )
+        } else {
+          app_copy(
+            workbench.locale,
+            "This key has reached its request limit. Select another key.",
+            "此密钥的请求额度已用完，请选择其他密钥。",
+          )
+        },
+      ),
     },
   }
 }
@@ -102,7 +152,8 @@ fn company_connection_view(
 ) -> @rabbita.Html {
   let locale = model.workbench.locale
   @html.section(class="company-connection", [
-    if company.keys.length() > 1 {
+    if company.keys.length() > 1 ||
+      (!company.keys.is_empty() && company.selected_key_id.is_empty()) {
       @html.div(class="company-connection-field", [
         @html.label(
           for_="company-inference-key",

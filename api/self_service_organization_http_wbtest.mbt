@@ -464,6 +464,11 @@ async test "self-service organizations are session-bound idempotent and multi-or
     }).stringify(),
   )
   assert_eq(accepted_replay.status, 200)
+  let replayed : TestSelfServiceInvitationAcceptanceView = @json.from_json(
+    @json.parse(accepted_replay.body),
+  )
+  assert_eq(replayed.invitation, joined.invitation)
+  assert_eq(replayed.membership, joined.membership)
   assert_eq(
     portal.snapshot().memberships.length(),
     memberships_before_invitation + 1,
@@ -498,7 +503,45 @@ async test "self-service organizations are session-bound idempotent and multi-or
       invitation_secret: invitation.secret,
     }).stringify(),
   )
-  assert_eq(cross_account_replay.status, 401)
+  assert_eq(cross_account_replay.status, 403)
+  assert_true(cross_account_replay.body.contains("InvitationRejected"))
+  let expired = accounts.issue_invitation(
+    {
+      invitation_id: "invitation-expired-existing-account",
+      email: "creator@example.invalid",
+      organization_id: "organization-invited",
+      tenant_ref: "tenant-invited",
+      project_id: "project-invited",
+      created_by: "operator-one",
+      expires_unix_ms: now - 1L,
+    },
+    now - 2L,
+  )
+  let join_path = "/v1/portal/self/invitations:accept"
+  for invalid in [expired.secret, "lnxi_" + "0".repeat(64)] {
+    let rejected = service.handle(
+      Post,
+      join_path,
+      headers,
+      ({ "invitation_secret": invalid } : Json).stringify(),
+    )
+    assert_eq(rejected.status, 403)
+    assert_eq(rejected.body, cross_account_replay.body)
+  }
+  let self_view = service.handle(Get, "/v1/auth/self", headers, "")
+  assert_eq(self_view.status, 200)
+  let missing_session = service.handle(
+    Post,
+    join_path,
+    Map([]),
+    ({ "invitation_secret": invitation.secret } : Json).stringify(),
+  )
+  assert_eq(missing_session.status, 401)
+  assert_true(missing_session.body.contains("Unauthenticated"))
+  assert_eq(
+    portal.snapshot().memberships.length(),
+    memberships_before_invitation + 1,
+  )
   let provider_secret = "self-organization-provider-callback-secret-more-than-32-bytes"
   let provider_service = service
     .with_provider_callback_secrets({
@@ -798,15 +841,14 @@ async test "self-service organizations are session-bound idempotent and multi-or
     let accept_body = ToJson::to_json(TestSelfServiceInvitationAcceptanceIntent::{
       invitation_secret: issued.secret,
     }).stringify()
-    assert_eq(
-      recovered.handle(
-        Post,
-        "/v1/portal/self/invitations:accept",
-        { "Authorization": "Bearer \{developer_session.secret}" },
-        accept_body,
-      ).status,
-      401,
+    let wrong_recipient = recovered.handle(
+      Post,
+      "/v1/portal/self/invitations:accept",
+      { "Authorization": "Bearer \{developer_session.secret}" },
+      accept_body,
     )
+    assert_eq(wrong_recipient.status, 403)
+    assert_true(wrong_recipient.body.contains("InvitationRejected"))
     let accepted = recovered.handle(
       Post,
       "/v1/portal/self/invitations:accept",

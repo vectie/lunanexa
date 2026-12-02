@@ -823,14 +823,14 @@ pub async fn AccountStore::accept_invitation(
   guard matched is Some(invitation) &&
     invitation_recipient(invitation.email) ==
     invitation_recipient(account.email) else {
-    raise Unauthorized
+    raise InvitationRejected
   }
   let consumed = match invitation.consumed_account_id {
     Some(consumed_account_id) if consumed_account_id == account_id => invitation
-    Some(_) => raise Unauthorized
+    Some(_) => raise InvitationRejected
     None => {
       if invitation.expires_unix_ms <= now_unix_ms {
-        raise Unauthorized
+        raise InvitationRejected
       }
       let updated = {
         ..invitation,

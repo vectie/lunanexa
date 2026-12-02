@@ -260,10 +260,18 @@ test "live portal picker evaluates node evidence before translated labels" {
   let stale = {
     ..free,
     node_id: "node-stale",
-    timestamp_unix_ms: current_unix_ms() - node_heartbeat_stale_ms - 1L,
+    timestamp_unix_ms: free.timestamp_unix_ms - 20000L,
   }
+  let observations = node_observation_fixture(
+    [free, assigned, busy],
+    observed_unix_ms=free.timestamp_unix_ms,
+  )
   let nodes = build_node_rows(
-    [free, assigned, busy, stale],
+    {
+      ..observations,
+      nodes: observations.nodes +
+      [{ heartbeat: stale, observed_state: Unreachable, }],
+    },
     node_row_telemetry([]),
     None,
     English,

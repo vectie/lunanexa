@@ -452,6 +452,10 @@ email-bound Developer invitations in the enterprise UI. Pending invitations
 are unique per tenant, company, and recipient email, so the same person can
 receive invitations from multiple companies. A second pending invitation in the
 same company returns HTTP 409 with code `MemberInvitationAlreadyPending`.
+An unavailable invitation returns HTTP 403 `InvitationRejected`; HTTP 401
+indicates invalid account or session authority. An existing member can retry
+the same invitation after an incomplete reply. A matching replay returns
+the original membership without creating a second one.
 Each member's WebIDE
 and saved application work is personal; machine leases and model endpoints
 belong to the selected company and may be shared under its authorization.
@@ -467,8 +471,11 @@ explains an unavailable next step.
 The management node page starts with an always-visible topology, followed by
 compute inventory and then storage monitoring. Display capacities in scaled
 binary units, large file-entry counts in compact locale-aware units, and
-heartbeat ages in minutes, hours or days. A stale node's device inventory is
+heartbeat ages in seconds, minutes, hours or days. A stale node's device inventory is
 historical evidence, not a current health assertion.
+The operator topology, machine picker and observed assignment state use the
+controller's heartbeat timing and clock. A stale snapshot keeps prior inventory
+visible with current status and capacity unverified.
 
 The enterprise portal accepts only tenant-scoped commercial intent. It never
 accepts a node ID, GPU ID, host address or raw access secret. It offers shared

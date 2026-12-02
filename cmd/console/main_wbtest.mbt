@@ -1508,13 +1508,13 @@ test "cluster poll refreshes nodes only for the live generation" {
   ]
   let (stale, _) = update_live(
     model,
-    Outcome(ClusterPolled(2L, polled, [])),
+    Outcome(ClusterPolled(2L, polled, [], node_observation_fixture([]))),
     emit,
   )
   assert_true(stale == model)
   let (current, _) = update_live(
     model,
-    Outcome(ClusterPolled(3L, polled, [])),
+    Outcome(ClusterPolled(3L, polled, [], node_observation_fixture([]))),
     emit,
   )
   assert_eq(current.console.nodes.length(), 2)
@@ -1588,6 +1588,21 @@ fn node_row_telemetry(
 }
 
 ///|
+fn node_observation_fixture(
+  heartbeats : Array[@contracts.NodeHeartbeat],
+  observed_unix_ms~ : Int64 = current_unix_ms(),
+) -> @operator_read.NodeObservationSnapshot {
+  {
+    observed_unix_ms,
+    heartbeat_timeout_ms: 17000L,
+    nodes: heartbeats.map(heartbeat => {
+      heartbeat,
+      observed_state: heartbeat.state,
+    }),
+  }
+}
+
+///|
 test "node sensors reject expired future and workload-scoped samples" {
   let fresh = node_row_sample("node-1", "accelerator_power_watts", 11.46)
   let samples = [
@@ -1610,7 +1625,9 @@ test "node sensors reject expired future and workload-scoped samples" {
     None,
   )
   let row = build_node_rows(
-      [node_row_heartbeat("node-1", declared_memory_mib=124608)],
+      node_observation_fixture([
+        node_row_heartbeat("node-1", declared_memory_mib=124608),
+      ]),
       node_row_telemetry(samples),
       None,
       English,
@@ -1625,7 +1642,9 @@ test "node sensors reject expired future and workload-scoped samples" {
 test "node rows prefer measured host memory over the declared inventory" {
   let node_id = "node-1"
   let rows = build_node_rows(
-    [node_row_heartbeat(node_id, declared_memory_mib=65536)],
+    node_observation_fixture([
+      node_row_heartbeat(node_id, declared_memory_mib=65536),
+    ]),
     node_row_telemetry([
       node_row_sample(node_id, "host_memory_total_mib", 122880.0),
       node_row_sample(node_id, "host_memory_used_mib", 40960.0),
@@ -1649,7 +1668,9 @@ test "node rows prefer measured host memory over the declared inventory" {
 test "node rows fall back to accelerator memory and derive free from it" {
   let node_id = "node-1"
   let rows = build_node_rows(
-    [node_row_heartbeat(node_id, declared_memory_mib=65536)],
+    node_observation_fixture([
+      node_row_heartbeat(node_id, declared_memory_mib=65536),
+    ]),
     node_row_telemetry([
       node_row_sample(node_id, "accelerator_memory_total_mib", 32768.0),
       node_row_sample(node_id, "accelerator_memory_used_mib", 8192.0),
@@ -1669,7 +1690,9 @@ test "node rows fall back to accelerator memory and derive free from it" {
 test "node rows never present the declared inventory as memory evidence" {
   let node_id = "node-1"
   let declared_only_rows = build_node_rows(
-    [node_row_heartbeat(node_id, declared_memory_mib=65536)],
+    node_observation_fixture([
+      node_row_heartbeat(node_id, declared_memory_mib=65536),
+    ]),
     node_row_telemetry([]),
     None,
     English,
@@ -1681,7 +1704,9 @@ test "node rows never present the declared inventory as memory evidence" {
   // A host total without an availability sample cannot back a free figure, and
   // the declared "free" is a copy of the declared total.
   let host_total_only_rows = build_node_rows(
-    [node_row_heartbeat(node_id, declared_memory_mib=65536)],
+    node_observation_fixture([
+      node_row_heartbeat(node_id, declared_memory_mib=65536),
+    ]),
     node_row_telemetry([
       node_row_sample(node_id, "host_memory_total_mib", 122880.0),
     ]),

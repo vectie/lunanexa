@@ -2,6 +2,7 @@
 fn operator_read_path(path : String) -> Bool {
   [
     "/v1/operator/list-page", "/v1/operator/access-context", "/v1/operator/node-ownership",
+    @operator_read.node_observations_path,
   ].contains(path)
 }
 
@@ -111,6 +112,19 @@ async fn ApiService::handle_operator_reads(
   headers : Map[String, String],
   body : String,
 ) -> HttpReply {
+  if path == @operator_read.node_observations_path {
+    if verb != Get {
+      return api_error(
+        405, "MethodNotAllowed", "node observations require GET", false,
+      )
+    }
+    if !self.operator_authorized(headers) {
+      return api_error(
+        401, "Unauthenticated", "valid operator authority is required", false,
+      )
+    }
+    return self.operator_node_observations()
+  }
   if verb != Post {
     return api_error(
       405, "MethodNotAllowed", "operator reads require POST", false,
@@ -313,6 +327,35 @@ async fn ApiService::handle_operator_reads(
     }
     _ => api_error(400, "InvalidRequest", "unknown operator list", false)
   }
+}
+
+///|
+async fn ApiService::operator_node_observations(self : ApiService) -> HttpReply {
+  let heartbeats = self.store.heartbeats()
+  let observed_unix_ms = @async.now()
+  let heartbeat_timeout_ms = self.global_settings.control_timing.heartbeat_timeout_ms
+  let snapshot : @operator_read.NodeObservationSnapshot = {
+    observed_unix_ms,
+    heartbeat_timeout_ms,
+    nodes: [
+      for heartbeat in heartbeats => {
+        {
+          heartbeat,
+          observed_state: if heartbeat.state != Retired &&
+            @controller.node_unreachable(
+              heartbeat.timestamp_unix_ms,
+              observed_unix_ms,
+              heartbeat_timeout_ms,
+            ) {
+            Unreachable
+          } else {
+            heartbeat.state
+          },
+        }
+      }
+    ],
+  }
+  json_reply(200, Json(snapshot))
 }
 
 ///|

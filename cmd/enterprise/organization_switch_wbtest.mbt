@@ -13,17 +13,40 @@ test "accepting another company's invitation selects that company and fences the
     },
     default_project_id: Some("joined-project"),
   }
-  let model = { ..base, token: "lnxs_fixture", portal, }
+  let code = "lnxi_" + "1".repeat(64)
+  let model = {
+    ..base,
+    token: "lnxs_fixture",
+    portal: {
+      ..portal,
+      route: SelfService,
+      self_service: {
+        ..portal.self_service,
+        step: Organization,
+        organization_mode: JoinCompany,
+        invitation_code: code,
+        invitation_joining: true,
+      },
+    },
+  }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
   let (joined, _) = update(
     model,
-    Outcome(OrganizationJoined("joined-company")),
+    scoped_outcome(
+      model,
+      CompanyJoinFinished(
+        sha256_label(code),
+        CompanyJoinAccepted("joined-company"),
+      ),
+    ),
     emit,
   )
   assert_eq(joined.portal.selected_organization_id, Some("joined-company"))
   assert_true(joined.session_generation > model.session_generation)
   assert_true(joined.portal.api_keys.is_empty())
   assert_eq(joined.portal.membership, None)
+  assert_false(joined.portal.self_service.invitation_joining)
+  assert_eq(joined.portal.self_service.invitation_code, "")
   let (late, _) = update(
     joined,
     scoped_outcome(model, Failed(English, "old request failed")),

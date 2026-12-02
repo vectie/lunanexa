@@ -214,7 +214,9 @@ test "a failed cluster tick preserves node history and still observes transition
   assert_true(duplicate == refreshed)
   let (recovered, _) = update_live(
     stale,
-    Outcome(ClusterPolled(generation, state.nodes, [])),
+    Outcome(
+      ClusterPolled(generation, state.nodes, [], node_observation_fixture([])),
+    ),
     emit,
   )
   assert_false(recovered.console.cluster_snapshot_stale)

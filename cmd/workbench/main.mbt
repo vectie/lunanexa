@@ -23,6 +23,7 @@ priv struct ClientErrorEnvelope {
 ///|
 suberror WorkbenchClientError {
   PublicRejected(String, String, String, Bool, Bool)
+  CompanyKeyQuotaExceeded(String, String)
   InvalidPublicResponse
 }
 
@@ -38,6 +39,7 @@ priv enum ClientOutcome {
   WorkspaceLoaded(@workspace.WorkspaceSelfContract, Array[String])
   CompanyWorkspaceLoaded(@workspace.WorkspaceSelfContract, Array[CompanyKey])
   RequestCompleted(RequestResult)
+  CompanyKeyQuotaExhausted(String, String)
   PublicFailure(PublicFailureKind, String, Bool)
   ClockAdvanced(Int64, Int64)
   LocalActionFinished(Bool, Bool)
@@ -807,6 +809,14 @@ async fn send_workload(
       let rejection : ClientErrorEnvelope = @json.from_json(response_json) catch {
         _ => raise WorkbenchClientError::InvalidPublicResponse
       }
+      if company is Some(invocation) &&
+        rejection.public_error.status == 429 &&
+        rejection.public_error.code == "QuotaExceeded" {
+        raise WorkbenchClientError::CompanyKeyQuotaExceeded(
+          invocation.organization_id,
+          invocation.key_id,
+        )
+      }
       raise WorkbenchClientError::PublicRejected(
         rejection.public_error.code,
         rejection.public_error.message,
@@ -960,18 +970,26 @@ fn send_command(
   model : AppModel,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  let complete = (outcome : ClientOutcome) => {
-    emit(Outcome(ConnectionBoundOutcome(model.clock_generation, outcome)))
-  }
-  @rabbita.perform(complete, async fn() noraise {
+  @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
+    run_workload_command(model)
+  })
+}
+
+///|
+async fn run_workload_command(model : AppModel) -> ClientOutcome noraise {
+  let outcome = send_workload_outcome(model)
+  ConnectionBoundOutcome(
+    model.clock_generation,
     DraftBoundOutcome(
       model.workbench.draft_import_generation,
-      InputBoundOutcome(
-        model.workbench.draft_revision,
-        send_workload_outcome(model),
-      ),
-    )
-  })
+      // A confirmed quota denial applies to this key even if the draft changes.
+      if outcome is CompanyKeyQuotaExhausted(_, _) {
+        outcome
+      } else {
+        InputBoundOutcome(model.workbench.draft_revision, outcome)
+      },
+    ),
+  )
 }
 
 ///|
@@ -1005,6 +1023,8 @@ async fn send_workload_outcome(model : AppModel) -> ClientOutcome noraise {
       company?,
     )
   catch {
+    WorkbenchClientError::CompanyKeyQuotaExceeded(organization_id, key_id) =>
+      CompanyKeyQuotaExhausted(organization_id, key_id)
     WorkbenchClientError::PublicRejected(
       code,
       message,
@@ -1116,10 +1136,18 @@ fn update(
     Outcome(DraftBoundOutcome(generation, outcome)) =>
       if generation == model.workbench.draft_import_generation &&
         model.workbench.loading {
-        update(model, Outcome(outcome), emit)
+        match outcome {
+          CompanyKeyQuotaExhausted(organization_id, key_id) =>
+            (
+              model.retire_exhausted_company_key(organization_id, key_id),
+              @rabbita.none,
+            )
+          _ => update(model, Outcome(outcome), emit)
+        }
       } else {
         (model, @rabbita.none)
       }
+    Outcome(CompanyKeyQuotaExhausted(_, _)) => (model, @rabbita.none)
     Workbench(ReadDraftFile) => {
       if model.workbench.loading {
         return (model, @rabbita.none)
@@ -1401,9 +1429,15 @@ fn update(
       guard model.company is Some(company) else {
         return (model, @rabbita.none)
       }
+      let workbench = state_from_workspace(model.workbench, contract)
       let workbench = {
-        ..state_from_workspace(model.workbench, contract),
+        ..workbench,
         allowed_models: [],
+        model_selector: if company.require_key_selection {
+          ""
+        } else {
+          workbench.model_selector
+        },
       }
       let ready = @workbench_ui.lease_ready(workbench)
       let next = {
@@ -1441,7 +1475,9 @@ fn update(
           },
         },
       }
-      let selected = if ready && keys.length() == 1 {
+      let selected = if ready &&
+        keys.length() == 1 &&
+        !company.require_key_selection {
         keys[0].key_id
       } else {
         company.selected_key_id
@@ -1779,6 +1815,7 @@ fn main {
     organization_id,
     keys: [],
     selected_key_id: "",
+    require_key_selection: false,
   })
   let initial : AppModel = {
     endpoint: configured_endpoint(),

@@ -508,10 +508,16 @@ async test "an existing account accepts one email-bound invitation idempotently"
   try
     store.accept_invitation(issued.secret, other.account.account_id, 100003L)
   catch {
-    @account.AccountError::Unauthorized => ()
+    @account.AccountError::InvitationRejected => ()
     error => fail("unexpected cross-account invitation error: \{Repr(error)}")
   } noraise {
     _ => fail("a consumed invitation was replayed by another account")
+  }
+  try store.accept_invitation(issued.secret, "missing-account", 100003L) catch {
+    @account.AccountError::Unauthorized => ()
+    error => fail("unexpected account authority error: \{Repr(error)}")
+  } noraise {
+    _ => fail("an unknown account was allowed to accept an invitation")
   }
   @fs.rmdir(directory, recursive=true)
 }

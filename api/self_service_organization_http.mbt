@@ -610,6 +610,11 @@ async fn ApiService::accept_self_service_invitation(
       @async.now(),
     )
   catch {
+    @account.AccountError::InvitationRejected =>
+      return api_error(
+        403, "InvitationRejected", "the invitation is invalid or unavailable to this account",
+        false,
+      )
     error => return account_error(error)
   } noraise {
     value => value

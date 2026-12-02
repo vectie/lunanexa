@@ -17,6 +17,15 @@ HTTP fixtures cover page bounds, cursor binding, append-stable audit traversal,
 authority separation and reconciliation-only reads. These are distinct from
 authenticated production-browser acceptance.
 
+The operator console reads `GET /v1/operator/node-observations` for topology,
+the machine picker, and assignment status. The response wraps each original
+signed heartbeat with an observed state. All records use one controller clock
+sample and the current configured heartbeat timeout. The existing node reads
+and refresh cadence use this projection without an additional recurring
+request. The same polling response updates open legacy assignment rows.
+An older controller without the projection cannot confirm live
+capacity. Legacy `GET /v1/nodes` retains its signed heartbeat array.
+
 ## Unified model-service authority (2026-11-07)
 
 The active migration is specified in [unified model services](UNIFIED_MODEL_SERVICES.md).
