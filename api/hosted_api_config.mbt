@@ -145,6 +145,7 @@ priv struct HostedOfferStateChange {
   model_alias : String
   expected_version : String
   expected_state : @commercial.HostedApiOfferState
+  expected_offer : @commercial.HostedApiOffer?
   state : @commercial.HostedApiOfferState
 }
 
@@ -220,7 +221,15 @@ async fn ApiService::change_hosted_api_offer_state(
       api_error(404, "NotFound", "hosted API offer was not found", false),
     )
   }
-  if offer.version != intent.expected_version {
+  if offer.version != intent.expected_version ||
+    (
+      intent.expected_offer is Some(expected) &&
+      (
+        expected.state != intent.expected_state ||
+        { ..expected, state: offer.state, } != offer
+      )
+    ) ||
+    (offer.state != intent.state && offer.state != intent.expected_state) {
     return Err(
       api_error(
         409, "HostedApiOfferChanged", "reload the current offer before changing it",
@@ -230,14 +239,6 @@ async fn ApiService::change_hosted_api_offer_state(
   }
   if intent.state == offer.state {
     return Ok(false)
-  }
-  if offer.state != intent.expected_state {
-    return Err(
-      api_error(
-        409, "HostedApiOfferChanged", "reload the current offer before changing it",
-        true,
-      ),
-    )
   }
   let eligible = match intent.state {
     Published =>

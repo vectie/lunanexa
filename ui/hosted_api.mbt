@@ -152,14 +152,7 @@ fn hosted_api_offers_view(
                           "quiet-button"
                         },
                         disabled=busy,
-                        on_click=command(
-                          emit,
-                          ChangeHostedApiOfferState(
-                            offer.model_alias,
-                            offer.version,
-                            offer.state,
-                          ),
-                        ),
+                        on_click=command(emit, ChangeHostedApiOfferState(offer)),
                         if target is Published {
                           localized(locale, "Publish", "发布")
                         } else {

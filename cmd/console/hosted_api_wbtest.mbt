@@ -103,21 +103,23 @@ test "hosted API mutation fences stale actions and reads back a failed update" {
     console_read_groups: Map([(HostedApiReads, ReadReady)]),
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
-  let publish = Console(
-    ChangeHostedApiOfferState(offer.model_alias, offer.version, Draft),
-  )
-  let (wrong_version, _) = update_live(
-    model,
-    Console(ChangeHostedApiOfferState(offer.model_alias, "v1", Draft)),
-    emit,
-  )
-  assert_true(wrong_version == model)
-  let (wrong_state, _) = update_live(
-    model,
-    Console(ChangeHostedApiOfferState(offer.model_alias, offer.version, Paused)),
-    emit,
-  )
-  assert_true(wrong_state == model)
+  let publish = Console(ChangeHostedApiOfferState(offer))
+  for
+    stale_offer in [
+      { ..offer, version: "v1", },
+      { ..offer, state: Paused, },
+      {
+        ..offer,
+        price_per_request: { ..offer.price_per_request, minor_units: 2L, },
+      },
+    ] {
+    let (ignored, _) = update_live(
+      model,
+      Console(ChangeHostedApiOfferState(stale_offer)),
+      emit,
+    )
+    assert_true(ignored == model)
+  }
   let unconfigured = {
     ..model,
     console: { ..model.console, hosted_api_configured_models: [], },
@@ -206,9 +208,7 @@ test "hosted API mutation fences stale actions and reads back a failed update" {
   )
   let (pause, _) = update_live(
     returned,
-    Console(
-      ChangeHostedApiOfferState(offer.model_alias, offer.version, Published),
-    ),
+    Console(ChangeHostedApiOfferState(reply.offers[0])),
     emit,
   )
   guard pause.console_read_groups.get(HostedApiReads)
@@ -246,12 +246,14 @@ test "hosted API mutation fences stale actions and reads back a failed update" {
     model_alias: offer.model_alias,
     expected_version: offer.version,
     expected_state: Draft,
+    expected_offer: offer,
     state: Published,
   }
   assert_eq(Json(wire), {
     "model_alias": "partner.text",
     "expected_version": "v2",
     "expected_state": "Draft",
+    "expected_offer": Json(offer),
     "state": "Published",
   })
 }
@@ -352,6 +354,7 @@ async test "hosted API edits confirm exact offer terms and reconcile through a f
         "model_alias": draft.model_alias,
         "expected_version": draft.version,
         "expected_state": "Draft",
+        "expected_offer": Json(draft),
         "state": "Published",
       },
     })

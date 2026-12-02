@@ -7022,12 +7022,8 @@ fn update_live(
       retry_notification_deliveries(model, emit)
     Console(RefreshModelServices) =>
       read_model_service_status(model, emit, clear_error=true)
-    Console(
-      ChangeHostedApiOfferState(model_alias, expected_version, expected_state),
-    ) =>
-      change_hosted_api_offer_state(
-        model, model_alias, expected_version, expected_state, emit,
-      )
+    Console(ChangeHostedApiOfferState(offer)) =>
+      change_hosted_api_offer_state(model, offer, emit)
     Console(ApproveOrganization(organization_id, legal_name)) => {
       guard model.console.route == Users &&
         model.console_read_groups.get(AccessReads) is Some(ReadReady) &&

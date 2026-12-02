@@ -14,6 +14,7 @@ priv struct HostedApiOfferStateChange {
   model_alias : String
   expected_version : String
   expected_state : @commercial.HostedApiOfferState
+  expected_offer : @commercial.HostedApiOffer
   state : @commercial.HostedApiOfferState
 }
 
@@ -54,6 +55,7 @@ async fn submit_hosted_api_offer_update(
     model_alias: offer.model_alias,
     expected_version: offer.version,
     expected_state: offer.state,
+    expected_offer: offer,
     state,
   }
   let expected = { ..offer, state, }
@@ -93,9 +95,7 @@ async fn submit_hosted_api_offer_update(
 ///|
 fn change_hosted_api_offer_state(
   model : AppModel,
-  model_alias : String,
-  expected_version : String,
-  expected_state : @commercial.HostedApiOfferState,
+  offer : @commercial.HostedApiOffer,
   emit : @rabbita.Emit[AppMessage],
 ) -> (AppModel, @rabbita.Cmd) {
   guard !model.demo_mode &&
@@ -105,17 +105,10 @@ fn change_hosted_api_offer_state(
     model.console_read_groups.get(HostedApiReads) == Some(ReadReady) else {
     return (model, @rabbita.none)
   }
-  guard model.console.hosted_api_offers
-    .iter()
-    .find_first(offer => {
-      offer.model_alias == model_alias &&
-      offer.version == expected_version &&
-      offer.state == expected_state
-    })
-    is Some(offer) &&
+  guard model.console.hosted_api_offers.contains(offer) &&
     @ui.hosted_api_offer_action(
       offer,
-      model.console.hosted_api_configured_models.contains(model_alias),
+      model.console.hosted_api_configured_models.contains(offer.model_alias),
       current_unix_ms(),
     )
     is Some(state) else {

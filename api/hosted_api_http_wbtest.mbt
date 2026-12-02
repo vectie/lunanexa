@@ -199,6 +199,7 @@ async fn exercise_hosted_supplier(
     "model_alias": offer.model_alias,
     "expected_version": offer.version,
     "expected_state": "Draft",
+    "expected_offer": Json(offer),
     "state": "Published",
   }
   let unbound = base.with_hosted_api({ ..config, upstreams: [], }, Map([]))
@@ -225,6 +226,29 @@ async fn exercise_hosted_supplier(
   )
   assert_eq(draft.status, 200, msg=draft.body)
   assert_true(@json.parse(draft.body) is { "offers": [], .. })
+  let stale_price = {
+    ..offer,
+    price_per_request: { ..offer.price_per_request, minor_units: 3L, },
+  }
+  let stale_publish : Json = {
+    "model_alias": offer.model_alias,
+    "expected_version": offer.version,
+    "expected_state": "Draft",
+    "expected_offer": Json(stale_price),
+    "state": "Published",
+  }
+  let rejected = service.handle(
+    Post,
+    "/v1/operator/hosted-api/offers:state",
+    operator,
+    stale_publish.stringify(),
+  )
+  assert_eq(rejected.status, 409, msg=rejected.body)
+  assert_true(rejected.body.contains("HostedApiOfferChanged"))
+  assert_eq(
+    service.hosted_api.unwrap().catalog.offer(offer.model_alias),
+    Some(offer),
+  )
   let published = service.handle(
     Post,
     "/v1/operator/hosted-api/offers:state",
@@ -240,6 +264,20 @@ async fn exercise_hosted_supplier(
       ..
     },
   )
+  let replay = service.handle(
+    Post,
+    "/v1/operator/hosted-api/offers:state",
+    operator,
+    publish.stringify(),
+  )
+  assert_eq(replay.status, 200, msg=replay.body)
+  let rejected_replay = service.handle(
+    Post,
+    "/v1/operator/hosted-api/offers:state",
+    operator,
+    stale_publish.stringify(),
+  )
+  assert_eq(rejected_replay.status, 409, msg=rejected_replay.body)
   let catalog = service.handle(
     Get,
     "/v1/portal/self/hosted-api/offers",

@@ -442,6 +442,12 @@ see the current price and limits, and call the LunaNexa API with a scoped key.
 Downstream callers never receive upstream endpoints, bearer secrets, internal
 provider headers or labels that identify another customer's request.
 
+The management portal includes the displayed offer as `expected_offer` when
+publishing or pausing it. The controller compares its identity, terms and
+limits before saving the requested state. If those terms changed, the portal
+reloads the catalog so the operator can review the new offer. Legacy operator
+clients can still use the version and state preconditions.
+
 The customer key form shows the price per successful request and the billing
 project. Its key creation request includes the displayed offer as
 `expected_hosted_offer`. The controller requires that exact published offer

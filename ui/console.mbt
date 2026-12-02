@@ -2226,7 +2226,7 @@ pub(all) enum ConsoleMessage {
   RetryPageRead
   RetryNotificationDeliveries
   RefreshModelServices
-  ChangeHostedApiOfferState(String, String, @commercial.HostedApiOfferState)
+  ChangeHostedApiOfferState(@commercial.HostedApiOffer)
   ModelSourceQueryChanged(String)
   SearchModelSource
   DownloadModelSource(String)
