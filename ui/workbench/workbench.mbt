@@ -528,6 +528,12 @@ fn lease_gate(
       @html.a(
         class="primary-action",
         href="/user/",
+        target?=if state.restricted_models { Some(Blank) } else { None },
+        rel?=if state.restricted_models {
+          Some("noopener noreferrer")
+        } else {
+          None
+        },
         @i18n.copy(state.locale, "Open customer portal", "前往用户门户"),
       ),
       if state.draft_revision > 0 && !state.files.is_empty() {

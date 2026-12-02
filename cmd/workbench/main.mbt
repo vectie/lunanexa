@@ -1475,7 +1475,14 @@ fn update(
     }
     Outcome(RequestCompleted(result)) =>
       (complete_request(model, result, current_unix_ms()), @rabbita.none)
-    Outcome(PublicFailure(kind, receipt, authorization_stale)) =>
+    Outcome(PublicFailure(kind, receipt, authorization_stale)) => {
+      let workbench = state_after_public_failure(
+        model.workbench,
+        public_failure_message(model.workbench.locale, kind),
+        receipt,
+        authorization_stale,
+        current_unix_ms(),
+      )
       (
         {
           ..model,
@@ -1489,16 +1496,25 @@ fn update(
           } else {
             model.company
           },
-          workbench: state_after_public_failure(
-            model.workbench,
-            public_failure_message(model.workbench.locale, kind),
-            receipt,
-            authorization_stale,
-            current_unix_ms(),
-          ),
+          workbench: if model.company is Some(_) &&
+            kind is PublicDetail("Unauthenticated", _, _) {
+            {
+              ..workbench,
+              error_message: Some(
+                app_copy(
+                  workbench.locale,
+                  "Sign in to the enterprise portal, then refresh this workbench.",
+                  "登录企业门户后，返回这里刷新工作台。",
+                ),
+              ),
+            }
+          } else {
+            workbench
+          },
         },
         @rabbita.none,
       )
+    }
     Outcome(ClockAdvanced(now_unix_ms, generation)) => {
       let advanced = advance_clock_if_current(
         model.workbench,

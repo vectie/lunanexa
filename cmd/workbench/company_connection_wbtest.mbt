@@ -204,4 +204,19 @@ test "company workbench keeps Send disabled until an eligible key is chosen" {
     emit,
   )
   assert_eq(refreshed.workbench.model_selector, "model.one")
+  let (expired, _) = update(
+    refreshed,
+    Outcome(PublicFailure(PublicDetail("Unauthenticated", "", false), "", true)),
+    emit,
+  )
+  let notice = app_view(expired, emit).render_to_string()
+  assert_true(
+    notice.contains(
+      "Sign in to the enterprise portal, then refresh this workbench.",
+    ),
+  )
+  assert_true(notice.contains("Open customer portal"))
+  assert_true(notice.contains("target=\"_blank\""))
+  assert_false(notice.contains("Unauthenticated:"))
+  assert_false(@workbench_ui.can_send(expired.workbench))
 }
