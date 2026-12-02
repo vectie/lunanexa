@@ -47,6 +47,11 @@ requires a fresh catalog read. After an ambiguous first POST, check the exact
 key before treating a later rejection as proof of failure. The first-call
 sample uses the output limit from the pinned offer.
 
+The minimal controller image has no `sha256sum`. After a host-binary rollout,
+verify the ready Deployment's hostPath and hash that mounted source on the
+management host. Check pod readiness and compare live service observations
+separately.
+
 For macOS-to-Linux browser release archives, use `COPYFILE_DISABLE=1` and
 `tar --no-xattrs`. Linux otherwise extracts companion files beside the two
 digest-named bundles and the OCI packer rejects the extra files. Use the
