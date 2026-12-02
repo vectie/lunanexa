@@ -560,6 +560,11 @@ async test "self-service organizations are session-bound idempotent and multi-or
   )
   if @env.get_env_var("LUNANEXA_TEST_DATABASE_URL") is Some(url) {
     let database = @database.PostgresDatabase::open(url)
+    // The worker pool opens lazily. Warm it with a read before closing it,
+    // so the next request exercises a disconnected persistence handle.
+    ignore(
+      database.load_snapshot("commercial", @commercial.snapshot_schema_version),
+    )
     database.close()
     let disconnected = provider_service.with_commercial_persistence(
       provider_service.commercial_store,
