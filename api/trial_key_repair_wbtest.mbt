@@ -62,6 +62,7 @@ async test "legacy personal trial keys are repaired without reissue renewal or u
     @json.parse(response.body),
   )
   let trial = registered.trial.unwrap()
+  let now = trial.starts_unix_ms
   // Reproduce the old private-workspace branch: issued, but never bound, with
   // expiry beyond the actual entitlement. Existing usage must survive repair.
   let intent : @access.ApiKeyIssueIntent = {

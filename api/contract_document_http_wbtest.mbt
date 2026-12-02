@@ -971,7 +971,7 @@ async test "early termination close reconciles the settlement against the ledger
 }
 
 ///|
-async test "master lease close revokes only the subject's active API credentials" {
+async test "master lease close revokes API credentials only for its subject and company" {
   let directory = @fs.tmpdir(prefix="lunanexa-contract-revoke-")
   let durable = @store.FileStore::open("\{directory}/state.json")
   let access = @access.AccessStore::open(
@@ -979,14 +979,19 @@ async test "master lease close revokes only the subject's active API credentials
     "issuer-secret-with-more-than-32-bytes!",
   )
   let now = @async.now()
-  for key_id in ["key-a1", "key-a2"] {
+  for
+    (key_id, organization_id) in [
+      ("key-a1", "org-a"),
+      ("key-a2", "org-a"),
+      ("key-a-other-company", "org-shared"),
+    ] {
     ignore(
       access.issue(
         {
           key_id,
           tenant_ref: "tenant-a",
           subject_ref: "subject-a",
-          organization_id: "organization-a",
+          organization_id,
           project_id: "project-a",
           display_name: "Key \{key_id}",
           scopes: [Inference],
@@ -1004,7 +1009,7 @@ async test "master lease close revokes only the subject's active API credentials
         key_id: "key-b1",
         tenant_ref: "tenant-a",
         subject_ref: "subject-b",
-        organization_id: "organization-a",
+        organization_id: "org-a",
         project_id: "project-a",
         display_name: "Key key-b1",
         scopes: [Inference],
@@ -1062,7 +1067,11 @@ async test "master lease close revokes only the subject's active API credentials
     "{\"expected_revision\":\"1\",\"kind\":\"Expired\",\"reason\":\"lease term ended\"}",
   )
   assert_eq(closed.status, 200)
-  let subject_keys = access.views_for_subject("tenant-a", "subject-a")
+  let subject_keys = access.views_for_subject(
+    "tenant-a",
+    "subject-a",
+    organization_id="org-a",
+  )
   assert_eq(subject_keys.length(), 2)
   assert_true(
     subject_keys.all(credential => credential.revoked_unix_ms is Some(_)),
@@ -1070,6 +1079,9 @@ async test "master lease close revokes only the subject's active API credentials
   let other_keys = access.views_for_subject("tenant-a", "subject-b")
   assert_eq(other_keys.length(), 1)
   assert_true(other_keys[0].revoked_unix_ms is None)
+  assert_true(
+    access.credential("key-a-other-company").unwrap().revoked_unix_ms is None,
+  )
   let notices = notifications.records_for_subject(
     "tenant-a",
     "subject-a",
@@ -1549,7 +1561,7 @@ async test "contract expiry reconciler auto-closes past the grace period once" {
           key_id,
           tenant_ref: "tenant-a",
           subject_ref: "subject-a",
-          organization_id: "organization-a",
+          organization_id: "org-a",
           project_id: "project-a",
           display_name: "Key \{key_id}",
           scopes: [Inference],
@@ -1567,7 +1579,7 @@ async test "contract expiry reconciler auto-closes past the grace period once" {
         key_id: "key-b1",
         tenant_ref: "tenant-b",
         subject_ref: "subject-b",
-        organization_id: "organization-b",
+        organization_id: "org-b",
         project_id: "project-b",
         display_name: "Key key-b1",
         scopes: [Inference],
