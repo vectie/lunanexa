@@ -1058,28 +1058,62 @@ fn transition_allowed(from : AccountState, to : AccountState) -> Bool {
 }
 
 ///|
+fn AccountStore::current_for_change(
+  self : AccountStore,
+  account_id : String,
+  expected : AccountView?,
+) -> HumanAccount raise AccountError {
+  guard self.accounts.get(account_id) is Some(current) else {
+    raise NotFound(account_id)
+  }
+  if expected is Some(account) && account_view(current) != account {
+    raise Changed(account_id)
+  }
+  current
+}
+
+///|
+/// Keep the public revision ordered even when two accepted writes occur
+/// within the same clock tick.
+fn account_change_revision(
+  current : HumanAccount,
+  now_unix_ms : Int64,
+) -> Int64 raise AccountError {
+  if now_unix_ms < current.created_unix_ms ||
+    current.updated_unix_ms == 9223372036854775807L {
+    raise InvalidTransition(current.account_id)
+  }
+  now_unix_ms.max(current.updated_unix_ms + 1L)
+}
+
+///|
+/// Run the caller's dependent write after validation, while the account
+/// remains locked. The callback must not call back into this account store.
 pub async fn AccountStore::set_state(
   self : AccountStore,
   account_id : String,
   state : AccountState,
   now_unix_ms : Int64,
+  expected_account? : AccountView,
+  before_commit? : async (AccountView) -> Unit,
 ) -> AccountView {
   self.mutex.acquire()
   defer self.mutex.release()
+  let current = self.current_for_change(account_id, expected_account)
+  if !transition_allowed(current.state, state) {
+    raise InvalidTransition(account_id)
+  }
+  let updated_unix_ms = account_change_revision(current, now_unix_ms)
+  if before_commit is Some(commit) {
+    commit(account_view(current))
+  }
   let previous_accounts = self.accounts.copy()
   let previous_sessions = self.sessions.copy()
   errdefer {
     self.accounts = previous_accounts
     self.sessions = previous_sessions
   }
-  guard self.accounts.get(account_id) is Some(current) else {
-    raise NotFound(account_id)
-  }
-  if !transition_allowed(current.state, state) ||
-    now_unix_ms < current.updated_unix_ms {
-    raise InvalidTransition(account_id)
-  }
-  let updated = { ..current, state, updated_unix_ms: now_unix_ms, }
+  let updated = { ..current, state, updated_unix_ms, }
   self.accounts[account_id] = updated
   if state == Suspended || state == Revoked {
     for session_id, session in self.sessions {
@@ -1096,30 +1130,36 @@ pub async fn AccountStore::set_state(
 }
 
 ///|
+/// Run the caller's dependent write after validation within the same account
+/// lock used by state changes. The callback must not call this account store.
 pub async fn AccountStore::set_roles(
   self : AccountStore,
   account_id : String,
   roles : Array[AccountRole],
   now_unix_ms : Int64,
+  expected_account? : AccountView,
+  before_commit? : async (AccountView) -> Unit,
 ) -> AccountView {
   if !valid_roles(roles) {
     raise InvalidInput("invalid account roles")
   }
   self.mutex.acquire()
   defer self.mutex.release()
+  let current = self.current_for_change(account_id, expected_account)
+  if current.state == Revoked {
+    raise InvalidTransition(account_id)
+  }
+  let updated_unix_ms = account_change_revision(current, now_unix_ms)
+  if before_commit is Some(commit) {
+    commit(account_view(current))
+  }
   let previous_accounts = self.accounts.copy()
   let previous_sessions = self.sessions.copy()
   errdefer {
     self.accounts = previous_accounts
     self.sessions = previous_sessions
   }
-  guard self.accounts.get(account_id) is Some(current) else {
-    raise NotFound(account_id)
-  }
-  if current.state == Revoked || now_unix_ms < current.updated_unix_ms {
-    raise InvalidTransition(account_id)
-  }
-  let updated = { ..current, roles, updated_unix_ms: now_unix_ms, }
+  let updated = { ..current, roles, updated_unix_ms, }
   self.accounts[account_id] = updated
   // Role removal must take effect immediately for already issued sessions.
   for session_id, session in self.sessions {
@@ -1132,6 +1172,16 @@ pub async fn AccountStore::set_roles(
   }
   self.persist()
   account_view(updated)
+}
+
+///|
+pub async fn AccountStore::view(
+  self : AccountStore,
+  account_id : String,
+) -> AccountView? {
+  self.mutex.acquire()
+  defer self.mutex.release()
+  self.accounts.get(account_id).map(account_view)
 }
 
 ///|

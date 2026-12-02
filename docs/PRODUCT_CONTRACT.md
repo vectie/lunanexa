@@ -33,6 +33,13 @@ search, person or session cannot replace the current page. These POST endpoints
 are reads during reconciliation and do not create operator mutation-audit events.
 Ordinary request monitoring remains enabled.
 
+The account console submits its reviewed `AccountView` as `expected_account`
+on activate, suspend, revoke and role changes. A stale view returns
+`409 AccountChanged` before credential revocation or a state write. Legacy
+request bodies remain supported. An operator can read the exact current view
+with `GET /v1/accounts/{account_id}` after a missing mutation reply. The portal
+does not repeat the write while reconciling the selected account.
+
 `POST /v1/operator/node-ownership` projects the existing service ledger without
 runtime probes. Fixed company claims remain visible when a service is stopped.
 The UI shows actual ownership separately from the node's registered pool label;

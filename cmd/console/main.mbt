@@ -232,15 +232,6 @@ priv struct ModelAdoptionIntent {
 extend ModelAdoptionIntent with ToJson::{to_json}
 
 ///|
-#derive(ToJson)
-priv struct AccountRolesIntent {
-  roles : Array[@ui.UiAccountRole]
-}
-
-///|
-extend AccountRolesIntent with ToJson::{to_json}
-
-///|
 /// One-time same-origin handoff from the external identity gateway. Both
 /// secrets remain in the Elm model only and are never put in a URL or storage.
 #derive(FromJson)
@@ -1305,37 +1296,6 @@ fn prepare_user_confirmation(
 }
 
 ///|
-fn account_confirmation_scope(
-  accounts : Array[@ui.AccountView],
-  account_id : String,
-) -> String {
-  accounts
-  .iter()
-  .find_first(account => account.account_id == account_id)
-  .map(account => {
-    "\{account.account_id} · \{account.display_name} · \{account.email} · \{account.identity_issuer}"
-  })
-  .unwrap_or(account_id)
-}
-
-///|
-fn prepare_account_confirmation(
-  state : @ui.ConsoleState,
-  account_id : String,
-  action : @ui.DestructiveAction,
-) -> @ui.ConsoleState {
-  {
-    ..state,
-    confirmation: Some(
-      @ui.confirmation_receipt(
-        action,
-        account_confirmation_scope(state.accounts, account_id),
-      ),
-    ),
-  }
-}
-
-///|
 /// The control plane encodes absent optional fields as explicit `null`, while
 /// MoonBit's derived `Option` decoder accepts only an absent key. Drop null
 /// object entries before decoding so both encodings agree.
@@ -1556,6 +1516,7 @@ async fn load_console(
     approving_organization: None,
     access_grants: [],
     access_grant_check: GrantCheckIdle,
+    account_check: AccountCheckIdle,
     compute_leases: [],
     exclusive_node_leases: [],
     resource_delivery: @ui.default_resource_delivery_panel(),
@@ -2696,6 +2657,7 @@ priv enum LoadOutcome {
   )
   AlertActionFinished(String, AlertActionResult)
   AccessGrantChecked(String, AccessGrantCheckResult)
+  AccountChangeChecked(String, AccountChangeResult)
   ModelServiceUpdated(String, ModelServiceUpdate)
   HostedApiOfferStateChanged(String, HostedApiOfferUpdate)
   ModelAdopted(@i18n.Locale, String, String)
@@ -2921,6 +2883,7 @@ fn merge_loaded_console(
     approving_organization: current.approving_organization,
     access_grants: current.access_grants,
     access_grant_check: current.access_grant_check,
+    account_check: current.account_check,
     compute_leases: current.compute_leases,
     exclusive_node_leases: current.exclusive_node_leases,
     resource_delivery: current.resource_delivery,
@@ -4442,6 +4405,7 @@ fn console_session_lost(model : AppModel) -> AppModel {
       operator_authenticated: false,
       approving_organization: None,
       access_grant_check: GrantCheckIdle,
+      account_check: AccountCheckIdle,
       confirmation: None,
       capacity_planner: @capacity_planner.interrupt_refresh(
         model.console.capacity_planner,
@@ -5376,54 +5340,9 @@ fn update_live(
         cmd,
       )
     }
-    Console(BeginActivateAccount(account_id)) =>
-      (
-        {
-          ..model,
-          console: prepare_account_confirmation(
-            model.console,
-            account_id,
-            ActivateAccount(account_id),
-          ),
-        },
-        @rabbita.none,
-      )
-    Console(BeginSuspendAccount(account_id)) =>
-      (
-        {
-          ..model,
-          console: prepare_account_confirmation(
-            model.console,
-            account_id,
-            SuspendAccount(account_id),
-          ),
-        },
-        @rabbita.none,
-      )
-    Console(BeginRevokeAccount(account_id)) =>
-      (
-        {
-          ..model,
-          console: prepare_account_confirmation(
-            model.console,
-            account_id,
-            RevokeAccount(account_id),
-          ),
-        },
-        @rabbita.none,
-      )
-    Console(BeginSetAccountRoles(account_id, roles)) =>
-      (
-        {
-          ..model,
-          console: prepare_account_confirmation(
-            model.console,
-            account_id,
-            SetAccountRoles(account_id, roles),
-          ),
-        },
-        @rabbita.none,
-      )
+    Console(BeginAccountChange(account, action)) =>
+      prepare_account_change(model, account, action)
+    Console(CheckAccountChange) => check_account_change(model, emit)
     Logout => {
       let logout_command = if model.credential.has_prefix("lnxs_") {
         @rabbita.perform(_ => emit(SessionLogoutFinished), async fn() noraise {
@@ -6103,6 +6022,8 @@ fn update_live(
       apply_alert_action(model, read_id, result)
     Outcome(AccessGrantChecked(id, result)) =>
       apply_access_grant_check(model, id, result)
+    Outcome(AccountChangeChecked(id, result)) =>
+      apply_account_change(model, id, result, emit)
     Outcome(HostedApiOfferStateChanged(read_id, result)) =>
       apply_hosted_api_offer_state_change(model, read_id, result)
     Outcome(ModelAdopted(dispatched_locale, import_id, message)) => {
@@ -6597,6 +6518,7 @@ fn update_live(
           route,
           navigation_open: false,
           confirmation: None,
+          account_check: clear_account_review(model.console.account_check),
           error_message: None,
           success_message: None,
         },
@@ -6959,7 +6881,14 @@ fn update_live(
       )
     Console(DismissConfirmation) =>
       (
-        { ..model, console: { ..model.console, confirmation: None, }, },
+        {
+          ..model,
+          console: {
+            ..model.console,
+            confirmation: None,
+            account_check: clear_account_review(model.console.account_check),
+          },
+        },
         @rabbita.none,
       )
     Console(AcknowledgeAlert(notification_id, generation)) =>
@@ -8936,148 +8865,14 @@ fn update_live(
       })
       ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
     }
-    Console(ConfirmAction(ActivateAccount(account_id))) => {
-      let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
-        try
-          ignore(
-            request(
-              "POST",
-              model.endpoint,
-              "/v1/accounts/\{account_id}:activate",
-              model.credential,
-            ),
-          )
-        catch {
-          _ =>
-            ActionFailed(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "The account could not be activated.",
-                "无法激活该账户。",
-              ),
-            )
-        } noraise {
-          _ =>
-            ActionComplete(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "Account \{account_id} was activated.",
-                "账户 \{account_id} 已激活。",
-              ),
-            )
-        }
-      })
-      ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
-    }
-    Console(ConfirmAction(SuspendAccount(account_id))) => {
-      let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
-        try
-          ignore(
-            request(
-              "POST",
-              model.endpoint,
-              "/v1/accounts/\{account_id}:suspend",
-              model.credential,
-            ),
-          )
-        catch {
-          _ =>
-            ActionFailed(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "The account could not be suspended.",
-                "无法暂停该账户。",
-              ),
-            )
-        } noraise {
-          _ =>
-            ActionComplete(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "Account \{account_id} was suspended and its sessions were revoked.",
-                "账户 \{account_id} 已暂停，其会话已撤销。",
-              ),
-            )
-        }
-      })
-      ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
-    }
-    Console(ConfirmAction(RevokeAccount(account_id))) => {
-      let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
-        try
-          ignore(
-            request(
-              "POST",
-              model.endpoint,
-              "/v1/accounts/\{account_id}:revoke",
-              model.credential,
-            ),
-          )
-        catch {
-          _ =>
-            ActionFailed(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "The account could not be revoked.",
-                "无法撤销该账户。",
-              ),
-            )
-        } noraise {
-          _ =>
-            ActionComplete(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "Account \{account_id} was revoked and its sessions were revoked.",
-                "账户 \{account_id} 已撤销，其会话已撤销。",
-              ),
-            )
-        }
-      })
-      ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
-    }
-    Console(ConfirmAction(SetAccountRoles(account_id, roles))) => {
-      let body = AccountRolesIntent::{ roles, }.to_json().stringify()
-      let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
-        try
-          ignore(
-            request(
-              "POST",
-              model.endpoint,
-              "/v1/accounts/\{account_id}:set-roles",
-              model.credential,
-              body~,
-            ),
-          )
-        catch {
-          _ =>
-            ActionFailed(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "The account roles could not be changed.",
-                "无法更改账户角色。",
-              ),
-            )
-        } noraise {
-          _ =>
-            ActionComplete(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "Account \{account_id} roles were changed.",
-                "账户 \{account_id} 的角色已更改。",
-              ),
-            )
-        }
-      })
-      ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
-    }
+    Console(
+      ConfirmAction(
+        ActivateAccount(_)
+        | SuspendAccount(_)
+        | RevokeAccount(_)
+        | SetAccountRoles(_, _) as action,
+      ),
+    ) => confirm_account_change(model, action, emit)
     Console(ConfirmAction(SuspendUser(user_id))) => {
       let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
         try

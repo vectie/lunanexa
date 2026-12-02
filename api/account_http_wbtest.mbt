@@ -1009,6 +1009,15 @@ async test "operator account creation returns only the safe public view" {
   assert_true(created.body.contains("account-created"))
   assert_false(created.body.contains("raw-provider-subject"))
   assert_false(created.body.contains("identity_subject_sha256"))
+  let account_path = "/v1/accounts/account-created"
+  let administrator = { "Authorization": "Bearer operator-token" }
+  let read = service.handle(Get, account_path, administrator, "")
+  assert_eq(read.status, 200)
+  assert_eq(read.body, created.body)
+  assert_eq(
+    service.handle(Get, "/v1/accounts/account-missing", administrator, "").status,
+    404,
+  )
   assert_false(
     @fs.read_file("\{directory}/accounts.json")
     .text()
@@ -1024,6 +1033,7 @@ async test "operator account creation returns only the safe public view" {
   let audit_headers = { "Authorization": "Bearer \{audit_session.secret}" }
   assert_eq(service.handle(Get, "/v1/audit", audit_headers, "").status, 200)
   assert_eq(service.handle(Get, "/v1/accounts", audit_headers, "").status, 401)
+  assert_eq(service.handle(Get, account_path, audit_headers, "").status, 401)
   let promoted = service.handle(
     Post,
     "/v1/accounts/account-created:set-roles",
@@ -1094,21 +1104,50 @@ async test "operator account creation returns only the safe public view" {
   } noraise {
     _ => fail("attributed operator revoke left the API key active")
   }
-  let issued_key = access.issue(
-    {
-      key_id: "key-created-account",
-      tenant_ref: "tenant-created",
-      subject_ref: "subject-created",
-      organization_id: "organization-created",
-      project_id: "project-created",
-      display_name: "Created account key",
-      scopes: [Inference],
-      allowed_models: [],
-      expires_unix_ms: @async.now() + 60000L,
-      maximum_requests: 10L,
-    },
-    @async.now(),
+  let key_intent : @access.ApiKeyIssueIntent = {
+    key_id: "key-created-account",
+    tenant_ref: "tenant-created",
+    subject_ref: "subject-created",
+    organization_id: "organization-created",
+    project_id: "project-created",
+    display_name: "Created account key",
+    scopes: [Inference],
+    allowed_models: [],
+    expires_unix_ms: @async.now() + 60000L,
+    maximum_requests: 10L,
+  }
+  let issued_key = access.issue(key_intent, @async.now())
+  let original = @json.parse(created.body)
+  let stale_state : Json = { "expected_account": original }
+  let stale_roles : Json = {
+    "roles": ["AuditReader"],
+    "expected_account": original,
+  }
+  for
+    (action, command) in [
+      (":suspend", stale_state),
+      (":set-roles", stale_roles),
+    ] {
+    let stale = service.handle(
+      Post,
+      account_path + action,
+      administrator,
+      command.stringify(),
+    )
+    assert_eq(stale.status, 409)
+    assert_true(stale.body.contains("AccountChanged"))
+  }
+  assert_eq(
+    service.handle(Get, account_path, operator_headers, "").body,
+    promoted.body,
   )
+  let malformed = service.handle(
+    Post,
+    account_path + ":suspend",
+    administrator,
+    "{\"expected_account\":{}}",
+  )
+  assert_eq(malformed.status, 400)
   let invalid_roles = service.handle(
     Post,
     "/v1/accounts/account-created:set-roles",
@@ -1125,11 +1164,27 @@ async test "operator account creation returns only the safe public view" {
       false,
     ),
   )
+  let current : Json = { "expected_account": @json.parse(promoted.body) }
+  let revoke_staging_path = "\{directory}/access.json.next"
+  @fs.mkdir(revoke_staging_path)
+  let unavailable = service.handle(
+    Post,
+    account_path + ":suspend",
+    administrator,
+    current.stringify(),
+  )
+  assert_eq(unavailable.status, 500)
+  assert_true(unavailable.body.contains("AccountCredentialRevocationFailed"))
+  assert_eq(
+    service.handle(Get, account_path, operator_headers, "").body,
+    promoted.body,
+  )
+  @fs.rmdir(revoke_staging_path)
   let suspended = service.handle(
     Post,
-    "/v1/accounts/account-created:suspend",
-    { "Authorization": "Bearer operator-token" },
-    "",
+    account_path + ":suspend",
+    administrator,
+    current.stringify(),
   )
   assert_eq(suspended.status, 200)
   try
@@ -1146,6 +1201,26 @@ async test "operator account creation returns only the safe public view" {
   } noraise {
     _ => fail("suspending an account did not revoke its personal API key")
   }
+  // A legacy credential record can coexist with an already suspended account.
+  // Rejecting another suspend must leave that separate store untouched.
+  let legacy = access.issue(
+    { ..key_intent, key_id: "key-created-legacy", },
+    @async.now(),
+  )
+  let duplicate = service.handle(
+    Post,
+    account_path + ":suspend",
+    administrator,
+    "",
+  )
+  assert_eq(duplicate.status, 409)
+  assert_true(duplicate.body.contains("InvalidTransition"))
+  let intact = access
+    .views()
+    .iter()
+    .find_first(key => key.key_id == legacy.credential.key_id)
+    .unwrap()
+  assert_true(intact.revoked_unix_ms is None)
   @fs.rmdir(directory, recursive=true)
 }
 

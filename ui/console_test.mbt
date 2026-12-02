@@ -222,6 +222,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
       },
     ],
     access_grant_check: GrantCheckIdle,
+    account_check: AccountCheckIdle,
     access_grants: [
       {
         grant_id: "grant-1",
@@ -1634,9 +1635,9 @@ test "account lifecycle and role changes require scoped typed confirmations" {
       ),
     ),
   })
-  assert_true(activate.contains("Confirm account change"))
+  assert_true(activate.contains("Activate account"))
   assert_true(
-    activate.contains("external identity to exchange a fresh browser session"),
+    activate.contains("This person can sign in with their current roles."),
   )
   let roles = @ui.render({
     ..state,
@@ -1647,8 +1648,8 @@ test "account lifecycle and role changes require scoped typed confirmations" {
       ),
     ),
   })
-  assert_true(roles.contains("replaces the account"))
-  assert_true(roles.contains("LunaNexa roles"))
+  assert_true(roles.contains("Change roles"))
+  assert_true(roles.contains("The account will need to sign in again"))
   assert_true(roles.contains("Audit reader"))
   let revoked = @ui.render({
     ..state,
@@ -1659,8 +1660,8 @@ test "account lifecycle and role changes require scoped typed confirmations" {
       ),
     ),
   })
-  assert_true(revoked.contains("terminal"))
-  assert_true(revoked.contains("revokes every browser session"))
+  assert_true(revoked.contains("Account revocation is permanent"))
+  assert_true(revoked.contains("Ends current sessions and revokes API keys"))
 }
 
 ///|
@@ -1681,7 +1682,7 @@ test "account role controls preserve one typed role and responsive access" {
     html.contains(".account-invite-grid { grid-template-columns: 1fr; }"),
   )
   assert_true(
-    html.contains(".account-table .resource-table { min-width: 66rem; }"),
+    html.contains(".account-table .resource-table { min-width: 49rem; }"),
   )
   assert_true(html.contains("prefers-reduced-motion: reduce"))
 }

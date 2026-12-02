@@ -96,11 +96,28 @@ fn decode_account_create(body : String) -> AccountCreateIntent? {
 }
 
 ///|
-fn decode_account_roles(body : String) -> AccountRolesIntent? {
-  try @json.from_json(@json.parse(body)) catch {
+fn account_expectation(value : Json) -> @account.AccountView? raise {
+  match value {
+    { "expected_account": expected, .. } => Some(@json.from_json(expected))
     _ => None
-  } noraise {
-    value => Some(value)
+  }
+}
+
+///|
+priv suberror AccountCredentialError {
+  AccountCredentialRevocationFailed
+}
+
+///|
+async fn ApiService::revoke_account_credentials(
+  self : ApiService,
+  subject_ref : String,
+  now : Int64,
+) -> Unit {
+  if self.access_store is Some(access) {
+    ignore(access.revoke_subject(subject_ref, now)) catch {
+      _ => raise AccountCredentialRevocationFailed
+    }
   }
 }
 
@@ -308,6 +325,10 @@ fn account_error(error : Error) -> HttpReply {
       api_error(409, "AlreadyExists", "account identity already exists", false)
     @account.AccountError::NotFound(_) =>
       api_error(404, "NotFound", "account record was not found", false)
+    @account.AccountError::Changed(_) =>
+      api_error(
+        409, "AccountChanged", "account changed; refresh before retrying", true,
+      )
     @account.AccountError::InvalidTransition(_) =>
       api_error(
         409, "InvalidTransition", "account transition was rejected", false,
@@ -319,6 +340,11 @@ fn account_error(error : Error) -> HttpReply {
     @account.AccountError::Unauthorized =>
       api_error(
         401, "Unauthenticated", "account session is not authorized", false,
+      )
+    AccountCredentialRevocationFailed =>
+      api_error(
+        500, "AccountCredentialRevocationFailed", "credential revocation failed; retry the account change",
+        true,
       )
     _ =>
       api_error(400, "AccountRejected", "account request was rejected", false)
@@ -1051,6 +1077,13 @@ async fn ApiService::handle_accounts(
       json_reply(201, issued.to_json())
     }
     (Get, "/v1/accounts") => json_reply(200, Json(accounts.views()))
+    (Get, _) if path.has_prefix("/v1/accounts/") => {
+      guard path_identifier(path, "/v1/accounts/", "") is Some(account_id) &&
+        accounts.view(account_id) is Some(account) else {
+        return api_error(404, "NotFound", "account record was not found", false)
+      }
+      json_reply(200, account.to_json())
+    }
     (Post, "/v1/accounts") => {
       guard decode_account_create(body) is Some(intent) else {
         return api_error(400, "InvalidRequest", "invalid account intent", false)
@@ -1105,28 +1138,26 @@ async fn ApiService::handle_accounts(
             is Some(account_id) else {
             return api_error(404, "NotFound", "route was not found", false)
           }
-          let now = @async.now()
-          guard accounts
-            .views()
-            .iter()
-            .find_first(account => account.account_id == account_id)
-            is Some(current_account) else {
-            return account_error(@account.AccountError::NotFound(account_id))
-          }
-          if state == Suspended || state == Revoked {
-            match self.access_store {
-              Some(access) =>
-                ignore(access.revoke_subject(current_account.subject_ref, now)) catch {
-                  _ =>
-                    return api_error(
-                      500, "AccountCredentialRevocationFailed", "account state was not changed because credential revocation failed",
-                      true,
-                    )
-                }
-              None => ()
+          let expected_account = try {
+            if body.trim() == "" {
+              None
+            } else {
+              account_expectation(@json.parse(body))
             }
+          } catch {
+            _ =>
+              return api_error(
+                400, "InvalidRequest", "invalid account expectation", false,
+              )
           }
-          let updated = try accounts.set_state(account_id, state, now) catch {
+          let now = @async.now()
+          let updated = try
+            accounts.set_state(account_id, state, now, expected_account?, before_commit=current => {
+              if state == Suspended || state == Revoked {
+                self.revoke_account_credentials(current.subject_ref, now)
+              }
+            })
+          catch {
             error => return account_error(error)
           } noraise {
             value => value
@@ -1144,36 +1175,35 @@ async fn ApiService::handle_accounts(
             is Some(account_id) else {
             return api_error(404, "NotFound", "route was not found", false)
           }
-          guard decode_account_roles(body) is Some(intent) &&
-            valid_account_roles(intent.roles) else {
+          let (intent, expected_account) = try {
+            let value = @json.parse(body)
+            let intent : AccountRolesIntent = @json.from_json(value)
+            (intent, account_expectation(value))
+          } catch {
+            _ =>
+              return api_error(
+                400, "InvalidRequest", "invalid account role intent", false,
+              )
+          }
+          if !valid_account_roles(intent.roles) {
             return api_error(
               400, "InvalidRequest", "invalid account role intent", false,
             )
           }
           let now = @async.now()
-          guard accounts
-            .views()
-            .iter()
-            .find_first(account => account.account_id == account_id)
-            is Some(current_account) else {
-            return account_error(@account.AccountError::NotFound(account_id))
-          }
-          if @account.role_allows(current_account.roles, EnterpriseUser) &&
-            !@account.role_allows(intent.roles, EnterpriseUser) {
-            match self.access_store {
-              Some(access) =>
-                ignore(access.revoke_subject(current_account.subject_ref, now)) catch {
-                  _ =>
-                    return api_error(
-                      500, "AccountCredentialRevocationFailed", "account roles were not changed because credential revocation failed",
-                      true,
-                    )
-                }
-              None => ()
-            }
-          }
           let updated = try
-            accounts.set_roles(account_id, intent.roles, now)
+            accounts.set_roles(
+              account_id,
+              intent.roles,
+              now,
+              expected_account?,
+              before_commit=current => {
+                if @account.role_allows(current.roles, EnterpriseUser) &&
+                  !@account.role_allows(intent.roles, EnterpriseUser) {
+                  self.revoke_account_credentials(current.subject_ref, now)
+                }
+              },
+            )
           catch {
             error => return account_error(error)
           } noraise {

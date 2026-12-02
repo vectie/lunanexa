@@ -23,6 +23,8 @@ pub fn access_grant_can_revoke(ConsoleState, AccessGrantRow) -> Bool
 
 pub fn access_grant_confirmation(ConsoleState, AccessGrantRow) -> Confirmation
 
+pub fn account_change_ready(ConsoleState) -> Bool
+
 pub fn account_choices(ConsoleState) -> Array[AccountChoice]
 
 pub fn account_roles_after_toggle(Array[UiAccountRole], UiAccountRole) -> Array[UiAccountRole]
@@ -244,6 +246,14 @@ pub fn AccessPackageView::not_equal(Self, Self) -> Bool
 pub fn AccessPackageView::to_json(Self) -> @json.Json
 pub fn AccessPackageView::to_repr(Self) -> @debug.Repr
 
+#derive(Eq)
+pub(all) enum AccountCheck {
+  AccountCheckIdle
+  AccountReviewing(AccountView)
+  AccountCheckPending(AccountView, DestructiveAction, String)
+  AccountCheckUnconfirmed(AccountView, DestructiveAction)
+}
+
 #derive(Eq, @json.FromJson)
 pub(all) struct AccountChoice {
   account_id : String
@@ -423,6 +433,8 @@ pub(all) enum ConsoleMessage {
   BeginEndComputeLease(String)
   BeginTerminateExclusiveNodeLease(String, Int64)
   DismissConfirmation
+  BeginAccountChange(AccountView, DestructiveAction)
+  CheckAccountChange
   ConfirmAction(DestructiveAction)
   Refresh
   RetryPageRead
@@ -522,10 +534,6 @@ pub(all) enum ConsoleMessage {
   ToggleAccessPackageIdentityVerified
   SubmitAccessPackage
   EnableAccessPackage(String, String)
-  BeginActivateAccount(String)
-  BeginSuspendAccount(String)
-  BeginRevokeAccount(String)
-  BeginSetAccountRoles(String, Array[UiAccountRole])
   OfflineCommerce(@offline_commerce.OfflineCommerceMessage)
   ContractDocuments(@contract_documents.ContractDocumentsMessage)
 }
@@ -579,6 +587,7 @@ pub(all) struct ConsoleState {
   approving_organization : String?
   access_grants : Array[AccessGrantRow]
   access_grant_check : AccessGrantCheck
+  account_check : AccountCheck
   compute_leases : Array[ComputeLeaseRow]
   exclusive_node_leases : Array[ExclusiveNodeLeaseRow]
   resource_delivery : ResourceDeliveryPanel

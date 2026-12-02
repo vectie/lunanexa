@@ -420,6 +420,7 @@ pub(all) suberror AccountError {
   InvalidInput(String)
   AlreadyExists(String)
   NotFound(String)
+  Changed(String)
   InvalidTransition(String)
   Unauthorized
   AssertionReplayed

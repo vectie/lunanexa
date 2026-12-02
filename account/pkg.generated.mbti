@@ -26,6 +26,7 @@ pub(all) suberror AccountError {
   InvalidInput(String)
   AlreadyExists(String)
   NotFound(String)
+  Changed(String)
   InvalidTransition(String)
   Unauthorized
   AssertionReplayed
@@ -177,10 +178,11 @@ pub async fn AccountStore::revoke_all_sessions(Self, String, Int64) -> Int32
 pub async fn AccountStore::revoke_session(Self, String, String, Int64) -> BrowserSessionView
 pub async fn AccountStore::revoke_trial_for_account(Self, String, Int64) -> TrialEntitlement
 pub async fn AccountStore::sessions_for_account(Self, String) -> Array[BrowserSessionView]
-pub async fn AccountStore::set_roles(Self, String, Array[AccountRole], Int64) -> AccountView
-pub async fn AccountStore::set_state(Self, String, AccountState, Int64) -> AccountView
+pub async fn AccountStore::set_roles(Self, String, Array[AccountRole], Int64, expected_account? : AccountView, before_commit? : async (AccountView) -> Unit) -> AccountView
+pub async fn AccountStore::set_state(Self, String, AccountState, Int64, expected_account? : AccountView, before_commit? : async (AccountView) -> Unit) -> AccountView
 pub async fn AccountStore::snapshot(Self) -> AccountSnapshot
 pub async fn AccountStore::trial_for_account(Self, String) -> TrialEntitlement?
+pub async fn AccountStore::view(Self, String) -> AccountView?
 pub async fn AccountStore::views(Self) -> Array[AccountView]
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)

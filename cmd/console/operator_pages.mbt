@@ -206,7 +206,12 @@ fn merge_operator_page(
   try {
     match read.kind {
       Accounts =>
-        { ..next, accounts: page.items.map(item => @json.from_json(item)), }
+        {
+          ..next,
+          accounts: page.items.map(item => {
+            latest_operator_account(current.accounts, @json.from_json(item))
+          }),
+        }
       WorkspaceProfiles =>
         {
           ..next,

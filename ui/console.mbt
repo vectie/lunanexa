@@ -2147,6 +2147,7 @@ pub(all) struct ConsoleState {
   approving_organization : String?
   access_grants : Array[AccessGrantRow]
   access_grant_check : AccessGrantCheck
+  account_check : AccountCheck
   compute_leases : Array[ComputeLeaseRow]
   exclusive_node_leases : Array[ExclusiveNodeLeaseRow]
   resource_delivery : ResourceDeliveryPanel
@@ -2221,6 +2222,8 @@ pub(all) enum ConsoleMessage {
   BeginEndComputeLease(String)
   BeginTerminateExclusiveNodeLease(String, Int64)
   DismissConfirmation
+  BeginAccountChange(AccountView, DestructiveAction)
+  CheckAccountChange
   ConfirmAction(DestructiveAction)
   Refresh
   RetryPageRead
@@ -2322,10 +2325,6 @@ pub(all) enum ConsoleMessage {
   ToggleAccessPackageIdentityVerified
   SubmitAccessPackage
   EnableAccessPackage(String, String)
-  BeginActivateAccount(String)
-  BeginSuspendAccount(String)
-  BeginRevokeAccount(String)
-  BeginSetAccountRoles(String, Array[UiAccountRole])
   OfflineCommerce(@offline_commerce.OfflineCommerceMessage)
   ContractDocuments(@contract_documents.ContractDocumentsMessage)
 }
@@ -2421,6 +2420,7 @@ pub fn default_state() -> ConsoleState {
     approving_organization: None,
     access_grants: [],
     access_grant_check: GrantCheckIdle,
+    account_check: AccountCheckIdle,
     compute_leases: [],
     exclusive_node_leases: [],
     resource_delivery: default_resource_delivery_panel(),
@@ -4186,8 +4186,7 @@ fn account_invite_ready(draft : AccountInviteDraft) -> Bool {
 ///|
 fn account_role_controls(
   locale : @i18n.Locale,
-  account_id : String,
-  roles : Array[UiAccountRole],
+  account : AccountView,
   loading : Bool,
   emit : @rabbita.Emit[ConsoleMessage]?,
 ) -> @rabbita.Html {
@@ -4196,17 +4195,17 @@ fn account_role_controls(
     attrs=@html.Attrs::build().aria_label(
       localized(
         locale,
-        "Roles for account \{account_id}",
-        "账户 \{account_id} 的角色",
+        "Roles for \{account.display_name}",
+        "\{account.display_name} 的角色",
       ),
     ),
     [
       for role in [PlatformOperator, AuditReader, EnterpriseUser] => {
-        let selected = roles.contains(role)
+        let selected = account.roles.contains(role)
         @html.button(
           type_="button",
           class=if selected { "role-toggle selected" } else { "role-toggle" },
-          disabled=loading || (selected && roles.length() == 1),
+          disabled=loading || (selected && account.roles.length() == 1),
           attrs=@html.Attrs::build().aria_pressed(
             if selected {
               "true"
@@ -4214,7 +4213,7 @@ fn account_role_controls(
               "false"
             },
           ),
-          title=if selected && roles.length() == 1 {
+          title=if selected && account.roles.length() == 1 {
             localized(
               locale, "Every account must retain at least one role", "每个账户必须至少保留一个角色",
             )
@@ -4227,9 +4226,12 @@ fn account_role_controls(
           },
           on_click=command(
             emit,
-            BeginSetAccountRoles(
-              account_id,
-              account_roles_after_toggle(roles, role),
+            BeginAccountChange(
+              account,
+              SetAccountRoles(
+                account.account_id,
+                account_roles_after_toggle(account.roles, role),
+              ),
             ),
           ),
           account_role_label(locale, role),
@@ -5347,130 +5349,161 @@ fn users_view(
     @html.div(class="subsection-heading", [
       @html.div([@html.h3(localized(state.locale, "Accounts", "账户"))]),
     ]),
+    account_check_view(state, emit),
     list_controls(state, Accounts, accounts, emit),
-    if state.accounts.length() == 0 {
-      @html.p(
-        class="empty-state compact",
-        localized(
-          state.locale,
-          "No human accounts are registered. Create an invitation after the external identity provider is configured.",
-          "尚未注册任何人员账户。请在配置外部身份提供商后创建邀请。",
-        ),
-      )
+    if accounts.rows.is_empty() {
+      if state.list_pages
+        .get(Accounts)
+        .map_or(true, page => page.query.trim() == "") &&
+        state.remote_list_pages
+        .get(Accounts)
+        .map_or(true, page => !page.loading && !page.failed) {
+        @html.p(
+          class="empty-state compact",
+          localized(state.locale, "No accounts.", "暂无账户。"),
+        )
+      } else {
+        @html.nothing
+      }
     } else {
-      @html.div(class="table-scroll account-table", [
-        @html.table(class="resource-table", [
-          @html.caption(
-            class="sr-only",
-            localized(state.locale, "Human accounts", "人员账户"),
-          ),
-          @html.thead(
-            @html.tr([
-              @html.th(scope=Col, localized(state.locale, "Account", "账户")),
-              @html.th(
-                scope=Col,
-                localized(state.locale, "Identity mapping", "身份映射"),
-              ),
-              @html.th(scope=Col, localized(state.locale, "State", "状态")),
-              @html.th(scope=Col, localized(state.locale, "Roles", "角色")),
-              @html.th(scope=Col, localized(state.locale, "Actions", "操作")),
-            ]),
-          ),
-          @html.tbody(
-            [
-              for account in accounts.rows => {
-                @html.tr([
-                  @html.td([
-                    @html.strong(account.display_name),
-                    @html.span(class="secondary", account.email),
-                    @html.span(class="mono secondary", account.account_id),
-                  ]),
-                  @html.td(
-                    @controls.advanced(
-                      localized(
-                        state.locale,
-                        "Identity details",
-                        "身份详情",
-                      ),
-                      [
-                        @html.strong(account.identity_issuer),
-                        @html.span(class="mono secondary", account.subject_ref),
-                        @html.span(
-                          class="mono secondary",
-                          account.identity_receipt,
-                        ),
-                      ],
-                    ),
-                  ),
-                  @html.td(account_state_badge(state.locale, account.state)),
-                  @html.td(
-                    @controls.advanced(
-                      account.roles
-                      .map(role => account_role_label(state.locale, role))
-                      .join(" · "),
-                      [
-                        account_role_controls(
+      @html.div(
+        class="table-scroll account-table",
+        attrs=table_scroll_attrs(state.locale),
+        [
+          @html.table(class="resource-table", [
+            @html.caption(
+              class="sr-only",
+              localized(state.locale, "Human accounts", "人员账户"),
+            ),
+            @html.thead(
+              @html.tr([
+                @html.th(
+                  scope=Col,
+                  localized(state.locale, "Account", "账户"),
+                ),
+                @html.th(scope=Col, localized(state.locale, "State", "状态")),
+                @html.th(scope=Col, localized(state.locale, "Roles", "角色")),
+                @html.th(
+                  scope=Col,
+                  localized(state.locale, "Actions", "操作"),
+                ),
+              ]),
+            ),
+            @html.tbody(
+              [
+                for account in accounts.rows => {
+                  let disabled = !account_change_ready(state)
+                  @html.tr([
+                    @html.td([
+                      @html.strong(account.display_name),
+                      @html.span(class="secondary", account.email),
+                      @controls.advanced(
+                        localized(
                           state.locale,
-                          account.account_id,
-                          account.roles,
-                          state.loading || account.state == Revoked,
-                          emit,
+                          "Identity details",
+                          "身份详情",
                         ),
-                      ],
+                        [
+                          @html.strong(account.identity_issuer),
+                          @html.span(class="mono secondary", account.account_id),
+                          @html.span(
+                            class="mono secondary",
+                            account.subject_ref,
+                          ),
+                          @html.span(
+                            class="mono secondary",
+                            account.identity_receipt,
+                          ),
+                        ],
+                      ),
+                    ]),
+                    @html.td(account_state_badge(state.locale, account.state)),
+                    @html.td(
+                      @controls.advanced(
+                        account.roles
+                        .map(role => account_role_label(state.locale, role))
+                        .join(" · "),
+                        [
+                          account_role_controls(
+                            state.locale,
+                            account,
+                            disabled || account.state == Revoked,
+                            emit,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  @html.td(class="row-actions", [
-                    if account.state == Invited || account.state == Suspended {
-                      @html.button(
-                        type_="button",
-                        disabled=state.loading,
-                        on_click=command(
-                          emit,
-                          BeginActivateAccount(account.account_id),
-                        ),
-                        localized(state.locale, "Activate…", "激活…"),
-                      )
-                    } else {
-                      @html.nothing
-                    },
-                    if account.state == Active {
-                      @html.button(
-                        type_="button",
-                        class="danger-secondary",
-                        disabled=state.loading,
-                        on_click=command(
-                          emit,
-                          BeginSuspendAccount(account.account_id),
-                        ),
-                        localized(state.locale, "Suspend…", "暂停…"),
-                      )
-                    } else {
-                      @html.nothing
-                    },
-                    if account.state != Revoked {
-                      @html.button(
-                        type_="button",
-                        class="danger-secondary",
-                        disabled=state.loading,
-                        on_click=command(
-                          emit,
-                          BeginRevokeAccount(account.account_id),
-                        ),
-                        localized(state.locale, "Revoke…", "撤销…"),
-                      )
-                    } else {
-                      @html.span(
-                        class="secondary",
-                        localized(state.locale, "Terminal", "已终止"),
-                      )
-                    },
-                  ]),
-                ])
-              }
-            ],
-          ),
-        ]),
-      ])
+                    @html.td(class="row-actions", [
+                      if account.state == Invited || account.state == Suspended {
+                        @html.button(
+                          type_="button",
+                          disabled~,
+                          on_click=command(
+                            emit,
+                            BeginAccountChange(
+                              account,
+                              ActivateAccount(account.account_id),
+                            ),
+                          ),
+                          localized(
+                            state.locale,
+                            "Activate account…",
+                            "激活账户…",
+                          ),
+                        )
+                      } else {
+                        @html.nothing
+                      },
+                      if account.state == Active {
+                        @html.button(
+                          type_="button",
+                          class="danger-secondary",
+                          disabled~,
+                          on_click=command(
+                            emit,
+                            BeginAccountChange(
+                              account,
+                              SuspendAccount(account.account_id),
+                            ),
+                          ),
+                          localized(
+                            state.locale,
+                            "Suspend sign-in…",
+                            "暂停登录…",
+                          ),
+                        )
+                      } else {
+                        @html.nothing
+                      },
+                      if account.state != Revoked {
+                        @html.button(
+                          type_="button",
+                          class="danger-secondary",
+                          disabled~,
+                          on_click=command(
+                            emit,
+                            BeginAccountChange(
+                              account,
+                              RevokeAccount(account.account_id),
+                            ),
+                          ),
+                          localized(
+                            state.locale,
+                            "Revoke account…",
+                            "撤销账户…",
+                          ),
+                        )
+                      } else {
+                        @html.nothing
+                      },
+                    ]),
+                  ])
+                }
+              ],
+            ),
+          ]),
+        ],
+      )
     },
     @html.details(class="ln-advanced", [
       @html.summary(
@@ -11935,24 +11968,23 @@ fn confirmation_copy(
   match action {
     ActivateAccount(_) =>
       localized(
-        locale, "Activating this account allows its external identity to exchange a fresh browser session with the listed LunaNexa roles.",
-        "激活此账户后，其外部身份可按列出的 LunaNexa 角色换取新的浏览器会话。",
+        locale, "This person can sign in with their current roles.", "激活后可按当前角色登录。",
       )
     SuspendAccount(_) =>
       localized(
-        locale, "Suspending this account immediately revokes its browser sessions and blocks new account authorization until reactivated.",
-        "暂停此账户会立即撤销其浏览器会话，并阻止新的账户授权，直至重新激活。",
+        locale, "Ends current sessions and revokes API keys. Sign-in resumes after activation.",
+        "暂停会结束现有会话、撤销 API 密钥。重新激活后可登录。",
       )
     RevokeAccount(_) =>
       localized(
-        locale, "Revoking this account is terminal, revokes every browser session, and prevents this external identity from signing in again.",
-        "撤销此账户是终止性操作，会撤销全部浏览器会话，并阻止此外部身份再次登录。",
+        locale, "Ends current sessions and revokes API keys. Account revocation is permanent.",
+        "撤销会结束现有会话、撤销 API 密钥，且无法恢复此账户。",
       )
     SetAccountRoles(_, roles) =>
       localized(
         locale,
-        "This replaces the account's LunaNexa roles with: \{roles.map(role => account_role_label(locale, role)).join(", ")}. Existing sessions are re-authorized against the new roles immediately.",
-        "此操作会将账户的 LunaNexa 角色替换为：\{roles.map(role => account_role_label(locale, role)).join("、")}。现有会话会立即按新角色重新授权。",
+        "New roles · \{roles.map(role => account_role_label(locale, role)).join(", ")}. The account will need to sign in again.",
+        "变更后的角色 · \{roles.map(role => account_role_label(locale, role)).join("、")}。该账户需要重新登录。",
       )
     SuspendUser(_) =>
       localized(
@@ -12043,8 +12075,7 @@ fn confirmation_view(
     None => @html.nothing
     Some(value) => {
       let recovery = value.action is RedriveNotificationDelivery(_, _, _)
-      let account_change = value.action is ActivateAccount(_) ||
-        value.action is SetAccountRoles(_, _)
+      let account_action = account_action_label(locale, value.action)
       @html.aside(
         class="confirmation-panel",
         attrs=@html.Attrs::build()
@@ -12052,26 +12083,26 @@ fn confirmation_view(
           .aria_labelledby("confirmation-title")
           .aria_describedby("confirmation-description"),
         [
-          @html.p(
-            class="eyebrow danger-copy",
-            if recovery {
-              localized(locale, "Recovery operation", "恢复操作")
-            } else if account_change {
-              localized(
-                locale, "Account authority change", "账户权限变更",
-              )
-            } else {
-              localized(locale, "Destructive operation", "破坏性操作")
-            },
-          ),
+          if account_action is Some(_) {
+            @html.nothing
+          } else {
+            @html.p(
+              class="eyebrow danger-copy",
+              if recovery {
+                localized(locale, "Recovery operation", "恢复操作")
+              } else {
+                localized(locale, "Destructive operation", "破坏性操作")
+              },
+            )
+          },
           @html.h2(
             id="confirmation-title",
             if recovery {
               localized(
                 locale, "Confirm delivery redrive", "确认重新投递",
               )
-            } else if account_change {
-              localized(locale, "Confirm account change", "确认账户变更")
+            } else if account_action is Some(label) {
+              label
             } else {
               localized(
                 locale, "Confirm destructive operation", "确认破坏性操作",
@@ -12084,10 +12115,16 @@ fn confirmation_view(
           ),
           @html.dl(class="confirmation-scope", [
             @html.div([
-              @html.dt(localized(locale, "Scope", "范围")),
+              @html.dt(
+                if account_action is Some(_) {
+                  localized(locale, "Account", "账户")
+                } else {
+                  localized(locale, "Scope", "范围")
+                },
+              ),
               @html.dd(value.scope),
             ]),
-            if value.action is RevokeAccessGrant(_) {
+            if value.action is RevokeAccessGrant(_) || account_action is Some(_) {
               @html.div([
                 @html.dt(
                   localized(locale, "Confirmation receipt", "确认回执"),
@@ -12122,8 +12159,8 @@ fn confirmation_view(
               on_click=command(emit, ConfirmAction(value.action)),
               if recovery {
                 localized(locale, "Confirm redrive", "确认重新投递")
-              } else if account_change {
-                localized(locale, "Confirm change", "确认变更")
+              } else if account_action is Some(_) {
+                localized(locale, "Confirm", "确认")
               } else {
                 localized(locale, "Confirm operation", "确认操作")
               },
@@ -12563,7 +12600,7 @@ fn console_styles() -> String {
     #|.role-toggle { min-height: 44px; padding: .45rem .65rem; font-size: .7rem; }
     #|.role-toggle.selected { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
     #|.account-invite-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--line); }
-    #|.account-table .resource-table { min-width: 66rem; }
+    #|.account-table .resource-table { min-width: 49rem; }
     #|.status { display: inline-flex !important; align-items: center; gap: .35rem; width: max-content; padding: .2rem .5rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-subtle); color: var(--muted-strong); font-size: .7rem; font-weight: 720; line-height: 1.2; }
     #|.status::before { width: .38rem; height: .38rem; border-radius: 999px; background: currentColor; content: ""; }
     #|.status-ok { border-color: color-mix(in srgb, var(--success) 30%, var(--line)); background: var(--success-soft); color: var(--success); }

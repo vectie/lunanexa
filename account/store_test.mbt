@@ -137,6 +137,92 @@ async test "roles stay server-side and suspension invalidates sessions immediate
 }
 
 ///|
+async test "account mutations serialize validated side effects and advance same-tick revisions" {
+  let directory = @fs.tmpdir(prefix="lunanexa-account-mutation-")
+  defer @fs.rmdir(directory, recursive=true)
+  let store = @account.AccountStore::open(
+    "\{directory}/accounts.json",
+    "test-account-mutation-secret-more-than-32-bytes",
+  )
+  let now = 200000L
+  let original = store.create(
+    account_fixture(
+      "account-operator",
+      "account:operator",
+      "mutation-user",
+      [EnterpriseUser],
+      now,
+    ),
+  )
+  let in_commit = Ref(false)
+  let stale_side_effect = Ref(false)
+  let gate = @async.Mutex()
+  let (promoted, stale) = @async.with_task_group(group => {
+    let (promote, suspend) = {
+      gate.acquire()
+      defer gate.release()
+      let promote = group.spawn(() => {
+        store.set_roles(
+          original.account_id,
+          [PlatformOperator],
+          now,
+          expected_account=original,
+          before_commit=_ => {
+            in_commit.val = true
+            gate.acquire()
+            gate.release()
+          },
+        )
+      })
+      @async.with_timeout(1000, () => {
+        while !in_commit.val {
+          @async.pause()
+        }
+      })
+      let suspend = group.spawn(() => {
+        try {
+          ignore(
+            store.set_state(
+              original.account_id,
+              Suspended,
+              now,
+              expected_account=original,
+              before_commit=_ => stale_side_effect.val = true,
+            ),
+          )
+          false
+        } catch {
+          @account.AccountError::Changed(_) => true
+          error => raise error
+        }
+      })
+      @async.pause()
+      assert_false(stale_side_effect.val)
+      (promote, suspend)
+    }
+    (promote.wait(), suspend.wait())
+  })
+  assert_true(stale)
+  assert_false(stale_side_effect.val)
+  assert_eq(promoted.updated_unix_ms, now + 1L)
+  let restored = store.set_roles(
+    original.account_id,
+    original.roles,
+    now,
+    expected_account=promoted,
+  )
+  assert_eq(restored.roles, original.roles)
+  assert_eq(restored.updated_unix_ms, now + 2L)
+  let suspended = store.set_state(
+    original.account_id,
+    Suspended,
+    now,
+    expected_account=restored,
+  )
+  assert_eq(suspended.updated_unix_ms, now + 3L)
+}
+
+///|
 async test "session listing and revoke-all expose no credential material" {
   let directory = @fs.tmpdir(prefix="lunanexa-account-revoke-")
   let store = @account.AccountStore::open(
