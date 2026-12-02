@@ -318,6 +318,9 @@ An organization administrator can read that organization's requests; other
 members can read only their own requests there. Revocation removes current
 customer access and retains historical requests for authorized audit and
 organization review across controller restarts.
+When the portal's selected-company authority read rejects the membership, it
+clears that company's data and operations before listing the remaining companies.
+The customer can explicitly choose a company or retry the list read.
 
 Hosted ComfyUI is a customer WebIDE, not a managed-node runtime or a second
 LunaNexa creative editor. Each tenant/subject/organization/project tuple receives

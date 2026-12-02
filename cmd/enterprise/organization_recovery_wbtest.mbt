@@ -1,0 +1,217 @@
+///|
+fn organization_recovery_fixture() -> AppModel {
+  let portal = @enterprise_ui.demo_state()
+  let first = portal.organizations[0]
+  let second = {
+    ..first,
+    organization: {
+      ..first.organization,
+      organization_id: "company-b",
+      display_name: "Company B",
+    },
+    membership: {
+      ..first.membership,
+      organization_id: "company-b",
+      tenant_ref: "tenant-b",
+    },
+    default_project_id: Some("company-b-project"),
+  }
+  {
+    ..gateway_auth_test_model(),
+    token: "lnxs_fixture",
+    csrf_token: "csrf-fixture",
+    session_generation: 7L,
+    portal: { ..portal, route: AccountAccess, organizations: [first, second], },
+  }
+}
+
+///|
+#warnings("-alert_unstable")
+test "membership denial immediately retires A, preserves the session and asks before entering B" {
+  let model = organization_recovery_fixture()
+  let organization_id = model.portal.selected_organization_id.unwrap()
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let revoked = scoped_outcome(
+    model,
+    OrganizationMembershipDenied(organization_id),
+  )
+  let (recovering, _) = update(model, revoked, emit)
+  assert_true(recovering.connecting)
+  assert_eq(recovering.token, model.token)
+  assert_eq(recovering.csrf_token, model.csrf_token)
+  assert_eq(recovering.portal.account, model.portal.account)
+  assert_eq(recovering.session_generation, 8L)
+  assert_eq(recovering.portal.membership, None)
+  assert_true(recovering.portal.api_keys.is_empty())
+  assert_true(recovering.portal.machine_access.machines.is_empty())
+  assert_true(recovering.portal.contract_documents.packets.is_empty())
+  assert_eq(recovering.portal.project_id, "")
+  assert_eq(
+    @enterprise_ui.selected_organization_header(recovering.portal),
+    None,
+  )
+  let (waiting, cmd) = update(recovering, Portal(Navigate(Models)), emit)
+  assert_eq(waiting.portal.route, SelfService)
+  assert_eq(@enterprise_ui.selected_organization_header(waiting.portal), None)
+  debug_inspect(cmd, content="[]")
+  let (old, cmd) = update(recovering, revoked, emit)
+  assert_true(old == recovering)
+  debug_inspect(cmd, content="[]")
+  let (failed, _) = update(
+    recovering,
+    scoped_outcome(recovering, Failed(English, "HTTP 503 ServiceUnavailable")),
+    emit,
+  )
+  assert_false(failed.connecting)
+  assert_eq(failed.portal.membership, None)
+  assert_true(
+    app_view(failed, emit).render_to_string().contains("Reload company access"),
+  )
+  let (retry, _) = update(
+    failed,
+    Portal(SelfService(RefreshOrganizations)),
+    emit,
+  )
+  assert_true(retry.connecting)
+  let second = model.portal.organizations[1]
+  let recovered = scoped_outcome(
+    recovering,
+    OrganizationsLoaded(
+      recovering.session_generation,
+      [second],
+      Some(organization_id),
+      model.portal.account,
+    ),
+  )
+  let (chooser, _) = update(recovering, recovered, emit)
+  assert_eq(chooser.portal.route, SelfService)
+  assert_eq(chooser.portal.selected_organization_id, None)
+  assert_eq(chooser.portal.membership, None)
+  assert_true(chooser.portal.organizations == [second])
+  assert_true(app_view(chooser, emit).render_to_string().contains("Company B"))
+  let (unchanged, cmd) = update(chooser, Portal(Navigate(Models)), emit)
+  assert_eq(unchanged.portal.route, SelfService)
+  assert_eq(unchanged.portal.selected_organization_id, None)
+  assert_true(unchanged.portal.error_message is Some(_))
+  debug_inspect(cmd, content="[]")
+  let (selected, _) = update(
+    chooser,
+    Portal(SelfService(SelectOrganization("company-b"))),
+    emit,
+  )
+  assert_eq(selected.portal.selected_organization_id, Some("company-b"))
+  assert_eq(selected.portal.project_id, "company-b-project")
+  let (late, cmd) = update(selected, recovered, emit)
+  assert_true(late == selected)
+  debug_inspect(cmd, content="[]")
+}
+
+///|
+extern "js" fn install_company_self_fetch(
+  organization_id : String,
+  self_response : String,
+  organizations_response : String,
+  denied : Bool,
+) -> () -> Unit =
+  #| (organization, selfResponse, organizationsResponse, denied) => {
+  #|   const original = globalThis.fetch;
+  #|   globalThis.fetch = async (url, options) => {
+  #|     const path = new URL(url).pathname;
+  #|     const company = options.headers['X-LunaNexa-Organization'];
+  #|     const refusal = JSON.stringify({error: {code: 'PortalAccessDenied', message: 'enterprise role is insufficient'}});
+  #|     const respond = (status, body) => ({ok: status === 200, status, text: async () => body});
+  #|     if (options.method !== 'GET') throw new Error('Unexpected write');
+  #|     if (path.endsWith('/v1/portal/self/organizations')) {
+  #|       if (company || !options.signal) throw new Error('Expected an unscoped, bounded organization read');
+  #|       return respond(200, organizationsResponse);
+  #|     }
+  #|     if (company !== organization) throw new Error('Wrong selected organization');
+  #|     if (path.endsWith('/v1/portal/self')) return denied ? respond(403, refusal) : respond(200, selfResponse);
+  #|     if (path.endsWith('/v1/auth/trial')) return respond(200, 'null');
+  #|     if (path.endsWith('/v1/auth/sessions')) return respond(200, '[]');
+  #|     if (path.endsWith('/v1/portal/self/api-keys')) return respond(403, refusal);
+  #|     throw new Error('Unexpected test request');
+  #|   };
+  #|   return () => {globalThis.fetch = original;};
+  #| }
+
+///|
+fn organization_projection_fixture(
+  entry : @enterprise_ui.SelfServiceOrganizationView,
+) -> Json {
+  {
+    "organization": {
+      "organization_id": Json(entry.organization.organization_id),
+      "display_name": Json(entry.organization.display_name),
+      "state": Json(entry.organization.state),
+    },
+    "membership": Json(entry.membership),
+    "default_project_id": Json(entry.default_project_id.unwrap_or("")),
+  }
+}
+
+///|
+async test "only the authoritative membership read reconciles, with one bounded account-level list" {
+  let model = organization_recovery_fixture()
+  let organization_id = model.portal.selected_organization_id.unwrap()
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let view : @portal.EnterpriseSelfView = {
+    version: @portal.contract_version,
+    membership: model.portal.membership.unwrap(),
+    agreements: [],
+    lease_requests: [],
+    can_sign: true,
+    can_request_lease: true,
+  }
+  let organizations : Json = {
+    "version": @portal.contract_version,
+    "organizations": Json(
+      model.portal.organizations.map(organization_projection_fixture),
+    ),
+  }
+  fetch_fixture_mutex.acquire()
+  defer fetch_fixture_mutex.release()
+  let result = {
+    let restore = install_company_self_fetch(
+      organization_id,
+      "",
+      organizations.stringify(),
+      true,
+    )
+    defer restore()
+    let denied = load_self_outcome(model)
+    guard denied is OrganizationMembershipDenied(id) else {
+      fail("expected a membership denial")
+    }
+    assert_eq(id, organization_id)
+    let (recovering, _) = update(model, scoped_outcome(model, denied), emit)
+    load_organizations_outcome(recovering, Some(organization_id))
+  }
+  if result is Failed(_, message) {
+    fail(message)
+  }
+  guard result is OrganizationsLoaded(_, [remaining], Some(previous), _) else {
+    fail("expected filtered recovery")
+  }
+  assert_eq(previous, organization_id)
+  assert_eq(remaining.organization.organization_id, "company-b")
+  let restore = install_company_self_fetch(
+    organization_id,
+    view.to_json().stringify(),
+    "",
+    false,
+  )
+  defer restore()
+  let rejected = load_self_outcome(model)
+  guard rejected is Failed(_, message) else {
+    fail("expected the ordinary load failure")
+  }
+  assert_true(message.contains("HTTP 403 PortalAccessDenied"))
+  let (still_selected, _) = update(model, scoped_outcome(model, rejected), emit)
+  assert_eq(still_selected.portal.membership, model.portal.membership)
+  assert_eq(
+    still_selected.portal.selected_organization_id,
+    Some(organization_id),
+  )
+  assert_true(still_selected.portal.api_keys == model.portal.api_keys)
+}

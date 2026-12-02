@@ -342,6 +342,7 @@ priv struct DesktopClientHandoffLaunch {
 ///|
 priv enum Outcome {
   MemberInvitationIssued(Int64, String)
+  OrganizationMembershipDenied(String)
   OrganizationsLoaded(
     Int64,
     Array[@enterprise_ui.SelfServiceOrganizationView],
@@ -993,9 +994,12 @@ async fn AppModel::request(
 ///|
 async fn load_self_service_organizations(
   model : AppModel,
+  timeout_ms~ : Int32 = 0,
 ) -> Array[@enterprise_ui.SelfServiceOrganizationView] {
   let response : SelfServiceOrganizationsResponse = @json.from_json(
-    @json.parse(model.request("GET", "/v1/portal/self/organizations")),
+    @json.parse(
+      model.request("GET", "/v1/portal/self/organizations", timeout_ms~),
+    ),
   )
   if response.version == "" {
     raise Failure("organization response omitted its contract version")
@@ -1031,30 +1035,51 @@ fn preferred_organization(
 fn organization_bootstrap_command(
   model : AppModel,
   emit : @rabbita.Emit[AppMessage],
+  denied_organization~ : String? = None,
 ) -> @rabbita.Cmd {
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), () => {
+    load_organizations_outcome(model, denied_organization)
+  })
+}
+
+///|
+async fn load_organizations_outcome(
+  model : AppModel,
+  denied_organization : String?,
+) -> Outcome noraise {
   let generation = model.session_generation
   let requested = model.portal.selected_organization_id.unwrap_or(
     stored_organization_preference(),
   )
-  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
-    try {
-      let account = load_onboarding_account(model)
-      (load_self_service_organizations(model), account)
-    } catch {
-      error =>
-        Failed(
-          model.portal.locale,
-          portal_copy(
-            model.portal.locale,
-            "Unable to load your organizations: \{error.to_string()}",
-            "无法加载您的组织：\{error.to_string()}",
-          ),
-        )
-    } noraise {
-      (organizations, account) =>
-        OrganizationsLoaded(generation, organizations, Some(requested), account)
+  try {
+    let account = if denied_organization is Some(_) {
+      model.portal.account
+    } else {
+      load_onboarding_account(model)
     }
-  })
+    let organizations = load_self_service_organizations(model, timeout_ms=10000)
+    // Do not immediately reopen a company which the authoritative self read
+    // just denied, even if the organization list still includes it.
+    let organizations = match denied_organization {
+      Some(id) =>
+        organizations.filter(entry => entry.organization.organization_id != id)
+      None => organizations
+    }
+    (organizations, account)
+  } catch {
+    error =>
+      Failed(
+        model.portal.locale,
+        portal_copy(
+          model.portal.locale,
+          "Unable to load your organizations: \{error.to_string()}",
+          "无法加载您的组织：\{error.to_string()}",
+        ),
+      )
+  } noraise {
+    (organizations, account) =>
+      OrganizationsLoaded(generation, organizations, Some(requested), account)
+  }
 }
 
 ///|
@@ -1806,8 +1831,7 @@ async fn load_self(
   Array[@commercial_integrations.ExternalRecordView],
   Array[@enterprise_ui.PaymentCheckoutQuote],
 ) {
-  let body = model.request("GET", "/v1/portal/self")
-  let view : @portal.EnterpriseSelfView = @json.from_json(@json.parse(body))
+  let view = load_company_self(model)
   let account = load_onboarding_account(model)
   let trial : @enterprise_ui.TrialEntitlementView? = if model.token.has_prefix(
       "lnxs_",
@@ -2543,19 +2567,48 @@ fn load_command(
   model : AppModel,
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
-  @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
-    try load_self(model) catch {
-      error =>
-        Failed(
+  @rabbita.perform(result => emit(scoped_outcome(model, result)), () => {
+    load_self_outcome(model)
+  })
+}
+
+///|
+async fn load_self_outcome(model : AppModel) -> Outcome noraise {
+  try load_self(model) catch {
+    CompanySelfReadError::SelectedOrganizationDenied(organization_id) =>
+      OrganizationMembershipDenied(organization_id)
+    error =>
+      Failed(
+        model.portal.locale,
+        portal_copy(
           model.portal.locale,
-          portal_copy(
-            model.portal.locale,
-            "Unable to load enterprise access: \{error.to_string()}",
-            "无法加载企业访问权限：\{error.to_string()}",
-          ),
-        )
-    } noraise {
-      (
+          "Unable to load enterprise access: \{error.to_string()}",
+          "无法加载企业访问权限：\{error.to_string()}",
+        ),
+      )
+  } noraise {
+    (
+      view,
+      account,
+      trial,
+      browser_sessions,
+      cost_centers,
+      provisional_spend,
+      models,
+      machines,
+      orders,
+      artifacts,
+      contract_manifest,
+      contract_packets,
+      contract_events,
+      contract_governance,
+      desktop_client,
+      api_keys,
+      provider_requests,
+      payment_checkout_quotes,
+    ) =>
+      Loaded(
+        model.session_generation,
         view,
         account,
         trial,
@@ -2574,30 +2627,8 @@ fn load_command(
         api_keys,
         provider_requests,
         payment_checkout_quotes,
-      ) =>
-        Loaded(
-          model.session_generation,
-          view,
-          account,
-          trial,
-          browser_sessions,
-          cost_centers,
-          provisional_spend,
-          models,
-          machines,
-          orders,
-          artifacts,
-          contract_manifest,
-          contract_packets,
-          contract_events,
-          contract_governance,
-          desktop_client,
-          api_keys,
-          provider_requests,
-          payment_checkout_quotes,
-        )
-    }
-  })
+      )
+  }
 }
 
 ///|
@@ -4160,6 +4191,39 @@ fn update_message(
       update({ ..model, portal, }, Portal(Navigate(MachineAccess)), emit)
     }
     Portal(Navigate(route)) => {
+      // Choosing the remaining company is an explicit step, even when only
+      // one company can still be used. A sidebar click must not inherit it.
+      if route != SelfService &&
+        model.token.has_prefix("lnxs_") &&
+        model.portal.route == SelfService &&
+        model.portal.self_service.step == Organization &&
+        model.portal.membership is None &&
+        (
+          !model.portal.organizations.is_empty() ||
+          model.portal.selected_organization_id is Some(_)
+        ) &&
+        !model.portal.organizations.any(entry => {
+          model.portal.selected_organization_id ==
+          Some(entry.organization.organization_id)
+        }) {
+        return (
+          {
+            ..model,
+            portal: {
+              ..model.portal,
+              navigation_open: false,
+              error_message: Some(
+                portal_copy(
+                  model.portal.locale,
+                  "Choose a company to continue.",
+                  "请先选择企业。",
+                ),
+              ),
+            },
+          },
+          @rabbita.none,
+        )
+      }
       let portal = model.portal.update(Navigate(route))
       let portal = {
         ..portal,
@@ -5780,6 +5844,8 @@ fn update_message(
           @rabbita.none,
         )
       }
+    Outcome(OrganizationMembershipDenied(organization_id)) =>
+      recover_denied_organization(model, organization_id, emit)
     Outcome(
       OrganizationsLoaded(generation, organizations, preferred_id, account),
     ) => {

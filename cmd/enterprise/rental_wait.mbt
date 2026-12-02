@@ -2,6 +2,7 @@
 priv enum RentalWaitResult {
   Company(Array[@enterprise_ui.SelfServiceOrganizationView])
   Access(@portal.EnterpriseSelfView)
+  MembershipDenied(String)
   Applications(Array[DesktopClientResponse])
   Scans(Array[@offline_commerce.OfflineArtifactSummary])
 }
@@ -113,13 +114,7 @@ fn rental_wait_request(
       } else if model.portal.route == SelfService {
         Ok(Company(load_self_service_organizations(model)))
       } else if model.portal.route != ContractDocuments {
-        Ok(
-          Access(
-            @json.from_json(
-              @json.parse(model.request("GET", "/v1/portal/self")),
-            ),
-          ),
-        )
+        Ok(Access(load_company_self(model)))
       } else {
         let orders : Array[@offline.CommercialOrder] = @json.from_json(
           @json.parse(model.request("GET", "/v1/offline-commerce/self/orders")),
@@ -162,6 +157,8 @@ fn rental_wait_request(
         Ok(Scans(artifacts))
       }
     } catch {
+      CompanySelfReadError::SelectedOrganizationDenied(organization_id) =>
+        Ok(MembershipDenied(organization_id))
       _ => Err("refresh_failed")
     }
     RentalWaitLoaded(generation, organization, remaining, result)
@@ -182,6 +179,8 @@ fn apply_rental_wait(
   }
   let mut pending = false
   let next = match result {
+    Ok(MembershipDenied(organization_id)) =>
+      return recover_denied_organization(model, organization_id, emit)
     Ok(Applications(clients)) => {
       if clients.any(client => client.ready) {
         return (model, load_command(model, emit))
