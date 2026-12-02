@@ -332,6 +332,7 @@ async fn ApiService::access_package_view_for_membership(
   membership : @portal.EnterpriseMembership,
   workspace : @workspace.WorkspaceDirectorySnapshot,
   now : Int64,
+  organization_label? : String,
 ) -> Json {
   let user = workspace.users
     .iter()
@@ -410,7 +411,7 @@ async fn ApiService::access_package_view_for_membership(
     prepared_lease is Some(_),
     models_ready,
   )
-  {
+  let fields : Map[String, Json] = {
     "package_id": "access-\{account.account_id}",
     "account_id": account.account_id,
     "subject_ref": account.subject_ref,
@@ -420,6 +421,7 @@ async fn ApiService::access_package_view_for_membership(
     "tenant_ref": membership.tenant_ref,
     "user_id": user.map(value => value.user_id).unwrap_or(""),
     "membership_id": membership.membership_id,
+    "membership": membership.to_json(),
     // These four are optional. They must be a scalar or null, never a bare
     // Option: `ToJson for Option` renders Some(x) as the one-element array [x],
     // and the console decodes them as String?/Int64?, so an array throws and
@@ -451,6 +453,10 @@ async fn ApiService::access_package_view_for_membership(
     "can_enable": state == "ReadyToEnable",
     "state": state,
   }
+  if organization_label is Some(label) {
+    fields["organization_label"] = Json(label)
+  }
+  Json::object(fields)
 }
 
 ///|

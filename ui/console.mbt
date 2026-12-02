@@ -1735,9 +1735,11 @@ pub(all) struct AccessPackageView {
   display_name : String
   email : String
   organization_id : String
+  organization_label : String?
   tenant_ref : String
   user_id : String?
   membership_id : String
+  membership : @portal.EnterpriseMembership?
   grant_id : String?
   lease_id : String?
   lease_state : @workspace.WorkspaceLeaseState?
@@ -2148,6 +2150,7 @@ pub(all) struct ConsoleState {
   access_grants : Array[AccessGrantRow]
   access_grant_check : AccessGrantCheck
   account_check : AccountCheck
+  membership_check : MembershipCheck
   compute_leases : Array[ComputeLeaseRow]
   exclusive_node_leases : Array[ExclusiveNodeLeaseRow]
   resource_delivery : ResourceDeliveryPanel
@@ -2218,6 +2221,8 @@ pub(all) enum ConsoleMessage {
   BeginRevokeUser(String)
   BeginRevokeAccessGrant(String)
   CheckAccessGrantRevocation
+  BeginMembershipRevocation(MembershipTarget)
+  CheckMembershipRevocation
   ActivateComputeLease(String)
   BeginEndComputeLease(String)
   BeginTerminateExclusiveNodeLease(String, Int64)
@@ -2421,6 +2426,7 @@ pub fn default_state() -> ConsoleState {
     access_grants: [],
     access_grant_check: GrantCheckIdle,
     account_check: AccountCheckIdle,
+    membership_check: MembershipIdle,
     compute_leases: [],
     exclusive_node_leases: [],
     resource_delivery: default_resource_delivery_panel(),
@@ -3021,9 +3027,19 @@ pub fn demo_state() -> ConsoleState {
         display_name: "Alice Chen",
         email: "alice@example.test",
         organization_id: "org-northstar",
+        organization_label: None,
         tenant_ref: "tenant-northstar",
         user_id: Some("user-alice"),
         membership_id: "membership-alice",
+        membership: Some({
+          membership_id: "membership-alice",
+          tenant_ref: "tenant-northstar",
+          organization_id: "org-northstar",
+          subject_ref: "subject-alice",
+          roles: [Developer],
+          active: true,
+          created_unix_ms: 1786543200000L,
+        }),
         grant_id: Some("grant-alice-research"),
         lease_id: Some("workspace-lease-alice"),
         lease_state: Some(Active),
@@ -4337,11 +4353,25 @@ fn access_package_card(
   state : ConsoleState,
   item : AccessPackageView,
   emit : @rabbita.Emit[ConsoleMessage]?,
+  membership_actions~ : Bool = false,
 ) -> @rabbita.Html {
   let workspace_and_models_ready = item.workspace_ready && item.models_ready
   let user_id = item.user_id.unwrap_or("pending")
   let grant_id = item.grant_id.unwrap_or("pending")
   let lease_id = item.lease_id.unwrap_or("pending")
+  let membership_revoked = item.membership is Some({ active: false, .. })
+  let role_only_membership = item.membership is Some({ active: true, .. }) &&
+    !item.membership_ready
+  let membership_unconfirmed = membership_change_unresolved(state, item)
+  let workspace_access = !membership_revoked &&
+    !role_only_membership &&
+    !membership_unconfirmed
+  let revocation = if membership_actions &&
+    state.membership_check is MembershipIdle {
+    membership_revoke_target(state, item)
+  } else {
+    None
+  }
   @html.article(class="access-package-card", [
     @html.div(class="access-package-card-heading", [
       @html.div([
@@ -4349,21 +4379,28 @@ fn access_package_card(
         @html.span(class="secondary", item.email),
         @html.span(
           class="secondary",
-          state.access_organizations
-          .iter()
-          .find_first(org => org.organization_id == item.organization_id)
-          .map_or(item.organization_id, org => org.display_name),
+          membership_organization_label(state, item),
         ),
       ]),
       status_badge(
-        if item.ready {
+        if membership_unconfirmed {
+          localized(state.locale, "Awaiting confirmation", "等待确认")
+        } else if membership_revoked {
+          localized(state.locale, "Membership revoked", "成员资格已撤销")
+        } else if role_only_membership {
+          localized(state.locale, "Membership active", "成员资格有效")
+        } else if item.ready {
           localized(state.locale, "Ready", "可使用")
         } else if item.can_enable {
           localized(state.locale, "Ready to enable", "待开通")
         } else {
           localized(state.locale, "Needs attention", "待处理")
         },
-        if item.ready {
+        if membership_unconfirmed {
+          "pending"
+        } else if membership_revoked {
+          "muted"
+        } else if role_only_membership || item.ready {
           "ok"
         } else if item.can_enable {
           "pending"
@@ -4372,40 +4409,55 @@ fn access_package_card(
         },
       ),
     ]),
-    @html.ol(class="access-package-milestones", [
-      access_package_milestone(
-        state.locale,
-        localized(state.locale, "Identity", "身份"),
-        item.account_ready,
-        !item.account_ready,
-      ),
-      access_package_milestone(
-        state.locale,
-        localized(state.locale, "Organization", "组织"),
-        item.membership_ready,
-        item.account_ready && !item.membership_ready,
-      ),
-      access_package_milestone(
-        state.locale,
-        localized(state.locale, "MasterLease", "主租约"),
-        item.contract_ready,
-        item.membership_ready && !item.contract_ready,
-      ),
-      access_package_milestone(
-        state.locale,
-        localized(state.locale, "Workspace & models", "工作区与模型"),
-        workspace_and_models_ready,
-        item.contract_ready && !workspace_and_models_ready,
-      ),
-      access_package_milestone(
-        state.locale,
-        localized(state.locale, "WebIDE", "WebIDE"),
-        item.ready,
-        item.can_enable,
-      ),
-    ]),
+    if workspace_access {
+      @html.ol(class="access-package-milestones", [
+        access_package_milestone(
+          state.locale,
+          localized(state.locale, "Identity", "身份"),
+          item.account_ready,
+          !item.account_ready,
+        ),
+        access_package_milestone(
+          state.locale,
+          localized(state.locale, "Organization", "组织"),
+          item.membership_ready,
+          item.account_ready && !item.membership_ready,
+        ),
+        access_package_milestone(
+          state.locale,
+          localized(state.locale, "MasterLease", "主租约"),
+          item.contract_ready,
+          item.membership_ready && !item.contract_ready,
+        ),
+        access_package_milestone(
+          state.locale,
+          localized(state.locale, "Workspace & models", "工作区与模型"),
+          workspace_and_models_ready,
+          item.contract_ready && !workspace_and_models_ready,
+        ),
+        access_package_milestone(
+          state.locale,
+          localized(state.locale, "WebIDE", "WebIDE"),
+          item.ready,
+          item.can_enable,
+        ),
+      ])
+    } else {
+      @html.nothing
+    },
     @html.div(class="access-package-next", [
-      if !item.account_ready {
+      if !workspace_access {
+        if !membership_unconfirmed &&
+          role_only_membership &&
+          item.membership is Some(membership) {
+          @html.span(
+            class="secondary",
+            membership_roles_label(state.locale, membership.roles),
+          )
+        } else {
+          @html.nothing
+        }
+      } else if !item.account_ready {
         @html.span(
           class="secondary",
           localized(
@@ -4481,7 +4533,9 @@ fn access_package_card(
           ),
         )
       },
-      if item.lease_id is Some(_) {
+      if !membership_revoked &&
+        !membership_unconfirmed &&
+        item.lease_id is Some(_) {
         @html.button(
           type_="button",
           class="quiet-button",
@@ -4494,6 +4548,20 @@ fn access_package_card(
         )
       } else {
         @html.nothing
+      },
+      match revocation {
+        Some(target) =>
+          @html.button(
+            type_="button",
+            class="quiet-button danger-copy",
+            on_click=command(emit, BeginMembershipRevocation(target)),
+            localized(
+              state.locale,
+              "Revoke company membership…",
+              "撤销企业成员资格…",
+            ),
+          )
+        None => @html.nothing
       },
       @html.details(class="access-package-evidence", [
         @html.summary(
@@ -4654,6 +4722,7 @@ fn users_view(
   state : ConsoleState,
   emit : @rabbita.Emit[ConsoleMessage]?,
   account_ready : Bool,
+  membership_actions : Bool,
 ) -> @rabbita.Html {
   let accounts = paged_rows(state, Accounts, state.accounts, account => {
     "\{account.display_name} \{account.email} \{account.account_id} " +
@@ -4674,7 +4743,7 @@ fn users_view(
         ),
       ]),
     ]),
-    registered_access_records(state, emit),
+    registered_access_records(state, emit, membership_actions),
     @html.details(class="trial-administration", [
       @html.summary(
         localized(state.locale, "Trials and events", "试用与活动管理"),
@@ -11184,16 +11253,6 @@ fn policies_view(
                     ),
                   ),
                   @html.option(
-                    value="revoke-enterprise-membership",
-                    selected=state.operation_name ==
-                      "revoke-enterprise-membership",
-                    localized(
-                      state.locale,
-                      "Revoke enterprise membership",
-                      "撤销企业成员关系",
-                    ),
-                  ),
-                  @html.option(
                     value="publish-portal-agreement",
                     selected=state.operation_name == "publish-portal-agreement",
                     localized(
@@ -12004,8 +12063,7 @@ fn confirmation_copy(
       )
     RevokeEnterpriseMembership(_) =>
       localized(
-        locale, "Revoking this membership immediately removes this enterprise role and its shared resource access. Confirm the exact membership ID.",
-        "撤销此成员关系会立即移除企业角色和共享资源访问权限。请核对成员关系编号。",
+        locale, "This person will lose access to this company.", "该人员将失去此企业的访问权限。",
       )
     EndComputeLease(_) =>
       localized(
@@ -12072,12 +12130,14 @@ fn confirmation_view(
   confirmation : Confirmation?,
   emit : @rabbita.Emit[ConsoleMessage]?,
   account_ready : Bool,
+  membership_ready : Bool,
 ) -> @rabbita.Html {
   match confirmation {
     None => @html.nothing
     Some(value) => {
       let recovery = value.action is RedriveNotificationDelivery(_, _, _)
       let account_action = account_action_label(locale, value.action)
+      let membership_action = value.action is RevokeEnterpriseMembership(_)
       @html.aside(
         class="confirmation-panel",
         attrs=@html.Attrs::build()
@@ -12085,7 +12145,7 @@ fn confirmation_view(
           .aria_labelledby("confirmation-title")
           .aria_describedby("confirmation-description"),
         [
-          if account_action is Some(_) {
+          if account_action is Some(_) || membership_action {
             @html.nothing
           } else {
             @html.p(
@@ -12105,6 +12165,10 @@ fn confirmation_view(
               )
             } else if account_action is Some(label) {
               label
+            } else if membership_action {
+              localized(
+                locale, "Revoke company membership", "撤销企业成员资格",
+              )
             } else {
               localized(
                 locale, "Confirm destructive operation", "确认破坏性操作",
@@ -12126,7 +12190,9 @@ fn confirmation_view(
               ),
               @html.dd(value.scope),
             ]),
-            if value.action is RevokeAccessGrant(_) || account_action is Some(_) {
+            if value.action is RevokeAccessGrant(_) ||
+              account_action is Some(_) ||
+              membership_action {
               @html.div([
                 @html.dt(
                   localized(locale, "Confirmation receipt", "确认回执"),
@@ -12158,10 +12224,13 @@ fn confirmation_view(
               type_="button",
               class="danger-button",
               disabled=value.confirmed ||
-                (account_action is Some(_) && !account_ready),
+                (account_action is Some(_) && !account_ready) ||
+                (membership_action && !membership_ready),
               on_click=command(emit, ConfirmAction(value.action)),
               if recovery {
                 localized(locale, "Confirm redrive", "确认重新投递")
+              } else if membership_action {
+                localized(locale, "Revoke membership", "确认撤销")
               } else if account_action is Some(_) {
                 localized(locale, "Confirm", "确认")
               } else {
@@ -12952,7 +13021,7 @@ fn console_view(
         now_unix_ms,
         page_read_state is Refreshing,
       )
-    Users => users_view(state, emit, account_ready)
+    Users => users_view(state, emit, account_ready, page_read_state is Ready)
     Leases => leases_view(state, emit)
     CostCenters => cost_centers_view(state)
     Agreements => agreements_view(state, emit)
@@ -13154,7 +13223,7 @@ fn console_view(
         ]),
       ]),
       @html.main_(id="main", class="workspace-main", [
-        access_context_view(state, emit),
+        access_context_view(state, emit, page_read_state is Ready),
         if state.loading {
           @html.p(
             class="loading-state",
@@ -13251,7 +13320,13 @@ fn console_view(
               ],
             )
         },
-        confirmation_view(state.locale, state.confirmation, emit, account_ready),
+        confirmation_view(
+          state.locale,
+          state.confirmation,
+          emit,
+          account_ready,
+          page_read_state is Ready && membership_confirmation_ready(state),
+        ),
       ]),
     ]),
   ])

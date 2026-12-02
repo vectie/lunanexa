@@ -9,6 +9,7 @@ import {
   "vectie/lunanexa/ui/offline_commerce",
   "vectie/lunanexa/ui/contract_documents",
   "vectie/lunanexa/notifications",
+  "vectie/lunanexa/portal",
   "vectie/lunanexa/ui/i18n",
   "vectie/lunanexa/ui/capacity_planner",
   "vectie/lunanexa/workspace",

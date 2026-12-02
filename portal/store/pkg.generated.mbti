@@ -20,6 +20,7 @@ pub struct FilePortalStore {
   mutex : @async.Mutex
 }
 pub async fn FilePortalStore::lease_request(Self, String) -> @portal.EnterpriseLeaseRequest?
+pub async fn FilePortalStore::membership(Self, String) -> @portal.EnterpriseMembership?
 pub async fn FilePortalStore::memberships_for_subject(Self, String) -> Array[@portal.EnterpriseMembership]
 pub async fn FilePortalStore::open(String) -> Self
 pub async fn FilePortalStore::open_postgres(@database.PostgresDatabase) -> Self
@@ -29,7 +30,7 @@ pub async fn FilePortalStore::record_execution(Self, @portal.AgreementExecution,
 pub async fn FilePortalStore::replace_trial_membership(Self, String, @portal.EnterpriseMembership) -> @portal.EnterpriseMembership
 pub async fn FilePortalStore::request_signature(Self, String, @portal.SignatureRequest, Int64) -> @portal.PortalAgreement
 pub async fn FilePortalStore::review_lease_request(Self, @portal.LeaseReview, String?, Int64) -> @portal.EnterpriseLeaseRequest
-pub async fn FilePortalStore::revoke_membership(Self, String) -> @portal.EnterpriseMembership
+pub async fn FilePortalStore::revoke_membership(Self, String, expected_membership? : @portal.EnterpriseMembership) -> @portal.EnterpriseMembership
 pub async fn FilePortalStore::self_view(Self, String) -> @portal.EnterpriseSelfView
 pub async fn FilePortalStore::self_view_for_organization(Self, String, String) -> @portal.EnterpriseSelfView
 pub async fn FilePortalStore::snapshot(Self) -> @portal.PortalSnapshot

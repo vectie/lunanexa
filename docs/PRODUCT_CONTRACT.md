@@ -40,6 +40,14 @@ request bodies remain supported. An operator can read the exact current view
 with `GET /v1/accounts/{account_id}/view` after a missing mutation reply. The portal
 does not repeat the write while reconciling the selected account.
 
+An access record includes the public `membership` when available. Its active
+state is independent of WebIDE readiness. The operator console sends the
+reviewed membership as `expected_membership` to
+`POST /v1/portal/operator/memberships:revoke`. A mismatch returns
+`409 MembershipChanged`; the existing ID-only request remains compatible.
+On a missing response the console reads the same record with
+`GET /v1/portal/operator/memberships/{membership_id}` and avoids resubmission.
+
 `POST /v1/operator/node-ownership` projects the existing service ledger without
 runtime probes. Fixed company claims remain visible when a service is stopped.
 The UI shows actual ownership separately from the node's registered pool label;

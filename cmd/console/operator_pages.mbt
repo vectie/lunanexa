@@ -249,11 +249,23 @@ fn merge_operator_page(
         }
         { ..next, access_grants: grants, access_grant_check: check, }
       }
-      AccessRecords =>
-        {
-          ..next,
-          access_packages: page.items.map(item => @json.from_json(item)),
-        }
+      AccessRecords => {
+        let rows = page.items.map(item => {
+          let row : @ui.AccessPackageView = @json.from_json(item)
+          if row.membership is Some(observed) &&
+            observed.active &&
+            current.access_packages.any(old => {
+              old.membership is Some(membership) &&
+              !membership.active &&
+              same_membership(membership, observed)
+            }) {
+            mark_membership_revoked(row, { ..observed, active: false, })
+          } else {
+            row
+          }
+        })
+        { ..next, access_packages: rows, }
+      }
       AuditEvents =>
         {
           ..next,

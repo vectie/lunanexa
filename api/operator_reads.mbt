@@ -275,16 +275,17 @@ async fn ApiService::handle_operator_reads(
       guard selected is Some(account) else {
         return operator_page_reply([], 0, 0, "")
       }
-      let organizations = self.commercial_store.durable_snapshot().commercial.organizations
+      let organization_labels = Map::from_array(
+        self.commercial_store.durable_snapshot().commercial.organizations.map(org => {
+          (org.organization_id, org.display_name)
+        }),
+      )
       let rows = portal.snapshot().memberships.filter(membership => {
         membership.subject_ref == account.subject_ref &&
         matches(
           membership.organization_id +
           " " +
-          organizations
-          .iter()
-          .find_first(org => org.organization_id == membership.organization_id)
-          .map_or("", org => org.display_name),
+          organization_labels.get(membership.organization_id).unwrap_or(""),
         )
       })
       rows.sort_by_key(row => row.membership_id)
@@ -298,7 +299,13 @@ async fn ApiService::handle_operator_reads(
       for membership in rows[offset:(offset + 25).min(rows.length())] {
         items.push(
           self.access_package_view_for_membership(
-            account, membership, workspace, now,
+            account,
+            membership,
+            workspace,
+            now,
+            organization_label?=organization_labels.get(
+              membership.organization_id,
+            ),
           ),
         )
       }

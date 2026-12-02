@@ -34,6 +34,10 @@ An unchanged expired provider link does not confirm renewal. Include current
 payment-link deadlines in the existing machine clock and rearm it when provider
 records change.
 
+Use the same disposable HTTPS supplier requests to verify project rating and
+the period close. The PostgreSQL snapshot should reopen with the exact statement.
+A public draft and the real supply-chain connection can be checked independently.
+
 The third-party API catalog POST response can be valid JSON without confirming
 the selected offer. Match the original offer and its requested state, including
 the visible price and version. If confirmation is missing, bypass prefetch
@@ -82,6 +86,13 @@ On the customer portal, only denial from the selected company's authority read
 starts organization recovery. Clear its projections before the account-level
 list request and invalidate late replies. A sole remaining company still
 requires an explicit choice in this recovery flow.
+
+Confirm member revocation from the exact person and company row. The membership
+can be active when its WebIDE readiness is false. Treat an ambiguous write as
+requiring an exact membership read. A company revoke does not remove the account
+or another company's permission. Previously issued credentials can be admitted
+again after a new membership for the same subject and company. Track issuance
+membership identity before claiming permanent credential invalidation.
 
 The minimal controller image has no `sha256sum`. After a host-binary rollout,
 verify the ready Deployment's hostPath and hash that mounted source on the

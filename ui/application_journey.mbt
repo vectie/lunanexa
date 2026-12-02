@@ -62,6 +62,7 @@ pub fn ConsoleState::open_access_step(
 fn access_context_view(
   state : ConsoleState,
   emit : @rabbita.Emit[ConsoleMessage]?,
+  membership_actions : Bool,
 ) -> @rabbita.Html {
   guard state.access_package_context is Some((account_id, organization_id)) &&
     (
@@ -118,7 +119,9 @@ fn access_context_view(
       ),
     ]),
     if state.route == Users {
-      item.map_or(@html.nothing, item => access_package_card(state, item, emit))
+      item.map_or(@html.nothing, item => {
+        access_package_card(state, item, emit, membership_actions~)
+      })
     } else {
       @html.nothing
     },

@@ -11,12 +11,21 @@ fn decode_portal_membership(body : String) -> @portal.EnterpriseMembership? {
 }
 
 ///|
-fn decode_membership_revocation(body : String) -> String? {
-  try @json.parse(body) catch {
-    _ => None
-  } noraise {
-    { "membership_id": String(membership_id), .. } if membership_id != "" =>
-      Some(membership_id)
+fn decode_membership_revocation(
+  body : String,
+) -> (String, @portal.EnterpriseMembership?)? {
+  try {
+    let value = @json.parse(body)
+    guard value is { "membership_id": String(membership_id), .. } &&
+      membership_id != "" else {
+      return None
+    }
+    let expected = match value {
+      { "expected_membership": reviewed, .. } => Some(@json.from_json(reviewed))
+      _ => None
+    }
+    Some((membership_id, expected))
+  } catch {
     _ => None
   }
 }
@@ -342,6 +351,16 @@ async fn ApiService::handle_enterprise_portal(
     match (verb, path) {
       (Get, "/v1/portal/operator/snapshot") =>
         return json_reply(200, portal.snapshot().to_json())
+      (Get, _) if path.has_prefix("/v1/portal/operator/memberships/") => {
+        guard path_identifier(path, "/v1/portal/operator/memberships/", "")
+          is Some(membership_id) &&
+          portal.membership(membership_id) is Some(membership) else {
+          return api_error(
+            404, "NotFound", "portal record was not found", false,
+          )
+        }
+        return json_reply(200, membership.to_json())
+      }
       (Post, "/v1/portal/operator/memberships") => {
         guard decode_portal_membership(body) is Some(membership) else {
           return api_error(400, "InvalidRequest", "invalid membership", false)
@@ -359,12 +378,20 @@ async fn ApiService::handle_enterprise_portal(
         return json_reply(201, persisted.to_json())
       }
       (Post, "/v1/portal/operator/memberships:revoke") => {
-        guard decode_membership_revocation(body) is Some(membership_id) else {
+        guard decode_membership_revocation(body)
+          is Some((membership_id, expected_membership)) else {
           return api_error(
-            400, "InvalidRequest", "membership ID is required", false,
+            400, "InvalidRequest", "invalid membership revocation", false,
           )
         }
-        let revoked = try portal.revoke_membership(membership_id) catch {
+        let revoked = try
+          portal.revoke_membership(membership_id, expected_membership?)
+        catch {
+          @portal.PortalError::StaleGeneration =>
+            return api_error(
+              409, "MembershipChanged", "membership changed; refresh before retrying",
+              true,
+            )
           error => return portal_error_reply(error)
         } noraise {
           value => value

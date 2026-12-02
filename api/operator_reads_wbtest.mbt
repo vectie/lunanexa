@@ -145,8 +145,12 @@ async test "operator pages bound results preserve choices and authorize every re
           subject_ref: "subject-000",
           tenant_ref: "tenant-" + id,
           organization_id: "organization-" + id,
-          roles: [Developer],
-          active: true,
+          roles: if n == 0 {
+            [BillingViewer]
+          } else {
+            [Developer]
+          },
+          active: n != 27,
           created_unix_ms: now,
         }),
       )
@@ -169,11 +173,52 @@ async test "operator pages bound results preserve choices and authorize every re
     .with_workspace_directory(directory, false)
     .with_portal_store(portal)
     .with_reconciliation_only(true)
+  service.commercial_store.add_organization({
+    organization_id: "organization-000",
+    display_name: "Pending company record",
+    state: PendingVerification,
+    verification_ref: None,
+    legal_profile: None,
+    created_unix_ms: now,
+  })
   let session = accounts.issue_session(
     "https://identity.example/realm", "000", "operator-pages-login", 60000L, now,
   )
   let headers = { "Authorization": "Bearer " + session.secret }
   let path = "/v1/operator/list-page"
+  let options = service.handle(
+    Get,
+    "/v1/onboarding/access-packages/options",
+    headers,
+    "",
+  )
+  assert_eq(options.status, 200)
+  assert_false(options.body.contains("Pending company record"))
+  let searched = service.handle(
+    Post,
+    path,
+    headers,
+    Json(
+      page_query(
+        "access-records",
+        query="Pending company record",
+        account_id="account-000",
+      ),
+    ).stringify(),
+  )
+  assert_eq(searched.status, 200)
+  let result : @operator_read.ReadPage = @json.from_json(
+    @json.parse(searched.body),
+  )
+  assert_eq(result.total, 1)
+  assert_true(
+    result.items[0]
+    is {
+      "membership_id": "membership-000",
+      "organization_label": "Pending company record",
+      ..
+    },
+  )
   for
     kind in [
       "accounts", "workspace-profiles", "access-grants", "access-records",
@@ -215,6 +260,41 @@ async test "operator pages bound results preserve choices and authorize every re
       },
     )
     assert_eq(next.page, 1)
+    if kind == "access-records" {
+      assert_true(
+        first.items.any(item => {
+          item
+          is {
+            "membership_id": "membership-000",
+            "membership_ready": False,
+            "organization_label": "Pending company record",
+            "membership": {
+              "membership_id": "membership-000",
+              "tenant_ref": "tenant-000",
+              "organization_id": "organization-000",
+              "subject_ref": "subject-000",
+              "roles": ["BillingViewer"],
+              "active": True,
+              ..
+            },
+            ..
+          }
+        }),
+      )
+      assert_true(
+        next.items.any(item => {
+          item is Object(fields) &&
+          !fields.contains("organization_label") &&
+          item
+          is {
+            "membership_id": "membership-027",
+            "membership_ready": False,
+            "membership": { "active": False, .. },
+            ..
+          }
+        }),
+      )
+    }
     assert_false(first.items.any(item => next.items.contains(item)))
     let back : @operator_read.ReadPage = @json.from_json(
       @json.parse(

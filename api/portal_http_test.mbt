@@ -272,22 +272,21 @@ async test "enterprise portal denies cross-tenant and non-signer actions" {
     )
   let operator = { "Authorization": "Bearer operator-token" }
   let now = @async.now()
+  let observed : @portal.EnterpriseMembership = {
+    membership_id: "member-observer",
+    tenant_ref: "tenant-a",
+    organization_id: "org-a",
+    subject_ref: "subject-observer",
+    roles: [BillingViewer],
+    active: true,
+    created_unix_ms: now,
+  }
   ignore(
     service.handle(
       Post,
       "/v1/portal/operator/memberships",
       operator,
-      @portal.EnterpriseMembership::{
-        membership_id: "member-observer",
-        tenant_ref: "tenant-a",
-        organization_id: "org-a",
-        subject_ref: "subject-observer",
-        roles: [BillingViewer],
-        active: true,
-        created_unix_ms: now,
-      }
-      .to_json()
-      .stringify(),
+      observed.to_json().stringify(),
     ),
   )
   ignore(
@@ -344,19 +343,84 @@ async test "enterprise portal denies cross-tenant and non-signer actions" {
     401,
   )
   let revoke_path = "/v1/portal/operator/memberships:revoke"
+  let exact_path = "/v1/portal/operator/memberships/member-observer"
   let revoke_body = "{\"membership_id\":\"member-observer\"}"
   assert_eq(
     service.handle(Post, revoke_path, observer, revoke_body).status,
     401,
   )
   assert_eq(service.handle(Post, revoke_path, operator, "{}").status, 400)
+  assert_eq(service.handle(Get, exact_path, observer, "").status, 401)
   assert_eq(
-    service.handle(Post, revoke_path, operator, revoke_body).status,
-    200,
+    service.handle(Get, exact_path, operator, "").body,
+    observed.to_json().stringify(),
   )
   assert_eq(
-    service.handle(Post, revoke_path, operator, revoke_body).status,
-    200,
+    service.handle(Get, "/v1/portal/operator/memberships/missing", operator, "").status,
+    404,
+  )
+  let second = portal_store.put_membership({
+    ..observed,
+    membership_id: "member-observer-second",
+    tenant_ref: "tenant-b",
+    organization_id: "org-b",
+    roles: [Developer],
+  })
+  let compare_body = fn(expected : @portal.EnterpriseMembership) -> String {
+    (
+      {
+        "membership_id": observed.membership_id,
+        "expected_membership": expected.to_json(),
+      } : Json).stringify()
+  }
+  for
+    reviewed in [
+      { ..observed, roles: [Developer], },
+      { ..observed, active: false, },
+      { ..observed, created_unix_ms: now - 1L, },
+      second,
+    ] {
+    let changed = service.handle(
+      Post,
+      revoke_path,
+      operator,
+      compare_body(reviewed),
+    )
+    assert_eq(changed.status, 409)
+    assert_true(changed.body.contains("MembershipChanged"))
+  }
+  assert_eq(portal_store.membership(observed.membership_id), Some(observed))
+  assert_eq(portal_store.membership(second.membership_id), Some(second))
+  let invalid = service.handle(
+    Post,
+    revoke_path,
+    operator,
+    "{\"membership_id\":\"member-observer\",\"expected_membership\":{}}",
+  )
+  assert_eq(invalid.status, 400)
+  let revoked = { ..observed, active: false, }
+  for
+    command in [
+      compare_body(observed),
+      compare_body(observed),
+      compare_body(revoked),
+      revoke_body,
+    ] {
+    let result = service.handle(Post, revoke_path, operator, command)
+    assert_eq(result.status, 200)
+    assert_eq(result.body, revoked.to_json().stringify())
+  }
+  let wrong_replay = service.handle(
+    Post,
+    revoke_path,
+    operator,
+    compare_body(second),
+  )
+  assert_eq(wrong_replay.status, 409)
+  assert_true(wrong_replay.body.contains("MembershipChanged"))
+  assert_eq(
+    service.handle(Get, exact_path, operator, "").body,
+    revoked.to_json().stringify(),
   )
   assert_eq(
     service.handle(
@@ -367,6 +431,21 @@ async test "enterprise portal denies cross-tenant and non-signer actions" {
     ).status,
     404,
   )
-  assert_eq(service.handle(Get, "/v1/portal/self", observer, "").status, 403)
+  let removed_scope = observer.copy()
+  removed_scope["X-LunaNexa-Organization"] = "org-a"
+  assert_eq(
+    service.handle(Get, "/v1/portal/self", removed_scope, "").status,
+    403,
+  )
+  let retained_scope = observer.copy()
+  retained_scope["X-LunaNexa-Organization"] = "org-b"
+  assert_eq(
+    service.handle(Get, "/v1/portal/self", retained_scope, "").status,
+    200,
+  )
+  let restored = @portal_store.FilePortalStore::open("\{directory}/portal.json")
+  assert_eq(restored.membership(observed.membership_id), Some(revoked))
+  assert_eq(restored.membership(second.membership_id), Some(second))
+  assert_eq(restored.snapshot().agreements.length(), 1)
   @fs.rmdir(directory, recursive=true)
 }

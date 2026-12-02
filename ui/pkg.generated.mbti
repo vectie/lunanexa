@@ -11,6 +11,7 @@ import {
   "vectie/lunanexa/deployment",
   "vectie/lunanexa/event_trial",
   "vectie/lunanexa/notifications",
+  "vectie/lunanexa/portal",
   "vectie/lunanexa/ui/capacity_planner",
   "vectie/lunanexa/ui/contract_documents",
   "vectie/lunanexa/ui/i18n",
@@ -78,6 +79,10 @@ pub fn hosted_api_offer_action(@commercial.HostedApiOffer, Bool, Int64) -> @comm
 pub fn interactive_view(ConsoleState, @cmd.Emit[ConsoleMessage], alerts_window? : AlertsWindow, now_unix_ms? : Int64, page_read_state? : PageReadState) -> @html.Html
 
 pub fn known_runtimes(ConsoleState) -> Array[@contracts.RuntimeSpec]
+
+pub fn membership_confirmation(@i18n.Locale, MembershipTarget) -> Confirmation
+
+pub fn membership_revoke_target(ConsoleState, AccessPackageView) -> MembershipTarget?
 
 pub fn model_alias_draft_valid(ModelAliasDraft) -> Bool
 
@@ -222,9 +227,11 @@ pub(all) struct AccessPackageView {
   display_name : String
   email : String
   organization_id : String
+  organization_label : String?
   tenant_ref : String
   user_id : String?
   membership_id : String
+  membership : @portal.EnterpriseMembership?
   grant_id : String?
   lease_id : String?
   lease_state : @workspace.WorkspaceLeaseState?
@@ -429,6 +436,8 @@ pub(all) enum ConsoleMessage {
   BeginRevokeUser(String)
   BeginRevokeAccessGrant(String)
   CheckAccessGrantRevocation
+  BeginMembershipRevocation(MembershipTarget)
+  CheckMembershipRevocation
   ActivateComputeLease(String)
   BeginEndComputeLease(String)
   BeginTerminateExclusiveNodeLease(String, Int64)
@@ -588,6 +597,7 @@ pub(all) struct ConsoleState {
   access_grants : Array[AccessGrantRow]
   access_grant_check : AccessGrantCheck
   account_check : AccountCheck
+  membership_check : MembershipCheck
   compute_leases : Array[ComputeLeaseRow]
   exclusive_node_leases : Array[ExclusiveNodeLeaseRow]
   resource_delivery : ResourceDeliveryPanel
@@ -772,6 +782,26 @@ pub(all) struct ListPage {
 }
 pub fn ListPage::equal(Self, Self) -> Bool
 pub fn ListPage::not_equal(Self, Self) -> Bool
+
+#derive(Eq)
+pub(all) enum MembershipCheck {
+  MembershipIdle
+  MembershipReviewing(MembershipTarget)
+  MembershipChecking(MembershipTarget, String)
+  MembershipUnconfirmed(MembershipTarget)
+}
+pub fn MembershipCheck::equal(Self, Self) -> Bool
+pub fn MembershipCheck::not_equal(Self, Self) -> Bool
+
+#derive(Eq)
+pub(all) struct MembershipTarget {
+  account_id : String
+  membership : @portal.EnterpriseMembership
+  person_label : String
+  organization_label : String
+}
+pub fn MembershipTarget::equal(Self, Self) -> Bool
+pub fn MembershipTarget::not_equal(Self, Self) -> Bool
 
 #derive(Eq, @debug.Debug)
 pub(all) struct ModelAdoptionDraft {

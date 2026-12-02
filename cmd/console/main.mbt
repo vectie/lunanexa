@@ -23,15 +23,6 @@ type ConsoleTelemetrySnapshot = @capacity_planner.ConsoleTelemetrySnapshot
 
 ///|
 #derive(ToJson)
-priv struct MembershipRevocationIntent {
-  membership_id : String
-}
-
-///|
-extend MembershipRevocationIntent with ToJson::{to_json}
-
-///|
-#derive(ToJson)
 priv struct OfflineQuoteAction {
   order_id : String
   quote : @offline.ImmutableQuote
@@ -1516,6 +1507,7 @@ async fn load_console(
     approving_organization: None,
     access_grants: [],
     access_grant_check: GrantCheckIdle,
+    membership_check: MembershipIdle,
     account_check: AccountCheckIdle,
     compute_leases: [],
     exclusive_node_leases: [],
@@ -2657,6 +2649,7 @@ priv enum LoadOutcome {
   )
   AlertActionFinished(String, AlertActionResult)
   AccessGrantChecked(String, AccessGrantCheckResult)
+  MembershipRevocationChecked(String, MembershipRevocationResult)
   AccountChangeChecked(String, AccountChangeResult)
   ModelServiceUpdated(String, ModelServiceUpdate)
   HostedApiOfferStateChanged(String, HostedApiOfferUpdate)
@@ -2883,6 +2876,7 @@ fn merge_loaded_console(
     approving_organization: current.approving_organization,
     access_grants: current.access_grants,
     access_grant_check: current.access_grant_check,
+    membership_check: current.membership_check,
     account_check: current.account_check,
     compute_leases: current.compute_leases,
     exclusive_node_leases: current.exclusive_node_leases,
@@ -4405,6 +4399,7 @@ fn console_session_lost(model : AppModel) -> AppModel {
       operator_authenticated: false,
       approving_organization: None,
       access_grant_check: GrantCheckIdle,
+      membership_check: MembershipIdle,
       account_check: AccountCheckIdle,
       confirmation: None,
       capacity_planner: @capacity_planner.interrupt_refresh(
@@ -4984,13 +4979,10 @@ fn update_live(
     Console(AccessRecordAccountChanged(value)) => {
       let pages = model.console.list_pages.copy()
       pages.remove(AccessRecords)
+      let console = dismiss_membership_review(model.console)
       let next = {
         ..model,
-        console: {
-          ..model.console,
-          access_record_account: value,
-          list_pages: pages,
-        },
+        console: { ..console, access_record_account: value, list_pages: pages, },
       }
       schedule_operator_page(next, AccessRecords, "", 0, emit)
     }
@@ -6022,6 +6014,8 @@ fn update_live(
       apply_alert_action(model, read_id, result)
     Outcome(AccessGrantChecked(id, result)) =>
       apply_access_grant_check(model, id, result)
+    Outcome(MembershipRevocationChecked(id, result)) =>
+      apply_membership_revocation(model, id, result)
     Outcome(AccountChangeChecked(id, result)) =>
       apply_account_change(model, id, result, emit)
     Outcome(HostedApiOfferStateChanged(read_id, result)) =>
@@ -6511,10 +6505,11 @@ fn update_live(
       )
     Console(Navigate(route)) => {
       scroll_console_top()
+      let console = dismiss_membership_review(model.console)
       let next = {
         ..model,
         console: {
-          ..model.console,
+          ..console,
           route,
           navigation_open: false,
           confirmation: None,
@@ -6879,18 +6874,20 @@ fn update_live(
         },
         @rabbita.none,
       )
-    Console(DismissConfirmation) =>
+    Console(DismissConfirmation) => {
+      let console = dismiss_membership_review(model.console)
       (
         {
           ..model,
           console: {
-            ..model.console,
+            ..console,
             confirmation: None,
             account_check: clear_account_review(model.console.account_check),
           },
         },
         @rabbita.none,
       )
+    }
     Console(AcknowledgeAlert(notification_id, generation)) =>
       change_operator_alert(
         model,
@@ -8407,49 +8404,6 @@ fn update_live(
       ({ ..model, console: { ..prepared, loading: true, }, }, cmd)
     }
     Console(SubmitOperation) => {
-      if model.console.operation_name == "revoke-enterprise-membership" {
-        let membership_id = try
-          @json.parse(model.console.operation_body)
-        catch {
-          _ => None
-        } noraise {
-          { "membership_id": String(value), .. } if value != "" => Some(value)
-          _ => None
-        }
-        return match membership_id {
-          Some(id) =>
-            (
-              {
-                ..model,
-                console: {
-                  ..model.console,
-                  confirmation: Some(
-                    @ui.confirmation_receipt(RevokeEnterpriseMembership(id), id),
-                  ),
-                  error_message: None,
-                },
-              },
-              @rabbita.none,
-            )
-          None =>
-            (
-              {
-                ..model,
-                console: {
-                  ..model.console,
-                  error_message: Some(
-                    console_copy(
-                      model.console.locale,
-                      "Provide a membership_id in the JSON body.",
-                      "请在 JSON 正文中填写 membership_id。",
-                    ),
-                  ),
-                },
-              },
-              @rabbita.none,
-            )
-        }
-      }
       let (verb, path, inference) = match model.console.operation_name {
         "issue-enrollment-token" => ("POST", "/v1/enrollment/tokens", false)
         "register-runtime" => ("POST", "/v1/runtimes", false)
@@ -8941,43 +8895,12 @@ fn update_live(
     }
     Console(ConfirmAction(RevokeAccessGrant(grant_id))) =>
       confirm_access_grant_revocation(model, grant_id, emit)
-    Console(ConfirmAction(RevokeEnterpriseMembership(membership_id))) => {
-      let body = MembershipRevocationIntent::{ membership_id, }
-        .to_json()
-        .stringify()
-      let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
-        try
-          request(
-            "POST",
-            model.endpoint,
-            "/v1/portal/operator/memberships:revoke",
-            model.credential,
-            body~,
-          )
-        catch {
-          _ =>
-            ActionFailed(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "The enterprise membership could not be revoked.",
-                "无法撤销企业成员关系。",
-              ),
-            )
-        } noraise {
-          _ =>
-            ActionComplete(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "Enterprise membership \{membership_id} was revoked.",
-                "企业成员关系 \{membership_id} 已撤销。",
-              ),
-            )
-        }
-      })
-      ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
-    }
+    Console(BeginMembershipRevocation(target)) =>
+      prepare_membership_revocation(model, target)
+    Console(CheckMembershipRevocation) =>
+      recheck_membership_revocation(model, emit)
+    Console(ConfirmAction(RevokeEnterpriseMembership(membership_id))) =>
+      confirm_membership_revocation(model, membership_id, emit)
     Console(ConfirmAction(EndComputeLease(lease_id))) => {
       let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
         try

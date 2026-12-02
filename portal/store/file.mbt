@@ -375,15 +375,38 @@ pub async fn FilePortalStore::put_membership(
 }
 
 ///|
+pub async fn FilePortalStore::membership(
+  self : FilePortalStore,
+  membership_id : String,
+) -> @portal.EnterpriseMembership? {
+  self.mutex.acquire()
+  defer self.mutex.release()
+  self.memberships.get(membership_id)
+}
+
+///|
 /// Revokes one exact membership; repeating the request is idempotent.
 pub async fn FilePortalStore::revoke_membership(
   self : FilePortalStore,
   membership_id : String,
+  expected_membership? : @portal.EnterpriseMembership,
 ) -> @portal.EnterpriseMembership {
   self.mutex.acquire()
   defer self.mutex.release()
   guard self.memberships.get(membership_id) is Some(membership) else {
     raise @portal.PortalError::NotFound(membership_id)
+  }
+  if expected_membership is Some(expected) {
+    // An accepted revoke changes only active. A replay can match that
+    // inactive receipt, while an inactive review cannot revoke an active row.
+    let reviewed = if membership.active {
+      expected
+    } else {
+      { ..expected, active: false, }
+    }
+    if reviewed != membership {
+      raise @portal.PortalError::StaleGeneration
+    }
   }
   if !membership.active {
     return membership

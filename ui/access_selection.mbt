@@ -163,6 +163,7 @@ fn registered_access_form(
 fn registered_access_records(
   state : ConsoleState,
   emit : @rabbita.Emit[ConsoleMessage]?,
+  membership_actions : Bool,
 ) -> @rabbita.Html {
   let people : Map[String, String] = Map([])
   for item in state.access_packages {
@@ -184,10 +185,7 @@ fn registered_access_records(
       " " +
       item.state +
       " " +
-      state.access_organizations
-      .iter()
-      .find_first(org => org.organization_id == item.organization_id)
-      .map_or("", org => org.display_name)
+      membership_organization_label(state, item)
     },
   )
   @html.section(class="access-package-panel field-group", [
@@ -220,10 +218,13 @@ fn registered_access_records(
     } else {
       @html.nothing
     },
+    membership_check_view(state, emit),
     @html.div(
       class="access-package-list",
       [
-        for item in records.rows => access_package_card(state, item, emit)
+        for item in records.rows => {
+          access_package_card(state, item, emit, membership_actions~)
+        }
       ],
     ),
   ])

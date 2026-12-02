@@ -422,7 +422,21 @@ async test "operator revocation closes exactly one membership and survives resta
       }),
     )
   }
-  let revoked = store.revoke_membership("member-b")
+  let reviewed = store.membership("member-b").unwrap()
+  let before = @fs.read_file(path).text()
+  @fs.mkdir(path + ".next")
+  try store.revoke_membership("member-b", expected_membership=reviewed) catch {
+    _ => ()
+  } noraise {
+    _ => fail("a failed durable write confirmed a revocation")
+  }
+  assert_eq(store.membership("member-b"), Some(reviewed))
+  assert_eq(@fs.read_file(path).text(), before)
+  @fs.rmdir(path + ".next")
+  let revoked = store.revoke_membership(
+    "member-b",
+    expected_membership=reviewed,
+  )
   assert_false(revoked.active)
   assert_eq(store.revoke_membership("member-b"), revoked)
   let restored = @store.FilePortalStore::open(path)
