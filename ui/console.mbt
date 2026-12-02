@@ -1791,6 +1791,14 @@ pub extend AccessGrantRow with FromJson::{from_json}
 
 ///|
 #derive(Debug, Eq, ToJson, FromJson)
+pub(all) enum AccessGrantCheck {
+  GrantCheckIdle
+  GrantCheckPending(AccessGrantRow, String)
+  GrantCheckUnconfirmed(AccessGrantRow)
+}
+
+///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ComputeLeaseRow {
   lease_id : String
   user_id : String
@@ -2138,6 +2146,7 @@ pub(all) struct ConsoleState {
   pending_organizations : Array[PendingOrganizationRow]
   approving_organization : String?
   access_grants : Array[AccessGrantRow]
+  access_grant_check : AccessGrantCheck
   compute_leases : Array[ComputeLeaseRow]
   exclusive_node_leases : Array[ExclusiveNodeLeaseRow]
   resource_delivery : ResourceDeliveryPanel
@@ -2207,6 +2216,7 @@ pub(all) enum ConsoleMessage {
   BeginSuspendUser(String)
   BeginRevokeUser(String)
   BeginRevokeAccessGrant(String)
+  CheckAccessGrantRevocation
   ActivateComputeLease(String)
   BeginEndComputeLease(String)
   BeginTerminateExclusiveNodeLease(String, Int64)
@@ -2410,6 +2420,7 @@ pub fn default_state() -> ConsoleState {
     pending_organizations: [],
     approving_organization: None,
     access_grants: [],
+    access_grant_check: GrantCheckIdle,
     compute_leases: [],
     exclusive_node_leases: [],
     resource_delivery: default_resource_delivery_panel(),
@@ -5594,6 +5605,7 @@ fn users_view(
     ]),
     @html.details(class="ln-advanced", [
       @html.summary(localized(state.locale, "Access grants", "访问授权")),
+      access_grant_check_view(state, emit),
       list_controls(state, AccessGrants, grants, emit),
       if state.access_grants.length() == 0 {
         @html.p(
@@ -5662,7 +5674,7 @@ fn users_view(
                         @html.button(
                           type_="button",
                           class="danger-secondary",
-                          disabled=grant.state != GrantActive,
+                          disabled=!access_grant_can_revoke(state, grant),
                           title=localized(
                             state.locale,
                             "Revoke grant \{grant.grant_id}",
@@ -12075,12 +12087,26 @@ fn confirmation_view(
               @html.dt(localized(locale, "Scope", "范围")),
               @html.dd(value.scope),
             ]),
-            @html.div([
-              @html.dt(
-                localized(locale, "Confirmation receipt", "确认回执"),
-              ),
-              @html.dd(class="mono", value.receipt),
-            ]),
+            if value.action is RevokeAccessGrant(_) {
+              @html.div([
+                @html.dt(
+                  localized(locale, "Confirmation receipt", "确认回执"),
+                ),
+                @html.dd(
+                  @html.details([
+                    @html.summary(localized(locale, "Details", "详情")),
+                    @html.code(value.receipt),
+                  ]),
+                ),
+              ])
+            } else {
+              @html.div([
+                @html.dt(
+                  localized(locale, "Confirmation receipt", "确认回执"),
+                ),
+                @html.dd(class="mono", value.receipt),
+              ])
+            },
           ]),
           @html.div(class="confirmation-actions", [
             @html.button(

@@ -224,21 +224,26 @@ fn merge_operator_page(
             }
           }),
         }
-      AccessGrants =>
-        {
-          ..next,
-          access_grants: page.items.map(item => {
-            let grant : @workspace.WorkspaceAccessGrant = @json.from_json(item)
-            {
-              grant_id: grant.grant_id,
-              user_id: grant.user_id,
-              role: grant.access,
-              scope: grant.tenant_ref,
-              state: grant.state,
-              expires_at: format_unix_ms(grant.expires_unix_ms, "Unavailable"),
-            }
-          }),
+      AccessGrants => {
+        let grants = page.items.map(item => {
+          let grant = operator_access_grant_row(@json.from_json(item))
+          if grant.state != GrantRevoked &&
+            current.access_grants.any(row => {
+              row.state == GrantRevoked && same_access_grant(grant, row)
+            }) {
+            { ..grant, state: GrantRevoked, }
+          } else {
+            grant
+          }
+        })
+        let check = match current.access_grant_check {
+          GrantCheckUnconfirmed(selected) if grants.any(grant => {
+              grant.state == GrantRevoked && same_access_grant(grant, selected)
+            }) => @ui.GrantCheckIdle
+          status => status
         }
+        { ..next, access_grants: grants, access_grant_check: check, }
+      }
       AccessRecords =>
         {
           ..next,

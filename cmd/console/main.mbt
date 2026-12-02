@@ -1555,6 +1555,7 @@ async fn load_console(
     pending_organizations: [],
     approving_organization: None,
     access_grants: [],
+    access_grant_check: GrantCheckIdle,
     compute_leases: [],
     exclusive_node_leases: [],
     resource_delivery: @ui.default_resource_delivery_panel(),
@@ -2694,6 +2695,7 @@ priv enum LoadOutcome {
     Result[Array[@ui.NotificationDeliveryRow], Bool],
   )
   AlertActionFinished(String, AlertActionResult)
+  AccessGrantChecked(String, AccessGrantCheckResult)
   ModelServiceUpdated(String, ModelServiceUpdate)
   HostedApiOfferStateChanged(String, HostedApiOfferUpdate)
   ModelAdopted(@i18n.Locale, String, String)
@@ -2918,6 +2920,7 @@ fn merge_loaded_console(
     pending_organizations: current.pending_organizations,
     approving_organization: current.approving_organization,
     access_grants: current.access_grants,
+    access_grant_check: current.access_grant_check,
     compute_leases: current.compute_leases,
     exclusive_node_leases: current.exclusive_node_leases,
     resource_delivery: current.resource_delivery,
@@ -4438,6 +4441,8 @@ fn console_session_lost(model : AppModel) -> AppModel {
       loading: false,
       operator_authenticated: false,
       approving_organization: None,
+      access_grant_check: GrantCheckIdle,
+      confirmation: None,
       capacity_planner: @capacity_planner.interrupt_refresh(
         model.console.capacity_planner,
       ),
@@ -6096,6 +6101,8 @@ fn update_live(
       apply_notification_delivery_retry(model, read_id, result)
     Outcome(AlertActionFinished(read_id, result)) =>
       apply_alert_action(model, read_id, result)
+    Outcome(AccessGrantChecked(id, result)) =>
+      apply_access_grant_check(model, id, result)
     Outcome(HostedApiOfferStateChanged(read_id, result)) =>
       apply_hosted_api_offer_state_change(model, read_id, result)
     Outcome(ModelAdopted(dispatched_locale, import_id, message)) => {
@@ -6835,27 +6842,9 @@ fn update_live(
         @rabbita.none,
       )
     Console(BeginRevokeAccessGrant(grant_id)) =>
-      (
-        {
-          ..model,
-          console: {
-            ..model.console,
-            confirmation: Some(
-              @ui.confirmation_receipt(
-                RevokeAccessGrant(grant_id),
-                model.console.access_grants
-                .iter()
-                .find_first(grant => grant.grant_id == grant_id)
-                .map(grant => {
-                  "\{grant.grant_id} · \{grant.user_id} · \{grant.scope}"
-                })
-                .unwrap_or(grant_id),
-              ),
-            ),
-          },
-        },
-        @rabbita.none,
-      )
+      prepare_access_grant_revocation(model, grant_id)
+    Console(CheckAccessGrantRevocation) =>
+      check_access_grant_revocation(model, emit)
     Console(ActivateComputeLease(lease_id)) => {
       let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
         try
@@ -9159,39 +9148,8 @@ fn update_live(
       })
       ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
     }
-    Console(ConfirmAction(RevokeAccessGrant(grant_id))) => {
-      let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
-        try
-          request(
-            "POST",
-            model.endpoint,
-            "/v1/workspace/access-grants/\{grant_id}:revoke",
-            model.credential,
-          )
-        catch {
-          _ =>
-            ActionFailed(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "The access grant could not be revoked.",
-                "无法撤销该访问授权。",
-              ),
-            )
-        } noraise {
-          _ =>
-            ActionComplete(
-              model.console.locale,
-              console_copy(
-                model.console.locale,
-                "Access grant \{grant_id} was revoked.",
-                "访问授权 \{grant_id} 已撤销。",
-              ),
-            )
-        }
-      })
-      ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
-    }
+    Console(ConfirmAction(RevokeAccessGrant(grant_id))) =>
+      confirm_access_grant_revocation(model, grant_id, emit)
     Console(ConfirmAction(RevokeEnterpriseMembership(membership_id))) => {
       let body = MembershipRevocationIntent::{ membership_id, }
         .to_json()

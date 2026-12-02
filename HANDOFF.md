@@ -53,6 +53,13 @@ that timestamp, proves success. Keep an unresolved key on the main list and
 block secret and QR actions until the read-only check succeeds. An older list
 response cannot turn a confirmed revoked key back into an active one.
 
+The operator grant form must recheck the current list row against its visible
+confirmation. A successful revoke response includes the specific grant and
+its audit receipt. When that response cannot confirm revocation, use the
+bounded read-only grant search and require the exact matching record. Keep
+other pages usable while checking and never re-enable a revoked row from an
+older page response.
+
 The minimal controller image has no `sha256sum`. After a host-binary rollout,
 verify the ready Deployment's hostPath and hash that mounted source on the
 management host. Check pod readiness and compare live service observations

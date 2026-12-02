@@ -221,6 +221,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
         grant_count: 0,
       },
     ],
+    access_grant_check: GrantCheckIdle,
     access_grants: [
       {
         grant_id: "grant-1",

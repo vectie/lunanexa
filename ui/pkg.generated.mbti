@@ -19,6 +19,10 @@ import {
 }
 
 // Values
+pub fn access_grant_can_revoke(ConsoleState, AccessGrantRow) -> Bool
+
+pub fn access_grant_confirmation(ConsoleState, AccessGrantRow) -> Confirmation
+
 pub fn account_choices(ConsoleState) -> Array[AccountChoice]
 
 pub fn account_roles_after_toggle(Array[UiAccountRole], UiAccountRole) -> Array[UiAccountRole]
@@ -161,6 +165,13 @@ pub fn WorkflowError::not_equal(Self, Self) -> Bool
 pub fn WorkflowError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) enum AccessGrantCheck {
+  GrantCheckIdle
+  GrantCheckPending(AccessGrantRow, String)
+  GrantCheckUnconfirmed(AccessGrantRow)
+}
+
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct AccessGrantRow {
   grant_id : String
@@ -407,6 +418,7 @@ pub(all) enum ConsoleMessage {
   BeginSuspendUser(String)
   BeginRevokeUser(String)
   BeginRevokeAccessGrant(String)
+  CheckAccessGrantRevocation
   ActivateComputeLease(String)
   BeginEndComputeLease(String)
   BeginTerminateExclusiveNodeLease(String, Int64)
@@ -566,6 +578,7 @@ pub(all) struct ConsoleState {
   pending_organizations : Array[PendingOrganizationRow]
   approving_organization : String?
   access_grants : Array[AccessGrantRow]
+  access_grant_check : AccessGrantCheck
   compute_leases : Array[ComputeLeaseRow]
   exclusive_node_leases : Array[ExclusiveNodeLeaseRow]
   resource_delivery : ResourceDeliveryPanel
