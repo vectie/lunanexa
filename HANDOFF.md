@@ -3109,3 +3109,55 @@ order store. It does not create a portal lease request. Both customer credential
 routes must recognize that active order binding in the selected company before
 applying the existing broker checks. Keep the original portal-approval path and
 preserve its historical projections.
+
+## Fixed company model replacement — 2026-12-07
+
+The fixed company service owns the nodes even when its legacy runtime is
+stopped. Use the company service's rollout action and the normal signed
+assignment path for a replacement. Verify generation on the exact observed
+candidate instance before changing the company's MaaS route. An API key retains
+its explicit model allowlist through the switch. Use a company-scoped Qwen key
+for public proof and keep the secret out of the evidence.
+
+On a Spark, the earlier Qwen 4 auto context plus resident Engram allocation
+exhausted unified memory and cut off SSH. The ARM64 serving profile caps
+context, concurrency and container memory and uses the upstream disk Engram
+option. A legacy model copy can seed only matching files into the materializer's
+partial revision. Its own verification writes the ready marker.
+
+The registry PVC uses the management root filesystem. Check both the OCI
+manifest layer media types and total compressed bytes before uploading a large
+runtime. A Docker archive imported with ctr can become a plain tar layer
+manifest. A 25.1 GiB upload caused management DiskPressure and evictions.
+Preserve the candidate archive off-root, use compressed registry pushes, and
+allow the kubelet condition to clear after its five-minute transition period.
+On management, the 5% hard eviction threshold has a 10% minimum reclaim,
+so the pressure clears at 15% available after the transition period. Check
+both fields in kubelet configz and budget enough headroom for the retry.
+
+Encode the rollout response candidate as a single object or null. Standalone
+MoonBit Option serialization adds an array wrapper that the browser's derived
+record decoder rejects for a populated field. A company assignment generation
+must exceed the target node's observed generation. Reconciliation reissues the
+same stale assignment ID with a newer signed generation. Keep the node's
+persisted generation and resource ownership intact.
+
+With a production node override, verify that the artifact cache directory has
+the same absolute path inside the agent and on the host. Kubernetes renders a
+hostPath from the materialized artifact path. Mounting the old private agent
+state directory over `/var/lib/lunanexa` also shadows `models`, so neither a
+host-side cache seed nor a Pod's hostPath may see the agent's downloaded model.
+The `.178` agent has the separate same-path cache mount now. Its state path
+stays on the original volume.
+
+An ARM64 node image can pass heartbeats and artifact downloads while the
+Kubernetes lifecycle client fails before HTTPS. `ldd` on the agent misses its
+runtime-loaded `libssl.so.3`. The production image mixed OpenSSL requiring
+`GLIBC_2.38` with GLIBC 2.35. Package the same-build-host TLS dependencies and
+libc together, then qualify the loader and OpenSSL as UID 65532 in the final
+image. The agent and controller still verify the Kubernetes CA.
+
+Kubernetes returns extended resources such as `nvidia.com/gpu` as string
+quantities. Emit the canonical string in both requests and limits before
+stamping the intent. A numerically equivalent JSON number fails the strict
+readback comparison and the supervisor safely stops the affected Pod.
