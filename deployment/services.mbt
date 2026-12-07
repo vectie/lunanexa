@@ -156,5 +156,7 @@ pub fn service_conflicts(
 pub fn ModelServiceInstance::reserves_company_node(
   self : ModelServiceInstance,
 ) -> Bool {
-  self.owner.tenant_ref != "" && self.owner.reservation_id is None
+  self.runtime_kind != NodeAssignment &&
+  self.owner.tenant_ref != "" &&
+  self.owner.reservation_id is None
 }

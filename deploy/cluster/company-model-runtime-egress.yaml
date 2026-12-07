@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: lunanexa-control-company-model-runtime
+  namespace: lunanexa
+spec:
+  podSelector:
+    matchLabels:
+      app: lunanexa-control
+      lunanexa.io/serving: production
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: lunanexa-managed-runtime
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/managed-by: lunanexa-node
+            matchExpressions:
+              - key: lunanexa.io/runtime
+                operator: Exists
+      ports:
+        - protocol: TCP
+          port: 8080

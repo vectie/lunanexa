@@ -1,12 +1,12 @@
-///|
+----
 import {
-  "moonbitlang/async@0.22.4",
-  "moonbitlang/async@0.22.4/fs",
-  "moonbitlang/async@0.22.4/shell",
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/shell",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
   "moonbitlang/core/string",
 }
+----
 
 ///|
 async fn output(program : String, args : Array[String]) -> String {
@@ -95,16 +95,27 @@ async fn main {
     binary,
     layer + "/usr/local/bin/lunanexa-node",
   ]).run()
-  // Copy only the binary's host-linked libraries; never copy a service home.
-  for line in output("ldd", [binary]).split("\n") {
-    for part in line.trim().split(" ") {
-      if part.has_prefix("/") {
-        let path = part.to_owned()
-        let parent = path[:path.rev_find("/").unwrap()].to_owned()
-        @shell.Cmd("install", ["-d", layer + parent]).run()
-        @shell.Cmd("cp", ["-L", path, layer + path]).run()
+  // OpenSSL is opened at runtime and is missing from `ldd node`. Package it
+  // with the same ARM64 libc and loader used for the binary's dependencies.
+  let system_lib = "/lib/aarch64-linux-gnu/"
+  let ssl = system_lib + "libssl.so.3"
+  let libraries = [
+    ssl, system_lib + "libnss_dns.so.2", system_lib + "libnss_files.so.2",
+    system_lib + "libresolv.so.2",
+  ]
+  for dependency_root in [binary, ssl] {
+    for line in output("ldd", [dependency_root]).split("\n") {
+      for part in line.trim().split(" ") {
+        if part.has_prefix("/") && !libraries.contains(part.to_owned()) {
+          libraries.push(part.to_owned())
+        }
       }
     }
+  }
+  for path in libraries {
+    let parent = path[:path.rev_find("/").unwrap()].to_owned()
+    @shell.Cmd("install", ["-d", layer + parent]).run()
+    @shell.Cmd("cp", ["-L", path, layer + path]).run()
   }
   let archive = root + "/node-layer.tar"
   @shell.Cmd("tar", [

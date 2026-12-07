@@ -518,6 +518,7 @@ pub struct OpenAiTextRuntime {
   prefix_cache_isolation : Bool
 }
 pub fn OpenAiTextRuntime::artifact_digest(Self) -> String
+pub fn OpenAiTextRuntime::attested_chat(@contracts.RuntimeRoutePolicy, @contracts.RuntimeEndpoint, @contracts.DesiredAssignment, String, Int64) -> Self raise RemoteRuntimeError
 pub fn OpenAiTextRuntime::has_node_endpoint(Self, String) -> Bool
 pub fn OpenAiTextRuntime::hosted_chat(String, String, String, String) -> Self raise RemoteRuntimeError
 pub fn OpenAiTextRuntime::image_digest(Self) -> String

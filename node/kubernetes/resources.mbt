@@ -362,7 +362,8 @@ pub fn render_runtime(
     // the only thing the scheduler can see. `devices` still decides which
     // physical GPUs the container may open, through NVIDIA_VISIBLE_DEVICES.
     guard limits is Object(fields) else { raise InvalidResource }
-    fields[resource] = Json(assignment.resources.accelerator_count)
+    // The API returns extended resource quantities as strings.
+    fields[resource] = Json(assignment.resources.accelerator_count.to_string())
   }
   let volumes : Array[Json] = [
     {

@@ -265,6 +265,12 @@ async fn ApiService::api_key_details(
           self.private_model_key_scope(
             preview.tenant_ref,
             credential.allowed_models,
+            company_models=self
+              .company_active_models(
+                preview.tenant_ref,
+                preview.organization_id,
+              )
+              .map(value => value.1.model_alias),
           )
         let shared_trial_model = credential.maximum_requests == 0L &&
           self.shared_trial_text_key_scope(

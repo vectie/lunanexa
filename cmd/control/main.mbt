@@ -1723,6 +1723,12 @@ async fn main {
     _ => service
   }
   let service = match
+    @env.get_env_var("LUNANEXA_COMPANY_TEXT_RUNTIME_ROUTE_JSON") {
+    Some(raw) if raw != "" =>
+      service.with_company_text_runtime_route(@json.from_json(@json.parse(raw)))
+    _ => service
+  }
+  let service = match
     @env.get_env_var("LUNANEXA_SHARED_TRIAL_TEXT_ROUTE_JSON") {
     Some(raw) if raw != "" => {
       let route : ExternalTextRouteConfig = @json.from_json(@json.parse(raw))

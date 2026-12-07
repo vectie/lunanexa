@@ -113,6 +113,7 @@ pub struct ApiService {
   reconciliation_only : Bool
   runtime : @runtimes.OpenAiTextRuntime
   external_text_route : ExternalTextRoute?
+  company_text_runtime_route : @contracts.RuntimeRoutePolicy?
   hosted_api : HostedApiServing?
   pending_hosted_charges : Map[String, @store.WorkloadResultRecord]
   shared_trial_text_route : ExternalTextRoute?
@@ -235,6 +236,7 @@ pub fn ApiService::new(
     reconciliation_only: false,
     runtime,
     external_text_route: None,
+    company_text_runtime_route: None,
     hosted_api: None,
     pending_hosted_charges: Map([]),
     shared_trial_text_route: None,
@@ -357,6 +359,7 @@ pub fn ApiService::with_registry(
     reconciliation_only: false,
     runtime,
     external_text_route: None,
+    company_text_runtime_route: None,
     hosted_api: None,
     pending_hosted_charges: Map([]),
     shared_trial_text_route: None,
@@ -480,6 +483,7 @@ pub fn ApiService::with_services(
     reconciliation_only: false,
     runtime,
     external_text_route: None,
+    company_text_runtime_route: None,
     hosted_api: None,
     pending_hosted_charges: Map([]),
     shared_trial_text_route: None,
@@ -605,6 +609,7 @@ pub fn ApiService::with_control_plane(
     reconciliation_only: false,
     runtime,
     external_text_route: None,
+    company_text_runtime_route: None,
     hosted_api: None,
     pending_hosted_charges: Map([]),
     shared_trial_text_route: None,
@@ -2939,6 +2944,13 @@ async fn ApiService::invoke_workload(
   openai_replay~ : Bool = false,
   hosted_headers? : Map[String, String],
 ) -> HttpReply {
+  let (self, company_error) = self.company_inference_service(
+    authority,
+    request.model_selector,
+  )
+  if company_error is Some(reply) {
+    return reply
+  }
   let hosted_model = self.is_hosted_model(request.model_selector)
   if hosted_model && !openai_replay {
     return api_error(404, "NotFound", "workload route was not found", false)
@@ -3588,6 +3600,14 @@ async fn ApiService::stream_workload(
   hosted_headers? : Map[String, String],
 ) -> Unit {
   let stream_entered = @async.now()
+  let (self, company_error) = self.company_inference_service(
+    authority,
+    request.model_selector,
+  )
+  if company_error is Some(reply) {
+    send_listener_reply(connection, reply)
+    return
+  }
   let hosted_model = self.is_hosted_model(request.model_selector)
   if hosted_model && openai is None {
     send_listener_reply(
@@ -4152,7 +4172,7 @@ async fn ApiService::dispatch_with_transport(
   }
   if model_services_path(path) {
     return self.handle_model_services(
-      verb, path, headers, allow_asserted_subject,
+      verb, path, headers, body, allow_asserted_subject,
     )
   }
   if machine_commerce_path(path) {

@@ -103,6 +103,14 @@ through the same resource admission before publication.
 Personal delivery replicas retain their existing project and lease visibility;
 they are not exposed through the company-shared runtime list.
 
+For a fixed company allocation, operators can deploy an approved text model
+as a candidate on one of the company's nodes, test generation, and then switch
+the company MaaS route to that candidate. The candidate is separate from the
+serving revision until an explicit switch. The inference proof applies to the
+exact candidate instance. Stopping a candidate or replacing a serving revision
+does not release the company's node allocation. Company-visible models and
+credential issuance use the serving revision under the selected organization.
+
 The action response and both lists may include a `transition` with kind
 `Starting` or `Stopping` and an absolute Unix millisecond deadline. The
 controller reports it after the runtime adapter accepts the action. Readiness

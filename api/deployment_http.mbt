@@ -261,6 +261,23 @@ async fn ApiService::publish_planned_assignment(
 ) -> Unit {
   self.resource_mutex.acquire()
   defer self.resource_mutex.release()
+  self.publish_planned_assignment_locked(
+    unsigned,
+    reservation_id?,
+    tenant_ref?,
+    actor~,
+  )
+}
+
+///|
+async fn ApiService::publish_planned_assignment_locked(
+  self : ApiService,
+  unsigned : @contracts.DesiredAssignment,
+  reservation_id? : String,
+  tenant_ref? : String,
+  actor~ : String = "management-plane",
+  fixed_company_service? : @deployment.ModelServiceInstance,
+) -> Unit {
   if self.assignment_signing_secret == "" {
     raise @deployment.DeploymentError::InvalidState("signer unavailable")
   }
@@ -274,8 +291,14 @@ async fn ApiService::publish_planned_assignment(
   }
   let now = @async.now()
   let owner : @deployment.ServiceOwner = match
-    (reservation_id, self.scheduler) {
-    (Some(id), Some(scheduler)) => {
+    (fixed_company_service, reservation_id, self.scheduler) {
+    (Some(service), None, _) if service.reserves_company_node() &&
+      service.node_ids.contains(unsigned.node_id) => service.owner
+    (Some(_), _, _) =>
+      raise @deployment.DeploymentError::InvalidState(
+        "invalid fixed company assignment",
+      )
+    (None, Some(id), Some(scheduler)) => {
       guard scheduler.node_reservation(id) is Some(reservation) else {
         raise @deployment.DeploymentError::InvalidState(
           "node reservation unavailable",

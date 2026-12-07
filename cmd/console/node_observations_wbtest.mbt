@@ -49,6 +49,8 @@ async test "cluster poll uses controller observations through the existing same-
     observed: Ready,
     transition: None,
     placement_reason: "node-a · #1",
+    company_switch_available: false,
+    rollout_active: false,
     model_digest: "fixture-digest",
     node_id: "node-a",
     resource_owner: "",

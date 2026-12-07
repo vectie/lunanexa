@@ -306,6 +306,7 @@ fn allowed_domain(domain : String) -> Bool {
   domain == "telemetry" ||
   domain == "deployments" ||
   domain == "model_services" ||
+  domain == "company_models" ||
   domain == "exclusive_deliveries" ||
   domain == "access_onboarding" ||
   domain == "accounts" ||

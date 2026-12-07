@@ -1411,6 +1411,8 @@ pub(all) struct DeploymentRow {
   observed : @contracts.DeploymentState
   transition : @deployment.ServiceTransition?
   placement_reason : String
+  company_switch_available : Bool
+  rollout_active : Bool
 }
 
 ///|
@@ -2120,6 +2122,7 @@ pub(all) struct ConsoleState {
   hosted_api_configured_models : Array[String]
   catalog_templates : Array[@deployment.ModelServiceTemplate]
   service_deployments : Array[@deployment.DeploymentOperation]
+  company_rollout : CompanyRolloutPanel?
   requests : RequestMetrics
   request_details : Array[RequestDetail]
   stream_events : Array[StreamEventView]
@@ -2198,6 +2201,7 @@ pub extend ConsoleState with Eq::{not_equal, equal}
 ///|
 #derive(Eq)
 pub(all) enum ConsoleMessage {
+  CompanyRollout(CompanyRolloutMessage)
   ModelPoolSelect(String)
   ModelPoolSpeculativeSelect(String)
   ModelPoolTuningSelect(String, String)
@@ -2376,6 +2380,7 @@ pub fn default_state() -> ConsoleState {
     deployments: [],
     catalog_templates: [],
     service_deployments: [],
+    company_rollout: None,
     requests: { count: 0, p95_ms: 0, throughput_per_second: 0, errors: 0, },
     request_details: [],
     stream_events: [],
@@ -2866,6 +2871,8 @@ pub fn demo_state() -> ConsoleState {
         desired: Ready,
         observed: Ready,
         placement_reason: "warm model · 80 GiB free · policy compatible",
+        company_switch_available: false,
+        rollout_active: false,
         transition: None,
         model_digest: "",
         node_id: "",
@@ -2877,6 +2884,8 @@ pub fn demo_state() -> ConsoleState {
         desired: Ready,
         observed: Degraded,
         placement_reason: "vision runtime · tenant lease · retrying health probe",
+        company_switch_available: false,
+        rollout_active: false,
         transition: None,
         model_digest: "",
         node_id: "",
@@ -9757,6 +9766,7 @@ fn deployments_view(
       } else {
         deployment_family_groups(state, emit, refreshing, now_unix_ms)
       },
+      company_rollout_panel(state, emit),
       @controls.advanced(
         localized(state.locale, "Runtime settings", "运行设置"),
         [model_pool_panel(state, emit)],
@@ -9777,6 +9787,7 @@ pub fn DeploymentRow::can_start(
   self : DeploymentRow,
   now_unix_ms~ : Int64 = 0L,
 ) -> Bool {
+  !self.rollout_active &&
   self.assignment_id.has_prefix("service:") &&
   self.observed == Stopped &&
   !self.transition.map_or(false, transition => transition.is_active(now_unix_ms))
@@ -9787,6 +9798,7 @@ pub fn DeploymentRow::can_stop(
   self : DeploymentRow,
   now_unix_ms~ : Int64 = 0L,
 ) -> Bool {
+  !self.rollout_active &&
   !self.runtime_status_unknown() &&
   self.observed != Draining &&
   self.observed != Stopped &&
@@ -9896,6 +9908,19 @@ fn deployment_item(
       ),
     ]),
     @html.td(class="row-actions", [
+      if deployment.company_switch_available {
+        @html.button(
+          type_="button",
+          class="quiet-button",
+          on_click=command(
+            emit,
+            CompanyRollout(Open(deployment.assignment_id[8:].to_owned())),
+          ),
+          localized(locale, "Switch company model", "切换企业模型"),
+        )
+      } else {
+        @html.nothing
+      },
       if transition_expired || deployment.runtime_status_unknown() {
         @html.button(
           type_="button",

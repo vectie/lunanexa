@@ -34,6 +34,22 @@ async fn ApiService::company_workbench_model_memory(
     route.tenant_ref == membership.tenant_ref &&
     route.model_alias == model_alias
   })
+  for
+    (service, revision) in self.company_active_models(
+      membership.tenant_ref,
+      membership.organization_id,
+    ) {
+    if revision.model_alias == model_alias {
+      return if self.company_revision_route(service, revision) is Some(_) {
+        Some(1)
+      } else {
+        None
+      }
+    }
+    if service.model_alias == model_alias {
+      return None
+    }
+  }
   if external is Some(_) || self.scheduler is None {
     // An explicitly bound key must use its own scheduled deployment.
     if (

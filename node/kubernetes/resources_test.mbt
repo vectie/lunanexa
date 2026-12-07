@@ -694,8 +694,8 @@ test "a device-plugin cluster renders a counted resource and keeps the exact dev
         "containers": [
           {
             "resources": {
-              "requests": { "nvidia.com/gpu": 1, .. },
-              "limits": { "nvidia.com/gpu": 1, .. },
+              "requests": { "nvidia.com/gpu": "1", .. },
+              "limits": { "nvidia.com/gpu": "1", .. },
               "claims": [],
               ..
             },

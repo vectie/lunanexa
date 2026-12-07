@@ -57,6 +57,8 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
         desired: Ready,
         observed: Ready,
         placement_reason: "warm model and headroom",
+        company_switch_available: false,
+        rollout_active: false,
         transition: None,
         model_digest: "",
         node_id: "",
@@ -76,6 +78,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
       },
     ],
     service_deployments: [],
+    company_rollout: None,
     requests: { count: 10, p95_ms: 50, throughput_per_second: 4, errors: 0, },
     request_details: [
       {
@@ -1270,6 +1273,8 @@ test "generated labels relocalize while raw placement rationale stays untouched"
       {
         ..english.deployments[0],
         placement_reason: "placement/server-note-原样",
+        company_switch_available: false,
+        rollout_active: false,
         transition: None,
         model_digest: "",
         node_id: "",

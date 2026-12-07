@@ -521,6 +521,12 @@ async fn ApiService::handle_enterprise_portal(
         subject_ref,
         @async.now(),
       )
+      let company_models = self
+        .company_active_models(
+          view.membership.tenant_ref,
+          view.membership.organization_id,
+        )
+        .map(value => value.1.model_alias)
       json_reply(
         200,
         Json(
@@ -538,6 +544,7 @@ async fn ApiService::handle_enterprise_portal(
                 self.private_model_key_scope(
                   view.membership.tenant_ref,
                   key.allowed_models,
+                  company_models~,
                 )
               ) ||
               (
@@ -713,6 +720,12 @@ async fn ApiService::handle_enterprise_portal(
           self.private_model_key_scope(
             view.membership.tenant_ref,
             intent.allowed_models,
+            company_models=self
+              .company_active_models(
+                view.membership.tenant_ref,
+                view.membership.organization_id,
+              )
+              .map(value => value.1.model_alias),
           )
         ) ||
         shared_trial_access ||

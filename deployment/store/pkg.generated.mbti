@@ -28,9 +28,12 @@ pub struct FileDeploymentStore {
   templates : Map[String, @deployment.ModelServiceTemplate]
   operations : Map[String, @deployment.DeploymentOperation]
   services : Map[String, @deployment.ModelServiceInstance]
+  company_models : Map[String, @deployment.CompanyModelRollout]
   mutex : @async.Mutex
 }
 pub async fn FileDeploymentStore::adopt_service(Self, @deployment.ModelServiceInstance) -> Unit
+pub async fn FileDeploymentStore::company_model_rollout(Self, String) -> @deployment.CompanyModelRollout?
+pub async fn FileDeploymentStore::company_model_rollouts(Self) -> Array[@deployment.CompanyModelRollout]
 pub async fn FileDeploymentStore::create_operation(Self, @deployment.DeploymentPlan, Int64) -> @deployment.DeploymentOperation
 pub async fn FileDeploymentStore::deployment(Self, String) -> @deployment.DeploymentOperation?
 pub async fn FileDeploymentStore::observe_service(Self, String, Int64, @deployment.ServiceRuntimeState, Int64) -> Unit
@@ -39,6 +42,7 @@ pub async fn FileDeploymentStore::open_postgres(@database.PostgresDatabase, Stri
 pub async fn FileDeploymentStore::operation(Self, String) -> @deployment.DeploymentOperation?
 pub async fn FileDeploymentStore::operations(Self) -> Array[@deployment.DeploymentOperation]
 pub async fn FileDeploymentStore::register_template(Self, @deployment.ModelServiceTemplate) -> @deployment.ModelServiceTemplate
+pub async fn FileDeploymentStore::save_company_model_rollout(Self, @deployment.CompanyModelRollout?, @deployment.CompanyModelRollout) -> Unit
 pub async fn FileDeploymentStore::service(Self, String) -> @deployment.ModelServiceInstance?
 pub async fn FileDeploymentStore::services(Self) -> Array[@deployment.ModelServiceInstance]
 pub async fn FileDeploymentStore::set_service_desired(Self, String, Int64, Bool, Int64, observe_pending_stop? : Bool) -> @deployment.ModelServiceInstance

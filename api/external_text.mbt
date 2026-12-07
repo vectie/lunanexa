@@ -9,6 +9,7 @@ struct ExternalTextRoute {
   served_model : String
   credential : String
   runtime : @runtimes.OpenAiTextRuntime
+  assignment_backed : Bool
 }
 
 ///|
@@ -262,6 +263,7 @@ pub fn ApiService::with_external_text_route(
       served_model,
       credential,
       runtime,
+      assignment_backed: false,
     }),
   }
 }
@@ -326,6 +328,11 @@ pub fn ApiService::with_shared_trial_text_route(
 /// An approved alias and artifact alone do not make a model serving. Check
 /// the exact advertised model and health on each readiness decision.
 async fn ApiService::external_text_ready(self : ApiService) -> Bool {
+  // A request-scoped managed route was already resolved from a fresh signed
+  // ready endpoint. Legacy host routes still need their HTTP readiness check.
+  if self.external_text_route is Some(route) && route.assignment_backed {
+    return true
+  }
   self.external_text_observation().0
 }
 

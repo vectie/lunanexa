@@ -126,6 +126,7 @@ pub struct ApiService {
   reconciliation_only : Bool
   runtime : @runtimes.OpenAiTextRuntime
   external_text_route : ExternalTextRoute?
+  company_text_runtime_route : @contracts.RuntimeRoutePolicy?
   hosted_api : HostedApiServing?
   pending_hosted_charges : Map[String, @vectie/lunanexa/store.WorkloadResultRecord]
   shared_trial_text_route : ExternalTextRoute?
@@ -216,6 +217,7 @@ pub fn ApiService::with_client_launch_catalog(Self, Array[@client_handoff.Client
 pub fn ApiService::with_client_model_policies(Self, Map[String, Array[String]]) -> Self raise
 pub fn ApiService::with_commercial_persistence(Self, @commercial.CommercialStore, @integrations.IntegrationStore, @database.PostgresDatabase) -> Self
 pub fn ApiService::with_commercial_provider_adapter(Self, String, String, String, String) -> Self raise Failure
+pub fn ApiService::with_company_text_runtime_route(Self, @contracts.RuntimeRoutePolicy) -> Self raise
 pub fn ApiService::with_contract_approval_threshold(Self, Int64) -> Self
 pub fn ApiService::with_contract_document_store(Self, @vectie/lunanexa/contractdoc/store.ContractDocumentStore) -> Self
 pub fn ApiService::with_contract_document_worker_token(Self, String) -> Self

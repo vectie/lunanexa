@@ -162,6 +162,32 @@ fn text_runtime(
 }
 
 ///|
+/// Construct a runtime only from a current, policy-scoped node observation.
+pub fn OpenAiTextRuntime::attested_chat(
+  policy : @contracts.RuntimeRoutePolicy,
+  observed : @contracts.RuntimeEndpoint,
+  assignment : @contracts.DesiredAssignment,
+  served_model : String,
+  now : Int64,
+) -> OpenAiTextRuntime raise RemoteRuntimeError {
+  guard policy.allows(observed) &&
+    observed.matches(assignment, now) &&
+    @contracts.valid_identifier(served_model) else {
+    raise InvalidNodeRouting("unverified assignment endpoint")
+  }
+  text_runtime(
+    "http://\{observed.address}:\{observed.port}/v1/chat/completions",
+    "",
+    assignment.runtime.version,
+    assignment.runtime.image_digest,
+    assignment.artifact.digest,
+    false,
+  )
+  .with_text_chat_completions()
+  .with_served_model_name(served_model)
+}
+
+///|
 /// A separately operated native executable has a source revision, not an OCI
 /// image digest. This binding does not qualify it as a managed OCI assignment.
 pub fn OpenAiTextRuntime::native(

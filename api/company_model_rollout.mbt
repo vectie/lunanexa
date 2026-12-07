@@ -1,0 +1,528 @@
+///|
+pub fn ApiService::with_company_text_runtime_route(
+  self : ApiService,
+  policy : @contracts.RuntimeRoutePolicy,
+) -> ApiService raise {
+  guard policy.valid() else { raise Failure("invalid company runtime route") }
+  { ..self, company_text_runtime_route: Some(policy), }
+}
+
+///|
+#derive(FromJson)
+priv struct CompanyModelPreparation {
+  node_id : String
+  template : @deployment.TemplateRef
+}
+
+///|
+async fn ApiService::company_model_prepare(
+  self : ApiService,
+  service_id : String,
+  request : CompanyModelPreparation,
+  actor : String,
+) -> @deployment.CompanyModelRollout {
+  self.resource_mutex.acquire()
+  defer self.resource_mutex.release()
+  guard self.company_text_runtime_route is Some(_) &&
+    self.deployment_store is Some(store) &&
+    store.service(service_id) is Some(service) &&
+    service.reserves_company_node() &&
+    service.node_ids.contains(request.node_id) &&
+    store.template(request.template) is Some(template) &&
+    template.capability == TextGenerate &&
+    self.company_alias_approved(
+      template.model_selector,
+      template.artifact.digest,
+    ) &&
+    !self.is_hosted_model(template.model_selector) else {
+    raise Failure("company node or text template unavailable")
+  }
+  let now = @async.now()
+  let previous = store.company_model_rollout(service_id)
+  let rollout = previous.unwrap_or({
+    service_id,
+    active: None,
+    candidate: None,
+    retiring: None,
+  })
+  guard rollout.retiring is None else {
+    raise Failure("previous model is stopping")
+  }
+  let identity = match rollout.candidate {
+    Some(candidate) if candidate.node_id == request.node_id &&
+      candidate.template == request.template => {
+      if self.store.assignment(candidate.assignment_id) is Some(_) {
+        return rollout
+      }
+      candidate.created_unix_ms
+    }
+    Some(_) => raise Failure("a candidate is already staged")
+    None => now
+  }
+  let suffix = provider_request_digest(
+    service_id,
+    "\{request.node_id}:\{request.template.template_id}:\{request.template.version}:\{identity}",
+  )
+  let key = "company-\{suffix[0:32]}"
+  let intent : @deployment.ModelServiceIntent = {
+    version: @contracts.contract_version,
+    idempotency_key: key,
+    deployment_id: key,
+    template: request.template,
+    replicas: 1,
+    data_class: template.data_policy.classification,
+    lease_duration_ms: 86400000L,
+    promote_when_ready: false,
+    topology_profile: None,
+  }
+  let context = self.deployment_planning_context()
+  guard self.store
+    .heartbeats()
+    .iter()
+    .find_first(beat => beat.node_id == request.node_id)
+    is Some(heartbeat) else {
+    raise Failure("company node heartbeat unavailable")
+  }
+  let samples = self.telemetry.map_or([], telemetry => {
+    telemetry.snapshot().samples
+  })
+  let timing = self.global_settings.control_timing
+  let node = management_node(
+    heartbeat,
+    now,
+    timing.heartbeat_timeout_ms,
+    observed_available_memory_mib=observed_available_memory_mib(
+      samples,
+      request.node_id,
+      now,
+      timing.heartbeat_timeout_ms,
+    ),
+  )
+  let plan = @deployment.preflight_on_node(
+    [template],
+    intent,
+    { ..context, nodes: [node], },
+    request.node_id,
+  )
+  let generation = heartbeat.observed_generation + 1L
+  guard @deployment.desired_assignments(
+      plan,
+      self.store.controller_epoch(),
+      generation,
+      now,
+    )
+    is [assignment] else {
+    raise Failure("company model placement unavailable")
+  }
+  let claim : @deployment.ModelServiceInstance = {
+    service_id: assignment.assignment_id,
+    model_alias: template.model_selector,
+    artifact_digest: template.artifact.digest,
+    owner: service.owner,
+    node_ids: [assignment.node_id],
+    runtime_kind: NodeAssignment,
+    binding_ref: assignment.assignment_id,
+    exclusive: true,
+    generation,
+    desired_running: true,
+    observed: Unknown,
+    updated_unix_ms: now,
+  }
+  if service.desired_running &&
+    service.observed == Stopped &&
+    self.observe_service_binding(service.runtime_kind, service.binding_ref) ==
+    "Stopped" {
+    // Confirm an out-of-band stop before clearing the stale legacy intent.
+    let stopped = store.set_service_desired(
+      service_id,
+      service.generation,
+      false,
+      now,
+    )
+    store.observe_service(service_id, stopped.generation, Stopped, now)
+    self.operator_audit_as(
+      actor,
+      "company-model.confirm-previous-stop",
+      service_id,
+      "\{service_id}:confirmed-stopped:\{now}",
+    )
+  }
+  self.check_service_resources(claim)
+  let next = {
+    ..rollout,
+    candidate: Some({
+      assignment_id: assignment.assignment_id,
+      node_id: request.node_id,
+      template: request.template,
+      model_alias: template.model_selector,
+      artifact_digest: template.artifact.digest,
+      created_unix_ms: identity,
+      verified_instance_id: None,
+    }),
+  }
+  if previous != Some(next) {
+    store.save_company_model_rollout(previous, next)
+  }
+  self.publish_planned_assignment_locked(
+    assignment,
+    actor~,
+    fixed_company_service=service,
+  )
+  next
+}
+
+///|
+async fn ApiService::company_revision_route(
+  self : ApiService,
+  service : @deployment.ModelServiceInstance,
+  revision : @deployment.CompanyModelRevision,
+) -> (ExternalTextRoute, String)? {
+  let now = @async.now()
+  guard self.company_text_runtime_route is Some(policy) &&
+    service.node_ids.contains(revision.node_id) &&
+    self.deployment_store is Some(store) &&
+    store.service(revision.assignment_id) is Some(instance) &&
+    instance.owner == service.owner &&
+    instance.desired_running &&
+    self.store.assignment(revision.assignment_id) is Some(assignment) &&
+    assignment.controller_epoch == self.store.controller_epoch() &&
+    assignment.node_id == revision.node_id &&
+    assignment.artifact.digest == revision.artifact_digest &&
+    self.registry is Some(registry) &&
+    registry.deployment_allowed(assignment.artifact.digest, assignment.runtime) &&
+    self.delivery_runtime_observed(assignment, now) &&
+    self.store
+    .heartbeats()
+    .iter()
+    .find_first(beat => beat.node_id == revision.node_id)
+    is Some(heartbeat) &&
+    heartbeat.runtime_endpoints
+    .unwrap_or([])
+    .iter()
+    .find_first(endpoint => {
+      endpoint.matches(assignment, now) && policy.allows(endpoint)
+    })
+    is Some(endpoint) else {
+    return None
+  }
+  let adapter = @runtimes.OpenAiTextRuntime::attested_chat(
+    policy,
+    endpoint,
+    assignment,
+    revision.model_alias,
+    now,
+  )
+  Some(
+    (
+      {
+        model_alias: revision.model_alias,
+        tenant_ref: service.owner.tenant_ref,
+        node_id: assignment.node_id,
+        origin: "http://\{endpoint.address}:\{endpoint.port}",
+        served_model: revision.model_alias,
+        credential: "",
+        runtime: adapter,
+        assignment_backed: true,
+      },
+      endpoint.instance_id,
+    ),
+  )
+}
+
+///|
+async fn ApiService::company_alias_approved(
+  self : ApiService,
+  selector : String,
+  digest : String,
+) -> Bool {
+  guard self.registry is Some(registry) else { return false }
+  let snapshot = registry.snapshot()
+  guard snapshot.aliases.iter().find_first(value => value.name == selector)
+    is Some(selected) else {
+    return false
+  }
+  snapshot.models.any(model => {
+    model.state == Approved &&
+    model.artifact.digest == digest &&
+    model.model_id == selected.model_id &&
+    model.version == selected.version
+  })
+}
+
+///|
+async fn ApiService::reconcile_company_model_assignment(
+  self : ApiService,
+  service : @deployment.ModelServiceInstance,
+  revision : @deployment.CompanyModelRevision,
+  active : Bool,
+) -> Unit {
+  guard self.store.assignment(revision.assignment_id) is Some(current) else {
+    return
+  }
+  let now = @async.now()
+  let epoch = self.store.controller_epoch()
+  let renew = active && current.lease_expires_unix_ms <= now + 3600000L
+  let observed_generation = self.store
+    .heartbeats()
+    .iter()
+    .find_first(beat => beat.node_id == current.node_id)
+    .map_or(0L, beat => beat.observed_generation)
+  guard current.controller_epoch != epoch ||
+    current.generation < observed_generation ||
+    renew else {
+    return
+  }
+  let expires = if renew {
+    now + 2592000000L
+  } else {
+    current.lease_expires_unix_ms
+  }
+  guard expires > now else { return }
+  let next = {
+    ..current,
+    controller_epoch: epoch,
+    generation: current.generation.max(observed_generation) + 1L,
+    lease_expires_unix_ms: expires,
+    signature: "",
+  }
+  self.publish_planned_assignment_locked(next, fixed_company_service=service)
+}
+
+///|
+async fn ApiService::company_model_verify(
+  self : ApiService,
+  service : @deployment.ModelServiceInstance,
+  candidate : @deployment.CompanyModelRevision,
+  template : @deployment.ModelServiceTemplate,
+) -> String {
+  guard self.company_revision_route(service, candidate)
+    is Some((route, instance_id)) &&
+    self.external_route_observation(route).0 else {
+    raise Failure("candidate is not ready")
+  }
+  let now = @async.now()
+  let request : @contracts.WorkloadEnvelope = {
+    version: @contracts.contract_version,
+    idempotency_key: "\{candidate.assignment_id}-verify-\{now}",
+    workload_id: "\{candidate.assignment_id}-verify",
+    tenant_ref: service.owner.tenant_ref,
+    credential_scope: "company-model-verification",
+    capability: TextGenerate,
+    model_selector: candidate.model_alias,
+    payload: { "input": "Reply with the single word OK." },
+    data_policy: template.data_policy,
+    deadline_unix_ms: now + 30000L,
+    priority: Background,
+    latency_class: Standard,
+    resource_ceiling: {
+      max_input_units: 128,
+      max_output_units: 32,
+      max_runtime_ms: 30000L,
+      max_accelerator_memory_mib: template.resources.accelerator_memory_mib,
+    },
+    stream: false,
+    output_format: "text",
+    trace_token: candidate.assignment_id,
+  }
+  let result = @async.with_timeout(30000, () => route.runtime.invoke(request))
+  guard result.artifact_digest == candidate.artifact_digest &&
+    result.output is { "output_text": String(output), .. } &&
+    !output.trim().is_empty() else {
+    raise Failure("candidate returned no text")
+  }
+  instance_id
+}
+
+///|
+async fn ApiService::company_model_action(
+  self : ApiService,
+  service_id : String,
+  action : String,
+  body : String,
+  actor : String,
+) -> Unit {
+  if action == "prepare" {
+    let request : CompanyModelPreparation = @json.from_json(@json.parse(body))
+    ignore(self.company_model_prepare(service_id, request, actor))
+    return
+  }
+  guard self.deployment_store is Some(store) &&
+    store.service(service_id) is Some(service) &&
+    service.reserves_company_node() &&
+    store.company_model_rollout(service_id) is Some(rollout) &&
+    rollout.candidate is Some(candidate) else {
+    raise Failure("no candidate")
+  }
+  let proof = if action == "verify" {
+    guard store.template(candidate.template) is Some(template) else {
+      raise Failure("candidate template unavailable")
+    }
+    Some(self.company_model_verify(service, candidate, template))
+  } else {
+    candidate.verified_instance_id
+  }
+  self.resource_mutex.acquire()
+  defer self.resource_mutex.release()
+  guard store.company_model_rollout(service_id) == Some(rollout) else {
+    raise Failure("candidate changed")
+  }
+  let next = match action {
+    "verify" | "promote" => {
+      guard proof is Some(instance_id) &&
+        self.company_revision_route(service, candidate) is Some((_, current)) &&
+        current == instance_id else {
+        raise Failure("candidate instance has not passed inference")
+      }
+      if action == "verify" {
+        {
+          ..rollout,
+          candidate: Some({ ..candidate, verified_instance_id: proof, }),
+        }
+      } else {
+        {
+          ..rollout,
+          active: Some(candidate),
+          candidate: None,
+          retiring: rollout.active,
+        }
+      }
+    }
+    "discard" => {
+      if self.store.assignment(candidate.assignment_id) is Some(assignment) {
+        self.remove_deployment_assignments(assignment.deployment_id)
+      } else {
+        self.retire_assignment_service(candidate.assignment_id)
+      }
+      { ..rollout, candidate: None, }
+    }
+    _ => raise Failure("unknown candidate action")
+  }
+  store.save_company_model_rollout(Some(rollout), next)
+  self.operator_audit_as(
+    actor,
+    "company-model." + action,
+    service_id,
+    "\{candidate.assignment_id}:\{action}:\{@async.now()}",
+  )
+}
+
+///|
+async fn ApiService::company_rollout_view(
+  self : ApiService,
+  service : @deployment.ModelServiceInstance,
+  store : @deployment_store.FileDeploymentStore,
+) -> Json {
+  let rollout = store.company_model_rollout(service.service_id)
+  let candidate = rollout.bind(value => value.candidate)
+  let active = rollout.bind(value => value.active)
+  let candidate_state = match candidate {
+    Some(revision) =>
+      match self.company_revision_route(service, revision) {
+        Some((_, instance_id)) if revision.verified_instance_id ==
+          Some(instance_id) => "Verified"
+        Some(_) => "ReadyForTest"
+        None => "Starting"
+      }
+    None => "Empty"
+  }
+  let templates = []
+  for template in store.templates() {
+    if template.capability == TextGenerate &&
+      self.company_alias_approved(
+        template.model_selector,
+        template.artifact.digest,
+      ) &&
+      !self.is_hosted_model(template.model_selector) {
+      templates.push(template)
+    }
+  }
+  {
+    "service_id": Json(service.service_id),
+    "node_ids": Json(service.node_ids),
+    "active_model": Json(
+      active.map_or(service.model_alias, revision => revision.model_alias),
+    ),
+    "candidate": candidate.map_or(Json::null(), revision => Json(revision)),
+    "candidate_state": Json(candidate_state),
+    "templates": Json(
+      templates.map(template => {
+        (
+          {
+            "template_id": Json(template.template_id),
+            "version": Json(template.version),
+            "model_alias": Json(template.model_selector),
+          } : Json)
+      }),
+    ),
+  }
+}
+
+///|
+async fn ApiService::company_active_models(
+  self : ApiService,
+  tenant_ref : String,
+  organization_id : String,
+) -> Array[(@deployment.ModelServiceInstance, @deployment.CompanyModelRevision)] {
+  let models = []
+  guard tenant_ref != "" &&
+    organization_id != "" &&
+    self.deployment_store is Some(store) else {
+    return models
+  }
+  for rollout in store.company_model_rollouts() {
+    if rollout.active is Some(revision) &&
+      store.service(rollout.service_id) is Some(service) &&
+      service.reserves_company_node() &&
+      service.owner.tenant_ref == tenant_ref &&
+      service.owner.organization_id == organization_id {
+      models.push((service, revision))
+    }
+  }
+  models
+}
+
+///|
+async fn ApiService::company_inference_service(
+  self : ApiService,
+  authority : @access.ApiAuthorization,
+  model : String,
+) -> (ApiService, HttpReply?) {
+  if self.delivery_key_binding(authority.key_id) is Some(_) ||
+    (
+      self.machine_commerce_store is Some(commerce) &&
+      commerce.order_for_access_key(authority.key_id) is Some(_)
+    ) {
+    return (self, None)
+  }
+  for
+    (service, revision) in self.company_active_models(
+      authority.tenant_ref,
+      authority.organization_id,
+    ) {
+    if revision.model_alias == model {
+      guard self.company_revision_route(service, revision) is Some((route, _)) else {
+        return (
+          self,
+          Some(
+            api_error(
+              503, "CompanyModelUnavailable", "the company model is not serving",
+              true,
+            ),
+          ),
+        )
+      }
+      return ({ ..self, external_text_route: Some(route), }, None)
+    }
+    if service.model_alias == model {
+      return (
+        self,
+        Some(
+          api_error(
+            404, "CompanyModelReplaced", "the company model was replaced", false,
+          ),
+        ),
+      )
+    }
+  }
+  (self, None)
+}

@@ -181,6 +181,13 @@ async fn ApiService::serving_client_model_aliases(
       template.model_selector
     }
   ]
+  let company_models = self.company_active_models(tenant_ref, organization_id)
+  for (service, revision) in company_models {
+    if !serving.contains(revision.model_alias) &&
+      self.company_revision_route(service, revision) is Some(_) {
+      serving.push(revision.model_alias)
+    }
+  }
   for model in external_media {
     if !serving.contains(model) {
       serving.push(model)
@@ -204,6 +211,7 @@ async fn ApiService::serving_client_model_aliases(
   }
   if self.external_text_route is Some(route) &&
     tenant_ref == route.tenant_ref &&
+    !company_models.any(value => value.0.model_alias == route.model_alias) &&
     self.external_text_ready() &&
     !serving.contains(route.model_alias) {
     serving.push(route.model_alias)

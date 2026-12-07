@@ -182,18 +182,60 @@ pub async fn ApiService::reconcile_model_services(self : ApiService) -> Unit {
     self.resource_mutex.acquire()
     defer self.resource_mutex.release()
     let assignments = self.store.assignments()
+    let company_rollouts = store.company_model_rollouts()
+    for rollout in company_rollouts {
+      if store.service(rollout.service_id) is Some(service) &&
+        service.reserves_company_node() {
+        if rollout.retiring is Some(revision) {
+          try {
+            if self.store.assignment(revision.assignment_id) is Some(current) {
+              self.remove_deployment_assignments(current.deployment_id)
+            }
+            store.save_company_model_rollout(Some(rollout), {
+              ..rollout,
+              retiring: None,
+            })
+          } catch {
+            _ => ()
+          }
+        }
+        if rollout.active is Some(revision) {
+          self.reconcile_company_model_assignment(service, revision, true) catch {
+            _ => ()
+          }
+        }
+        if rollout.candidate is Some(revision) {
+          self.reconcile_company_model_assignment(service, revision, false) catch {
+            _ => ()
+          }
+        }
+      }
+    }
     let assignment_by_id = Map::from_array(
       assignments.map(assignment => (assignment.assignment_id, assignment)),
     )
     for assignment in assignments {
+      let fixed_company = assignment.reservation is None &&
+        company_rollouts.any(rollout => {
+          [rollout.active, rollout.candidate, rollout.retiring].any(revision => {
+            revision.map_or(false, revision => {
+              revision.assignment_id == assignment.assignment_id
+            })
+          })
+        })
       if store.service(assignment.assignment_id) is Some(instance) &&
         instance.runtime_kind == NodeAssignment &&
         instance.binding_ref == assignment.assignment_id &&
         instance.node_ids == [assignment.node_id] &&
-        instance.owner.reservation_id ==
-        assignment.reservation.map(value => value.reservation_id) &&
-        instance.owner.tenant_ref ==
-        assignment.reservation.map_or("", value => value.tenant_ref) {
+        (
+          fixed_company ||
+          (
+            instance.owner.reservation_id ==
+            assignment.reservation.map(value => value.reservation_id) &&
+            instance.owner.tenant_ref ==
+            assignment.reservation.map_or("", value => value.tenant_ref)
+          )
+        ) {
         // Already-published work must remain observable during drain. New
         // publication still checks reservation, ownership and conflicts.
         // Do not undo a durable stop if assignment removal was interrupted.
@@ -386,6 +428,9 @@ async fn ApiService::apply_model_service_action(
       "use the deployment operation for signed assignment lifecycle",
     )
   }
+  if store.company_model_rollout(id) is Some({ active: Some(_), .. }) {
+    raise Failure("the company model is managed by its rollout")
+  }
   let kind : @deployment.ServiceTransitionKind = if action == "start" {
     Starting
   } else {
@@ -461,6 +506,7 @@ async fn ApiService::handle_model_services(
   verb : ApiMethod,
   path : String,
   headers : Map[String, String],
+  body : String,
   allow_asserted_subject : Bool,
 ) -> HttpReply {
   guard self.deployment_store is Some(store) else {
@@ -512,6 +558,48 @@ async fn ApiService::handle_model_services(
         organization == Some(s.owner.organization_id)
       )
     })
+  if !customer && path.has_prefix(prefix + "/") && path.contains("/rollout") {
+    let target = path[prefix.length() + 1:].to_owned().split("/").to_array()
+    guard target is [id, command] &&
+      store.service(id.to_owned()) is Some(service) &&
+      service.reserves_company_node() &&
+      self.company_text_runtime_route is Some(_) else {
+      return api_error(
+        404, "NotFound", "company model rollout unavailable", false,
+      )
+    }
+    if verb == Get && command == "rollout" {
+      return json_reply(200, self.company_rollout_view(service, store))
+    }
+    let action = match command {
+      "rollout:prepare" => "prepare"
+      "rollout:verify" => "verify"
+      "rollout:promote" => "promote"
+      "rollout:discard" => "discard"
+      _ => ""
+    }
+    guard verb == Post && action != "" else {
+      return api_error(
+        405, "MethodNotAllowed", "unsupported rollout action", false,
+      )
+    }
+    self.company_model_action(service.service_id, action, body, actor) catch {
+      _ =>
+        return api_error(
+          409,
+          "CompanyRolloutConflict",
+          match action {
+            "prepare" =>
+              "无法暂存候选。请核对节点在线状态、剩余内存及资源占用，再刷新重试。"
+            "verify" => "推理未通过，请等待候选就绪后重试。"
+            "promote" => "需要先验证当前候选实例的推理。"
+            _ => "候选状态已变更，请刷新后重试。"
+          },
+          true,
+        )
+    }
+    return json_reply(200, self.company_rollout_view(service, store))
+  }
   if verb == Get && path == prefix {
     return if customer {
       json_reply(
@@ -591,6 +679,27 @@ async fn ApiService::model_service_portal_view(
   instance : @deployment.ModelServiceInstance,
   can_manage : Bool,
 ) -> Json {
+  if self.deployment_store is Some(store) &&
+    store.company_model_rollout(instance.service_id)
+    is Some({ active: Some(revision), .. }) {
+    let (ready, context) = match
+      self.company_revision_route(instance, revision) {
+      Some((route, _)) => self.external_route_observation(route)
+      None => (false, None)
+    }
+    return {
+      "service_id": Json(instance.service_id),
+      "model_alias": Json(revision.model_alias),
+      "state": if ready {
+        "Running"
+      } else {
+        "Unavailable"
+      },
+      "can_stop": false,
+      "ready": Json(ready),
+      "context_window_tokens": Json(context),
+    }
+  }
   let (ready, context) = self.model_service_readiness(instance)
   let fields : Map[String, Json] = {
     "service_id": instance.service_id,
@@ -636,10 +745,26 @@ async fn ApiService::model_service_operator_view(
   self : ApiService,
   instance : @deployment.ModelServiceInstance,
 ) -> Json {
-  let (ready, _) = self.model_service_readiness(instance)
   guard Json(instance) is Object(fields) else {
     fail("expected service object")
   }
+  fields["company_switch_available"] = Json(
+    instance.reserves_company_node() &&
+    self.company_text_runtime_route is Some(_),
+  )
+  if self.deployment_store is Some(store) &&
+    store.company_model_rollout(instance.service_id)
+    is Some({ active: Some(revision), .. }) {
+    let ready = self.company_revision_route(instance, revision) is Some(_)
+    fields["model_alias"] = Json(revision.model_alias)
+    fields["artifact_digest"] = Json(revision.artifact_digest)
+    fields["desired_running"] = true
+    fields["observed"] = if ready { Json("Running") } else { Json("Unknown") }
+    fields["ready"] = Json(ready)
+    fields["rollout_active"] = true
+    return Json(fields)
+  }
+  let (ready, _) = self.model_service_readiness(instance)
   fields["ready"] = Json(ready)
   if self.model_service_transition(instance, ready) is Some(transition) {
     fields["transition"] = Json(transition)

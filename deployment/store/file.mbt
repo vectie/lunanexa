@@ -23,6 +23,7 @@ pub struct FileDeploymentStore {
   templates : Map[String, @deployment.ModelServiceTemplate]
   operations : Map[String, @deployment.DeploymentOperation]
   services : Map[String, @deployment.ModelServiceInstance]
+  company_models : Map[String, @deployment.CompanyModelRollout]
   mutex : @async.Mutex
 }
 
@@ -148,6 +149,7 @@ pub async fn FileDeploymentStore::open(
     templates: Map([]),
     operations: Map([]),
     services: Map([]),
+    company_models: Map([]),
     mutex: Mutex(),
   }
   if @fs.exists(path) {
@@ -178,6 +180,7 @@ pub async fn FileDeploymentStore::open(
     write_snapshot(path, store.snapshot_unlocked())
   }
   store.load_services()
+  store.load_company_models()
   store
 }
 
@@ -197,6 +200,7 @@ pub async fn FileDeploymentStore::open_postgres(
     templates: Map([]),
     operations: Map([]),
     services: Map([]),
+    company_models: Map([]),
     mutex: Mutex(),
   }
   let payload = database.load_snapshot("deployments", "lunanexa.deployments.v2")
@@ -229,6 +233,7 @@ pub async fn FileDeploymentStore::open_postgres(
     None => store.persist()
   }
   store.load_services()
+  store.load_company_models()
   store
 }
 

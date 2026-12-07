@@ -15,7 +15,12 @@ fn ApiService::private_model_key_scope(
   self : ApiService,
   tenant_ref : String,
   models : Array[String],
+  company_models~ : Array[String] = [],
 ) -> Bool {
+  if company_models.length() > 0 {
+    return models.length() > 0 &&
+      models.all(model => company_models.contains(model))
+  }
   match self.external_text_route {
     Some(route) =>
       route.tenant_ref == tenant_ref &&

@@ -102,6 +102,7 @@ async test "controller startup snapshot domains load from a restored PostgreSQL 
     ("workspace_directory", "lunanexa.workspace.directory.v1"),
     ("workspace_admissions", "lunanexa.workspace.admissions.v1"),
     ("deployments", "lunanexa.deployments.v2"),
+    ("company_models", "lunanexa.company-models.v1"),
     ("exclusive_deliveries", "lunanexa.exclusive-deliveries.v1"),
   ]
   for entry in domains {
