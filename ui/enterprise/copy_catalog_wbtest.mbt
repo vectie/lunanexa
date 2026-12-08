@@ -84,11 +84,8 @@ test "static enterprise catalog has complete unique bilingual entries" {
     OptionalCommaSeparatedAliases,
     LeaveEmptyToAllowEveryModel,
     Lifetime,
-    Day,
     Days,
     Days101,
-    Days102,
-    Year,
     RequestQuota,
     AdvancedSettings,
     Cancel,
@@ -423,5 +420,5 @@ test "static enterprise catalog has complete unique bilingual entries" {
     assert_false(seen.contains(pair))
     seen[pair] = true
   }
-  assert_eq(keys.length(), 402)
+  assert_eq(keys.length(), 399)
 }

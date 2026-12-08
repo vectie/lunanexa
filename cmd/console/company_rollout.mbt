@@ -24,12 +24,18 @@ fn update_company_rollout(
       service_id,
       status: None,
       request_id: "",
+      request: None,
       node_id: "",
       template: "",
+      switched: false,
       error: None,
     }
   } else {
-    guard model.console.company_rollout is Some(panel) && panel.request_id == "" else {
+    guard model.console.company_rollout is Some(panel) &&
+      (
+        panel.request is None ||
+        (panel.request is Some(Poll) && !(message is Poll))
+      ) else {
       return (model, @rabbita.none)
     }
     panel
@@ -45,7 +51,7 @@ fn update_company_rollout(
         company_rollout_state(model, Some({ ..panel, template, })),
         @rabbita.none,
       )
-    Open(_) | Refresh => ("", "")
+    Open(_) | Refresh | Poll => ("", "")
     Prepare => {
       guard panel.status is Some(status) &&
         status.node_ids.contains(panel.node_id) &&
@@ -101,7 +107,10 @@ fn update_company_rollout(
     },
   )
   (
-    company_rollout_state(model, Some({ ..panel, request_id, error: None, })),
+    company_rollout_state(
+      model,
+      Some({ ..panel, request_id, request: Some(message), error: None, }),
+    ),
     cmd,
   )
 }
@@ -111,15 +120,37 @@ fn apply_company_rollout(
   model : AppModel,
   request_id : String,
   result : Result[@ui.CompanyRolloutStatus, String],
+  emit : @rabbita.Emit[AppMessage],
 ) -> (AppModel, @rabbita.Cmd) {
   guard model.console.route == Deployments &&
     model.console.company_rollout is Some(panel) &&
-    panel.request_id == request_id else {
+    panel.request_id == request_id &&
+    panel.request is Some(_) else {
     return (model, @rabbita.none)
   }
   let next = match result {
-    Ok(status) => { ..panel, status: Some(status), request_id: "", }
-    Err(error) => { ..panel, error: Some(error), request_id: "", }
+    Ok(status) =>
+      {
+        ..panel,
+        status: Some(status),
+        request: None,
+        switched: panel.request is Some(Promote) ||
+        (panel.switched && status.candidate is None),
+      }
+    Err(error) => { ..panel, error: Some(error), request: None, }
   }
-  (company_rollout_state(model, Some(next)), @rabbita.none)
+  let next_model = company_rollout_state(model, Some(next))
+  if next.error is None &&
+    next.status is Some({ candidate_state: "Starting", .. }) {
+    (
+      next_model,
+      @rabbita.perform(_ => emit(CompanyRolloutPollDue(request_id)), async fn() noraise {
+        @async.sleep(5000)
+      }),
+    )
+  } else if result is Ok(_) && panel.request is Some(Promote) {
+    begin_deferred_read(next_model, DeploymentReads, emit)
+  } else {
+    (next_model, @rabbita.none)
+  }
 }

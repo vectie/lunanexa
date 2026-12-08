@@ -389,6 +389,7 @@ pub(all) enum CompanyRolloutMessage {
   SelectNode(String)
   SelectTemplate(String)
   Refresh
+  Poll
   Prepare
   Verify
   Promote
@@ -400,8 +401,10 @@ pub(all) struct CompanyRolloutPanel {
   service_id : String
   status : CompanyRolloutStatus?
   request_id : String
+  request : CompanyRolloutMessage?
   node_id : String
   template : String
+  switched : Bool
   error : String?
 }
 

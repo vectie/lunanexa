@@ -75,11 +75,8 @@ priv enum EnterpriseCopyMessage {
   OptionalCommaSeparatedAliases
   LeaveEmptyToAllowEveryModel
   Lifetime
-  Day
   Days
   Days101
-  Days102
-  Year
   RequestQuota
   AdvancedSettings
   Cancel
@@ -534,12 +531,9 @@ fn enterprise_copy(
         locale, "Leave empty to allow every model granted by the account contract.",
         "留空表示允许账户合同授予的所有模型。",
       )
-    Lifetime => @i18n.copy(locale, "Lifetime", "有效期")
-    Day => @i18n.copy(locale, "1 day", "1 天")
+    Lifetime => @i18n.copy(locale, "Lifetime (days)", "有效期（天）")
     Days => @i18n.copy(locale, "7 days", "7 天")
     Days101 => @i18n.copy(locale, "30 days", "30 天")
-    Days102 => @i18n.copy(locale, "90 days", "90 天")
-    Year => @i18n.copy(locale, "1 year", "1 年")
     RequestQuota => @i18n.copy(locale, "Request quota", "请求配额")
     AdvancedSettings => @i18n.copy(locale, "Advanced", "高级设置")
     Cancel => @i18n.copy(locale, "Cancel", "取消")

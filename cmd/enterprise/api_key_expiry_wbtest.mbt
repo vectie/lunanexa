@@ -147,3 +147,19 @@ test "successful key issuance updates only its returned personal trial binding" 
     )
   }
 }
+
+///|
+test "a 100-day key uses the explicit expiry contract" {
+  let portal = @enterprise_ui.demo_state()
+  let now = portal.machine_access.now_unix_ms
+  let state = {
+    ..portal,
+    api_key_issue_draft: { ..portal.api_key_issue_draft, lifetime_days: 100, },
+  }
+  let intent = portal_api_key_issue_intent(state, "fixture-key", now)
+  assert_eq(intent.expires_unix_ms, now + 8640000000L)
+  assert_eq(intent.lifetime_days, None)
+  assert_true(
+    intent.to_json() is Object(fields) && !fields.contains("lifetime_days"),
+  )
+}

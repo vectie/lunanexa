@@ -1661,13 +1661,8 @@ pub fn api_key_issue_valid(state : EnterpriseState) -> Bool {
   draft.display_name.length() <= 128 &&
   api_key_issue_project_id(state) != "" &&
   (draft.model_list_scope || draft.inference_scope) &&
-  (
-    draft.lifetime_days == 1 ||
-    draft.lifetime_days == 7 ||
-    draft.lifetime_days == 30 ||
-    draft.lifetime_days == 90 ||
-    draft.lifetime_days == 365
-  ) &&
+  draft.lifetime_days >= 1 &&
+  draft.lifetime_days <= 365 &&
   (
     draft.maximum_requests > 0L ||
     (draft.maximum_requests == 0L && api_key_uses_unmetered_model(state))
@@ -2526,47 +2521,36 @@ fn api_key_issue_dialog(
               for_="api-key-lifetime",
               enterprise_copy(state.locale, Lifetime),
             ),
-            @html.select(
+            @html.input(
               id="api-key-lifetime",
-              on_change=text_command(emit, value => {
-                ApiKeyLifetimeChanged(
-                  match value {
-                    "1" => 1
-                    "7" => 7
-                    "90" => 90
-                    "365" => 365
-                    _ => 30
-                  },
-                )
+              input_type=Number,
+              min=1,
+              max=365,
+              step=1,
+              inputmode="numeric",
+              required=true,
+              value=if draft.lifetime_days == 0 {
+                ""
+              } else {
+                draft.lifetime_days.to_string()
+              },
+              on_input=text_command(emit, value => {
+                let days = @string.parse_int(value[:]) catch { _ => 0 }
+                ApiKeyLifetimeChanged(days)
               }),
-              [
-                @html.option(
-                  value="1",
-                  selected=draft.lifetime_days == 1,
-                  enterprise_copy(state.locale, Day),
-                ),
-                @html.option(
-                  value="7",
-                  selected=draft.lifetime_days == 7,
-                  enterprise_copy(state.locale, Days),
-                ),
-                @html.option(
-                  value="30",
-                  selected=draft.lifetime_days == 30,
-                  enterprise_copy(state.locale, Days101),
-                ),
-                @html.option(
-                  value="90",
-                  selected=draft.lifetime_days == 90,
-                  enterprise_copy(state.locale, Days102),
-                ),
-                @html.option(
-                  value="365",
-                  selected=draft.lifetime_days == 365,
-                  enterprise_copy(state.locale, Year),
-                ),
-              ],
             ),
+            if draft.lifetime_days < 0 || draft.lifetime_days > 365 {
+              @html.p(
+                class="field-hint",
+                copy(
+                  state.locale,
+                  "Enter 1–365 days.",
+                  "请输入 1–365 天。",
+                ),
+              )
+            } else {
+              @html.nothing
+            },
           ]),
           if state.hosted_api_key is Some(selection) {
             hosted_api_key_fields(state, selection, emit)

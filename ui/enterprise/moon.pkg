@@ -16,6 +16,7 @@ import {
   "moonbit-community/rabbita/svg",
   "PaiGack/moonbitqrcode/src/lib" @qr,
   "moonbitlang/core/json",
+  "moonbitlang/core/string",
 }
 
 supported_targets = "js"

@@ -2780,6 +2780,7 @@ priv enum AppMessage {
   Console(@ui.ConsoleMessage)
   ContractPreviewDue(Int64, @contract_documents.ContractDocumentsMessage)
   ModelImportPollDue(Int64)
+  CompanyRolloutPollDue(String)
   ClusterPollDue(Int64)
   Outcome(LoadOutcome)
 }
@@ -4798,7 +4799,16 @@ fn update_live(
     Console(CompanyRollout(message)) =>
       update_company_rollout(model, message, emit)
     Outcome(CompanyRolloutRead(request_id, result)) =>
-      apply_company_rollout(model, request_id, result)
+      apply_company_rollout(model, request_id, result, emit)
+    CompanyRolloutPollDue(request_id) =>
+      if model.console.company_rollout is Some(panel) &&
+        panel.request_id == request_id &&
+        panel.request is None &&
+        panel.status is Some({ candidate_state: "Starting", .. }) {
+        update_company_rollout(model, Poll, emit)
+      } else {
+        (model, @rabbita.none)
+      }
     Console(ModelPoolSelect(value)) =>
       (
         {

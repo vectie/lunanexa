@@ -3161,3 +3161,21 @@ Kubernetes returns extended resources such as `nvidia.com/gpu` as string
 quantities. Emit the canonical string in both requests and limits before
 stamping the intent. A numerically equivalent JSON number fails the strict
 readback comparison and the supervisor safely stops the affected Pod.
+
+For the approved `.178` same-node Qwen 4 replacement, use the old assignment's
+stop action in `/mana/`, wait for the old Pod to exit, then select the v2
+template and `.178` under the company's switch panel. An accepted deployment
+can take roughly 100 seconds to reach the inference check with cached weights.
+The panel auto-refreshes startup status; its progress bar is indeterminate.
+Verify the instance in `/mana/` before promoting. The 49,208-token proof and
+the recorded click sequence are in the Dec 8 redeployment evidence.
+
+The operator key issuance route requires an effective MasterLease. Fixed
+enterprise model grants can authorize issuance through the customer portal
+when that operator route rejects it. The controller computes preset expiry
+from `lifetime_days`; for a custom duration the portal sends `expires_unix_ms`.
+On Dec 8, a 100-day Qwen-only enterprise key passed public model
+discovery, a 49,208-token completion, and streaming. Check the full expiry
+timestamp because the days-remaining label rounds down. Revoke the test key
+from its exact row and prove denial with the same credential. Keep credentials
+out of evidence and command output.

@@ -12962,6 +12962,11 @@ fn console_styles() -> String {
     #|.policy-summary dt { color: var(--muted); font-size: .7rem; }
     #|.policy-summary dd { margin: .2rem 0 0; font-weight: 720; overflow-wrap: anywhere; }
     #|.operation-panel { padding: 1.1rem; }
+    #|.company-rollout-progress { display: grid; gap: .45rem; max-width: 28rem; margin-block: .75rem 0; color: var(--muted-strong); }
+    #|.company-rollout-track { height: .38rem; overflow: hidden; border-radius: 999px; background: var(--line); }
+    #|.company-rollout-fill { display: block; height: 100%; width: 32%; border-radius: inherit; background: var(--accent); animation: company-rollout-wait 1.6s ease-in-out infinite; }
+    #|@keyframes company-rollout-wait { from { transform: translateX(-100%); } to { transform: translateX(320%); } }
+    #|@media (prefers-reduced-motion: reduce) { .company-rollout-fill { animation: none; } }
     #|.operation-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
     #|.operation-heading h3 { margin: 0; font-size: 1.05rem; }
     #|.operation-form { display: grid; grid-template-columns: minmax(13rem, .72fr) minmax(20rem, 1.6fr); gap: 1rem; margin-top: 1rem; }

@@ -140,7 +140,7 @@ priv struct PortalApiKeyIssueIntent {
   scopes : Array[@enterprise_ui.ApiKeyScope]
   allowed_models : Array[String]
   expires_unix_ms : Int64
-  lifetime_days : Int32
+  lifetime_days : Int32?
   maximum_requests : Int64
   expected_membership_id : String?
   expected_hosted_offer : @commercial.HostedApiOffer?
@@ -2121,7 +2121,11 @@ fn portal_api_key_issue_intent(
     scopes: @enterprise_ui.api_key_scopes(portal),
     allowed_models: @enterprise_ui.api_key_allowed_models(portal),
     expires_unix_ms: api_key_issue_expiry(portal, now_unix_ms),
-    lifetime_days: draft.lifetime_days,
+    lifetime_days: if [1, 7, 30, 90, 365].contains(draft.lifetime_days) {
+      Some(draft.lifetime_days)
+    } else {
+      None
+    },
     expected_membership_id: portal.membership.map(membership => {
       membership.membership_id
     }),

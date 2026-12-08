@@ -23,8 +23,10 @@ pub(all) struct CompanyRolloutPanel {
   service_id : String
   status : CompanyRolloutStatus?
   request_id : String
+  request : CompanyRolloutMessage?
   node_id : String
   template : String
+  switched : Bool
   error : String?
 }
 
@@ -36,6 +38,7 @@ pub(all) enum CompanyRolloutMessage {
   SelectNode(String)
   SelectTemplate(String)
   Refresh
+  Poll
   Prepare
   Verify
   Promote
@@ -50,13 +53,25 @@ pub fn CompanyRolloutTemplate::selection(
 }
 
 ///|
+fn company_rollout_progress(label : String) -> @rabbita.Html {
+  @html.div(class="company-rollout-progress", [
+    @html.span(label),
+    @html.div(
+      class="company-rollout-track",
+      attrs=@html.Attrs::build().aria_hidden("true"),
+      [@html.span(class="company-rollout-fill", "")],
+    ),
+  ])
+}
+
+///|
 fn company_rollout_panel(
   state : ConsoleState,
   emit : @rabbita.Emit[ConsoleMessage]?,
 ) -> @rabbita.Html {
   guard state.company_rollout is Some(panel) else { return @html.nothing }
   let locale = state.locale
-  let busy = panel.request_id != ""
+  let busy = !(panel.request is (None | Some(Poll)))
   @html.section(class="operation-panel", [
     @html.div(class="section-heading", [
       @html.h3(localized(locale, "Switch company model", "切换企业模型")),
@@ -150,17 +165,6 @@ fn company_rollout_panel(
                   @html.strong(candidate.model_alias),
                   @html.span(class="secondary", " · " + candidate.node_id),
                 ]),
-                @html.p(
-                  match status.candidate_state {
-                    "Verified" =>
-                      localized(locale, "Inference passed", "推理已通过")
-                    "ReadyForTest" =>
-                      localized(
-                        locale, "Ready for inference test", "可以验证推理",
-                      )
-                    _ => localized(locale, "Starting", "启动中")
-                  },
-                ),
                 @html.div(class="operation-actions", [
                   match status.candidate_state {
                     "Verified" =>
@@ -202,25 +206,71 @@ fn company_rollout_panel(
           },
         ])
       None =>
-        if busy {
-          @html.p(localized(locale, "Loading…", "加载中…"))
-        } else {
+        if !busy {
           @html.button(
             type_="button",
             class="quiet-button",
             on_click=command(emit, CompanyRollout(Refresh)),
             localized(locale, "Retry", "重试"),
           )
+        } else {
+          @html.nothing
         }
     },
-    if busy && panel.status is Some(_) {
-      @html.p(
-        attrs=@html.Attrs::build().role("status"),
-        localized(locale, "Updating…", "正在处理…"),
-      )
-    } else {
-      @html.nothing
-    },
+    @html.div(attrs=@html.Attrs::build().role("status"), [
+      match panel.request {
+        Some(Prepare) =>
+          company_rollout_progress(
+            localized(locale, "Preparing…", "准备部署…"),
+          )
+        Some(Verify) =>
+          company_rollout_progress(
+            localized(locale, "Testing inference…", "正在验证推理…"),
+          )
+        Some(Promote) =>
+          company_rollout_progress(
+            localized(locale, "Switching MaaS…", "正在切换 MaaS…"),
+          )
+        Some(Discard) =>
+          company_rollout_progress(
+            localized(locale, "Stopping candidate…", "正在停止候选…"),
+          )
+        _ =>
+          match panel.status {
+            Some({ candidate_state: "Starting", .. }) if panel.error is None =>
+              company_rollout_progress(
+                localized(
+                  locale, "Starting runtime…", "运行时启动中…",
+                ),
+              )
+            Some({ candidate_state: "Starting", .. }) =>
+              @html.p(
+                localized(
+                  locale, "Startup status unconfirmed", "启动状态待确认",
+                ),
+              )
+            Some({ candidate_state: "ReadyForTest", .. }) =>
+              @html.p(
+                localized(
+                  locale, "Ready for inference test", "可以验证推理",
+                ),
+              )
+            Some({ candidate_state: "Verified", .. }) =>
+              @html.p(localized(locale, "Inference passed", "推理已通过"))
+            Some(_) if panel.switched =>
+              @html.p(
+                localized(
+                  locale, "Company MaaS switched", "企业 MaaS 已切换",
+                ),
+              )
+            None if busy =>
+              company_rollout_progress(
+                localized(locale, "Loading…", "加载中…"),
+              )
+            _ => @html.nothing
+          }
+      },
+    ]),
     match panel.error {
       Some(error) =>
         @html.p(
