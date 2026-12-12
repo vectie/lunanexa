@@ -131,9 +131,9 @@ async fn exercise_adapter(
             connection.send_response(200, "OK", extra_headers={
               "Content-Type": "application/json",
             })
-            for _ in 0..<5000 {
-              connection.write_string("x")
-            }
+            // Cross the receipt limit by exactly one byte in a second write.
+            connection.write(Bytes::make(4096, b'x'))
+            connection.write_string("x")
           }
           Slow => {
             connection.send_response(200, "OK", extra_headers={
@@ -166,8 +166,7 @@ async fn exercise_adapter(
       store,
       "http://\{server.addr}/v1/deliver",
       "01234567890123456789012345678901",
-      request_timeout_ms=250,
-      claim_lease_ms=1000L,
+      request_timeout_ms=if mode is Slow { 250 } else { 5000 },
     )
     let result = worker.run_once(1000L)
     @fs.rmdir(directory, recursive=true)

@@ -9,7 +9,8 @@ async test "personal video proxy preserves byte ranges and survives an interrupt
   defer backend.close()
   let origin = "http://\{public.addr}"
   let bridge = Bridge::new(
-    test_config(origin),
+    // Use the browser fixture deadline for the complete 5 MiB replay.
+    { ..test_config(origin), request_timeout_ms: 30000, },
     _ => test_grant("alice"),
     _ => true,
     (_, _) => {

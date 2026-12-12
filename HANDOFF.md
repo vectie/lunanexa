@@ -1,5 +1,18 @@
 # Product simplification — 2026-11-04
 
+## 2026-12-12 · Budget and timeout regression checks
+
+The workspace denial must still identify the active workspace lease. Include
+the requested and effective byte or token counts without echoing the payload.
+The PostgreSQL suite and the file-backed suite check the same response.
+
+Keep receipt size and timeout tests independent. Sending thousands of
+one-byte writes could hit the adapter deadline before reaching its size
+limit. Exercise the boundary with 4,096 bytes plus one, and keep the
+250 ms deadline on the deliberately slow response. Use the browser
+fixture's deadline for a 5 MiB video replay after a disconnect. Neither
+test changes a production timeout.
+
 ## 2026-12-12 · Same-name models and releases
 
 Two temporary native white-box checks on `3a3fc1b` reproduced the

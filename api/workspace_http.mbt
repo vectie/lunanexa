@@ -156,7 +156,9 @@ async fn ApiService::workspace_admit(
     return (
       Some(
         api_error(
-          400, "InvalidRequest", "payload \{actual_input_units} UTF-8 bytes exceeds its declared input ceiling of \{request.resource_ceiling.max_input_units} UTF-8 bytes",
+          400,
+          "InvalidRequest",
+          "payload \{actual_input_units} UTF-8 bytes exceeds its declared input ceiling of \{request.resource_ceiling.max_input_units} UTF-8 bytes",
           false,
         ),
       ),
