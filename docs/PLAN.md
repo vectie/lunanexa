@@ -1,11 +1,31 @@
 # LunaNexa phased implementation plan
 
+## Service continuity after 7d345e9
+
+Work through the [customer scenarios](SERVICE_CONTINUITY.md) in this order.
+Preserve existing ownership, public API compatibility and billing rules.
+
+| Stage | Change | Required evidence |
+| --- | --- | --- |
+| 1 | Capture release identity at dispatch for both kinds of completion | Mixed revisions, missing proof, stream retry and replay cannot validate the wrong release |
+| 2 | Preview company impact before downtime and give members the next action | Multiple subjects, projects, rotated and expired credentials, unrelated tenants and unknown activity |
+| 3 | Bind capability evidence to recipes and reuse connection settings | Image and tool evidence stay separate, QR and manual budgets agree, old imports work |
+| 4 | Compare performance by release within the existing sample limit | Keep failures visible, separate inputs, avoid additional polling |
+| 5 | Record customer-confirmed first access | Only an eligible recipient can confirm, repeated confirmation is safe and expiry takes precedence |
+| 6 | Reconcile hosted usage, adjustments and supplier amount by period | Cross-month posting, reversal, replay, missing costs and separate currencies |
+
+Finish with native, portal, contract, restart and isolated integration gates.
+Keep customer observations and supplier statements separate from fixture data.
+
 ## Workflow review — 2026-12-12
 
 Follow the [phased workflow plan and acceptance ledger](WORKFLOW_REVIEW.md).
 Record local regression evidence separately from a live company action or payment.
 The [second delivery ledger](WORKFLOW_REVIEW.md#第二轮交付台账) maps the
 six phases below to implementation, tests and remaining live observations.
+The [next product review](SERVICE_CONTINUITY.md) proposes how to measure
+customer continuity across a change of model. These proposals are separate
+from the completed regression runs.
 
 ## Delivery plan after 91573fa
 
