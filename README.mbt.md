@@ -1,5 +1,7 @@
 # LunaNexa
 
+[中文文档](README_CN.md)
+
 The controller and production manifest default to [signed LunaFlux Chat](docs/LUNAFLUX_NODE_ROUTE.md).
 Startup requires an approved node, model, listener and independent verification
 inputs. The only other text profile is signed LunaFlux Responses.
