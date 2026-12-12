@@ -199,6 +199,7 @@ async fn ApiService::request_company_model_restore(
   self : ApiService,
   service_id : String,
   expected_model : String,
+  expected_revision : String,
   actor : String,
 ) -> Unit {
   self.resource_mutex.acquire()
@@ -211,12 +212,14 @@ async fn ApiService::request_company_model_restore(
   }
   if rollout.restore_requested_unix_ms is Some(_) &&
     rollout.retiring.map_or(false, revision => {
-      revision.model_alias == expected_model
+      revision.model_alias == expected_model &&
+      company_release(revision.assignment_id) == expected_revision
     }) {
     return
   }
   guard rollout.active is Some(active) &&
     active.model_alias == expected_model &&
+    company_release(active.assignment_id) == expected_revision &&
     rollout.candidate is None &&
     rollout.retiring is None else {
     fail("the serving revision changed")

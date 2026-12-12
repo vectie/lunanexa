@@ -217,7 +217,10 @@ local calculation only. It records no supplier payment or realized profit.
 
 The enterprise portal offers **Restore** when a serving revision replaced an
 adopted binding with a configured text route. `POST /{service_id}/rollout:restore`
-accepts `expected_model` and records a durable restore request. The controller
+requires `expected_model` and the opaque `expected_revision` from the current
+administrator's `restore_revision`. A stale or missing revision yields a
+conflict, even if a different assignment uses the same model ID. A repeated
+request for the retiring revision observes the same durable intent. The controller
 withdraws the replacement and waits for a fresh stop receipt before starting
 the original binding through resource admission. The original node group,
 model alias, weights and allowed models on existing keys remain intact.

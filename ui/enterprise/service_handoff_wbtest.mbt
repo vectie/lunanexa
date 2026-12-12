@@ -11,7 +11,7 @@ test "partial and unavailable model services retain their reference and expose a
       context_window_tokens: Some(524288),
       connection: None,
       can_switch: false,
-      restore_model_alias: None,
+      restore: None,
       transition: None,
     }
     let state = {

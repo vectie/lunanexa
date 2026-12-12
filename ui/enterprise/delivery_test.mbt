@@ -429,7 +429,7 @@ test "shared external GLM stop belongs to company administrator in MaaS" {
     context_window_tokens: Some(65536),
     connection: None,
     can_switch: false,
-    restore_model_alias: None,
+    restore: None,
     transition: None,
   }
   let panel = {

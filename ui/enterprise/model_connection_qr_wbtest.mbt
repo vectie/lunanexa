@@ -16,7 +16,7 @@ test "private connection QR contains generic settings and is erased on dismissal
         context_window_tokens: Some(850000),
         connection: None,
         can_switch: false,
-        restore_model_alias: None,
+        restore: None,
         transition: None,
       }),
     },
@@ -135,7 +135,7 @@ test "QR key selection follows inference scope and uses the selected key's entry
         context_window_tokens: None,
         connection: None,
         can_switch: false,
-        restore_model_alias: None,
+        restore: None,
         transition: None,
       }),
     },
@@ -206,7 +206,7 @@ test "stopping an owned service retains saved-key connection settings without cr
     context_window_tokens: None,
     connection: None,
     can_switch: false,
-    restore_model_alias: None,
+    restore: None,
     transition: None,
   }
   let state = {

@@ -12,7 +12,7 @@ fn company_model_action_fixture(
     context_window_tokens: None,
     connection: None,
     can_switch: false,
-    restore_model_alias: None,
+    restore: None,
     transition: None,
   }
 }

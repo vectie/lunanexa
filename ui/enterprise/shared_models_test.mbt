@@ -9,7 +9,7 @@ test "shared model choice is generic and invalidates stale reads without a new l
     context_window_tokens: None,
     connection: None,
     can_switch: false,
-    restore_model_alias: None,
+    restore: None,
     transition: None,
   }
   let second : @enterprise.ExternalModelServiceView = {

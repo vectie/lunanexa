@@ -363,7 +363,7 @@ test "MoonDesk model picker separates trial Qwen from dedicated GLM and blocks o
         context_window_tokens: None,
         connection: None,
         can_switch: false,
-        restore_model_alias: None,
+        restore: None,
         transition: None,
       }),
     },

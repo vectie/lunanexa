@@ -19,6 +19,13 @@ pub(all) struct DeliveryView {
 
 ///|
 #derive(Eq)
+pub(all) struct CompanyRestore {
+  target : String
+  revision : String
+}
+
+///|
+#derive(Eq)
 pub(all) struct ExternalModelServiceView {
   service_id : String
   model_alias : String
@@ -28,7 +35,7 @@ pub(all) struct ExternalModelServiceView {
   context_window_tokens : Int32?
   connection : ClientLimits?
   can_switch : Bool
-  restore_model_alias : String?
+  restore : CompanyRestore?
   transition : @deployment.ServiceTransition?
 }
 
@@ -76,8 +83,8 @@ pub impl @json.FromJson for ExternalModelServiceView with fn from_json(
       _ => None
     },
     can_switch: value is { "can_switch": true, .. },
-    restore_model_alias: match value {
-      { "restore_model_alias": String(model), .. } => Some(model)
+    restore: match value {
+      { "restore_model_alias": String(target), "restore_revision": String(revision), .. } if revision != "" => Some({ target, revision, })
       _ => None
     },
     transition: match value {
@@ -1214,9 +1221,9 @@ fn delivery_panel_view(
                   class="primary-button",
                   disabled=panel.loading,
                   on_click=command(emit, Delivery(RequestStartExternal)),
-                  match service.restore_model_alias {
+                  match service.restore.map(r => r.target) {
                     Some(model) =>
-                      copy(locale, "Restore \{model}", "恢复 \{model}")
+                      copy(locale, "Restore original model · \{model}", "恢复原始模型 · \{model}")
                     None => copy(locale, "Start service", "启动服务")
                   },
                 )
@@ -1463,7 +1470,7 @@ fn delivery_panel_view(
       @html.div(class="request-boundary", [
         @html.p(
           match
-            panel.external_model.bind(service => service.restore_model_alias) {
+            panel.external_model.bind(service => service.restore.map(r => r.target)) {
             Some(model) =>
               copy(
                 locale,
@@ -1481,7 +1488,7 @@ fn delivery_panel_view(
           class="primary-button",
           disabled=panel.loading,
           on_click=command(emit, Delivery(ConfirmStartExternal)),
-          if panel.external_model.bind(service => service.restore_model_alias)
+          if panel.external_model.bind(service => service.restore.map(r => r.target))
             is Some(_) {
             copy(locale, "Confirm restore", "确认恢复")
           } else {

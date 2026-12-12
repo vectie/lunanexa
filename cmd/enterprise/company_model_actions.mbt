@@ -3,6 +3,7 @@
 priv enum CompanyModelActionFailureKind {
   Denied
   Rejected
+  StaleRelease
   Unconfirmed
 }
 
@@ -84,9 +85,9 @@ async fn request_company_model_action(
   guard model.portal.deliveries.external_model is Some(service) else {
     raise Failure("company model service not selected")
   }
-  let restore = if start { service.restore_model_alias } else { None }
-  let (verb, body) = if restore is Some(_) {
-    let body : Json = { "expected_model": service.model_alias }
+  let restore = if start { service.restore } else { None }
+  let (verb, body) = if restore is Some(review) {
+    let body : Json = { "expected_model": service.model_alias, "expected_revision": review.revision }
     ("/rollout:restore", body.stringify())
   } else if start {
     (":start", "{}")
@@ -112,13 +113,17 @@ async fn request_company_model_action(
     error =>
       Err({
         service_id: service.service_id,
-        expected_model: restore,
+        expected_model: restore.map(r => r.target),
         expected_state: if start {
           "Running"
         } else {
           "Stopped"
         },
-        kind: company_model_action_failure_kind(error.to_string()),
+        kind: if restore is Some(_) && error.to_string().contains("HTTP 409") {
+          StaleRelease
+        } else {
+          company_model_action_failure_kind(error.to_string())
+        },
       })
   }
 }
@@ -171,6 +176,7 @@ fn company_models_update(
     selected.map_or(false, service => service.can_stop_runtime(now)),
     external_start_confirmation: panel.external_start_confirmation &&
     same_selection &&
+    selected.bind(s => s.restore) == panel.external_model.bind(s => s.restore) &&
     selected.map_or(false, service => service.can_start_runtime(now)),
   }
 }
@@ -232,7 +238,7 @@ fn company_model_unavailable(
     can_stop: false,
     connection: None,
     can_switch: false,
-    restore_model_alias: None,
+    restore: None,
   }
 }
 
@@ -269,12 +275,14 @@ fn company_model_action_observation(
     } else if !observed || failure.kind == Unconfirmed {
       company_model_unavailable(service)
     } else if failure.kind == Denied {
-      { ..service, can_stop: false, restore_model_alias: None, }
+      { ..service, can_stop: false, restore: None, }
     } else {
       service
     }
   })
-  let message = if failure.kind == Unconfirmed {
+  let message = if failure.kind == StaleRelease && observed {
+    portal_copy(locale, "The service changed. Review the current model before restoring.", "服务已更新，请核对当前模型后重新确认。")
+  } else if failure.kind == Unconfirmed || !observed {
     portal_copy(
       locale, "The model service action could not be confirmed. Refresh its status before retrying.",
       "暂无法确认模型服务启停结果，请刷新状态后再重试。",

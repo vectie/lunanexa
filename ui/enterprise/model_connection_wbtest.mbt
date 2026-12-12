@@ -45,7 +45,7 @@ test "private model call example uses chat completion without secrets or infrast
         context_window_tokens: Some(850000),
         connection: None,
         can_switch: false,
-        restore_model_alias: None,
+        restore: None,
         transition: None,
       }),
     },

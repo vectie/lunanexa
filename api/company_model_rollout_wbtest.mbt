@@ -303,7 +303,21 @@ async test "fixed company candidate stages on the selected node and cannot switc
     ..before_active,
     active: Some(candidate),
   })
-  let request = ({ "expected_model": candidate.model_alias } : Json).stringify()
+  let revision = company_release(candidate.assignment_id)
+  let request = ({ "expected_model": candidate.model_alias, "expected_revision": revision } : Json).stringify()
+  let reviewed = restore.model_service_portal_view(old, true)
+  assert_true(reviewed is { "restore_revision": String(seen), .. } && seen == revision)
+  let current = recovered.company_model_rollout(old.service_id).unwrap()
+  let changed = { ..current, active: Some({ ..candidate, assignment_id: "replacement-same-name", }), }
+  recovered.save_company_model_rollout(Some(current), changed)
+  let remaining = state.assignments()
+  assert_eq(restore.handle(Post, path + ":restore", admin, request).status, 409)
+  assert_eq(recovered.company_model_rollout(old.service_id), Some(changed))
+  assert_eq(state.assignments(), remaining)
+  assert_eq(recovered.service(old.service_id), Some(old))
+  recovered.save_company_model_rollout(Some(changed), current)
+  let unversioned = ({ "expected_model": candidate.model_alias } : Json).stringify()
+  assert_eq(restore.handle(Post, path + ":restore", admin, unversioned).status, 409)
   assert_eq(
     restore.handle(
       Post,
@@ -327,7 +341,7 @@ async test "fixed company candidate stages on the selected node and cannot switc
       Post,
       path + ":restore",
       admin,
-      "{\"expected_model\":\"outdated\"}",
+      ({ "expected_model": "outdated", "expected_revision": revision } : Json).stringify(),
     ).status,
     409,
   )

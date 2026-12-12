@@ -7,7 +7,7 @@ pub fn ExternalModelServiceView::can_start_runtime(
   now_unix_ms : Int64,
 ) -> Bool {
   (
-    self.restore_model_alias is Some(_) ||
+    self.restore is Some(_) ||
     (self.can_stop && self.state == "Stopped")
   ) &&
   !self.transition.map_or(false, transition => transition.is_active(now_unix_ms))

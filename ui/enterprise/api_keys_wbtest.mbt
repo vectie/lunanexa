@@ -44,7 +44,7 @@ test "private model key form and unlimited key card omit quota controls" {
         context_window_tokens: Some(850000),
         connection: None,
         can_switch: false,
-        restore_model_alias: None,
+        restore: None,
         transition: None,
       }),
     },

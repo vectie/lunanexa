@@ -647,11 +647,14 @@ async fn ApiService::handle_model_services(
           400, "InvalidRequest", "the displayed model is required", false,
         )
       }
-      self.request_company_model_restore(service.service_id, model, actor) catch {
+      guard payload is { "expected_revision": String(revision), .. } else {
+        return api_error(409, "CompanyRolloutConflict", "refresh the current release before restoring", false)
+      }
+      self.request_company_model_restore(service.service_id, model, revision, actor) catch {
         _ =>
           return api_error(
-            409, "CompanyRolloutConflict", "公司模型状态已变更，请刷新后重试",
-            true,
+            409, "CompanyRolloutConflict", "the release changed. Review the current model before restoring",
+            false,
           )
       }
       return json_reply(
@@ -798,6 +801,9 @@ async fn ApiService::model_service_portal_view(
     store.company_model_rollout(instance.service_id)
     is Some({ active: Some(revision), candidate, retiring, .. }) {
     let (ready, context) = self.company_revision_readiness(instance, revision)
+    let released = company_release(revision.assignment_id)
+    let restore = can_manage && candidate is None && retiring is None &&
+      self.restorable_company_binding(instance)
     return add_connection_profile(
       {
         "service_id": Json(instance.service_id),
@@ -811,10 +817,8 @@ async fn ApiService::model_service_portal_view(
         "can_stop": false,
         "ready": Json(ready),
         "context_window_tokens": Json(context),
-        "restore_model_alias": if can_manage &&
-          candidate is None &&
-          retiring is None &&
-          self.restorable_company_binding(instance) {
+        "restore_revision": if restore { Json(released) } else { Json::null() },
+        "restore_model_alias": if restore {
           Json(instance.model_alias)
         } else {
           Json::null()
@@ -827,7 +831,7 @@ async fn ApiService::model_service_portal_view(
         text_features
       },
       context,
-      revision=Some(company_release(revision.assignment_id)),
+      revision=Some(released),
     )
   }
   let (ready, context) = self.model_service_readiness(instance)
