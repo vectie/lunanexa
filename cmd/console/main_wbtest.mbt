@@ -2945,7 +2945,7 @@ test "runtime registration mirrors the registry's own shape checks" {
   let model = model_onboarding_test_model()
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
   let draft = model.console.runtime_draft
-  assert_eq(draft.name, "")
+  assert_eq(draft.name, "lunaflux")
   assert_eq(draft.version, "")
   assert_eq(draft.architecture, "nvidia-sm121")
   assert_eq(draft.capability, TextGenerate)
@@ -3088,6 +3088,24 @@ fn template_test_model() -> AppModel {
       ],
     },
   }
+}
+
+///|
+test "catalog defaults to a single compatible LunaFlux profile and preserves comparator choice" {
+  let base = template_test_model().console
+  let comparator = base.registered_runtimes[0]
+  let native = { ..comparator, name: "lunaflux", architectures: ["nvidia-gb10", "nvidia-sm121"], }
+  let state = { ..base, registered_runtimes: [comparator, native], }
+  let key = "model.minicpm5-1b@modelscope-main"
+  let draft = template_draft_for_model(state, key)
+  assert_eq(draft.runtime_name, "lunaflux")
+  assert_eq(draft.runtime_image_digest, native.image_digest)
+  assert_eq(draft.readiness_path, "/readyz")
+  assert_eq(draft.architecture, "nvidia-sm121")
+  let other = template_draft_for_runtime({ ..state, template_draft: draft, }, @ui.runtime_key(comparator))
+  assert_eq(other.readiness_path, "/health")
+  assert_eq(template_draft_for_model({ ..state, template_draft: other, }, key).runtime_name, comparator.name)
+  assert_eq(template_draft_for_model({ ..state, registered_runtimes: [native, { ..native, version: "runtime-v2", }], }, key).runtime_name, "")
 }
 
 ///|

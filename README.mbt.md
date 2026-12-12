@@ -1,5 +1,9 @@
 # LunaNexa
 
+The controller and production manifest default to [signed LunaFlux Chat](docs/LUNAFLUX_NODE_ROUTE.md).
+Startup requires an approved node, model, listener and independent verification
+inputs. The only other text profile is signed LunaFlux Responses.
+
 > **Implemented control-plane baseline.** LunaNexa now contains a native HTTP
 > controller, durable registry/scheduler/enrollment/telemetry/workspace state, a native
 > node reconciler with OCI and Kubernetes runtime backends, a provider-neutral client and CLI, a live
@@ -92,8 +96,8 @@ default, and retained only when an explicit policy permits it.
   adapters where required.
 - Operator UI: Rabbita, generated from the same typed route and state contracts
   used by the API.
-- Runtime boundary: pinned OCI images for vLLM, SGLang, TensorRT-LLM,
-  llama.cpp or media runtimes as separately approved adapters.
+- Runtime boundary: signed, digest-pinned LunaFlux for text and separately
+  approved media runtimes.
 - Persistent infrastructure: a deployment-selected model source (the first
   profile uses `/data/models`), standard OCI registry, PostgreSQL and
   Prometheus-compatible telemetry rather than new Luna products.
@@ -222,6 +226,7 @@ signature, payment or tax-invoice providers.
 - [Four-node functional simulation](docs/SIMULATION.md)
 - [Ascend 310P3 temporary-compute qualification](docs/ASCEND_310P3_TEMPORARY_COMPUTE.md)
 - [LunaFlux runtime qualification for LunaNexa](docs/LUNAFLUX_RUNTIME_QUALIFICATION.md)
+- [Configure a signed LunaFlux text route](docs/LUNAFLUX_NODE_ROUTE.md)
 - [Developer workspaces and integrations](docs/WORKSPACES.md)
 - [Guest Wi-Fi QR trial](docs/QR_TRIAL.md)
 - [Management plane and one-click model services](docs/MANAGEMENT_PLANE.md)

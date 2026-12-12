@@ -4,9 +4,11 @@ set -eu
 repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$repo_root"
 
-moon build cmd/control cmd/node --target native
-control_binary="$repo_root/_build/native/debug/build/vectie/lunanexa/cmd/control/control.exe"
-node_binary="$repo_root/_build/native/debug/build/vectie/lunanexa/cmd/node/node.exe"
+target_dir=${LUNANEXA_NATIVE_TARGET_DIR:-"$repo_root/_build"}
+moon test --target native --strip --build-only --target-dir "$target_dir" cmd/control/simulation_wbtest.mbt
+moon build cmd/node --target native --debug --strip --target-dir "$target_dir"
+control_binary="$target_dir/native/debug/test/vectie/lunanexa/cmd/control/control.whitebox_test.exe"
+node_binary="$target_dir/native/debug/build/vectie/lunanexa/cmd/node/node.exe"
 test_directory=$(mktemp -d "${TMPDIR:-/tmp}/lunanexa-process-recovery.XXXXXX")
 port=$((20000 + ($$ % 20000)))
 address="127.0.0.1:$port"
@@ -81,7 +83,7 @@ start_controller() {
     LUNANEXA_WORKSPACE_PATH="$test_directory/workspace.json" \
     LUNANEXA_DEPLOYMENT_PATH="$test_directory/deployments.json" \
     LUNANEXA_EXCLUSIVE_LEASE_PATH="$test_directory/exclusive-leases.json" \
-    LUNANEXA_RUNTIME_ENDPOINT="http://127.0.0.1:1/v1/responses" \
+    LUNANEXA_SIMULATION_CONTROLLER=1 \
     LUNANEXA_RUNTIME_CREDENTIAL="process-test-runtime-authority" \
     LUNANEXA_RUNTIME_VERSION="process-test-v1" \
     LUNANEXA_RUNTIME_IMAGE_DIGEST="sha256:4444444444444444444444444444444444444444444444444444444444444444" \
@@ -109,7 +111,7 @@ start_controller() {
     LUNANEXA_COSIGN_BINARY="/usr/bin/cosign" \
     LUNANEXA_COSIGN_PUBLIC_KEY_PATH="$test_directory/cosign.pub" \
     LUNANEXA_COSIGN_TRUSTED_ROOT_PATH="$test_directory/trusted-root.json" \
-    "$control_binary" >"$log_path" 2>&1 &
+    "$control_binary" simulation_wbtest.mbt:0-1 >"$log_path" 2>&1 &
   control_pid=$!
 }
 
@@ -234,7 +236,7 @@ env \
   LUNANEXA_WORKSPACE_PATH="$test_directory/workspace.json" \
   LUNANEXA_DEPLOYMENT_PATH="$test_directory/deployments.json" \
   LUNANEXA_EXCLUSIVE_LEASE_PATH="$test_directory/exclusive-leases.json" \
-  LUNANEXA_RUNTIME_ENDPOINT="http://127.0.0.1:1/v1/responses" \
+  LUNANEXA_SIMULATION_CONTROLLER=1 \
   LUNANEXA_RUNTIME_CREDENTIAL="process-test-runtime-authority" \
   LUNANEXA_RUNTIME_VERSION="process-test-v1" \
   LUNANEXA_RUNTIME_IMAGE_DIGEST="sha256:4444444444444444444444444444444444444444444444444444444444444444" \
@@ -262,10 +264,23 @@ env \
   LUNANEXA_COSIGN_BINARY="/usr/bin/cosign" \
   LUNANEXA_COSIGN_PUBLIC_KEY_PATH="$test_directory/cosign.pub" \
   LUNANEXA_COSIGN_TRUSTED_ROOT_PATH="$test_directory/trusted-root.json" \
-  "$control_binary" >"$stale_log" 2>&1 && {
+  "$control_binary" simulation_wbtest.mbt:0-1 >"$stale_log" 2>&1 &
+stale_pid=$!
+attempts=0
+while kill -0 "$stale_pid" 2>/dev/null; do
+  if [ "$attempts" -ge 100 ]; then
+    kill "$stale_pid" 2>/dev/null || true
+    wait "$stale_pid" 2>/dev/null || true
     printf '%s\n' 'stale controller epoch unexpectedly started' >&2
     exit 1
-  }
+  fi
+  attempts=$((attempts + 1))
+  sleep 0.05
+done
+wait "$stale_pid" 2>/dev/null || true
+# Moon's whitebox driver reports errors as result records with exit code 0.
+# Demand the precise fence rejection, never a generic process failure.
+rg -Fq '[startup] controller epoch rejected: controller epoch is stale' "$stale_log"
 rg -q '"controller_epoch":"2"' "$test_directory/control.json"
 
 printf '%s\n' 'controller and node-agent process kill/restart, recovery-plan, and stale-epoch checks passed'

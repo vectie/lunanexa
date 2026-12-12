@@ -1,4 +1,4 @@
-///|
+----
 import {
   "moonbitlang/async@0.22.4",
   "moonbitlang/async@0.22.4/fs",
@@ -7,6 +7,7 @@ import {
   "moonbitlang/core/json",
   "moonbitlang/core/string",
 }
+----
 
 ///|
 let registry = "https://lunanexa-registry.lunanexa-registry.svc.cluster.local:5000"
@@ -83,18 +84,29 @@ async fn upload(base : String, path : String, digest : String) -> Unit {
 }
 
 ///|
+fn reviewed_digest(name : String) -> String raise {
+  guard @env.get_env_var(name) is Some(value) &&
+    value.has_prefix("sha256:") &&
+    value.length() == 71 &&
+    value[7:].to_owned().all(c => c is ('0'..<='9' | 'a'..<='f')) else {
+    fail("Expected reviewed ComfyUI image digest in " + name)
+  }
+  value
+}
+
+///|
 async fn main {
   guard @env.args() is [_, root] && root.has_prefix("/home/HwHiAiUser/") else {
     fail("publish-comfy-runtime.mbtx PRIVATE_RELEASE_DIR")
   }
-  let source = registry + "/v2/moon/h3-runtime"
+  let base_digest = reviewed_digest("LUNANEXA_COMFYUI_BASE_DIGEST")
+  let source = registry + "/v2/moon/comfyui-base"
   let base = registry + "/v2/moon/comfyui-runtime"
   let manifest = @json.parse(
     curl([
       "-H",
       "Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json",
-      source +
-      "/manifests/sha256:b0bb860f5d369ff7e89e1e36fb91d416b15cbaad7f5b689f812f099f3a86529c",
+      source + "/manifests/" + base_digest,
     ]),
   )
   guard manifest
@@ -116,6 +128,10 @@ async fn main {
       ..
     } else {
     fail("Expected ARM64 Linux base")
+  }
+  let launch = Json::object(runtime).stringify().to_lower()
+  guard !launch.contains("vllm") && !launch.contains("sglang") else {
+    fail("Retired external runtime in base configuration")
   }
   // Reuse only loader/toolchain environment; no serving keys or application
   // configuration are inherited into this opaque third-party runtime.
@@ -160,7 +176,7 @@ async fn main {
       "-",
       "-o",
       "/dev/null",
-      base + "/blobs/uploads/?mount=" + digest + "&from=moon/h3-runtime",
+      base + "/blobs/uploads/?mount=" + digest + "&from=moon/comfyui-base",
     ])
     guard headers.has_prefix("HTTP/2 201") || headers.has_prefix("HTTP/1.1 201") else {
       fail("Registry could not mount existing base layer")

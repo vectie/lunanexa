@@ -208,6 +208,9 @@ pub fn ApiService::with_external_text_route(
   native_revision? : String,
   text_chat_completions~ : Bool = false,
 ) -> ApiService raise {
+  if self.runtime.uses_signed_lunaflux() {
+    raise Failure("a signed LunaFlux controller cannot delegate text serving")
+  }
   if !@contracts.valid_identifier(model_alias) ||
     !@contracts.valid_identifier(tenant_ref) ||
     !@contracts.valid_identifier(node_id) ||
@@ -387,6 +390,9 @@ async fn ApiService::external_route_observation(
   route : ExternalTextRoute,
 ) -> (Bool, Int32?) {
   guard self.external_route_model_approved(route) else { return (false, None) }
+  if route.runtime.lunaflux_readiness() is Some(ready) {
+    return (ready, None)
+  }
   try
     @async.with_timeout(5000, () => {
       let (health, _) = @http.get("\{route.origin}/health")

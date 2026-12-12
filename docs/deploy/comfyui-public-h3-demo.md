@@ -1,5 +1,8 @@
 # Public H3 ComfyUI demo
 
+> Archived deployment record. The current [hosted workspace](../HOSTED_WEBIDE.md)
+> disables custom nodes and no longer installs the H3 extension.
+
 ## Native H3 public entry — 2026-11-10
 
 The owner confirmed that 5005 must remain usable without login after being told

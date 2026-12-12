@@ -1,0 +1,10 @@
+POST /v1/chat/completions HTTP/1.1
+Content-Type: application/json
+Content-Length: 102
+Accept: text/event-stream
+Authorization: Bearer secret
+Host: 127.0.0.1:55911
+User-Agent: moonbit-http-client/1.1
+Accept-Encoding: gzip,identity
+
+{"model":"model-x","stream":true,"messages":[{"role":"user","content":"\u0003\u0004"}],"max_tokens":1}

@@ -1,5 +1,37 @@
 # Product simplification — 2026-11-04
 
+## 2026-12-13 · ComfyUI workspace
+
+The host, acceptance manifests and ARM64 package now disable custom nodes
+without an exception. The workspace seeds a local video load/save graph.
+The proxy remains independent. Do not assume this graph generates H3 video.
+An existing starter is user data and cannot be overwritten at bootstrap.
+Keep the no-replace and symlink tests when changing the graph. Previously
+published images require separate rebuild and rollout review.
+
+## 2026-12-12 · Default signed LunaFlux Chat
+
+An empty protocol now selects signed LunaFlux Chat. Generic endpoint variables
+alone cannot start the controller. The management-foundation overlay inherits
+the same requirement. Local file-backed simulations use a loopback-only
+whitebox test entry, excluded from production builds. Signed Chat and signed
+Responses are the only production text options. Legacy pool mutation is disabled.
+The whitebox driver can exit zero after reporting a startup error. Require the
+specific stale-epoch diagnostic in the recovery test. A concurrent heartbeat
+can observe a planned deployment during assignment publication. Re-read the
+operation while holding the resource lock through its durable transition.
+Otherwise the second publisher can calculate a different lease for the same
+generation and remove the first publisher's valid signed assignment.
+Keep the verifier and policy separate from the candidate publisher. See
+[the deployment inputs](docs/LUNAFLUX_NODE_ROUTE.md) before rotating a route.
+
+Registry lookups used to sort runtime names alphabetically even when the
+configured image was pinned. Select by that digest and provider first.
+Preserve structured conversation roles and the approved launch template.
+LunaFlux requires the exact UTF-8 Content-Length and a terminal stop-prefix
+tail appended once. Preserve mixed CRLF and LF endings in the three HTTP
+fixtures. Those captures use an echo worker and grant no deployment authority.
+
 ## 2026-12-12 · Budget and timeout regression checks
 
 The workspace denial must still identify the active workspace lease. Include

@@ -13,7 +13,7 @@
     "signature_ref": "s3://models/model.text/v1.sig"
   },
   "runtime": {
-    "name": "text-runtime",
+    "name": "lunaflux",
     "image_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     "version": "runtime-v1",
     "architectures": ["nvidia-gb10"],
@@ -35,7 +35,7 @@
     "allowed_egress": []
   },
   "health": {
-    "readiness_path": "/health",
+    "readiness_path": "/readyz",
     "interval_ms": 5000,
     "failure_threshold": 6,
     "termination_grace_ms": 60000

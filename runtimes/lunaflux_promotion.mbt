@@ -72,13 +72,13 @@ pub extend LunaFluxApprovalClaim with ToJson::{to_json}
 pub extend LunaFluxApprovalClaim with FromJson::{from_json}
 
 ///|
-/// Only a qualified OpenAI Responses contract can use LunaNexa's existing
-/// production text adapter. The native-framed LunaFlux diagnostic protocol is
-/// intentionally represented as unqualified.
+/// Chat requires separate invocation evidence for the launch-bound model
+/// template, disabled prefix reuse and a multi-turn streaming comparison.
 #derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum LunaFluxInvocationProtocol {
   InvocationUnqualified
   OpenAiResponsesV1
+  OpenAiChatNoCacheV1
 }
 
 ///|
@@ -248,6 +248,7 @@ pub(all) enum LunaFluxPromotionBlocker {
   InvalidListenerPort
   InvalidInvocationPath
   InvocationPathNotOpenAiResponses
+  InvocationPathNotOpenAiChat
   InvalidHealthPath
   HealthPathNotHealthz
   InvalidReadinessPath
@@ -412,6 +413,10 @@ fn inspect_lunaflux_promotion_facts(
   }
   if !valid_contract_path(serving.invocation_path) {
     blockers.push(InvalidInvocationPath)
+  } else if serving.invocation_protocol == OpenAiChatNoCacheV1 {
+    if serving.invocation_path != "/v1/chat/completions" {
+      blockers.push(InvocationPathNotOpenAiChat)
+    }
   } else if serving.invocation_path != "/v1/responses" {
     blockers.push(InvocationPathNotOpenAiResponses)
   }
@@ -433,7 +438,7 @@ fn inspect_lunaflux_promotion_facts(
     serving.drain_path == serving.readiness_path {
     blockers.push(InvalidDrainPath)
   }
-  if serving.invocation_protocol != OpenAiResponsesV1 {
+  if serving.invocation_protocol == InvocationUnqualified {
     blockers.push(InvocationProtocolUnqualified)
   }
   if serving.health_protocol != HttpJsonReadinessV1 {

@@ -1,0 +1,10 @@
+POST /v1/responses HTTP/1.1
+Content-Type: application/json
+Content-Length: 78
+Accept: text/event-stream
+Authorization: Bearer secret
+Host: 127.0.0.1:55910
+User-Agent: moonbit-http-client/1.1
+Accept-Encoding: gzip,identity
+
+{"model":"model-x","stream":true,"input":"\u0001\u0002","max_output_tokens":1}

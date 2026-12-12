@@ -31,6 +31,9 @@ pub fn ApiService::with_event_text_pool(
   pool : EventTextPool,
   credential : String,
 ) -> ApiService raise {
+  if self.event_text_routes.any(route => route.runtime.lunaflux_chat_replica() is Some(_)) {
+    raise Failure("a signed LunaFlux pool cannot be overwritten")
+  }
   let nodes : Map[String, Unit] = Map([])
   let origins : Map[String, Unit] = Map([])
   guard pool.replicas.length() == 4 && credential.trim() != "" else {
@@ -86,6 +89,11 @@ async fn ApiService::event_routes_for_policy(
   let managed = self.managed_event_operations(policy)
   if managed.is_empty() {
     return self.active_event_routes()
+  }
+  if self.event_text_routes.any(route => route.runtime.lunaflux_chat_replica() is Some(_)) {
+    // A policy must have a single source of route authority. A managed
+    // operation appearing mid-window cannot redirect a signed event pool.
+    return []
   }
   let routes = []
   for (node_id, operation) in managed {
@@ -164,6 +172,13 @@ async fn ApiService::external_event_readiness(
         }
         guard node.allowed_data_classes.contains(Confidential) else {
           reasons[route.node_id] = "node data policy is incompatible"
+          return
+        }
+        if route.runtime.lunaflux_chat_replica() is Some(_) &&
+          (!route.runtime.allows_lunaflux_node(route.node_id, node.architecture) ||
+          !heartbeat.inventory.runtime_names.contains("lunaflux") ||
+          heartbeat.controller_epoch != self.store.controller_epoch()) {
+          reasons[route.node_id] = "signed runtime and current node do not match"
           return
         }
         let snapshot = registry.snapshot()

@@ -1,0 +1,110 @@
+# Optional four-slot event fleet. Each resource has a separate authority.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lunanexa-control
+spec:
+  template:
+    spec:
+      containers:
+        - name: control
+          env:
+            - name: LUNANEXA_LUNAFLUX_EVENT_POOL_DIR
+              value: /etc/lunanexa/lunaflux-event
+          volumeMounts:
+            - name: lunaflux-event
+              mountPath: /etc/lunanexa/lunaflux-event
+              readOnly: true
+      volumes:
+        - name: lunaflux-event
+          projected:
+            defaultMode: 0440
+            sources:
+              - configMap:
+                  name: lunanexa-lunaflux-event-1-candidate
+                  items:
+                    - key: route.json
+                      path: 1/route.json
+              - secret:
+                  name: lunanexa-lunaflux-event-1-approvals
+                  items:
+                    - key: policy.json
+                      path: 1/policy.json
+                    - key: receipts.json
+                      path: 1/receipts.json
+              - secret:
+                  name: lunanexa-lunaflux-event-1-verifier
+                  items:
+                    - key: verifier.key
+                      path: 1/verifier.key
+              - secret:
+                  name: lunanexa-lunaflux-event-1-bearer
+                  items:
+                    - key: token
+                      path: 1/bearer
+              - configMap:
+                  name: lunanexa-lunaflux-event-2-candidate
+                  items:
+                    - key: route.json
+                      path: 2/route.json
+              - secret:
+                  name: lunanexa-lunaflux-event-2-approvals
+                  items:
+                    - key: policy.json
+                      path: 2/policy.json
+                    - key: receipts.json
+                      path: 2/receipts.json
+              - secret:
+                  name: lunanexa-lunaflux-event-2-verifier
+                  items:
+                    - key: verifier.key
+                      path: 2/verifier.key
+              - secret:
+                  name: lunanexa-lunaflux-event-2-bearer
+                  items:
+                    - key: token
+                      path: 2/bearer
+              - configMap:
+                  name: lunanexa-lunaflux-event-3-candidate
+                  items:
+                    - key: route.json
+                      path: 3/route.json
+              - secret:
+                  name: lunanexa-lunaflux-event-3-approvals
+                  items:
+                    - key: policy.json
+                      path: 3/policy.json
+                    - key: receipts.json
+                      path: 3/receipts.json
+              - secret:
+                  name: lunanexa-lunaflux-event-3-verifier
+                  items:
+                    - key: verifier.key
+                      path: 3/verifier.key
+              - secret:
+                  name: lunanexa-lunaflux-event-3-bearer
+                  items:
+                    - key: token
+                      path: 3/bearer
+              - configMap:
+                  name: lunanexa-lunaflux-event-4-candidate
+                  items:
+                    - key: route.json
+                      path: 4/route.json
+              - secret:
+                  name: lunanexa-lunaflux-event-4-approvals
+                  items:
+                    - key: policy.json
+                      path: 4/policy.json
+                    - key: receipts.json
+                      path: 4/receipts.json
+              - secret:
+                  name: lunanexa-lunaflux-event-4-verifier
+                  items:
+                    - key: verifier.key
+                      path: 4/verifier.key
+              - secret:
+                  name: lunanexa-lunaflux-event-4-bearer
+                  items:
+                    - key: token
+                      path: 4/bearer

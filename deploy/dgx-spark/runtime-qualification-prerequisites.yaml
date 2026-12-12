@@ -40,6 +40,4 @@ spec:
               lunanexa.io/runtime-client: qualification
       ports:
         - protocol: TCP
-          port: 8000
-        - protocol: TCP
-          port: 30000
+          port: 443

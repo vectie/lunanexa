@@ -1,17 +1,4 @@
 ///|
-#derive(FromJson)
-priv struct ModelPoolConfig {
-  kubernetes_origin : String
-  token_file : String
-  ca_file : String
-  namespace_name : String
-  targets : Array[@model_pool.Target]
-  state_path : String
-  runtime_image : String
-  profiles : Array[@model_pool.RuntimeProfile]?
-}
-
-///|
 fn supported_pool_model(
   pool : @model_pool.Pool,
   model : @contracts.ModelRecord,
@@ -22,77 +9,9 @@ fn supported_pool_model(
 }
 
 ///|
-pub async fn ApiService::with_model_pool_json(
-  self : ApiService,
-  raw : String?,
-) -> ApiService {
-  guard raw is Some(raw) else { return self }
-  let config : ModelPoolConfig = @json.from_json(@json.parse(raw))
-  let transport = @model_pool.authenticated_transport(
-    config.kubernetes_origin,
-    config.token_file,
-    config.ca_file,
-    config.namespace_name,
-    config.targets,
-  )
-  if !config.runtime_image.contains("@sha256:") ||
-    !self.event_text_routes.all(r => {
-      config.runtime_image.has_suffix("@" + r.runtime.image_digest())
-    }) {
-    raise Failure(
-      "model pool runtime must use the already configured pinned runtime image",
-    )
-  }
-  let pool = @model_pool.Pool::open(
-    transport,
-    config.namespace_name,
-    config.targets,
-    config.state_path,
-    runtime_image=config.runtime_image,
-    profiles=config.profiles.unwrap_or([]),
-  )
-  if self.event_text_routes.length() != config.targets.length() ||
-    !pool
-    .targets()
-    .all(t => self.event_text_routes.any(r => r.node_id == t.node_id)) {
-    raise Failure("managed model pool must match the configured replicas")
-  }
-  if !pool.adopted() {
-    pool.adopt()
-  }
-  { ..self, model_pool: Some(pool), }
-}
-
-///|
-fn ApiService::selected_pool_route(
-  self : ApiService,
-  route : ExternalTextRoute,
-  selection : @model_pool.Selection,
-) -> ExternalTextRoute raise {
-  let configured = self.with_external_text_route(
-    selection.model_alias,
-    route.tenant_ref,
-    route.node_id,
-    route.origin,
-    selection.served_model,
-    route.runtime.runtime_version(),
-    route.runtime.image_digest(),
-    selection.artifact.digest,
-    credential=route.credential,
-  )
-  let selected = configured.external_text_route.unwrap()
-  {
-    ..selected,
-    runtime: selected.runtime
-    .with_thinking_disabled()
-    .with_prefix_cache_isolation(),
-  }
-}
-
-///|
 fn ApiService::active_event_routes(
   self : ApiService,
-) -> Array[ExternalTextRoute] raise {
+) -> Array[ExternalTextRoute] {
   let routes = match self.model_pool {
     Some(pool) =>
       self.event_text_routes.filter(r => {
@@ -100,13 +19,7 @@ fn ApiService::active_event_routes(
       })
     None => self.event_text_routes
   }
-  if self.model_pool is Some(pool) &&
-    pool.active() &&
-    pool.selection() is Some(selection) {
-    routes.map(r => self.selected_pool_route(r, selection))
-  } else {
-    routes
-  }
+  routes
 }
 
 ///|
@@ -186,9 +99,9 @@ async fn ApiService::model_pool_view(
           .iter()
           .find_first(r => r.node_id == target.node_id)
           is Some(route) {
-          self.external_route_observation(
-            self.selected_pool_route(route, selection),
-          ).0
+          route.model_alias == selection.model_alias &&
+          route.runtime.artifact_digest() == selection.artifact.digest &&
+          self.external_route_observation(route).0
         } else {
           false
         }
@@ -467,25 +380,12 @@ async fn ApiService::handle_model_pool(
           self.claim_pool_services(pool, intents)
         })
       }
-      "/v1/model-pool:tuning" => {
-        let tuning : @model_pool.Tuning = @json.from_json(@json.parse(body))
-        self.apply_model_settings(pool, Tune(tuning))
-      }
       "/v1/model-pool:benchmark" => {
         let profile = match @json.parse(body) {
           { "profile": String(p), .. } => p
           _ => "short"
         }
         self.start_model_benchmark(profile~)
-      }
-      "/v1/model-pool:speculative" => {
-        guard @json.parse(body) is { "speculative_tokens": Number(n, ..), .. } &&
-          n >= 0.0 &&
-          n <= 5.0 &&
-          n == n.round() else {
-          raise Failure("请选择关闭或 1–5 个 MTP 草稿 token")
-        }
-        self.apply_model_settings(pool, SetSpeculativeTokens(n.to_int()))
       }
       "/v1/model-pool:adopt" => pool.adopt()
       "/v1/model-pool:prepare" => {
@@ -515,49 +415,14 @@ async fn ApiService::handle_model_pool(
         })
         self.prepare_model_pool(pool)
       }
-      "/v1/model-pool:switch" => {
-        guard pool.selection() is Some(selection) else {
-          raise Failure("prepare model weights first")
-        }
-        for target in pool.selected_targets() {
-          if !self.pool_cache_ready(target.node_id, selection.artifact.digest) {
-            raise Failure("wait for verified weights on selected nodes")
-          }
-        }
-        pool.switch_replicas(
-          pool.selected_targets().map(target => target.node_id),
-          before_apply=intents => self.claim_pool_services(pool, intents),
-        )
-      }
-      "/v1/model-pool:activate" => {
-        guard pool.selection() is Some(selection) else {
-          raise Failure("no selected model")
-        }
-        for
-          route in self.event_text_routes.filter(r => {
-            pool.selected_targets().any(t => t.node_id == r.node_id)
-          }) {
-          if !pool.configuration(route.node_id).ready ||
-            !self.external_route_observation(
-              self.selected_pool_route(route, selection),
-            ).0 {
-            raise Failure("wait for selected new model endpoints")
-          }
-        }
-        pool.activate()
-      }
-      "/v1/model-pool:rollback" =>
-        pool.rollback(before_apply=intents => {
-          self.claim_pool_services(pool, intents)
-        })
-      _ => raise Failure("unsupported pool action")
+      _ => raise Failure("runtime changes require a new signed LunaFlux rollout")
     }
     None
   } catch {
     Failure(message) => Some(message)
     @model_pool.PoolError::InvalidDeployment =>
       Some(
-        "existing deployment shape does not match the configured vLLM adapter",
+        "existing deployment does not match the approved runtime",
       )
     @model_pool.PoolError::Unavailable =>
       Some("Kubernetes model-service update unavailable; refresh and retry")

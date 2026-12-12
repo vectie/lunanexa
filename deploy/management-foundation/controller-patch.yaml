@@ -21,14 +21,12 @@ spec:
           image: "${CONTROL_IMAGE}"
           imagePullPolicy: Never
           env:
-            - name: LUNANEXA_ALLOW_HTTP_LOOPBACK
+            - name: LUNANEXA_ALLOW_DEVELOPMENT_DATABASE
               value: "1"
             - name: LUNANEXA_DATABASE_HA_MODE
               value: development-single-instance
             - name: LUNANEXA_MACHINE_HELPER_NODE_SCOPE
               value: "temporary-ascend-qualification"
-            - name: LUNANEXA_RUNTIME_ENDPOINTS_PATH
-              $patch: delete
             - name: LUNANEXA_OFFLINE_COMMERCE_READINESS_PATH
               $patch: delete
             - name: LUNANEXA_OFFLINE_COMMERCE_READINESS_SECRET

@@ -23,6 +23,8 @@ pub fn lunaflux_invocation_approval_digest(LunaFluxCandidateManifest, LunaFluxSe
 
 pub fn lunaflux_physical_serving_approval_digest(LunaFluxCandidateManifest, LunaFluxServingContract) -> String
 
+pub fn validate_lunaflux_event_pool(ArrayView[OpenAiTextRuntime]) -> Unit raise RemoteRuntimeError
+
 // Errors
 #derive(Eq, @debug.Debug)
 pub(all) suberror LunaFluxPromotionCatalogError {
@@ -274,6 +276,7 @@ pub fn LunaFluxHealthProtocol::to_repr(Self) -> @debug.Repr
 pub(all) enum LunaFluxInvocationProtocol {
   InvocationUnqualified
   OpenAiResponsesV1
+  OpenAiChatNoCacheV1
 }
 pub fn LunaFluxInvocationProtocol::equal(Self, Self) -> Bool
 pub fn LunaFluxInvocationProtocol::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
@@ -331,6 +334,7 @@ pub(all) enum LunaFluxPromotionBlocker {
   InvalidListenerPort
   InvalidInvocationPath
   InvocationPathNotOpenAiResponses
+  InvocationPathNotOpenAiChat
   InvalidHealthPath
   HealthPathNotHealthz
   InvalidReadinessPath
@@ -409,6 +413,7 @@ pub fn LunaFluxPromotionVerificationRequest::to_repr(Self) -> @debug.Repr
 pub struct LunaFluxPromotionVerifier {
   // private fields
 }
+pub fn LunaFluxPromotionVerifier::bind_route(Self, LunaFluxRouteManifest, ArrayView[LunaFluxSignedEvidenceApproval], String) -> OpenAiTextRuntime raise RemoteRuntimeError
 pub fn LunaFluxPromotionVerifier::close(Self) -> Unit
 pub fn LunaFluxPromotionVerifier::new(LunaFluxPromotionVerifierPolicy, BytesView) -> Self raise LunaFluxPromotionVerifierError
 pub fn LunaFluxPromotionVerifier::verify(Self, LunaFluxPromotionVerificationRequest, ArrayView[LunaFluxSignedEvidenceApproval]) -> LunaFluxPromotionReport
@@ -436,6 +441,18 @@ pub fn LunaFluxPromotionVerifierPolicy::from_json(@json.Json, @json.DecodeContex
 pub fn LunaFluxPromotionVerifierPolicy::not_equal(Self, Self) -> Bool
 pub fn LunaFluxPromotionVerifierPolicy::to_json(Self) -> @json.Json
 pub fn LunaFluxPromotionVerifierPolicy::to_repr(Self) -> @debug.Repr
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct LunaFluxRouteManifest {
+  schema_version : String
+  node_id : String
+  model_alias : String
+  served_model : String
+  request : LunaFluxPromotionVerificationRequest
+}
+pub fn LunaFluxRouteManifest::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn LunaFluxRouteManifest::rollout_digest(Self) -> String
+pub fn LunaFluxRouteManifest::to_json(Self) -> @json.Json
 
 pub struct LunaFluxRuntimeDiscovery {
   // private fields
@@ -517,7 +534,12 @@ pub struct OpenAiTextRuntime {
   served_model_name : String?
   disable_thinking : Bool
   prefix_cache_isolation : Bool
+  // private fields
 }
+pub fn OpenAiTextRuntime::allows_lunaflux_node(Self, String, String) -> Bool
+pub fn OpenAiTextRuntime::allows_lunaflux_placement(Self, @contracts.DesiredAssignment, @contracts.NodeHeartbeat, Int64) -> Bool
+pub fn OpenAiTextRuntime::allows_managed_assignment(Self, @contracts.DesiredAssignment, String, @contracts.NodeHeartbeat, Int64) -> Bool
+pub fn OpenAiTextRuntime::allows_managed_target(Self, @contracts.RuntimeSpec, String, String) -> Bool
 pub fn OpenAiTextRuntime::artifact_digest(Self) -> String
 pub fn OpenAiTextRuntime::attested_chat(@contracts.RuntimeRoutePolicy, @contracts.RuntimeEndpoint, @contracts.DesiredAssignment, String, Int64) -> Self raise RemoteRuntimeError
 pub fn OpenAiTextRuntime::has_node_endpoint(Self, String) -> Bool
@@ -527,11 +549,15 @@ pub async fn OpenAiTextRuntime::invoke(Self, @contracts.WorkloadEnvelope) -> Run
 pub async fn OpenAiTextRuntime::invoke_at(Self, @contracts.WorkloadEnvelope, String) -> RuntimeInvocationResult
 pub async fn OpenAiTextRuntime::invoke_stream(Self, @contracts.WorkloadEnvelope, async (@json.Json) -> Unit) -> RuntimeInvocationResult
 pub async fn OpenAiTextRuntime::invoke_stream_at(Self, @contracts.WorkloadEnvelope, String, async (@json.Json) -> Unit) -> RuntimeInvocationResult
+pub fn OpenAiTextRuntime::lunaflux_chat_replica(Self) -> (String, String, String, String)?
+pub async fn OpenAiTextRuntime::lunaflux_readiness(Self) -> Bool?
+pub fn OpenAiTextRuntime::matches_lunaflux_endpoint(Self, @contracts.RuntimeEndpoint) -> Bool
 pub fn OpenAiTextRuntime::native(String, String, String, String, String, allow_http_loopback? : Bool) -> Self raise RemoteRuntimeError
 pub fn OpenAiTextRuntime::native_revision(Self) -> String?
 pub fn OpenAiTextRuntime::new(String, String, String, String, String, allow_http_loopback? : Bool) -> Self raise RemoteRuntimeError
 pub fn OpenAiTextRuntime::runtime_version(Self) -> String
 pub fn OpenAiTextRuntime::uses_direct_node_routing(Self) -> Bool
+pub fn OpenAiTextRuntime::uses_signed_lunaflux(Self) -> Bool
 pub fn OpenAiTextRuntime::with_lunaflux_streaming_responses(Self) -> Self
 pub fn OpenAiTextRuntime::with_node_endpoints(Self, Array[NodeRuntimeEndpoint]) -> Self raise RemoteRuntimeError
 pub fn OpenAiTextRuntime::with_node_endpoints_json(Self, String) -> Self raise

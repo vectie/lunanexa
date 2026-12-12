@@ -1,5 +1,13 @@
 # LunaFlux runtime qualification for LunaNexa
 
+## Controller integration · 12 December 2026
+
+The controller now accepts authenticated [Responses, Chat and four-replica
+event routes](LUNAFLUX_NODE_ROUTE.md). Native wire replay covers three
+Linux echo-worker exchanges, including conversation history.
+Each installation still needs the promotion evidence below. The August
+record describes the earlier physical campaign.
+
 Date: 2026-08-28
 
 LunaFlux is the intended MoonBit-native inference-engine candidate. The initial

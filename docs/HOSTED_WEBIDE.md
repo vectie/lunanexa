@@ -38,11 +38,17 @@ symlink directories. Existing user workflows/settings are never overwritten.
 ## Runtime image requirements
 
 The pinned third-party ComfyUI image must contain `/opt/ComfyUI/main.py`, the
-qualified frontend, and the reviewed `ComfyUI-vLLM-Omni` extension under the
-image's `custom_nodes` directory. It must run as UID/GID 1000 with a read-only
-root filesystem. Do not set `--base-directory /workspace`: that would make
-custom-node code tenant-writable and remove the image-owned plugin from search.
-Model weights are not included in either WebIDE image.
+qualified frontend and the built-in `LoadVideo` and `SaveVideo` nodes. It runs
+as UID/GID 1000 with a read-only root filesystem and all custom nodes disabled.
+Keep the base directory outside the writable workspace. The starter opens a
+local video selected by the user and saves a copy. It makes no generation
+request. Old workflows remain user files and can contain unavailable nodes.
+ComfyUI itself still uses Python and PyTorch. The image contains no model
+weights. Verify a new ARM64 image separately before rollout.
+
+The ARM64 packager takes the base OCI directory, reviewed ComfyUI source,
+Python packages, a new output directory and image name, with optional
+`--gpu-base`. There is no plugin source argument or extension overlay.
 
 The native image must contain `/usr/local/bin/lunanexa-webide-model-proxy`;
 the gateway image contains `/usr/local/bin/lunanexa-webide-gateway`.

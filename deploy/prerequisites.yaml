@@ -60,18 +60,8 @@ metadata:
   name: lunanexa-control-config
 data:
   controller-epoch: "${CONTROLLER_EPOCH}"
-  runtime-endpoint: "${RUNTIME_ENDPOINT}"
-  runtime-version: "${RUNTIME_VERSION}"
-  runtime-image-digest: "${RUNTIME_IMAGE_DIGEST}"
-  model-artifact-digest: "${MODEL_ARTIFACT_DIGEST}"
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: lunanexa-runtime-endpoints
-data:
-  endpoints.json: |
-    ${RUNTIME_ENDPOINTS_JSON}
+# Supply the immutable LunaFlux candidate and review resources independently.
+# See docs/LUNAFLUX_NODE_ROUTE.md. No inline key or fallback endpoint.
 ---
 apiVersion: v1
 kind: ConfigMap

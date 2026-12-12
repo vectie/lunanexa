@@ -1,5 +1,9 @@
 # ComfyUI H3 workspace workflow
 
+> Archived deployment record. The remote generation plugin, templates and
+> patch launchers are retired. See [hosted workspaces](../HOSTED_WEBIDE.md)
+> for the current local video workflow.
+
 ## Durable video recovery (2026-10-28)
 
 The reviewed ComfyUI-vLLM-Omni adapter journals video task identifiers, phases,

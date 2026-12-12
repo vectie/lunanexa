@@ -1,33 +1,4 @@
 ///|
-fn fixture_deployment() -> Json {
-  {
-    "metadata": { "name": "model-1", "uid": "uid-1", "resourceVersion": "9" },
-    "spec": {
-      "template": {
-        "spec": {
-          "nodeSelector": { "kubernetes.io/hostname": "node-1" },
-          "containers": [
-            {
-              "name": "vllm",
-              "command": ["vllm"],
-              "args": ["serve", "/models/old"],
-              "volumeMounts": [
-                {
-                  "name": "model",
-                  "mountPath": "/models/old",
-                  "readOnly": true,
-                },
-              ],
-            },
-          ],
-          "volumes": [{ "name": "model", "hostPath": { "path": "/old/model" } }],
-        },
-      },
-    },
-  }
-}
-
-///|
 fn fixture_selection() -> Selection {
   {
     model_id: "qwen-a3b",
@@ -41,34 +12,6 @@ fn fixture_selection() -> Selection {
       signature_ref: "manifest",
     },
   }
-}
-
-///|
-test "replica patch changes only model arguments and its read-only mount" {
-  let patch = switch_patch(
-    fixture_deployment(),
-    {
-      deployment: "model-1",
-      node_id: "node-1",
-      kube_node: "node-1",
-      cache_root: "/cache",
-    },
-    fixture_selection(),
-  ).unwrap()
-  guard patch is Array(operations) else { fail("not a JSON patch") }
-  assert_eq(operations.length(), 6)
-  assert_eq(operations[0], {
-    "op": "test",
-    "path": "/metadata/uid",
-    "value": "uid-1",
-  })
-  assert_eq(operations[4], {
-    "op": "replace",
-    "path": "/spec/template/spec/volumes/0/hostPath/path",
-    "value": "/cache/sha256/" + "a".repeat(64) + ".revision",
-  })
-  assert_false(patch.stringify().contains("max-num-seqs"))
-  assert_false(patch.stringify().contains("trust-remote-code"))
 }
 
 ///|
@@ -160,20 +103,6 @@ async test "adoption persists original specs and survives controller restart" {
   assert_true(resumed.selection() == Some(fixture_selection()))
   assert_eq(resumed.generation(), 1L)
   assert_false(resumed.active())
-  resumed.set_speculative_tokens(2)
-  let speculative = Pool::open(
-    transport,
-    "models",
-    targets,
-    root + "/state.json",
-    profiles=[fixture_runtime_profile()],
-  )
-  assert_eq(speculative.speculative_tokens(), 2)
-  assert_eq(speculative.generation(), 2L)
-  speculative.set_speculative_tokens(2)
-  assert_eq(speculative.generation(), 2L)
-  speculative.set_speculative_tokens(0)
-  assert_eq(speculative.speculative_tokens(), 0)
-  assert_eq(speculative.generation(), 3L)
-  assert_true(speculative.selection() == Some(fixture_selection()))
+  assert_false(resumed.configuration("node-0").ready)
+  assert_eq(calls.val, 5)
 }

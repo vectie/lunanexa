@@ -1,5 +1,10 @@
 # Event trial mode
 
+For a new installation use the [signed LunaFlux event pool](LUNAFLUX_NODE_ROUTE.md#four-independent-event-replicas).
+It uses `LUNANEXA_LUNAFLUX_EVENT_POOL_DIR` with four approved Chat
+listeners. The generic event JSON and mutable model pool described below
+record earlier trials. They cannot configure the production controller.
+
 ## Ongoing seven-day public trial (2026-10-24)
 
 The same operator UI also supports ongoing admission: leave the end date blank
@@ -295,7 +300,7 @@ ordinary trials. Participant-cap checks and trial creation share one store lock.
 Workspace grants, leases and scheduler quotas are idempotently resumed after a
 partial provisioning failure.
 
-### Independently operated model replicas
+### Archived trial configuration for independently operated replicas
 
 An existing vLLM deployment is not a signed managed deployment. The optional
 deployment-owned `LUNANEXA_EVENT_TEXT_POOL_JSON` registers exactly four distinct
@@ -352,7 +357,7 @@ Saving a closed draft alone leaves the existing registration mode unchanged.
 Wi-Fi redemption remains a separate gateway-attested operation. Expired,
 revoked or different trial authority is never renewed by event redemption.
 
-## UI-managed model scope, model change and measurement
+## Archived model scope, model change and measurement
 
 The deployment page supports the reviewed Qwen3.6 A3B NVFP4 runtime profile.
 `LUNANEXA_MODEL_POOL_JSON` names exactly four existing model deployments and

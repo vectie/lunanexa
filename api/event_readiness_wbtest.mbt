@@ -157,4 +157,16 @@ async test "a public trial follows its signed deployment without a legacy fallba
   )
   assert_eq(service.managed_event_operations(policy).length(), 1)
   assert_eq(service.event_routes_for_policy(policy).length(), 0)
+  // Reproduce the stale snapshot a heartbeat can take during publication.
+  // It must never attempt another assignment or roll back the winner.
+  let pending = deployments.operations()[0]
+  assert_eq(pending.state, Planned)
+  let published = deployments.transition(
+    pending.operation_id,
+    Reconciling,
+    "signed assignments published",
+    now + 1L,
+  )
+  assert_eq(service.reconcile_deployment_operation(pending), published)
+  assert_eq(deployments.operation(pending.operation_id), Some(published))
 }

@@ -1,0 +1,15 @@
+HTTP/1.1 200 OK
+Content-Type: text/event-stream
+Cache-Control: no-cache
+Connection: close
+
+data: {"id":"resp_1","object":"chat.completion.chunk","model":"model-x","choices":[{"index":0,"delta":{"role":"assistant"},"finish_reason":null}]}
+
+data: {"id":"resp_1","object":"chat.completion.chunk","model":"model-x","choices":[{"index":0,"delta":{"content":"\u0000"},"finish_reason":null}]}
+
+data: {"id":"resp_1","object":"chat.completion.chunk","model":"model-x","choices":[],"usage":{"prompt_tokens":2,"cached_tokens":0,"completion_tokens":1,"total_tokens":3}}
+
+data: {"id":"resp_1","object":"chat.completion.chunk","model":"model-x","choices":[{"index":0,"delta":{"content":""},"finish_reason":"length"}],"usage":{"prompt_tokens":2,"cached_tokens":0,"completion_tokens":1,"total_tokens":3}}
+
+data: [DONE]
+

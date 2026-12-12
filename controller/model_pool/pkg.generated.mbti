@@ -49,7 +49,6 @@ pub async fn Pool::activate(Self) -> Unit
 pub fn Pool::active(Self) -> Bool
 pub async fn Pool::adopt(Self) -> Unit
 pub fn Pool::adopted(Self) -> Bool
-pub async fn Pool::apply_replica_settings(Self, String, ReplicaSettingsChange) -> Unit
 pub async fn Pool::configuration(Self, String) -> ReplicaConfiguration
 pub fn Pool::generation(Self) -> Int64
 pub fn Pool::node_name(Self, String) -> String
@@ -57,19 +56,13 @@ pub async fn Pool::open(async (String, String, @json.Json?) -> (Int32, @json.Jso
 pub async fn Pool::pause_excluded(Self, String) -> Unit
 pub async fn Pool::pause_excluded_replicas(Self, Array[String], before_apply? : async (Array[ReplicaIntent]) -> Unit) -> Unit
 pub async fn Pool::paused(Self, String) -> Bool
-pub async fn Pool::replica_settings_need_update(Self, String, ReplicaSettingsChange) -> Bool
-pub async fn Pool::rollback(Self, before_apply? : async (Array[ReplicaIntent]) -> Unit) -> Unit
 pub fn Pool::runtime_image(Self) -> String
 pub async fn Pool::select(Self, Selection) -> Unit
 pub async fn Pool::select_nodes(Self, Array[String], Map[String, String]) -> Unit
 pub fn Pool::selected_targets(Self) -> Array[Target]
 pub fn Pool::selection(Self) -> Selection?
-pub async fn Pool::set_speculative_tokens(Self, Int32) -> Unit
-pub async fn Pool::set_tuning(Self, Tuning) -> Unit
 pub fn Pool::speculative_tokens(Self) -> Int32
 pub fn Pool::supports_artifact(Self, String, Array[String]) -> Bool
-pub async fn Pool::switch_replica(Self, String) -> Unit
-pub async fn Pool::switch_replicas(Self, Array[String], before_apply? : async (Array[ReplicaIntent]) -> Unit) -> Unit
 pub fn Pool::switched(Self) -> Array[String]
 pub fn Pool::targets(Self) -> Array[Target]
 pub fn Pool::tuning(Self) -> Tuning
@@ -89,17 +82,10 @@ pub(all) struct ReplicaIntent {
   changes_runtime : Bool
 }
 
-pub(all) enum ReplicaSettingsChange {
-  Tune(Tuning)
-  SetSpeculativeTokens(Int32)
-}
-
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct RuntimeProfile {
   artifact_digests : Array[String]
   architecture : String
-  arguments : Array[String]
-  speculative : @json.Json?
 }
 pub fn RuntimeProfile::equal(Self, Self) -> Bool
 pub fn RuntimeProfile::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError

@@ -4,7 +4,7 @@ umask 077
 
 output_directory= management_node= control_image= web_image= model_source_image=
 workbench_public_image= coursebook_public_image= postgres_image=
-model_store_root= control_uid= control_gid= runtime_endpoint=
+model_store_root= control_uid= control_gid=
 public_api_base_url= controller_epoch=
 commercial_provider_action_origin=
 s3_region=
@@ -22,7 +22,6 @@ while [ "$#" -gt 0 ]; do
     --model-store-root) model_store_root=$2; shift 2 ;;
     --control-uid) control_uid=$2; shift 2 ;;
     --control-gid) control_gid=$2; shift 2 ;;
-    --runtime-endpoint) runtime_endpoint=$2; shift 2 ;;
     --public-api-base-url) public_api_base_url=$2; shift 2 ;;
     --commercial-provider-action-origin) commercial_provider_action_origin=$2; shift 2 ;;
     --s3-region) s3_region=$2; shift 2 ;;
@@ -37,10 +36,6 @@ safe_integer() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; }
 safe_path() {
   case "$1" in /*) ;; *) return 1 ;; esac
   case "/$1/" in */../*) return 1 ;; esac
-  case "$1" in *'|'*|*'&'*|*'\'*|*'$'*|*'{'*|*'}'*) return 1 ;; esac
-}
-safe_endpoint() {
-  case "$1" in http://127.0.0.1:[0-9]*/v1/responses) ;; *) return 1 ;; esac
   case "$1" in *'|'*|*'&'*|*'\'*|*'$'*|*'{'*|*'}'*) return 1 ;; esac
 }
 safe_public_api_base_url() {
@@ -67,7 +62,6 @@ safe_image "$model_source_image"; safe_image "$workbench_public_image"
 safe_image "$coursebook_public_image"; safe_image "$postgres_image"
 safe_path "$model_store_root"
 safe_integer "$control_uid"; safe_integer "$control_gid"; safe_integer "$controller_epoch"
-safe_endpoint "$runtime_endpoint"
 safe_public_api_base_url "$public_api_base_url"
 safe_commercial_provider_action_origin "$commercial_provider_action_origin"
 safe_identifier "$s3_region"
@@ -104,7 +98,6 @@ sha256_files() {
 controller_endpoint=http://lunanexa-control:8080
 artifact_endpoint=http://lunanexa-control:8080/v1/artifacts
 replace '\${CONTROLLER_EPOCH}' "$controller_epoch" "$work_directory/prerequisites-patch.yaml"
-replace '\${RUNTIME_ENDPOINT}' "$runtime_endpoint" "$work_directory/prerequisites-patch.yaml"
 replace '\${CONTROLLER_ENDPOINT}' "$controller_endpoint" "$work_directory/prerequisites-patch.yaml"
 replace '\${ARTIFACT_ENDPOINT}' "$artifact_endpoint" "$work_directory/prerequisites-patch.yaml"
 replace '\${S3_REGION}' "$s3_region" "$work_directory/prerequisites.yaml"

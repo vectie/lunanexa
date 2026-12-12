@@ -52,6 +52,7 @@ pub struct OpenAiTextRuntime {
   maximum_event_bytes : Int32
   maximum_response_bytes : Int32
   lunaflux_streaming_responses : Bool
+  priv lunaflux_route : LunaFluxRoute?
   text_chat_completions : Bool
   inline_chat_images : Bool
   hosted_chat : Bool
@@ -154,6 +155,7 @@ fn text_runtime(
     maximum_event_bytes: 1048576,
     maximum_response_bytes: 16777216,
     lunaflux_streaming_responses: false,
+    lunaflux_route: None,
     text_chat_completions: false,
     inline_chat_images: false,
     hosted_chat: false,
@@ -173,6 +175,7 @@ pub fn OpenAiTextRuntime::attested_chat(
   now : Int64,
 ) -> OpenAiTextRuntime raise RemoteRuntimeError {
   guard policy.allows(observed) &&
+    assignment.runtime.name != "lunaflux" &&
     observed.matches(assignment, now) &&
     @contracts.valid_identifier(served_model) else {
     raise InvalidNodeRouting("unverified assignment endpoint")
@@ -551,6 +554,9 @@ pub fn OpenAiTextRuntime::with_node_endpoints(
   self : OpenAiTextRuntime,
   entries : Array[NodeRuntimeEndpoint],
 ) -> OpenAiTextRuntime raise RemoteRuntimeError {
+  if self.lunaflux_route is Some(_) {
+    raise InvalidNodeRouting("promoted runtime endpoints cannot be replaced")
+  }
   if entries.length() == 0 {
     raise InvalidNodeRouting("at least one node endpoint is required")
   }
@@ -636,6 +642,9 @@ pub async fn OpenAiTextRuntime::invoke_at(
   request : @contracts.WorkloadEnvelope,
   node_id : String,
 ) -> RuntimeInvocationResult {
+  if self.lunaflux_route is Some(route) {
+    return self.invoke_lunaflux(route, request, node_id, _ => ())
+  }
   if self.text_chat_completions {
     return self.invoke_text_chat(request, node_id)
   }
@@ -708,6 +717,9 @@ pub async fn OpenAiTextRuntime::invoke_stream_at(
   node_id : String,
   on_chunk : async (Json) -> Unit,
 ) -> RuntimeInvocationResult {
+  if self.lunaflux_route is Some(route) {
+    return self.invoke_lunaflux(route, request, node_id, on_chunk)
+  }
   if self.text_chat_completions {
     return self.invoke_text_chat_stream(request, node_id, on_chunk)
   }
@@ -736,9 +748,13 @@ pub async fn OpenAiTextRuntime::invoke_stream_at(
   )
   let endpoint = self.endpoint_for(node_id)
   self.isolate_prefix_cache(request, upstream_request)
+  let body = @utf8.encode(upstream_request.stringify())
+  if self.lunaflux_streaming_responses {
+    headers["Content-Length"] = body.length().to_string()
+  }
   let stream = @http.post_stream(endpoint, headers~)
   defer stream.close()
-  stream.write(upstream_request)
+  stream.write(body)
   let response = stream.end_request()
   if response.code < 200 || response.code >= 300 {
     raise UpstreamRejected(status=response.code, body="stream rejected")

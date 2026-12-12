@@ -47,35 +47,3 @@ fn ApiService::event_prefix_key(
     ]).stringify(),
   )
 }
-
-///|
-async fn ApiService::apply_model_settings(
-  self : ApiService,
-  pool : @model_pool.Pool,
-  change : @model_pool.ReplicaSettingsChange,
-) -> Unit {
-  guard pool.selection() is Some(selection) else {
-    fail("请先切换目标模型")
-  }
-  let updates : Array[String] = []
-  for target in pool.selected_targets() {
-    if pool.replica_settings_need_update(target.node_id, change) {
-      if !self.pool_cache_ready(target.node_id, selection.artifact.digest) {
-        fail("请等待选中节点权重全部校验完成")
-      }
-      updates.push(target.node_id)
-    }
-  }
-  if !updates.is_empty() {
-    ignore(self.pool_service_authority(pool, updates, true))
-  }
-  // Persist intent before writing outliers so a later save can finish an
-  // interrupted update without changing the services' desired lifecycle.
-  match change {
-    Tune(tuning) => pool.set_tuning(tuning)
-    SetSpeculativeTokens(tokens) => pool.set_speculative_tokens(tokens)
-  }
-  for node in updates {
-    pool.apply_replica_settings(node, change)
-  }
-}

@@ -31,6 +31,7 @@ spec:
                     app: lunanexa-control
                 topologyKey: kubernetes.io/hostname
       securityContext:
+        fsGroup: 65532
         runAsNonRoot: true
         seccompProfile:
           type: RuntimeDefault
@@ -348,19 +349,23 @@ spec:
                 configMapKeyRef:
                   name: lunanexa-control-config
                   key: controller-epoch
-            - name: LUNANEXA_RUNTIME_ENDPOINT
+            - name: LUNANEXA_ALLOW_HTTP_LOOPBACK
+              value: "0"
+            - name: LUNANEXA_RUNTIME_PROTOCOL
+              value: lunaflux-promoted-chat-v1
+            - name: LUNANEXA_RUNTIME_CREDENTIAL
               valueFrom:
-                configMapKeyRef:
-                  name: lunanexa-control-config
-                  key: runtime-endpoint
-            - name: LUNANEXA_RUNTIME_ENDPOINTS_PATH
-              value: /etc/lunanexa/runtime-routes/endpoints.json
-            - name: LUNANEXA_EXTERNAL_TEXT_ROUTE_JSON
-              valueFrom:
-                configMapKeyRef:
-                  name: lunanexa-control-config
-                  key: external-text-route
-                  optional: true
+                secretKeyRef:
+                  name: lunanexa-lunaflux-bearer
+                  key: token
+            - name: LUNANEXA_LUNAFLUX_POLICY_FILE
+              value: /etc/lunanexa/lunaflux/policy.json
+            - name: LUNANEXA_LUNAFLUX_ROUTE_FILE
+              value: /etc/lunanexa/lunaflux/route.json
+            - name: LUNANEXA_LUNAFLUX_RECEIPTS_FILE
+              value: /etc/lunanexa/lunaflux/receipts.json
+            - name: LUNANEXA_LUNAFLUX_VERIFIER_KEY_FILE
+              value: /etc/lunanexa/lunaflux/verifier.key
             - name: LUNANEXA_SHARED_TRIAL_OFFERINGS_JSON
               valueFrom:
                 configMapKeyRef:
@@ -385,26 +390,6 @@ spec:
                   name: lunanexa-runtime-control
                   key: token
                   optional: true
-            - name: LUNANEXA_RUNTIME_VERSION
-              valueFrom:
-                configMapKeyRef:
-                  name: lunanexa-control-config
-                  key: runtime-version
-            - name: LUNANEXA_RUNTIME_IMAGE_DIGEST
-              valueFrom:
-                configMapKeyRef:
-                  name: lunanexa-control-config
-                  key: runtime-image-digest
-            - name: LUNANEXA_MODEL_ARTIFACT_DIGEST
-              valueFrom:
-                configMapKeyRef:
-                  name: lunanexa-control-config
-                  key: model-artifact-digest
-            - name: LUNANEXA_RUNTIME_CREDENTIAL
-              valueFrom:
-                secretKeyRef:
-                  name: lunanexa-control-credentials
-                  key: runtime-token
             - name: LUNANEXA_OPERATOR_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -512,8 +497,8 @@ spec:
             - name: media-bindings
               mountPath: /etc/lunanexa/media-bindings
               readOnly: true
-            - name: runtime-endpoints
-              mountPath: /etc/lunanexa/runtime-routes
+            - name: lunaflux-approval
+              mountPath: /etc/lunanexa/lunaflux
               readOnly: true
             - name: admin-settings
               mountPath: /etc/lunanexa/admin-policy
@@ -536,9 +521,27 @@ spec:
         - name: media-bindings
           configMap:
             name: lunanexa-h3-media-bindings
-        - name: runtime-endpoints
-          configMap:
-            name: lunanexa-runtime-endpoints
+        - name: lunaflux-approval
+          projected:
+            defaultMode: 0440
+            sources:
+              - configMap:
+                  name: lunanexa-lunaflux-candidate
+                  items:
+                    - key: route.json
+                      path: route.json
+              - secret:
+                  name: lunanexa-lunaflux-approvals
+                  items:
+                    - key: policy.json
+                      path: policy.json
+                    - key: receipts.json
+                      path: receipts.json
+              - secret:
+                  name: lunanexa-lunaflux-verifier
+                  items:
+                    - key: verifier.key
+                      path: verifier.key
         - name: admin-settings
           configMap:
             name: lunanexa-admin-settings

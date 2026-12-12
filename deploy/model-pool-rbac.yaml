@@ -8,7 +8,7 @@ metadata:
 rules:
   - apiGroups: [apps]
     resources: [deployments]
-    resourceNames: [event-qwen-176, qwen3-llm, event-qwen-178, event-qwen-179, minimaxh3-fl2va]
+    resourceNames: [minimaxh3-fl2va]
     verbs: [get, patch]
   - apiGroups: [""]
     resources: [pods]

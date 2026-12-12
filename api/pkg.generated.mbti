@@ -241,12 +241,12 @@ pub async fn ApiService::with_hosted_api(Self, HostedApiConfig, Map[String, Stri
 pub fn ApiService::with_inference_rate_card(Self, @commercial.RateCard) -> Self raise Failure
 pub fn ApiService::with_lease_helper_receipt_secret(Self, String) -> Self raise Failure
 pub fn ApiService::with_legacy_unbound_access_for_local_testing(Self) -> Self
+pub fn ApiService::with_lunaflux_event_pool(Self, Array[@runtimes.OpenAiTextRuntime]) -> Self raise
 pub fn ApiService::with_machine_commerce_store(Self, @vectie/lunanexa/machinecommerce/store.MachineCommerceStore) -> Self
 pub fn ApiService::with_machine_helper_adapter_evidence(Self, @nodelease.MachineHelperAdapterReadinessEvidence) -> Self raise Failure
 pub fn ApiService::with_media_jobs(Self, @jobs.JobStore, Array[MediaBinding]) -> Self raise
 pub fn ApiService::with_media_templates(Self, @jobs.JobStore, Array[MediaTemplateBinding]) -> Self raise
 pub async fn ApiService::with_model_benchmark_json(Self, String?) -> Self
-pub async fn ApiService::with_model_pool_json(Self, String?) -> Self
 pub fn ApiService::with_model_source_adapter(Self, String, String) -> Self raise Failure
 pub fn ApiService::with_notification_delivery_adapter_configured(Self, Bool) -> Self
 pub fn ApiService::with_notification_store(Self, @vectie/lunanexa/notifications/store.NotificationStore) -> Self

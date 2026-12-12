@@ -115,9 +115,6 @@ spec:
             - --disable-auto-launch
             - --disable-api-nodes
             - --disable-all-custom-nodes
-            - --whitelist-custom-nodes
-            - ComfyUI-vLLM-Omni
-            - lunanexa-h3
             - --user-directory
             - /workspace/user
             - --temp-directory
@@ -149,33 +146,11 @@ spec:
               port: 8188
             periodSeconds: 5
           volumeMounts:
-            - name: comfyui-vllm-omni-patches
-              mountPath: /opt/ComfyUI/custom_nodes/ComfyUI-vLLM-Omni/comfyui_vllm_omni/utils/api_client.py
-              subPath: api_client.py
-              readOnly: true
-            - name: comfyui-vllm-omni-patches
-              mountPath: /opt/ComfyUI/custom_nodes/ComfyUI-vLLM-Omni/comfyui_vllm_omni/nodes.py
-              subPath: nodes.py
-              readOnly: true
-            - name: comfyui-vllm-omni-patches
-              mountPath: /opt/ComfyUI/custom_nodes/ComfyUI-vLLM-Omni/comfyui_vllm_omni/utils/video_transport.py
-              subPath: video_transport.py
-              readOnly: true
-            - name: lunanexa-h3-templates
-              mountPath: /opt/ComfyUI/custom_nodes/lunanexa-h3
-              readOnly: true
             - name: workspace
               mountPath: /workspace
             - name: tmp
               mountPath: /tmp
       volumes:
-        - name: comfyui-vllm-omni-patches
-          configMap:
-            name: comfyui-vllm-omni-patches
-        - name: lunanexa-h3-templates
-          hostPath:
-            path: /data/models/comfyui-templates/lunanexa-h3
-            type: Directory
         - name: workspace
           persistentVolumeClaim:
             claimName: comfyui-public-demo

@@ -343,16 +343,28 @@ async fn ApiService::attested_text_assignment_route(
     is Some(endpoint) else {
     return None
   }
-  let adapter = @runtimes.OpenAiTextRuntime::attested_chat(
-    policy, endpoint, assignment, model, now,
-  )
+  let (adapter, origin) = if assignment.runtime.name == "lunaflux" {
+    guard self.runtime.matches_lunaflux_endpoint(endpoint) &&
+      self.runtime.allows_managed_assignment(
+        assignment, model, heartbeat, self.store.controller_epoch(),
+      ) else { return None }
+    (self.runtime, "https://\{endpoint.address}:\{endpoint.port}")
+  } else {
+    if self.runtime.uses_signed_lunaflux() { return None }
+    (
+      @runtimes.OpenAiTextRuntime::attested_chat(
+        policy, endpoint, assignment, model, now,
+      ),
+      "http://\{endpoint.address}:\{endpoint.port}",
+    )
+  }
   Some(
     (
       {
         model_alias: model,
         tenant_ref,
         node_id: assignment.node_id,
-        origin: "http://\{endpoint.address}:\{endpoint.port}",
+        origin,
         served_model: model,
         credential: "",
         runtime: adapter,
@@ -533,7 +545,10 @@ async fn ApiService::company_model_verify(
     output_format: "text",
     trace_token: candidate.assignment_id,
   }
-  let result = @async.with_timeout(30000, () => route.runtime.invoke(request))
+  let node = if route.runtime.uses_direct_node_routing() { route.node_id } else { "" }
+  let result = @async.with_timeout(30000, () =>
+    route.runtime.invoke_at(request, node),
+  )
   guard result.artifact_digest == candidate.artifact_digest &&
     verified_candidate_output(result.output) else {
     raise Failure("candidate answer incomplete or incorrect")

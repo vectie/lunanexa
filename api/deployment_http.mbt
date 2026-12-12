@@ -228,6 +228,12 @@ async fn ApiService::deployment_planning_context(
             self.global_settings.control_timing.heartbeat_timeout_ms,
           ),
         )
+        let node = if node.runtime_names.contains("lunaflux") &&
+          !self.runtime.allows_lunaflux_node(node.node_id, node.architecture) {
+          { ..node, runtime_names: node.runtime_names.filter(name => name != "lunaflux"), }
+        } else {
+          node
+        }
         if self.node_has_service_allocation(heartbeat.node_id) {
           { ..node, state: Cordoned, }
         } else if self.scheduler is Some(scheduler) &&
@@ -346,6 +352,24 @@ async fn ApiService::publish_planned_assignment_locked(
 }
 
 ///|
+async fn ApiService::lunaflux_placement_allowed(
+  self : ApiService,
+  assignment : @contracts.DesiredAssignment,
+  now : Int64,
+) -> Bool {
+  if assignment.runtime.name != "lunaflux" {
+    return !self.runtime.uses_signed_lunaflux() ||
+      !assignment.runtime.capabilities.contains(TextGenerate)
+  }
+  let epoch = self.store.controller_epoch()
+  self.store.heartbeats().any(beat => {
+    beat.timestamp_unix_ms <= now &&
+    now - beat.timestamp_unix_ms <= self.global_settings.control_timing.heartbeat_timeout_ms &&
+    self.runtime.allows_lunaflux_placement(assignment, beat, epoch)
+  })
+}
+
+///|
 async fn ApiService::review_assignment(
   self : ApiService,
   unsigned : @contracts.DesiredAssignment,
@@ -420,6 +444,11 @@ async fn ApiService::review_assignment(
       "registry rejected deployment",
     )
   }
+  if !self.lunaflux_placement_allowed(unsigned, now) {
+    raise @deployment.DeploymentError::InvalidState(
+      "runtime placement does not match an approved node route",
+    )
+  }
   if self.exclusive_lease_store is Some(leases) &&
     leases.node_blocks_managed_placement(unsigned.node_id) {
     raise @deployment.DeploymentError::InvalidState(
@@ -488,6 +517,37 @@ async fn ApiService::remove_deployment_assignments(
 }
 
 ///|
+async fn ApiService::deployment_runtime_ready(
+  self : ApiService,
+  operation : @deployment.DeploymentOperation,
+  now : Int64,
+) -> Bool {
+  let assignments = self.store.assignments()
+  let beats = self.store.heartbeats()
+  guard @controller.deployment_operation_ready(operation, assignments, beats, now) else {
+    return false
+  }
+  guard operation.plan.template is Some(template) &&
+    template.runtime.name == "lunaflux" else {
+    return true
+  }
+  guard self.runtime.allows_managed_target(
+    template.runtime, template.model_selector, template.architecture,
+  ) && template.artifact.digest == self.runtime.artifact_digest() &&
+    operation.assignment_ids is [id] &&
+    assignments.iter().find_first(a => a.assignment_id == id) is Some(assignment) else {
+    return false
+  }
+  let epoch = self.store.controller_epoch()
+  beats.any(beat => {
+    beat.timestamp_unix_ms <= now &&
+    self.runtime.allows_managed_assignment(
+      assignment, template.model_selector, beat, epoch,
+    )
+  }) && self.runtime.lunaflux_readiness() == Some(true)
+}
+
+///|
 async fn ApiService::reconcile_deployment_operation(
   self : ApiService,
   operation : @deployment.DeploymentOperation,
@@ -498,12 +558,7 @@ async fn ApiService::reconcile_deployment_operation(
   let readiness_lost = "runtime readiness lost or assignment lease expired"
   if current.state == Ready ||
     (current.state == Degraded && current.message == readiness_lost) {
-    let ready = @controller.deployment_operation_ready(
-      current,
-      self.store.assignments(),
-      self.store.heartbeats(),
-      now,
-    )
+    let ready = self.deployment_runtime_ready(current, now)
     if current.state == Ready && !ready {
       current = deployments.transition(
         current.operation_id,
@@ -522,14 +577,27 @@ async fn ApiService::reconcile_deployment_operation(
     return current
   }
   if current.state == Planned {
+    // A node heartbeat can observe the same plan while the create request is
+    // publishing it. Serialize publication and the durable transition together.
+    // A second pass must not issue a different lease for the same generation
+    // and then tear down the winner's valid signed assignment.
+    self.resource_mutex.acquire()
+    defer self.resource_mutex.release()
+    guard deployments.operation(current.operation_id) is Some(live) else {
+      raise @deployment.DeploymentError::InvalidState(current.operation_id)
+    }
+    if live.state != Planned {
+      return live
+    }
+    current = live
     let assignments = @controller.deployment_assignments(
       current,
       self.store.controller_epoch(),
-      now,
+      @async.now(),
     )
     try {
       for assignment in assignments {
-        self.publish_planned_assignment(assignment)
+        self.publish_planned_assignment_locked(assignment)
       }
       self.remove_deployment_assignments(
         current.deployment_id,
@@ -539,7 +607,7 @@ async fn ApiService::reconcile_deployment_operation(
         current.operation_id,
         Reconciling,
         "signed assignments published; waiting for runtime readiness",
-        now,
+        @async.now(),
       )
     } catch {
       _ => {
@@ -554,12 +622,7 @@ async fn ApiService::reconcile_deployment_operation(
     }
   }
   if current.state == Reconciling &&
-    @controller.deployment_operation_ready(
-      current,
-      self.store.assignments(),
-      self.store.heartbeats(),
-      @async.now(),
-    ) {
+    self.deployment_runtime_ready(current, @async.now()) {
     current = deployments.transition(
       current.operation_id,
       Ready,

@@ -199,6 +199,14 @@ pub fn lunaflux_invocation_approval_digest(
   candidate : LunaFluxCandidateManifest,
   serving : LunaFluxServingContract,
 ) -> String {
+  // Domain separation prevents a valid Responses receipt from authorizing
+  // a Chat route, even when both share the same image and listener.
+  if serving.invocation_protocol == OpenAiChatNoCacheV1 {
+    return lunaflux_promotion_sha256(
+      "lunanexa.lunaflux.chat-no-cache-approval.v1",
+      "\{lunaflux_candidate_manifest_digest(candidate)}|\{lunaflux_control_contract_digest(serving)}|\{serving.invocation_path}|\{serving.invocation_contract_digest}",
+    )
+  }
   lunaflux_promotion_sha256(
     "lunanexa.lunaflux.invocation-approval.v1",
     "\{lunaflux_candidate_manifest_digest(candidate)}|\{lunaflux_control_contract_digest(serving)}|\{serving.invocation_contract_digest}",

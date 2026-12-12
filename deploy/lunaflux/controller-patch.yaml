@@ -1,0 +1,13 @@
+# Optional single-input Responses instead of the default signed Chat route.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lunanexa-control
+spec:
+  template:
+    spec:
+      containers:
+        - name: control
+          env:
+            - name: LUNANEXA_RUNTIME_PROTOCOL
+              value: lunaflux-promoted-responses-v1

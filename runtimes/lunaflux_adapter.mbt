@@ -20,11 +20,22 @@ pub fn LunaFluxAdapterAuthority::openai_text_runtime(
   self : LunaFluxAdapterAuthority,
   credential_value : String,
 ) -> OpenAiTextRuntime raise RemoteRuntimeError {
-  if credential_value.trim() == "" ||
-    credential_value.contains_char(' ') ||
-    credential_value.contains_char('\t') ||
-    credential_value.contains_char('\n') ||
-    credential_value.contains_char('\r') {
+  guard self.invocation_path == "/v1/responses" else {
+    raise InvalidNodeRouting(
+      "LunaFlux Chat requires its signed node and model binding",
+    )
+  }
+  self.bound_transport(credential_value)
+}
+
+///|
+fn LunaFluxAdapterAuthority::bound_transport(
+  self : Self,
+  credential_value : String,
+) -> OpenAiTextRuntime raise RemoteRuntimeError {
+  if credential_value == "" ||
+    credential_value.length() > 4096 ||
+    !credential_value.all(c => c >= '!' && c <= '~') {
     raise InvalidUpstreamResponse(
       "deployment bearer credential must be non-empty and contain no whitespace",
     )
@@ -35,15 +46,14 @@ pub fn LunaFluxAdapterAuthority::openai_text_runtime(
     self.runtime.version,
     self.runtime.image_digest,
     self.model_artifact_digest,
-  )
+  ).with_lunaflux_streaming_responses()
 }
 
 ///|
 /// Opaque LunaNexa-side capability for one exactly approved LunaFlux rollout.
 ///
 /// This is not a serialized deployment template. It can only be derived from
-/// `LunaFluxAdapterAuthority`, whose production constructor remains private
-/// until a controller-authenticated approval verifier exists.
+/// `LunaFluxAdapterAuthority`, derived from authenticated approvals.
 pub struct LunaFluxOpaqueAdapter {
   priv authority : LunaFluxAdapterAuthority
   priv contract_digest : String

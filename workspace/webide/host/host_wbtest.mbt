@@ -241,6 +241,7 @@ test "workspace desired state is deterministic, private and CPU-only" {
   assert_false(desired.contains("--base-directory"))
   assert_true(desired.contains("--disable-api-nodes"))
   assert_true(desired.contains("--disable-all-custom-nodes"))
+  assert_false(desired.contains("--whitelist-custom-nodes"))
   assert_true(desired.contains("--enable-assets"))
   assert_true(desired.contains("sqlite:////workspace/user/comfyui.db"))
   assert_true(desired.contains("initialize-workspace"))
@@ -278,33 +279,17 @@ async test "workspace initialization preserves user edits and refuses symlink di
   let path = root + "/user/default/workflows/LunaNexa Video - video.h3.json"
   let initial = @fs.read_file(path).text()
   assert_false(@fs.exists(root + "/.lunanexa-bootstrap/staged.json"))
-  assert_true(initial.contains("VLLMOmniGenerateVideo"))
-  assert_true(initial.contains("http://127.0.0.1:8189/v1"))
+  assert_false(initial.contains("http://"))
+  assert_false(initial.contains("https://"))
   assert_false(initial.contains("api_secret"))
   let rendered = @json.parse(initial)
   guard rendered is { "nodes": Array(nodes), "links": Array(links), .. } else {
     fail("initial workflow has no executable graph")
   }
-  let generator = nodes
-    .iter()
-    .find_first(node => node is { "type": String("VLLMOmniGenerateVideo"), .. })
-    .unwrap()
-  guard generator
-    is {
-      "widgets_values": Array(
-        [String("http://127.0.0.1:8189/v1"), String("video.h3"), ..],
-      ),
-      ..
-    } else {
-    fail("initial workflow must use the delivery grant model")
-  }
-  assert_true(
-    nodes.any(node => {
-      node is { "type": String("VLLMOmniDiffusionSampling"), .. }
-    }),
-  )
-  assert_true(nodes.any(node => node is { "type": String("SaveVideo"), .. }))
-  assert_true(links.contains(([2, 3, 0, 1, 1, "SAMPLING_PARAMS"] : Json)))
+  assert_eq(nodes.length(), 2)
+  assert_true(nodes[0] is { "type": String("LoadVideo"), .. })
+  assert_true(nodes[1] is { "type": String("SaveVideo"), .. })
+  assert_eq(links.length(), 1)
   assert_true(links.contains(([1, 1, 0, 2, 0, "VIDEO"] : Json)))
   @fs.write_file(
     root + "/input/customer.png",
@@ -321,25 +306,13 @@ async test "workspace initialization preserves user edits and refuses symlink di
   assert_eq(@fs.read_file(path).text(), "user-owned-workflow")
   let next = root +
     "/user/default/workflows/LunaNexa Video - video.another-approved-model.json"
-  guard @json.parse(@fs.read_file(next).text())
-    is { "nodes": Array(next_nodes), .. } else {
-    fail("next delivery must get its own workflow")
-  }
+  let next_workflow = @json.parse(@fs.read_file(next).text())
   assert_true(
-    next_nodes.any(node => {
-      node
-      is {
-        "type": String("VLLMOmniGenerateVideo"),
-        "widgets_values": Array(
-          [
-            String("http://127.0.0.1:8189/v1"),
-            String("video.another-approved-model"),
-            ..,
-          ],
-        ),
-        ..
-      }
-    }),
+    next_workflow
+    is {
+      "extra": { "workspace_model": String("video.another-approved-model"), .. },
+      ..
+    },
   )
   initialize_workspace(root, "video.another-approved-model")
   assert_eq(@fs.read_file(path).text(), "user-owned-workflow")

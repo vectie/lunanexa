@@ -244,8 +244,11 @@ async fn probe_lunaflux_control_endpoint(
   url : String,
   expected_body : String,
 ) -> Unit {
-  let (response, body) = @http.get(url)
-  if response.code != 200 || body.text() != expected_body {
+  let (response, stream) = @http.get_stream(url)
+  defer stream.close()
+  if response.code != 200 ||
+    stream.read_exactly(expected_body.length()) != @utf8.encode(expected_body) ||
+    stream.read_some(max_len=1) is Some(_) {
     raise LunaFluxRuntimeDiscoveryError::ControlProbeFailed
   }
 }

@@ -85,9 +85,11 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-moon build cmd/control cmd/sim-node cmd/sim-runtime cmd/sim-seed --target native
-native_build_dir="$repo_root/_build/native/debug/build/vectie/lunanexa/cmd"
-control_binary="$native_build_dir/control/control.exe"
+target_dir=${LUNANEXA_NATIVE_TARGET_DIR:-"$repo_root/_build"}
+moon test --target native --strip --build-only --target-dir "$target_dir" cmd/control/simulation_wbtest.mbt
+moon build cmd/sim-node cmd/sim-runtime cmd/sim-seed --target native --debug --strip --target-dir "$target_dir"
+native_build_dir="$target_dir/native/debug/build/vectie/lunanexa/cmd"
+control_binary="$target_dir/native/debug/test/vectie/lunanexa/cmd/control/control.whitebox_test.exe"
 node_binary="$native_build_dir/sim-node/sim-node.exe"
 runtime_binary="$native_build_dir/sim-runtime/sim-runtime.exe"
 seed_binary="$native_build_dir/sim-seed/sim-seed.exe"
@@ -148,7 +150,7 @@ start_controller() {
     LUNANEXA_DEPLOYMENT_PATH="$simulation_directory/deployments.json" \
     LUNANEXA_EXCLUSIVE_LEASE_PATH="$simulation_directory/exclusive-leases.json" \
     LUNANEXA_REQUIRE_WORKSPACE_LEASE=1 \
-    LUNANEXA_RUNTIME_ENDPOINT='http://127.0.0.1:1/v1/responses' \
+    LUNANEXA_SIMULATION_CONTROLLER=1 \
     LUNANEXA_RUNTIME_ENDPOINTS_PATH="$simulation_directory/runtime-endpoints.json" \
     LUNANEXA_RUNTIME_CREDENTIAL="$runtime_token" \
     LUNANEXA_RUNTIME_VERSION='sim-runtime-v1' \
@@ -178,7 +180,7 @@ start_controller() {
     LUNANEXA_COSIGN_PUBLIC_KEY_PATH="$simulation_directory/cosign.pub" \
     LUNANEXA_COSIGN_TRUSTED_ROOT_PATH="$simulation_directory/trusted-root.json" \
     LUNANEXA_RUNTIME_CONCURRENCY=1 \
-    "$control_binary" >>"$simulation_directory/controller-epoch-$epoch.log" 2>&1 &
+    "$control_binary" simulation_wbtest.mbt:0-1 >>"$simulation_directory/controller-epoch-$epoch.log" 2>&1 &
   control_pid=$!
 }
 

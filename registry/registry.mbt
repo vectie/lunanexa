@@ -602,6 +602,8 @@ pub fn ModelRegistry::scheduling_target(
   self : ModelRegistry,
   selector : String,
   capability : @contracts.Capability,
+  adapter_image? : String,
+  lunaflux? : Bool,
 ) -> SchedulingTarget? {
   guard self.aliases.get(selector) is Some(alias_record) else { return None }
   guard self.models.get(model_key(alias_record.model_id, alias_record.version))
@@ -619,12 +621,20 @@ pub fn ModelRegistry::scheduling_target(
       value == capability
     }) &&
     runtime.version == evaluation.benchmark.runtime_version &&
+    adapter_image.map_or(true, digest => runtime.image_digest == digest) &&
+    lunaflux.map_or(true, enabled => (runtime.name == "lunaflux") == enabled) &&
     runtime.architectures.any(architecture => {
       model.compatible_architectures.any(value => value == architecture)
     }) &&
     self.deployment_allowed(model.artifact.digest, runtime) => runtime
   ]
   runtimes.sort_by((left, right) => {
+    // Prefer the native text runtime among otherwise eligible targets.
+    // An explicit comparator is filtered by adapter identity above.
+    if capability == TextGenerate &&
+      (left.name == "lunaflux") != (right.name == "lunaflux") {
+      return if left.name == "lunaflux" { -1 } else { 1 }
+    }
     let by_name = left.name.compare(right.name)
     if by_name != 0 {
       by_name

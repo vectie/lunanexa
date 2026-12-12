@@ -3945,6 +3945,24 @@ fn template_draft_for_model(
     ""
   }
   let size_bytes = template_artifact_size(state, row.artifact_uri)
+  // Only prefill an unambiguous registered profile. Keep manual choices,
+  // including an explicitly selected comparison runtime.
+  let compatible = row.compatibility.split(", ").to_array()
+  let native = state.registered_runtimes.filter(runtime =>
+    runtime.name == "lunaflux" &&
+    runtime.capabilities == [TextGenerate] &&
+    !runtime.supports_multi_node &&
+    !runtime.supports_batching &&
+    runtime.architectures.any(arch => compatible.contains(arch))
+  )
+  let draft = if draft.runtime_name == "" && draft.runtime_image_digest == "" &&
+    draft.runtime_version == "" && draft.capability == TextGenerate &&
+    native is [runtime] &&
+    runtime.architectures.iter().find_first(arch => compatible.contains(arch)) is Some(architecture) {
+    { ..template_draft_for_runtime(state, @ui.runtime_key(runtime)), architecture, }
+  } else {
+    draft
+  }
   // The registry alias is the name workloads address; a model without one is
   // still shaped like a selector by its own id. Either way the preflight has
   // the last word on whether the alias is approved.
@@ -4003,6 +4021,13 @@ fn template_draft_for_runtime(
     runtime_name: runtime.name,
     runtime_version: runtime.version,
     runtime_image_digest: runtime.image_digest,
+    readiness_path: if runtime.name == "lunaflux" {
+      "/readyz"
+    } else if draft.runtime_name == "lunaflux" && draft.readiness_path == "/readyz" {
+      "/health"
+    } else {
+      draft.readiness_path
+    },
     runtime_architectures: runtime.architectures.join(", "),
     architecture: if runtime.architectures.length() > 0 {
       runtime.architectures[0]

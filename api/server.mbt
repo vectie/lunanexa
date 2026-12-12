@@ -2305,7 +2305,11 @@ async fn ApiService::schedule_and_admit(
     }
     return (None, [route.node_id])
   }
-  guard registry.scheduling_target(request.model_selector, request.capability)
+  guard registry.scheduling_target(
+    request.model_selector, request.capability,
+    adapter_image=self.runtime.image_digest(),
+    lunaflux=self.runtime.uses_signed_lunaflux(),
+  )
     is Some(target) else {
     return (
       Some(
@@ -2342,11 +2346,15 @@ async fn ApiService::schedule_and_admit(
       [],
     )
   }
-  guard target.model.compatible_architectures.get(0) is Some(architecture) else {
+  guard target.model.compatible_architectures.iter().find_first(architecture =>
+    self.runtime.allows_managed_target(
+      target.runtime, request.model_selector, architecture,
+    )
+  ) is Some(architecture) else {
     return (
       Some(
         api_error(
-          409, "NoPlacement", "approved model has no compatible architecture", false,
+          409, "NoPlacement", "approved model has no compatible serving target", false,
         ),
       ),
       [],
@@ -2365,15 +2373,23 @@ async fn ApiService::schedule_and_admit(
     )
   }
   let assignments = self.store.assignments()
+  let flux_epoch = if target.runtime.name == "lunaflux" {
+    self.store.controller_epoch()
+  } else {
+    0L
+  }
   let nodes = [
     for heartbeat in self.store.heartbeats() if (
       event is None || event_nodes.contains(heartbeat.node_id)
     ) &&
     shared_trial_node_matches(shared_trial, heartbeat.node_id) => {
       let ready_models = if self.runtime.uses_direct_node_routing() {
-        if assignments.any(assignment => {
+        if self.runtime.has_node_endpoint(heartbeat.node_id) && assignments.any(assignment => {
             assignment.node_id == heartbeat.node_id &&
             assignment.artifact.digest == target.model.artifact.digest &&
+            self.runtime.allows_managed_assignment(
+              assignment, request.model_selector, heartbeat, flux_epoch,
+            ) &&
             assignment.runtime.name == target.runtime.name &&
             assignment.runtime.version == target.runtime.version &&
             assignment.runtime.image_digest == target.runtime.image_digest &&
@@ -2563,7 +2579,8 @@ async fn ApiService::invoke_with_bounded_retry(
   evidence : DispatchEvidence,
 ) -> (@runtimes.RuntimeInvocationResult, String) {
   if self.dispatch_text_route(request, routing_nodes, evidence) is Some(route) {
-    return (route.runtime.invoke(request), route.node_id)
+    let node = if route.runtime.uses_direct_node_routing() { route.node_id } else { "" }
+    return (route.runtime.invoke_at(request, node), route.node_id)
   }
   let primary = routing_nodes.get(0).unwrap_or("")
   let alternate = routing_nodes.get(1).unwrap_or(primary)
@@ -2596,7 +2613,8 @@ async fn ApiService::invoke_stream_with_bounded_retry(
   on_chunk : async (Json) -> Unit,
 ) -> (@runtimes.RuntimeInvocationResult, String) {
   if self.dispatch_text_route(request, routing_nodes, evidence) is Some(route) {
-    return (route.runtime.invoke_stream(request, on_chunk), route.node_id)
+    let node = if route.runtime.uses_direct_node_routing() { route.node_id } else { "" }
+    return (route.runtime.invoke_stream_at(request, node, on_chunk), route.node_id)
   }
   let primary = routing_nodes.get(0).unwrap_or("")
   let alternate = routing_nodes.get(1).unwrap_or(primary)
@@ -5390,6 +5408,11 @@ async fn ApiService::dispatch_with_transport(
         return api_error(
           400, "InvalidRequest", "assignment security, resource, or lease constraints are invalid",
           false,
+        )
+      }
+      if !self.lunaflux_placement_allowed(assignment, now) {
+        return api_error(
+          409, "NoPlacement", "runtime placement does not match an approved node route", false,
         )
       }
       if self.exclusive_lease_store is Some(leases) &&

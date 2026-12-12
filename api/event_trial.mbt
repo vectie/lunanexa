@@ -29,7 +29,11 @@ async fn ApiService::event_trial_ready_nodes(
   guard self.runtime.uses_direct_node_routing() &&
     self.scheduler is Some(scheduler) &&
     self.registry is Some(registry) &&
-    registry.scheduling_target(policy.allowed_models[0], TextGenerate)
+    registry.scheduling_target(
+      policy.allowed_models[0], TextGenerate,
+      adapter_image=self.runtime.image_digest(),
+      lunaflux=self.runtime.uses_signed_lunaflux(),
+    )
     is Some(target) &&
     target.model.artifact.digest == self.runtime.artifact_digest() &&
     target.runtime.version == self.runtime.runtime_version() &&
@@ -37,6 +41,11 @@ async fn ApiService::event_trial_ready_nodes(
     return []
   }
   let assignments = self.store.assignments()
+  let flux_epoch = if target.runtime.name == "lunaflux" {
+    self.store.controller_epoch()
+  } else {
+    0L
+  }
   let held = scheduler.snapshot().node_reservations.unwrap_or([])
   let heartbeats = self.store.heartbeats()
   // Async authority reads above may have yielded while new heartbeats arrived.
@@ -57,6 +66,9 @@ async fn ApiService::event_trial_ready_nodes(
       is None &&
       assignments.any(a => {
         a.node_id == heartbeat.node_id &&
+        self.runtime.allows_managed_assignment(
+          a, policy.allowed_models[0], heartbeat, flux_epoch,
+        ) &&
         a.artifact.digest == target.model.artifact.digest &&
         a.runtime.name == target.runtime.name &&
         a.runtime.version == target.runtime.version &&
@@ -66,6 +78,9 @@ async fn ApiService::event_trial_ready_nodes(
       }) {
       let node = self.managed_scheduler_node(heartbeat, now)
       if node.state == Active &&
+        self.runtime.allows_managed_target(
+          target.runtime, policy.allowed_models[0], node.architecture,
+        ) &&
         target.model.compatible_architectures.contains(node.architecture) &&
         node.memory_free_mib >= target.model.minimum_memory_mib &&
         node.runtimes.contains(target.runtime.name) &&

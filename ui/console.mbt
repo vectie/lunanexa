@@ -385,7 +385,7 @@ pub fn empty_model_alias_draft() -> ModelAliasDraft {
 /// serving capability every model in this plane begins with.
 pub fn default_runtime_draft() -> RuntimeProfileDraft {
   {
-    name: "",
+    name: "lunaflux",
     version: "",
     image_digest: "",
     architecture: "nvidia-sm121",
@@ -866,7 +866,7 @@ fn template_field_specs() -> Array[TemplateFieldSpec] {
       TemplateRuntime,
       "Runtime name",
       "运行时名称",
-      "text-runtime",
+      "lunaflux",
       FreeText,
       "A registered runtime profile, up to 256 characters with no '@' and no '..'.",
       "已注册的运行时配置，最多 256 个字符，不能包含 '@' 或 '..'。",

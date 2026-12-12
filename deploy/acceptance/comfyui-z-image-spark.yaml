@@ -45,8 +45,6 @@ spec:
             - --disable-auto-launch
             - --disable-api-nodes
             - --disable-all-custom-nodes
-            - --whitelist-custom-nodes
-            - ComfyUI-vLLM-Omni
             - --user-directory
             - /workspace/user
             - --input-directory

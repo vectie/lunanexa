@@ -1,0 +1,102 @@
+----
+import {
+  "moonbitlang/async@0.22.11",
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/shell",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+/// Render only. No cluster command, private configuration or model access.
+async fn main {
+  let profile = match @env.args() {
+    [_] => "chat"
+    [_, profile] if ["chat", "responses", "chat-pool"].contains(profile) =>
+      profile
+    _ => fail("expected chat, responses or chat-pool")
+  }
+  let suffix = if profile == "chat" { "" } else { "-" + profile }
+  let root = @env.get_env_var("LUNANEXA_RENDER_DIR").unwrap_or("_build") +
+    "/lunaflux-controller" +
+    suffix
+  let protocol = if profile == "responses" {
+    "lunaflux-promoted-responses-v1"
+  } else {
+    "lunaflux-promoted-chat-v1"
+  }
+  if !@fs.exists(root) {
+    @fs.mkdir(root, recursive=true)
+  }
+  let patch = match profile {
+    "chat-pool" => "event-pool-patch.yaml"
+    "responses" => "controller-patch.yaml"
+    _ => ""
+  }
+  @fs.write_file(
+    root + "/controller.yaml",
+    @fs.read_file("deploy/controller.yaml"),
+  )
+  let source = @fs.read_file("deploy/lunaflux/kustomization.yaml").text()
+  let staged = if patch == "" {
+    source
+  } else {
+    @fs.write_file(
+      root + "/" + patch,
+      @fs.read_file("deploy/lunaflux/" + patch),
+    )
+    source + "\npatches:\n  - path: \{patch}\n"
+  }
+  @fs.write_file(root + "/kustomization.yaml", staged)
+  let result = @shell.Cmd("kubectl", ["kustomize", root]).output()
+  result.check()
+  let manifest = result.stdout()
+  for
+    token in [
+      "LUNANEXA_RUNTIME_ENDPOINT", "LUNANEXA_RUNTIME_IMAGE_DIGEST", "LUNANEXA_RUNTIME_VERSION",
+      "LUNANEXA_MODEL_ARTIFACT_DIGEST", "LUNANEXA_EXTERNAL_TEXT_ROUTE_JSON", "runtime-endpoints",
+      "/etc/lunanexa/runtime-routes", "kind: Secret",
+    ] {
+    guard !manifest.contains(token) else {
+      fail("Unexpected generic or inline configuration: " + token)
+    }
+  }
+  for
+    token in [
+      "kind: Deployment", "kind: Service", "replicas: 3", "runAsNonRoot: true", "readOnlyRootFilesystem: true",
+      "fsGroup: 65532", "external-managed", protocol, "LUNANEXA_RUNTIME_PROTOCOL",
+      "LUNANEXA_RUNTIME_CREDENTIAL", "LUNANEXA_LUNAFLUX_POLICY_FILE", "LUNANEXA_LUNAFLUX_ROUTE_FILE",
+      "LUNANEXA_LUNAFLUX_RECEIPTS_FILE", "LUNANEXA_LUNAFLUX_VERIFIER_KEY_FILE", "lunanexa-lunaflux-verifier",
+      "lunanexa-lunaflux-bearer", "lunanexa-lunaflux-approvals", "lunanexa-lunaflux-candidate",
+      "mountPath: /etc/lunanexa/lunaflux", "/etc/lunanexa/lunaflux/policy.json",
+      "/etc/lunanexa/lunaflux/verifier.key", "/etc/lunanexa/lunaflux/route.json",
+      "/etc/lunanexa/lunaflux/receipts.json",
+    ] {
+    guard manifest.contains(token) else {
+      fail("Missing LunaFlux controller requirement: " + token)
+    }
+  }
+  guard manifest.contains("LUNANEXA_LUNAFLUX_EVENT_POOL_DIR") ==
+    (profile == "chat-pool") else {
+    fail("LunaFlux event pool profile mismatch")
+  }
+  if profile == "chat-pool" {
+    for slot in 1..<=4 {
+      for name in ["candidate", "approvals", "verifier", "bearer"] {
+        guard manifest.contains("name: lunanexa-lunaflux-event-\{slot}-\{name}") else {
+          fail("Missing event authority for slot \{slot}")
+        }
+      }
+      for
+        file in [
+          "route.json", "policy.json", "receipts.json", "verifier.key", "bearer",
+        ] {
+        guard manifest.contains("path: \{slot}/\{file}") else {
+          fail("Missing event mount for slot \{slot}")
+        }
+      }
+    }
+  }
+  @fs.write_file(root + "/rendered.yaml", manifest)
+  println("Validated controller template: " + root + "/rendered.yaml")
+}

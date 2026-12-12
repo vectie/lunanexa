@@ -256,6 +256,23 @@ pub fn render_runtime(
     raise InvalidResource
   }
   let seen : Map[String, Bool] = Map([])
+  // A signed LunaFlux image terminates TLS on its approved runtime listener.
+  // Keep the generic probe unchanged for existing runtime images.
+  let probe : Map[String, Json] = {
+    "path": Json(assignment.health.readiness_path),
+    "port": Json(settings.runtime_port),
+  }
+  if assignment.runtime.name == "lunaflux" {
+    guard assignment.health.readiness_path == "/readyz" &&
+      assignment.runtime.capabilities == [TextGenerate] &&
+      !assignment.runtime.supports_multi_node &&
+      !assignment.runtime.supports_batching &&
+      assignment.group is None &&
+      !assignment.devices.is_empty() else {
+      raise InvalidResource
+    }
+    probe["scheme"] = "HTTPS"
+  }
   for device in assignment.devices {
     if seen.contains(device) {
       raise InvalidResource
@@ -495,10 +512,7 @@ pub fn render_runtime(
             { "name": "runtime", "containerPort": Json(settings.runtime_port) },
           ],
           "readinessProbe": {
-            "httpGet": {
-              "path": Json(assignment.health.readiness_path),
-              "port": Json(settings.runtime_port),
-            },
+            "httpGet": Json::object(probe),
             "periodSeconds": Json(assignment.health.interval_ms / 1000),
             "timeoutSeconds": 1,
             "failureThreshold": Json(assignment.health.failure_threshold),

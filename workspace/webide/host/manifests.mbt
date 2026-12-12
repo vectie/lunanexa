@@ -239,10 +239,10 @@ fn WorkspaceHost::resources(
               "command": ["python3", "/opt/ComfyUI/main.py"],
               "args": [
                 "--cpu", "--listen", "0.0.0.0", "--port", "8188", "--disable-auto-launch",
-                "--disable-api-nodes", "--disable-all-custom-nodes", "--whitelist-custom-nodes",
-                "ComfyUI-vLLM-Omni", "--user-directory", "/workspace/user", "--temp-directory",
-                "/tmp/comfyui", "--input-directory", "/workspace/input", "--output-directory",
-                "/workspace/output", "--enable-assets", "--database-url", "sqlite:////workspace/user/comfyui.db",
+                "--disable-api-nodes", "--disable-all-custom-nodes", "--user-directory",
+                "/workspace/user", "--temp-directory", "/tmp/comfyui", "--input-directory",
+                "/workspace/input", "--output-directory", "/workspace/output", "--enable-assets",
+                "--database-url", "sqlite:////workspace/user/comfyui.db",
               ],
               "env": [
                 { "name": "PYTHONDONTWRITEBYTECODE", "value": "1" },

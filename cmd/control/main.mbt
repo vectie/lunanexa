@@ -6,22 +6,6 @@ fn required_environment(name : String) -> String raise {
   value
 }
 
-///|
-/// Exact external-serving binding supplied by the deployment operator.
-#derive(FromJson)
-priv struct ExternalTextRouteConfig {
-  model_alias : String
-  tenant_ref : String
-  node_id : String
-  origin : String
-  served_model : String
-  runtime_version : String
-  image_digest : String
-  artifact_digest : String
-  native_revision : String?
-  text_chat_completions : Bool?
-}
-
 ///| Optional readiness attestations are strict booleans. Typos must not turn
 
 ///|
@@ -527,9 +511,9 @@ fn validate_external_ha_postgres(database_url : String) -> Unit raise {
         )
       }
     Some("development-single-instance") =>
-      if @env.get_env_var("LUNANEXA_ALLOW_HTTP_LOOPBACK") != Some("1") {
+      if @env.get_env_var("LUNANEXA_ALLOW_DEVELOPMENT_DATABASE") != Some("1") {
         raise Failure::Failure(
-          "development-single-instance PostgreSQL is allowed only in the explicit loopback development profile",
+          "development-single-instance PostgreSQL is allowed only in the explicit development database profile",
         )
       }
     _ =>
@@ -594,7 +578,17 @@ async fn monitor_controller_leadership(
 
 ///|
 async fn main {
+  // Verify the route before any leadership, reconciliation or public traffic.
+  run_controller(configured_text_runtime())
+}
+
+///|
+async fn run_controller(provider : @runtimes.OpenAiTextRuntime) -> Unit {
   let global_settings = load_global_admin_settings()
+  let runtime = provider.with_response_budgets(
+    global_settings.request_budgets.runtime_stream_event_bytes,
+    global_settings.request_budgets.runtime_stream_total_bytes,
+  )
   let address = @env.get_env_var("LUNANEXA_LISTEN_ADDRESS").unwrap_or(
     "127.0.0.1:8080",
   )
@@ -745,30 +739,6 @@ async fn main {
       "LUNANEXA_REQUIRE_MODEL_EVALUATION",
     ).unwrap_or("0") ==
     "1"
-  let runtime_endpoint = required_environment("LUNANEXA_RUNTIME_ENDPOINT")
-  let mut runtime = @runtimes.OpenAiTextRuntime::new(
-    runtime_endpoint,
-    required_environment("LUNANEXA_RUNTIME_CREDENTIAL"),
-    required_environment("LUNANEXA_RUNTIME_VERSION"),
-    required_environment("LUNANEXA_RUNTIME_IMAGE_DIGEST"),
-    required_environment("LUNANEXA_MODEL_ARTIFACT_DIGEST"),
-    allow_http_loopback=@env.get_env_var("LUNANEXA_ALLOW_HTTP_LOOPBACK") ==
-      Some("1"),
-  ).with_response_budgets(
-    global_settings.request_budgets.runtime_stream_event_bytes,
-    global_settings.request_budgets.runtime_stream_total_bytes,
-  )
-  match @env.get_env_var("LUNANEXA_RUNTIME_PROTOCOL") {
-    Some("lunaflux-responses-sse-v1") =>
-      runtime = runtime.with_lunaflux_streaming_responses()
-    None | Some("") => ()
-    Some(value) =>
-      raise Failure::Failure("unsupported LUNANEXA_RUNTIME_PROTOCOL: \{value}")
-  }
-  if @env.get_env_var("LUNANEXA_RUNTIME_ENDPOINTS_PATH") is Some(path) &&
-    path != "" {
-    runtime = runtime.with_node_endpoints_json(@fs.read_file(path).text())
-  }
   let durable = match (management_database, controller_leadership) {
     (Some(database), Some((holder_id, token))) =>
       @store.FileStore::open_postgres(database, holder_id, token)
@@ -1705,70 +1675,23 @@ async fn main {
     Some(raw) if raw != "" => service.with_recipe_evidence(raw)
     _ => service
   }
-  let service = match @env.get_env_var("LUNANEXA_EXTERNAL_TEXT_ROUTE_JSON") {
-    Some(raw) if raw != "" => {
-      let route : ExternalTextRouteConfig = @json.from_json(@json.parse(raw))
-      service.with_external_text_route(
-        route.model_alias,
-        route.tenant_ref,
-        route.node_id,
-        route.origin,
-        route.served_model,
-        route.runtime_version,
-        route.image_digest,
-        route.artifact_digest,
-        credential=@env.get_env_var("LUNANEXA_EXTERNAL_TEXT_CREDENTIAL").unwrap_or(
-          "",
-        ),
-        native_revision?=route.native_revision,
-        text_chat_completions=route.text_chat_completions.unwrap_or(false),
-      )
-    }
-    _ => service
-  }
   let service = match
     @env.get_env_var("LUNANEXA_COMPANY_TEXT_RUNTIME_ROUTE_JSON") {
     Some(raw) if raw != "" =>
       service.with_company_text_runtime_route(@json.from_json(@json.parse(raw)))
     _ => service
   }
-  let service = match
-    @env.get_env_var("LUNANEXA_SHARED_TRIAL_TEXT_ROUTE_JSON") {
-    Some(raw) if raw != "" => {
-      let route : ExternalTextRouteConfig = @json.from_json(@json.parse(raw))
-      service.with_shared_trial_text_route(
-        route.model_alias,
-        route.tenant_ref,
-        route.node_id,
-        route.origin,
-        route.served_model,
-        route.runtime_version,
-        route.image_digest,
-        route.artifact_digest,
-        required_environment("LUNANEXA_SHARED_TRIAL_TEXT_CREDENTIAL"),
-      )
-    }
-    _ => service
-  }
-  let service = match @env.get_env_var("LUNANEXA_EVENT_TEXT_POOL_JSON") {
-    Some(raw) if raw != "" => {
-      guard raw.length() <= 16384 else {
-        raise Failure("event text pool is too large")
+  let service = match @env.get_env_var("LUNANEXA_LUNAFLUX_EVENT_POOL_DIR") {
+    Some(root) if root != "" =>
+      load_lunaflux_pool(
+        service, root,
+        global_settings.request_budgets.runtime_stream_event_bytes,
+        global_settings.request_budgets.runtime_stream_total_bytes,
+      ) catch {
+        _ => raise Failure("LunaFlux event replica configuration or approvals rejected")
       }
-      let pool : @api.EventTextPool = @json.from_json(@json.parse(raw))
-      service.with_event_text_pool(
-        pool,
-        required_environment("LUNANEXA_EVENT_TEXT_CREDENTIAL"),
-      )
-    }
     _ => service
   }
-  let service = service.with_model_pool_json(
-    @env.get_env_var("LUNANEXA_MODEL_POOL_JSON"),
-  )
-  let service = service.with_model_benchmark_json(
-    @env.get_env_var("LUNANEXA_MODEL_BENCHMARK_JSON"),
-  )
   let service = service.with_runtime_controls(configured_runtime_controls())
   let service = service.adopt_model_services_json(
     @env.get_env_var("LUNANEXA_MODEL_SERVICES_JSON"),

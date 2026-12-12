@@ -1,12 +1,12 @@
-///|
+----
 import {
   "moonbitlang/async@0.22.4",
   "moonbitlang/async@0.22.4/fs",
   "moonbitlang/async@0.22.4/shell",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
-  "moonbitlang/core/string",
 }
+----
 
 ///|
 let kube = "/home/HwHiAiUser/.kube/lunanexa-management"
@@ -41,58 +41,29 @@ async fn save(root : String, name : String, value : Json) -> Unit {
 }
 
 ///|
-fn zero(metrics : String, name : String) -> Bool {
-  let rows = metrics
-    .split("\n")
-    .filter(line => line.has_prefix(name + "{"))
-    .to_array()
-  !rows.is_empty() &&
-  rows.all(line => {
-    line.trim().has_suffix(" 0.0") || line.trim().has_suffix(" 0")
-  })
+fn reviewed_digest(name : String) -> String raise {
+  guard @env.get_env_var(name) is Some(value) &&
+    value.has_prefix("sha256:") &&
+    value.length() == 71 &&
+    value[7:].to_owned().all(c => c is ('0'..<='9' | 'a'..<='f')) else {
+    fail("Expected reviewed ComfyUI image digest in " + name)
+  }
+  value
 }
 
 ///|
 async fn main {
-  guard @env.args() is [_, phase, root] && root.has_prefix("/home/HwHiAiUser/") else {
-    fail(
-      "prepare-image-runtime.mbtx prepare|resize-qwen|share-gpu PRIVATE_RELEASE_DIR",
-    )
+  guard @env.args() is [_, phase, root] &&
+    phase is ("prepare" | "share-gpu") &&
+    root.has_prefix("/home/HwHiAiUser/") else {
+    fail("prepare-image-runtime.mbtx prepare|share-gpu PRIVATE_RELEASE_DIR")
   }
   if !@fs.exists(root) {
     @fs.mkdir(root, permission=0o700, recursive=true)
   }
-  let deployment = @json.parse(
-    kubectl(["-n", "lunanexa", "get", "deployment", "qwen3-llm", "-o", "json"]),
-  )
-  guard deployment
-    is {
-      "metadata": { "resourceVersion": String(version), .. },
-      "spec": {
-        "template": {
-          "spec": {
-            "nodeSelector": { "kubernetes.io/hostname": String(placement), .. },
-            "containers": Array(containers),
-            ..
-          },
-          ..
-        },
-        ..
-      },
-      ..
-    } &&
-    placement == node &&
-    containers.length() == 1 &&
-    containers[0] is { "args": Array(args), .. } else {
-    fail("Unexpected text deployment or placement")
-  }
   if phase == "prepare" {
-    save(root, "qwen-before", {
-      "resource_version": version,
-      "node": node,
-      "args": args,
-    })
-    let image = "lunanexa-registry.lunanexa-registry.svc.cluster.local:5000/moon/h3-runtime@sha256:b0bb860f5d369ff7e89e1e36fb91d416b15cbaad7f5b689f812f099f3a86529c"
+    let image = "lunanexa-registry.lunanexa-registry.svc.cluster.local:5000/moon/comfyui-base@" +
+      reviewed_digest("LUNANEXA_COMFYUI_BASE_DIGEST")
     let build : Json = {
       "apiVersion": "v1",
       "kind": "Pod",
@@ -185,22 +156,37 @@ async fn main {
     println("Prepared CPU-only runtime builder; no GPU service changed")
     return
   }
-  if phase == "resize-qwen" {
-    guard @fs.exists(root + "/qwen-before.json") else {
-      fail("Prepare the rollback record first")
-    }
-    let mut position = -1
-    for index, arg in args {
-      if arg is String("--gpu-memory-utilization") {
-        position = index + 1
-      }
-    }
-    guard position > 0 && args.get(position) == Some(Json::string("0.80")) else {
-      fail("Text reservation changed; inspect before resizing")
+  if phase == "share-gpu" {
+    // This is a separate node-operator approval of measured GPU headroom.
+    // It must name the ready assignment on this node and expires on rotation.
+    let placement = @json.parse(kubectl(["get", "node", node, "-o", "json"]))
+    guard placement
+      is {
+        "metadata": {
+          "labels": {
+            "lunanexa.io/image-coexistence-assignment": String(approved),
+            ..
+          },
+          ..
+        },
+        ..
+      } &&
+      !approved.is_empty() else {
+      fail("Missing assignment-specific GPU sharing approval")
     }
     let pods = @json.parse(
       kubectl([
-        "-n", "lunanexa", "get", "pods", "-l", "app=qwen3-llm", "-o", "json",
+        "-n",
+        "lunanexa",
+        "get",
+        "pods",
+        "-l",
+        "app.kubernetes.io/managed-by=lunanexa-node,lunanexa.io/assignment=" +
+        approved,
+        "--field-selector",
+        "spec.nodeName=" + node,
+        "-o",
+        "json",
       ]),
     )
     guard pods
@@ -208,93 +194,25 @@ async fn main {
         "items": [
           {
             "metadata": { "name": String(pod), .. },
-            "spec": { "nodeName": String(actual), .. },
+            "spec": { "containers": [{ "image": String(image), .. }], .. },
+            "status": {
+              "phase": "Running",
+              "containerStatuses": [{ "name": "runtime", "ready": true, .. }],
+              ..
+            },
             ..
           },
         ],
         ..
       } &&
-      actual == node else {
-      fail("Expected one text replica on the selected node")
+      !pod.is_empty() &&
+      image.has_prefix("lunaflux@sha256:") &&
+      image.length() == 80 else {
+      fail(
+        "Expected exactly one ready LunaFlux assignment on the approved node",
+      )
     }
-    let metrics = kubectl([
-      "-n", "lunanexa", "exec", pod, "--", "curl", "--fail", "--silent", "--max-time",
-      "10", "http://127.0.0.1:8000/metrics",
-    ])
-    guard zero(metrics, "vllm:num_requests_running") &&
-      zero(metrics, "vllm:num_requests_waiting") else {
-      fail("Text inference is busy; defer the restart")
-    }
-    @fs.write_file(
-      root + "/qwen-before-metrics.log",
-      metrics,
-      create_mode=CreateOrTruncate,
-      permission=0o600,
-    )
-    let smoke : Json = {
-      "model": "nv-community-qwen3.6-35b-a3b-nvfp4",
-      "messages": [{ "role": "user", "content": "Reply only READY." }],
-      "max_tokens": 32,
-      "temperature": 0,
-      "chat_template_kwargs": { "enable_thinking": false },
-    }
-    // The existing vLLM key stays in its container and travels only through
-    // curl's stdin configuration; it never enters command arguments or logs.
-    let result = kubectl([
-      "-n",
-      "lunanexa",
-      "exec",
-      pod,
-      "--",
-      "sh",
-      "-c",
-      "printf 'header = \"Authorization: Bearer %s\"\\n' \"$VLLM_API_KEY\" | curl --config - --fail --silent --show-error --max-time 60 -H 'Content-Type: application/json' --data-binary \"$1\" http://127.0.0.1:8000/v1/chat/completions",
-      "qwen-smoke",
-      smoke.stringify(),
-    ])
-    save(root, "qwen-before-smoke", @json.parse(result))
-    let latest = kubectl([
-      "-n", "lunanexa", "exec", pod, "--", "curl", "--fail", "--silent", "--max-time",
-      "10", "http://127.0.0.1:8000/metrics",
-    ])
-    guard zero(latest, "vllm:num_requests_running") &&
-      zero(latest, "vllm:num_requests_waiting") else {
-      fail("New text work arrived; defer the restart")
-    }
-    let changed = args.copy()
-    changed[position] = Json::string("0.55")
-    let patch : Json = [
-      { "op": "test", "path": "/metadata/resourceVersion", "value": version },
-      {
-        "op": "test",
-        "path": "/spec/template/spec/containers/0/args",
-        "value": args,
-      },
-      {
-        "op": "replace",
-        "path": "/spec/template/spec/containers/0/args",
-        "value": changed,
-      },
-    ]
-    println(
-      kubectl([
-        "-n",
-        "lunanexa",
-        "patch",
-        "deployment",
-        "qwen3-llm",
-        "--type=json",
-        "-p",
-        patch.stringify(),
-      ]),
-    )
-    return
-  }
-  if phase == "share-gpu" {
-    guard args.contains(Json::string("0.55")) else {
-      fail("Resize and validate text memory before enabling sharing")
-    }
-    let current = @json.parse(kubectl(["get", "node", node, "-o", "json"]))
+    let current = placement
     guard current
       is {
         "metadata": {

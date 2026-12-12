@@ -1,4 +1,4 @@
-///|
+----
 import {
   "moonbitlang/async@0.22.4",
   "moonbitlang/async@0.22.4/fs",
@@ -6,6 +6,7 @@ import {
   "moonbitlang/core/env",
   "moonbitlang/core/json",
 }
+----
 
 ///|
 async fn kube(args : Array[String]) -> String {
@@ -21,10 +22,25 @@ async fn kube(args : Array[String]) -> String {
 }
 
 ///|
+fn reviewed_digest(name : String) -> String raise {
+  guard @env.get_env_var(name) is Some(value) &&
+    value.has_prefix("sha256:") &&
+    value.length() == 71 &&
+    value[7:].to_owned().all(c => c is ('0'..<='9' | 'a'..<='f')) else {
+    fail("Expected reviewed ComfyUI image digest in " + name)
+  }
+  value
+}
+
+///|
 async fn main {
   guard @env.args() is [_, root] && root.has_prefix("/home/HwHiAiUser/") else {
     fail("deploy-image-runtime.mbtx PRIVATE_RELEASE_DIR")
   }
+  let base_image = "lunanexa-registry.lunanexa-registry.svc.cluster.local:5000/moon/comfyui-base@" +
+    reviewed_digest("LUNANEXA_COMFYUI_BASE_DIGEST")
+  let runtime_image = "lunanexa-registry.lunanexa-registry.svc.cluster.local:5000/moon/comfyui-runtime@" +
+    reviewed_digest("LUNANEXA_COMFYUI_RUNTIME_DIGEST")
   let models = @json.parse(@fs.read_file(root + "/model-files.json").text())
   guard models is { "revision": String(revision), "files": Array(files), .. } &&
     revision == "6fc90a3b1b653e935a0d175e260736de25b84df5" else {
@@ -49,28 +65,62 @@ async fn main {
       fail("Unverified model: " + path)
     }
   }
-  let qwen = @json.parse(
-    kube(["-n", "lunanexa", "get", "deployment", "qwen3-llm", "-o", "json"]),
+  // This is a separate node-operator approval of measured GPU headroom.
+  // It must name the ready assignment on this node and expires on rotation.
+  let placement = @json.parse(
+    kube(["get", "node", "spark-3782-feee26eb", "-o", "json"]),
   )
-  guard qwen
+  guard placement
     is {
-      "status": { "readyReplicas": Number(1, ..), .. },
-      "spec": {
-        "template": {
-          "spec": { "containers": [{ "args": Array(args), .. }], .. },
+      "metadata": {
+        "labels": {
+          "lunanexa.io/image-coexistence-assignment": String(approved),
           ..
         },
         ..
       },
       ..
     } &&
-    args.contains(Json::string("0.55")) else {
-    fail("Qwen must be ready at the approved reservation")
+    !approved.is_empty() else {
+    fail("Missing assignment-specific GPU sharing approval")
   }
-  let node = @json.parse(
-    kube(["get", "node", "spark-3782-feee26eb", "-o", "json"]),
+  let pods = @json.parse(
+    kube([
+      "-n",
+      "lunanexa",
+      "get",
+      "pods",
+      "-l",
+      "app.kubernetes.io/managed-by=lunanexa-node,lunanexa.io/assignment=" +
+      approved,
+      "--field-selector",
+      "spec.nodeName=" + "spark-3782-feee26eb",
+      "-o",
+      "json",
+    ]),
   )
-  guard node
+  guard pods
+    is {
+      "items": [
+        {
+          "metadata": { "name": String(pod), .. },
+          "spec": { "containers": [{ "image": String(image), .. }], .. },
+          "status": {
+            "phase": "Running",
+            "containerStatuses": [{ "name": "runtime", "ready": true, .. }],
+            ..
+          },
+          ..
+        },
+      ],
+      ..
+    } &&
+    !pod.is_empty() &&
+    image.has_prefix("lunaflux@sha256:") &&
+    image.length() == 80 else {
+    fail("Expected exactly one ready LunaFlux assignment on the approved node")
+  }
+  guard placement
     is {
       "metadata": {
         "labels": { "lunanexa.io/device-plugin": "shared-image", .. },
@@ -146,7 +196,7 @@ async fn main {
           "initContainers": [
             {
               "name": "workspace-directories",
-              "image": "lunanexa-registry.lunanexa-registry.svc.cluster.local:5000/moon/h3-runtime@sha256:b0bb860f5d369ff7e89e1e36fb91d416b15cbaad7f5b689f812f099f3a86529c",
+              "image": base_image,
               "command": [
                 "mkdir", "-p", "/workspace/user", "/workspace/output", "/workspace/input",
                 "/workspace/temp",
@@ -180,7 +230,7 @@ async fn main {
                 { "name": "XDG_CACHE_HOME", "value": "/workspace/cache" },
                 { "name": "CUDA_CACHE_PATH", "value": "/workspace/cache/cuda" },
               ],
-              "image": "lunanexa-registry.lunanexa-registry.svc.cluster.local:5000/moon/comfyui-runtime@sha256:d215c569d3bcade249a4e28a8dd56bc45c355a0616d45b6ab5e99984e3702e65",
+              "image": runtime_image,
               "imagePullPolicy": "IfNotPresent",
               "resources": {
                 "requests": {

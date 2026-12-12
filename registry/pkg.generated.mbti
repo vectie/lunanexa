@@ -156,7 +156,7 @@ pub async fn FileRegistry::register_model(Self, @contracts.ModelRecord) -> Unit
 pub async fn FileRegistry::register_runtime(Self, @contracts.RuntimeSpec) -> Unit
 pub fn FileRegistry::requires_evaluation(Self) -> Bool
 pub async fn FileRegistry::rollback(Self, String, String, Int64) -> PromotionReceipt
-pub async fn FileRegistry::scheduling_target(Self, String, @contracts.Capability) -> SchedulingTarget?
+pub async fn FileRegistry::scheduling_target(Self, String, @contracts.Capability, adapter_image? : String, lunaflux? : Bool) -> SchedulingTarget?
 pub async fn FileRegistry::snapshot(Self) -> RegistrySnapshot
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
@@ -211,7 +211,7 @@ pub fn ModelRegistry::register_runtime(Self, @contracts.RuntimeSpec) -> Unit rai
 pub fn ModelRegistry::resolve_alias(Self, String) -> Alias?
 pub fn ModelRegistry::restore(String) -> Self raise
 pub fn ModelRegistry::rollback(Self, String, String, Int64) -> PromotionReceipt raise RegistryError
-pub fn ModelRegistry::scheduling_target(Self, String, @contracts.Capability) -> SchedulingTarget?
+pub fn ModelRegistry::scheduling_target(Self, String, @contracts.Capability, adapter_image? : String, lunaflux? : Bool) -> SchedulingTarget?
 pub fn ModelRegistry::snapshot(Self) -> String
 pub fn ModelRegistry::verification_valid(Self, String) -> Bool
 

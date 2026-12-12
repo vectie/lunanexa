@@ -1,5 +1,5 @@
 ///|
-async test "two-node scope survives restart and never mutates excluded services during switch or rollback" {
+async test "two-node scope survives restart and never mutates excluded services during scale down" {
   let directory = @fs.tmpdir(prefix="model-pool-scope-")
   defer @fs.rmdir(directory, recursive=true)
   let targets : Array[Target] = [
@@ -91,12 +91,6 @@ async test "two-node scope survives restart and never mutates excluded services 
   } noraise {
     _ => fail("selected node paused")
   }
-  try restored.switch_replica("node-2") catch {
-    PoolError::OutsideScope => ()
-    error => fail(error.to_string())
-  } noraise {
-    _ => fail("excluded node switched")
-  }
   assert_true(writes.is_empty())
   fail_pause.val = true
   try restored.pause_excluded("node-2") catch {
@@ -111,34 +105,5 @@ async test "two-node scope survives restart and never mutates excluded services 
   restored.pause_excluded("node-3")
   assert_true(restored.paused("node-2"))
   assert_true(restored.paused("node-3"))
-  paused["node-0"] = true
-  paused["node-1"] = true
-  writes.clear()
-  restored.rollback()
-  assert_eq(writes, ["node-0", "node-1"])
-  assert_eq(restored.selected_targets().length(), 2)
-  assert_true(restored.paused("node-2"))
-}
-
-///|
-test "re-enabling a selected paused service restores its one replica without a sequence limit" {
-  guard fixture_deployment() is Object(value) else { fail("fixture") }
-  guard value["spec"] is Object(spec) else { fail("fixture spec") }
-  spec["replicas"] = 0
-  let patch = switch_patch(
-    Json(value),
-    {
-      deployment: "model-1",
-      node_id: "node-1",
-      kube_node: "node-1",
-      cache_root: "/cache",
-    },
-    fixture_selection(),
-  ).unwrap()
-  guard patch is Array(ops) else { fail("patch") }
-  assert_eq(
-    ops.last(),
-    Some({ "op": "replace", "path": "/spec/replicas", "value": 1 }),
-  )
-  assert_false(patch.stringify().contains("max-num-seqs"))
+  assert_eq(writes, ["node-2", "node-2", "node-3"])
 }

@@ -19,7 +19,6 @@ render() {
     --model-store-root /data/models \
     --control-uid 1000 \
     --control-gid 1000 \
-    --runtime-endpoint http://127.0.0.1:19090/v1/responses \
     --public-api-base-url http://127.0.0.1:4174 \
     --commercial-provider-action-origin https://provider.example \
     --s3-region cn-east-1 \
@@ -34,6 +33,8 @@ if rg -q '\$\{[A-Z0-9_]+\}|registry\.invalid|lunanexa\.invalid' "$manifest"; the
   printf '%s\n' 'rendered output retained a placeholder' >&2
   exit 1
 fi
+rg -q 'value: lunaflux-promoted-chat-v1' "$manifest"
+rg -q 'name: lunanexa-lunaflux-verifier' "$manifest"
 rg -q 'name: lunanexa-workbench' "$manifest"
 rg -q 'name: lunanexa-console-public' "$manifest"
 rg -q 'lunanexa.io/exposure: ingress-only' "$manifest"
@@ -72,7 +73,6 @@ set +e
   --coursebook-public-image docker.io/lunanexa/coursebook-static:test \
   --postgres-image docker.io/lunanexa/postgres:test --model-store-root /data/models \
   --control-uid 1000 --control-gid 1000 \
-  --runtime-endpoint http://127.0.0.1:19090/v1/responses \
   --public-api-base-url http://127.0.0.1:4174 \
   --commercial-provider-action-origin https://provider.example \
   --s3-region cn-east-1 \

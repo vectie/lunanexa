@@ -98,12 +98,9 @@ must come from the secret provider, not a committed file:
 | `LUNANEXA_ADMISSION_CAPACITY` | Legacy migration override, used only when no administrator settings document is configured |
 | `LUNANEXA_RUNTIME_CONCURRENCY` | Legacy migration override, used only when no administrator settings document is configured |
 | `LUNANEXA_RECONCILIATION_ONLY` | `1` disables inference/operator writes during recovery |
-| `LUNANEXA_RUNTIME_ENDPOINT` | HTTPS serving-adapter endpoint |
-| `LUNANEXA_RUNTIME_ENDPOINTS_PATH` | Optional JSON array mapping scheduler node IDs to concrete HTTPS adapter endpoints; when present, routing is strict |
+| `LUNANEXA_RUNTIME_PROTOCOL` | Defaults to [signed LunaFlux Chat](LUNAFLUX_NODE_ROUTE.md). Only signed Chat or signed Responses are accepted |
+| `LUNANEXA_LUNAFLUX_ROUTE_FILE`, `LUNANEXA_LUNAFLUX_POLICY_FILE`, `LUNANEXA_LUNAFLUX_RECEIPTS_FILE`, `LUNANEXA_LUNAFLUX_VERIFIER_KEY_FILE` | Required read-only [approval inputs](LUNAFLUX_NODE_ROUTE.md#configuration) for the default |
 | `LUNANEXA_RUNTIME_CREDENTIAL` | Serving-adapter credential value |
-| `LUNANEXA_RUNTIME_VERSION` | Registered runtime version |
-| `LUNANEXA_RUNTIME_IMAGE_DIGEST` | Exact `sha256:` runtime image digest |
-| `LUNANEXA_MODEL_ARTIFACT_DIGEST` | Exact `sha256:` model artifact digest |
 | `LUNANEXA_OPERATOR_TOKEN` | Operator authority |
 | `LUNANEXA_INFERENCE_TOKEN` | Inference authority |
 | `LUNANEXA_AUDIT_TOKEN` | Read-only audit authority |
@@ -238,22 +235,9 @@ canonical payload JSON. The current browser-local workbench does not create a
 server-side `WorkspaceSession`, so session-count and session-duration fields
 remain validated policy rather than enforced runtime limits.
 
-For direct four-node routing, mount a route document at
-`LUNANEXA_RUNTIME_ENDPOINTS_PATH`:
-
-```json
-[
-  {"node_id":"dgx-01","endpoint":"https://runtime-01.cluster.invalid/v1/responses"},
-  {"node_id":"dgx-02","endpoint":"https://runtime-02.cluster.invalid/v1/responses"}
-]
-```
-
-Every schedulable node must have exactly one HTTPS entry. An unmapped selected
-node fails closed and is eligible only for the normal bounded alternate-node
-retry; it never falls back to the generic URL. If this file is omitted,
-`LUNANEXA_RUNTIME_ENDPOINT` must be a trusted node-aware gateway that enforces
-the `X-LunaNexa-Target-Node` routing hint. The supplied deployment template uses
-the strict map and requires `${RUNTIME_ENDPOINTS_JSON}` substitution.
+For the [four-replica LunaFlux event profile](LUNAFLUX_NODE_ROUTE.md#four-independent-event-replicas),
+mount four independent approvals under `LUNANEXA_LUNAFLUX_EVENT_POOL_DIR`.
+An unapproved replica cannot fall back to a generic URL.
 In strict mode, routing begins only after the node heartbeat reports the exact
 deployment ID from a live, non-expired desired assignment whose artifact and
 runtime digests match the approved alias. Inventory labels express eligibility;

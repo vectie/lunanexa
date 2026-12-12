@@ -1,5 +1,4 @@
-///|
-/// Compose reviewed ComfyUI and model-client sources over an ARM64 Python base.
+----
 import {
   "moonbitlang/async@0.22.4",
   "moonbitlang/async@0.22.4/fs",
@@ -8,6 +7,7 @@ import {
   "moonbitlang/core/json",
   "moonbitlang/core/string",
 }
+----
 
 ///|
 async fn output(program : String, args : Array[String]) -> String {
@@ -22,7 +22,7 @@ async fn hash(path : String) -> String {
 }
 
 ///|
-async fn size(path : String) -> Int {
+async fn size(path : String) -> Int32 {
   @string.parse_int(output("stat", ["-c", "%s", path]))
 }
 
@@ -38,26 +38,19 @@ async fn blob(root : String, name : String, value : Json) -> Json {
 
 ///|
 async fn main {
-  let (base, source, plugin, packages, root, image, gpu_base) = match @env.args() {
-    [_, base, source, plugin, packages, root, image] =>
-      (base, source, plugin, packages, root, image, false)
-    [_, base, source, plugin, packages, root, image, "--gpu-base"] =>
-      (base, source, plugin, packages, root, image, true)
+  let (base, source, packages, root, image, gpu_base) = match @env.args() {
+    [_, base, source, packages, root, image] =>
+      (base, source, packages, root, image, false)
+    [_, base, source, packages, root, image, "--gpu-base"] =>
+      (base, source, packages, root, image, true)
     _ =>
       fail(
-        "Usage: package-comfyui-arm64.mbtx BASE_OCI_DIRECTORY COMFYUI_SOURCE PLUGIN_SOURCE PYTHON_PACKAGES NEW_OUTPUT IMAGE [--gpu-base]",
+        "Usage: package-comfyui-arm64.mbtx BASE_OCI_DIRECTORY COMFYUI_SOURCE PYTHON_PACKAGES NEW_OUTPUT IMAGE [--gpu-base]",
       )
   }
-  guard hash(plugin + "/comfyui_vllm_omni/utils/video_transport.py") ==
-    "b2e10c5c7402ac1fa453c6db28c9c9cf32321d687ef223bf4394deec411367b1" &&
-    hash(plugin + "/comfyui_vllm_omni/nodes.py") ==
-    "8bdf33ba1fe86ec9e76f70672b13bb09e746adc09bf13a38b05be76834a3bf34" else {
-    fail("Unexpected model-client source")
-  }
-  guard @fs.read_file(source + "/comfy_extras/nodes_video.py")
-    .text()
-    .contains("SaveVideo") else {
-    fail("Pinned ComfyUI source does not provide SaveVideo")
+  let nodes = @fs.read_file(source + "/comfy_extras/nodes_video.py").text()
+  guard nodes.contains("SaveVideo") && nodes.contains("LoadVideo") else {
+    fail("Pinned ComfyUI source must provide LoadVideo and SaveVideo")
   }
   guard hash(
       packages +
@@ -109,29 +102,36 @@ async fn main {
     fail("Expected Linux ARM64 Python base")
   }
   let layer = root + "/layer"
-  @fs.mkdir(
-    layer + "/opt/ComfyUI/custom_nodes/ComfyUI-vLLM-Omni",
-    recursive=true,
-  )
+  @fs.mkdir(layer + "/opt/ComfyUI", recursive=true)
   @fs.mkdir(layer + "/usr/local/lib/python3.12/site-packages", recursive=true)
   @fs.mkdir(layer + "/workspace", recursive=true)
-  @shell.Cmd("cp", ["-a", source + "/.", layer + "/opt/ComfyUI"]).run()
-  @shell.Cmd("cp", [
+  @shell.Cmd("rsync", [
     "-a",
-    plugin + "/.",
-    layer + "/opt/ComfyUI/custom_nodes/ComfyUI-vLLM-Omni",
+    "--exclude=/custom_nodes/",
+    source + "/",
+    layer + "/opt/ComfyUI/",
   ]).run()
+  @fs.mkdir(layer + "/opt/ComfyUI/custom_nodes")
   let site_packages = layer + "/usr/local/lib/python3.12/site-packages"
   if gpu_base {
     // The reviewed dependency bundle contains CPU PyTorch. A GPU runtime base
     // already owns CUDA PyTorch and its matching torchvision/torchaudio stack;
     // shadowing those files would silently turn Spark inference back into CPU.
     @shell.Cmd("rsync", [
-      "-a", "--exclude=/torch", "--exclude=/torch-*.dist-info", "--exclude=/torchgen",
-      "--exclude=/functorch", "--exclude=/torchvision", "--exclude=/torchvision.libs",
-      "--exclude=/torchvision-*.dist-info", "--exclude=/torchaudio",
-      "--exclude=/torchaudio-*.dist-info", "--exclude=/triton",
-      "--exclude=/triton-*.dist-info", packages + "/", site_packages + "/",
+      "-a",
+      "--exclude=/torch",
+      "--exclude=/torch-*.dist-info",
+      "--exclude=/torchgen",
+      "--exclude=/functorch",
+      "--exclude=/torchvision",
+      "--exclude=/torchvision.libs",
+      "--exclude=/torchvision-*.dist-info",
+      "--exclude=/torchaudio",
+      "--exclude=/torchaudio-*.dist-info",
+      "--exclude=/triton",
+      "--exclude=/triton-*.dist-info",
+      packages + "/",
+      site_packages + "/",
     ]).run()
   } else {
     @shell.Cmd("cp", ["-a", packages + "/.", site_packages]).run()
@@ -160,33 +160,31 @@ async fn main {
   runtime["Cmd"] = if gpu_base {
     [
       "--listen", "0.0.0.0", "--port", "8188", "--disable-auto-launch", "--disable-api-nodes",
-      "--disable-all-custom-nodes", "--whitelist-custom-nodes", "ComfyUI-vLLM-Omni",
-      "--user-directory", "/workspace/user", "--input-directory", "/workspace/input",
-      "--output-directory", "/workspace/output", "--temp-directory", "/workspace/temp",
+      "--disable-all-custom-nodes", "--user-directory", "/workspace/user", "--input-directory",
+      "/workspace/input", "--output-directory", "/workspace/output", "--temp-directory",
+      "/workspace/temp",
     ]
   } else {
     [
-      "--cpu", "--listen", "0.0.0.0", "--port", "8188", "--disable-auto-launch", "--disable-api-nodes",
-      "--disable-all-custom-nodes", "--whitelist-custom-nodes", "ComfyUI-vLLM-Omni",
+      "--cpu", "--listen", "0.0.0.0", "--port", "8188", "--disable-auto-launch",
+      "--disable-api-nodes", "--disable-all-custom-nodes",
     ]
   }
   let environment = match runtime.get("Env") {
     Some(Array(values)) => values
     _ => []
   }
-  environment.push("PYTHONDONTWRITEBYTECODE=1".to_json())
-  environment.push("PYTHONUNBUFFERED=1".to_json())
-  environment.push("HOME=/workspace".to_json())
+  environment.push(Json("PYTHONDONTWRITEBYTECODE=1"))
+  environment.push(Json("PYTHONUNBUFFERED=1"))
+  environment.push(Json("HOME=/workspace"))
   if gpu_base {
     // The CUDA base uses Debian's /usr/bin/python3, whose default search path
     // is dist-packages rather than the bundled wheel's site-packages path.
-    environment.push(
-      "PYTHONPATH=/usr/local/lib/python3.12/site-packages".to_json(),
-    )
-    environment.push("USER=comfyui".to_json())
-    environment.push("TORCHINDUCTOR_CACHE_DIR=/workspace/torch-cache".to_json())
+    environment.push(Json("PYTHONPATH=/usr/local/lib/python3.12/site-packages"))
+    environment.push(Json("USER=comfyui"))
+    environment.push(Json("TORCHINDUCTOR_CACHE_DIR=/workspace/torch-cache"))
   }
-  runtime["Env"] = environment.to_json()
+  runtime["Env"] = Json(environment)
   runtime["ExposedPorts"] = { "8188/tcp": {} }
   let labels = match runtime.get("Labels") {
     Some(Object(values)) => values
@@ -194,9 +192,6 @@ async fn main {
   }
   labels["io.lunanexa.comfyui.revision"] = Json::string(
     "e80c1570b6b44a2557d5d8e341e05782d18c9bbb",
-  )
-  labels["io.lunanexa.vllm-omni.revision"] = Json::string(
-    "0d339e25755f067d2f6981ffa7ac998127612163",
   )
   runtime["Labels"] = Json::object(labels)
   guard blob(root, "comfy-config.json", config) is Object(config_descriptor) else {

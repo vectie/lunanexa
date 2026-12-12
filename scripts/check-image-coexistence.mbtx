@@ -1,4 +1,4 @@
-///|
+----
 import {
   "moonbitlang/async@0.22.4",
   "moonbitlang/async@0.22.4/fs",
@@ -6,6 +6,7 @@ import {
   "moonbitlang/core/env",
   "moonbitlang/core/json",
 }
+----
 
 ///|
 async fn kube(args : Array[String]) -> String {
@@ -31,12 +32,60 @@ async fn main {
       "check-image-coexistence.mbtx PRIVATE_RELEASE_DIR before-image|during-image|after-image",
     )
   }
+  // This is a separate node-operator approval of measured GPU headroom.
+  // It must name the ready assignment on this node and expires on rotation.
+  let placement = @json.parse(
+    kube(["get", "node", "spark-3782-feee26eb", "-o", "json"]),
+  )
+  guard placement
+    is {
+      "metadata": {
+        "labels": {
+          "lunanexa.io/image-coexistence-assignment": String(approved),
+          ..
+        },
+        ..
+      },
+      ..
+    } &&
+    !approved.is_empty() else {
+    fail("Missing assignment-specific GPU sharing approval")
+  }
   let pods = @json.parse(
-    kube(["-n", "lunanexa", "get", "pods", "-l", "app=qwen3-llm", "-o", "json"]),
+    kube([
+      "-n",
+      "lunanexa",
+      "get",
+      "pods",
+      "-l",
+      "app.kubernetes.io/managed-by=lunanexa-node,lunanexa.io/assignment=" +
+      approved,
+      "--field-selector",
+      "spec.nodeName=" + "spark-3782-feee26eb",
+      "-o",
+      "json",
+    ]),
   )
   guard pods
-    is { "items": [{ "metadata": { "name": String(pod), .. }, .. }], .. } else {
-    fail("Expected one text pod")
+    is {
+      "items": [
+        {
+          "metadata": { "name": String(pod), .. },
+          "spec": { "containers": [{ "image": String(image), .. }], .. },
+          "status": {
+            "phase": "Running",
+            "containerStatuses": [{ "name": "runtime", "ready": true, .. }],
+            ..
+          },
+          ..
+        },
+      ],
+      ..
+    } &&
+    !pod.is_empty() &&
+    image.has_prefix("lunaflux@sha256:") &&
+    image.length() == 80 else {
+    fail("Expected exactly one ready LunaFlux assignment on the approved node")
   }
   let memory = kube([
     "-n", "lunanexa", "exec", pod, "--", "cat", "/proc/meminfo",
@@ -47,50 +96,8 @@ async fn main {
     create_mode=CreateNew,
     permission=0o600,
   )
-  let body : Json = {
-    "model": "nv-community-qwen3.6-35b-a3b-nvfp4",
-    "messages": [
-      {
-        "role": "user",
-        "content": "用一句中文描述周五喝咖啡的轻松心情。",
-      },
-    ],
-    "max_tokens": 64,
-    "temperature": 0,
-    "chat_template_kwargs": { "enable_thinking": false },
-  }
-  let results : Array[Json] = []
-  for _ in 0..<3 {
-    let start = @async.now()
-    let value = @json.parse(
-      kube([
-        "-n",
-        "lunanexa",
-        "exec",
-        pod,
-        "--",
-        "sh",
-        "-c",
-        "printf 'header = \"Authorization: Bearer %s\"\\n' \"$VLLM_API_KEY\" | curl --config - --fail --silent --show-error --max-time 90 -H 'Content-Type: application/json' --data-binary \"$1\" http://127.0.0.1:8000/v1/chat/completions",
-        "qwen-smoke",
-        body.stringify(),
-      ]),
-    )
-    guard value
-      is { "choices": [{ "message": { "content": String(text), .. }, .. }], .. } &&
-      !text.trim().is_empty() else {
-      fail("Text response invalid")
-    }
-    results.push({
-      "elapsed_ms": (@async.now() - start).to_string(),
-      "result": value,
-    })
-  }
-  @fs.write_file(
-    root + "/" + label + "-text.json",
-    Json::array(results).stringify(indent=2),
-    create_mode=CreateNew,
-    permission=0o600,
+  println(
+    label +
+    ": memory snapshot only. Require independent signed controller latency evidence.",
   )
-  println(label + ": 3 real text completions succeeded")
 }

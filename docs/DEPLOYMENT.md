@@ -1,5 +1,11 @@
 # LunaNexa deployment guide
 
+The primary controller uses [signed LunaFlux Chat](LUNAFLUX_NODE_ROUTE.md)
+for text by default. Provision the independent approval, verifier, candidate
+and bearer resources before starting it. The controller rejects missing
+or conflicting inputs. The management-foundation development overlay
+requires the same signed text configuration.
+
 This guide covers the topology-neutral installation workflow and then uses the
 first named acceptance profile—one management placement with an 8 TB model
 disk at `/data/models` and four DGX Spark compute placements—as a concrete
@@ -376,7 +382,6 @@ scripts/deploy/render-management-foundation.sh \
   --model-store-root /data/models \
   --control-uid MODEL_STORE_UID \
   --control-gid MODEL_STORE_GID \
-  --runtime-endpoint http://127.0.0.1:19090/v1/responses \
   --public-api-base-url https://gpu.example.com \
   --commercial-provider-action-origin https://provider.example \
   --s3-region cn-east-1 \
@@ -1414,40 +1419,11 @@ gateway or equivalent endpoint attached to the `lunanexa-runtime` network.
 That gateway must route only to the assigned, healthy container and must be
 measured as part of cluster acceptance.
 
-Before approving a vLLM or SGLang runtime for a real DGX Spark, use the
-secret-free qualification manifests in `deploy/dgx-spark/`. They pin one ARM64
-image to one named GPU node, mount only an already verified node-local model
-directory, allocate bounded shared memory, disable model downloads and expose
-only a ClusterIP service under a default-deny policy. They are acceptance
-fixtures, not a replacement for signed assignments or node-agent supervision.
-See the [DGX Spark runtime qualification guide](../deploy/dgx-spark/README.md)
-for rendering, framework-specific compatibility and evidence requirements.
-
-Create the strict route document used by the controller:
-
-```json
-[
-  {
-    "node_id": "dgx-spark-01",
-    "endpoint": "https://runtime-01.cluster.example/v1/responses"
-  },
-  {
-    "node_id": "dgx-spark-02",
-    "endpoint": "https://runtime-02.cluster.example/v1/responses"
-  },
-  {
-    "node_id": "dgx-spark-03",
-    "endpoint": "https://runtime-03.cluster.example/v1/responses"
-  },
-  {
-    "node_id": "dgx-spark-04",
-    "endpoint": "https://runtime-04.cluster.example/v1/responses"
-  }
-]
-```
-
-Every schedulable node must have exactly one HTTPS mapping. There is no fallback
-from an unmapped node to the generic runtime URL in strict mode.
+Before approving a DGX Spark runtime, follow the
+[qualification guide](../deploy/dgx-spark/README.md) and verify the exact
+LunaFlux image, model and listener. Use
+[four independent signed routes](LUNAFLUX_NODE_ROUTE.md#four-independent-event-replicas)
+for the four-replica event profile. Unmapped nodes have no generic fallback.
 
 ## 6. Prepare Kubernetes placement and identity
 

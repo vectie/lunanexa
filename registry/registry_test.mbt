@@ -360,6 +360,38 @@ test "scheduling binds the promoted model to its evaluated runtime" {
     fail("expected an evaluated scheduling target")
   }
   assert_eq(target.runtime, evaluated_runtime)
+  let comparator = { ..evaluated_runtime, name: "a-compat", }
+  let native = {
+    ..evaluated_runtime,
+    name: "lunaflux",
+    image_digest: stale_runtime.image_digest,
+  }
+  registry.register_runtime(comparator)
+  registry.register_runtime(native)
+  assert_eq(
+    registry.scheduling_target("text.default", TextGenerate).map(t => t.runtime),
+    Some(native),
+  )
+  assert_eq(
+    registry
+    .scheduling_target(
+      "text.default",
+      TextGenerate,
+      adapter_image=comparator.image_digest,
+      lunaflux=false,
+    )
+    .map(t => t.runtime),
+    Some(comparator),
+  )
+  assert_true(
+    registry.scheduling_target(
+      "text.default",
+      TextGenerate,
+      adapter_image=comparator.image_digest,
+      lunaflux=true,
+    )
+    is None,
+  )
 }
 
 ///|
