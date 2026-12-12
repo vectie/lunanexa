@@ -74,8 +74,37 @@ fn runtime_reference(workload_id : String) -> String {
 }
 
 ///|
+/// An authorized request may fail before entering the adapter. Reuse the
+/// operator receipt index, without creating a billable workload or recording
+/// the request, credential, diagnostic text or customer-provided retry key.
+async fn ApiService::admission_rejection(
+  self : ApiService, request : @contracts.WorkloadEnvelope, reply : HttpReply, stage : String,
+) -> HttpReply {
+  guard request.output_format == "openai.chat.completion" &&
+    (request.workload_id.has_prefix("openai-client-") || request.workload_id.has_prefix("openai-probe-")) else { return reply }
+  let value = @json.parse(reply.body) catch { _ => return reply }
+  guard value is { "error": Object(fields), .. } &&
+    fields.get("message") is Some(String(message)) &&
+    fields.get("code") is Some(String(code)) && @contracts.valid_identifier(code) else { return reply }
+  let reference = runtime_reference(request.workload_id)
+  try self.with_audit_lock(() => {
+    let event = self.next_audit(
+      "credential-scope:" + request.credential_scope,
+      "workload.reject", request.model_selector, stage, "rejected", code,
+      "rejected:" + request.workload_id + ":" + reference, @async.now(),
+    )
+    self.store.append_audit(event)
+  }) catch {
+    _ => return reply
+  }
+  fields["case_ref"] = Json(reference)
+  fields["message"] = Json(message + " [" + reference + "]")
+  json_reply(reply.status, value)
+}
+
+///|
 fn failure_reference(event : @contracts.AuditEvent) -> String? {
-  guard event.action is ("workload.fail" | "workload.deadline") &&
+  guard event.action is ("workload.fail" | "workload.deadline" | "workload.reject") &&
     event.correlation_receipt.split(":").to_array() is [_, id, _] else {
     return None
   }

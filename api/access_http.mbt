@@ -623,7 +623,7 @@ async fn ApiService::invoke_openai_chat(
     self.workspace_admit(workspace_headers, request, true)
   }
   if workspace_error is Some(reply) {
-    return reply
+    return self.admission_rejection(request, reply, "workspace")
   }
   let evidence : DispatchEvidence = { revision: None, }
   let canonical = self.invoke_workload(

@@ -2957,7 +2957,7 @@ async fn ApiService::invoke_workload(
     request.model_selector,
   )
   if company_error is Some(reply) {
-    return reply
+    return self.admission_rejection(request, reply, "service")
   }
   let hosted_model = self.is_hosted_model(request.model_selector)
   if hosted_model && !openai_replay {
@@ -3007,7 +3007,7 @@ async fn ApiService::invoke_workload(
     request, authority,
   )
   if admission_error is Some(reply) {
-    return reply
+    return self.admission_rejection(request, reply, "admission")
   }
   defer @async.protect_from_cancel(() => {
     if hosted is Some(_) {
@@ -3623,7 +3623,7 @@ async fn ApiService::stream_workload(
     request.model_selector,
   )
   if company_error is Some(reply) {
-    send_listener_reply(connection, reply)
+    send_listener_reply(connection, self.admission_rejection(request, reply, "service"))
     return
   }
   let hosted_model = self.is_hosted_model(request.model_selector)
@@ -3711,12 +3711,7 @@ async fn ApiService::stream_workload(
     request, authority,
   )
   if admission_error is Some(reply) {
-    connection.send_response(reply.status, reason(reply.status), extra_headers={
-      "Content-Type": reply.content_type,
-      "Cache-Control": "no-store",
-    })
-    connection.write_string(reply.body)
-    connection.end_response()
+    send_listener_reply(connection, self.admission_rejection(request, reply, "admission"))
     return
   }
   defer @async.protect_from_cancel(() => {
@@ -6497,7 +6492,7 @@ pub async fn ApiService::serve_on(
         self.workspace_admit(workspace_headers, workload, true)
       }
       if workspace_error is Some(reply) {
-        send_listener_reply(connection, reply)
+        send_listener_reply(connection, self.admission_rejection(workload, reply, "workspace"))
         return
       }
       defer @async.protect_from_cancel(() => {

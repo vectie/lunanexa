@@ -1,6 +1,13 @@
 ///|
 fn request_result(event : @contracts.AuditEvent, item : Json) -> String {
   match event.action {
+    "workload.reject" =>
+      match event.result {
+        "RequestBudgetExceeded" | "TrialRequestBudgetExceeded" | "WorkspaceLimitExceeded" |
+        "ContextWindowExceeded" | "ModelSourceRequired" | "CompanyModelReplaced" =>
+          event.result
+        _ => event.prior_state + "_rejected"
+      }
     "workload.deadline" => "deadline_exceeded"
     "workload.cancel" => "cancelled"
     "workload.fail" =>

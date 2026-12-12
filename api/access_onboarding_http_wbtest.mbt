@@ -471,6 +471,17 @@ async test "one access package intent is resumable and enables only after contra
   let list = overlap.handle(Get, "/v1/portal/self/api-keys", key_headers, "")
   assert_true(list.body.contains("choose"))
   assert_false(list.body.contains(legacy.secret))
+  let rejected = overlap.handle(Post, "/v1/chat/completions", { "Authorization": "Bearer " + legacy.secret },
+    ({"model":"private.model", "messages":[{"role":"user","content":"private-fixture"}]} : Json).stringify())
+  assert_eq(rejected.status, 409)
+  let reference = probe_reference(rejected.body).unwrap()
+  let (matches, _, _) = operator_audit_window(page_query("request-receipts", query=reference),
+    overlap.store.audit_events()).unwrap()
+  assert_eq(matches.length(), 1)
+  assert_eq(matches[0].result, "ModelSourceRequired")
+  assert_eq(matches[0].target, "private.model")
+  assert_false(Json(matches).stringify().contains("private-fixture"))
+  assert_false(Json(matches).stringify().contains(legacy.secret))
   let path = "/v1/portal/self/api-keys/legacy-overlap:source"
   for (source, expected) in [("company", 200), ("company", 200), ("shared", 409)] {
     let body : Json = { "source": source, "model": "private.model" }
