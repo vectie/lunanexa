@@ -1359,6 +1359,7 @@ pub fn RemoteListPage::not_equal(Self, Self) -> Bool
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct RequestDetail {
+  duration_ms : Int64?
   timestamp_unix_ms : Int64
   action : String
   model_selector : String

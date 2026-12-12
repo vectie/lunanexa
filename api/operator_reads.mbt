@@ -93,6 +93,7 @@ fn operator_audit_window(
       (query.list != "request-receipts" || event.action.has_prefix("workload.")) &&
       (
         search == "" ||
+        (search.has_prefix("runtime-") && failure_reference(event) == Some(search)) ||
         "\{event.actor} \{event.action} \{event.target} \{event.result} \{event.correlation_receipt}"
         .to_lower()
         .contains(search)
@@ -169,8 +170,11 @@ async fn ApiService::handle_operator_reads(
       is Some((events, offset, fingerprint)) else {
       return operator_cursor_changed()
     }
+    let current = events[offset:(offset + 25).min(events.length())].to_owned()
+    let items = if query.list == "request-receipts" { self.request_page_items(current) }
+      else { current.map(event => Json(event)) }
     return operator_page_reply(
-      events[offset:(offset + 25).min(events.length())].map(event => Json(event)),
+      items,
       events.length(),
       offset,
       fingerprint,
@@ -178,7 +182,7 @@ async fn ApiService::handle_operator_reads(
         "requests": all.count_if(event => event.action.has_prefix("workload.")),
         "errors": all.count_if(event => {
           event.action.has_prefix("workload.") &&
-          (event.action == "workload.fail" || event.result != "accepted")
+          (event.action is ("workload.fail" | "workload.deadline") || event.result != "accepted")
         }),
         "changes": all.length().min(20),
       },

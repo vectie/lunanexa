@@ -82,6 +82,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
       {
         timestamp_unix_ms: 1000L,
         action: "workload.invoke",
+        duration_ms: None,
         model_selector: "text.default",
         result: "accepted",
         receipt: "workload:1",

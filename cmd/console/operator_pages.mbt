@@ -293,8 +293,12 @@ fn merge_operator_page(
               timestamp_unix_ms: event.timestamp_unix_ms,
               action: event.action,
               model_selector: event.target,
-              result: event.result,
-              receipt: event.correlation_receipt,
+              result: request_result(event, item),
+              duration_ms: match item { { "duration_ms": Number(ms, ..), .. } => Some(ms.to_int64()); _ => None },
+              receipt: match item {
+                { "case_ref": String(id), .. } => id
+                _ => event.correlation_receipt
+              },
             }
           }),
         }

@@ -67,3 +67,46 @@ async fn ApiService::record_runtime_failure(
     _ => ()
   }
 }
+
+///|
+fn runtime_reference(workload_id : String) -> String {
+  "runtime-" + digest_hex(workload_id)[:16].to_owned()
+}
+
+///|
+fn failure_reference(event : @contracts.AuditEvent) -> String? {
+  guard event.action is ("workload.fail" | "workload.deadline") &&
+    event.correlation_receipt.split(":").to_array() is [_, id, _] else {
+    return None
+  }
+  Some(runtime_reference(id.to_owned()))
+}
+
+///|
+/// Attach only the closed outcome and elapsed time to the current page. A
+/// missing diagnostic (e.g. log rotation) never turns a failure into success.
+async fn ApiService::request_page_items(
+  self : ApiService, events : Array[@contracts.AuditEvent],
+) -> Array[Json] {
+  let rows = events.map(event => Json(event))
+  let pending : Map[String, Map[String, Json]] = Map([])
+  for i, event in events {
+    if failure_reference(event) is Some(reference) && rows[i] is Object(fields) {
+      fields["case_ref"] = Json(reference)
+      pending[reference] = fields
+    }
+  }
+  if !pending.is_empty() && self.observability_store is Some(store) {
+    for sample in store.snapshot().events {
+      if sample.component == "runtime-adapter" &&
+        sample.event_code == "RuntimeInvocationFailed" &&
+        sample.correlation_id.has_prefix("runtime-") &&
+        sample.correlation_id.length() == 72 &&
+        pending.get(sample.correlation_id[:24].to_owned()) is Some(fields) {
+        fields["runtime_outcome"] = Json(sample.outcome)
+        fields["duration_ms"] = Json(sample.duration_ms)
+      }
+    }
+  }
+  rows
+}

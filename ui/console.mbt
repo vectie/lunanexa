@@ -1450,6 +1450,7 @@ pub extend RequestMetrics with FromJson::{from_json}
 ///|
 #derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RequestDetail {
+  duration_ms : Int64?
   timestamp_unix_ms : Int64
   action : String
   model_selector : String
@@ -2909,6 +2910,7 @@ pub fn demo_state() -> ConsoleState {
       {
         timestamp_unix_ms: 1786500320000L,
         action: "workload.invoke",
+        duration_ms: None,
         model_selector: "text.default",
         result: "accepted",
         receipt: "demo:workload:1842",
@@ -2916,6 +2918,7 @@ pub fn demo_state() -> ConsoleState {
       {
         timestamp_unix_ms: 1786500280000L,
         action: "workload.stream",
+        duration_ms: None,
         model_selector: "code.assist",
         result: "accepted",
         receipt: "demo:workload:1841",
@@ -10127,12 +10130,12 @@ fn requests_view(
                       detail.timestamp_unix_ms,
                     ),
                   ),
-                  @html.td(detail.action),
+                  @html.td(match detail.duration_ms { Some(ms) => detail.action + " · " + ms.to_string() + " ms"; None => detail.action }),
                   @html.td(class="mono", detail.model_selector),
                   @html.td(
                     status_badge(
-                      result_label(state.locale, detail.result),
-                      "ok",
+                      request_outcome_label(state.locale, detail.result),
+                      if detail.result is ("accepted" | "succeeded") { "ok" } else if detail.result == "cancelled" { "neutral" } else { "danger" },
                     ),
                   ),
                   @html.td(receipt_detail(state.locale, detail.receipt, emit)),

@@ -3116,7 +3116,7 @@ async fn ApiService::invoke_workload(
           } else if timed_out {
             "workload deadline or runtime ceiling was exceeded"
           } else {
-            "the selected runtime could not complete the request"
+            "the selected runtime could not complete the request · " + runtime_reference(request.workload_id)
           },
           retryable,
           correlation_receipt: receipt,
@@ -3845,7 +3845,7 @@ async fn ApiService::stream_workload(
           } else if timed_out {
             "workload deadline or runtime ceiling was exceeded"
           } else {
-            "the selected runtime could not complete the stream"
+            "the selected runtime could not complete the stream · " + runtime_reference(request.workload_id)
           },
           retryable,
           correlation_receipt: receipt,

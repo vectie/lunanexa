@@ -51,3 +51,21 @@ fn service_impact(state : ConsoleState, emit : @rabbita.Emit[ConsoleMessage]?) -
     ]),
   ])
 }
+
+///|
+fn request_outcome_label(locale : @i18n.Locale, code : String) -> String {
+  match code {
+    "deadline_exceeded" => localized(locale, "Timed out · review limits", "超时 · 核对请求期限")
+    "missing_completion_marker" | "upstream_failed_event" =>
+      localized(locale, "Incomplete stream · check runtime", "断流 · 检查运行时")
+    "invalid_tool_call_role" | "invalid_function_call" | "invalid_tool_result" =>
+      localized(locale, "Check tool messages", "检查工具消息格式")
+    "invalid_node_routing" | "routing_target_unavailable" =>
+      localized(locale, "Check deployment route", "检查部署路由")
+    "invalid_chat_content" | "missing_chat_content" =>
+      localized(locale, "Check message format", "检查消息格式")
+    "runtime_failure" => localized(locale, "Runtime failure", "运行时失败")
+    "cancelled" => localized(locale, "Cancelled", "已取消")
+    _ => result_label(locale, code)
+  }
+}

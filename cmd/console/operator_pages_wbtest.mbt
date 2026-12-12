@@ -112,3 +112,16 @@ test "ownership labels combine services of the same company and expose conflicti
     node_ownership_labels([{ ..one, tenant_ref: "", }]).contains("node-a"),
   )
 }
+
+///|
+test "accepted audit writes do not turn failed calls green" {
+  let event : @contracts.AuditEvent = {
+    sequence: 1L, event_id: "event-1", timestamp_unix_ms: 1L, actor: "scoped",
+    action: "workload.fail", target: "model", result: "accepted", next_state: "failed",
+    prior_state: "streaming", policy_version: "v1", previous_hash: "previous", event_hash: "hash",
+    correlation_receipt: "failed:openai-test:opaque",
+  }
+  assert_eq(request_result(event, { "runtime_outcome": "missing_completion_marker" }), "missing_completion_marker")
+  assert_eq(request_result(event, {}), "runtime_failure")
+  assert_eq(request_result({ ..event, action: "workload.deadline", }, {}), "deadline_exceeded")
+}
