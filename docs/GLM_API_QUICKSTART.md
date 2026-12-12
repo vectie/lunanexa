@@ -1,23 +1,33 @@
-# GLM API and TRAE quickstart
+# MaaS client quickstart
 
-Public guide: <https://suanli.kechuangfuwu.com:8443/docs/?page=client-api>.
-Connection guidance reviewed on 2026-11-10. Published alias and URL are stable;
-check current MaaS readiness before invoking. The 2026-11-08 startup check is
-dated evidence, not a promise that a deliberately stopped service is online.
+[Public guide](https://suanli.kechuangfuwu.com:8443/docs/?page=client-api).
+Choose a ready model on MaaS. Check the current card for the alias and limits.
+The terminal examples below use GLM. Substitute the selected alias for other models.
 
 | Setting | Value |
 | --- | --- |
 | Base URL | `https://suanli.kechuangfuwu.com:8443/user/v1` |
 | Full chat URL | `https://suanli.kechuangfuwu.com:8443/user/v1/chat/completions` |
-| Model ID | `glm-5.3.flash` |
+| Model ID | `glm-5.3.flash` or `qwen4-35b-a3b` |
 | Authentication | `Authorization: Bearer <your saved lnx_ secret>` |
 | Recommended output | `16384` tokens |
 
-Create a scoped key from **MaaS → Create API key**. In **Account & API keys**,
+Use **MaaS → Connect** or create a scoped key if none matches. The optional
+public test makes up to two short calls under normal quota and billing rules.
+The listing check is skipped for inference-only keys. In **Account & API keys**,
 keys remain masked as `********`; use the eye to reveal the actual `lnx_…`
 secret or the copy icon to copy it again while it is active. The `api-key-…`
 value is a record ID and cannot authenticate a request. Keep secrets out of
 public documentation, public QR codes and support messages.
+
+## WorkBuddy and DeepSeek Harness
+
+In WorkBuddy enable Custom protocol and use the full chat URL. In DeepSeek
+Harness use the OpenAI base URL. Configure one entry per alias. The two
+profiles tested on December 10 reserve 16384 output tokens and leave
+507904 input tokens including formatting in a 524288-token window. Keep
+tools enabled. Only the verified Qwen vision image accepts image input
+in those profiles. Use text for GLM. Check byte and lease limits separately.
 
 ## TRAE
 

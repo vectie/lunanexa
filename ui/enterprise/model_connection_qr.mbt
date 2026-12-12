@@ -128,7 +128,8 @@ fn model_connection_qr_dialog(
   let max_output_tokens = if trial_connection {
     connection_output_budget(state, value.model)
   } else {
-    16384
+    let (window, limits) = connection_settings(state, value.model)
+    suggested_output(window, limits)
   }
   @html.div(class="modal-backdrop", [
     @html.section(
@@ -292,6 +293,7 @@ fn connection_output_budget(state : EnterpriseState, model : String) -> Int32 {
   if personal_trial_model(state, model) {
     state.trial.map_or(1024, trial => trial.max_output_tokens.unwrap_or(1024))
   } else {
-    16384
+    let (window, limits) = connection_settings(state, model)
+    suggested_output(window, limits)
   }
 }

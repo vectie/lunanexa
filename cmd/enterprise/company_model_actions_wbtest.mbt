@@ -10,7 +10,7 @@ fn company_model_action_fixture(
     can_stop: true,
     ready: state == "Running",
     context_window_tokens: None,
-    restore_model_alias: None,
+    connection: None, can_switch: false, restore_model_alias: None,
     transition: None,
   }
 }

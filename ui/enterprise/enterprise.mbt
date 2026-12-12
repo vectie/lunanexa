@@ -3716,8 +3716,12 @@ fn shared_trial_panel(
               @html.nothing
             },
             if slot.kind == "Text" {
-              company_connection_actions(state, slot.model_alias,
-                slot.node_online && slot.service_responding, emit, shared=true)
+              @html.div([
+                model_connection_guides(state.locale, slot.model_alias,
+                  slot.connection.map(profile => profile.context).filter(n => n > 0), slot.connection, emit),
+                company_connection_actions(state, slot.model_alias,
+                  slot.node_online && slot.service_responding, emit, shared=true),
+              ])
             } else {
               @html.nothing
             },

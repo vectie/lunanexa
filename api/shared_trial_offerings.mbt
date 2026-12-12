@@ -309,6 +309,7 @@ async fn ApiService::shared_trial_offering_view(
   self : ApiService,
   offering : SharedTrialOffering,
   now : Int64,
+  limits~ : (Int32, Int32)? = None,
 ) -> Json {
   let node_online = self.shared_trial_node_online(offering.node_id, now)
   let operation = if offering.kind == "Text" {
@@ -316,12 +317,17 @@ async fn ApiService::shared_trial_offering_view(
   } else {
     None
   }
+  let mut context = None
+  let mut image = false
   let (model_alias, model_name, service_responding) = if operation
     is Some(operation) &&
     operation.plan.template is Some(template) {
-    let ready = node_online &&
-      self.managed_shared_trial_route(offering, operation) is Some(route) &&
-      self.external_route_observation(route).0
+    let ready = if node_online && self.managed_shared_trial_route(offering, operation) is Some(route) {
+      let (ready, window) = self.external_route_observation(route)
+      context = window
+      image = ready && verified_image_input(template.runtime.image_digest)
+      ready
+    } else { false }
     (template.model_selector, template.display_name, ready)
   } else {
     let ready = node_online &&
@@ -337,7 +343,7 @@ async fn ApiService::shared_trial_offering_view(
       })
     (offering.model_alias, offering.model_name, ready)
   }
-  {
+  add_connection_profile({
     "node_id": offering.node_id,
     "node_label": offering.node_label,
     "model_alias": model_alias,
@@ -348,5 +354,5 @@ async fn ApiService::shared_trial_offering_view(
     "public_url": offering.public_url,
     "shared": true,
     "request_limit": "none",
-  }
+  }, limits, image, context)
 }

@@ -26,6 +26,8 @@ pub(all) struct ExternalModelServiceView {
   can_stop : Bool
   ready : Bool
   context_window_tokens : Int32?
+  connection : ClientLimits?
+  can_switch : Bool
   restore_model_alias : String?
   transition : @deployment.ServiceTransition?
 }
@@ -68,6 +70,11 @@ pub impl @json.FromJson for ExternalModelServiceView with fn from_json(
     can_stop: @json.from_json(can_stop, path=path.add_key("can_stop")),
     ready: @json.from_json(ready, path=path.add_key("ready")),
     context_window_tokens,
+    connection: match value {
+      { "connection": Object(_) as profile, .. } => Some(@json.from_json(profile, path=path.add_key("connection")))
+      _ => None
+    },
+    can_switch: value is { "can_switch": true, .. },
     restore_model_alias: match value {
       { "restore_model_alias": String(model), .. } => Some(model)
       _ => None
@@ -122,6 +129,7 @@ pub(all) struct SharedTrialSlotOption {
   public_url : String
   shared : Bool
   request_limit : String
+  connection : ClientLimits?
 }
 
 ///|
@@ -1128,7 +1136,7 @@ fn delivery_panel_view(
                   command(emit, CopyDetail(service.model_alias)),
                 ),
               ]),
-              model_connection_guides(locale, service, emit),
+              model_connection_guides(locale, service.model_alias, service.context_window_tokens, service.connection, emit),
             ]),
             @html.div(class="record-actions", [
               if model_service_needs_attention(service, now) {

@@ -677,11 +677,12 @@ async fn ApiService::handle_model_services(
   }
   if verb == Get && path == prefix {
     return if customer {
+      let limits = self.client_limits(actor["portal:".length():].to_owned(), tenant.unwrap_or(""))
       json_reply(
         200,
         Json(
           [
-            for s in visible => self.model_service_portal_view(s, can_manage)
+            for s in visible => self.model_service_portal_view(s, can_manage, limits~)
           ],
         ),
       )
@@ -760,7 +761,9 @@ async fn ApiService::model_service_portal_view(
   self : ApiService,
   instance : @deployment.ModelServiceInstance,
   can_manage : Bool,
+  limits~ : (Int32, Int32)? = None,
 ) -> Json {
+  let can_switch = can_manage && instance.reserves_company_node() && self.company_text_runtime_route is Some(_)
   if self.deployment_store is Some(store) &&
     store.company_model_rollout(instance.service_id)
     is Some({ restore_requested_unix_ms: Some(requested), .. }) {
@@ -785,8 +788,9 @@ async fn ApiService::model_service_portal_view(
       Some((route, _)) => self.external_route_observation(route)
       None => (false, None)
     }
-    return {
+    return add_connection_profile({
       "service_id": Json(instance.service_id),
+      "can_switch": Json(can_switch),
       "model_alias": Json(revision.model_alias),
       "state": if ready {
         "Running"
@@ -804,7 +808,7 @@ async fn ApiService::model_service_portal_view(
       } else {
         Json::null()
       },
-    }
+    }, limits, ready && store.template(revision.template).map_or(false, item => verified_image_input(item.runtime.image_digest)), context)
   }
   let (ready, context) = self.model_service_readiness(instance)
   let fields : Map[String, Json] = {
@@ -817,13 +821,14 @@ async fn ApiService::model_service_portal_view(
       Unknown => "Unavailable"
     },
     "can_stop": can_manage && instance.runtime_kind != NodeAssignment,
+    "can_switch": Json(can_switch),
     "ready": ready,
     "context_window_tokens": Json(context),
   }
   if self.model_service_transition(instance, ready) is Some(transition) {
     fields["transition"] = Json(transition)
   }
-  Json(fields)
+  add_connection_profile(Json(fields), limits, false, context)
 }
 
 ///|

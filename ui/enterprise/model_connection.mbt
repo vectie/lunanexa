@@ -1,4 +1,36 @@
 ///|
+#derive(Eq, FromJson)
+pub(all) struct ClientLimits {
+  input_bytes : Int32
+  output_tokens : Int32
+  context : Int32
+  image : Bool
+}
+
+///|
+fn suggested_output(window : Int32?, limits : ClientLimits?) -> Int32 {
+  let cap = limits.map_or(16384, profile => profile.output_tokens.min(16384))
+  match window {
+    Some(n) if n > 0 => cap.min((n / 2).max(1))
+    _ => cap
+  }
+}
+
+///|
+fn connection_settings(state : EnterpriseState, model : String) -> (Int32?, ClientLimits?) {
+  if state.deliveries.external_model is Some(current) && current.model_alias == model {
+    return (current.context_window_tokens, current.connection)
+  }
+  if state.deliveries.shared_models.iter().find_first(item => item.model_alias == model) is Some(item) {
+    return (item.context_window_tokens, item.connection)
+  }
+  let limits = state.deliveries.options.shared_trials.iter().find_first(slot => {
+    slot.kind == "Text" && slot.model_alias == model
+  }).bind(slot => slot.connection)
+  (limits.map(profile => profile.context).filter(n => n > 0), limits)
+}
+
+///|
 fn model_connection_value(
   locale : @i18n.Locale,
   label : String,
@@ -42,11 +74,33 @@ fn model_connection_example(
 ///|
 fn model_connection_guides(
   locale : @i18n.Locale,
-  service : ExternalModelServiceView,
+  model : String,
+  window : Int32?,
+  limits : ClientLimits?,
   emit : @rabbita.Emit[EnterpriseMessage]?,
 ) -> @rabbita.Html {
   let base = public_maas_base_url()
+  let output = suggested_output(window, limits)
+  let image = limits.map_or(false, profile => profile.image)
+  let full_url = base + "/chat/completions"
   @html.div([
+    @controls.advanced(copy(locale, "WorkBuddy setup", "WorkBuddy 接入"), [
+      @html.p(copy(locale, "OpenAI Chat Completions · custom protocol on", "OpenAI Chat Completions · 开启自定义协议")),
+      model_connection_value(locale, copy(locale, "Request URL", "请求地址"), full_url, emit),
+      model_connection_value(locale, "Model ID", model, emit),
+      if window is Some(total) && total > output {
+        model_connection_value(locale, copy(locale, "Input budget including formatting", "输入预算（含格式开销）"),
+          (total - output).to_string(), emit)
+      } else { @html.nothing },
+      model_connection_value(locale, copy(locale, "Output tokens", "输出 Token"), output.to_string(), emit),
+      @html.p(if image { copy(locale, "Image input on", "开启图片输入") } else { copy(locale, "Image input off", "关闭图片输入") }),
+    ]),
+    @controls.advanced(copy(locale, "MoonDesk and OpenAI clients", "MoonDesk 与 OpenAI 兼容客户端"), [
+      @html.p(copy(locale, "MoonDesk · scan your private connection QR.", "MoonDesk · 扫描私密连接二维码。")),
+      model_connection_value(locale, "Base URL", base, emit),
+      model_connection_value(locale, "Model ID", model, emit),
+      @html.p(copy(locale, "DeepSeek Harness · choose OpenAI Chat Completions.", "DeepSeek Harness · 选择 OpenAI Chat Completions。")),
+    ]),
     @controls.advanced(copy(locale, "TRAE setup", "TRAE 接入"), [
       @html.p(
         copy(
@@ -58,36 +112,35 @@ fn model_connection_guides(
       model_connection_value(
         locale,
         copy(locale, "Full request URL", "完整请求地址"),
-        base + "/chat/completions",
+        full_url,
         emit,
       ),
-      model_connection_value(locale, "Model ID", service.model_alias, emit),
+      model_connection_value(locale, "Model ID", model, emit),
       model_connection_value(
         locale,
         copy(
           locale, "Advanced → Context window → Output", "高级配置 → 上下文窗口 → 输出",
         ),
-        "16384",
+        output.to_string(),
         emit,
       ),
       @html.p(
-        copy(
-          locale, "Model family: Default. Turn off Multimodal beside Model ID. Save, then start a new conversation.",
-          "模型系列：默认。关闭模型 ID 旁的“多模态”。保存后新建对话。",
-        ),
+        if image { copy(locale, "Multimodal available · save and start a new conversation.", "可开启多模态，保存后新建对话。") }
+        else { copy(locale, "Turn off Multimodal beside Model ID. Save and start a new conversation.",
+          "关闭模型 ID 旁的多模态，保存后新建对话。") },
       ),
     ]),
     @controls.advanced(copy(locale, "Call examples", "调用示例"), [
       model_connection_example(
         locale,
         copy(locale, "Call example", "调用示例"),
-        model_api_example(base, service.model_alias),
+        model_api_example(base, model, max_tokens=output.min(1024)),
         emit,
       ),
       model_connection_example(
         locale,
         copy(locale, "Streaming example", "流式调用示例"),
-        model_api_example(base, service.model_alias, stream=true),
+        model_api_example(base, model, stream=true, max_tokens=output.min(1024)),
         emit,
       ),
       model_connection_example(
@@ -100,6 +153,10 @@ fn model_connection_guides(
     @controls.advanced(
       copy(locale, "Advanced · limits and errors", "高级 · 限制与排错"),
       [
+        if limits is Some(profile) {
+          @html.p(copy(locale, "UTF-8 input ≤ \{profile.input_bytes} bytes · output ≤ \{profile.output_tokens} tokens",
+            "UTF-8 输入 ≤ \{profile.input_bytes} 字节 · 输出 ≤ \{profile.output_tokens} Token"))
+        } else { @html.nothing },
         @html.ul([
           @html.li(
             copy(
@@ -109,8 +166,8 @@ fn model_connection_guides(
           ),
           @html.li(
             copy(
-              locale, "InvalidRequest: set output to 16384. max_tokens accepts 1–131072, omission or null; the context window is a separate limit.",
-              "InvalidRequest：将输出设为 16384。max_tokens 支持 1–131072，或省略、设为 null；上下文窗口是另一项限制。",
+              locale, "InvalidRequest · set output to \{output} and leave room for the prompt.",
+              "InvalidRequest · 输出设为 \{output}，为提示词预留空间。",
             ),
           ),
           @html.li(
@@ -131,7 +188,7 @@ fn model_connection_guides(
     @html.a(
       class="quiet-button external-action",
       href="/docs/?page=client-api",
-      copy(locale, "GLM API guide", "GLM API 接入指南"),
+      copy(locale, "API guide", "API 接入指南"),
     ),
   ])
 }

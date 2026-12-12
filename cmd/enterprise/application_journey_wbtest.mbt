@@ -111,7 +111,7 @@ test "direct application actions cannot issue a handoff for a stopped non-select
     can_stop: true,
     ready: true,
     context_window_tokens: None,
-    restore_model_alias: None,
+    connection: None, can_switch: false, restore_model_alias: None,
     transition: None,
   }
   let stopped = {

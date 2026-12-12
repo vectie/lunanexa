@@ -230,7 +230,7 @@ fn company_model_unavailable(
     state: "Unavailable",
     ready: false,
     can_stop: false,
-    restore_model_alias: None,
+    connection: None, can_switch: false, restore_model_alias: None,
   }
 }
 

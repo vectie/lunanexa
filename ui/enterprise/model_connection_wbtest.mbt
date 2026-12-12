@@ -43,7 +43,7 @@ test "private model call example uses chat completion without secrets or infrast
         ready: true,
         service_id: "fixture-model-service",
         context_window_tokens: Some(850000),
-        restore_model_alias: None,
+        connection: None, can_switch: false, restore_model_alias: None,
         transition: None,
       }),
     },
@@ -138,7 +138,7 @@ test "private model call example uses chat completion without secrets or infrast
             service_responding: true,
             public_url: "https://example.test/comfyui/",
             shared: true,
-            request_limit: "none",
+            connection: None, request_limit: "none",
           },
           {
             node_id: "spark-trial-b",
@@ -150,7 +150,7 @@ test "private model call example uses chat completion without secrets or infrast
             service_responding: false,
             public_url: "https://example.test/user/",
             shared: true,
-            request_limit: "none",
+            connection: None, request_limit: "none",
           },
         ],
       },
@@ -240,4 +240,22 @@ test "model card reuses explicit keys of any size and excludes stale grants" {
     assert_false(example.contains("not-in-example"))
   }
   assert_false(company_probe_eligible(state, "chosen", { ..base.api_keys[0], allowed_models: [], }))
+}
+
+///|
+test "configuration, examples and private QR share the active service budget" {
+  let live : ExternalModelServiceView = @json.from_json({
+    "model_alias": "vision", "state": "Running", "ready": true, "can_stop": true,
+    "context_window_tokens": 524288,
+    "connection": {"image": true, "context": 524288, "output_tokens": 32768, "input_bytes": 1048576},
+  })
+  let base = demo_state()
+  let state = { ..base, route: Models, deliveries: { ..base.deliveries, external_model: Some(live), }, }
+  assert_eq(connection_output_budget(state, "vision"), 16384)
+  let page = render(state)
+  for value in ["507904", "WorkBuddy", "Image input on", "1048576", "DeepSeek Harness"] {
+    assert_true(page.contains(value))
+  }
+  assert_eq(suggested_output(Some(4096), live.connection), 2048)
+  assert_eq(suggested_output(Some(524288), Some({ ..live.connection.unwrap(), output_tokens: 512, })), 512)
 }

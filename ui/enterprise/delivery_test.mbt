@@ -410,7 +410,7 @@ test "shared external GLM stop belongs to company administrator in MaaS" {
     ready: true,
     service_id: "fixture-model-service",
     context_window_tokens: Some(65536),
-    restore_model_alias: None,
+    connection: None, can_switch: false, restore_model_alias: None,
     transition: None,
   }
   let panel = {
