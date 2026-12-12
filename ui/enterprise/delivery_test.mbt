@@ -95,6 +95,15 @@ test "delivery progress renders truthful cache status and stop confirmation with
     }).contains("Confirm stop"),
   )
   assert_true(confirming.update(CancelStop).stop_confirmation is None)
+  let expired = { ..state, route: DesktopIde, locale: English, deliveries: {
+    ..confirming, operations: [{ ..panel.operations[0], stage: "Ready", expires_at_ms: 100L, }],
+  }, }
+  let html = @enterprise.render(expired)
+  assert_true(html.contains("Expired"))
+  assert_false(html.contains("Confirm stop"))
+  assert_false(html.contains("Stop service"))
+  assert_true(expired.update(Delivery(ConfirmStop("delivery-a"))) == expired)
+  assert_true(expired.update(Delivery(OpenWorkspace("delivery-a"))) == expired)
 }
 
 ///|

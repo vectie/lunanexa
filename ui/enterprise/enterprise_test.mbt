@@ -1248,13 +1248,24 @@ test "machine lifecycle renders payment recovery compensation failure and termin
   assert_true(active.contains("/v1/workloads"))
   assert_true(active.contains("View endpoint access"))
   assert_false(active.contains("node_id"))
-  let endpoint_access = {
+  let selected = {
     ..state,
+    route: SelfService,
     self_service: {
       ..state.self_service,
       order: Some({ ..order, status: ActiveOrder, }),
     },
-  }.update(Navigate(AccountAccess))
+  }
+  assert_false(selected.update(Navigate(AccountAccess)).api_key_issue_open)
+  assert_false(selected.update(OpenDedicatedAccess("wrong-order")).api_key_issue_open)
+  let endpoint_access = selected.update(OpenDedicatedAccess(order.order_id))
+  assert_eq(endpoint_access.key_order_id, Some(order.order_id))
+  assert_eq(@enterprise.api_key_issue_project_id(endpoint_access), order.project_id)
+  assert_eq(endpoint_access.update(CancelApiKeyIssue).key_order_id, None)
+  let missing = { ..selected, self_service: { ..selected.self_service, order: Some({ ..order, status: ActiveOrder, deployment_ref: None, }), }, }
+  assert_false(missing.update(OpenDedicatedAccess(order.order_id)).api_key_issue_open)
+  let bare = { ..selected, self_service: { ..selected.self_service, order: Some({ ..order, kind: BareGpu, status: ActiveOrder, }), }, }
+  assert_false(@enterprise.render(bare).contains("Access issued"))
   assert_true(endpoint_access.api_key_issue_open)
   assert_eq(
     endpoint_access.api_key_issue_draft.allowed_models,

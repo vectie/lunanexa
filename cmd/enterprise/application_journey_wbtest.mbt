@@ -296,7 +296,7 @@ test "delivery actions require a fresh snapshot and a stop decision for its exac
     transferred_bytes: 0L,
     total_bytes: None,
     failure_code: None,
-    expires_at_ms: 999999L,
+    expires_at_ms: 9999999999999L,
     can_manage: true,
   }
   let portal = @enterprise_ui.demo_state()

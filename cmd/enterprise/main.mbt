@@ -144,6 +144,7 @@ priv struct PortalApiKeyIssueIntent {
   maximum_requests : Int64
   expected_membership_id : String?
   expected_hosted_offer : @commercial.HostedApiOffer?
+  expected_order_id : String?
 }
 
 ///|
@@ -2134,6 +2135,7 @@ fn portal_api_key_issue_intent(
     expected_hosted_offer: portal.hosted_api_key.map(selection => {
       selection.offer
     }),
+    expected_order_id: portal.key_order_id,
     maximum_requests: if @enterprise_ui.api_key_uses_unmetered_model(portal) {
       0L
     } else {
@@ -4719,6 +4721,7 @@ fn update_message(
               ..next,
               loading: false,
               api_key_issue_open: false,
+              key_order_id: None,
               one_time_api_key_secret: Some({
                 key_id: "demo-preview-only",
                 display_name: "DEMO — no credential issued",
@@ -5599,6 +5602,7 @@ fn update_message(
               api_keys,
               trial,
               api_key_issue_open: false,
+              key_order_id: None,
               api_key_revoke_id: None,
               hosted_api_key: None,
               api_key_issue_draft: {

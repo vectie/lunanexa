@@ -195,3 +195,24 @@ test "the hosted key dialog rejects stale price, expiry and revoked project auth
     .contains("CNY 0.010"),
   )
 }
+
+///|
+#warnings("-alert_unstable")
+test "hosted API handoff offers only the matching paid key and does not run an inference probe" {
+  let state = hosted_api_key_test_state()
+  let membership = state.membership.unwrap()
+  let key = { ..state.api_keys[0], organization_id: Some(membership.organization_id),
+    tenant_ref: membership.tenant_ref, subject_ref: membership.subject_ref,
+    project_id: Some("project-A"), allowed_models: ["vendor.text"], scopes: [Inference],
+    display_name: "Paid research key", revoked_unix_ms: None, maximum_requests: 10L,
+    consumed_requests: 1L, expires_unix_ms: 9999999999999L, }
+  let html = hosted_api_offers_view({ ..state, api_keys: [key,
+    { ..key, project_id: Some("other"), display_name: "Wrong project", },
+    { ..key, maximum_requests: 0L, display_name: "Unmetered", },
+    { ..key, consumed_requests: 10L, display_name: "Exhausted", },
+  ], }, None).render_to_string()
+  assert_true(html.contains("Paid research key"))
+  assert_true(html.contains("/chat/completions"))
+  assert_false(html.contains("Wrong project") || html.contains("Unmetered") || html.contains("Exhausted"))
+  assert_false(html.contains("Test vendor.text"))
+}

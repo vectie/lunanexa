@@ -219,6 +219,7 @@ pub(all) struct EnterpriseState {
   api_keys : Array[ApiCredentialView]
   api_key_issue_draft : ApiKeyIssueDraft
   api_key_issue_open : Bool
+  key_order_id : String?
   api_key_revoke_id : String?
   api_key_revocation : ApiKeyRevocationState
   one_time_api_key_secret : OneTimeApiKeySecret?
@@ -276,6 +277,7 @@ pub(all) enum EnterpriseMessage {
   SelfService(SelfServiceMessage)
   LocaleChanged(@i18n.Locale)
   OpenApiKeyIssue
+  OpenDedicatedAccess(String)
   OpenSharedTrialApiKey(String)
   CancelApiKeyIssue
   ApiKeyDisplayNameChanged(String)
@@ -364,6 +366,7 @@ pub fn default_state(now_unix_ms : Int64) -> EnterpriseState {
       maximum_requests: 10000L,
     },
     api_key_issue_open: false,
+    key_order_id: None,
     api_key_revoke_id: None,
     api_key_revocation: RevokeReady,
     one_time_api_key_secret: None,
@@ -381,7 +384,7 @@ pub fn default_state(now_unix_ms : Int64) -> EnterpriseState {
     notification_preferences: [],
     inbox_status: Idle,
     notification_preferences_status: Idle,
-    machine_access: @machine_access.default_state(@i18n.default_locale()),
+    machine_access: { ..@machine_access.default_state(@i18n.default_locale()), now_unix_ms, },
     offline_commerce: @offline_commerce.default_state(
       @i18n.default_locale(),
       CustomerCommerce,
@@ -997,6 +1000,12 @@ pub fn EnterpriseState::update(
   self : EnterpriseState,
   message : EnterpriseMessage,
 ) -> EnterpriseState {
+  if self.key_order_id is Some(_) && message is (Navigate(_) | CancelApiKeyIssue |
+    CreateHostedApiKey(_) | OpenApiKeyIssue | CreateModelApiKey(_) | OpenSharedTrialApiKey(_)) {
+    return { ..self, key_order_id: None, api_key_issue_open: false,
+      api_key_issue_draft: default_state(self.machine_access.now_unix_ms).api_key_issue_draft,
+    }.update(message)
+  }
   if self.company_rollout is Some(_) &&
     (message is Navigate(_) || message is SelfService(SelectOrganization(_)) ||
       message is Delivery(SelectSharedModel(_))) {
@@ -1170,8 +1179,8 @@ pub fn EnterpriseState::update(
           Loading
         },
       }
-    Delivery(RequestStop(id) | ConfirmStop(id) | Retry(id) | IssueApiAccess(id)) if !self.deliveries.operations.any(operation => {
-          operation.operation_id == id &&
+    Delivery(RequestStop(id) | ConfirmStop(id) | Retry(id) | IssueApiAccess(id) | OpenWorkspace(id)) if !self.deliveries.operations.any(operation => {
+          operation.operation_id == id && operation.expires_at_ms > self.machine_access.now_unix_ms &&
           delivery_overview_destination(operation.kind) == self.route
         },
       ) => self
@@ -1220,6 +1229,21 @@ pub fn EnterpriseState::update(
         None => self
       }
     }
+    OpenDedicatedAccess(id) => {
+      guard self.route == SelfService && !self.loading &&
+        self.self_service.order is Some(order) && order.order_id == id &&
+        order.dedicated_access_ready() else { return self }
+      let next = self.update(Navigate(AccountAccess))
+      {
+        ..next, key_order_id: Some(id), api_key_issue_open: true,
+        api_key_issue_draft: {
+          ..default_state(self.machine_access.now_unix_ms).api_key_issue_draft,
+          display_name: "Dedicated · \{id}",
+          allowed_models: order.model_selector.unwrap_or(""),
+          lifetime_days: ((order.duration_hours + 23) / 24).clamp(min=1, max=365),
+        },
+      }
+    }
     Navigate(route) => {
       if self.navigation_open {
         return { ..self, navigation_open: false, }.update(message)
@@ -1239,38 +1263,7 @@ pub fn EnterpriseState::update(
         }
       }
       let offline_commerce = self.offline_commerce.update(ClearNotice)
-      let dedicated = if route == AccountAccess {
-        self.self_service.order.filter(order => {
-          order.kind == DedicatedMaaS && order.status == ActiveOrder
-        })
-      } else {
-        None
-      }
-      match dedicated {
-        Some(order) =>
-          {
-            ..self,
-            route,
-            offline_commerce,
-            api_key_issue_draft: {
-              ..self.api_key_issue_draft,
-              display_name: "Dedicated · \{order.order_id}",
-              allowed_models: order.model_selector.unwrap_or(""),
-              lifetime_days: ((order.duration_hours + 23) / 24).max(1),
-            },
-            api_key_issue_open: true,
-            success_message: None,
-            error_message: None,
-          }
-        None =>
-          {
-            ..self,
-            route,
-            offline_commerce,
-            success_message: None,
-            error_message: None,
-          }
-      }
+      { ..self, route, offline_commerce, success_message: None, error_message: None, }
     }
     LocaleChanged(locale) =>
       {
@@ -1713,6 +1706,12 @@ pub fn api_key_allowed_models(state : EnterpriseState) -> Array[String] {
 
 ///|
 pub fn api_key_issue_project_id(state : EnterpriseState) -> String {
+  if state.key_order_id is Some(id) {
+    guard state.self_service.order is Some(order) && order.order_id == id &&
+      order.dedicated_access_ready() && order.model_selector == Some(state.api_key_issue_draft.allowed_models)
+      else { return "" }
+    return order.project_id
+  }
   match state.hosted_api_key {
     Some(selection) => selection.project_id
     None => state.project_id.trim().to_owned()
@@ -2390,7 +2389,7 @@ fn overview_view(
     if !state.deliveries.operations.is_empty() ||
       state.deliveries.external_model is Some(_) ||
       state.deliveries.error is Some(_) {
-      delivery_overview(state.deliveries, state.locale, emit)
+      delivery_overview(state, emit)
     } else {
       @html.nothing
     },
@@ -2585,7 +2584,8 @@ fn api_key_issue_dialog(
                   ),
                   @html.input(
                     id="api-key-project-id",
-                    value=state.project_id,
+                    value=api_key_issue_project_id(state),
+                    read_only=state.key_order_id is Some(_),
                     maxlength=256,
                     required=true,
                     on_input=text_command(emit, value => ProjectChanged(value)),
@@ -2635,6 +2635,7 @@ fn api_key_issue_dialog(
                   ),
                   @html.input(
                     id="api-key-models",
+                    read_only=state.key_order_id is Some(_),
                     value=draft.allowed_models,
                     placeholder=enterprise_copy(
                       state.locale,
@@ -2645,7 +2646,7 @@ fn api_key_issue_dialog(
                     }),
                   ),
                   @html.small(
-                    enterprise_copy(state.locale, LeaveEmptyToAllowEveryModel),
+                    enterprise_copy(state.locale, SelectSharedModelsExplicitly),
                   ),
                 ]),
                 if api_key_uses_unmetered_model(state) {
@@ -3900,9 +3901,7 @@ pub fn webide_launch_selection(
       let orders = webide_orders(state)
       guard orders.filter(order => order.order_id == order_id).get(0)
         is Some(order) &&
-        order.kind == DedicatedMaaS &&
-        order.status == ActiveOrder &&
-        order.deployment_ref is Some(_) &&
+        order.dedicated_access_ready() &&
         order.model_selector is Some(model) &&
         client.approved_model_aliases.contains(model) else {
         return None

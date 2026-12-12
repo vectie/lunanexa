@@ -73,7 +73,7 @@ priv enum EnterpriseCopyMessage {
   Scopes
   AllowedModels
   OptionalCommaSeparatedAliases
-  LeaveEmptyToAllowEveryModel
+  SelectSharedModelsExplicitly
   Lifetime
   Days
   Days101
@@ -372,8 +372,6 @@ priv enum EnterpriseCopyMessage {
   ModelDeployed
   AccessIssued
   Ready
-  UseTheCanonicalVWorkloadsEndpoint
-  MachineAccessBecomesVisibleInMy
   Lease
   Deployment
   Endpoint
@@ -526,10 +524,10 @@ fn enterprise_copy(
       @i18n.copy(
         locale, "Optional, comma-separated aliases", "可选，使用英文逗号分隔别名",
       )
-    LeaveEmptyToAllowEveryModel =>
+    SelectSharedModelsExplicitly =>
       @i18n.copy(
-        locale, "Leave empty to allow every model granted by the account contract.",
-        "留空表示允许账户合同授予的所有模型。",
+        locale, "Select each shared model explicitly.",
+        "使用共享模型时，请逐个选择。",
       )
     Lifetime => @i18n.copy(locale, "Lifetime (days)", "有效期（天）")
     Days => @i18n.copy(locale, "7 days", "7 天")
@@ -1213,14 +1211,6 @@ fn enterprise_copy(
     ModelDeployed => @i18n.copy(locale, "Model deployed", "模型部署")
     AccessIssued => @i18n.copy(locale, "Access issued", "访问已签发")
     Ready => @i18n.copy(locale, "Ready", "已就绪")
-    UseTheCanonicalVWorkloadsEndpoint =>
-      @i18n.copy(
-        locale, "Open Endpoint access to get your API address and key.", "打开“端点访问”获取 API 地址与密钥。",
-      )
-    MachineAccessBecomesVisibleInMy =>
-      @i18n.copy(
-        locale, "Machine access becomes visible in My machine.", "机器访问将在“我的机器”中显示。",
-      )
     Lease => @i18n.copy(locale, "Lease", "租约")
     Deployment => @i18n.copy(locale, "Deployment", "部署")
     Endpoint => @i18n.copy(locale, "Endpoint", "端点")

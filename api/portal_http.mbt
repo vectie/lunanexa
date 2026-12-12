@@ -109,6 +109,7 @@ priv struct PortalApiKeyIntent {
   lifetime_days : Int32?
   maximum_requests : Int64
   expected_membership_id : String?
+  expected_order_id : String?
   expected_hosted_offer : @commercial.HostedApiOffer?
 }
 
@@ -659,7 +660,11 @@ async fn ApiService::handle_enterprise_portal(
         subject_ref,
         now,
       )
-      let shared_trial_access = self.shared_trial_text_key_scope(
+      let dedicated = intent.expected_order_id is Some(_)
+      if dedicated && (has_hosted_model || intent.maximum_requests <= 0L) {
+        return api_error(400, "DedicatedKeyInvalid", "use a finite quota and the ordered model", false)
+      }
+      let shared_trial_access = !dedicated && self.shared_trial_text_key_scope(
         view.membership.organization_id,
         view.membership.tenant_ref,
         intent.allowed_models,
@@ -697,7 +702,7 @@ async fn ApiService::handle_enterprise_portal(
         _ => duration_expires
       }
       let trial_authority = match trial {
-        Some(value) if !contract_active &&
+        Some(value) if !dedicated && !contract_active &&
           value.tenant_ref == view.membership.tenant_ref &&
           value.organization_id == view.membership.organization_id &&
           value.project_id == intent.project_id &&
@@ -716,7 +721,7 @@ async fn ApiService::handle_enterprise_portal(
           }) => Some(value)
         _ => None
       }
-      let unlimited_requests = self.unmetered_company_key_scope(
+      let unlimited_requests = (!dedicated && self.unmetered_company_key_scope(
           view.membership.organization_id,
           view.membership.tenant_ref,
           intent.allowed_models,
@@ -727,7 +732,7 @@ async fn ApiService::handle_enterprise_portal(
               view.membership.organization_id,
             )
             .map(value => value.1.model_alias),
-        ) ||
+        )) ||
         trial_authority.map_or(false, value => value.maximum_requests == 0L)
       if intent.maximum_requests == 0L && !unlimited_requests {
         return api_error(
@@ -735,7 +740,7 @@ async fn ApiService::handle_enterprise_portal(
           false,
         )
       }
-      let dedicated_order = if !contract_active && trial_authority is None {
+      let dedicated_order = if dedicated || (!contract_active && trial_authority is None) {
         match (self.machine_commerce_store, self.deployment_store) {
           (Some(machine_store), Some(deployments)) => {
             let ready_deployment_ids : Map[String, Unit] = Map([])
@@ -748,6 +753,7 @@ async fn ApiService::handle_enterprise_portal(
             .orders_for_subject(subject_ref)
             .iter()
             .find_first(order => {
+              intent.expected_order_id.map_or(true, id => order.order_id == id) &&
               order.offering_kind == DedicatedEndpoint &&
               order.state == Active &&
               order.organization_id == view.membership.organization_id &&
@@ -773,6 +779,9 @@ async fn ApiService::handle_enterprise_portal(
         }
       } else {
         None
+      }
+      if dedicated && dedicated_order is None {
+        return api_error(409, "DedicatedEndpointUnavailable", "refresh the selected order and check deployment readiness", true)
       }
       if !contract_active && trial_authority is None && dedicated_order is None {
         return api_error(

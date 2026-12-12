@@ -90,9 +90,9 @@ fn delivery_command(
             )
           }
           Some(Retry(id)) | Some(ConfirmStop(id)) => {
-            guard panel.operations
+            guard !panel.operations_stale && panel.operations
               .iter()
-              .find_first(operation => operation.operation_id == id)
+              .find_first(operation => operation.operation_id == id && operation.expires_at_ms > current_unix_ms())
               is Some(operation) else {
               raise Failure("operation not found")
             }
@@ -330,9 +330,9 @@ fn delivery_workspace_command(
           template.client_id is Some(client_id) else {
           raise Failure("interactive delivery unavailable")
         }
-        guard model.portal.deliveries.operations
+        guard !model.portal.deliveries.operations_stale && model.portal.deliveries.operations
           .iter()
-          .find_first(operation => operation.operation_id == operation_id)
+          .find_first(operation => operation.operation_id == operation_id && operation.expires_at_ms > current_unix_ms())
           is Some(operation) else {
           raise Failure("delivery unavailable")
         }
@@ -407,7 +407,8 @@ fn delivery_api_access_command(
     },
     async fn() noraise {
       try {
-        guard model.portal.deliveries.operations.any(operation => {
+        guard !model.portal.deliveries.operations_stale && model.portal.deliveries.operations.any(operation => {
+          operation.expires_at_ms > current_unix_ms() &&
           operation.operation_id == operation_id &&
           operation.kind == "ModelApi" &&
           operation.stage == "Ready"

@@ -82,7 +82,7 @@ test "static enterprise catalog has complete unique bilingual entries" {
     Scopes,
     AllowedModels,
     OptionalCommaSeparatedAliases,
-    LeaveEmptyToAllowEveryModel,
+    SelectSharedModelsExplicitly,
     Lifetime,
     Days,
     Days101,
@@ -380,8 +380,6 @@ test "static enterprise catalog has complete unique bilingual entries" {
     ModelDeployed,
     AccessIssued,
     Ready,
-    UseTheCanonicalVWorkloadsEndpoint,
-    MachineAccessBecomesVisibleInMy,
     Lease,
     Deployment,
     Endpoint,
@@ -420,5 +418,5 @@ test "static enterprise catalog has complete unique bilingual entries" {
     assert_false(seen.contains(pair))
     seen[pair] = true
   }
-  assert_eq(keys.length(), 399)
+  assert_eq(keys.length(), 397)
 }

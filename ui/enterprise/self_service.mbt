@@ -888,7 +888,7 @@ fn has_customer_membership(state : EnterpriseState) -> Bool {
 fn customer_organization_ready(state : EnterpriseState) -> Bool {
   has_customer_membership(state) &&
   state.membership.map_or(false, membership => {
-    state.organizations.any(value => {
+    selected_organization_header(state) == Some(membership.organization_id) && state.organizations.any(value => {
       value.organization.organization_id == membership.organization_id &&
       value.membership.active &&
       value.organization.state == Active
@@ -2338,6 +2338,28 @@ fn contract_payment_step(
 }
 
 ///|
+fn SelfServiceOrderView::dedicated_access_ready(self : SelfServiceOrderView) -> Bool {
+  self.kind == DedicatedMaaS && self.status == ActiveOrder &&
+  !self.closeout_pending && self.payment_confirmed && self.project_id != "" &&
+  self.model_selector is Some(model) && model != "" &&
+  self.deployment_ref is Some(deployment) && deployment != ""
+}
+
+///|
+fn rental_access_ready(state : EnterpriseState, order : SelfServiceOrderView) -> Bool {
+  if order.kind == DedicatedMaaS { return order.dedicated_access_ready() }
+  let access = state.machine_access
+  let now = access.now_unix_ms
+  order.status == ActiveOrder && !order.closeout_pending &&
+  order.payment_confirmed && access.refresh_error is None && access.machines.any(machine => {
+    Some(machine.lease_ref) == order.lease_ref && machine.state == Active &&
+    machine.starts_unix_ms <= now && now < machine.expires_unix_ms &&
+    now < machine.credential_handoff.valid_until_unix_ms &&
+    machine.credential_handoff.state is (Available | Recoverable)
+  })
+}
+
+///|
 fn provisioning_step(
   state : EnterpriseState,
   emit : @rabbita.Emit[EnterpriseMessage]?,
@@ -2345,7 +2367,8 @@ fn provisioning_step(
   @html.section(class="guided-panel", [
     @html.h2(enterprise_copy(state.locale, ProvisioningProgress)),
     match state.self_service.order {
-      Some(order) =>
+      Some(order) => {
+        let ready = rental_access_ready(state, order)
         @html.div([
           @html.div(class="order-status-heading", [
             @html.div([
@@ -2401,7 +2424,7 @@ fn provisioning_step(
               },
               [
                 @html.strong(
-                  if order.payment_confirmed || order.status == AwaitingPayment {
+                  if order.payment_confirmed {
                     enterprise_copy(state.locale, PaymentSettled462)
                   } else {
                     copy(
@@ -2423,46 +2446,19 @@ fn provisioning_step(
               },
               [@html.strong(enterprise_copy(state.locale, CapacityProvisioned))],
             ),
-            if order.kind == DedicatedMaaS {
-              @html.li(
-                class=if order.status == ProvisioningOrder {
-                  "is-current"
-                } else if order.status == ActiveOrder {
-                  "is-complete"
-                } else {
-                  ""
-                },
-                [@html.strong(enterprise_copy(state.locale, ModelDeployed))],
-              )
-            } else {
-              @html.li(
-                class=if order.status == ActiveOrder {
-                  "is-complete"
-                } else {
-                  ""
-                },
-                [@html.strong(enterprise_copy(state.locale, AccessIssued))],
-              )
-            },
             @html.li(
-              class=if order.status == ActiveOrder { "is-complete" } else { "" },
-              [
-                @html.strong(enterprise_copy(state.locale, Ready)),
-                @html.p(
-                  if order.kind == DedicatedMaaS {
-                    enterprise_copy(
-                      state.locale,
-                      UseTheCanonicalVWorkloadsEndpoint,
-                    )
-                  } else {
-                    enterprise_copy(
-                      state.locale,
-                      MachineAccessBecomesVisibleInMy,
-                    )
-                  },
-                ),
-              ],
+              class=if ready { "is-complete" } else if order.status is (ProvisioningOrder | ActiveOrder) { "is-current" } else { "" },
+              [@html.strong(if order.kind == DedicatedMaaS {
+                enterprise_copy(state.locale, ModelDeployed)
+              } else if ready {
+                enterprise_copy(state.locale, AccessIssued)
+              } else {
+                copy(state.locale, "Check SSH access", "核对 SSH 访问")
+              })],
             ),
+            if ready {
+              @html.li(class="is-complete", [@html.strong(enterprise_copy(state.locale, Ready))])
+            } else { @html.nothing },
           ]),
           @html.dl(class="selection-summary", [
             @html.div([
@@ -2499,16 +2495,12 @@ fn provisioning_step(
               @html.button(
                 type_="button",
                 class="primary-button",
-                on_click=command(
-                  emit,
-                  Navigate(
-                    if order.kind == BareGpu {
-                      MachineAccess
-                    } else {
-                      AccountAccess
-                    },
-                  ),
-                ),
+                disabled=if order.kind == BareGpu {
+                  order.lease_ref is None || !order.payment_confirmed
+                } else { !ready },
+                on_click=command(emit, if order.kind == BareGpu {
+                  Navigate(MachineAccess)
+                } else { OpenDedicatedAccess(order.order_id) }),
                 if order.kind == BareGpu {
                   enterprise_copy(state.locale, OpenMachineAccess)
                 } else {
@@ -2560,6 +2552,7 @@ fn provisioning_step(
             busy=state.self_service.action_loading,
           ),
         ])
+      }
       None =>
         @html.div(class="inline-state", [
           @html.h3(enterprise_copy(state.locale, NoActiveOrder)),

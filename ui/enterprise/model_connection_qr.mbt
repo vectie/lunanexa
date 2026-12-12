@@ -236,12 +236,12 @@ fn trial_connection_key(state : EnterpriseState, key_id : String) -> Bool {
 }
 
 ///|
-fn connection_key_eligible(
+fn connection_key_active(
   state : EnterpriseState,
   model : String,
   key : ApiCredentialView,
 ) -> Bool {
-  guard state.membership is Some(membership) &&
+  state.membership is Some(membership) && membership.active &&
     key.subject_ref == membership.subject_ref &&
     key.tenant_ref == membership.tenant_ref &&
     key.organization_id.unwrap_or(membership.organization_id) ==
@@ -251,9 +251,14 @@ fn connection_key_eligible(
     !api_key_revocation_unverified(state, key.key_id) &&
     key.revoked_unix_ms is None &&
     key.expires_unix_ms > state.machine_access.now_unix_ms &&
-    (key.allowed_models.is_empty() || key.allowed_models.contains(model)) else {
-    return false
-  }
+    (key.allowed_models.is_empty() || key.allowed_models.contains(model))
+}
+
+///|
+fn connection_key_eligible(
+  state : EnterpriseState, model : String, key : ApiCredentialView,
+) -> Bool {
+  guard connection_key_active(state, model, key) && state.membership is Some(membership) else { return false }
   if state.trial is Some(trial) && trial.api_key_id == Some(key.key_id) {
     return personal_trial_model(state, model) &&
       key.organization_id == Some(trial.organization_id) &&

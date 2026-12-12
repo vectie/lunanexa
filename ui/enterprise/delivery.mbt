@@ -550,47 +550,40 @@ fn delivery_overview_destination(kind : String) -> EnterpriseRoute {
 }
 
 ///|
+fn DeliveryPanel::at_time(self : DeliveryPanel, now : Int64) -> DeliveryPanel {
+  let operations = self.operations.map(op => {
+    if op.expires_at_ms <= now && !(op.stage is ("Stopped" | "Revoked" | "Expired")) {
+      { ..op, stage: "Expired", can_manage: false, }
+    } else { op }
+  })
+  let stop_confirmation = match self.stop_confirmation {
+    Some(id) if !self.operations_stale && operations.any(op => op.operation_id == id && op.can_stop()) => Some(id)
+    _ => None
+  }
+  { ..self, operations, stop_confirmation, }
+}
+
+///|
+fn DeliveryView::in_progress(self : DeliveryView) -> Bool {
+  self.stage is ("Reserving" | "PreparingModel" | "LoadingModel" | "StartingWorkspace" | "Stopping")
+}
+
+///|
 /// The overview intentionally projects only organization-scoped operation
 /// evidence. Node identities and operator-only capacity are not exposed here.
 fn delivery_overview(
-  panel : DeliveryPanel,
-  locale : @i18n.Locale,
+  state : EnterpriseState,
   emit : @rabbita.Emit[EnterpriseMessage]?,
 ) -> @rabbita.Html {
-  let ready = panel.operations.count_if(operation => operation.stage == "Ready")
-  let preparing = panel.operations.count_if(operation => {
-    operation.stage == "Reserving" ||
-    operation.stage == "PreparingModel" ||
-    operation.stage == "LoadingModel" ||
-    operation.stage == "StartingWorkspace" ||
-    operation.stage == "Stopping"
+  let locale = state.locale
+  let panel = state.deliveries.at_time(state.machine_access.now_unix_ms)
+  let panel = if panel.operations_stale { { ..panel, operations: [], } } else { panel }
+  let ready = panel.operations.count_if(op => op.stage == "Ready")
+  let preparing = panel.operations.count_if(op => op.in_progress())
+  let failed = panel.operations.count_if(op => op.stage == "Failed")
+  let current = panel.operations.iter().find_first(op => {
+    if failed > 0 { op.stage == "Failed" } else if preparing > 0 { op.in_progress() } else { op.stage == "Ready" }
   })
-  let failed = panel.operations.count_if(operation => {
-    operation.stage == "Failed"
-  })
-  let priority = panel.operations
-    .iter()
-    .find_first(operation => operation.stage == "Failed")
-  let current = match priority {
-    Some(value) => Some(value)
-    None =>
-      match
-        panel.operations
-        .iter()
-        .find_first(operation => {
-          operation.stage == "Reserving" ||
-          operation.stage == "PreparingModel" ||
-          operation.stage == "LoadingModel" ||
-          operation.stage == "StartingWorkspace" ||
-          operation.stage == "Stopping"
-        }) {
-        Some(value) => Some(value)
-        None =>
-          panel.operations
-          .iter()
-          .find_first(operation => operation.stage == "Ready")
-      }
-  }
   @html.section(
     class="service-status-overview",
     attrs=@html.Attrs::build().aria_labelledby("service-status-title"),
@@ -767,7 +760,7 @@ fn delivery_panel_view(
   emit : @rabbita.Emit[EnterpriseMessage]?,
   kind : String,
 ) -> @rabbita.Html {
-  let panel = state.deliveries
+  let panel = state.deliveries.at_time(state.machine_access.now_unix_ms)
   let locale = state.locale
   let templates = panel.options.templates.filter(option => option.kind == kind)
   let operations = panel.operations.filter(operation => operation.kind == kind)

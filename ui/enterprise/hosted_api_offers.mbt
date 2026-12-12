@@ -219,6 +219,36 @@ fn hosted_api_request_price(
 }
 
 ///|
+fn hosted_offer_connection(state : EnterpriseState, offer : @commercial.HostedApiOffer,
+  emit : @rabbita.Emit[EnterpriseMessage]?) -> @rabbita.Html {
+  let locale = state.locale
+  let projects = hosted_api_billing_projects(state, offer.model_alias)
+  guard !projects.is_empty() && hosted_api_offer_effective(offer, state.machine_access.now_unix_ms) &&
+    state.membership is Some(membership) &&
+    selected_organization_header(state) == Some(membership.organization_id) else { return @html.nothing }
+  let keys = state.api_keys.filter(key => {
+    key.organization_id == Some(membership.organization_id) &&
+    key.allowed_models.contains(offer.model_alias) && key.maximum_requests > 0L &&
+    projects.any(project => key.project_id == Some(project.project_id)) &&
+    connection_key_active(state, offer.model_alias, key)
+  })
+  if keys.is_empty() { return @html.nothing }
+  @html.div([
+    ..keys.map(key => @html.div([
+      @html.strong(key.display_name + " · " + key.project_id.unwrap_or("")),
+      saved_api_key_controls(state, key, emit),
+    ])),
+    model_connection_example(locale, copy(locale, "Call example", "调用示例"),
+      model_api_example(public_maas_base_url(), offer.model_alias,
+        max_tokens=offer.maximum_output_tokens.min(1024)), emit),
+    if billing_membership(state) is Some(_) {
+      @html.button(type_="button", class="quiet-button", on_click=command(emit, Navigate(Costs)),
+        enterprise_copy(locale, UsageCosts))
+    } else { @html.nothing },
+  ])
+}
+
+///|
 fn hosted_api_offer_row(
   offer : @commercial.HostedApiOffer,
   state : EnterpriseState,
@@ -261,6 +291,7 @@ fn hosted_api_offer_row(
           @html.dd(offer.maximum_concurrent_requests.to_string()),
         ]),
       ]),
+      hosted_offer_connection(state, offer, emit),
     ]),
     @html.div(class="hosted-api-offer-actions", [
       @controls.icon_button(

@@ -77,7 +77,7 @@ pub impl @json.FromJson for IssuedApiKeyView with fn from_json(value, path) {
 /// The backend independently verifies private-model or shared-trial authority.
 /// This projection only determines whether the quota picker is relevant.
 pub fn api_key_uses_unmetered_model(state : EnterpriseState) -> Bool {
-  if state.hosted_api_key is Some(_) {
+  if state.hosted_api_key is Some(_) || state.key_order_id is Some(_) {
     return false
   }
   let models = api_key_allowed_models(state)

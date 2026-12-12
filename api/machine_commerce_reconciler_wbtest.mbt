@@ -2278,12 +2278,8 @@ async fn exercise_dedicated_endpoint(
     ).status,
     401,
   )
-  let portal_key = paid_service.handle(
-    Post,
-    "/v1/portal/self/api-keys",
-    customer_headers,
-    (
-      {
+  let request_for = (id : String) => ( {
+        "expected_order_id": Json(id),
         "key_id": "dedicated-key-via-account",
         "project_id": "project-a",
         "display_name": "Dedicated account key",
@@ -2292,8 +2288,11 @@ async fn exercise_dedicated_endpoint(
         "expires_unix_ms": Json(@async.now() + 60000L),
         "lifetime_days": 1,
         "maximum_requests": Json(1000L),
-      } : Json).stringify(),
-  )
+      } : Json).stringify()
+  let wrong_order = paid_service.handle(Post, "/v1/portal/self/api-keys", customer_headers, request_for("not-selected"))
+  assert_eq(wrong_order.status, 409)
+  assert_true(wrong_order.body.contains("DedicatedEndpointUnavailable"))
+  let portal_key = paid_service.handle(Post, "/v1/portal/self/api-keys", customer_headers, request_for(active.order_id))
   assert_eq(portal_key.status, 201)
   let paid_key_body = @json.parse(portal_key.body)
   assert_true(paid_key_body is { "trial_id": Null, .. })
