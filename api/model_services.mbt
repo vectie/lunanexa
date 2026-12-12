@@ -196,9 +196,7 @@ pub async fn ApiService::reconcile_model_services(self : ApiService) -> Unit {
         service.reserves_company_node() {
         if rollout.retiring is Some(revision) {
           try {
-            if self.store.assignment(revision.assignment_id) is Some(current) {
-              self.remove_deployment_assignments(current.deployment_id)
-            }
+            self.retire_company_revision(revision)
             if rollout.restore_requested_unix_ms is None {
               store.save_company_model_rollout(Some(rollout), {
                 ..rollout,
@@ -229,7 +227,7 @@ pub async fn ApiService::reconcile_model_services(self : ApiService) -> Unit {
         company_rollouts.any(rollout => {
           [rollout.active, rollout.candidate, rollout.retiring].any(revision => {
             revision.map_or(false, revision => {
-              revision.assignment_id == assignment.assignment_id
+              revision.assignment_ids().contains(assignment.assignment_id)
             })
           })
         })
@@ -325,7 +323,7 @@ pub async fn ApiService::reconcile_model_services(self : ApiService) -> Unit {
   for rollout in store.company_model_rollouts() {
     if rollout.restore_requested_unix_ms is Some(requested) &&
       rollout.retiring is Some(revision) &&
-      store.service(revision.assignment_id) is Some({ observed: Stopped, .. }) {
+      self.company_revision_stopped(store, revision) {
       ignore(
         self.apply_model_service_action(
           rollout.service_id,
@@ -463,9 +461,7 @@ async fn ApiService::apply_model_service_action(
       rollout is Some(restore) &&
       restore.restore_requested_unix_ms == Some(requested) &&
       restore.retiring is Some(revision) &&
-      self.store.assignment(revision.assignment_id) is None &&
-      store.service(revision.assignment_id)
-      is Some({ desired_running: false, observed: Stopped, .. }) else {
+      self.company_revision_stopped(store, revision) else {
       fail("the previous workload is still retiring")
     }
     if current.desired_running {

@@ -66,7 +66,7 @@ fn update_company_rollout(
       )
     Open(_) | Refresh | Poll => ("", "")
     Prepare => {
-      guard panel.available().any(target => target.node_id == panel.node_id) &&
+      guard panel.available().iter().find_first(target => target.node_id == panel.node_id) is Some(selected) &&
         panel.choice() is Some(template) else {
         return (model, @rabbita.none)
       }
@@ -76,6 +76,9 @@ fn update_company_rollout(
           "template_id": Json(template.template_id),
           "version": Json(template.version),
         },
+      }
+      if payload is Object(fields) && selected.peer_node_id is Some(peer) {
+        fields["peer_node_id"] = Json(peer)
       }
       ("prepare", payload.stringify())
     }

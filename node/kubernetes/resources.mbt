@@ -128,8 +128,8 @@ fn paired_group(
     group.rank < 0 ||
     group.rank >= group.world_size ||
     group.world_size != @contracts.cx7_pair_member_count ||
-    !private_address(group.peer_endpoint) ||
-    !private_address(self_address) ||
+    !@contracts.valid_fabric_address(group.peer_endpoint) ||
+    !@contracts.valid_fabric_address(self_address) ||
     self_address == group.peer_endpoint {
     raise InvalidResource
   }

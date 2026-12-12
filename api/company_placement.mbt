@@ -8,29 +8,31 @@ fn company_fit(
   node : @deployment.ManagementNode,
   total : Int32,
   occupied : Bool,
+  peer? : (@deployment.ManagementNode, Int32),
 ) -> String {
-  if template.runtime.supports_multi_node {
+  if template.runtime.supports_multi_node != (peer is Some(_)) {
     return "PairRequired"
   }
   if node.state != Active {
     return "Offline"
   }
   let needed = template.resources.accelerator_memory_mib
-  let projected = if occupied && node.memory_free_mib < needed {
-    { ..node, memory_free_mib: total.max(node.memory_free_mib), }
-  } else {
-    node
-  }
-  let plan = @deployment.preflight_on_node(
-    [template],
-    company_model_intent(template, "company-preview"),
-    { ..evidence, nodes: [projected], },
-    node.node_id,
+  let group = [(node, total)]
+  if peer is Some(other) { group.push(other) }
+  let projected = group.map(entry => {
+    let (machine, capacity) = entry
+    if occupied && machine.memory_free_mib < needed {
+      { ..machine, memory_free_mib: capacity.max(machine.memory_free_mib), }
+    } else { machine }
+  })
+  if projected.any(n => n.state != Active) { return "Offline" }
+  if projected.any(n => n.memory_free_mib < needed) { return "Memory" }
+  let plan = @deployment.preflight(
+    [template], company_model_intent(template, "company-preview"),
+    { ..evidence, nodes: projected, },
   )
   if !plan.executable {
-    if projected.memory_free_mib < needed {
-      return "Memory"
-    }
+    if plan.findings.any(finding => finding.code == NoCx7Pair) { return "PairRequired" }
     return "Incompatible"
   }
   if occupied {
@@ -94,6 +96,8 @@ async fn ApiService::company_placement_previews(
       recent[key] = op
     }
   }
+  let sites : Map[String, (@deployment.ManagementNode, Int32)] = Map([])
+  let blockers : Map[String, String] = Map([])
   for id in service.node_ids {
     let claim = { ..service, node_ids: [id], exclusive: true, }
     let conflict = claims.any(other => {
@@ -123,23 +127,33 @@ async fn ApiService::company_placement_previews(
       heartbeat.map_or(false, beat => {
         beat.inventory.labels.get("lunanexa.gpu.model") == Some("NVIDIA GB10")
       })
-    for template in templates {
-      let fit = match node {
-        _ if reserved || conflict => "Claimed"
-        None => "Offline"
-        Some(value) if value.state != Active => "Offline"
-        Some(_) if unknown => "MemoryUnknown"
-        Some(value) =>
-          company_fit(
-            template,
-            evidence,
-            value,
-            total,
-            service.holds_resources(),
-          )
+    if node is Some(value) { sites[id] = (value, total) }
+    if reserved || conflict { blockers[id] = "Claimed" }
+    else if node.map_or(true, n => n.state != Active) { blockers[id] = "Offline" }
+    else if unknown { blockers[id] = "MemoryUnknown" }
+  }
+  for template in templates {
+    let paired = template.runtime.supports_multi_node
+    let shown = Map([])
+    let ordered = service.node_ids.copy()
+    ordered.sort()
+    for id in ordered {
+      if shown.contains(id) { continue }
+      let peer_id = if paired {
+        sites.get(id).map(site => site.0.cx7_peer)
+          .filter(other => other != id && ordered.contains(other) && sites.get(other).map_or(true, n => n.0.cx7_peer == id))
+      } else { None }
+      if peer_id is Some(other) { shown[other] = () }
+      let block = if blockers.contains(id) { blockers.get(id) } else { peer_id.bind(other => blockers.get(other)) }
+      let fit = match (block, sites.get(id)) {
+        (Some(reason), _) => reason
+        (_, None) => "Offline"
+        (_, Some((value, total))) => company_fit(template, evidence, value, total,
+          service.holds_resources(), peer?=peer_id.bind(other => sites.get(other)))
       }
-      let cached = artifacts.contains((id, template.artifact.digest))
-      let last = recent.get((id, template.template_id, template.version))
+      let cached = artifacts.contains((id, template.artifact.digest)) &&
+        (!paired || peer_id.map_or(false, other => artifacts.contains((other, template.artifact.digest))))
+      let last = if paired { None } else { recent.get((id, template.template_id, template.version)) }
       let targets = results.get_or_init(
         (template.template_id, template.version),
         () => [],
@@ -149,6 +163,7 @@ async fn ApiService::company_placement_previews(
         "fit": Json(fit),
         "cached": Json(cached),
       }
+      if peer_id is Some(other) { fields["peer_node_id"] = Json(other) }
       if last is Some(op) {
         fields["previous_seconds"] = Json(
           ((op.updated_unix_ms - op.created_unix_ms + 999L) / 1000L).to_int(),

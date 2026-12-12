@@ -1,12 +1,23 @@
 ///|
 async test "fixed company candidate stages on the selected node and cannot switch before inference" {
+  exercise_company_placement(false)
+}
+
+///|
+async test "paired company recipe publishes, reconciles and retires both ranks together" {
+  exercise_company_placement(true)
+}
+
+///|
+async fn exercise_company_placement(paired : Bool) -> Unit {
   let root = @fs.tmpdir(prefix="company-model-rollout-")
   defer @fs.rmdir(root, recursive=true)
   let deployments_path = root + "/deployments.json"
   let deployments = @deployment_store.FileDeploymentStore::open(
     deployments_path, "fixture",
   )
-  let template = machine_dedicated_template()
+  let base = machine_dedicated_template()
+  let template = { ..base, runtime: { ..base.runtime, supports_multi_node: paired, }, }
   ignore(deployments.register_template(template))
   let registry = machine_dedicated_registry(root + "/registry.json", template)
   let state = @store.FileStore::open(root + "/state.json")
@@ -157,6 +168,63 @@ async test "fixed company candidate stages on the selected node and cannot switc
   )
   let preview = service.handle(Get, path, admin, "")
   assert_eq(preview.status, 200)
+  if paired {
+    let first = state.heartbeats()[0]
+    let beat = (id : String, peer : String, address : String, free : Int32) => {
+      let labels = first.inventory.labels.copy()
+      labels[@contracts.cx7_peer_label] = peer
+      labels[@contracts.cx7_address_label] = address
+      { ..first, node_id: id,
+        inventory: { ..first.inventory, node_id: id, labels, accelerators: [
+          { ..first.inventory.accelerators[0], memory_free_mib: free, },
+        ], }, }
+    }
+    let a = first.node_id
+    let b = "customer-node-b"
+    let pair : Json = { "node_id": a, "peer_node_id": b, "template": Json(template_ref) }
+    let prepare = () => service.handle(Post, path + ":prepare", admin, pair.stringify())
+    state.put_heartbeat(beat(a, b, "198.18.0.1", 8192))
+    assert_eq(prepare().status, 409)
+    for worker in [beat(b, "another", "198.18.0.2", 8192), beat(b, a, "198.18.0.1", 8192),
+      beat(b, a, "198.18.0.2", 1)] {
+      state.put_heartbeat(worker)
+      assert_eq(prepare().status, 409)
+      assert_true(state.assignments().is_empty())
+      assert_true(deployments.company_model_rollout(old.service_id) is None)
+    }
+    let worker = beat(b, a, "198.18.0.2", 8192)
+    state.put_heartbeat(worker)
+    assert_eq(service.handle(Post, path + ":prepare", admin, payload.stringify()).status, 409)
+    let options = service.handle(Get, path, admin, "")
+    assert_true(options.body.contains("peer_node_id") && options.body.contains("Available"), msg=options.body)
+    let response = prepare()
+    assert_eq(response.status, 200, msg=response.body)
+    assert_eq(prepare().status, 200)
+    let candidate = deployments.company_model_rollout(old.service_id).unwrap().candidate.unwrap()
+    assert_eq(state.assignments().length(), 2)
+    let ids = candidate.assignment_ids()
+    assert_eq(ids.length(), 2)
+    for index, id in ids {
+      let item = state.assignment(id).unwrap()
+      assert_eq(item.group.unwrap().rank, index)
+      assert_eq(item.node_id, old.node_ids[index])
+      assert_eq(deployments.service(id).unwrap().owner, old.owner)
+      assert_true(item.signature != "")
+      assert_eq(service.stop_assignment(id).status, 403)
+    }
+    state.put_heartbeat({ ..worker, observed_generation: 15L, })
+    service.reconcile_company_model_assignment(old, candidate, false)
+    for id in ids { assert_eq(state.assignment(id).unwrap().generation, 16L) }
+    let command = ({"candidate_ref": company_candidate_ref(old.service_id, candidate)} : Json).stringify()
+    assert_eq(service.handle(Post, path + ":promote", admin, command).status, 409)
+    let loaded = @deployment_store.FileDeploymentStore::open(deployments_path, "fixture")
+    assert_eq(loaded.company_model_rollout(old.service_id).unwrap().candidate, Some(candidate))
+    assert_eq(service.handle(Post, path + ":discard", admin, command).status, 200)
+    assert_true(state.assignments().is_empty())
+    for id in ids { assert_false(deployments.service(id).unwrap().desired_running) }
+    assert_eq(deployments.service(old.service_id), Some(old))
+    return
+  }
   assert_true(preview.body.contains("\"Available\""))
   assert_true(preview.body.contains("\"Offline\""))
   assert_false(preview.body.contains(template.artifact.uri))

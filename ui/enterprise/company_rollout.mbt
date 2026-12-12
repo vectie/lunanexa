@@ -2,6 +2,7 @@
 #derive(Eq, FromJson)
 pub(all) struct CompanyTarget {
   node_id : String
+  peer_node_id : String?
   fit : String
   cached : Bool
   previous_seconds : Int32?
@@ -23,6 +24,7 @@ pub(all) struct CompanyRolloutTemplate {
 pub(all) struct CompanyCandidate {
   candidate_ref : String
   node_id : String
+  peer_node_id : String?
   model_alias : String
   created_unix_ms : Int64
 }
@@ -130,6 +132,11 @@ pub fn CompanyRolloutPanel::choice(
 }
 
 ///|
+fn placement_name(head : String, peer : String?) -> String {
+  peer.map_or(head, other => head + " + " + other)
+}
+
+///|
 pub fn CompanyRolloutPanel::available(
   self : CompanyRolloutPanel,
 ) -> Array[CompanyTarget] {
@@ -144,6 +151,7 @@ pub fn CompanyRolloutPanel::available(
   .filter(target => {
     target.fit == "Available" &&
     status.node_ids.contains(target.node_id) &&
+    target.peer_node_id.map_or(true, peer => peer != target.node_id && status.node_ids.contains(peer) && !status.occupied.contains(peer)) &&
     !status.occupied.contains(target.node_id)
   })
 }
@@ -264,7 +272,7 @@ fn company_placement_view(
           "Offline" => copy(locale, "No current heartbeat", "心跳不可用")
           "PairRequired" =>
             copy(
-              locale, "This template requires a pair", "需要双机配方，当前仅支持单机候选",
+              locale, "Check both machines and their CX7 link", "检查两台预留机器和 CX7 互联配置",
             )
           "MemoryUnknown" =>
             copy(locale, "Memory measurement unavailable", "缺少内存实测")
@@ -274,7 +282,7 @@ fn company_placement_view(
               locale, "Template unavailable on this machine", "配方与机器不兼容或未获批准",
             )
         }
-        @html.p(target.node_id + " · " + label)
+        @html.p(placement_name(target.node_id, target.peer_node_id) + " · " + label)
       }),
       @controls.advanced(
         copy(locale, "Placement details", "部署详情"),
@@ -289,7 +297,7 @@ fn company_placement_view(
           ),
           ..options.map(t => {
             @html.p(
-              t.node_id +
+              placement_name(t.node_id, t.peer_node_id) +
               " · " +
               (if t.cached {
                 copy(locale, "Verified cache", "已验证缓存")
@@ -396,7 +404,7 @@ fn company_rollout_panel(
                             @html.option(
                               value=item.node_id,
                               selected=panel.node_id == item.node_id,
-                              item.node_id,
+                              placement_name(item.node_id, item.peer_node_id),
                             )
                           }),
                         ],
@@ -452,7 +460,7 @@ fn company_rollout_panel(
               @html.div([
                 @html.p([
                   @html.strong(candidate.model_alias),
-                  @html.span(class="secondary", " · " + candidate.node_id),
+                  @html.span(class="secondary", " · " + placement_name(candidate.node_id, candidate.peer_node_id)),
                 ]),
                 if status.candidate_state == "Verified" {
                   impact_view(locale, status, candidate.model_alias)

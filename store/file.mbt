@@ -266,9 +266,11 @@ pub async fn FileStore::commit_assignment(
   self : FileStore,
   assignment : @contracts.DesiredAssignment,
   audit : @contracts.AuditEvent,
+  peer? : @contracts.DesiredAssignment,
 ) -> Unit {
   self.update(next => {
     next.put_assignment(assignment)
+    if peer is Some(worker) { next.put_assignment(worker) }
     next.append_audit(audit)
   })
 }
@@ -278,11 +280,13 @@ pub async fn FileStore::commit_assignment_removal(
   self : FileStore,
   assignment_id : String,
   audit : @contracts.AuditEvent,
+  peer_id? : String,
 ) -> Bool {
   self.mutex.acquire()
   defer self.mutex.release()
   let next = self.state.candidate()
-  let removed = next.remove_assignment(assignment_id)
+  let other_removed = peer_id.map_or(false, id => next.remove_assignment(id))
+  let removed = next.remove_assignment(assignment_id) || other_removed
   if !removed {
     return false
   }

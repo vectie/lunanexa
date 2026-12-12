@@ -66,7 +66,7 @@ pub fn cx7_pair_members(names : Array[(String, String)]) -> Array[String] {
   let ordered = names.copy()
   ordered.sort_by((left, right) => left.0.compare(right.0))
   for node in ordered {
-    if node.1 == "" {
+    if node.1 == "" || node.1 == node.0 {
       continue
     }
     for peer in ordered {

@@ -72,7 +72,7 @@ pub extend RuntimeRoutePolicy with ToJson::{to_json}
 pub extend RuntimeRoutePolicy with FromJson::{from_json}
 
 ///|
-fn private_ipv4_number(value : String) -> Int64? {
+fn private_ipv4_number(value : String, fabric~ : Bool = false) -> Int64? {
   let parts = value.split(".").collect()
   if parts.length() != 4 {
     return None
@@ -95,11 +95,19 @@ fn private_ipv4_number(value : String) -> Int64? {
     octets.push(number)
   }
   if !(octets[0] == 10 ||
+    (fabric && octets[0] == 198 && (octets[1] == 18 || octets[1] == 19)) ||
     (octets[0] == 192 && octets[1] == 168) ||
     (octets[0] == 172 && octets[1] >= 16 && octets[1] <= 31)) {
     return None
   }
   Some(octets.fold(init=0L, (n, octet) => n * 256L + octet.to_int64()))
+}
+
+///|
+/// The isolated CX7 links also use benchmark-network addresses. This does
+/// not change the allowed networks for controllers or inference endpoints.
+pub fn valid_fabric_address(address : String) -> Bool {
+  private_ipv4_number(address, fabric=true) is Some(_)
 }
 
 ///|

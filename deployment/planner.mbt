@@ -475,7 +475,8 @@ pub fn preflight(
         }
       }
       if pair.length() != @contracts.cx7_pair_member_count ||
-        !pair.all(node => node.cx7_address != "") {
+        !pair.all(node => @contracts.valid_fabric_address(node.cx7_address)) ||
+        pair[0].cx7_address == pair[1].cx7_address {
         pair = []
         findings.push(
           finding(

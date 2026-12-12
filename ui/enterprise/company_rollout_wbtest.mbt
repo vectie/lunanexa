@@ -13,6 +13,7 @@ test "company rollout shows progress until the runtime can be verified" {
     candidate: Some({
       candidate_ref: "candidate-1",
       node_id: "node-1",
+      peer_node_id: None,
       model_alias: "qwen4-35b-a3b",
       created_unix_ms: 0L,
     }),
@@ -178,4 +179,14 @@ test "preflight selects only a single fitting node and forgets an invalidated ch
   assert_eq(busy.select_target().node_id, "")
   assert_true(busy.available().is_empty())
   assert_true({ ..ready, template: "changed", }.available().is_empty())
+  let pair = { ..status.templates[0], targets: Some([{
+    node_id: "a", peer_node_id: Some("b"), fit: "Available", cached: true, previous_seconds: None,
+  }]), }
+  let paired = { ..status, templates: [pair], occupied: [], }
+  let selected = { ..panel, status: Some(paired), }.select_target()
+  assert_eq(selected.node_id, "a")
+  assert_eq(placement_name("a", Some("b")), "a + b")
+  for denied in [{ ..paired, occupied: ["b"], }, { ..paired, node_ids: ["a"], }] {
+    assert_true({ ..selected, status: Some(denied), }.available().is_empty())
+  }
 }

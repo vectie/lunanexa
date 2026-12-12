@@ -1,7 +1,16 @@
 ///|
-/// A reviewed model deployment on a node already owned by the company.
+/// A second rank shares the reviewed recipe, owner and lifecycle.
+#derive(Debug, Eq, ToJson, FromJson)
+pub(all) struct CompanyPeer {
+  assignment_id : String
+  node_id : String
+}
+
+///|
+/// The head serves inference only after the whole group is ready.
 #derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CompanyModelRevision {
+  peer : CompanyPeer?
   assignment_id : String
   node_id : String
   template : TemplateRef
@@ -9,6 +18,23 @@ pub(all) struct CompanyModelRevision {
   artifact_digest : String
   created_unix_ms : Int64
   verified_instance_id : String?
+}
+
+///|
+pub fn CompanyModelRevision::assignment_ids(self : CompanyModelRevision) -> Array[String] {
+  match self.peer {
+    Some(peer) => [self.assignment_id, peer.assignment_id]
+    None => [self.assignment_id]
+  }
+}
+
+///|
+pub fn CompanyModelRevision::owned_by(
+  self : CompanyModelRevision, service : ModelServiceInstance,
+) -> Bool {
+  service.node_ids.contains(self.node_id) && self.peer.map_or(true, peer =>
+    peer.node_id != self.node_id && peer.assignment_id != self.assignment_id &&
+    service.node_ids.contains(peer.node_id))
 }
 
 ///|

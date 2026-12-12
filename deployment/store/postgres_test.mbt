@@ -38,6 +38,7 @@ async test "deployment catalog and operations restore from PostgreSQL" {
       artifact_digest: service.artifact_digest,
       created_unix_ms: 2L,
       verified_instance_id: None,
+      peer: None,
     }),
     retiring: None,
     restore_requested_unix_ms: None,

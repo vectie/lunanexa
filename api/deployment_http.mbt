@@ -289,7 +289,44 @@ async fn ApiService::publish_planned_assignment_locked(
   tenant_ref? : String,
   actor~ : String = "management-plane",
   fixed_company_service? : @deployment.ModelServiceInstance,
+  peer? : @contracts.DesiredAssignment,
 ) -> Unit {
+  let (signed, owner) = self.review_assignment(unsigned, reservation_id?, tenant_ref?, fixed_company_service?)
+  let second = match peer {
+    None => None
+    Some(worker) => {
+      guard fixed_company_service is Some(_) &&
+        signed.group is Some({ rank: 0, world_size: 2, group_id, .. }) &&
+        worker.group is Some({ rank: 1, world_size: 2, group_id: other, .. }) && other == group_id &&
+        worker.node_id != signed.node_id && worker.deployment_id == signed.deployment_id &&
+        worker.generation == signed.generation && worker.artifact == signed.artifact &&
+        worker.runtime == signed.runtime else { fail("incomplete company placement") }
+      Some(self.review_assignment(worker, fixed_company_service?).0)
+    }
+  }
+  if self.store.assignment(signed.assignment_id) == Some(signed) &&
+    (second is None || (second is Some(other) && self.store.assignment(other.assignment_id) == second)) { return }
+  // Validate both ranks before taking claims. The controller commits their
+  // desired state and one audit receipt in the same durable update.
+  self.register_assignment_service(unsigned, owner)
+  if second is Some(worker) { self.register_assignment_service(worker, owner) }
+  self.with_audit_lock(() => {
+    let audit = self.next_audit(
+      actor, "assignment.publish", signed.assignment_id, "unknown", "desired", "accepted",
+      "assignment:\{signed.assignment_id}:\{signed.generation}", @async.now(),
+    )
+    self.store.commit_assignment(signed, audit, peer?=second)
+  })
+}
+
+///|
+async fn ApiService::review_assignment(
+  self : ApiService,
+  unsigned : @contracts.DesiredAssignment,
+  reservation_id? : String,
+  tenant_ref? : String,
+  fixed_company_service? : @deployment.ModelServiceInstance,
+) -> (@contracts.DesiredAssignment, @deployment.ServiceOwner) {
   if self.assignment_signing_secret == "" {
     raise @deployment.DeploymentError::InvalidState("signer unavailable")
   }
@@ -389,27 +426,10 @@ async fn ApiService::publish_planned_assignment_locked(
           "assignment generation conflict",
         )
       }
-      return
     }
     _ => ()
   }
-  let receipt = "assignment:\{signed.assignment_id}:\{signed.generation}"
-  // Commit resource identity before publishing a runtime assignment. A failed
-  // publish holds its claim for reconciliation rather than enabling a rival.
-  self.register_assignment_service(unsigned, owner)
-  self.with_audit_lock(() => {
-    let audit = self.next_audit(
-      actor,
-      "assignment.publish",
-      signed.assignment_id,
-      "unknown",
-      "desired",
-      "accepted",
-      receipt,
-      now,
-    )
-    self.store.commit_assignment(signed, audit)
-  })
+  (signed, owner)
 }
 
 ///|
