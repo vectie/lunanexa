@@ -7,7 +7,7 @@ and its actual OIDC account, and deleted the exact temporary IdP user.
 
 A request to `/v1/auth/self` with the old cookie and bearer session returned
 HTTP **401**, `Unauthenticated`. The identity edge's `/auth/session` endpoint
-still returned HTTP 200 for the cached cookie; this was not counted as account
+still returned HTTP 200 for the cached cookie. This was not counted as account
 authorization. The authenticated controller request is the revocation check.
 
 The following five temporary files were deleted from the management host's
@@ -22,5 +22,5 @@ The separate technical-waiver test identity's cleanup is recorded in
 After all images were published, the exact temporary
 `lunanexa-runtime-qualification/offline-production-builder` Pod was deleted,
 removing its live host/containerd access. Other namespace resources were left
-untouched. Source stages, published images and private rollback archives remain;
+untouched. Source stages, published images and private rollback archives remain.
 the builder can be recreated from the deployment tooling if needed.

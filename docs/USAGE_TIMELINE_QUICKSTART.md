@@ -23,7 +23,7 @@ flock "$MOON_NATIVE_LOCK" "$USAGE_REPORT_EXE" timeline-summary \
   "$R/source/tests/fixtures/usage-query.synthetic.json" 86400000
 ```
 
-Use a new output filename to save stdout; shell redirection can truncate an
+Use a new output filename to save stdout. Shell redirection can truncate an
 existing input before the executable opens it. The program never writes inputs.
 The retained outputs are evidence/cli/timeline.json and timeline.csv. Fixtures
 are invented local data, not an observed customer bill or actual model response.
@@ -37,10 +37,10 @@ record validation, exact arithmetic and privacy-minimized rows are reused.
 
 The final CLI argument is a positive integer bucket width in milliseconds:
 3600000 for hours or 86400000 for fixed 24-hour periods. At most 1000 buckets
-are allowed; choose a larger width or narrower window otherwise. Widths are
+are allowed. Choose a larger width or narrower window otherwise. Widths are
 fixed durations anchored to the exact query start. They are not local calendar
 periods, a billing timezone, or daylight-saving-aware days. Choose the window
-start explicitly; the last bucket is shortened to the window end.
+start explicitly. The last bucket is shortened to the window end.
 
 ## Interpret the timeline correctly
 
@@ -50,7 +50,7 @@ start explicitly; the last bucket is shortened to the window end.
 - Quantities and recorded amounts are included in full, never prorated across
   time buckets. A long-running record appears in one bucket, not every bucket
   it overlaps. This is service-start attribution, not instantaneous utilization.
-- crossing_bucket_count counts rows extending outside their assigned bucket;
+- crossing_bucket_count counts rows extending outside their assigned bucket.
   it is a bucket total repeated on each of that bucket's CSV group rows. Do not
   add the repeated count across groups. Existing crossing_window_count remains
   the group's count against the original full query window.
@@ -58,7 +58,7 @@ start explicitly; the last bucket is shortened to the window end.
   of the original charge and not necessarily their recording timestamp. The
   JSON drilldown retains original timestamps, links and event/entry identities.
 - Groups keep meter, unit, currency, money scale and unpriced status separate.
-  Money is exact minor units; never combine unlike units or currencies.
+  Money is exact minor units. Never combine unlike units or currencies.
   Unpriced money is JSON null or blank CSV cells. A recorded numeric zero remains
   zero. Missing observations remain explicitly counted.
 - All intervals appear, including empty ones. An empty bucket means this saved
@@ -73,12 +73,12 @@ start explicitly; the last bucket is shortened to the window end.
 In the supplied seven-day example, the first charge starts before the window
 and appears once on day one (12000 CNY minor units). Day two separates a 6000
 charge and a genuine zero-price charge. Day three has 300 units of unpriced
-usage; day four has a -2000 credit. The remaining three days are empty.
+usage. Day four has a -2000 credit. The remaining three days are empty.
 
 ## Limits and failures
 
 The input file limits are unchanged: snapshot 16 MiB bytes and 8 Mi characters,
-query 16 KiB bytes; up to 20000 records per commercial collection. All validation
+query 16 KiB bytes. Up to 20000 records per commercial collection. All validation
 and aggregation finish before stdout is written. Invalid width, too many buckets,
 unknown organization, invalid records, overflow, malformed JSON or missing files
 exit nonzero with empty stdout and a diagnostic on stderr. Error paths may name

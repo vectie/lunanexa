@@ -6,7 +6,7 @@
 
 All 227 sitemap-discovered documentation URLs returned HTTP 200 and
 non-empty documentation content during the snapshot. The title is preserved for
-traceability; the linked Suanli page remains the authoritative source.
+traceability. The linked Suanli page remains the authoritative source.
 
 ## Documentation root
 
@@ -39,10 +39,10 @@ traceability; the linked Suanli page remains the authoritative source.
 - [如何在自己的镜像中配置 SSH](https://suanli.cn/docs/cloud-hosting/best-practice/vkqcwyjz8i8yksknot6cia2fn0e/)
 - [社区镜像创作上传流程指引](https://suanli.cn/docs/cloud-hosting/best-practice/suwcwwbsvisaftkkr4jcwxbdn3f/)
 - [什么是云主机](https://suanli.cn/docs/cloud-hosting/product-brief-introduction/tzizwto92i0i1ukexkncwjt3nmh/)
-- [使用教程——JupyterLab](https://suanli.cn/docs/cloud-hosting/best-practice/mpefwypdjip0gmkqymecilhhnsd/)
-- [使用教程——Vscode](https://suanli.cn/docs/cloud-hosting/best-practice/mhrww40deikwmwk5jzxcwxg4nvg/)
+- [使用教程：JupyterLab](https://suanli.cn/docs/cloud-hosting/best-practice/mpefwypdjip0gmkqymecilhhnsd/)
+- [使用教程：Vscode](https://suanli.cn/docs/cloud-hosting/best-practice/mhrww40deikwmwk5jzxcwxg4nvg/)
 - [使用说明](https://suanli.cn/docs/cloud-hosting/function-usage-instructions/)
-- [使用云主机的 Jupyter Lab 进行读取训练](https://suanli.cn/docs/cloud-hosting/best-practice/ar56w3rlgia4t3ksohxc7wzhnif/)
+- [使用云主机的 Jupyter Lab 做读取训练](https://suanli.cn/docs/cloud-hosting/best-practice/ar56w3rlgia4t3ksohxc7wzhnif/)
 - [守护进程（开后台）](https://suanli.cn/docs/cloud-hosting/best-practice/wyp7wfifcixzwfkhfkdc4mlxnrq/)
 - [通过镜像站下载插件并编译](https://suanli.cn/docs/cloud-hosting/best-practice/uv0cwgo2siwwbpkmg9tc7x8tnmg/)
 - [通过镜像站下载模型到云主机](https://suanli.cn/docs/cloud-hosting/best-practice/gjz3wphrzih4zwkeqilc9golnfd/)
@@ -157,7 +157,7 @@ traceability; the linked Suanli page remains the authoritative source.
 - [如何使用自动弹性扩缩容](https://suanli.cn/docs/flexible-deployment/function-usage-instructions/jurlwpstdiyokzkzwqocfpclnbf/)
 - [什么是弹性部署服务](https://suanli.cn/docs/flexible-deployment/product-brief-introduction/hhadwmdblixrydkrogrcwqrjnme/)
 - [使用说明](https://suanli.cn/docs/flexible-deployment/function-usage-instructions/)
-- [通过 API 实现弹性节点扩缩容](https://suanli.cn/docs/flexible-deployment/best-practice/hluuwbakeiyzsnkjan4cmynkngo/)
+- [通过 API 完成弹性节点扩缩容](https://suanli.cn/docs/flexible-deployment/best-practice/hluuwbakeiyzsnkjan4cmynkngo/)
 - [通过对象存储加速持久化模型缓存](https://suanli.cn/docs/flexible-deployment/best-practice/exajwjyefiqkk0k2t0hcorz7ndh/)
 - [通过共享存储卷持久化模型缓存](https://suanli.cn/docs/flexible-deployment/best-practice/nhlwwdnfwidouokwm4zco5yrnha/)
 - [应用场景](https://suanli.cn/docs/flexible-deployment/product-brief-introduction/lfgawgepjil7xektqrhci6drnrg/)
@@ -201,7 +201,7 @@ traceability; the linked Suanli page remains the authoritative source.
 - [快速入门](https://suanli.cn/docs/large-model-cloud-service/quickstart/)
 - [快速上手大模型云服务](https://suanli.cn/docs/large-model-cloud-service/quickstart/cqsrwzrbsim4idkkjbxcdux4nfg/)
 - [如何充值余额](https://suanli.cn/docs/large-model-cloud-service/function-usage-instructions/jdivwfphvimsk6kyd6gcdryxnxb/)
-- [使用 new-api 进行二次分发](https://suanli.cn/docs/large-model-cloud-service/best-practice/b5kcweejhih3fmkdrgjcoc3gnvk/)
+- [使用 new-api 执行二次分发](https://suanli.cn/docs/large-model-cloud-service/best-practice/b5kcweejhih3fmkdrgjcoc3gnvk/)
 - [使用说明](https://suanli.cn/docs/large-model-cloud-service/function-usage-instructions/)
 - [响应状态码列表](https://suanli.cn/docs/large-model-cloud-service/quickstart/ka7hwqd9vi3fipknzehcz9xun9l/)
 - [在线对话调试](https://suanli.cn/docs/large-model-cloud-service/function-usage-instructions/t8tlwljs1iiflgk281pcs71wnbh/)

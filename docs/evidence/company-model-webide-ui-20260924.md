@@ -8,7 +8,7 @@
 - A `ModelApi` delivery and a machine order belong to the selected company.
   Active members of that company can see the shared model delivery. Each
   authorized developer obtains their own scoped API key or one-time MoonDesk
-  handoff; no member shares the service creator's credential. A company
+  handoff. No member shares the service creator's credential. A company
   administrator can manage the company model delivery, but cannot manage a
   member's personal application.
 - A newly registered company can remain `OperatorReviewPending`. The public
@@ -20,7 +20,7 @@
 
 The following was exercised through the browser on
 `https://suanli.example.com:8443` using the existing technical test
-account and organization; no real customer organization was approved.
+account and organization. No real customer organization was approved.
 
 1. Enterprise `/user/` loaded in Chinese. Navigation appeared in the user
    sequence: start, IaaS company machines, PaaS personal WebIDE, MaaS company
@@ -36,7 +36,7 @@ account and organization; no real customer organization was approved.
    Enterprise **账户与 API 密钥** now shows a pending-review explanation and
    disables **创建成员邀请** until the company becomes active.
    Selecting commercial **共享 MaaS** for this pending company also returns
-   to **企业审核待完成** rather than jumping to API-key creation. The separate
+   to **企业审核待完成** instead of jumping to API-key creation. The separate
    bounded personal free-trial entry remains available.
 4. Enterprise **WebIDE** displayed the authorized `glm-5.3.flash` model, the
    individual MoonDesk choice, access steps, and one-click progress.
@@ -47,7 +47,7 @@ account and organization; no real customer organization was approved.
    The **Ask MoonCode** input remained present and editable after sending and
    after the reply.
 
-The GLM inference route is externally hosted on the two enterprise Spark nodes;
+The GLM inference route is externally hosted on the two enterprise Spark nodes.
 it is not a managed LunaNexa deployment assignment. Thus an empty managed
 assignment list must not be read as proof that this external route is down.
 The .176/.177 trial workloads were not changed during this rollout.
@@ -58,7 +58,7 @@ The .176/.177 trial workloads were not changed during this rollout.
   without a browser session. API-key clients may call the model list, text
   inference, response/workload submission, and exact workload status/cancel
   paths. Other management routes continue to require the browser session.
-- An invalid anonymous redemption reached the controller and returned 400;
+- An invalid anonymous redemption reached the controller and returned 400.
   an invalid API bearer reached controller inference authorization and returned
   401. A cross-site browser-style redemption stayed blocked at the gateway
   with 401.
@@ -66,7 +66,7 @@ The .176/.177 trial workloads were not changed during this rollout.
   rolled out successfully and were ready. The controller's public API base and
   desktop launch catalog both point to `/user/v1`, not the retired port 5002.
 - Native LunaNexa tests: 1228 passed, 0 failed. The gateway allowlist's
-  focused tests passed; two-member, same-company independent-key/handoff and
+  focused tests passed. Two-member, same-company independent-key/handoff and
   revocation behavior is covered by `api/delivery_credentials_wbtest.mbt`.
 
 This check is not a claim that every historical button on every page or the

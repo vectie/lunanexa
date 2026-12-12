@@ -17,7 +17,7 @@ the prior snapshot on unsuccessful persistence. Rejected admission no longer
 updates the in-memory usage window without persisting it. A regression injects
 temporary-file write failure into quota changes, admission, start attribution,
 completion, cancellation and placement history. Each failure preserves both the
-in-memory snapshot and disk bytes; removing the fault permits retry. Completion
+in-memory snapshot and disk bytes. Removing the fault permits retry. Completion
 replay records only one completion and 125 accelerator milliseconds. Reopening
 the final store matches the in-memory snapshot. The strict native scheduler
 suite passes 8/8.
@@ -39,7 +39,7 @@ repository gate. No cluster service was upgraded in this batch.
 The offline commerce store's 23 rollback handlers now use scoped mutex release
 and error cleanup instead of catch-and-rethrow cleanup. Existing per-operation
 rollback fields, validations and replay decisions are retained. The strict
-native store suite passes 14/14 with no warning exclusions; interface generation
+native store suite passes 14/14 with no warning exclusions. Interface generation
 reports zero warnings and no public interface change.
 
 File-fault regressions reject temporary writes during template registration,
@@ -54,13 +54,13 @@ tests, not exhaustive new persistence-fault coverage.
 
 The follow-up `moon test commercial/offline api --target native --warn-list
 -92-20` run passed 130/130. This selected-package API/contract regression is
-separate from the 14 strict store tests above; it is not a full repository or
+separate from the 14 strict store tests above. It is not a full repository or
 live external-provider acceptance run. This batch has not been deployed.
 
 At commit `548e686`, the real PostgreSQL acceptance matrix passed 19/19 fixture
 files, each with an explicitly configured connection and a separate fresh
 database. An independent catalog query afterwards found zero
-`lnx_acceptance_*` databases; the run's loopback-only SSH tunnel was closed.
+`lnx_acceptance_*` databases. The run's loopback-only SSH tunnel was closed.
 This exercises the existing database fixtures, not database failover. In
 particular, the scheduler fixture currently restores capacity only and the
 telemetry fixture restores an empty snapshot. Nonempty state across newly
@@ -73,7 +73,7 @@ admission, completes the workload twice, then opens a third connection and
 verifies exactly one completion/125 accelerator milliseconds and available
 capacity for a new workload. Telemetry persists a bounded sample, closes its
 connection, and restores the exact snapshot/value through a new connection.
-Both packages also pass their 14 local strict tests; those local runs alone
+Both packages also pass their 14 local strict tests. Those local runs alone
 skip environment-conditional database execution. Interface generation passes.
 An independent database catalog query again found zero temporary acceptance
 databases, and the test tunnel was closed. Database-server failover and ambiguous
@@ -83,7 +83,7 @@ commit recovery remain separate unproven scenarios.
 
 New white-box tests hold the commerce/telemetry mutex in an owner task and
 cancel two consecutive waiting writers using an explicitly identified timeout
-error. Both waiters must enter and time out; neither can release the owner's
+error. Both waiters must enter and time out. Neither can release the owner's
 lock, mutate the snapshot or alter disk bytes. After the owner releases its
 lock, a bounded new write and reopen succeed. Combined strict package tests
 pass 22/22. This is lock-wait cancellation coverage, not cancellation during
@@ -96,11 +96,11 @@ yield between these transaction calls. Consequently an async timeout in that
 task is not an adequate commit-interruption test, and synchronous database I/O
 may delay other work on the same execution thread. Independent connection or
 server fault injection and an explicit ambiguous-outcome recovery design remain
-necessary; the passing tests do not establish those properties.
+necessary. The passing tests do not establish those properties.
 
 The scheduler and telemetry real-database fixtures subsequently added two
 consecutive writes after explicitly closing their original connection. Both
-reject with QueryFailed and preserve their entire in-memory snapshot; a fresh
+reject with QueryFailed and preserve their entire in-memory snapshot. A fresh
 connection restores exactly the pre-failure data. Scheduler completion then
 recovers and remains exactly once. The selected real PostgreSQL matrix passes
 2/2 fixture files, deletes its two temporary databases, and its SSH tunnel was
@@ -118,7 +118,7 @@ fixtures cover known-disconnected writes, not interruption during COMMIT.
 ## Account authority cleanup
 
 All thirteen account-store write/authorization cleanup handlers now use scoped
-mutex release and error rollback rather than catch-and-rethrow cleanup. Invited
+mutex release and error rollback instead of catch-and-rethrow cleanup. Invited
 registration releases its scoped lock before issuing the browser session, so
 the later operation can reacquire the same mutex. Existing identity, invitation,
 trial and session validation rules and public interfaces are unchanged.
@@ -126,12 +126,12 @@ trial and session validation rules and public interfaces are unchanged.
 The new account fixture cancels two consecutive mutex waiters while an owner
 holds the lock, checks unchanged memory/disk, then injects two file-write
 failures through the snapshot staging path. Timed reads prove failed writers
-release the mutex; a retry and reopen persist exactly one account. It also
+release the mutex. A retry and reopen persist exactly one account. It also
 injects failure while suspending an account with a live session: account and
 session snapshots roll back together. A successful retry survives reopen and
 the old session is rejected. Test directories are removed by scoped cleanup.
 
-Account strict native tests pass 11/11; the account/API functional selection
+Account strict native tests pass 11/11. The account/API functional selection
 passes 140/140 with warning classes 92 and 20 disabled for still-unmigrated
 packages. Interface generation and formatting completed. This is local
 file-failure and lock-wait coverage, not in-flight database commit cancellation,
@@ -142,7 +142,7 @@ has been upgraded to this source revision.
 
 The technical store uses scoped mutex release for prewarm creation, state
 advancement and transfer-grant consumption. Failed prewarm writes restore the
-previous operation map; failed nonce persistence removes only the nonce added
+previous operation map. Failed nonce persistence removes only the nonce added
 by that attempt. Public contracts and transfer validation remain unchanged.
 
 The file fixture injects two consecutive staging-write failures into each of
@@ -156,7 +156,7 @@ restart fixture that previously left its snapshot in `/tmp`.
 
 Strict native tests pass 11/11 for the technical policy package and 2/2 for its
 store package. Interface generation and scoped formatting pass without public
-interface changes. This is file-failure and mutex-wait evidence only; it does
+interface changes. This is file-failure and mutex-wait evidence only. It does
 not claim an actual model transfer, PostgreSQL commit interruption, or deployment
 of the modified binary on the acceptance controller.
 
@@ -166,7 +166,7 @@ Client handoff issue, redeem, quota-consuming authorization and subject-scoped
 revocation now use scoped lock release and error rollback. The fixture forces
 two staging-write failures at each of those four stages, verifies complete
 memory/disk equality and bounded lock reacquisition, then retries and reopens.
-Recovery retains exactly one handoff and one credential; successful consumption
+Recovery retains exactly one handoff and one credential. Successful consumption
 charges exactly one request. A redeemed code rejects replay after reopen and
 a revoked credential rejects authorization after reopen. Neither plaintext
 handoff code nor API secret appears in the persisted snapshot.
@@ -180,8 +180,8 @@ database failover or live controller rollout of this source change.
 ## Account, transfer and handoff fresh-connection PostgreSQL follow-up
 
 The live acceptance PostgreSQL matrix now includes dedicated technical-store
-and client-handoff-store fixtures, rather than only their snapshot-domain
-allowlist. Three selected fixture files passed against isolated fresh databases;
+and client-handoff-store fixtures, instead of only their snapshot-domain
+allowlist. Three selected fixture files passed against isolated fresh databases.
 the subsequently strengthened account fixture also passed its separate rerun.
 
 - Account registration/invitation/session state survives a fresh connection.
@@ -189,7 +189,7 @@ the subsequently strengthened account fixture also passed its separate rerun.
   without changing either account or session snapshots. Retried suspension on
   a fresh connection persists, and a third connection rejects the old session.
 - Handoff redemption and one consumed request survive a fresh connection.
-  Two closed-connection revocations fail without changing state; the redeemed
+  Two closed-connection revocations fail without changing state. The redeemed
   code still rejects replay. Retried revocation persists and a third connection
   rejects credential authorization.
 - A consumed transfer nonce survives reconnect. Two failed attempts to consume
@@ -213,11 +213,11 @@ validation, signing, contract/payment requirements and public APIs are unchanged
 
 The file fixture forces two consecutive write failures during settled-payment
 activation and two during provisioning startup. Complete snapshots and disk
-bytes remain unchanged after each failure; bounded snapshot reads prove the
+bytes remain unchanged after each failure. Bounded snapshot reads prove the
 mutex is available. Retrying and reopening preserves one capacity reservation,
 and repeating the original payment and provisioning requests returns Replayed.
 The fixture now removes its temporary directory on exit. The machine-commerce
-core/store strict native selection passes 9/9; interface generation and scoped
+core/store strict native selection passes 9/9. Interface generation and scoped
 formatting pass without public interface changes. This does not represent real
 payment settlement, real machine provisioning or live controller rollout.
 
@@ -241,7 +241,7 @@ resume point and exactly two recorded attempts, then progress through each
 remaining step to Completed with no pending operation. Both local journal
 fixtures remove their temporary directories on exit.
 
-The strict native onboarding suite passes 3/3; its conditional PostgreSQL test
+The strict native onboarding suite passes 3/3. Its conditional PostgreSQL test
 is not fresh live database evidence in this local run. Interface generation and
 scoped formatting pass without public interface changes. Cross-store atomicity
 and actual user-facing identity-provider activation are not implied by journal
@@ -271,7 +271,7 @@ The credential outbox fixture fails both queue creation and dispatch acceptance
 twice, preserving the complete request/record snapshot and disk bytes. Recovery
 creates exactly the same replayable dispatch and handoff across reopen. All
 new temporary directories are removed by scoped cleanup. Combined strict native
-store tests pass 14/14; interface generation and scoped formatting pass without
+store tests pass 14/14. Interface generation and scoped formatting pass without
 public interface changes. No actual host account, SSH credential or leased
 machine was changed by these fixture tests.
 
@@ -289,10 +289,10 @@ rules and public interfaces are unchanged.
 
 The signature/approval fixture injects two consecutive staging-write failures
 for signature requests and for lease approval. Each failure preserves the full
-in-memory snapshot and disk bytes; a bounded snapshot read verifies lock release.
+in-memory snapshot and disk bytes. A bounded snapshot read verifies lock release.
 Removing the injected fault permits normal retry, and reopen retains the executed
 agreement and approved request. Temporary files are removed on fixture exit.
-The strict native portal and portal-store selection passes 12/12; scoped
+The strict native portal and portal-store selection passes 12/12. Scoped
 interface generation and formatting pass without generated interface changes.
 This is local persistence evidence, not an external signing-provider result or
 a deployment of the new controller binary.

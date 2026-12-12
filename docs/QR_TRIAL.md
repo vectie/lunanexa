@@ -13,7 +13,7 @@ pause or restart when the visitor leaves Wi-Fi or scans again.
 1. Confirm the guest Wi-Fi has a dedicated egress IPv4 address or narrow CIDR
    that other networks cannot use. Record the address from the trusted ingress,
    not from a browser-supplied header. If multiple networks share the same NAT,
-   source IP cannot prove guest Wi-Fi membership; use a network gateway with a
+   source IP cannot prove guest Wi-Fi membership. Use a network gateway with a
    distinct egress before enabling this profile.
 2. Ensure only the trusted TLS ingress can reach the identity gateway. The
    ingress must **overwrite** `X-Real-IP` with its observed client address and
@@ -32,7 +32,7 @@ pause or restart when the visitor leaves Wi-Fi or scans again.
    must share the deployment-owned `LUNANEXA_IDENTITY_ASSERTION_SECRET`.
 5. Generate the physical QR from the **actual** enterprise portal URL. For a
    shared-host installation, the URL is
-   `https://YOUR_HOST/user/?trial=wifi`; for a dedicated enterprise host, use
+   `https://YOUR_HOST/user/?trial=wifi`. For a dedicated enterprise host, use
    `https://YOUR_ENTERPRISE_HOST/?trial=wifi`. Run LunaNexa's native MoonBit
    generator with the real URL:
 
@@ -43,7 +43,7 @@ pause or restart when the visitor leaves Wi-Fi or scans again.
    Replace the example host before printing. The generator refuses placeholders
    and will not overwrite an existing file. The SVG is a deployment artifact,
    not a source-controlled credential. Print the guest Wi-Fi joining
-   instructions beside the QR; the QR itself is the trial URL.
+   instructions beside the QR. The QR itself is the trial URL.
 
 ## Acceptance
 
@@ -60,5 +60,5 @@ pause or restart when the visitor leaves Wi-Fi or scans again.
   Restart the controller during the trial and repeat the expiry check.
 
 These are deployment acceptance steps. Repository tests cover CIDR parsing,
-gateway proof, and entitlement duration; they cannot establish that a real
+gateway proof, and entitlement duration. They cannot establish that a real
 visitor joined the physical Wi-Fi.

@@ -2,7 +2,7 @@
 
 `cmd/offline-dispatcher` is one native executable with two separately deployed
 modes. It uses the controller's persisted work claims, not a second queue.
-Run one replica per mode with `Recreate`; an exclusive filesystem lock also
+Run one replica per mode with `Recreate`. An exclusive filesystem lock also
 refuses a second process sharing that mode's state root.
 
 Common environment:
@@ -21,7 +21,7 @@ Kubernetes execution requires the reviewed `LUNANEXA_KUBECTL_BIN`, digest-pinned
 render-secret name and state subpath configured in the deployment overlay.
 The dispatcher does not receive the render signing secret or font mount.
 Entitlement mode requires `LUNANEXA_ENTITLEMENT_AUTHORITY_CALLBACK_TOKEN`.
-Secrets are deployment inputs; child render processes never receive them in
+Secrets are deployment inputs. Child render processes never receive them in
 command-line arguments. State contains customer document material: restrict and
 back it up under the same retention/access policy as commercial artifacts.
 
@@ -31,11 +31,11 @@ fonts read-only and an ephemeral `/tmp`. It has no service-account token, no
 controller/object-store credentials, no privilege escalation and no network
 ingress/egress. Its only secret is the render evidence key. Install the provided
 deny-all NetworkPolicy on a CNI that enforces egress before starting dispatchers.
-The dispatcher's service account may create/get/delete Jobs only; it cannot read
+The dispatcher's service account may create/get/delete Jobs only. It cannot read
 Secrets or invoke pod exec. A binding digest prevents reuse of a different plan.
 Automatic service-account mounting is disabled. Only the artifact dispatcher
 container receives an explicit projected API token (one-hour lifetime), root CA
-and namespace file; entitlement and document worker containers receive none.
+and namespace file. Entitlement and document worker containers receive none.
 The named management deployment also applies `offline-dispatcher-admission.yaml`:
 its enforced policy matches the exact dispatcher service-account identity (not a
 caller-controlled label), fixes the executable image/commands, and rejects other
@@ -49,7 +49,7 @@ the diff, then install it on the pinned management node using the one-shot
 profile and every other syscall rule while restricting socket/socketpair to
 AF_UNIX and removing compatibility socketcall. Remove the installer pod after
 success. Never replace this with an allow-all seccomp baseline. Missing profiles
-prevent jobs from starting; do not silently fall back to RuntimeDefault.
+prevent jobs from starting. Do not silently fall back to RuntimeDefault.
 
 `development-subprocess` is an explicit development verification profile only,
 not the production trust boundary. It additionally uses worker/renderer binary
@@ -69,7 +69,7 @@ SHA-256 staging directory. Completed object publications are atomically journale
 so a callback retry does not rerender or rewrite the object. Finalized bytes are
 also reused after an ambiguous PUT, so a retry cannot introduce a new PDF timestamp.
 Unacknowledged finalized/publication work is journaled and resumed even after the
-controller's claim budget is exhausted; invalid pre-render work retains that budget.
+controller's claim budget is exhausted. Invalid pre-render work retains that budget.
 Provider storage must
 enforce immutable same-key/same-digest replay (conflicting bytes must fail).
 
@@ -82,7 +82,7 @@ of the claim retry budget. A terminal result is durably saved before the callbac
 so callback loss cannot replay the provisioning mutation. The authority itself
 must remain idempotent across the crash window before that journal commit.
 
-An independent 15-second heartbeat loop stays live during document rendering;
+An independent 15-second heartbeat loop stays live during document rendering.
 it does not create claims or fabricate successful-execution evidence.
 
 ## Packaging and acceptance
@@ -93,17 +93,17 @@ contain this renderer/recalculation implementation), stage them under
 the names in `images/Containerfile.offline-dispatcher`, include a reviewed
 checksum-verified architecture-matching kubectl binary, build the image, and replace
 the explicit image placeholder in `deploy/offline-dispatchers.yaml` with its digest.
-Mount approved fonts read-only; this image does not grant font licenses or legal
+Mount approved fonts read-only. This image does not grant font licenses or legal
 template approval. Provision the two Secrets, common ConfigMap and named PVCs.
 
 For the named management deployment, `scripts/deploy-offline-dispatchers.mbtx`
 accepts the kubeconfig and immutable image reference and installs the state PVC,
 private-CA endpoint configuration, egress policies, enforced Job admission policy
-and both deployments. Callback secrets reference the existing controller secret;
+and both deployments. Callback secrets reference the existing controller secret.
 the renderer-only evidence key is provisioned with
 `scripts/provision-offline-render-secret.mbtx` without printing or persisting it
 outside Kubernetes. A reviewed secret-free OCI runtime snapshot may alternatively
-be packaged with `scripts/package-offline-rootfs.mbtx`; record the resulting
+be packaged with `scripts/package-offline-rootfs.mbtx`. Record the resulting
 digest and actual package/binary hashes, not a claim of byte reproducibility.
 
 Required live acceptance remains a real DOCX/XLSX/PDF generation and download,
@@ -125,7 +125,7 @@ The script refuses non-Linux build hosts and unpinned base images, builds all
 three binaries, creates a new build context without overwriting an existing one,
 and builds locally. It never pushes or deploys. Use the pushed registry digest,
 not the mutable build tag, for both image fields in the deployment overlay.
-APT package resolution is not byte-reproducible without a pinned package snapshot;
+APT package resolution is not byte-reproducible without a pinned package snapshot.
 capture the resulting SBOM/package versions and OCI digest for the release.
 
 ### Recorded isolated runtime probe (2026-09-22)
@@ -137,13 +137,13 @@ It uploaded a real test-only DOCX, generated and downloaded a 575641-byte PDF,
 then recovered an intentionally rejected first callback without rerendering.
 The controller plan/callback boundary was explicitly mocked. The single page was
 visually reviewed: readable disclaimer and substituted order value, no clipping.
-The production Kubernetes Job manifest also passed the actual API server's dry run;
+The production Kubernetes Job manifest also passed the actual API server's dry run.
 that is schema/admission evidence, not execution or CNI isolation evidence.
 
 See `docs/evidence/offline-pipeline-20260922.json` for hashes and exact claims.
 The probe uses an OFL Latin font and does not certify an actual legal template,
 production font authorization, actual lease provisioning or production launch.
-Set `LUNANEXA_OFFLINE_PIPELINE_PROBE_ROOT` only for this opt-in isolated test; use
+Set `LUNANEXA_OFFLINE_PIPELINE_PROBE_ROOT` only for this opt-in isolated test. Use
 `LUNANEXA_OFFLINE_ARTIFACT_EXECUTION_BACKEND=development-subprocess` plus the
 explicit test adapter, font and binary settings above. Preserve its summary and
 page evidence before deleting the disposable namespace.
@@ -152,10 +152,10 @@ page evidence before deleting the disposable namespace.
 
 `production_probe_wbtest.mbt` exports bounded, explicitly non-commercial XLSX and
 Chinese OFL-v2 DOCX qualification inputs. These were submitted as the actual
-dispatcher service account in `lunanexa`; both three-container Jobs completed in
+dispatcher service account in `lunanexa`. Both three-container Jobs completed in
 7 seconds with the production font PVC, render key, subPath mounts, enforced
 admission and AF_UNIX-only seccomp profile. This qualifies actual document runtime
 execution, not a stored order, legal signature, payment or entitlement. The quote
-generated a one-page normalized proof; the DOCX generated four raster-verified
+generated a one-page normalized proof. The DOCX generated four raster-verified
 pages. Evidence and explicit remaining business checks are recorded in
 `docs/evidence/offline-dispatcher-production-20260922.json`.

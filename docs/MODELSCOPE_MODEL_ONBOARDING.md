@@ -23,9 +23,9 @@ The controller remains the model-policy authority and retains read-only access
 to the model store. A separately deployed native MoonBit model-source adapter
 is the only LunaNexa component allowed to:
 
-- make outbound HTTPS requests to the configured ModelScope origin;
-- write beneath the deployment-owned model staging and artifact roots;
-- maintain durable import-operation state; and
+- make outbound HTTPS requests to the configured ModelScope origin.
+- write beneath the deployment-owned model staging and artifact roots.
+- maintain durable import-operation state. And
 - return bounded catalog and verified-import evidence to the controller.
 
 The adapter has no Kubernetes service-account token, node credential,
@@ -43,7 +43,7 @@ before file transfer. A retry reuses complete verified files and requests only
 the remaining byte range for a partial file. Transfers are bounded to 64 MiB
 Range requests so a file larger than the MoonBit HTTP parser's signed `Int`
 limit never requires parsing an oversized `Content-Length`. Every `206`
-response must return the exact requested `Content-Range`; a large unbounded
+response must return the exact requested `Content-Range`. A large unbounded
 `200` response fails closed. If a small-file origin does not honor Range, the
 adapter safely restarts that file and resets the visible byte count.
 
@@ -57,8 +57,8 @@ Consequently, a completed ModelScope import is `Verified` in the download
 sense but is not automatically `Approved` in LunaNexa's model registry. Final
 user visibility still requires:
 
-1. accepted license metadata;
-2. the configured artifact-signature verification gate;
+1. accepted license metadata.
+2. the configured artifact-signature verification gate.
 3. an explicit operator approval and, where configured, alias promotion.
 
 An evaluation may be recorded for the exact version, but is not a publication
@@ -72,27 +72,27 @@ download as signed or deployable.
 The adapter uses the official ModelScope service origin and these bounded
 operations:
 
-- `GET /openapi/v1/models` for paginated search;
-- `GET /openapi/v1/models/{owner}/{repo}` for model details;
+- `GET /openapi/v1/models` for paginated search.
+- `GET /openapi/v1/models/{owner}/{repo}` for model details.
 - `GET /api/v1/models/{owner}/{repo}/repo/files` for the repository tree and
-  exact file metadata; and
+  exact file metadata. And
 - `GET /models/{owner}/{repo}/resolve/{revision}/{path}` for file transfer.
 
 The origin is deployment configuration and must be HTTPS. The download path
 follows at most three HTTPS redirects, because ModelScope commonly redirects
 large LFS objects to a signed `*.modelscope.cn` CDN URL. Every hop is parsed
-again and must remain on `modelscope.cn` or one of its subdomains; userinfo,
+again and must remain on `modelscope.cn` or one of its subdomains. Userinfo,
 custom ports, fragments, backslashes and unapproved hosts fail closed. A
 private-model token, if later supported, is a deployment Secret reference and
 is never accepted from a browser field.
 
 ## Operator UI states
 
-- `Queued`: accepted and durable; no bytes are yet trusted.
+- `Queued`: accepted and durable. No bytes are yet trusted.
 - `Downloading`: partial bytes are private and progress is observable.
 - `Verified`: all source-declared sizes and SHA-256 values match and the
   artifact directory is atomically published.
-- `Failed`: the reason is safe for the operator UI; partial content is not
+- `Failed`: the reason is safe for the operator UI. Partial content is not
   visible to runtimes.
 - `Cancelled`: operator cancellation was observed and no artifact was
   published.
@@ -100,17 +100,17 @@ is never accepted from a browser field.
   still missing.
 - `Approved`: registry approval succeeded for the exact model version.
 
-The console refreshes an active download automatically; the manual refresh
+The console refreshes an active download automatically. The manual refresh
 control is a recovery aid, not the normal progress mechanism. Failed and
 cancelled operations expose a Retry action. Retries reuse the deterministic
-import identity and verified files rather than creating duplicate user-visible
+import identity and verified files instead of creating duplicate user-visible
 model versions. A process restart requeues an in-flight operation, reconstructs
 its counters from the staged files and never carries stale progress forward.
 
 A ModelScope directory is source material, not automatically a LunaNexa
 deployment artifact. The registry requires accepted license evidence,
 artifact signature/provenance verification and explicit operator approval.
-The UI shows these three publication checks separately; an adopted version
+The UI shows these three publication checks separately. An adopted version
 also needs a compatible runtime/service template before deployment. A
 checksum-only download cannot bypass the registry checks.
 
@@ -149,7 +149,7 @@ credentials to the runtime container.
 ### Operator console adoption
 
 The **Models** screen keeps durable imports visible after refresh or a new
-operator sign-in; repeating a ModelScope catalog search is not required. An
+operator sign-in. Repeating a ModelScope catalog search is not required. An
 **Adopt as Candidate** action is shown only for a complete `Verified` import
 with a valid SHA-256 manifest, declared upstream license, and immutable
 `s3://` or managed `modelstore://` artifact URI. An import without a supported
@@ -160,8 +160,8 @@ model ID, registry version, pending-license record ID, compatible
 architectures, and minimum accelerator memory. It keeps those values while an
 operator corrects validation or request errors, reports loading and completion
 through accessible status regions, and stacks into a single column on narrow
-screens. A successful response is described as `Candidate` registration—not
-approval or deployment—and the console continues to show the three remaining
+screens. A successful response is described as `Candidate` registration, not
+approval or deployment, and the console continues to show the three remaining
 checks: license acceptance, artifact signature/provenance, and explicit
 operator approval. Optional evaluation, alias promotion, runtime
 qualification, and deployment remain separate later actions.
@@ -178,9 +178,9 @@ inference, node, database or audit authorities.
 
 The public console gateway never exposes the adapter directly. Browser calls
 use the operator-authenticated controller contract under
-`/v1/model-sources/modelscope/*`; the controller proxies the corresponding
+`/v1/model-sources/modelscope/*`. The controller proxies the corresponding
 bounded `/internal/v1/modelscope/*` operation. A live management acceptance
-must verify search through that controller route, not merely call adapter
+must verify search through that controller route, not only call adapter
 `/health`.
 
 The current public-HTTP operator page intentionally disables all credential
@@ -203,7 +203,7 @@ remaining approval gates:
 
 1. An authenticated operator opened **Models**, searched ModelScope for
    `MiniCPM`, and selected `OpenBMB/MiniCPM5-1B` from 362 results.
-2. The first download exposed two real adapter defects rather than being
+2. The first download exposed two real adapter defects instead of being
    bypassed: missing ModelScope CDN redirect handling, followed by a signed
    32-bit `Content-Length` overflow on the 2,161,290,912-byte safetensors file.
 3. The adapter was corrected with the bounded redirect policy and 64 MiB Range
@@ -218,6 +218,6 @@ remaining approval gates:
    file or direct adapter request was used to manufacture success.
 
 The final deployed adapter image was
-`lunanexa/model-source:management-20260828-modelsource-range-13`; its Pod was
+`lunanexa/model-source:management-20260828-modelsource-range-13`. Its Pod was
 `1/1 Running`, had zero restarts and owned the ready Service endpoint after the
 import completed.

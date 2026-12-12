@@ -6,7 +6,7 @@ Verified on the signed-in live `/user/` site as guojiaan.
   its trigger. Clicking its heading keeps the popup open.
 - Escape and the visible header Close button both dismiss the popup.
 - Selecting an existing key still displays the private connection QR directly.
-  Clicking outside clears it; reopening shows the empty key selector.
+  Clicking outside clears it. Reopening shows the empty key selector.
 - Closing invalidates an in-flight secret request, preventing late replies from
   filling a reopened dialog. The unit test checks request and generation state.
 - The shared dismissal handler uses the existing cancel controls for API key
@@ -17,7 +17,7 @@ Verified on the signed-in live `/user/` site as guojiaan.
 - Complete native workspace suite: **1829/1829 passed**, using the established
   macOS C backend (`MOONBIT_NEW_NATIVE=0`), a Clang wrapper appending `-O0`,
   and `ulimit -s unlimited`. The default native backend's long compile was
-  interrupted; no passing result is claimed for that test run.
+  interrupted. No passing result is claimed for that test run.
 
 Published customer portal image:
 `sha256:8a5f6e2597014fefbb69d69aae45565c3f2c6452d3bcf3c5d884058db57f5bd7`.

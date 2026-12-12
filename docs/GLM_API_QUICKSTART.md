@@ -15,7 +15,7 @@ The terminal examples below use GLM. Substitute the selected alias for other mod
 Use **MaaS → Connect** or create a scoped key if none matches. The optional
 public test makes up to two short calls under normal quota and billing rules.
 The listing check is skipped for inference-only keys. In **Account & API keys**,
-keys remain masked as `********`; use the eye to reveal the actual `lnx_…`
+keys remain masked as `********`. Use the eye to reveal the actual `lnx_…`
 secret or the copy icon to copy it again while it is active. The `api-key-…`
 value is a record ID and cannot authenticate a request. Keep secrets out of
 public documentation, public QR codes and support messages.
@@ -102,7 +102,7 @@ return HTTP 200 with an error event, so inspect its events too.
   prompt, history, tool definitions and encoded attachments. An operator can
   adjust the input allowance for an existing regular workspace lease.
 - **RuntimeUnavailable**: check that MaaS shows the service ready. A stopped
-  service requires an authorized start; client retries cannot start it.
+  service requires an authorized start. Client retries cannot start it.
   If the problem persists, give the operator the public
   error and time without a key or private prompt.
 

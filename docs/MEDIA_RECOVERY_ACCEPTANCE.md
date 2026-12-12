@@ -13,11 +13,11 @@ alongside a job's immutable provider-binding identity before submission. These
 fields contain neither a route nor a credential. Only fresh evidence for the
 original runtime instance permits provider traffic. Missing endpoint evidence
 does not itself cancel an unexpired job or release its capacity reservation.
-Known revocation or a durable local deadline requests cancellation; release and
+Known revocation or a durable local deadline requests cancellation. Release and
 settlement still require a terminal result or an acknowledged deletion.
 
 Legacy snapshots without the optional placement field remain readable. Legacy
-placement may only be backfilled from a currently verified original binding;
+placement may only be backfilled from a currently verified original binding.
 missing historical placement is not guessed. Conflicting placement and failed
 persistence are rejected without publishing a partial in-memory update.
 
@@ -31,7 +31,7 @@ No production controller, GPU identity, host trust or model weights changed.
 
 The run used the existing private workspace authorization and deployment
 `managed-test-video-20260915-r9`. Its provider Pod remained on the actual AMD64
-compute node `lunanexa-gpu-180`; it was not represented as an ARM64 Spark.
+compute node `lunanexa-gpu-180`. It was not represented as an ARM64 Spark.
 
 Observed sequence:
 
@@ -40,9 +40,9 @@ Observed sequence:
    `video-30b9cdf1dec44d3983651cd85b882911f60ea399b93c85d275e8bf95321a1b47`.
 3. Stop the isolated controller and confirm its health endpoint is unavailable.
    Wait five seconds and compare the provider Pod UID, container ID and restart
-   count with their pre-outage values; all remain unchanged.
+   count with their pre-outage values. All remain unchanged.
 4. Restore the controller with the same PostgreSQL/configuration. Retry the same
-   request key against the controller; receive the same job ID. Poll through
+   request key against the controller. Receive the same job ID. Poll through
    MoonGate and observe `in_progress`, then `completed`.
 5. Download through MoonGate and verify the test MP4 SHA-256:
    `100f5f75c28643c855e503d16b0a1b6941fbfceb2d0b0881f16d7a420df54f91`.
@@ -60,10 +60,10 @@ server failover**.
 An initial fault-injection attempt failed because stopping a transient systemd
 unit can remove its definition. The acceptance helper was corrected to recreate
 the exact isolated unit from the original configuration when necessary. The
-failed attempt is not counted as a pass; the subsequent full run passed.
+failed attempt is not counted as a pass. The subsequent full run passed.
 
 Temporary downloads and the successful run's scoped handoff/session were
-cleaned. A follow-up cleanup selected only recovery-test handoffs; no active
+cleaned. A follow-up cleanup selected only recovery-test handoffs. No active
 matching handoff remained. The operator pending-job endpoint returned
 `{"data":[],"truncated":false}` after the run. Durable audit/usage records,
 user workspace files, and rollback/build artifacts were intentionally retained.
@@ -74,16 +74,16 @@ user workspace files, and rollback/build artifacts were intentionally retained.
 - Local native media jobs + runtime, including the new public API test:
   **19/19 passed** (these overlap the Linux total).
 - Local native media persistence-driver tests: **2/2 passed**.
-- Native controller release build succeeded; the built executable was used in
+- Native controller release build succeeded. The built executable was used in
   the live run above.
-- Generated public interfaces and feature formatting were refreshed; the
+- Generated public interfaces and feature formatting were refreshed. The
   optional context and `AuthorityUnavailable` error are intentional API changes.
 
 Regressions cover legacy snapshots, failed writes, immutable placement,
 authority outages, unsubmitted expiry, recovery from cancellation-in-progress,
 capacity held until deletion acknowledgment, exactly-once settlement, missing
 endpoint evidence, replacement-instance rejection, and explicit owner denial.
-Provider submission/deletion/settlement counts are asserted in local fixtures;
+Provider submission/deletion/settlement counts are asserted in local fixtures.
 the live run verifies stable job identity and a single billing observation.
 
 ## Limits and outstanding gates
@@ -91,7 +91,7 @@ the live run verifies stable job identity and a single billing observation.
 - The CPU test provider stores its own jobs in memory. Provider-process restart
   and recovery of a lost provider job are not proven by this controller restart.
 - Endpoint-loss/replacement and authority-outage distinctions have regression
-  coverage; this run did not perform a live replacement of the provider Pod.
+  coverage. This run did not perform a live replacement of the provider Pod.
 - No ARM64/CUDA/SM121, model load, generation quality, performance, VRAM or
   dual-Spark evidence is claimed.
 - The laboratory route still depends on temporary forwarding and a local

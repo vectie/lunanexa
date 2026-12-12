@@ -24,7 +24,7 @@ These are invented numbers, not measurements of hardware.
 3. Fill in the run identity, explicit provenance, source/workload references,
    output unit, tested concurrency and measured total/peak memory.
 4. Choose **Add / replace CSV run**, then review the objective and prepare a
-   packet. A repeated run ID replaces only that run; failures retain your work.
+   packet. A repeated run ID replaces only that run. Failures retain your work.
 5. Save the packet. Optionally download the mapping JSON for repeatable native
    `import-csv` use, keeping the original CSV with it.
 

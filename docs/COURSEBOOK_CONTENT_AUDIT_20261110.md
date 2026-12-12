@@ -18,7 +18,7 @@ unrelated changes already present in the checkout.
 - Re-read the deployed non-secret generation-7 settings: request body
   16,777,216 bytes and input budget 10,000,000 bytes. Replaced the old 1 MiB and
   850,000-token advice. The 524,288-token GLM configuration comes from the dated
-  2026-11-08 runtime acceptance; this review did not start the stopped service.
+  2026-11-08 runtime acceptance. This review did not start the stopped service.
 - Checked TRAE's current official custom-model instructions on 2026-11-10:
   [custom models](https://docs.trae.cn/ide_custom-models). Updated the image-input
   location and canonical documentation URL. No new TRAE client session was run.
@@ -40,7 +40,7 @@ unrelated changes already present in the checkout.
 - Updated approved application, storage, registry, organization-review and
   commerce guidance. Distinguished implemented contracts from enabled provider
   services and future general self-service products. Kept managed-node isolation.
-- Marked the 2026-08-20 UI campaign historical and advanced-only; dated the
+- Marked the 2026-08-20 UI campaign historical and advanced-only. Dated the
   2026-08-21 planning status and line-count estimates. Retained their original
   results without presenting them as today's acceptance inventory.
 - Labelled the two retained disconnected screenshots historical and made them
@@ -52,7 +52,7 @@ unrelated changes already present in the checkout.
 ## Page coverage
 
 Each row covers the English lesson and Chinese overlay. Source IDs are retained
-on every page; the machine-readable review in `coursebook-evidence.json` must
+on every page. The machine-readable review in `coursebook-evidence.json` must
 cover the exact same page set and source lists.
 
 | Page ID | Review result |
@@ -101,7 +101,7 @@ cover the exact same page set and source lists.
 
 ## Recipe execution boundary
 
-All 15 shell code blocks were extracted and passed `bash -n`; syntax checking
+All 15 shell code blocks were extracted and passed `bash -n`. Syntax checking
 executes none of their commands. Text blocks containing URLs, settings or field
 examples are reference values, not scripts. Existing coursebook tests validate
 the sample request JSON and actual named UI event bindings.
@@ -132,7 +132,7 @@ destructive machine reclaim, and new native video generation require their own
 scoped acceptance. Optional guide success is not established by static content
 tests. Screenshots of older disconnected UIs remain historical.
 
-Repeat the source-drift and coursebook checks after subsequent source edits;
+Repeat the source-drift and coursebook checks after subsequent source edits.
 update the affected lessons before renewing their review timestamp. Never make
 stale content appear reviewed by updating hashes alone.
 
@@ -142,7 +142,7 @@ stale content appear reviewed by updating hashes alone.
 of `scripts/audit-coursebook.mbtx` pass. The complete native runner passes
 1,983/1,983 tests. Coursebook, guide-diagnostics and support-report checks pass
 54/54. Management-manifest renderer and minimal coursebook-image-context tests
-pass; all 15 published shell recipes pass syntax checking. No public interfaces
+pass. All 15 published shell recipes pass syntax checking. No public interfaces
 changed. Recipe syntax checks are not a claim that their production effects ran.
 
 The three coursebook data files total 324,161 bytes, versus 346,045 in the

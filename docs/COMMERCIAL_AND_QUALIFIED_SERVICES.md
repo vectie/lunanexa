@@ -35,7 +35,7 @@ For an organization-scoped commercial workflow:
 4. Rate it using an effective fixed-point rate card.
 5. Evaluate quota, budget, agreement and capacity commitment admission.
 6. Finalize a closed period only after every included usage event is rated.
-7. Record later corrections as linked adjustments; never mutate a finalized
+7. Record later corrections as linked adjustments. Never mutate a finalized
    entry.
 8. Export tenant-scoped, formula-safe ledger evidence using a finance-authorized
    actor.
@@ -48,7 +48,7 @@ the expected tenant, agreement and evidence.
 ## Qualified-service boundary
 
 Production providers remain outside LunaNexa. LunaNexa exposes a durable,
-machine-authenticated pull outbox rather than calling a provider-selected URL:
+machine-authenticated pull outbox instead of calling a provider-selected URL:
 
 - `GET /internal/v1/commercial-provider/requests` returns pending provider
   intents. The machine view omits organization, tenant, human-subject,
@@ -65,7 +65,7 @@ Payment checkout input contains only a finalized `period_id` and a browser
 idempotency key. The server resolves the authenticated organization, exact
 positive period total, currency and scale and fixes the entitlement reference
 to `billing-period:<period-id>`. Organization plus period identify one stable
-record, so new browser keys cannot create parallel checkouts; authorized or
+record, so new browser keys cannot create parallel checkouts. Authorized or
 settled records are never reopened.
 
 Payment and signature action expiry is a controlled renewal of that same
@@ -93,7 +93,7 @@ outbox dispatch receipt is never payment, identity or signature evidence.
 Callback IDs replay idempotently, identity verification can activate only a
 pending organization, and a verified qualified-signature record linked as
 `portal-agreement:<agreement-id>` executes the matching portal agreement.
-Payment and tax-invoice records use the same evidence and transition rules;
+Payment and tax-invoice records use the same evidence and transition rules.
 the external provider still owns funds and legal invoice issuance.
 
 LunaFide is named `Luna` + `Fide`. It reports:
@@ -121,10 +121,10 @@ tax platform, production authenticator or source of legal assurance.
 
 The technical boundary is deliberately split between policy and execution:
 
-- persist prewarm operations and reservations;
+- persist prewarm operations and reservations.
 - persist consumed transfer nonces atomically before allowing an
-  assignment-scoped `/data/models` transfer;
-- feed node probe and cache observations into the policy core; and
+  assignment-scoped `/data/models` transfer.
+- feed node probe and cache observations into the policy core. And
 - resolve reviewed sidecar keys to deployment-owned, digest-pinned OCI images.
 
 Autoscaling and batch jobs are explicit non-goals. There is no autoscale route,
@@ -135,11 +135,11 @@ decision core or operator action in the production surface.
 Commercial, integration, enterprise portal and access state have PostgreSQL
 persistence and restart tests. Before production:
 
-- map trusted ingress identities to tenant-scoped commercial roles;
-- deploy approved external providers and keys, never LunaFide;
-- validate real tax, finance, privacy, retention and legal requirements;
-- validate callback key rotation and provider-specific retry behavior;
+- map trusted ingress identities to tenant-scoped commercial roles.
+- deploy approved external providers and keys, never LunaFide.
+- validate real tax, finance, privacy, retention and legal requirements.
+- validate callback key rotation and provider-specific retry behavior.
 - validate the allowlisted `nvidia-smi` sensor collector and artifact gateway
-  on each physical DGX; and
+  on each physical DGX. And
 - pass the physical four-DGX and named human acceptance gates in
   [the phased plan](PLAN.md).

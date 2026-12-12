@@ -6,7 +6,7 @@ trial-provider rollout is recorded in [Hosted applications and trial media](host
 The supported `/user/` PaaS page now presents four cards, in order:
 ComfyUI, MoonDesk, MoonRobo and MoonTown. Each card uses its product logo,
 an availability state and one primary action. Static logos are bundled with
-the customer portal; they introduce no application code dependency.
+the customer portal. They introduce no application code dependency.
 
 Ready application cards reuse the existing authorized one-click handoff.
 ComfyUI opens its GPU workspace setup unless an authorized, unexpired delivery
@@ -20,7 +20,7 @@ Validation:
 
 - Strict native check and full native runner: 1,813 tests passed, zero failed.
 - Customer UI and command packages: 134 JS tests passed with `--deny-warn`.
-- Live portal: exactly four cards; all four SVG images decoded successfully.
+- Live portal: exactly four cards. All four SVG images decoded successfully.
 - ComfyUI configuration selects the app and opens the relevant setup panel
   without starting a workload.
 - At 390px, all four cards stack in one column without document overflow.

@@ -1,7 +1,7 @@
 # Spark preparation cache: offline handoff
 
 This is a download/cache acceptance bundle, not a GPU runtime certification.
-The final authoritative receipt is `ready.json` in the preparation directory;
+The final authoritative receipt is `ready.json` in the preparation directory.
 require `download_cache_ready: true` before treating finalization as complete.
 
 ## Locations on the data node
@@ -12,7 +12,7 @@ require `download_cache_ready: true` before treating finalization as complete.
 - Docker/OCI import archives on the node's NVMe disk:
   `/home/cluster-admin/.cache/lunanexa-spark-exports-20260914`.
 - Original H3 HF/Diffusers model remains `/data/models/minimaxh3`.
-- Corrupt/incomplete historical downloads are isolated under `quarantine/`;
+- Corrupt/incomplete historical downloads are isolated under `quarantine/`.
   never install or register anything from there.
 
 ## Image import
@@ -42,7 +42,7 @@ docker load --input sglang-cu130.tar
 docker load --input dockerfile-frontend.tar
 ```
 
-Use explicit tags/digests from `exports/summary.json` and `images/plan.json`;
+Use explicit tags/digests from `exports/summary.json` and `images/plan.json`.
 do not replace them with `latest`. Importing does not start inference or prove
 the image supports the arriving Spark driver/kernel. OCI content can also be
 consumed from `images/oci-layout`, `images/index.json`, and `images/blobs/`.
@@ -54,7 +54,7 @@ bare OCI name that is then invisible to ordinary Docker image lookup.
 
 Use an ARM64 CPython **3.12** virtual environment. Four separate hash-locked
 requirements files live under `wheels/requirements-offline-*.txt`. They are
-independent plans; do not combine all four blindly into one environment.
+independent plans. Do not combine all four blindly into one environment.
 For ComfyUI, after copying the `wheels` directory:
 
 ```sh
@@ -68,7 +68,7 @@ comfy-venv/bin/python -m pip check
 
 This lock retains `torch==2.14.0+cu130`, `torchvision==0.29.0+cu130`, and
 `torchaudio==2.11.0+cu130`. It does not qualify SM121 kernels. The existing
-cross-platform dry-run uses glibc tags through 2.39; actual installation must
+cross-platform dry-run uses glibc tags through 2.39. Actual installation must
 still match the Spark's OS/ABI. CPU-only workspace images are a separate build.
 
 General network package downloads use USTC first and TUNA second. Docker Hub
@@ -79,12 +79,12 @@ from ModelScope.cn, not from the images or Python wheels.
 
 - `images/summary.json`: all referenced manifest/config/layer SHA-256 checks.
 - `model-final-verification.json`: original publisher-pinned SHA-256 receipts
-  matched against current file size, modification/change times; files lacking
+  matched against current file size, modification/change times. Files lacking
   an unchanged timestamp proof are freshly rehashed. This is not a claim that
   every model was reread during finalization.
 - `wheel-final-verification.json`: wheel ZIP integrity checks.
 - `locked-offline-wheel-verification.json`: no-index, hash-enforced dependency
-  resolution for ARM64 CPython 3.12; not a live Spark install.
+  resolution for ARM64 CPython 3.12. Not a live Spark install.
 - `source-final-verification.json` and `source-tree-verification.json`: pinned
   source archive integrity and clean Git object/tree checks. Receipt hashes
   for source downloads record local integrity, not publisher signatures.
@@ -103,12 +103,12 @@ heartbeat is paused to avoid restarting obsolete download jobs.
 `finalize-cache.mbtx` is a dated, machine-specific operator tool for the Mac
 and data-node paths above. In the LunaNexa repository it is preserved as
 `scripts/finalize-spark-cache-20260914.mbtx`. Run phases sequentially, with
-downloaders stopped; do not rewrite an archive while another process validates
-or imports it. Mutating/revalidation phases invalidate `ready.json` first;
+downloaders stopped. Do not rewrite an archive while another process validates
+or imports it. Mutating/revalidation phases invalidate `ready.json` first.
 run the final `ready` gate again after all required evidence is current.
 
 The `selftest` phase checks quoting, malformed descriptors/missing fields, and
 rejection of an intentionally mismatched hash. `model-receipts` reuses unchanged
-download checks; `models` is the optional much slower full-model reread.
+download checks. `models` is the optional much slower full-model reread.
 Do not use `archive` unless you intentionally want an additional combined OCI
-tar; the five per-image exports are already sufficient for this handoff.
+tar. The five per-image exports are already sufficient for this handoff.

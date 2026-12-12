@@ -36,7 +36,7 @@ The enterprise portal deliberately presents six meaningful stages:
    already queued or live checkout can continue during an issuer outage.
 6. **Provision and use.** A dedicated endpoint becomes a managed model deployment
    and exposes its canonical `/v1/workloads` path. Its one-time API key is durably
-   bound to the paid order, model, project, expiry and selected deployment; an
+   bound to the paid order, model, project, expiry and selected deployment. An
    adapter that cannot enforce node-directed routing fails closed. A bare machine
    becomes an exclusive-node lease and appears in the existing secure SSH/WebIDE
    credential handoff. The purchaser selects the ordering company and can
@@ -56,7 +56,7 @@ revocation, sanitization, budget or release gates.
 - `Developer` sees only the organization summary and membership, never company
   registration numbers, tax identifiers, addresses or billing contacts.
 - `LeaseRequester` may quote and order capacity.
-- Every organization-scoped request uses `X-LunaNexa-Organization`; ambiguous
+- Every organization-scoped request uses `X-LunaNexa-Organization`. Ambiguous
   membership fails closed.
 - Customer API bodies reject tenant, organization, node, device and placement
   authority. Customer responses omit physical topology.
@@ -65,19 +65,19 @@ revocation, sanitization, budget or release gates.
 
 Before exposing the journey, an operator must:
 
-1. deploy the PostgreSQL production profile and leader fencing;
+1. deploy the PostgreSQL production profile and leader fencing.
 2. deploy an approved OIDC gateway and either the LunaNexa-operated public
    identity profile in [`PLATFORM_IDENTITY.md`](PLATFORM_IDENTITY.md) or an
-   approved enterprise federation;
+   approved enterprise federation.
 3. configure identity-verification, payment and signature adapters, callback
-   trust, action origins and durable outbox polling;
+   trust, action origins and durable outbox polling.
 4. publish exactly one current `ReadyTemplate` whose `agreement_type` is
-   `machine-self-service` and whose immutable `document_uri` is HTTPS or `/docs/`;
-5. label eligible heartbeat inventory with trusted `lunanexa.io/region` values;
+   `machine-self-service` and whose immutable `document_uri` is HTTPS or `/docs/`.
+5. label eligible heartbeat inventory with trusted `lunanexa.io/region` values.
 6. create active `BareMachine` and/or `DedicatedEndpoint` SKUs through
    `POST /v1/machine-commerce/operator/offerings`, using positive prices,
-   supported duration bounds and approved dedicated model-template references;
-7. keep the machine-commerce signing secret independent and at least 32 bytes;
+   supported duration bounds and approved dedicated model-template references.
+7. keep the machine-commerce signing secret independent and at least 32 bytes.
 8. pass the real-provider, object-storage, browser and physical-cluster release
    evidence gates.
 
@@ -93,11 +93,11 @@ A missing or incorrect region label therefore fails closed.
 For the DGX Spark bare-machine catalog, the approved daily price is **CNY 49
 per machine per whole day**. Set `unit_price` to 4900 minor units,
 `price_unit_seconds` and `billing_quantum_seconds` to 86400, and the minimum
-duration to at least 86400 seconds. A seven-day self-service quote is CNY 343;
+duration to at least 86400 seconds. A seven-day self-service quote is CNY 343.
 the separately approved undertaking route retains its CNY 322 weekly tier and
 operator approval. Legacy offers with no `price_unit_seconds` remain per-second
 for historical decoding, but must not be left active in the DGX Spark catalog.
-When changing an offer, issue a new generation; a quote signed under the old
+When changing an offer, issue a new generation. A quote signed under the old
 price cannot become an order after repricing.
 
 `PaymentRefund` is an explicit provider request. Operators and adapters must not
@@ -145,5 +145,5 @@ Operator APIs:
   machine agreement to `ReadyTemplate`.
 
 All payment, refund and verification completion events enter through the signed
-commercial provider callback. Repository tests prove state-machine behavior;
+commercial provider callback. Repository tests prove state-machine behavior.
 they do not replace real provider or hardware acceptance evidence.

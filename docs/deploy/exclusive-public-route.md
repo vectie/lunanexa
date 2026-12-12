@@ -15,7 +15,7 @@ The controller accepts that one HTTP API origin only when
 `LUNANEXA_CLIENT_HTTP_API_ORIGINS_JSON` includes the exact
 `http://203.0.113.10:5000` origin. The launch URL uses the separate
 `LUNANEXA_CLIENT_HTTP_LAUNCH_ORIGINS_JSON` list. The public URL in the catalog
-is `http://203.0.113.10:5000/v1`; the gateway's `public_api_base_url` must
+is `http://203.0.113.10:5000/v1`. The gateway's `public_api_base_url` must
 match it exactly when redeeming a handoff.
 
 ## Prepare, publish, restore
@@ -31,7 +31,7 @@ Preparation reads the current Deployments, ConfigMaps, public Service and both
 NetworkPolicies. It checks the namespace default-deny policy, stores unmodified
 snapshots under `before/`, and writes candidate manifests under `prepared/`.
 It also creates one random observation token in two private Secret manifests.
-The directory must remain mode 0700 and the files mode 0600; do not commit or
+The directory must remain mode 0700 and the files mode 0600. Do not commit or
 print them. Preparation changes no Kubernetes resources.
 
 Once all four images are available and the combined source gate passes, use:
@@ -63,7 +63,7 @@ MoonGate routes. The script does not change the namespace default-deny policy.
 
 On 2026-09-23, the preparation script ran against the live Kubernetes API with
 synthetic pinned references and no apply. All 11 prepared manifests passed
-server dry-run; all eight rollback snapshots passed server replace dry-run.
+server dry-run. All eight rollback snapshots passed server replace dry-run.
 The exact temporary directory and generated observation token were removed.
 This is schema/topology preflight, not a live cutover or browser acceptance.
 

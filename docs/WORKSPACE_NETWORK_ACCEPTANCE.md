@@ -17,7 +17,7 @@ the trust boundary. See [deployment requirements](HOSTED_WEBIDE.md).
 The isolated namespace `lunanexa-acceptance-example` was tested from the existing
 ComfyUI workspace container to its internal gateway on port 5883. Every allowed
 probe used OpenSSL with the disposable deployment CA, hostname verification and
-`verify_return_error`; no host trust store or certificate bypass was used.
+`verify_return_error`. No host trust store or certificate bypass was used.
 
 Observed:
 
@@ -32,12 +32,12 @@ The workspace gateway was then built natively and deployed with immutable image
 digest `sha256:9d3ef5a3cad0ae3b285bd2027bd2db3bfa3ee8b40787b352fe265358309f7206`
 under the isolated registry's `acceptance/webide-runtime` repository. A fresh
 private handoff provisioned the workspace using this binary. The resulting
-live NetworkPolicy retained the new role, namespace and port after provisioning;
+live NetworkPolicy retained the new role, namespace and port after provisioning.
 the result is not only a manual policy patch.
 
 The same run verified connect 204, authenticated root 200, WebSocket 101,
 cross-site WebSocket 403 and forged-cookie 401. Explicit revocation closed an
-established WebSocket with code 1008 after 5774 ms; subsequent HTTP and WebSocket
+established WebSocket with code 1008 after 5774 ms. Subsequent HTTP and WebSocket
 requests returned 401. The test credential was revoked.
 
 A subsequent fresh private handoff reopened the same persistent workspace.
@@ -55,7 +55,7 @@ was intentionally retained so the reopened workspace remains authorized.
 - The exact policy regression rejects extra peers, empty selectors or ports
   through structural equality and confirms deny-by-default policy ordering.
 - Isolation/response scan fixtures: **7/7 passed**. The scan now distinguishes
-  internal variable names from forbidden field declarations/serialized keys;
+  internal variable names from forbidden field declarations/serialized keys.
   it still rejects all five prohibited output keys and product dependencies.
   These fixtures are included in the release script.
 - The repository isolation/response scan now passes. Static scans do not prove

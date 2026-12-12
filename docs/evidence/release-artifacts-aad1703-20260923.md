@@ -14,7 +14,7 @@ performed by this packaging workflow. A published image is not UI acceptance.
   `moonleaf`. Existing dependency caches were reused, not uncommitted sources.
 - ARM64 source: `/home/gpu-node-a/release-aad1703/lunanexa` on Spark .176, with the
   same source archives. Existing extracted `libpq-root` headers/libraries were
-  selected explicitly; no host package installation or GPU execution occurred.
+  selected explicitly. No host package installation or GPU execution occurred.
 
 ## Registry-verified images
 
@@ -33,7 +33,7 @@ Controller release compilation completed successfully (156 build tasks).
 Controller binary SHA-256:
 `8da46fb2ec3909542656a1e4f757689306791f393e8dc461a7eedff5fab7ea0d`.
 The compiler emitted the existing async C declaration warning for
-`posix_spawn_file_actions_addchdir_np`; linking completed. Browser installer-ui
+`posix_spawn_file_actions_addchdir_np`. Linking completed. Browser installer-ui
 also emitted an existing unused-import warning. Neither is suppressed here.
 
 ## Browser and gateway build evidence
@@ -55,7 +55,7 @@ Node ARM64 binary SHA-256:
 `bbccde6456908d1027bf6de4810a040b260dfae0405489e80f0f6b95870cf682`.
 Gateway ARM64 binary SHA-256:
 `9c1e158228743231f482783f0ce4dd98381a68433aa61da90522980da65a3606`.
-The node binary's `ldd` closure is the ARM64 libc and loader; libpq build headers
+The node binary's `ldd` closure is the ARM64 libc and loader. Libpq build headers
 were required by shared C stubs but no PostgreSQL runtime library is linked into
 the resulting node binary.
 

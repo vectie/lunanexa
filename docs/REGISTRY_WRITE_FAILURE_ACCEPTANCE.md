@@ -13,14 +13,14 @@ successfully. Lock release uses `defer` after acquisition, including readers.
 `moon test registry --target native --deny-warn`: 12 passed, 0 failed.
 
 `moon test --target native --warn-list -92-20`: 824 passed, 0 failed.
-This full-suite command retains the existing warning exclusions; it is not a
+This full-suite command retains the existing warning exclusions. It is not a
 clean full-repository strict-warning gate. PostgreSQL environment-gated tests
 are not evidence of a live database run when no database URL is supplied.
 
 - A directory at the test-owned `.next` path forces a real filesystem write
   failure. Model registration leaves memory and the persisted snapshot unchanged.
 - Approval and alias promotion failures leave both live and reopened state
-  unchanged; removing the obstruction permits retry and restart recovery.
+  unchanged. Removing the obstruction permits retry and restart recovery.
 - Two cancelled lock waiters never enter the mutation callback or release the
   owner's lock. A subsequent update and reopen complete within a bounded timeout.
 - Public generated interfaces are unchanged.
@@ -34,7 +34,7 @@ of this change to the acceptance or production controller.
 
 The real PostgreSQL fixture passed 1/1 again in a fresh disposable database with
 `--warn-list +73 --deny-warn`, without warning exclusions, in the 2026-09-16
-matrix. The full repository release gate passed separately; see
+matrix. The full repository release gate passed separately. See
 `NON_MODEL_SOURCE_GATE_20260916.md`. Runtime deployment remains a separate check.
 
 ## Live PostgreSQL adapter regression follow-up

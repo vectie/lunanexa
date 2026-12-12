@@ -2,7 +2,7 @@
 
 LunaNexa includes a local, native four-node simulator for control-plane and
 failure testing when DGX hardware is unavailable. It uses separate operating
-system processes rather than guest virtual machines because the node protocol,
+system processes instead of guest virtual machines because the node protocol,
 not an emulated Linux kernel, is the boundary under test.
 
 Run the disposable campaign with:
@@ -19,11 +19,11 @@ sh scripts/four-node-simulation.sh ./simulation-evidence
 
 The campaign builds and starts:
 
-- one durable LunaNexa controller;
+- one durable LunaNexa controller.
 - four simulation-only node agents with independent enrollment credentials,
-  certificates, inventories and state files;
+  certificates, inventories and state files.
 - four simulation-only OpenAI-compatible runtime endpoints with independent
-  ports, control files and invocation journals;
+  ports, control files and invocation journals.
 - an approved registry fixture whose verification evidence is explicitly
   labelled `simulator-only`.
 

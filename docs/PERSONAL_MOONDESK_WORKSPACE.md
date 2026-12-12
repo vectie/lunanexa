@@ -29,12 +29,12 @@ The API continues to reject a loopback-only launch URI as
   provider credentials and chat/session state are not.
 - MoonDesk and MoonClaw persist user work under the identity-specific
   `/workspace` PVC. The private execution-control file is copied into a
-  separate per-pod `emptyDir`; it is neither a user file nor a shared volume.
+  separate per-pod `emptyDir`. It is neither a user file nor a shared volume.
 - This per-active-workspace MoonGate is an implementation boundary, not a
   product rule requiring one gateway forever. A central MoonGate may replace
   it only after provider choice, authorization, usage attribution, and
   revocation are evaluated from each request's subject and organization,
-  rather than a process-global active provider.
+  instead of a process-global active provider.
 - Browser traffic goes through the lease-aware WebIDE gateway. It must check
   the current grant on each HTTP and WebSocket operation and never expose a
   bare MoonDesk port publicly.
@@ -45,18 +45,18 @@ The API continues to reject a loopback-only launch URI as
 ## Live acceptance snapshot (2026-09-24)
 
 The hosted catalog and two account-bound gateways are deployed. The gateway
-at public port 5002 is bound to member-a; port 5003 is bound to wangzhixiang.
+at public port 5002 is bound to member-a. Port 5003 is bound to wangzhixiang.
 Unauthenticated requests to either root return 401. The personal MoonDesk pod
 and its 20 GiB RWX PVC are keyed from the subject/organization/project grant,
 not from the browser or the shared GLM model. The per-pod MoonGate and MoonClaw
-run with the application; `shareProcessNamespace` lets MoonDesk verify its
+run with the application. `shareProcessNamespace` lets MoonDesk verify its
 companion MoonClaw process without exposing another user's process namespace.
 All companion listeners remain on pod loopback. Their probes execute inside
 the pod because kubelet HTTP probes cannot reach those loopback listeners.
 
 The wangzhixiang browser acceptance used the public `/user` portal, clicked
 WebIDE then the default MoonDesk choice, and followed the one-time handoff to
-port 5003. Code selected `moongate/glm-5.3.flash`; two consecutive prompts
+port 5003. Code selected `moongate/glm-5.3.flash`. Two consecutive prompts
 received GLM answers, the composer remained usable, and the same two-turn
 history reappeared after the gateway and workspace were rebuilt. The public
 ComfyUI trial on port 5005 remained reachable. `/user`, `/mana`, and `/docs`
@@ -70,12 +70,12 @@ cluster registry, not only in the management node's local image cache.
 
 The shared GLM upstream is the `glm53-exl3` Kubernetes Service, currently
 `10.43.242.46:8899`, forwarding to Spark 192.0.2.178:8888. The host
-MoonGate provider had retained a removed `127.0.0.1:4174/glm53/v1` URL; its
+MoonGate provider had retained a removed `127.0.0.1:4174/glm53/v1` URL. Its
 service environment and persisted `codex/lunanexa` provider route were both
 updated to the Service IP. If that Service is recreated with a new ClusterIP,
-update both records together, then test an actual completion—not just the
+update both records together, then test an actual completion, not only the
 model catalog. The manifest pins the gateway/model-proxy image by registry
-digest; no model weights are packaged in it.
+digest. No model weights are packaged in it.
 
 The second-account UI proof is still outstanding: open member-a's workspace
 through the portal, create a chat and file, verify wangzhixiang sees neither,

@@ -78,13 +78,13 @@ integrations are northbound clients, not managed-node components.
 authority, density and failure-recovery needs. Keeping their shells separate
 prevents administrator controls from leaking into user sessions while shared
 lease, capability and receipt types prevent policy vocabulary from drifting.
-A workspace lease grants bounded model capacity; it never grants a DGX login,
+A workspace lease grants bounded model capacity. It never grants a DGX login,
 filesystem or arbitrary shell.
 
 ## ADR-009: One-click means one governed intent
 
 **Decision:** Add a management intent layer inside LunaNexa. One-click model
-deployment submits one idempotent intent from a controller-signed template; it
+deployment submits one idempotent intent from a controller-signed template. It
 does not bypass lifecycle or security gates.
 
 **Reason:** The existing low-level assignment contract is appropriate for the

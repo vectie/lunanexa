@@ -5,9 +5,9 @@
 LunaNexa supports two mutually exclusive operating modes for every managed GPU
 node:
 
-- **Managed service** — LunaNexa schedules approved inference containers and
+- **Managed service**: LunaNexa schedules approved inference containers and
   materializes only the model artifacts assigned to that node.
-- **Exclusive lease** — one authorized subject receives time-bounded
+- **Exclusive lease**: one authorized subject receives time-bounded
   interactive access to the whole node. LunaNexa schedules no managed service
   on that node until access is revoked and sanitization succeeds.
 
@@ -29,7 +29,7 @@ flowchart LR
     D -->|"heartbeat and bounded usage telemetry"| M
 ```
 
-The management plane is the model-policy authority; the reviewed S3-compatible
+The management plane is the model-policy authority. The reviewed S3-compatible
 store is the production source of artifact bytes. It does not push models to
 every DGX. Only the node named by a managed assignment or exclusive lease pulls
 the requested model through Moongate. Source staging and node caches are not
@@ -38,7 +38,7 @@ containers.
 
 Runtime images remain immutable OCI images pinned by digest. Model artifacts
 remain digest- and signature-verified objects. An exclusive user can request
-approved artifacts; the node-local daemon performs the scoped SigV4 pull and
+approved artifacts. The node-local daemon performs the scoped SigV4 pull and
 verification without exposing object-store credentials to the user runtime.
 
 ## Lease lifecycle
@@ -55,22 +55,22 @@ Requested -> Reserved -> Provisioning -> Active -> Expiring -> Draining
 ```
 
 `Cancelled` is allowed before access is enabled. Any unsafe or unverifiable
-condition enters `Quarantined`; a quarantined node is never eligible for
+condition enters `Quarantined`. A quarantined node is never eligible for
 managed placement. Recovery continues through access revocation and
-sanitization rather than making the node available automatically.
+sanitization instead of making the node available automatically.
 
 The control plane applies these invariants:
 
-1. at most one non-terminal exclusive lease may name a node;
+1. at most one non-terminal exclusive lease may name a node.
 2. reserving a node excludes it from managed placement immediately, even
-   before the node observes its cordon directive;
+   before the node observes its cordon directive.
 3. reservation never provisions access until desired assignments and observed
-   managed runtimes on the selected node are empty;
-4. activation requires provisioning evidence from the selected node;
-5. expiry cannot reactivate managed scheduling directly;
-6. access is revoked before sanitization starts;
-7. only a successful sanitization receipt permits return to managed service;
-8. direct operator lifecycle transitions are rejected; all accepted
+   managed runtimes on the selected node are empty.
+4. activation requires provisioning evidence from the selected node.
+5. expiry cannot reactivate managed scheduling directly.
+6. access is revoked before sanitization starts.
+7. only a successful sanitization receipt permits return to managed service.
+8. direct operator lifecycle transitions are rejected. All accepted
    transitions are generation-numbered, durable and audited.
 
 ## Identity and credentials
@@ -96,7 +96,7 @@ management node filesystem.
 An authenticated enterprise member reads only their own records through
 `GET /v1/machine-access/self`. Authorization combines the verified ingress
 subject, an active portal membership, and an exact exclusive-lease subject
-match. A record belonging to another subject returns `404` rather than exposing
+match. A record belonging to another subject returns `404` instead of exposing
 whether it exists.
 
 The response includes the lease-scoped machine label, lifecycle generation,
@@ -111,7 +111,7 @@ and lease checks. The actual credential issuer remains an external production
 prerequisite.
 
 This credential flow is not callback-only. An operator queues the lease-bound
-intent at `POST /v1/machine-credentials/{lease}:request`; an independently
+intent at `POST /v1/machine-credentials/{lease}:request`. An independently
 authenticated issuer pulls pending work from
 `GET /internal/v1/credential-issuer/requests` and acknowledges its ceremony at
 `POST /internal/v1/credential-issuer/dispatch-receipts`. Request dispatch and
@@ -132,7 +132,7 @@ The broker persists the first redemption time and derives a bounded redemption
 receipt from the subject, lease and generation. If the browser loses the first
 response or reloads, the same subject may recover the identical safe host,
 fingerprint, command and approved issuer URL. This recovery never creates a
-second handoff or changes the issuer capability; cross-subject, stale-generation,
+second handoff or changes the issuer capability. Cross-subject, stale-generation,
 revoked and expired recovery attempts remain rejected.
 
 The customer list reports credential handoff as `Pending` until a live broker
@@ -140,7 +140,7 @@ record exists for the exact lease generation, `Available` before first
 redemption, and `Recoverable` afterward while the lease remains valid. An `Active`
 lease alone never produces a false “ready to redeem” state. Production
 readiness also requires current signed health evidence from the external
-issuer; the controller's handoff store and issuer URL do not satisfy that gate.
+issuer. The controller's handoff store and issuer URL do not satisfy that gate.
 During an active lease's access window, an optional `waiting_reason` explains
 `Pending`.
 `IssuerUnavailable` means the request path lacks configuration or current
@@ -154,7 +154,7 @@ Customers may end their own access early with
 current generation and exact `TERMINATE {lease_ref}` confirmation. Acceptance
 immediately closes the customer handoff, emits immutable subject-attributed
 audit evidence and an operator alert, and advances the same revoke-before-
-sanitize lifecycle used by operators. A stale generation returns `409`; a
+sanitize lifecycle used by operators. A stale generation returns `409`. A
 second termination cannot bypass cleanup. Natural expiry is reconciled before
 every customer read and remains fenced across controller restart until cleanup
 is verified.
@@ -164,16 +164,16 @@ is verified.
 The LunaNexa node agent remains installed as a protected system service outside
 the leased account. The exclusive-lease guard now:
 
-- observe signed, generation-numbered lease directives;
-- create/disable the named account through a narrow host provisioner;
-- install and remove the referenced short-lived access material;
-- pull only explicitly authorized model artifacts and OCI images;
+- observe signed, generation-numbered lease directives.
+- create/disable the named account through a narrow host provisioner.
+- install and remove the referenced short-lived access material.
+- pull only explicitly authorized model artifacts and OCI images.
 - report account readiness, observed lease generation and bounded resource
-  usage;
+  usage.
 - revoke access at expiry even if the management connection is temporarily
-  unavailable;
-- stops tenant sessions, processes and rootless containers; removes runtime
-  volumes, the dedicated account/home, staged access material and lease state;
+  unavailable.
+- stops tenant sessions, processes and rootless containers. Removes runtime
+  volumes, the dedicated account/home, staged access material and lease state.
   and produces a generation-bound sanitization receipt before returning the
   node to managed service.
 
@@ -188,7 +188,7 @@ Helper receipts MAC the complete typed action, including username and, for
 provisioning, credential reference and expiry. Receipts cannot be substituted
 between otherwise identical lease IDs and generations. The Kubernetes
 DaemonSet intentionally disables this workflow because the host sudo client is
-not runnable inside its least-privileged pod; use the documented host-systemd
+not runnable inside its least-privileged pod. Use the documented host-systemd
 layout or supply and physically verify a separate privileged adapter before
 enabling exclusive leases.
 
@@ -198,12 +198,12 @@ provisioning, unless current adapter-readiness evidence covers
 the requested node and verifies provisioning, revocation, sanitization and
 quarantine. A registered node and a healthy heartbeat alone do not prove that
 an IaaS machine can be delivered. Existing leases remain fenced until their
-node-side cleanup receipts are verified; losing adapter evidence does not
+node-side cleanup receipts are verified. Losing adapter evidence does not
 release a node.
 
 The leased account must not have write access outside its dedicated home and
 rootless runtime storage. Production hosts must enforce that with filesystem
-permissions and a reviewed per-user temporary-directory/mount namespace policy;
+permissions and a reviewed per-user temporary-directory/mount namespace policy.
 the helper will not traverse or delete arbitrary host files. Physical
 acceptance must prove those writable boundaries before login access is enabled.
 
@@ -213,13 +213,13 @@ The 8 TB model disk is a significant management-node failure domain. Production
 deployment needs filesystem health monitoring, capacity thresholds, scrub and
 backup policy, an artifact manifest with digest/signature evidence, and a
 recovery copy of irreplaceable licensed artifacts. Registry metadata, lease
-authority, audit state and credential authorities require independent backup;
+authority, audit state and credential authorities require independent backup.
 backing up model blobs alone is insufficient.
 
 If the management node is unavailable, an active user may continue local work
 until the locally recorded expiry, but cannot obtain new credentials or
 artifacts. The node daemon must fail closed at expiry. If revocation or cleanup
-cannot be proven, the node becomes `Quarantined` rather than available.
+cannot be proven, the node becomes `Quarantined` instead of available.
 
 ## Implemented lifecycle slices
 
@@ -227,7 +227,7 @@ cannot be proven, the node becomes `Quarantined` rather than available.
    termination API/CLI and immediate managed-scheduler exclusion.
 2. Signed node directives, restart-safe local expiry and observed-state reports.
 3. Narrow Linux account/SSH access provisioner using locally staged access
-   material; raw credentials never cross the control-plane contract.
+   material. Raw credentials never cross the control-plane contract.
 4. Revoke-before-sanitize cleanup, generation-bound helper receipts and
    fail-closed quarantine.
 5. Operator console confirmation plus deterministic normal, restart, forged

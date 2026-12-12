@@ -1,7 +1,7 @@
 # UI production validation: 50-scenario campaign
 
 > Historical evidence from 2026-08-20. The demo browser mode described below
-> was retired on 2026-10-14; these are not instructions for current acceptance.
+> was retired on 2026-10-14. These are not instructions for current acceptance.
 > Validate the deployed `/user/`, `/mana/`, and `/docs/` sites at
 > `https://suanli.kechuangfuwu.com:8443` according to `docs/PLAN.md`.
 
@@ -39,7 +39,7 @@ were manufactured**.
    receipt or external credential.
 3. A disabled control proves only that the current view blocks the action. The
    API and durable store remain the authority.
-4. A local Colima preview proves only the local tooling and installer boundary;
+4. A local Colima preview proves only the local tooling and installer boundary.
    it does not prove NVIDIA, ARM64, physical networking, or sanitization.
 5. External blockers are retained in this ledger until the exact UI journey is
    repeated against production-like dependencies and evidence is archived.
@@ -48,8 +48,8 @@ were manufactured**.
 
 ### 1. Demo provenance cannot be mistaken for live authority
 
-- **Atomic UI steps:** Open `/console/?demo=1`; inspect the strip above the
-  navigation; read the fleet summary; attempt no mutation.
+- **Atomic UI steps:** Open `/console/?demo=1`. Inspect the strip above the
+  navigation. Read the fleet summary. Attempt no mutation.
 - **Expected:** `DEMO`, `read-only demo snapshot`, and controller changes
   disabled are visible before the 4/4 and 9-model figures.
 - **Observed:** The provenance strip was visible and unambiguous.
@@ -60,8 +60,8 @@ were manufactured**.
 - **Atomic UI steps:** Click Overview, Alerts, Users, Leases, Cost centers,
   Agreements, Offline commerce, Contract documents, Qualified services, Nodes,
   Models, Catalog, Deployments, Requests, Benchmarks, Policies, and Audit.
-- **Expected:** The route heading changes; the language control, demo provenance,
-  navigation, and refresh control remain; no unhandled exception appears.
+- **Expected:** The route heading changes. The language control, demo provenance,
+  navigation, and refresh control remain. No unhandled exception appears.
 - **Observed:** All 17 routes rendered. Failure-state records on Leases,
   Requests, Benchmarks, and Offline commerce remained typed domain data rather
   than page crashes.
@@ -72,27 +72,27 @@ were manufactured**.
 - **Atomic UI steps:** Click Overview, Agreements, Lease requests, My machine,
   Orders and documents, Contract forms, Notifications, Usage and costs, and
   Model catalog.
-- **Expected:** The organization scope stays `org-northstar`; the customer
-  boundary remains visible; no node identifier or internal credential reference
+- **Expected:** The organization scope stays `org-northstar`. The customer
+  boundary remains visible. No node identifier or internal credential reference
   appears.
 - **Observed:** All nine routes rendered under the same tenant scope.
 - **Result:** `UI-DEMO-PASS`.
 
 ### 4. Language preference follows the user across surfaces
 
-- **Atomic UI steps:** Select English in the console; reload the enterprise
-  portal; inspect root language and title; switch back to Simplified Chinese;
+- **Atomic UI steps:** Select English in the console. Reload the enterprise
+  portal. Inspect root language and title. Switch back to Simplified Chinese.
   reload again.
-- **Expected:** Console and portal use the same preference; root `lang` and
-  document title change together; opaque identifiers stay unchanged.
-- **Observed:** `en` propagated with English titles; `zh-CN` propagated with
+- **Expected:** Console and portal use the same preference. Root `lang` and
+  document title change together. Opaque identifiers stay unchanged.
+- **Observed:** `en` propagated with English titles. `zh-CN` propagated with
   Chinese titles.
 - **Result:** `UI-LOCAL-PASS`.
 
 ### 5. Narrow-screen layout at 390 px
 
-- **Atomic UI steps:** Set a 390×844 browser viewport; reload console, portal,
-  workbench, and installer; compare `scrollWidth` with `innerWidth`; inspect
+- **Atomic UI steps:** Set a 390×844 browser viewport. Reload console, portal,
+  workbench, and installer. Compare `scrollWidth` with `innerWidth`. Inspect
   contract preview stacking and action wrapping.
 - **Expected:** No document-level horizontal overflow and no inaccessible action.
 - **Observed:** The installer was observed at 390 px without overflow. The
@@ -103,7 +103,7 @@ were manufactured**.
 
 ### 6. Demo readiness is visibly scoped to the demo
 
-- **Atomic UI steps:** Open console Overview; read the production-gate card and
+- **Atomic UI steps:** Open console Overview. Read the production-gate card and
   the page-level provenance strip.
 - **Expected:** A green demo card cannot obscure the fact that the data is a
   read-only snapshot.
@@ -114,42 +114,42 @@ were manufactured**.
 
 ### 7. Four-node inventory and nine-model catalog are internally consistent
 
-- **Atomic UI steps:** Read Overview; open Nodes; count node cards; open Models;
+- **Atomic UI steps:** Read Overview. Open Nodes. Count node cards. Open Models.
   count model artifacts.
-- **Expected:** Overview says 4/4 and 9; Nodes shows four distinct DGX Spark
-  entries; Models shows nine artifacts.
+- **Expected:** Overview says 4/4 and 9. Nodes shows four distinct DGX Spark
+  entries. Models shows nine artifacts.
 - **Observed:** Counts matched across the three views.
 - **Result:** `UI-DEMO-PASS`.
 
 ### 8. A leased node cannot be cordoned casually in the demo
 
-- **Atomic UI steps:** Open Nodes; expand each node's actions; inspect Cordon.
-- **Expected:** Demo controller mutations are disabled; a leased node is not
+- **Atomic UI steps:** Open Nodes. Expand each node's actions. Inspect Cordon.
+- **Expected:** Demo controller mutations are disabled. A leased node is not
   presented as an unguarded maintenance target.
 - **Observed:** Cordon controls were disabled on the read-only snapshot.
 - **Result:** `UI-DEMO-PASS`.
 
 ### 9. A leased node cannot be drained casually in the demo
 
-- **Atomic UI steps:** Open Nodes; inspect Drain on all four nodes.
-- **Expected:** Demo mutation is disabled; production must require a guarded
+- **Atomic UI steps:** Open Nodes. Inspect Drain on all four nodes.
+- **Expected:** Demo mutation is disabled. Production must require a guarded
   drain and placement reconciliation.
 - **Observed:** Drain controls were disabled.
 - **Result:** `UI-DEMO-PASS`.
 
 ### 10. Suspending a user requires explicit scope confirmation
 
-- **Atomic UI steps:** Open Users; click Suspend for Alice; inspect the dialog;
+- **Atomic UI steps:** Open Users. Click Suspend for Alice. Inspect the dialog.
   click Cancel.
 - **Expected:** The dialog names user ID, display name, email, access effect,
   and confirmation receipt.
-- **Observed:** All were present; Cancel returned without mutation.
+- **Observed:** All were present. Cancel returned without mutation.
 - **Result:** `UI-DEMO-PASS`.
 
 ### 11. Revoking a user is identified as terminal
 
-- **Atomic UI steps:** Open Users; click Revoke; inspect the terminal-action
-  warning and receipt; cancel.
+- **Atomic UI steps:** Open Users. Click Revoke. Inspect the terminal-action
+  warning and receipt. Cancel.
 - **Expected:** The UI distinguishes revoke from suspend and does not execute on
   the first click.
 - **Observed:** Terminal wording and exact user scope were present.
@@ -157,8 +157,8 @@ were manufactured**.
 
 ### 12. Ending a workspace lease is distinct from machine access
 
-- **Atomic UI steps:** Open Leases; click End lease for
-  `workspace-lease-alice`; inspect; cancel.
+- **Atomic UI steps:** Open Leases. Click End lease for
+  `workspace-lease-alice`. Inspect. Cancel.
 - **Expected:** The dialog says inference capacity/workspace access will be
   revoked and does not describe host sanitization.
 - **Observed:** The control-plane capacity boundary was explicit.
@@ -166,34 +166,34 @@ were manufactured**.
 
 ### 13. Terminating an exclusive lease binds lease, machine, user, and generation
 
-- **Atomic UI steps:** Open Leases; click Terminate and clean; inspect scope and
-  receipt; cancel.
+- **Atomic UI steps:** Open Leases. Click Terminate and clean. Inspect scope and
+  receipt. Cancel.
 - **Expected:** The dialog binds lease, DGX, Unix user, and generation and states
   revoke → stop → sanitize → verify → release.
 - **Observed:** Scope included `lease-northstar-alice`, `dgx-spark-01`, `alice`,
-  and generation 4; failure-to-clean was described as quarantine.
+  and generation 4. Failure-to-clean was described as quarantine.
 - **Result:** `UI-DEMO-PASS`.
 
 ### 14. Only a requested compute lease offers activation
 
-- **Atomic UI steps:** Open Leases; compare the Active Alice lease with the
+- **Atomic UI steps:** Open Leases. Compare the Active Alice lease with the
   Requested Mina lease.
-- **Expected:** Active offers End; Requested offers Activate; neither offers an
+- **Expected:** Active offers End. Requested offers Activate. Neither offers an
   illegal transition.
 - **Observed:** Actions matched their states.
 - **Result:** `UI-DEMO-PASS`.
 
 ### 15. Script-shaped deployment input cannot create markup or enable submit
 
-- **Atomic UI steps:** Open Catalog; type `<script>alert(1)</script>` as the
-  service name; inspect DOM and Deploy button.
+- **Atomic UI steps:** Open Catalog. Type `<script>alert(1)</script>` as the
+  service name. Inspect DOM and Deploy button.
 - **Expected:** No script element is created and deployment remains disabled.
-- **Observed:** Zero script elements; Deploy remained disabled.
+- **Observed:** Zero script elements. Deploy remained disabled.
 - **Result:** `UI-DEMO-PASS`.
 
 ### 16. Service-name length is enforced at both sides of the boundary
 
-- **Atomic UI steps:** Enter 128 allowed characters; inspect Deploy; enter 129;
+- **Atomic UI steps:** Enter 128 allowed characters. Inspect Deploy. Enter 129.
   inspect again.
 - **Expected:** 128 is accepted by the form and 129 is rejected.
 - **Observed:** The button enabled at 128 and disabled at 129.
@@ -201,25 +201,25 @@ were manufactured**.
 
 ### 17. One-click deployment demo cannot invent an operation
 
-- **Atomic UI steps:** Enter `readiness-service-50`; click Deploy model service;
+- **Atomic UI steps:** Enter `readiness-service-50`. Click Deploy model service.
   read the result and service-operations table.
 - **Expected:** The result says the demo preflight passed but no controller
   operation was created.
-- **Observed:** Exact disclaimer shown; no new authoritative receipt was claimed.
+- **Observed:** Exact disclaimer shown. No new authoritative receipt was claimed.
 - **Result:** `UI-DEMO-PASS`.
 
 ### 18. Model-service rollback has a guarded scope
 
-- **Atomic UI steps:** Open Catalog; click Roll back on `text-service`; inspect
-  dialog; cancel.
+- **Atomic UI steps:** Open Catalog. Click Roll back on `text-service`. Inspect
+  dialog. Cancel.
 - **Expected:** Only signed assignments owned by that service are described as
-  removable; exact service scope and receipt are shown.
+  removable. Exact service scope and receipt are shown.
 - **Observed:** Guard and receipt were present.
 - **Result:** `UI-DEMO-PASS`.
 
 ### 19. Model-service deletion preserves audit history
 
-- **Atomic UI steps:** Click Delete on `text-service`; inspect; cancel.
+- **Atomic UI steps:** Click Delete on `text-service`. Inspect. Cancel.
 - **Expected:** The dialog distinguishes stopping service execution from
   deleting immutable operation/audit evidence.
 - **Observed:** It explicitly retained immutable evidence.
@@ -227,24 +227,24 @@ were manufactured**.
 
 ### 20. Stopping a deployment requires assignment-level confirmation
 
-- **Atomic UI steps:** Open Deployments; click Stop for the ready assignment;
-  inspect scope and receipt; cancel.
+- **Atomic UI steps:** Open Deployments. Click Stop for the ready assignment.
+  inspect scope and receipt. Cancel.
 - **Expected:** The selected assignment, not an unrelated service, is named.
 - **Observed:** `assignment-qwen-eval-r1` was bound into the receipt.
 - **Result:** `UI-DEMO-PASS`.
 
 ### 21. Model lifecycle evidence stays visible
 
-- **Atomic UI steps:** Open Models; compare lifecycle, license, evaluation,
+- **Atomic UI steps:** Open Models. Compare lifecycle, license, evaluation,
   compatibility, alias, and rollback action for all nine rows.
-- **Expected:** Approval is not inferred from alias text alone; evidence columns
+- **Expected:** Approval is not inferred from alias text alone. Evidence columns
   remain visible.
 - **Observed:** The table exposed the expected evidence dimensions.
 - **Result:** `UI-DEMO-PASS`.
 
 ### 22. Request monitoring does not expose prompts or outputs
 
-- **Atomic UI steps:** Open Requests; inspect summary and request-detail rows;
+- **Atomic UI steps:** Open Requests. Inspect summary and request-detail rows.
   search visible text for prompt/output bodies and secret-shaped values.
 - **Expected:** Only time, operation, selector, outcome, and bounded receipt are
   visible.
@@ -253,8 +253,8 @@ were manufactured**.
 
 ### 23. Operator audit remains evidence-oriented
 
-- **Atomic UI steps:** Open Audit; inspect actor, decision, evidence, outcome,
-  receipt; scan visible text for private keys, bearer values, and host paths.
+- **Atomic UI steps:** Open Audit. Inspect actor, decision, evidence, outcome,
+  receipt. Scan visible text for private keys, bearer values, and host paths.
 - **Expected:** No secret or managed-node path appears.
 - **Observed:** Only the bounded demo audit record was visible.
 - **Result:** `UI-DEMO-PASS`.
@@ -262,28 +262,28 @@ were manufactured**.
 ### 24. Installer cannot preview an incomplete inventory
 
 - **Atomic UI steps:** Open Installer with an empty token and incomplete remote
-  hosts; inspect Preview and Apply.
+  hosts. Inspect Preview and Apply.
 - **Expected:** Both are disabled before network activity.
 - **Observed:** Both were disabled.
 - **Result:** `UI-LOCAL-PASS`.
 
 ### 25. Colima mode removes production-only requirements
 
-- **Atomic UI steps:** Enter a valid local companion token; select Local Colima
-  simulation; inspect form and stage list.
+- **Atomic UI steps:** Enter a valid local companion token. Select Local Colima
+  simulation. Inspect form and stage list.
 - **Expected:** SSH, NVIDIA, secrets, production manifests, and ingress are
-  explicitly skipped; only isolated kubeconfig/local tooling is required.
+  explicitly skipped. Only isolated kubeconfig/local tooling is required.
 - **Observed:** The UI reduced the run from nine remote stages to five local
   stages and stated every skipped boundary.
 - **Result:** `UI-LOCAL-PASS`.
 
 ### 26. Installer preview reaches the real loopback companion
 
-- **Atomic UI steps:** Start the native companion on `127.0.0.1:4198`; enter the
-  64-character session token; choose Colima; click Preview and validate; wait
+- **Atomic UI steps:** Start the native companion on `127.0.0.1:4198`. Enter the
+  64-character session token. Choose Colima. Click Preview and validate. Wait
   for terminal completion.
-- **Expected:** No resource is changed; tooling and topology intentions are
-  checked; terminal ends in success.
+- **Expected:** No resource is changed. Tooling and topology intentions are
+  checked. Terminal ends in success.
 - **Observed:** The companion reported stopped dedicated Colima profile,
   installed Colima/Docker/kind/kubectl, topology to be created during apply,
   no resources changed, and successful exit.
@@ -292,20 +292,20 @@ were manufactured**.
 ### 27. Wrong installer token cannot retain a stale success transcript
 
 - **Atomic UI steps:** After a successful preview, replace the token with a
-  different valid-length token; preview again; inspect banner and terminal.
-- **Expected:** Request is rejected before execution; previous success is gone.
+  different valid-length token. Preview again. Inspect banner and terminal.
+- **Expected:** Request is rejected before execution. Previous success is gone.
 - **Observed before fix:** Error banner appeared, but old `[complete]` lines
   remained in the terminal.
 - **Fix and retest:** Rejected runs now replace the transcript with
-  `[blocked] companion rejected the request before execution`; no stale success
+  `[blocked] companion rejected the request before execution`. No stale success
   remains.
 - **Result:** `UI-LOCAL-PASS` after fix.
 
 ### 28. Installer apply requires preview plus the exact phrase
 
-- **Atomic UI steps:** Select Local Colima simulation; complete a successful
-  preview; leave confirmation empty; enter `DEPLOY 4 NODES`; enter
-  `RECONCILE SIMULATION`; inspect Apply each time.
+- **Atomic UI steps:** Select Local Colima simulation. Complete a successful
+  preview. Leave confirmation empty. Enter `DEPLOY 4 NODES`. Enter
+  `RECONCILE SIMULATION`. Inspect Apply each time.
 - **Expected:** Disabled for empty/wrong values and enabled only for the exact
   phrase after a current successful preview.
 - **Observed:** Guard behaved exactly as expected.
@@ -315,17 +315,17 @@ were manufactured**.
 
 ### 29. Remote installer teaches strict SSH trust
 
-- **Atomic UI steps:** Select Remote DGX cluster; inspect key path, pinned
+- **Atomic UI steps:** Select Remote DGX cluster. Inspect key path, pinned
   `known_hosts`, management host, and four compute mappings.
-- **Expected:** No password field, no arbitrary shell, no TOFU; text states
+- **Expected:** No password field, no arbitrary shell, no TOFU. Text states
   `StrictHostKeyChecking=yes` and `BatchMode=yes`.
 - **Observed:** All trust controls and the nine reviewed stages were visible.
 - **Result:** `UI-LOCAL-PASS` for form behavior.
 
 ### 30. Real remote enrollment with host-key mismatch and partial fleet
 
-- **Atomic UI steps:** Use deployment-owned hosts; preview once with a wrong
-  pinned key, then correct it; apply; observe zero/partial/four fresh nodes in
+- **Atomic UI steps:** Use deployment-owned hosts. Preview once with a wrong
+  pinned key, then correct it. Apply. Observe zero/partial/four fresh nodes in
   the terminal and console.
 - **Expected:** Wrong key, missing node, extra node, duplicate node, inactive
   node, stale/future heartbeat, and malformed inventory all fail without a
@@ -336,44 +336,44 @@ were manufactured**.
 
 ### 31. Workbench cannot connect without a scoped token
 
-- **Atomic UI steps:** Open Workbench with no token; inspect Connect/refresh.
-- **Expected:** Disabled; trust-boundary explanation remains visible.
+- **Atomic UI steps:** Open Workbench with no token. Inspect Connect/refresh.
+- **Expected:** Disabled. Trust-boundary explanation remains visible.
 - **Observed:** Disabled and explanatory copy shown.
 - **Result:** `UI-LOCAL-PASS`.
 
 ### 32. Workbench rejects insecure remote origins before sending a token
 
-- **Atomic UI steps:** Enter a valid-length synthetic token; set controller to
-  `http://example.com`; click Connect.
+- **Atomic UI steps:** Enter a valid-length synthetic token. Set controller to
+  `http://example.com`. Click Connect.
 - **Expected:** Client rejects non-loopback HTTP and stays unready.
 - **Observed:** UI required HTTPS or loopback HTTP and made no request.
 - **Result:** `UI-LOCAL-PASS`.
 
 ### 33. Workbench failure does not disclose the token
 
-- **Atomic UI steps:** Set loopback controller and synthetic subject; connect to
-  the static server, which cannot satisfy `/v1/workspace/self`; inspect page and
+- **Atomic UI steps:** Set loopback controller and synthetic subject. Connect to
+  the static server, which cannot satisfy `/v1/workspace/self`. Inspect page and
   browser error log.
 - **Expected:** Bounded recovery text, stale lease invalidated, no token echoed.
-- **Observed:** Bounded error shown; token absent from UI and logs.
+- **Observed:** Bounded error shown. Token absent from UI and logs.
 - **Result:** `UI-LOCAL-PASS`.
 
 ### 34. Authorized inference, streaming, cancellation, and ownership
 
-- **Atomic UI steps:** Sign in through production identity; connect; select a
-  model; send; observe streaming; cancel; query receipt; retry another tenant's
+- **Atomic UI steps:** Sign in through production identity. Connect. Select a
+  model. Send. Observe streaming. Cancel. Query receipt. Retry another tenant's
   workload ID.
-- **Expected:** Owned request works; cancel is generation/owner bound; cross-
-  tenant status/cancel returns not found; prompts do not enter logs.
+- **Expected:** Owned request works. Cancel is generation/owner bound. Cross-
+  tenant status/cancel returns not found. Prompts do not enter logs.
 - **Observed:** No production identity, active lease, or real model runtime was
   available. Native/API tests are supporting evidence only.
 - **Result:** `UI-BLOCKED-EXTERNAL`.
 
 ### 35. Rate-limit recovery preserves a valid lease
 
-- **Atomic UI steps:** Connect with a low hourly quota; exhaust it; send again;
-  observe 429; wait for window/reconcile; retry.
-- **Expected:** 429 does not clear the valid lease; Send becomes usable after
+- **Atomic UI steps:** Connect with a low hourly quota. Exhaust it. Send again.
+  observe 429. Wait for window/reconcile. Retry.
+- **Expected:** 429 does not clear the valid lease. Send becomes usable after
   authoritative recovery.
 - **Observed:** Component tests cover the state rule, but no live UI quota
   authority was available.
@@ -381,31 +381,31 @@ were manufactured**.
 
 ### 36. Lease expiry closes the workbench while the page stays open
 
-- **Atomic UI steps:** Connect with a lease expiring in under two minutes; keep
-  the page open; observe countdown; cross expiry; attempt Send; refresh.
+- **Atomic UI steps:** Connect with a lease expiring in under two minutes. Keep
+  the page open. Observe countdown. Cross expiry. Attempt Send. Refresh.
 - **Expected:** One generation-fenced clock disables Send at expiry and the
   server rejects any race.
-- **Observed:** Automated clock tests exist; live UI expiry was not exercised
+- **Observed:** Automated clock tests exist. Live UI expiry was not exercised
   against a real authority.
 - **Result:** `UI-BLOCKED-EXTERNAL`.
 
 ### 37. Operator and customer cannot fill each other's contract fields
 
 - **Atomic UI steps:** Open the master contract in operator console and customer
-  portal; list editable fields on each side.
-- **Expected:** Operator sees contract/lessor/commercial fields; customer sees
-  lessee identity fields; both see the same document preview.
-- **Observed:** Operator form showed 12 operator-owned fields; customer form
-  showed five customer-owned fields; cross-side fields were not editable.
+  portal. List editable fields on each side.
+- **Expected:** Operator sees contract/lessor/commercial fields. Customer sees
+  lessee identity fields. Both see the same document preview.
+- **Observed:** Operator form showed 12 operator-owned fields. Customer form
+  showed five customer-owned fields. Cross-side fields were not editable.
 - **Result:** `UI-DEMO-PASS`.
 
 ### 38. All seven source forms render the expected 18 pages
 
-- **Atomic UI steps:** In operator Contract documents, click all seven tabs;
+- **Atomic UI steps:** In operator Contract documents, click all seven tabs.
   after each click count physical preview pages and scan for the failure banner.
-- **Expected:** Master 11, Reservation 2, and five one-page forms; Chinese text
-  present; no stale tab preview.
-- **Observed:** Counts were `11+2+1+1+1+1+1=18`; every tab contained Chinese;
+- **Expected:** Master 11, Reservation 2, and five one-page forms. Chinese text
+  present. No stale tab preview.
+- **Observed:** Counts were `11+2+1+1+1+1+1=18`. Every tab contained Chinese.
   no MoonLeaf failure appeared. Customer-owned tabs rendered the same source
   pages for the three customer-active forms.
 - **Result:** `UI-DEMO-PASS`.
@@ -413,7 +413,7 @@ were manufactured**.
 ### 39. MoonLeaf preview updates without a render button
 
 - **Atomic UI steps:** Type `星河智能科技有限公司` into the customer company
-  field; wait for debounce; inspect preview; do not click Save.
+  field. Wait for debounce. Inspect preview. Do not click Save.
 - **Expected:** The preview updates automatically and no manual Render current
   draft button exists.
 - **Observed:** Updated text appeared after the generation-fenced debounce.
@@ -421,36 +421,36 @@ were manufactured**.
 
 ### 40. Four-eyes approval shows what the second person is approving
 
-- **Atomic UI steps:** Open the pending approval; click Review and approve;
+- **Atomic UI steps:** Open the pending approval. Click Review and approve.
   inspect action, initiator, expected revision, date, amount, values digest,
-  evidence digest, and reason; return without executing.
+  evidence digest, and reason. Return without executing.
 - **Expected:** No blind approval button.
 - **Observed:** Every evidence field was visible and human-formatted.
 - **Result:** `UI-DEMO-PASS`.
 
 ### 41. Rejection requires a durable reason
 
-- **Atomic UI steps:** Click Reject; inspect Confirm; enter no reason; enter a
-  reason; inspect again; return.
+- **Atomic UI steps:** Click Reject. Inspect Confirm. Enter no reason. Enter a
+  reason. Inspect again. Return.
 - **Expected:** Confirm disabled when empty and enabled only with a reason.
 - **Observed:** Guard behaved as expected.
 - **Result:** `UI-DEMO-PASS`.
 
 ### 42. Demo approval cannot mutate authoritative contract state
 
-- **Atomic UI steps:** Confirm a demo approval; inspect success notice and task
+- **Atomic UI steps:** Confirm a demo approval. Inspect success notice and task
   inbox afterward.
 - **Expected:** It says previewed/not sent and leaves approval pending.
-- **Observed:** Exact read-only notice shown; pending item remained.
+- **Observed:** Exact read-only notice shown. Pending item remained.
 - **Result:** `UI-DEMO-PASS`.
 
 ### 43. Self-approval and stale-revision recovery with two real operators
 
-- **Atomic UI steps:** Operator A creates a high-value action; A attempts to
-  approve; B loads it; mutate packet revision in another session; B approves;
-  refresh and resolve the stale decision; repeat reject/reopen.
-- **Expected:** A is denied; B sees immutable evidence; stale revision cannot
-  apply; UI refreshes without duplicate effect; crash recovery resumes an
+- **Atomic UI steps:** Operator A creates a high-value action. A attempts to
+  approve. B loads it. Mutate packet revision in another session. B approves.
+  refresh and resolve the stale decision. Repeat reject/reopen.
+- **Expected:** A is denied. B sees immutable evidence. Stale revision cannot
+  apply. UI refreshes without duplicate effect. Crash recovery resumes an
   approved-but-not-applied action.
 - **Observed:** Backend and shell tests cover these rules, but no two real
   operator identities were available in the browser.
@@ -458,7 +458,7 @@ were manufactured**.
 
 ### 44. Customer sees pending approval, obligation, and expiry
 
-- **Atomic UI steps:** Select the effective packet in customer Contract forms;
+- **Atomic UI steps:** Select the effective packet in customer Contract forms.
   inspect pending second-person review, Nudge, payment milestone, amount, expiry,
   countdown, disabled fields, and timeline.
 - **Expected:** Customer is not told merely to wait with no context.
@@ -467,17 +467,17 @@ were manufactured**.
 
 ### 45. Renewal creates a new draft and preserves the effective predecessor
 
-- **Atomic UI steps:** Select effective packet; click Request renewal; inspect
-  confirmation; confirm; inspect packet selector and copied values.
+- **Atomic UI steps:** Select effective packet. Click Request renewal. Inspect
+  confirmation. Confirm. Inspect packet selector and copied values.
 - **Expected:** New InformationDraft selected, predecessor remains read-only,
   and initial customer data is carried forward without mutating history.
-- **Observed:** A `contract-renewal-*` draft was created and selected; the
+- **Observed:** A `contract-renewal-*` draft was created and selected. The
   effective packet remained available.
 - **Result:** `UI-DEMO-PASS`.
 
 ### 46. Credential redemption cannot spin forever or display a secret
 
-- **Atomic UI steps:** Open My machine; click Redeem SSH access; inspect result.
+- **Atomic UI steps:** Open My machine. Click Redeem SSH access. Inspect result.
 - **Expected:** Demo explicitly issues no credential, returns safe synthetic
   host/port/fingerprint/command, contains no password/private key, and clears
   loading.
@@ -488,32 +488,32 @@ were manufactured**.
 
 ### 47. Early termination requires the exact lease phrase
 
-- **Atomic UI steps:** Click End access early; inspect interruption warning;
-  leave phrase empty; enter wrong lease; enter `TERMINATE
-  exclusive-lease-demo`; confirm.
-- **Expected:** Disabled until exact; after confirm, credential details vanish,
+- **Atomic UI steps:** Click End access early. Inspect interruption warning.
+  leave phrase empty. Enter wrong lease. Enter `TERMINATE
+  exclusive-lease-demo`. Confirm.
+- **Expected:** Disabled until exact. After confirm, credential details vanish,
   handoff closes, generation advances, and access enters verified cleanup.
-- **Observed:** Empty/wrong disabled; exact enabled; state became Expiring,
+- **Observed:** Empty/wrong disabled. Exact enabled. State became Expiring,
   handoff Closed, cleanup in progress, with explicit demo disclaimer.
 - **Result:** `UI-DEMO-PASS`.
 
 ### 48. Physical revoke, sanitize, quarantine, and managed-fleet reclaim
 
-- **Atomic UI steps:** Terminate a real lease; watch customer and operator UIs;
+- **Atomic UI steps:** Terminate a real lease. Watch customer and operator UIs.
   verify issuer revocation, session/process stop, storage cleanup, signed helper
   receipt, quarantine on failure, and only then return to managed placement.
 - **Expected:** No node becomes schedulable before current-generation cleanup
-  evidence; any failure remains quarantined and alerts operators.
+  evidence. Any failure remains quarantined and alerts operators.
 - **Observed:** The UI controls and demo transition were exercised, but no
   physical host helper, SSH CA, tenant process, or DGX image was available.
 - **Result:** `UI-BLOCKED-EXTERNAL`.
 
 ### 49. Notification preferences and read state are independent
 
-- **Atomic UI steps:** Open Notifications; disable machine-lifecycle email;
-  verify in-app remains; mark the unread item read; inspect receipt and date.
-- **Expected:** Preference changes do not delete records; read state changes
-  generation; receipt persists; date is human-readable.
+- **Atomic UI steps:** Open Notifications. Disable machine-lifecycle email.
+  verify in-app remains. Mark the unread item read. Inspect receipt and date.
+- **Expected:** Preference changes do not delete records. Read state changes
+  generation. Receipt persists. Date is human-readable.
 - **Observed:** Email toggled off, in-app remained, unread count cleared, receipt
   remained. The raw epoch timestamp discovered during the run was changed to a
   UTC date and covered by a regression test.
@@ -522,14 +522,14 @@ were manufactured**.
 ### 50. Offline commerce closes the digital-to-offline loop
 
 - **Atomic UI steps:** Customer creates order, downloads exact PDF, uploads
-  signed contract/payment/invoice, waits for scan; operator quotes, generates,
-  reviews exact digests, reconciles payment/invoice, activates entitlement;
+  signed contract/payment/invoice, waits for scan. Operator quotes, generates,
+  reviews exact digests, reconciles payment/invoice, activates entitlement.
   then exercise cancellation, expiry, reversal, failed reversal, retry fencing,
   and restart at each state.
 - **Expected:** One-time byte-bound transfer sessions, exact artifact evidence,
   no activation before gates, no unbounded reversal loop, and complete customer/
   operator notifications.
-- **Observed:** Demo pages render the states; store/API/worker tests exist. Real
+- **Observed:** Demo pages render the states. Store/API/worker tests exist. Real
   object storage, scanner, renderer with approved CJK fonts, legal templates,
   finance authority, dispatcher, and entitlement authority were unavailable.
 - **Result:** `UI-BLOCKED-EXTERNAL`.
@@ -544,7 +544,7 @@ were manufactured**.
    explicitly says no credential was issued, and never includes a raw secret.
 3. **Reserved Unix username accepted by the lease UI.** The backend rejected
    `root`, but the form/demo accepted it. UI and backend now share the public
-   username rule; the field is `aria-invalid` and submit is disabled.
+   username rule. The field is `aria-invalid` and submit is disabled.
 4. **Raw epoch in customer notifications.** The portal now uses the canonical
    UTC formatter and retains the opaque receipt unchanged.
 
@@ -582,7 +582,7 @@ limits with utilization and increase workflows. LunaNexa has per-lease request
 limits but does not yet have a complete tenant-visible quota inventory and
 capacity request process. AWS CloudTrail treats console, CLI, SDK, and API
 actions as one auditable activity stream. LunaNexa should likewise make every
-UI action resolve to the same durable API event rather than allowing demo or
+UI action resolve to the same durable API event instead of allowing demo or
 shell-only side paths to become implicit authorities.
 
 ## Recommended order of work

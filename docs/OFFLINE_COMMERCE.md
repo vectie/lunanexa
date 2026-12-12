@@ -1,6 +1,6 @@
 # Hybrid digital-to-offline commerce
 
-Status: repository implementation complete; production adapters gated
+Status: repository implementation complete. Production adapters gated
 Last reviewed: 2026-08-13
 
 This subsystem supports an interim commercial workflow when contract sealing,
@@ -31,8 +31,8 @@ receipt is bank settlement, or that a generated document is a legal invoice.
    sends only its token digest and private object route to the configured
    adapter, and returns the raw capability directly to the browser. The portal
    opens a file picker without persisting that token. The object store
-   determines the object reference. Its verified callback—not the
-   browser—reports media type, byte count, SHA-256,
+   determines the object reference. Its verified callback, not the
+   browser, reports media type, byte count, SHA-256,
    malware/active-content result, and scanner receipt.
 7. A different actor reviews the exact uploaded digest. Rejection retains the
    prior revision and returns the order to `NeedsCorrection`.
@@ -40,7 +40,7 @@ receipt is bank settlement, or that a generated document is a legal invoice.
    Activation and reversal are durable authority sagas. A failed reversal
    enters `ReversalManualIntervention` instead of retrying without bound. The
    operator UI then requires an explicit, generation-fenced decision to retry,
-   confirm already-revoked access, or confirm that access remains active; the
+   confirm already-revoked access, or confirm that access remains active. The
    failed authority receipt is retained in every case.
 
 ```mermaid
@@ -68,7 +68,7 @@ stateDiagram-v2
 
 ## Durable authority
 
-The public contract is `commercial/offline`; native persistence is
+The public contract is `commercial/offline`. Native persistence is
 `commercial/offline/store`. File mode writes a mode-0600 atomic snapshot using
 `<path>.next` and rename. Production mode stores the same opaque snapshot under
 the PostgreSQL domain `offline_commerce`. Restart restoration revalidates every
@@ -79,11 +79,11 @@ rebuilds scoped idempotency indexes.
 The snapshot stores metadata only:
 
 - object references, SHA-256 digests, media type, byte count, locale, and
-  artifact state;
-- immutable template ID/version and generation/request receipts;
-- upload grant limits and verified callback evidence;
+  artifact state.
+- immutable template ID/version and generation/request receipts.
+- upload grant limits and verified callback evidence.
 - exact artifact digest, separate reviewer, bounded reason code, and audit
-  receipt;
+  receipt.
 - order state/generation, policy, quote, and opaque entitlement reference.
 
 It never stores DOCX/XLSX/PDF/image bytes, raw transfer tokens, passwords,
@@ -96,11 +96,11 @@ bodies.
 adapter. It directly consumes `vectie/moonleaf` and provides:
 
 - bounded DOCX placeholder replacement where placeholders are whole `w:t`
-  node substrings such as `{{ORDER_ID}}`;
-- bounded XLSX cell replacement for non-formula cells and merged-cell anchors;
+  node substrings such as `{{ORDER_ID}}`.
+- bounded XLSX cell replacement for non-formula cells and merged-cell anchors.
 - MoonLeaf archive-policy parsing, neutral scene rendering, save-as-copy, reopen,
-  part preservation, and semantic-scene equality;
-- macro/ActiveX/embedded-object part detection;
+  part preservation, and semantic-scene equality.
+- macro/ActiveX/embedded-object part detection.
 - XLSX cached formula-error rejection.
 
 MoonLeaf is deliberately not treated as a full Word/Excel/PDF engine. The
@@ -121,7 +121,7 @@ record per page/sheet. `mode=finalize`
 repeats customization in memory and releases output only when the manifest
 binds the exact artifact digest, kind, count, fresh renderer receipt, and every
 verified PNG/PDF evidence digest. Its digest is not predeclared in the input
-job; MoonLeaf creates and signs it after `prepare`.
+job. MoonLeaf creates and signs it after `prepare`.
 `LUNANEXA_RENDER_EVIDENCE_SECRET` is distinct, at least 32 bytes, and never
 accepted in job JSON, arguments, or logs.
 
@@ -130,7 +130,7 @@ real list numbering, fixed table geometry, and page setup. Render every output
 to page images and inspect it before callback. For XLSX authoring, keep inputs
 and formulas visible, use typed numeric/date cells, scan formula errors, render
 every sheet, and reject clipped or unreadable output. PDF is the sole
-print/offline-execution copy; DOCX remains clearly labeled editable source.
+print/offline-execution copy. DOCX remains clearly labeled editable source.
 
 The 2026-08-12 local artifact rehearsal exercised a realistic bilingual,
 three-page contract and two-sheet quote through `prepare`, external render
@@ -182,14 +182,14 @@ both return `403` with `TenantMismatch`.
 Production ingress splits human operator routes from machine callbacks. The
 controller fails closed unless distinct callback secrets of at least 32 bytes
 are set in `LUNANEXA_ARTIFACT_WORKER_CALLBACK_TOKEN` and
-`LUNANEXA_ARTIFACT_SCANNER_CALLBACK_TOKEN`; they may not equal each other or
+`LUNANEXA_ARTIFACT_SCANNER_CALLBACK_TOKEN`. They may not equal each other or
 human/inference tokens.
 Entitlement activation and revocation use a third, non-reusable identity in
 `LUNANEXA_ENTITLEMENT_AUTHORITY_CALLBACK_TOKEN`. No order becomes fulfilled
-until this typed authority confirms the exact pending request; expiry and
+until this typed authority confirms the exact pending request. Expiry and
 post-fulfillment refund/void/revocation become durable compensation sagas.
 The transfer adapter endpoint, token, and session secret are all-or-none. The
-endpoint is HTTPS outside exact loopback; redirects and oversized/non-JSON
+endpoint is HTTPS outside exact loopback. Redirects and oversized/non-JSON
 responses are rejected. The raw token is returned only to the browser, while
 the durable store retains its SHA-256 digest.
 
@@ -219,7 +219,7 @@ work.
 
 ## State and security rules
 
-- Scoped idempotency is `organization_id + idempotency_key`; replay with changed
+- Scoped idempotency is `organization_id + idempotency_key`. Replay with changed
   content fails.
 - Every mutation is generation-fenced where a stale UI could overwrite a newer
   state.
@@ -243,10 +243,10 @@ work.
 - Tenant and purchaser filters are applied server-side. Public artifact views
   omit object references and worker receipts. Browser projections also omit
   subject and idempotency authority. Transfer URLs stay under the configured
-  adapter namespace; tokens are one-time, expire within 15 minutes, and are not
+  adapter namespace. Tokens are one-time, expire within 15 minutes, and are not
   written to portal state or local storage. Downloads are checked against the
   authorized byte bound and SHA-256 before being saved.
-- Quote, generation, and review actors are derived from verified ingress mTLS;
+- Quote, generation, and review actors are derived from verified ingress mTLS.
   token-only profiles use `platform-operator`. Body-supplied identities are
   ignored. Per-person legal approval still requires real IdP/RBAC integration.
 - Customer stage notifications are reconstructed from durable order state and
@@ -255,15 +255,15 @@ work.
 
 ## Tested evidence
 
-Native tests cover restart at evidence/transfer stages; idempotent order/grant and
-callback replay; verified happy-path fulfillment; missing evidence; forged
-object reference and digest; oversize callback; active content; scan rejection;
-reviewer conflict; review digest mismatch; cross-tenant order/artifact denial;
-quote arithmetic drift and overflow; malformed OOXML; DOCX/XLSX semantic reopen;
-controlled DOCX/XLSX edits; cached XLSX formula errors; pending-saga
-cancellation rejection; backdated callbacks; one-time transfer replay; adapter
-authentication, redirect, timeout and response bounds; projected-Secret
-symlinks; and per-page visual evidence cardinality.
+Native tests cover restart at evidence/transfer stages. Idempotent order/grant and
+callback replay. Verified happy-path fulfillment. Missing evidence. Forged
+object reference and digest. Oversize callback. Active content. Scan rejection.
+reviewer conflict. Review digest mismatch. Cross-tenant order/artifact denial.
+quote arithmetic drift and overflow. Malformed OOXML. DOCX/XLSX semantic reopen.
+controlled DOCX/XLSX edits. Cached XLSX formula errors. Pending-saga
+cancellation rejection. Backdated callbacks. One-time transfer replay. Adapter
+authentication, redirect, timeout and response bounds. Projected-Secret
+symlinks. And per-page visual evidence cardinality.
 
 These tests do not certify a legal template, physical seal, bank settlement,
 tax invoice, production object store, production malware scanner, renderer,
@@ -275,7 +275,7 @@ The production controller always installs the exact approval scope from
 `LUNANEXA_OFFLINE_APPROVED_TEMPLATES_JSON`: an array of `template_id`, `version`,
 `locale`, `sha256` (the registered source bytes), and attributable `approval_ref`.
 An absent or empty scope denies new commercial begin/generation operations.
-Generation and dispatcher plans recheck all four bindings; approving the Chinese
+Generation and dispatcher plans recheck all four bindings. Approving the Chinese
 OFL v2 template does not approve the old private-font template. Existing records
 remain readable and cancellable. A quotation is neither an executed agreement
 nor a declaration that any other template has been approved. Private-cloud
@@ -283,10 +283,10 @@ workspace access is outside this gate.
 
 Document-generation work may contain several artifacts for one immutable order.
 Publishing one verified artifact atomically advances only still-current sibling
-artifact claims to the new order revision; it does not reset attempt limits,
+artifact claims to the new order revision. It does not reset attempt limits,
 retry clocks or completed receipts. Cancellation, expiry, commercial transitions
 and already-stale claims remain fenced. A document plan resolves an explicit
-agreement reference first; an unbound order requires exactly one matching
+agreement reference first. An unbound order requires exactly one matching
 generation-requested packet with full tenant, organization, purchaser, order,
 template-version and source/fillable digest bindings. It never picks the newest
 unrelated packet or silently replaces an explicit binding.
@@ -296,7 +296,7 @@ offline queue. It freezes the complete confirmed packet (revision, value digest,
 source digest and scoped identities) before issuing deterministic DOCX/PDF work
 IDs. Retried clicks recover that same pair. If a cross-store write fails after
 the packet becomes `GenerationRequested`, controller reconciliation resumes the
-enqueue; it does not invent a second revision or require manual operator jobs.
+enqueue. It does not invent a second revision or require manual operator jobs.
 Frozen field values and callback proofs stay in the private durable generation
 plan and are removed from the operator snapshot projection.
 
@@ -307,21 +307,21 @@ the document packet becomes `Generated`. Legacy callbacks without page counts
 cannot complete this bridge. If the final packet write fails, both object proofs
 remain durable and reconciliation completes the packet after restart. None of
 these transitions records signature, payment, legal execution or entitlement.
-Existing generated legacy packets remain readable; attempting to re-render an
+Existing generated legacy packets remain readable. Attempting to re-render an
 unapproved old template reports its missing deployment scope explicitly.
 
 Before enabling this workflow on the real management node, configure and prove:
 
 - approved legal DOCX templates for the deployment's explicitly supported
   locale(s), with immutable source/fillable hashes, preserved terms/fields,
-  versioned scope and an attributable approval source;
+  versioned scope and an attributable approval source.
 - S3-compatible object storage with tenant-isolated prefixes, retention,
-  versioning, encryption, and short-lived multipart upload grants;
-- malware/active-content scanning with signed callbacks and ZIP-bomb limits;
+  versioning, encryption, and short-lived multipart upload grants.
+- malware/active-content scanning with signed callbacks and ZIP-bomb limits.
 - a management-plane document worker with pinned image digest and a read-only
-  template mount;
-- deterministic MoonLeaf DOCX→PDF rendering with page-image visual regression;
-- XLSX formula recalculation, error scan, and rendered-sheet inspection;
+  template mount.
+- deterministic MoonLeaf DOCX→PDF rendering with page-image visual regression.
+- XLSX formula recalculation, error scan, and rendered-sheet inspection.
 - mTLS or signed callback identities separate from human operator authority.
 
 The platform owner explicitly withdrew the bilingual-template prerequisite on
@@ -338,11 +338,11 @@ cross-reference/startxref and EOF structure, verifies the exact PDF digest,
 requires a signed `moonleaf.render-evidence.v1` receipt and page-image evidence,
 and binds both to the exact prepared DOCX digest. An external dispatcher must poll the protected
 work route, provision one PVC per job, stage inputs, upload verified outputs,
-post the terminal callback, and delete the PVC after acknowledgement; Job TTL
+post the terminal callback, and delete the PVC after acknowledgement. Job TTL
 does not delete PVCs. Native MoonLeaf rendering and the new OFL-v2 undertaking's
 four-page visual baseline now exist, with a real isolated Linux worker/render/
 scanned-S3/callback-recovery run. See `docs/evidence/offline-ofl-v2-20260922/README.md`.
-That technical proof is scoped to exact template/font hashes; it is not an
+That technical proof is scoped to exact template/font hashes. It is not an
 attestation for an unbuilt image, an unexecuted production Job, legacy private
 fonts or unapproved legal/locale variants. Production capability evidence must
 bind the deployed image and read-only assets to the corresponding actual
@@ -350,18 +350,18 @@ rehearsal. Another office engine is not accepted as equivalent renderer evidence
 
 Both artifact Job templates are selected by a dedicated default-deny
 NetworkPolicy with empty ingress and egress. They consume only their per-job
-PVC. The external dispatcher—not the document worker or renderer—owns API and
+PVC. The external dispatcher (not the document worker or renderer) owns API and
 object-store traffic, callback acknowledgement, and PVC deletion.
 
 Also prove:
 
-- backup/restore of the `offline_commerce` snapshot and immutable audit chain;
+- backup/restore of the `offline_commerce` snapshot and immutable audit chain.
 - approved fulfillment policy for invoice-before/after-service, refund, void,
-  cancellation, expiry, and entitlement revocation;
+  cancellation, expiry, and entitlement revocation.
 - UI-to-UI rehearsal with legal, finance, purchaser, reviewer, and operator
   roles, followed by a physical offline execution rehearsal.
 
-Until these gates pass, readiness must show `OfflineCommerceAdaptersPending`;
+Until these gates pass, readiness must show `OfflineCommerceAdaptersPending`.
 the platform may demonstrate state transitions locally but must not represent
 the generated packet or uploaded evidence as legally executed or financially
 settled.

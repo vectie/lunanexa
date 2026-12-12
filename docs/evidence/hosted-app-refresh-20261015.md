@@ -7,8 +7,8 @@ had not been refreshed with the current host source. A source or host build
 does not change either the gateway's configured image or existing workspace
 deployments. MoonDesk and MoonTown still used September image releases.
 
-MoonRobo's workspace retained the lightweight example URDF rather than the
-host's full Noetix E1 asset pack. The simplified model had only one mesh; the
+MoonRobo's workspace retained the lightweight example URDF instead of the
+host's full Noetix E1 asset pack. The simplified model had only one mesh. The
 complete model has 25. The local CAD/URDF pack remains outside Git.
 
 ## Published release
@@ -24,27 +24,27 @@ Native and browser artifacts were built from current working source snapshots,
 including local paired MoonLeaf/MoonLib and MoonChat dependencies where required.
 The frontend builds retain `/moondesk/`, `/moonrobo/` and MoonTown's dynamic
 platform-base contract. Source snapshots include existing uncommitted product
-work; their content is not represented solely by a clean Git revision.
+work. Their content is not represented solely by a clean Git revision.
 
 Launch profiles and all existing application workspace deployment specifications
 now use these images. Previously inactive workspaces remain inactive. The
 MoonTown miniapp image was updated alongside its desktop. Gateways were
 restarted to load their current profiles. Workspace PVCs and existing files
-were preserved; these applications remain on the CPU workspace host.
+were preserved. These applications remain on the CPU workspace host.
 
 MoonRobo now packages the reviewed digital model beside its UI. Its own native
 host initializes an absent model, preserves an existing model directory, and
 refuses symlink destinations and nonregular model assets. Directory publication
 uses the portable POSIX operation because NFS rejects `RENAME_NOREPLACE`.
 The live model contains 25 resolved meshes and zero missing meshes. Existing
-telemetry/joint-mapping diagnostics remain separate from model-file readiness;
+telemetry/joint-mapping diagnostics remain separate from model-file readiness.
 this update makes no physical robot readiness claim.
 
 The Linux MoonDesk link required `-lutil` for its terminal `forkpty` dependency.
 This was supplied by the private Linux build compiler wrapper alongside
-`-pthread -ldl`. The existing upstream compiler migration warnings remain;
+`-pthread -ldl`. The existing upstream compiler migration warnings remain.
 this record does not claim warning-free builds of the sibling applications.
-MoonTown's assembled current frontend is 72.2 MiB; its narrow size gate is now
+MoonTown's assembled current frontend is 72.2 MiB. Its narrow size gate is now
 73 MiB and reports the actual configured budget.
 
 ## Verification
@@ -75,7 +75,7 @@ PaaS cards reached all three current applications through their live gateways.
 - MoonRobo rendered the full E1 body in its robot view. The live renderer
   reported 50/50 visual and collision mesh loads, covering 25 model meshes and
   25 collision overlays. The source was the full E1 URDF. The preserved legacy
-  RoboBook still reports two joint-name mapping diagnostics; they were not
+  RoboBook still reports two joint-name mapping diagnostics. They were not
   hidden or relabelled as physical readiness.
 - MoonDesk opened the current Desk and Code destinations, preserved its existing
   conversations, and returned a new GLM reply of exactly `42` to a bounded
@@ -83,7 +83,7 @@ PaaS cards reached all three current applications through their live gateways.
 - MoonTown opened its current map, navigated into Talent and back, preserved
   its earlier guide conversation, and produced a new guide answer explaining
   that real work results are available in the Dashboard. Character creation
-  remains an explicit first-use action; none was created for this check.
+  remains an explicit first-use action. None was created for this check.
 
 Screenshots of the live robot, MoonDesk response and MoonTown map/guide were
 retained as local review artifacts outside Git. These observations are scoped

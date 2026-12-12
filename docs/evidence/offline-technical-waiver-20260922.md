@@ -21,7 +21,7 @@ The test does not waive genuine account authentication, tenant/subject binding,
 an administrator-issued workspace grant, target isolation, expiry enforcement,
 callback authentication or durable audit. OIDC identity verification is
 identified as such, not as commercial KYC certification. The allowed target is
-a WorkspaceLease; this authorization does not provision a bare machine,
+a WorkspaceLease. This authorization does not provision a bare machine,
 change a model deployment or start inference. The waiver cannot be converted
 to a paid commercial order or moved to a different target.
 
@@ -40,10 +40,10 @@ cleanup or revocation. Test identities and access are revoked after completion.
 Authorized, implemented and live-tested. The final native suite passed 1140/1140, including
 default-denial, exact-scope, identity, immutable-binding, restoration and
 invalid-authorization compensation checks. Independent code review found no
-remaining blocking issue. Live dispatcher activation and reversal both completed;
+remaining blocking issue. Live dispatcher activation and reversal both completed.
 the actual OIDC subject observed `false → true → false` workspace authorization.
 See `offline-technical-waiver-production-20260922.json` for the authority receipts.
 The temporary deployment switch has been removed again. Dedicated test identity,
-account, workspace user and grant were revoked; old authenticated access returned
+account, workspace user and grant were revoked. Old authenticated access returned
 HTTP 401. The create-only membership record remains inert for audit, not an
 effective authorization. None of this attests real signing, payment or invoicing.

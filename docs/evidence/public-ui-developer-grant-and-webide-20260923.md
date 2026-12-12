@@ -15,7 +15,7 @@ contract signature, payment, or exclusive machine assignment is recorded here.
    was `2026-09-23T00:26:25.539Z` to `2026-09-23T01:11:25.539Z`.
 2. Operator leases: created `lease-ui-b0cc-20260923` with the same interval,
    one session and one concurrent TextGenerate/VideoGenerate request. Pressed
-   **Activate**; the lease list showed **有效**. The Users page showed the grant
+   **Activate**. The lease list showed **有效**. The Users page showed the grant
    valid and the organization's access bundle **Ready**.
 3. Enterprise **WebIDE**: after reload, the progress list showed login,
    master policy and developer workspace access completed, including
@@ -23,7 +23,7 @@ contract signature, payment, or exclusive machine assignment is recorded here.
 4. Enterprise selected **ComfyUI** and pressed **打开 ComfyUI** on the old live
    bundle. The browser reached the public workspace gateway but displayed
    “Unable to open this workspace”. Source inspection found the gateway
-   requires an exclusive delivery placement; a Developer lease alone is not
+   requires an exclusive delivery placement. A Developer lease alone is not
    sufficient. This was a real false-ready UI bug.
 5. Enterprise selected **MoonDesk / MoonCode** and pressed its open button. The
    browser attempted the `127.0.0.1:4188` handoff, but no local MoonDesk app was

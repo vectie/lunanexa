@@ -23,7 +23,7 @@ physical DGX image.
 The distinction between a four-node internal pilot, a managed-inference launch,
 a dedicated-workspace launch and later P1/P2 cloud breadth is defined in
 [`FUTURE_EXPANSION_PLAN.md`](FUTURE_EXPANSION_PLAN.md). The present repository
-is ready to enter the physical deployment campaign; it is not yet
+is ready to enter the physical deployment campaign. It is not yet
 offering-ready.
 
 ## Browser acceptance ledger
@@ -43,20 +43,20 @@ receipt.
 The test campaign assumes that callers, catalog documents, node heartbeats,
 persisted state and browser inputs can be malicious or corrupted. It exercises:
 
-- authentication confusion, missing credentials and wrong credential scopes;
-- malformed JSON, invalid UTF-8 and oversized request bodies;
+- authentication confusion, missing credentials and wrong credential scopes.
+- malformed JSON, invalid UTF-8 and oversized request bodies.
 - path traversal, percent-encoded traversal, HTML/script text, control
-  characters, Unicode and identifier boundary attacks;
-- forged, expired, stale-generation, wrong-epoch and wrong-node heartbeats;
-- duplicate node/device inventory intended to manufacture fake capacity;
+  characters, Unicode and identifier boundary attacks.
+- forged, expired, stale-generation, wrong-epoch and wrong-node heartbeats.
+- duplicate node/device inventory intended to manufacture fake capacity.
 - catalog artifacts, runtime names, health routes and egress settings intended
-  to escape the approved execution boundary;
+  to escape the approved execution boundary.
 - concurrent retries, exact idempotent replay and same-key/different-intent
-  conflicts;
+  conflicts.
 - state-file tampering, wrong signing authority and controller/node process
-  termination;
-- node saturation, runtime failure, drain rerouting and controller recovery;
-- response leakage of credentials, loopback addresses, node IDs and host paths;
+  termination.
+- node saturation, runtime failure, drain rerouting and controller recovery.
+- response leakage of credentials, loopback addresses, node IDs and host paths.
 - browser-side script injection, invalid deployment parameters, localization,
   disabled, empty and success states.
 
@@ -91,7 +91,7 @@ S3-compatible service, registry or TLS proxy.
   the node heartbeat is active, fresh, identity-consistent, on the controller's
   epoch, and has observed at least the assignment generation.
 - Reconciliation remains `Reconciling` until the assigned node reports the new
-  generation; an old heartbeat can no longer make a new generation appear
+  generation. An old heartbeat can no longer make a new generation appear
   ready.
 
 ### Durable state and retry safety
@@ -121,9 +121,9 @@ whitespace amplification and forged multiline audit/UI values.
 - The one-click action is disabled until the operator is authenticated, the
   service identifier matches the public contract and an approved template is
   selected. Capacity is displayed as one service on one assigned machine, or as
-  one validated CX7 pair when that topology is chosen; the replica count stays
+  one validated CX7 pair when that topology is chosen. The replica count stays
   fixed at one and cannot be edited in the UI.
-- Inputs expose visible recovery text, `aria-describedby` and `aria-invalid`;
+- Inputs expose visible recovery text, `aria-describedby` and `aria-invalid`.
   all controls retain associated labels and a 44 px minimum height.
 - Dynamic template/operator strings remain escaped. The controller remains the
   authoritative validator even after browser validation succeeds.
@@ -135,13 +135,13 @@ whitespace amplification and forged multiline audit/UI values.
 `deployment/adversarial_test.mbt` executes more than 5,000 deterministic
 mutations on every run:
 
-- all deployment and idempotency-key lengths across and beyond their limits;
-- every replica value from -128 through 128, proving that only `1` is accepted;
-- lease-duration minimum, maximum, zero, negative and integer-extreme values;
+- all deployment and idempotency-key lengths across and beyond their limits.
+- every replica value from -128 through 128, proving that only `1` is accepted.
+- lease-duration minimum, maximum, zero, negative and integer-extreme values.
 - eleven forbidden character/Unicode mutations injected at every position of
-  128- and 256-character identifier envelopes;
+  128- and 256-character identifier envelopes.
 - malicious S3 paths, runtime names, egress, readiness paths, resource limits,
-  duplicate secrets, architectures, capabilities, nodes and devices;
+  duplicate secrets, architectures, capabilities, nodes and devices.
 - placement input permutations to prove stable selection.
 
 This is deterministic mutation and boundary fuzzing, not coverage-guided native
@@ -163,14 +163,14 @@ The 2026-08-12 campaign adds more than 3,000 deterministic mutations around
 the newest production paths:
 
 - artifact object keys, byte-range grammar, symlink containment, declared
-  model size and detached-signature size;
-- provider, environment and event identities; every HMAC signature position;
-  signed-header/body rebinding; timestamp extremes; and malformed callback
-  secret configuration;
+  model size and detached-signature size.
+- provider, environment and event identities. Every HMAC signature position.
+  signed-header/body rebinding. Timestamp extremes. And malformed callback
+  secret configuration.
 - bearer and node artifact credentials containing whitespace, controls,
-  non-ASCII text and over-limit values;
+  non-ASCII text and over-limit values.
 - exclusive-lease usernames, credential references, helper actions, runtime
-  object IDs, generation values and evidence timestamps;
+  object IDs, generation values and evidence timestamps.
 - destructive cleanup with a cross-lease request or a mutated home ownership
   marker, both of which must fail before account, process or runtime mutation.
 
@@ -184,15 +184,15 @@ lease-helper ordering flaw that could revoke before proving local ownership.
 The API corpus verifies:
 
 - absent, malformed, suffix-appended and wrong-scheme credentials return `401`
-  without changing state;
+  without changing state.
 - malformed JSON and wrong JSON types return `400` across catalog, plan and
-  deployment routes;
-- hostile templates and intents cannot create assignments;
+  deployment routes.
+- hostile templates and intents cannot create assignments.
 - the native socket listener rejects a 1,048,577-byte body with `413` and
-  invalid UTF-8 with `400`;
+  invalid UTF-8 with `400`.
 - exact replay produces one assignment and a conflicting replay produces
-  `409`;
-- hostile paths return `404` without echoing attacker text;
+  `409`.
+- hostile paths return `404` without echoing attacker text.
 - responses are scanned for configured secrets, loopback/private addressing and
   host paths.
 
@@ -201,14 +201,14 @@ The API corpus verifies:
 The retained local campaign is at
 `/tmp/lunanexa-production-simulation-20260810`. Its summary records passing:
 
-- four unique node enrollments;
-- one-click template registration, executable preflight and creation;
-- assignment of the model service to `sim-dgx-1` only;
-- exact-replay idempotency and changed-intent conflict rejection;
-- signed assignment reconciliation and bounded queueing;
-- runtime failover and draining-node rerouting;
-- controller and node process restart;
-- workspace revocation and post-revocation denial;
+- four unique node enrollments.
+- one-click template registration, executable preflight and creation.
+- assignment of the model service to `sim-dgx-1` only.
+- exact-replay idempotency and changed-intent conflict rejection.
+- signed assignment reconciliation and bounded queueing.
+- runtime failover and draining-node rerouting.
+- controller and node process restart.
+- workspace revocation and post-revocation denial.
 - public-response topology/authority leak scanning.
 
 The simulator uses opaque local runtime/artifact doubles. Its
@@ -220,21 +220,21 @@ The built Rabbita console was exercised in the in-app browser against demo and
 empty states. The following checks pass:
 
 - script-like service names are rendered as text, inject no script, receive
-  `aria-invalid=true`, and disable deployment;
-- 129-character names are rejected and 128-character names are accepted;
+  `aria-invalid=true`, and disable deployment.
+- 129-character names are rejected and 128-character names are accepted.
 - the catalog has no replica input, displays the fixed-capacity policy, and the
-  API rejects every non-one replica value;
+  API rejects every non-one replica value.
 - a valid submission produces a visible live success receipt and no fake
-  controller operation in demo mode;
-- Simplified Chinese updates the document title, route heading and form labels;
+  controller operation in demo mode.
+- Simplified Chinese updates the document title, route heading and form labels.
 - semantic snapshots expose a skip link, labeled navigation, headings, labels,
-  table captions, disabled state and a live status region;
+  table captions, disabled state and a live status region.
 - the established 390 × 844 responsive check has no document-level horizontal
   overflow. The CSS floor is 320 px and the release stylesheet includes a
   narrow-layout breakpoint and reduced-motion override.
 
 Manual assistive-technology testing with VoiceOver/NVDA and physical touch
-testing remain release-candidate acceptance tasks; semantic browser inspection
+testing remain release-candidate acceptance tasks. Semantic browser inspection
 does not replace them.
 
 ### Consolidated gate and coverage baseline
@@ -242,9 +242,9 @@ does not replace them.
 After hardening, a focused four-node run and `scripts/release-gate.sh` passed
 back-to-back. The consolidated result was:
 
-- 266/266 native MoonBit tests;
-- 56/56 MoonBit JavaScript tests across console, enterprise, workbench and workspace;
-- 8/8 editor-client tests;
+- 266/266 native MoonBit tests.
+- 56/56 MoonBit JavaScript tests across console, enterprise, workbench and workspace.
+- 8/8 editor-client tests.
 - process recovery, four-node simulation, isolation, dependency, image,
   contract, secret, response and evidence-export checks.
 
@@ -252,7 +252,7 @@ An earlier complete-gate run exposed an intermittent five-to-ten-second
 reconciliation timeout even though the focused run passed. The harness now
 allows a bounded 30-second controller-to-node-to-heartbeat window and emits
 controller/node log tails on failure. The subsequent focused and complete runs
-both passed; a timeout is still a gate failure, not a retry-to-green policy.
+both passed. A timeout is still a gate failure, not a retry-to-green policy.
 
 Instrumented coverage reports 5,148/7,848 lines (65.6%) across instrumented
 MoonBit sources. The deployment planner is 158/188, deployment store 120/156,
@@ -302,7 +302,7 @@ network rejection, control-plane attacks, restart fencing and four-node
 disruption. The final repository gate then passed 266/266 native tests.
 
 Run the process and four-node commands only on an isolated test host. The
-explicit simulation path retains credentials and state generated for the test;
+explicit simulation path retains credentials and state generated for the test.
 protect or destroy it according to the test environment's evidence policy.
 
 ## Physical production acceptance gates
@@ -314,10 +314,10 @@ immutable evidence reference:
    CA, wrong node identity, expired certificate, replayed heartbeat and direct
    unauthenticated access.
 2. **Artifact path:** a selected DGX downloads from the protected service backed
-   by `/data/models`; the other three DGX caches remain unchanged. Wrong digest,
+   by `/data/models`. The other three DGX caches remain unchanged. Wrong digest,
    size or detached signature must quarantine the artifact and prevent runtime
    launch.
-3. **OCI/runtime:** approved images are digest pinned and signature checked;
+3. **OCI/runtime:** approved images are digest pinned and signature checked.
    the container has no privileged mode, host network, engine socket, writeable
    model mount, artifact credential or unexpected capability.
 4. **Network isolation:** default-deny policy permits only controller, artifact,
@@ -347,19 +347,19 @@ immutable evidence reference:
 
 ## Release blockers that must remain visible
 
-- The DGX lease watchdog, fixed protocol and reference root helper are bundled;
+- The DGX lease watchdog, fixed protocol and reference root helper are bundled.
   physical DGX validation and deployment-specific writable-path/SSH/container
   isolation remain required.
 - LunaNexa relies on an external mTLS proxy/service mesh, OCI registry,
   certificate authority, secret manager, metrics backend and HA S3-compatible
-  object store. Production model transfer uses the reviewed Moongate S3 origin;
+  object store. Production model transfer uses the reviewed Moongate S3 origin.
   bucket policy, credential rotation, replication and restore evidence remain
   deployment gates.
 - The base deployment templates contain placeholders and are not production
   overlays.
-- The node supervisor does not publish the production inference gateway; the
+- The node supervisor does not publish the production inference gateway. The
   approved node-local HTTPS route must be supplied and tested externally.
 - Real DGX performance, thermal behavior and NVIDIA/runtime compatibility have
   not been demonstrated by the local simulation.
-- PostgreSQL plus signed controller-PVC backups cover the implemented stores;
+- PostgreSQL plus signed controller-PVC backups cover the implemented stores.
   production WAL archiving, PITR and restore evidence are still external gates.

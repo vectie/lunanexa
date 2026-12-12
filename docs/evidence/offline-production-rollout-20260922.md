@@ -12,19 +12,19 @@ This is a progress ledger, not a ten-capability acceptance certificate.
   `moon info`, `moon fmt`, deployment/isolation/secret release scans and
   `git diff --check` passed. These tests do not replace live acceptance below.
 - A PostgreSQL custom-format pre-upgrade dump was retained in the management
-  host's private backup directory; `pg_restore --list` parsed it successfully.
+  host's private backup directory. `pg_restore --list` parsed it successfully.
   This verifies archive readability, not a completed disaster-recovery rehearsal.
 - The controller was rebuilt on the management node from the working tree plus
   the updated MoonLeaf source. It is not described as a clean tagged release.
 - Production controller image manifest:
   `sha256:5a7054c8630b66eb6b73fd800ade7c6d7159c92cf49d0fe237a92e14f9f4d13c`.
-  Only the control container image was changed; the runtime loopback proxies and
+  Only the control container image was changed. The runtime loopback proxies and
   identity relay images were preserved.
 - Production pod `lunanexa-control-98576f548-w2v5n` reached **4/4 Ready**.
-  Database health and offline reconciliation reported healthy after startup;
+  Database health and offline reconciliation reported healthy after startup.
   real node telemetry continued receiving HTTP 202.
 - Approved contract assets PVC is mounted read-only at
-  `/usr/share/lunanexa/assets/contracts`; the explicit assets root and legacy
+  `/usr/share/lunanexa/assets/contracts`. The explicit assets root and legacy
   template path are configured. See the OFL evidence package for source hashes.
 - The platform owner explicitly removed bilingual legal templates as an
   acceptance requirement in this conversation. This does not remove source
@@ -58,19 +58,19 @@ capabilities configured and verified. It still reported
 `ReadinessArtifactDispatcherSuccessStale` and
 `ReadinessEntitlementDispatcherSuccessStale`: these are honest diagnostics, not
 completed business acceptance. The compiled `offline_blocker_applies` explicitly
-does not use past success as a prerequisite for the first begin/generation;
+does not use past success as a prerequisite for the first begin/generation.
 required heartbeats, scoped approval and actual terminal authority remain gates.
 
 Controller v2, the current web v2 (`sha256:c5755070a5603fd1bd620aa4e1a32defe78724aeb5a7a6c210b4cc942d9bb9db`),
 and offline runtime r1/r2 were pushed to the internal registry with certificate
 verification. Registry HEAD returned HTTP 200 and the exact control/web digests.
 The public identity edge exposes only GET/PUT capability paths under
-`/v1/offline-transfers/<safe-id>` to private TLS; internal object APIs are not
+`/v1/offline-transfers/<safe-id>` to private TLS. Internal object APIs are not
 publicly proxied. `nginx -t` passed and the existing public health route stayed 200.
 
 Details: `offline-controller-v2-deployment-20260922.json` and
 `offline-transfer-production-20260922.json`. The dedicated independent restore
-Pod/PVC/network policy and synthetic denial session files were removed; the
+Pod/PVC/network policy and synthetic denial session files were removed. The
 private 0600 cold archive and build artifacts needed by other release tasks remain.
 
 The real controller-produced technical quote subsequently passed customer
@@ -87,12 +87,12 @@ used. See `offline-customer-quote-download-20260922.json`.
 
 The frozen MoonEdit bridge runtime was built with native release optimization
 and published as `sha256:ec18ed94a93176b41b8de1e2b0f8920ee4ef98a12434cb9a9d6fb4abf8eb01df`.
-The v3 rollout reached 4/4 Ready; registry TLS HEAD verified the same digest.
+The v3 rollout reached 4/4 Ready. Registry TLS HEAD verified the same digest.
 All ten capability attestations loaded, including the real OIDC entitlement
 authority evidence reference. Only `ReadinessEntitlementDispatcherSuccessStale`
-remained in the global diagnostics; no business success was fabricated.
+remained in the global diagnostics. No business success was fabricated.
 The initial controller startup exited once with
-`DatabaseError.ConnectionUnavailable`, then automatically restarted successfully;
+`DatabaseError.ConnectionUnavailable`, then automatically restarted successfully.
 the existing sidecars did not restart. This is recorded, not described as a
 zero-restart rollout. Actual MoonEdit acceptance follows independently.
 
@@ -101,7 +101,7 @@ hashes and the observed startup state. v3 does not contain a technical waiver.
 
 The actual MoonEdit-generated DOCX/PDF pair also passed controller-issued
 customer downloads through public TCP 5003. Both returned HTTP 200 with exact
-controller SHA-256, then HTTP 409 on capability replay; both sessions were
+controller SHA-256, then HTTP 409 on capability replay. Both sessions were
 persisted as `TransferConsumed`. The 10,825,525-byte PDF SHA-256 is
 `65e70f452ad7dd7029acaf6edde0fad1b4175741209a82c168d3f45d8cf7b543`.
 Requesting that PDF from the same customer's existing active membership in a
@@ -109,7 +109,7 @@ different organization returned HTTP 403 `OfflineCommerceDenied`. No new user,
 membership or commercial record was created by these download checks. Evidence:
 `offline-customer-ofl-docx-download-20260922.json` and
 `offline-customer-ofl-pdf-download-20260922.json`. The downloaded PDF was retained
-locally for independent visual verification; capability tokens are not evidence.
+locally for independent visual verification. Capability tokens are not evidence.
 
 The corrected workspace browser bundle was deployed as web v4
 `sha256:53ceb4bfee88b77b4766ef5959f34c773891c62f8d6e7b203290217df4c435d6`.
@@ -118,7 +118,7 @@ All three UI deployments rolled out, and public
 SHA-256 `d0f7e1816925ae8e94b6cc8e43c11fb8e5795729e70f1fdc775c7e70662c7db6`.
 During packaging, the UI agent discovered that the previous build script copied
 a stale non-workspace cache: deployed web v2 did not contain the intended latest
-JavaScript. The intermediate web v3 image shared that fault and was never deployed;
+JavaScript. The intermediate web v3 image shared that fault and was never deployed.
 v4 uses the corrected workspace path. Registry TLS HEAD returned 200 with the
 exact v4 manifest digest. Browser interaction acceptance is recorded separately,
 not inferred from the matching script digest. See
@@ -145,19 +145,19 @@ with zero restarts. The UI agent verified the existing four-page preview and
 successful PDF/DOCX downloads through the actual browser.
 
 The dispatcher completed real activation and reversal for the one explicitly
-authorized technical order; dedicated access and identity cleanup followed.
+authorized technical order. Dedicated access and identity cleanup followed.
 See `offline-technical-waiver-production-20260922.json`. The one-order deployment
 authorization was then removed and the controller rolled out again: ordinary
 technical waivers are once more disabled by default. The final readiness query
 returned an empty blocker list. This scope-closing rollout did reproduce one
 `DatabaseError.ConnectionUnavailable` startup exit, followed by an automatic
-successful restart; final state was 4/4 Ready, control restart count 1, sidecars
+successful restart. Final state was 4/4 Ready, control restart count 1, sidecars
 0. The underlying transient connection cause remains unproven, and this is not
 described as a zero-restart release. Details and immutable hashes are in
 `offline-controller-v4-deployment-20260922.json`.
 
 The coursebook evidence update was separately published as image
-`sha256:968a862f893cdd40bb90af3a714a90a30e02e91b95cbdf01473650179ff08d67`;
+`sha256:968a862f893cdd40bb90af3a714a90a30e02e91b95cbdf01473650179ff08d67`.
 served evidence SHA-256 matched the reviewed source. See
 `offline-coursebook-v3-deployment-20260922.json`.
 
@@ -168,22 +168,22 @@ served evidence SHA-256 matched the reviewed source. See
   boundary remains enforced.
 - MoonDesk, MoonClaw and MoonTown production user services were active. The
   two temporary root-owned release canary services and their local forwarding
-  process were stopped; production services and rollback files were retained.
+  process were stopped. Production services and rollback files were retained.
 - MoonTown's actual Guide request reached its private gateway but timed out
-  after 55 seconds; the UI showed an error and became retryable. This is **not**
+  after 55 seconds. The UI showed an error and became retryable. This is **not**
   a successful inference test. A direct request to the GLM runtime also timed
-  out, bypassing MoonGate. The runtime uses two-node tensor parallelism; its
+  out, bypassing MoonGate. The runtime uses two-node tensor parallelism. Its
   peer placement and relationship to the unavailable fourth Spark are under
   diagnosis. The timeout must not be attributed exclusively to MoonGate.
 - Spark `192.0.2.179` stopped application-level responses despite accepting
   TCP connections. Later diagnostics via the fabric interface showed that the
   node recovered and all four Spark nodes became Ready. Its GLM rank-1 had
-  exited normally at 17:46; a separate benchmark later suffered an OOM. These
+  exited normally at 17:46. A separate benchmark later suffered an OOM. These
   are distinct observations, not proof that GLM itself was OOM-killed. After
   the user approved restoration and the benchmark task confirmed resource
   release, the original GLM pair was restored without changing its model or
   runtime configuration. A real direct inference returned HTTP 200 with output
-  in 0.490 seconds; the MoonGate path returned real output in 1.088 seconds.
+  in 0.490 seconds. The MoonGate path returned real output in 1.088 seconds.
   These are small smoke requests, not a performance benchmark or SLA. The
   MoonTown browser Guide subsequently passed a real logged-in browser question
-  and Chinese answer; its evidence remains separate from these direct smokes.
+  and Chinese answer. Its evidence remains separate from these direct smokes.

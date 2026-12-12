@@ -12,7 +12,7 @@ desktop forms.
 The customer-facing path is **sign in/register → administrator grants resources
 → open ComfyUI or WebIDE**. In the explicit private-cloud profile, no rental
 contract is requested for the owner's resources. The administrator selects an
-existing account, resource scope and expiry; dependent grant, lease and handoff
+existing account, resource scope and expiry. Dependent grant, lease and handoff
 records remain behind that action. The existing raw identity/tenant form is an
 advanced bootstrap path, not the target normal journey.
 
@@ -21,14 +21,14 @@ rentals, PaaS WebIDE/ComfyUI workspaces, and MaaS model APIs. Sharing the interf
 does not share all users' processes or files. Project collaboration must be
 explicit. Administrator controls are visible by role, not granted by a UI switch.
 
-Backend private-cloud admission is implemented; the simplified existing-account
+Backend private-cloud admission is implemented. The simplified existing-account
 selection, unified role-aware navigation and live browser journey still require
 implementation/acceptance. Do not present this target journey as already tested.
 
 ### Individual trial user
 
 1. Choose **Sign in / register** and complete the external OIDC login.
-2. LunaNexa creates the account and a 24-hour shared-inference trial; no
+2. LunaNexa creates the account and a 24-hour shared-inference trial. No
    invitation, opaque identifier entry, or operator action is required.
 3. Review the expiry, approved model aliases, hourly limit and total request
    allowance, then create the single trial API key.
@@ -47,7 +47,7 @@ implementation/acceptance. Do not present this target journey as already tested.
    identifiers and creates the account, enterprise membership, workspace user,
    Developer grant and requested workspace lease as one durable saga.
 4. Choose **Enable WebIDE** after resource readiness. In the commercial profile,
-   the customer's MasterLease must also be effective; private-cloud access does
+   the customer's MasterLease must also be effective. Private-cloud access does
    not require that contract.
 
 ### Enterprise user
@@ -68,16 +68,16 @@ account, membership, workspace, grant, lease, contract, handoff and inference
 events with their resource references and operator identity. The ordinary view
 shows five milestones:
 
-1. identity;
-2. organization access;
-3. contract;
-4. workspace and models;
+1. identity.
+2. organization access.
+3. contract.
+4. workspace and models.
 5. desktop connection.
 
 The operator can expand **Technical evidence** to see the derived identifiers,
 per-resource state, correlation receipts and recovery guidance. Existing
 granular mutation routes remain available under advanced operations for
-exception repair and migration; they are not the default onboarding journey.
+exception repair and migration. They are not the default onboarding journey.
 
 The saga commits a redacted intent before creating any cross-store resource.
 It checkpoints `AccountReady`, `MembershipReady`, `WorkspaceUserReady`,
@@ -86,7 +86,7 @@ resource commit but before its checkpoint, deterministic identifiers let the
 next controller verify that resource and continue without duplication. A
 background reconciler runs immediately after startup and every 30 seconds.
 Transient failures remain `RecoverableFailure` with a bounded error and
-attempt count; authoritative mismatches become `Conflicted` for explicit
+attempt count. Authoritative mismatches become `Conflicted` for explicit
 operator recovery. `GET /v1/onboarding/access-packages/operations` exposes
 this evidence. The journal stores the OIDC subject digest, not the raw subject.
 

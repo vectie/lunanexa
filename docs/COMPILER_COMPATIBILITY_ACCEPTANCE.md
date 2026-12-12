@@ -16,7 +16,7 @@ spreadsheet date values. Its strict all-target check and all-target tests pass:
 unchanged.
 
 In LunaNexa, one old runtime test fixture now explicitly supplies `endpoint:
-None`; no model-serving implementation was changed. Three imports used only
+None`. No model-serving implementation was changed. Three imports used only
 by PostgreSQL tests were moved into test-only dependency blocks.
 
 ## Full native and real database results
@@ -29,7 +29,7 @@ escaping. No application escaping behavior was weakened or disabled.
 
 The 19 files containing conditional PostgreSQL tests were then run serially
 against **19 fresh, separate databases** in the isolated PostgreSQL instance.
-Every run explicitly received its database URL; **19/19 files passed**, with
+Every run explicitly received its database URL. **19/19 files passed**, with
 36 runner tests across those files (some files also contain non-database cases).
 Coverage includes SQL parameter isolation, atomic snapshot batches, production
 account/handoff domains, accounts, portal, workspace directory, onboarding,
@@ -42,10 +42,10 @@ The SQL mutation test now owns a temporary guard table on its connection rather
 than assuming that an unrelated earlier test created the platform schema.
 It checks parameter round-tripping and that the guard row survives the corpus.
 
-Each generated `lnx_acceptance_*` database was dropped after its run; a final
+Each generated `lnx_acceptance_*` database was dropped after its run. A final
 catalog query returned **0** remaining databases with that prefix. Only generated
 test data was removed. The loopback SSH forward created for this matrix was
-closed afterward; existing application routes were not removed.
+closed afterward. Existing application routes were not removed.
 
 ## Control-store deployment follow-up
 
@@ -60,7 +60,7 @@ opened the existing ComfyUI workspace without a rental contract, returned
 connect 204/root 200, listed both retained videos, and downloaded the second
 video with its unchanged SHA-256
 `8b4bc945cb35c2dff26e566c525a30fa91649f473aef41a657c9e96bdacb7148`.
-The temporary download was removed; a bounded workspace credential was retained.
+The temporary download was removed. A bounded workspace credential was retained.
 
 The Linux controller build still used the earlier staged dependency
 compatibility adjustments. It must not be presented as a pristine build using
@@ -91,7 +91,7 @@ principle. A new file-backed test covers failed creation, suspension and
 revocation, subsequent successful retry, and rejection of reactivation after
 durable revocation. Grant/lease issuance, expiry reconciliation, activation,
 revocation and workload reservation/ownership paths now also use scoped cleanup.
-Directory tests pass 12/12 with `--deny-warn`, without warning exclusions; package
+Directory tests pass 12/12 with `--deny-warn`, without warning exclusions. Package
 interface generation also succeeds. The added admission failure fixture verifies
 retry after failed reservation, retained ownership after failed release, and
 cross-subject rejection. Conditional PostgreSQL cases in this run are not fresh
@@ -102,7 +102,7 @@ successful persistence separately, preserving the already durable expiry while
 rolling back the failed reservation. The regression passes and retries the same
 workload successfully. This does not provide cross-file atomicity or prove
 ambiguous database-commit recovery. Cancellation during persistence still needs
-dedicated coverage; lock-wait cancellation alone does not prove that case.
+dedicated coverage. Lock-wait cancellation alone does not prove that case.
 
 The isolated deployed workspace was also reopened again: connect 204, root 200,
 both retained video outputs listed, and the second download hash unchanged.
@@ -120,13 +120,13 @@ lost commit acknowledgement or prove HA failover.
 
 Every generated database was dropped. A separate catalog query confirmed zero
 `lnx_acceptance_*` databases remained. The temporary loopback SSH forward used
-only for the matrix was terminated; existing application forwards were kept.
+only for the matrix was terminated. Existing application forwards were kept.
 
 ### Hosted revocation follow-up
 
 The actual isolated workspace again returned connect 204, root 200 and WebSocket
 101. Revocation closed an established socket with policy code 1008 after
-5143 ms; subsequent HTTP and WebSocket attempts returned 401. Cross-site socket
+5143 ms. Subsequent HTTP and WebSocket attempts returned 401. Cross-site socket
 requests returned 403 and forged cookies 401. A fresh scoped handoff reopened
 the workspace, listed both videos and downloaded the second with its unchanged
 hash. The saved workflow also retained SHA-256
@@ -145,7 +145,7 @@ lock and waits for terminating pods before provisioning. Host strict tests
 pass 10/10, including complete-list validation and active-versus-terminating
 pod cases. This requires namespaced pod-list RBAC and has not been deployed or
 verified against a live rapid reopen. Gateway restart during a scale transition
-also remains a distinct recovery case; no claim of a fully fixed lifecycle is
+also remains a distinct recovery case. No claim of a fully fixed lifecycle is
 made from these unit tests alone.
 
 Restart handling now reads the deployment's desired replica count before
@@ -154,13 +154,13 @@ marked terminating. Active deployments only drain terminating pods. The host
 strict suite passes 11/11 with this additional restart-state fixture.
 The acceptance gateway lacked pod-list permission. A separate namespaced
 `webide-pod-drain-reader` Role and binding now grant only `list` on pods to
-`webide-gateway` in `lunanexa-acceptance-example`; its deployment-list permission
+`webide-gateway` in `lunanexa-acceptance-example`. Its deployment-list permission
 already existed. Runtime binary rollout and rapid-reopen verification remain
 pending. Deployment installers must include this pod-list permission too.
 
 The subsequent Linux host strict suite passed 11/11 and the native release
 gateway build passed with `--deny-warn`. The isolated gateway was rolled to
-`acceptance/webide-runtime@sha256:be3bb84e497f19eb776398602691a03270a1b93b47fad34ba47b8d22b5b70625`;
+`acceptance/webide-runtime@sha256:be3bb84e497f19eb776398602691a03270a1b93b47fad34ba47b8d22b5b70625`.
 the prior digest `9d3ef5a3cad0ae3b285bd2027bd2db3bfa3ee8b40787b352fe265358309f7206`
 is retained for rollback. Only gateway container image was changed. Rollout
 completed and a fresh private handoff returned connect 204/root 200, listed both
@@ -198,7 +198,7 @@ not an embedded credential. The replacement validates entire allowed reference
 values instead of excluding a whole line by keyword. Its 23 classification
 fixtures and 8 full-process fixtures cover references, invalid references,
 literal credentials and same-line credential smuggling. Rejected diagnostics
-withhold values; full-process fixtures explicitly assert this redaction.
+withhold values. Full-process fixtures explicitly assert this redaction.
 This remains a heuristic, not proof that the repository contains no secrets.
 
 A separate `moon check --target native --deny-warn` still exits 255 and reports
@@ -208,6 +208,6 @@ gate. The current scanner changes remain part of the unfinished acceptance
 batch, not a declaration of platform completion.
 
 The two-hour managed TEST ONLY provider instance is no longer present in its
-acceptance namespace. The persistent user workspace and outputs remain; no
+acceptance namespace. The persistent user workspace and outputs remain. No
 claim is made that this expired test deployment is a currently available model
 endpoint. Real Spark/model and remaining platform-wide acceptance are pending.

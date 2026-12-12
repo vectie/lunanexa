@@ -35,8 +35,8 @@ scale 2. The example shows:
 
 - `usage-one`: recorded 12000, hypothetical 2400, delta -9600 minor units.
 - `usage-two`: recorded 6000, hypothetical 4000, delta -2000 minor units.
-- `usage-unpriced`: hypothetical 6000; recorded amount and delta stay unknown.
-- `charge-zero`: recorded zero, but no source observation; no hypothetical amount.
+- `usage-unpriced`: hypothetical 6000. Recorded amount and delta stay unknown.
+- `charge-zero`: recorded zero, but no source observation. No hypothetical amount.
 - `credit-one`: recorded -2000, retained separately without a hypothetical credit.
 
 These are gross-charge comparisons for the covered events, not a claim of net
@@ -52,7 +52,7 @@ whether unpriced events are prepaid, free, unrated, or omitted by the source.
    project/cost-center/meter grouping are unchanged. Do not copy credentials.
    Repricing requires permitted raw usage observations. The customer
    `GET /v1/portal/self/commercial` projection intentionally omits them, so its
-   charges remain `MissingObservation`; obtain an authorized operator export
+   charges remain `MissingObservation`. Obtain an authorized operator export
    through the existing process if those observations are needed. This tool
    does not expand access or reconstruct omitted observations.
 2. Copy `usage-price-scenario.synthetic.json` to a new private file. Change its
@@ -80,10 +80,10 @@ automatically apply to old observations. Edit your private scenario copy, never
 an authoritative published rate or the source timestamps.
 
 3. Rerun with your new file. For the synthetic example, changing `"20"` to
-   `"30"` changes the first hypothetical amount to 3600 and its delta to -8400;
+   `"30"` changes the first hypothetical amount to 3600 and its delta to -8400.
    its recorded charge remains 12000. Reopening the same file produces identical
    output. Keep each candidate file and the original snapshot/query together.
-4. Use `price-rows` to trace groups to event, workload and ledger-entry IDs;
+4. Use `price-rows` to trace groups to event, workload and ledger-entry IDs.
    historical and candidate rate identities have separate columns. `price-json`
    additionally keeps full candidate rates, historical labels/reasons, the
    query, and all result rows. It is a report projection, not an importable
@@ -101,7 +101,7 @@ Signed deltas use existing checked money addition/negation.
 One candidate must cover an event's entire recorded service interval and match
 its meter and unit exactly. A start equal to the rate's effective start and an
 end equal to its effective end are accepted, as in ledger rating. Intersecting
-query records contribute their entire quantities; `crosses_window` remains
+query records contribute their entire quantities. `crosses_window` remains
 visible. The tool does not prorate, split events across adjacent rates, or infer
 which rate is preferred. Partial-interval rates are not matching candidates.
 
@@ -110,16 +110,16 @@ Every row has one explicit status:
 - `Compared`: observed charge, one covering rate, identical currency and scale.
   Delta is hypothetical minus recorded charge, including positive or zero deltas.
 - `EstimatedUnpriced`: observed usage with one covering rate but no recorded
-  charge. Hypothetical amount is present; recorded amount and delta are absent.
+  charge. Hypothetical amount is present. Recorded amount and delta are absent.
 - `MissingObservation`: recorded charge lacks its source observation. No estimate
   is made from ledger quantity alone, including a recorded zero-price charge.
 - `NoCoveringRate`: no candidate matches the complete interval, meter and unit.
 - `AmbiguousRate`: more than one candidate covers the event. The matching count
-  is shown; no rate is chosen and no hypothetical amount or delta is produced.
+  is shown. No rate is chosen and no hypothetical amount or delta is produced.
 - `MoneyUnitMismatch`: a hypothetical amount exists in its own currency/scale,
   but the recorded amount uses a different currency or scale. Delta is absent.
 - `RecordedAdjustment`: existing credit/debit/adjustment retained as recorded.
-  Its original charge link remains available; it is not independently repriced.
+  Its original charge link remains available. It is not independently repriced.
 
 Summary groups separate status, group identity, meter, unit, recorded currency/
 scale, and hypothetical currency/scale. They sum only their own rows with checked
@@ -130,7 +130,7 @@ into a savings claim. Empty selections return empty arrays or header-only CSV.
 ## Limits and privacy
 
 - Snapshot/query file and validation rules are inherited from the usage explorer:
-  16 MiB snapshot bytes / 8 Mi characters; 16 KiB query; at most 20000 observations,
+  16 MiB snapshot bytes / 8 Mi characters. 16 KiB query. At most 20000 observations,
   entries, projects and cost centers per collection. Validation covers the
   selected organization before filtering, as in the existing explorer.
 - Candidate files: 256 KiB bytes / 64 Ki UTF-16 characters, version 1, 1–128 rates.
@@ -140,14 +140,14 @@ into a savings claim. Empty selections return empty arrays or header-only CSV.
   Every candidate validates, even if it is outside the selected query.
 - Each new output is capped at 16 Mi UTF-16 characters before stdout is written.
   Parsing, invalid references, overflow or size failure yields nonzero exit,
-  stderr and empty stdout. Files must remain stable while being read; inherited
+  stderr and empty stdout. Files must remain stable while being read. Inherited
   readers cannot detect a same-size concurrent replacement.
 - Use new output paths. Shell redirection can truncate a file before the program
-  starts; never redirect over any input. The CLI does not edit inputs or stores.
+  starts. Never redirect over any input. The CLI does not edit inputs or stores.
 - CSV uses the existing LF record and quoted-text/formula-escape convention.
   Large integer columns should be imported as text in spreadsheets to avoid
-  rounding; JSON preserves exact Int64 strings. Text IDs can contain escaped
-  formula prefixes; source JSON remains the exact-string reference.
+  rounding. JSON preserves exact Int64 strings. Text IDs can contain escaped
+  formula prefixes. Source JSON remains the exact-string reference.
 - Reports omit source node/actor fields, credentials, organization legal
   data and other snapshot domains. They retain private usage/commercial IDs and
   candidate prices, so keep inputs and outputs in approved private storage.

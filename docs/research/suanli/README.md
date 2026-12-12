@@ -5,7 +5,7 @@ This directory records a LunaNexa-focused review of the public documentation at
 
 The site was downloaded for analysis and every documentation URL advertised by
 its sitemap was fetched. The local result is deliberately a source-linked
-Markdown knowledge base rather than a verbatim republication of third-party
+Markdown knowledge base instead of a verbatim republication of third-party
 documentation. It preserves the complete page inventory, architectural facts,
 and conclusions needed by this project while the original pages remain the
 authoritative source.
@@ -32,7 +32,7 @@ sitemap therefore formed the completeness boundary.
 | Release notes | 10 |
 | **Historical table total** | **227 before one route was withdrawn** |
 
-The second-round comparison found 226 current documentation routes; the local
+The second-round comparison found 226 current documentation routes. The local
 catalog retains the withdrawn historical route for traceability. For each page
 the review captured its URL, title, headings, and enough
 page text to classify it. Navigation boilerplate was excluded from the
@@ -40,7 +40,7 @@ assessment. The complete source list is in [CATALOG](CATALOG.md).
 The [page-by-page notes](PAGE_NOTES.md) provide a compact topic outline and
 initial applicability label for the captured pages.
 
-This is a point-in-time review. Suanli can change its sitemap or page contents;
+This is a point-in-time review. Suanli can change its sitemap or page contents.
 any implementation decision should re-check the linked source before treating a
 provider-specific behavior as current.
 
@@ -48,14 +48,14 @@ provider-specific behavior as current.
 
 Suanli validates several choices already present in LunaNexa:
 
-- keep the OCI runtime image separate from large model artifacts;
-- cache or prewarm images and models on the node that will execute them;
+- keep the OCI runtime image separate from large model artifacts.
+- cache or prewarm images and models on the node that will execute them.
 - use distinct startup, readiness, and liveness checks for slow-starting model
-  servers;
-- drain unhealthy or terminating instances before routing traffic;
-- expose deterministic APIs for deployment and status;
-- meter CPU, memory, GPU utilization, GPU memory, power, and temperature;
-- bound queues, retries and concurrency with explicit limits;
+  servers.
+- drain unhealthy or terminating instances before routing traffic.
+- expose deterministic APIs for deployment and status.
+- meter CPU, memory, GPU utilization, GPU memory, power, and temperature.
+- bound queues, retries and concurrency with explicit limits.
 - keep model storage external to a container image and mount or materialize it
   read-only at runtime.
 

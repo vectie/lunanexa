@@ -61,7 +61,7 @@ Exactly four source files (225,277 bytes total) were captured. All passed
 SM121 native CUDA FP8 activation quantizer binding, segment-wise SDPA fallback,
 MP4 encoding offloaded from the API event loop, and bounded denoising progress.
 The existing base archive was preserved. No H3 Deployment was changed and no
-new inference or model transfer was started. This is packaging evidence only;
+new inference or model transfer was started. This is packaging evidence only.
 the derived image still requires physical runtime acceptance before rollout.
 
 The archive was imported with `--no-unpack --platform linux/arm64` and pushed

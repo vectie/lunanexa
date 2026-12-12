@@ -8,7 +8,7 @@ The data-node readiness receipt at
 production release or GPU qualification. See `SPARK_CACHE_HANDOFF_20260914.md`
 for import instructions and the original verification details.
 
-- 26 model files, 276,854,506,911 bytes; 25 unchanged verification receipts
+- 26 model files, 276,854,506,911 bytes. 25 unchanged verification receipts
   reused and one file freshly rehashed.
 - 108 image blobs and five fully validated offline image archives.
 - 212 wheel files checked and four locked offline dependency plans verified.
@@ -45,19 +45,19 @@ workspace on native AMD64 CPU, with a PVC, non-root containers and read-only
 container roots. Initialization completed and the deployment became Ready.
 The private port-forward `/system_stats` returned HTTP 200, ComfyUI 0.34.0,
 frontend 1.51.9 and CPU-only PyTorch 2.14.0. The video custom node schema was
-available. A QEMU-only `kornia_rs` crash was not reproduced on native AMD64;
+available. A QEMU-only `kornia_rs` crash was not reproduced on native AMD64.
 no production dependency downgrade was made.
 
 ## Registry configuration maintenance
 
 The management host lacked private-registry DNS resolution and trust. A scoped
 hosts entry, K3s registry configuration and containerd registry hosts file were
-installed; TLS verification remains enabled. Temporary host-maintenance pods
+installed. TLS verification remains enabled. Temporary host-maintenance pods
 were removed. Existing hosts entries were preserved and backed up.
 
 The pinned registry certificate expires **2026-11-28**. Rotate the trust file
 with the registry certificate before expiry. Update the hosts entry if the
-registry Service IP changes. This repair is management-node-specific; it does
+registry Service IP changes. This repair is management-node-specific. It does
 not establish trust automatically on future Spark nodes.
 
 ## Still not qualified
@@ -68,13 +68,13 @@ The clean `fb1adba` native release controller build completed successfully
 (71 build tasks). `cmd/control` source is unchanged through `9627bd8`.
 The resulting executable SHA-256 is
 `7fc3316414ddc8098397ba1068d61cfd842c1751766bd322ff2ca120c72e0c2f`.
-This is build evidence only; the controller has not yet passed isolated startup
+This is build evidence only. The controller has not yet passed isolated startup
 or full pipeline acceptance.
 
 Subsequent isolated startup **passed**: the executable acquired PostgreSQL
 leadership using the explicit `development-single-instance` profile and bound
 only to `127.0.0.1:5880` (API) and `127.0.0.1:5882` (identity listener).
-`GET /health` returned 200. Anonymous `GET /v1/accounts` returned 401; an
+`GET /health` returned 200. Anonymous `GET /v1/accounts` returned 401. An
 operator-authenticated `POST /v1/accounts` created the test-only enterprise
 account `acceptance-user-20260915` with HTTP 201. Its public response did not
 contain the raw provider subject or its digest. A direct SQL query confirmed
@@ -86,7 +86,7 @@ was created using the operator API and a test-only identity receipt. No model
 deployment or readiness was asserted. The runtime endpoint is an unused
 loopback fixture address, and its configured artifact digest identifies the
 marked test MP4, not model weights. Cosign is not yet provisioned in this
-isolated host profile; actual artifact admission remains unqualified and must
+isolated host profile. Actual artifact admission remains unqualified and must
 not be bypassed. The placeholder launch URL is not a working authenticated
 ComfyUI launch. Cross-process media acceptance remains outstanding.
 
@@ -95,7 +95,7 @@ checks using a test identity assertion, not a real IdP login: unsigned
 registration returned 401, signed registration returned 201, replay of the same
 nonce returned 409, `/v1/auth/self` accepted the issued session and `/v1/accounts`
 rejected it with 401. The user then created a company through
-`/v1/portal/self/organizations`; it remained `PendingVerification`. Repeating
+`/v1/portal/self/organizations`. It remained `PendingVerification`. Repeating
 the same organization request returned 200 with the identical response.
 The executable smoke and secret-free result are recorded locally as
 `aigc-spark-preflight/registration-http-acceptance.mbtx` and
@@ -104,7 +104,7 @@ only in the disposable acceptance database. This does not prove external IdP
 login, verified company approval or machine entitlement.
 
 The same live HTTP smoke additionally passed account revocation checks:
-operator suspension returned 200; the previously valid session immediately
+operator suspension returned 200. The previously valid session immediately
 received 401 from both `/v1/auth/self` and organization creation. Reactivation
 returned 200 but did not restore that old session (still 401). The test account
 was finally revoked through the operator API. This proves account-session
@@ -114,7 +114,7 @@ WebSocket, inference stream or machine lease.
 An independent PostgreSQL 16.15 pod and 5 GiB PVC were created in
 `lunanexa-acceptance-example`, without a Service or public ingress. Namespace
 default-deny ingress/egress remains applied. An administrator-only localhost
-port-forward provides test access; this disposable instance uses trust auth and
+port-forward provides test access. This disposable instance uses trust auth and
 must not be exposed or reused as a production database.
 
 All four `database` tests passed against its `acceptance_only` database:
@@ -129,7 +129,7 @@ production database or controller was changed.
 The clean `fb1adba` source archive (API/account/commerce/media/workspace sources
 unchanged through `f192258`) passed all **125 native API tests** again on Linux
 with the isolated MoonBit 0.10.10 toolchain. The full log was captured at
-`aigc-spark-preflight/native-api-acceptance.log`; the adjacent
+`aigc-spark-preflight/native-api-acceptance.log`. The adjacent
 `run-native-api-acceptance.mbtx` records the exact command and checks its exit
 code and complete summary.
 
@@ -137,7 +137,7 @@ The first attempt failed because extracted libpq headers were not on the C
 include path. Setting `C_INCLUDE_PATH` to the extracted PostgreSQL headers,
 with corresponding `LIBRARY_PATH` and `LD_LIBRARY_PATH`, resolved that build
 environment issue without modifying dependencies or system packages.
-Warning 92 was disabled, and existing deprecation warnings remain; this is not
+Warning 92 was disabled, and existing deprecation warnings remain. This is not
 the warning-clean release gate. Tests use disposable fixture state, including
 synthetic inventory confined to tests, not a modified physical node report.
 
@@ -158,7 +158,7 @@ inference. A workflow was saved through `/userdata` as `Acceptance Saved.json`.
 
 The test deployment was then restarted. The old pod
 `comfyui-acceptance-6487b97576-v9pqp` was replaced by
-`comfyui-acceptance-55776cb75c-78vpj`; rollout completed successfully. Through a
+`comfyui-acceptance-55776cb75c-78vpj`. Rollout completed successfully. Through a
 new port-forward targeting that exact replacement pod, the saved workflow,
 uploaded PNG and output MP4 were downloaded again. All three compared
 byte-for-byte equal to their pre-restart copies. Evidence files are in the
@@ -169,10 +169,10 @@ PVC, not storage-node loss recovery, tenant isolation or browser authentication.
 The replacement pod's `/ws` endpoint also returned HTTP 101 with the correct
 WebSocket accept value and an initial `status` frame reporting an empty queue.
 The observation was deliberately bounded to three seconds (curl exit 28 after
-the successful upgrade); this is not a complete WebSocket lifecycle test.
+the successful upgrade). This is not a complete WebSocket lifecycle test.
 A `/view` request attempting traversal to `../../../../etc/passwd` returned
 403. These are direct private ComfyUI checks, not bridge authentication tests.
-The now-unused `image-import` and `workspace-volume-inspect` pods were deleted;
+The now-unused `image-import` and `workspace-volume-inspect` pods were deleted.
 the workspace PVC, downloaded caches and registry images were retained.
 
 These checks do not prove authenticated provisioning, tenant isolation,
@@ -183,5 +183,5 @@ tested. The production controller was not upgraded during this follow-up.
 
 The existing compute node has DiskPressure and roughly 436 MiB free on its
 1.8 TiB filesystem. It cannot be treated as ready for new workloads. Its model
-backups and historical temporary files were not deleted; identifying safe
+backups and historical temporary files were not deleted. Identifying safe
 cleanup targets remains necessary before scheduling there.

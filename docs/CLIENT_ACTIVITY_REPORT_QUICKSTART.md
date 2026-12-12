@@ -11,7 +11,7 @@ endpoint and origin-bound token as **Check Request Outcome**.
 1. Configure the existing client normally, then use **Send Selected Text** or
    **Stream Selected Text**. Their bounded metadata journal supplies recent
    attempts, including interrupted requests. It stores at most 20 attempts
-   across all contexts; it is not a complete account history.
+   across all contexts. It is not a complete account history.
 2. Run **LunaNexa: Export Request Activity Report**. Select one or more attempts.
    Only entries for the exact currently configured canonical API base path and
    workspace subject are offered. Picker times use Asia/Shanghai (UTC+08:00).
@@ -20,7 +20,7 @@ endpoint and origin-bound token as **Check Request Outcome**.
    picker explicitly names the API/subject, workload IDs and public audit receipts
    that will be included. Cancel either picker to leave without any status read.
 4. The client reads each selected workload's current status once, sequentially.
-   Progress shows completed/selected checks. Each has a 10-second local deadline;
+   Progress shows completed/selected checks. Each has a 10-second local deadline.
    all 20 selected attempts can therefore take about 200 seconds if every read
    reaches its deadline. A failed check does not hide successful checks for the
    remaining requests. There is no retry, polling, inference POST or cancel POST.
@@ -47,19 +47,19 @@ JSON identifies itself as `lunanexa.client-activity-report.v1`. Each row's
 - `not_found`: the status endpoint returned 404. State is Unknown and terminal is
   null. This does not prove the attempt was never admitted or executed.
 - `check_failed`: the check timed out, was denied, returned invalid data or
-  otherwise failed. State remains Unknown; no usage is invented.
+  otherwise failed. State remains Unknown. No usage is invented.
 
 Input/output units, accelerator milliseconds and queue milliseconds are decimal
 strings when reported. Missing or invalid metrics are JSON null and CSV blank.
 A reported `"0"` is a known zero. Large integer strings are never converted to
 floating-point totals. The JSON summary counts states and each metric's
-reported/missing coverage; it does not sum potentially different model units,
+reported/missing coverage. It does not sum potentially different model units,
 price consumption, infer payment or create an invoice. The scope is selected
 recent client attempts, not an organization, billing period or authoritative
 usage ledger. Save the JSON if exact evidence text matters.
 
 CSV uses UTF-8, quoted text and CRLF records. Formula-like text is prefixed with
-an apostrophe for safer spreadsheet viewing; JSON preserves the original
+an apostrophe for safer spreadsheet viewing. JSON preserves the original
 projected text. Spreadsheet applications can still coerce quoted large numbers
 or IDs: import those columns as text. CSV is a per-row projection and omits
 JSON's aggregate coverage and limitations fields.
@@ -67,7 +67,7 @@ JSON's aggregate coverage and limitations fields.
 Each request is checked separately, so the report is not an atomic snapshot.
 Timestamps are absolute Unix milliseconds, even though picker labels use
 Asia/Shanghai. Public receipts retain the existing client's 512-character,
-single-line bound; they are not independently authenticated by the export.
+single-line bound. They are not independently authenticated by the export.
 Successful status evidence does not recover a lost answer, prove GPU execution,
 show an order/payment association or establish production qualification.
 
@@ -75,7 +75,7 @@ show an order/payment association or establish production qualification.
 
 Cancelling progress aborts the active status read, skips remaining reads and
 opens no report. It never cancels a workload. A newer report command supersedes
-an older report; extension deactivation aborts its pending read. If API base or
+an older report. Extension deactivation aborts its pending read. If API base or
 subject changes while choosing or collecting, subsequent reads stop and the old
 report is discarded. Re-run in the intended context. These actions leave the
 metadata journal unchanged. An ordinary per-row timeout or denial is instead
@@ -110,7 +110,7 @@ This is the bounded client evidence-inspection part of PRD LN09 and
 LUNANEXA-R03, alongside the developer-client receipt/usage inspection in
 `PLAN.md` phase 4b. It does not implement MoonGate commitment association,
 commercial rating or paid-response acceptance. All control-plane, controller,
-scheduler and node code remain MoonBit; the change extends the already shipped
+scheduler and node code remain MoonBit. The change extends the already shipped
 JavaScript VS Code client without adding another backend or CLI.
 
 For a request whose progress notification is gone, see [Cancel a recorded request](RECORDED_REQUEST_CANCELLATION.md).

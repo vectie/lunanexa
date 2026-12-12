@@ -12,7 +12,7 @@ video generation, and ComfyUI output retrieval.
   `sha256:0964a2d8823de7d0a40d3cfa01acd1aa08c3aec632b9b6c25330a158bbe98e73`.
 - The code-only ARM64 runtime is published at
   `moon/h3-runtime-serving@sha256:d9f25180c4cb6a2889f19ee66fbf2db54741f1f382b599c0196c4fcf9f95b0d6`.
-  A GPU pod passed `vllm --version`; this does not prove that H3 weights load.
+  A GPU pod passed `vllm --version`. This does not prove that H3 weights load.
 - The immutable ComfyUI template is `minimax-h3-fl2va-comfyui@20260923-r2`.
   The node-specific media binding ConfigMap uses that exact version. The
   enterprise catalog hides the superseded `20260923` revision.
@@ -27,13 +27,13 @@ workloads were removed before a fresh acceptance run. The legacy
 `minimaxh3-fl2va`, `minimaxh3-ref2va`, `lunaflux-runtime`,
 `comfyui-acceptance`, `comfyui-z-image-spark`, and two zero-replica WebIDE
 Deployments, plus their workload-facing Services, were deleted. Four Spark
-nodes then reported no GPU compute process; the LunaNexa assignment and
+nodes then reported no GPU compute process. The LunaNexa assignment and
 resource-reservation lists were empty. Account, identity, database, portal,
 controller, node agents, model files, persistent volume claims, and user work
 files were not deleted. This reset does not itself validate the new one-click
 pipeline, and the new H3 template remains catalog-only until a fresh launch.
 
-The observations below explain the migration decisions made earlier that day;
+The observations below explain the migration decisions made earlier that day.
 their imperative “Do not create an enabled template yet” was superseded only
 after the catalog/image prerequisites above were implemented. It is **not**
 evidence that the remaining real transfer and generation checks passed.
@@ -72,13 +72,13 @@ source manifest above on 2026-09-23:
 
 These are metadata derivations, not new verification of weight contents or
 registry admission. Place an admitted manifest at the corresponding component
-source root; normal node materialization must still verify each transferred file.
+source root. Normal node materialization must still verify each transferred file.
 
 The live model-source Deployment is on management `ubuntu`, mounts host
 `/data/models`, and serves port 8090 (`lunanexa-model-source` ClusterIP
 `10.43.10.20`). This observation does not establish a direct data-node source.
 Spark node agents currently use
-`http://127.0.0.1:18080/v1/artifacts`; its loopback proxy targets
+`http://127.0.0.1:18080/v1/artifacts`. Its loopback proxy targets
 `lunanexa-control.lunanexa.svc.cluster.local:8080`, and the controller mounts
 `/data/models`. This is a controller-mediated path, not direct S3. Verify actual
 assignment-scoped range responses before a real transfer. Existing FL2VA's runtime
@@ -87,7 +87,7 @@ mount has no canonical source manifest at its root (depth-two name search).
 The functioning H3 image tag is `lunanexa-cache/vllm-omni-h3:20260914`, with
 observed running image ID
 `sha256:c3cbf972d026ba07223135b1d6b603edb980aa3123c1ead1dc918f057f21f4e3`.
-An image ID alone is **not** a verified registry manifest digest; export/publish
+An image ID alone is **not** a verified registry manifest digest. Export/publish
 the cached OCI image and resolve its manifest digest before creating a pinned
 catalog template. Preserve the current `minimaxh3-sm121-patch` and
 `minimaxh3-serving-video-patch` ConfigMap changes, plus FL2VA's
@@ -106,11 +106,11 @@ without reading weight contents.
 The node materializer supports multi-file models using a `modelstore://<directory>`
 artifact URI. The source must expose `lunanexa-source-manifest.json` with:
 
-- `schema_version`: `lunanexa.modelsource.verified.v1`;
-- nonempty `model_id` and immutable `observed_revision`;
+- `schema_version`: `lunanexa.modelsource.verified.v1`.
+- nonempty `model_id` and immutable `observed_revision`.
 - `files`: relative `path`, SHA-256 `sha256`, and Int64 `size` for every file.
 
-The assignment artifact digest is the SHA-256 of the exact manifest bytes;
+The assignment artifact digest is the SHA-256 of the exact manifest bytes.
 its size is the sum of listed file sizes. Use the established model-source
 manifest writer and preserve MoonBit's Int64 JSON representation. Register and
 approve that version through the normal license and model workflow.
@@ -119,12 +119,12 @@ For the existing FL2VA and Ref2VA directories:
 
 1. Inventory the data-node source and existing Spark copies without stopping
    unknown workloads or changing their files.
-2. Produce and verify the canonical manifest at the data source; confirm the
+2. Produce and verify the canonical manifest at the data source. Confirm the
    manifest covers configuration, tokenizer and weight files needed by the
    chosen pinned H3 runtime.
 3. Publish the directory through the configured assignment-authenticated model
    source endpoint, including HTTP Range support. `modelstore://` uses that
-   endpoint; the URI alone is not evidence of direct S3 transport.
+   endpoint. The URI alone is not evidence of direct S3 transport.
 4. Publish an approved template with that manifest digest and byte size.
 5. After fresh resource authorization, reserve the complete exclusive node set
    and issue the signed assignment. The node materializer resumes into
@@ -135,7 +135,7 @@ For the existing FL2VA and Ref2VA directories:
 
 The old `/var/lib/lunanexa-models/minimaxh3/...` directories are **not** automatic
 cache hits. No unchecked symlink or fabricated ready marker should import them.
-The current supported path is verified materialization from the data source;
+The current supported path is verified materialization from the data source.
 a future offline adoption utility must verify every manifest file before
 publishing through the same cache protocol. Avoid downloading a second copy
 until disk capacity and migration scope have been confirmed.
@@ -143,7 +143,7 @@ until disk capacity and migration scope have been confirmed.
 ## Observable preparation stages
 
 The existing node telemetry route now receives per-node, per-deployment samples
-during materialization, not just after a long download completes:
+during materialization, not only after a long download completes:
 
 | Metric | Meaning |
 | --- | --- |
@@ -162,7 +162,7 @@ not advance an operation. These samples contain no local paths or credentials.
 Directory cache reuse verifies the manifest digest and listed file sizes, not
 every weight byte on every reconciliation. Initial materialization verifies
 every file digest. Same-size post-publication corruption needs an explicit
-integrity check/rebuild; do not claim it is detected by the fast reuse check.
+integrity check/rebuild. Do not claim it is detected by the fast reuse check.
 
 ## Cache lifetime
 

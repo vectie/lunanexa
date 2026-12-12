@@ -6,13 +6,13 @@ stand in for the real-cluster gate.
 
 Before `EvidenceBundle.release_ready()` may be accepted, attach:
 
-- results from a clean controller and four enrolled DGX Spark nodes;
-- immutable model/runtime digests and license evidence;
-- concurrency, saturation, cold-start, long-stream, and mixed-workload runs;
-- controller, agent, and runtime restart observations;
-- drain, saturation, bounded queueing, and failover evidence;
-- scans of API responses, assignments, runtime environments, and images;
-- security, operations, and license report references;
+- results from a clean controller and four enrolled DGX Spark nodes.
+- immutable model/runtime digests and license evidence.
+- concurrency, saturation, cold-start, long-stream, and mixed-workload runs.
+- controller, agent, and runtime restart observations.
+- drain, saturation, bounded queueing, and failover evidence.
+- scans of API responses, assignments, runtime environments, and images.
+- security, operations, and license report references.
 - the name of the human accepting the evidence.
 
 The typed gate is fail-closed. In addition to the repository scenario and
@@ -26,16 +26,16 @@ these fields truthfully.
 For the contract-governance slice, attach evidence for each dependency stage:
 
 - two distinct mapped operator identities, including an audit receipt and an
-  expiry-closure run with the configured grace period;
+  expiry-closure run with the configured grace period.
 - a high-value execute/close request rejected for self-approval and approved
-  by a second operator;
-- Effective MasterLease admission gating before issuing a new API key;
+  by a second operator.
+- Effective MasterLease admission gating before issuing a new API key.
 - a settlement draft bound to an immutable ledger-summary digest and a
   violation notification that creates a closure proposal without implicit
-  closure;
+  closure.
 - an approved amendment materialized into a successor packet with the correct
-  `preceding_packet_ref` chain;
-- payment and acceptance obligations, including an overdue reconciliation;
+  `preceding_packet_ref` chain.
+- payment and acceptance obligations, including an overdue reconciliation.
 - tenant-scoped contract-number allocation with idempotent retry evidence and
   the operator governance dashboard projection.
 
@@ -48,6 +48,6 @@ and hardware profile. They are not promises for a changed profile.
 
 Use `lunanexa-evidence recommend` to bind a named run to its capacity and
 service-objective recommendation, then `lunanexa-evidence bundle` to export the
-reviewed evidence bundle. Example typed manifests live under `tests/fixtures`;
+reviewed evidence bundle. Example typed manifests live under `tests/fixtures`.
 production report references and the acceptor name belong in the private
 acceptance channel, not the repository.

@@ -4,7 +4,7 @@
 
 - `192.0.2.176` (`spark-a001-00000001`) and `192.0.2.177`
   (`spark-a002-00000002`) are the **trial** pool. The existing MiniMax H3 and
-  ComfyUI workloads were left running; the public ComfyUI route on port 5005
+  ComfyUI workloads were left running. The public ComfyUI route on port 5005
   remained HTTP 200 during this work. Additional trial apps/models require
   separate readiness and policy checks before being offered.
 - `192.0.2.178` (`spark-a003-00000003`) and `192.0.2.179`
@@ -23,7 +23,7 @@
 The test used the existing `CeShi` account (`ceshi@lunanexa.local`) and a new
 company, **企业专属云 WebIDE 验收** (`organization-example-c`).
 Its Developer workspace grant and lease are limited to one day and to
-`glm-5.3.flash`; no platform-operator role or paid order was granted.
+`glm-5.3.flash`. No platform-operator role or paid order was granted.
 
 In the public enterprise portal (`http://203.0.113.10:5002/enterprise/`):
 
@@ -48,7 +48,7 @@ In the public enterprise portal (`http://203.0.113.10:5002/enterprise/`):
   the source baseline: default 1024 and maximum 131072 output units. A direct
   MoonGate streaming test then produced tool-call deltas and
   `finish_reason: tool_calls`.
-- LunaNexa previously emitted `created` as a string in OpenAI-compatible SSE;
+- LunaNexa previously emitted `created` as a string in OpenAI-compatible SSE.
   Code expected a number. The control image was updated and rolled out with a
   numeric `created`, with regression coverage.
 - On a fresh MoonDesk Code page, the model response could arrive after the
@@ -59,11 +59,11 @@ In the public enterprise portal (`http://203.0.113.10:5002/enterprise/`):
 
 ## Verification and limits
 
-- LunaNexa native MoonBit suite: **1223/1223 passed**; MoonDesk developer-tools
-  JavaScript suite: **9/9 passed**; MoonDesk production build completed.
+- LunaNexa native MoonBit suite: **1223/1223 passed**. MoonDesk developer-tools
+  JavaScript suite: **9/9 passed**. MoonDesk production build completed.
 - Before the final isolation change, GLM `/glm53/health` was HTTP 200 and the
   runtime advertised `GLM-5.3-Flash-EXL3`. That old unauthenticated public
-  proxy route was then removed from the live `operator-4173-proxy` ConfigMap;
+  proxy route was then removed from the live `operator-4173-proxy` ConfigMap.
   `/glm53/health` now returns 404. The operator UI and trial ComfyUI route
   remained HTTP 200, and an authenticated `glm-5.3.flash` inference request
   through LunaNexa remained HTTP 200. The model process on `.178/.179` was not
@@ -73,5 +73,5 @@ In the public enterprise portal (`http://203.0.113.10:5002/enterprise/`):
   not validate purchase, contract, SSH, paid billing, or fully managed
   exclusive-node provisioning.
 - Pool labels and inventory are persistent declarations. Any future Kubernetes
-  workload must still select the intended pool explicitly; these labels alone
+  workload must still select the intended pool explicitly. These labels alone
   do not prevent an arbitrary manifest from targeting another node.

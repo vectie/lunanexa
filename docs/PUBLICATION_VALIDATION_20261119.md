@@ -2,7 +2,7 @@
 
 The pending platform documentation, video transport fixes, teaching studio,
 public site sources and operational utilities were published in separate
-commits. Local `output/`, `tmp/` and Python caches remain excluded; deployment
+commits. Local `output/`, `tmp/` and Python caches remain excluded. Deployment
 captures and image layers were not added to Git.
 
 Validation in this publication pass:
@@ -16,5 +16,5 @@ Validation in this publication pass:
 
 These checks cover source compilation, content consistency and transport
 regressions. They do not establish a fresh browser end-to-end run, GPU service
-qualification or a live deployment. The operational scripts are archived source;
+qualification or a live deployment. The operational scripts are archived source.
 publishing them does not execute them or restart services.

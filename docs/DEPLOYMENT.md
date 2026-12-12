@@ -7,8 +7,8 @@ or conflicting inputs. The management-foundation development overlay
 requires the same signed text configuration.
 
 This guide covers the topology-neutral installation workflow and then uses the
-first named acceptance profile—one management placement with an 8 TB model
-disk at `/data/models` and four DGX Spark compute placements—as a concrete
+first named acceptance profile, one management placement with an 8 TB model
+disk at `/data/models` and four DGX Spark compute placements, as a concrete
 example. That example is not a node-count, co-location, storage-placement or
 network-ingress requirement. The guide covers the currently implemented
 managed model-service path and the management-plane portion of exclusive node
@@ -21,7 +21,7 @@ separate decisions. A host performs compute enrollment only when it is
 explicitly selected and qualified, even if that host also carries management.
 
 Contract-document packet state is stored in management PostgreSQL. File-mode
-development uses `LUNANEXA_CONTRACT_DOCUMENT_PATH`; the supplied manifest sets
+development uses `LUNANEXA_CONTRACT_DOCUMENT_PATH`. The supplied manifest sets
 `/var/lib/lunanexa/contract-documents.json`. Exact DOCX/PDF publication remains
 blocked until the renderer image contains licensed `仿宋_GB2312`, `黑体`, and
 `方正小标宋简体` fonts and passes the 18-page fidelity gate described in
@@ -98,14 +98,14 @@ production users, call the operator-protected
 gate and returns stable blocker codes for notification delivery, observability,
 offline-commerce evidence, exclusive-machine credentials/helper verification,
 artifact verification and guide diagnostics. Do not make the Kubernetes
-liveness probe depend on external providers; use this endpoint from the release
+liveness probe depend on external providers. Use this endpoint from the release
 check after all provider credentials and signed evidence are installed.
 
 ### Contract-governance deployment inputs
 
 The contract governance routes use the same durable contract-document store as
 the packet workflow. Configure the operator mapping as a comma-separated set of
-`operator-ref=token` entries; tokens are host/deployment references and must not
+`operator-ref=token` entries. Tokens are host/deployment references and must not
 be committed:
 
 ```text
@@ -115,11 +115,11 @@ LUNANEXA_CONTRACT_EXPIRY_RECONCILE_INTERVAL_MS=3600000
 LUNANEXA_CONTRACT_EXPIRY_GRACE_DAYS=7
 ```
 
-The threshold is optional; when configured, high-value execute/close actions
+The threshold is optional. When configured, high-value execute/close actions
 require a different mapped operator to approve them. The interval and grace
 period are bounded by the controller and apply to automatic expiry closure.
 Operator-token mapping provides audit attribution only. It is not an IdP,
-tenant-level RBAC system, or a replacement for ingress identity; production
+tenant-level RBAC system, or a replacement for ingress identity. Production
 deployments must still bind the operator reference to the approved identity
 provider and tenant policy. Settlement drafts, invoices, legal approval,
 signatures, notification delivery and ledger reconciliation remain external
@@ -304,15 +304,15 @@ There are two different meanings of “register a node” in this deployment:
 | DGX compute node | Join it as a Kubernetes worker and label it `lunanexa.io/role=gpu` | Enroll it with a one-use bootstrap token and a unique persistent node secret |
 
 These are logical roles, not an assumed count of physical machines. A lab may
-explicitly co-locate management and temporary compute on one host; the
+explicitly co-locate management and temporary compute on one host. The
 production profile may separate them for failure isolation. An access node,
 bastion or jump host is **not** a LunaNexa component and is not required by the
 product. If the operator network requires one, keep it in the operator-owned
-OpenSSH/VPN configuration rather than registering it as management or compute.
+OpenSSH/VPN configuration instead of registering it as management or compute.
 
 For the planned four-DGX acceptance inventory, the safe first-install sequence
 is below. A different explicitly selected inventory ends after its final
-selected compute node; “remaining three” is not a scheduler invariant.
+selected compute node. “remaining three” is not a scheduler invariant.
 
 ```text
 management host ready
@@ -405,18 +405,18 @@ diff, and an unsummarizable or failed diff blocks Preview. Preview does not
 mutate hosts or Kubernetes. Apply remains
 disabled until the scope-specific phrase (`DEPLOY MANAGEMENT`, `ADD COMPUTE`,
 `DEPLOY MANAGEMENT AND COMPUTE`, or `RECONCILE SIMULATION`) is entered. Apply runs only
-the versioned stages in `scripts/deploy/`; there is no interactive terminal
+the versioned stages in `scripts/deploy/`. There is no interactive terminal
 input or free-form command endpoint.
 
 The terminal distinguishes a pre-execution rejection from an unconfirmed
 outcome. A lost connection, malformed or oversized stream, or a stream without
 a valid completion event keeps the bounded, redacted output and shows
 **Outcome unknown**. The command may still be running or may already have
-changed the selected scope; this is not evidence of failure or rollback.
+changed the selected scope. This is not evidence of failure or rollback.
 Inspect the companion terminal and the current Kubernetes/node status, and
 recover manually if needed before considering another Apply. The installer
 never retries automatically. After checking the outcome, explicitly allow a new
-preview; the previous preview and confirmation phrase cannot authorize another
+preview. The previous preview and confirmation phrase cannot authorize another
 Apply. A confirmed command exit, including a failed exit, retains its output.
 
 Prepare the protected local node-material directory in this shape before
@@ -438,7 +438,7 @@ SECRETS/
 ```
 
 Each `bootstrap.json` is the private operator input for
-`lunanexa issue-enrollment-token`; its ID and secret must match that node's two
+`lunanexa issue-enrollment-token`. Its ID and secret must match that node's two
 temporary bootstrap files. The companion inherits `LUNANEXA_ENDPOINT` and
 `LUNANEXA_OPERATOR_TOKEN` from its own protected environment for an apply run.
 The start script never prints either value.
@@ -472,7 +472,7 @@ network-policy.yaml
 protected port-forward access until a reviewed TLS edge exists. Compute scopes
 default to `node-daemonset.yaml`. A host-agent installation declares the
 alternative explicitly by writing exactly `host-systemd` to
-`node-agent-layout`; it then provides these non-secret rendered artifacts:
+`node-agent-layout`. It then provides these non-secret rendered artifacts:
 
 ```text
 node-agent-layout
@@ -484,7 +484,7 @@ admin-settings.json
 The Kubernetes DaemonSet now selects `LUNANEXA_RUNTIME_BACKEND=kubernetes`
 and does not mount a Podman/containerd socket. Include the reviewed resources
 from `deploy/node-kubernetes-rbac.yaml` in the management prerequisites before
-installing compute agents; the compute-only installer does not implicitly create
+installing compute agents. The compute-only installer does not implicitly create
 those namespaces or permissions. Render the ServiceAccount namespaces for the
 selected cluster namespace. Provision a private per-node
 `/etc/lunanexa/kubernetes-runtime.json` from
@@ -493,12 +493,12 @@ agent UID, model cache root and controller source addresses. The agent receives
 a rotating projected Kubernetes token, not a cluster-admin kubeconfig.
 Keep the runtime namespace dedicated to managed inference. This new backend
 still requires live allocation, serving and failure-fencing acceptance before
-production promotion; source-level support is not deployment evidence.
+production promotion. Source-level support is not deployment evidence.
 
 A node that is one half of a validated CX7 pair additionally sets
 `"fabric_address"` in that file to its own address on the private fabric
 (see `docs/CX7_PAIR_TOPOLOGY.md`). A paired assignment arriving at a node that
-declares no fabric address is refused rather than started unable to reach its
+declares no fabric address is refused instead of started unable to reach its
 peer, and nodes that are not part of a pair leave the key out entirely: the
 decoder wants a string, so writing `"fabric_address": null` is refused rather
 than read as "no pair".
@@ -506,7 +506,7 @@ than read as "no pair".
 Each protected per-node directory for that layout additionally contains
 `node.env`, `lunanexa-controller-tunnel.service`, `tunnel-identity`, and
 `tunnel-known-hosts`. The tunnel is a lab-only loopback transport over the
-operator-owned LAN; production still requires the reviewed TLS/mTLS edge.
+operator-owned LAN. Production still requires the reviewed TLS/mTLS edge.
 The installer does not accept a mutable privileged script from the staging
 directory. `/usr/libexec/lunanexa-install-node-material` must be installed
 root-owned in advance, and the SSH account may receive non-interactive sudo
@@ -588,14 +588,14 @@ Do not copy a source checkout or compiler onto a managed GPU worker. Compile on
 the trusted build system and deploy only inventoried runtime artifacts.
 `scripts/deploy/build-node-linux-amd64.sh` therefore refuses an emulated Docker
 daemon and requires a native x86_64 builder. Select a reviewed remote/local
-Docker context with `LUNANEXA_AMD64_DOCKER_CONTEXT`; Apple-silicon binfmt/QEMU
+Docker context with `LUNANEXA_AMD64_DOCKER_CONTEXT`. Apple-silicon binfmt/QEMU
 is not an accepted compiler path because the native MoonBit compiler can abort
 under user-mode emulation.
 
 ### Step 0 — Record the non-secret deployment inventory
 
 Choose the real values before rendering manifests. These examples are shell
-variables for readability; they must not contain credentials:
+variables for readability. They must not contain credentials:
 
 ```sh
 export LUNANEXA_NAMESPACE=lunanexa
@@ -645,7 +645,7 @@ sudo test -d /data/models
 
 Create the LunaNexa and runtime namespaces idempotently, then label the trusted
 ingress and runtime namespaces. The ingress namespace must already belong to
-the installed ingress controller; do not create a lookalike namespace just to
+the installed ingress controller. Do not create a lookalike namespace just to
 satisfy this command:
 
 ```sh
@@ -661,13 +661,13 @@ The production overlay must add
 console and enterprise/workbench workloads before they are applied. The base
 manifests do not supply this selector. If the Kubernetes distribution taints
 its control-plane node with `NoSchedule`, add only the narrow toleration needed
-by these management workloads; do not make GPU workloads tolerate that taint.
+by these management workloads. Do not make GPU workloads tolerate that taint.
 
 ### Step 2 — Install the management plane
 
 Run the repository release gate, build immutable native/browser artifacts, and
 publish deployment-owned controller, console, enterprise/workbench and node
-images. The repository provides a local management-image pipeline; production
+images. The repository provides a local management-image pipeline. Production
 signing, provenance and registry publication still belong to the reviewed OCI
 pipeline:
 
@@ -691,7 +691,7 @@ and a MoonLeaf renderer plus independent scanner path described in
 [OFFLINE_COMMERCE.md](OFFLINE_COMMERCE.md).
 
 Offline artifact readiness is derived from durable runtime proof, not a
-configuration switch. The dispatcher must poll the authenticated claim route;
+configuration switch. The dispatcher must poll the authenticated claim route.
 the controller requires a recent heartbeat and a recent accepted terminal
 result. A stopped or never-proven dispatcher therefore leaves management
 readiness degraded. Configure `LUNANEXA_OFFLINE_TRANSFER_ADAPTER_ENDPOINT`,
@@ -756,7 +756,7 @@ kubectl get node dgx-spark-01 -L lunanexa.io/role
 ```
 
 At this point it is a Kubernetes worker, but it is not yet a LunaNexa compute
-node. Do not label the other three DGX nodes yet; keeping only one eligible GPU
+node. Do not label the other three DGX nodes yet. Keeping only one eligible GPU
 worker makes the first enrollment and acceptance slice easier to audit.
 
 ### Step 4 — Prepare the first DGX host identity
@@ -844,18 +844,18 @@ Do not proceed until the result contains exactly `dgx-spark-01`, its state is
 active, its inventory is truthful, and its heartbeat stays fresh for several
 reconcile intervals. The management node should not appear in this list. After
 successful enrollment, remove the two bootstrap files through the approved
-secret-removal procedure; keep the unique node secret and persisted certificate.
+secret-removal procedure. Keep the unique node secret and persisted certificate.
 
 ### Step 6 — Enroll DGX 2–4 one at a time
 
 For each remaining DGX:
 
-1. join it to Kubernetes;
-2. prepare its host directories, runtime and truthful inventory;
-3. create a new persistent node secret and a new one-use bootstrap token;
-4. label only that host `lunanexa.io/role=gpu`;
-5. wait for its node-agent pod, certificate and fresh heartbeat;
-6. confirm the previously enrolled nodes remain healthy;
+1. join it to Kubernetes.
+2. prepare its host directories, runtime and truthful inventory.
+3. create a new persistent node secret and a new one-use bootstrap token.
+4. label only that host `lunanexa.io/role=gpu`.
+5. wait for its node-agent pod, certificate and fresh heartbeat.
+6. confirm the previously enrolled nodes remain healthy.
 7. remove its consumed bootstrap material.
 
 After the fourth enrollment, `lunanexa nodes` must report four distinct active
@@ -864,7 +864,7 @@ deployment, even if all four heartbeats appear healthy.
 
 ### Step 7 — Register and deploy the first model
 
-Enrollment proves node identity and telemetry; it does not make a model
+Enrollment proves node identity and telemetry. It does not make a model
 deployable. Complete the runtime, model, license, verification, evaluation,
 approval and alias sequence, then use the immutable catalog/intent path in
 section 11:
@@ -888,7 +888,7 @@ node's strict HTTPS runtime mapping.
   runtime containers or exposed through the public API.
 - Keep immutable `s3://bucket/object` references in catalog records and point
   production node agents at the reviewed Moongate S3 HTTPS origin. Node-local
-  SigV4 credentials must be bucket/prefix scoped; assignment, digest, size and
+  SigV4 credentials must be bucket/prefix scoped. Assignment, digest, size and
   detached-signature checks still gate cache publication.
 - Runtime images are immutable OCI images pinned by full SHA-256 digest.
 - Every DGX has a unique node credential. Bootstrap tokens are one-use and
@@ -904,14 +904,14 @@ node's strict HTTPS runtime mapping.
 ### Management node
 
 - Linux host with the 8 TB filesystem already formatted and mounted at
-  `/data/models`;
-- a supported Kubernetes control plane and persistent storage provisioner;
-- ingress-nginx or an equivalent identity-aware TLS ingress;
-- OCI build/publish tooling and Cosign;
-- an OCI registry reachable by every DGX;
-- a certificate authority, secret manager and backup target;
+  `/data/models`.
+- a supported Kubernetes control plane and persistent storage provisioner.
+- ingress-nginx or an equivalent identity-aware TLS ingress.
+- OCI build/publish tooling and Cosign.
+- an OCI registry reachable by every DGX.
+- a certificate authority, secret manager and backup target.
 - a service-mesh or node-local proxy able to establish mTLS from every DGX to
-  the management plane;
+  the management plane.
 - DNS records for the LunaNexa API/UI, registry and runtime
   endpoints.
 
@@ -932,20 +932,20 @@ LunaNexa install.
 
 Each DGX needs:
 
-- a unique, stable Kubernetes node name such as `dgx-spark-01`;
-- the NVIDIA driver/toolkit required by the approved runtime image;
+- a unique, stable Kubernetes node name such as `dgx-spark-01`.
+- the NVIDIA driver/toolkit required by the approved runtime image.
 - the existing Kubernetes/containerd runtime and NVIDIA DRA device class
-  `gpu.nvidia.com` for the managed Kubernetes backend; no additional Podman or
-  Docker daemon/socket is required for that backend;
+  `gpu.nvidia.com` for the managed Kubernetes backend. No additional Podman or
+  Docker daemon/socket is required for that backend.
 - the root-owned `/usr/libexec/lunanexa-lease-helper` and unprivileged fixed
   client `/usr/libexec/lunanexa-lease-helper-client` for the recommended host
   systemd deployment, or a separately reviewed socket adapter when the node
-  agent runs in Kubernetes;
+  agent runs in Kubernetes.
 - a dedicated managed-runtime namespace, scoped Kubernetes API credentials,
-  and reviewed controller-to-runtime network routes;
-- host directories `/etc/lunanexa` and `/var/lib/lunanexa`;
+  and reviewed controller-to-runtime network routes.
+- host directories `/etc/lunanexa` and `/var/lib/lunanexa`.
 - network access to the controller, artifact HTTPS endpoint, OCI registry and
-  approved runtime route only;
+  approved runtime route only.
 - synchronized time. Heartbeats outside the controller replay window are
   rejected.
 
@@ -954,33 +954,33 @@ paths for configuration/state and a projected Kubernetes token, and does not
 mount an engine socket. Confirm that its non-root process identity can read the
 configuration files and write the pre-created `/var/lib/lunanexa` directory.
 Prepare `deploy/node-kubernetes-rbac.yaml` and the per-node
-`deploy/kubernetes-runtime.example.json`; node identity and model-cache paths
+`deploy/kubernetes-runtime.example.json`. Node identity and model-cache paths
 must match the agent configuration. The Role grants create/get/delete for
 Pods, NetworkPolicies and ResourceClaimTemplates in the dedicated runtime
 namespace, plus patch for Pods. The adapter restricts PATCH to a UID-conditional
-`activeDeadlineSeconds=1` stop request; it does not expose arbitrary patching.
+`activeDeadlineSeconds=1` stop request. It does not expose arbitrary patching.
 Upgrade this Role before the node binary. Stop/expiry first asks kubelet to end
 the workload, retains the Pod until explicit original-container exit reports
 are durable, then deletes resources. A missing Pod is not exit proof and may
-require operator investigation; never clear its journal to release capacity.
+require operator investigation. Never clear its journal to release capacity.
 Serving Pods receive neither this API token nor model-download
 credentials. Model bytes are materialized and verified before a read-only
 file mount is exposed to the runtime.
 
 `controller_addresses` contains exact private IPv4 **source addresses seen by
-the runtime**, not merely the management host's advertised address. For a
+the runtime**, not only the management host's advertised address. For a
 host-based controller, inspect `ip route get POD_IP`: an overlay route can select
 a different source address. Validate actual connectivity and allow only the
-required `/32` sources and runtime port; do not open the whole Pod CIDR to fix a
+required `/32` sources and runtime port. Do not open the whole Pod CIDR to fix a
 connection failure. A Pod's readiness probe does not prove that the controller
 can reach it. Controller source addresses can be updated in the persisted
-runtime journal only after all owned resources have been confirmed deleted;
+runtime journal only after all owned resources have been confirmed deleted.
 the owner nonce, node identity, namespace and cache boundaries are retained.
 Drain through the controller and wait for cleanup before changing this policy.
 Never remove the journal to bypass ownership checks.
 
 The legacy `oci` backend remains available for explicitly selected standalone
-deployments; only that backend requires an allowlisted Podman/Docker engine,
+deployments. Only that backend requires an allowlisted Podman/Docker engine,
 protected socket and pre-created `lunanexa-runtime` network. It is not a
 prerequisite for the managed Kubernetes/containerd path.
 
@@ -1007,7 +1007,7 @@ socket, URL or local metadata store is not readiness evidence. Provide the
 optional `lunanexa-machine-readiness` Secret only after verification. Its data
 keys are `credential-issuer-readiness-path`,
 `credential-issuer-readiness-secret`, `machine-helper-readiness-path`, and
-`machine-helper-readiness-secret`; the referenced canonical JSON documents are
+`machine-helper-readiness-secret`. The referenced canonical JSON documents are
 mounted below `/etc/lunanexa/machine-readiness`. Evidence expires after at most
 24 hours and must be regenerated by the deployment's health/drill automation.
 The running controller checks the mounted SSH issuer document every 30 seconds.
@@ -1041,11 +1041,11 @@ Generate the helper receipt key with at least 32 random bytes and provision the
 same value into the controller-only `lease-helper-receipt-secret` Secret key.
 It must be distinct from operator, inference, node-auth, assignment, exclusive
 lease, credential-issuer, guide, audit, monitoring and callback secrets. The
-root helper reads `/etc/lunanexa-root/lease-helper-receipt-key`; this directory
+root helper reads `/etc/lunanexa-root/lease-helper-receipt-key`. This directory
 is deliberately outside the `/etc/lunanexa` hostPath mounted into the non-root
 node-agent pod. Never add the helper key to `lunanexa-node-config`, node env, or
 the DaemonSet. The controller verifies helper evidence but cannot invoke the
-root helper; the node agent can forward a receipt but cannot forge its MAC.
+root helper. The node agent can forward a receipt but cannot forge its MAC.
 Set `LUNANEXA_MACHINE_HELPER_NODE_SCOPE` (manifest substitution
 `${MACHINE_HELPER_NODE_SCOPE}`) to the exact fleet identifier signed into the
 retained evidence. Evidence for another fleet is rejected even when its key,
@@ -1055,7 +1055,7 @@ readiness can become green.
 The same root-only key authenticates every privileged input action. Each node
 lease response carries bounded controller-issued MACs for the exact provision,
 revoke, sanitize and quarantine actions of that lease generation. The fixed
-client passes one through `--authorization`; the root helper verifies the
+client passes one through `--authorization`. The root helper verifies the
 complete typed action and rejects expired, mutated or higher/lower-generation
 arguments before touching host state. Wildcard sudo argv without this valid
 action capability is not authority.
@@ -1064,11 +1064,11 @@ The management controller also requires independent Secret keys
 `credential-handoff-issuer-secret`, `client-handoff-issuer-secret` and
 `guide-diagnostics-token`, each at least 32 bytes and distinct from every
 authority above. The first two derive separate opaque, single-use,
-subject-bound machine and desktop handoff capabilities; the latter authorizes
+subject-bound machine and desktop handoff capabilities. The latter authorizes
 only the aggregate guide route and is not an operator bearer.
 
 Credential issuer readiness names the exact checked issuer origin. Every
-handoff redirect must use that same scheme, host and port; an operator-provided
+handoff redirect must use that same scheme, host and port. An operator-provided
 redirect for another HTTPS origin is rejected even while the issuer health
 evidence is current.
 
@@ -1076,7 +1076,7 @@ evidence is current.
 
 Multiple approved WebIDEs (MoonDesk, ComfyUI, MoonRobo, and MoonTown) may coexist. Set
 `LUNANEXA_CLIENT_LAUNCH_CATALOG_JSON` to an
-array of `ClientLaunchConfig` objects; the first entry remains the legacy
+array of `ClientLaunchConfig` objects. The first entry remains the legacy
 `GET /v1/portal/self/client` default. The portal uses authenticated
 `GET /v1/portal/self/clients` to select one client. IDs are unique, the catalog
 is bounded to 32 entries, and each client's handoff/redemption uses its own
@@ -1129,7 +1129,7 @@ and the portal, management console and docs retain `/user/`, `/mana/` and
 prefix and strip that prefix at the ingress before forwarding to its private
 WebIDE gateway. The origin setting still contains only scheme, host and port.
 For a `comfyui` WebIDE gateway, omitting `LUNANEXA_WEBIDE_PUBLIC_BASE_PATH`
-defaults to `/comfyui`; an explicit different prefix is rejected at startup.
+defaults to `/comfyui`. An explicit different prefix is rejected at startup.
 Publish its portal launch URI as `/comfyui/connect` and route both
 `/comfyui` and `/comfyui/` through that gateway when adding a managed
 instance. Multiple tenant instances need tenant-aware authorization and
@@ -1137,10 +1137,10 @@ upstream selection behind this one product prefix, not competing root routes.
 The ComfyUI frontend image must be built/configured for this base path: asset,
 API, upload/download and WebSocket URLs must resolve below `/comfyui/`.
 Before publishing a managed instance, test its editor, queue, progress socket,
-template loading and result download through the public path; a healthy pod
+template loading and result download through the public path. A healthy pod
 alone is not proof that the prefixed browser UI works.
 An independently deployed ComfyUI instance such as the existing `:5005`
-trial is outside this shared-origin rule; it is not silently repointed.
+trial is outside this shared-origin rule. It is not silently repointed.
 
 Do not set the ComfyUI launch URI to its raw `8188` listener: it must be a
 qualified single-use handoff bridge with workspace isolation, lease-aware HTTP
@@ -1151,7 +1151,7 @@ and physical media-runtime acceptance gates. No production catalog entry is
 automatically added by this change.
 
 MoonRobo uses its existing native `serve` host and Rabbita cockpit from
-`../moonrobo`; LunaNexa does not import MoonRobo source. Its catalog launch URI
+`../moonrobo`. LunaNexa does not import MoonRobo source. Its catalog launch URI
 also points at a dedicated WebIDE gateway, never the raw MoonRobo port. Run one
 CPU-only, pinned MoonRobo image and persistent RoboBook volume per subject,
 organization and project on the workspace-host role. A representative
@@ -1177,7 +1177,7 @@ each user's RoboBook under `/workspace/robobook`. Set
 `LUNANEXA_WEBIDE_PUBLIC_ORIGIN` matching the catalog launch origin. Its native
 `/__moonrobo_health` route is the pod readiness probe. The gateway performs the
 same single-use redemption, per-request lease check and session isolation as
-the other WebIDEs; it forwards MoonRobo HTTP routes only to that user's private
+the other WebIDEs. It forwards MoonRobo HTTP routes only to that user's private
 pod. The hosted profile has no GPU, hardware SDK, bridge sidecar, or robot
 device access. Physical robot operation requires a separately qualified
 MoonRobo runtime and authority path outside the shared hosted workspace.
@@ -1216,15 +1216,15 @@ kubectl apply --dry-run=client -f deploy/local/hosted-moontown.yaml
 ```
 
 Inspect the rendered YAML to confirm that all example digests and placeholders
-were replaced; only then apply it to the intended cluster. The example contains
+were replaced. Only then apply it to the intended cluster. The example contains
 no live cluster address, credential,
 account ID or baked image digest. Keep the rendered file and live secrets out
 of Git. Compose it with the platform's WebIDE egress policy: the gateway needs
-DNS, Kubernetes API, controller and only its private workspace endpoints; do
+DNS, Kubernetes API, controller and only its private workspace endpoints. Do
 not apply a workspace-only egress deny rule that blocks grant redemption.
 MoonTown's own `scripts/package-hosted-webide.mbtx` packages its
-native desktop, miniapp and UI into a Linux amd64 OCI image; package the
-MoonClaw/MoonGate companion independently rather than embedding a model.
+native desktop, miniapp and UI into a Linux amd64 OCI image. Package the
+MoonClaw/MoonGate companion independently instead of embedding a model.
 
 Set these controller values in the production overlay:
 
@@ -1264,7 +1264,7 @@ listing and inference fail immediately.
 Copy `deploy/lunanexa-node.env.example` to `/etc/lunanexa/node.env`, replace
 every example endpoint/identifier, and install the referenced host credentials
 separately. The credential issuer stages exactly one public SSH certificate/key
-line at `/run/lunanexa/lease-credentials/LEASE_ID.authorized_keys`; the helper
+line at `/run/lunanexa/lease-credentials/LEASE_ID.authorized_keys`. The helper
 consumes it without accepting a controller-provided path and removes it during
 sanitization. The dedicated lease user must have no writable path outside its
 home and rootless runtime storage. Configure and test per-user temporary/mount
@@ -1279,14 +1279,14 @@ image digest and the source and browser checksums before publishing.
 
 Update both the gateway's configured launch profile and every existing
 workspace deployment for that application. Updating only the profile leaves
-running workspaces stale; updating only a Pod lets the next handoff restore
+running workspaces stale. Updating only a Pod lets the next handoff restore
 the older configured image. Restart gateways that load their configuration at
 startup, and preserve each workspace's volume, grants and companion services.
 Back up the prior configuration and deployment before guarded replacements.
 
 Check the served index against the built artifact, application readiness,
 public asset/API paths, and a fresh authenticated card launch. Application
-asset packs belong in their owning application's image or user workspace;
+asset packs belong in their owning application's image or user workspace.
 LunaNexa must not install them on managed inference nodes. See each product's
 packaging instructions for optional digital models and first-use data.
 
@@ -1304,14 +1304,14 @@ local proxy, but it does not currently load an X.509 client key into its native
 HTTP transport. Deploy one of these patterns:
 
 1. a node-local sidecar listening on `127.0.0.1` that establishes mTLS to the
-   management service; or
+   management service. Or
 2. an equivalent service-mesh path that transparently authenticates and
    encrypts node traffic.
 
 Set the node's `controller-endpoint` to the protected endpoint for that pattern.
 The per-node `Node` credential, heartbeat HMAC and replay fence remain required
 inside the mTLS channel. The enrollment certificate record does not replace
-transport TLS configuration. The base DaemonSet does not include this proxy;
+transport TLS configuration. The base DaemonSet does not include this proxy.
 add it in the reviewed production overlay. Do not make the public ingress
 accept unauthenticated node traffic as a workaround.
 
@@ -1328,7 +1328,7 @@ sh scripts/build-browser-bundles.sh
 Build controller, node, console and workbench images in the deployment-owned
 image pipeline. `images/Containerfile.control`,
 `images/Containerfile.control-runtime`, and `images/Containerfile.web` cover the
-management artifacts; the runtime-only control file is for a reviewed native-
+management artifacts. The runtime-only control file is for a reviewed native-
 amd64 build handoff when an ARM workstation cannot execute the toolchain under
 emulation. Bundle the allowlisted Cosign binary in production controller and
 node images. Sign each image, publish it to the private registry, and record its
@@ -1345,11 +1345,11 @@ docker buildx build --load --platform linux/amd64 \
 ```
 
 The existing toolchain staging and runtime-base prerequisites still apply.
-`scripts/deploy/build-management-images.sh` passes this context automatically;
+`scripts/deploy/build-management-images.sh` passes this context automatically.
 set `LUNANEXA_MOONLEAF_SOURCE` to select a different reviewed checkout. Record both
 Git revisions in build provenance. The container uses `images/control.moon.work`
 with `/src` and `/moonleaf`, not the caller's local `moon.work`. Local credentials,
-private fonts and test evidence are excluded from the default context; OFL
+private fonts and test evidence are excluded from the default context. OFL
 licenses/configuration and contract templates remain included. The sibling
 context is copied through an explicit source-directory allowlist.
 
@@ -1366,7 +1366,7 @@ with a production value.
 
 ### Model storage and direct S3 materialization
 
-Use an immutable object layout in the Moongate-routed S3-compatible store; for
+Use an immutable object layout in the Moongate-routed S3-compatible store. For
 example:
 
 ```text
@@ -1390,10 +1390,10 @@ optional STS token.
 
 Before registration:
 
-1. calculate and record the complete SHA-256 digest and byte size;
-2. sign the blob with the deployment artifact-signing authority;
-3. store the detached signature beside the blob;
-4. verify the signature from a clean host;
+1. calculate and record the complete SHA-256 digest and byte size.
+2. sign the blob with the deployment artifact-signing authority.
+3. store the detached signature beside the blob.
+4. verify the signature from a clean host.
 5. retain license, provenance and evaluation evidence outside the model blob.
 
 Set the node ConfigMap `artifact-endpoint` to the reviewed Moongate S3 origin,
@@ -1441,8 +1441,8 @@ Replace `MANAGEMENT_NODE` with the real Kubernetes node name. Add a reviewed
 deployment overlay with:
 
 - topology/affinity appropriate to the external HA control-plane profile for
-  the controller, console and workbench;
-- `nodeSelector: {lunanexa.io/role: gpu}` for the node-agent DaemonSet;
+  the controller, console and workbench.
+- `nodeSelector: {lunanexa.io/role: gpu}` for the node-agent DaemonSet.
 - tolerations only for the taints deliberately assigned to those nodes.
 
 This overlay is required: the base manifests do not currently enforce these
@@ -1474,7 +1474,7 @@ selectors are required before the default-deny policy permits their pull calls
 to controller port 8080. This does not grant the controller arbitrary outbound
 provider access.
 
-If services use host addresses rather than namespaces, replace the namespace
+If services use host addresses instead of namespaces, replace the namespace
 selectors with narrowly scoped `ipBlock` rules. Never add unrestricted egress.
 
 ## 7. Provision secrets and trust
@@ -1486,18 +1486,18 @@ manifests and literal values are intentionally absent from the repository.
 
 The `lunanexa-control-credentials` Secret must provide:
 
-- `runtime-token`;
-- `operator-token`;
-- `inference-token`;
-- `audit-token`;
-- `monitoring-token`;
-- `assignment-signing-secret`;
-- `catalog-signing-secret`;
+- `runtime-token`.
+- `operator-token`.
+- `inference-token`.
+- `audit-token`.
+- `monitoring-token`.
+- `assignment-signing-secret`.
+- `catalog-signing-secret`.
 - `machine-commerce-signing-secret` (at least 32 random bytes, used only to
-  bind tenant, SKU, model, price and expiry into immutable machine quotes);
-- `exclusive-lease-signing-secret`;
+  bind tenant, SKU, model, price and expiry into immutable machine quotes).
+- `exclusive-lease-signing-secret`.
 - `provider-callback-secret` (at least 32 random bytes, independent of every
-  other signing authority);
+  other signing authority).
 - `api-key-issuer-secret` (at least 32 random bytes, independent of every other
   signing authority).
 - `account-session-issuer-secret` (at least 32 random bytes, independent of the
@@ -1517,7 +1517,7 @@ Set `LUNANEXA_PROVIDER_CALLBACK_NAME` and
 the approved provider. The adapter signs the raw callback body and the provider,
 environment, event ID and millisecond timestamp headers with
 `provider-callback-secret`. Rotate this key through a reviewed dual-delivery
-window at the ingress; never reuse the test-only LunaFide MAC. Configure
+window at the ingress. Never reuse the test-only LunaFide MAC. Configure
 `LUNANEXA_EXCLUSIVE_LEASE_PRICE_PER_SECOND_MINOR`,
 `LUNANEXA_BILLING_CURRENCY`, and `LUNANEXA_BILLING_SCALE` before enabling hard
 budgets. A zero unit price is suitable only for an explicitly free/internal
@@ -1539,7 +1539,7 @@ The MAC input is the UTF-8 string
 The listener allows at most five minutes of clock skew, binds the body fields
 back to the authenticated headers, and stores the callback ID for replay.
 Payment, tax-invoice, identity and qualified-signature adapters use the same
-transport. Do not send `signature_verified` to an operator endpoint; those
+transport. Do not send `signature_verified` to an operator endpoint. Those
 routes fail with `VerifiedTransportRequired`.
 
 Configure `LUNANEXA_COMMERCIAL_PROVIDER_ADAPTER_TOKEN` as an independent
@@ -1548,9 +1548,9 @@ Configure `LUNANEXA_COMMERCIAL_PROVIDER_ADAPTER_TOKEN` as an independent
 ceremony creation at
 `POST /internal/v1/commercial-provider/dispatch-receipts`. It must use the
 configured `LUNANEXA_PROVIDER_CALLBACK_NAME` and
-`LUNANEXA_PROVIDER_CALLBACK_ENVIRONMENT`; a matching callback secret is
+`LUNANEXA_PROVIDER_CALLBACK_ENVIRONMENT`. A matching callback secret is
 mandatory. Set `LUNANEXA_COMMERCIAL_PROVIDER_ACTION_ORIGIN` to the exact HTTPS
-origin allowed for checkout and signing actions; receipts outside that origin
+origin allowed for checkout and signing actions. Receipts outside that origin
 are rejected. Partial configuration keeps `/v1/readiness` red with
 `CommercialProviderAdapterUnavailable` and customer payment/signature requests
 fail closed. Never reuse this token as an operator, inference, callback,
@@ -1577,7 +1577,7 @@ pulls `GET /internal/v1/credential-issuer/requests` and posts the origin-bound
 ceremony receipt to
 `POST /internal/v1/credential-issuer/dispatch-receipts`. Both that token and a
 valid signed `LUNANEXA_CREDENTIAL_ISSUER_READINESS_PATH` document are required
-for `credential_broker_configured=true`; repository code or an operator-entered
+for `credential_broker_configured=true`. Repository code or an operator-entered
 redirect alone never makes production readiness green.
 
 ### TLS and Cosign trust
@@ -1587,7 +1587,7 @@ administrator-validated Sigstore trusted material and set
 `LUNANEXA_COSIGN_TRUSTED_ROOT_PATH` to its absolute file path. The node passes
 that reference explicitly to `cosign verify-blob --trusted-root`, alongside the
 configured public key and bundle. This avoids implicit writable TUF cache
-initialization; it does not disable bundle or transparency-log verification.
+initialization. It does not disable bundle or transparency-log verification.
 Refresh the mounted trusted material through the deployment's verified trust
 update process. Do not put tenant-supplied trust files in this location.
 When omitted, Cosign retains its default trust-loading behavior, which may
@@ -1596,9 +1596,9 @@ backward compatibility, not a claim that the default works in a read-only Pod.
 
 Provision:
 
-- `lunanexa-ingress-tls` for the public TLS endpoint;
-- `lunanexa-client-ca` for ingress client-certificate validation;
-- `lunanexa-cosign-trust` containing `cosign.pub`;
+- `lunanexa-ingress-tls` for the public TLS endpoint.
+- `lunanexa-client-ca` for ingress client-certificate validation.
+- `lunanexa-cosign-trust` containing `cosign.pub`.
 - the same read-only artifact verification public key on each selected compute
   host.
 
@@ -1622,7 +1622,7 @@ For users without a corporate directory, deploy the LunaNexa-operated Keycloak
 registration, verified email, recovery, TOTP and the exact operator/enterprise
 OIDC clients on a separate identity namespace. It requires a digest-pinned
 Keycloak image, external HA PostgreSQL, SMTP, TLS and a reviewed identity
-gateway; none of those external runtime checks is replaced by manifest tests.
+gateway. None of those external runtime checks is replaced by manifest tests.
 
 ## 8. Prepare each selected compute host
 
@@ -1679,21 +1679,21 @@ Example inventory for `dgx-spark-01`:
 Inventory must be generated from the real host. Do not copy memory or device
 values from this example without verifying them. Live utilization, used/total
 GPU memory, maximum temperature and aggregate power come from the fixed
-`nvidia-smi` sensor query; labels cannot override those measurements.
+`nvidia-smi` sensor query. Labels cannot override those measurements.
 `lunanexa.io/region` is a trusted placement input for customer machine SKUs.
-Missing or mismatched region labels make that node unavailable to quoting; a
+Missing or mismatched region labels make that node unavailable to quoting. A
 customer can never supply or override this label.
 
 ## 9. Render and apply the management plane
 
 Render a private overlay that replaces:
 
-- all image digests and registry names;
-- controller epoch and runtime/model digests;
-- controller artifact base and strict runtime endpoints;
-- TLS hostname and namespace placeholders;
-- storage class and PVC requirements;
-- the management/GPU node selectors;
+- all image digests and registry names.
+- controller epoch and runtime/model digests.
+- controller artifact base and strict runtime endpoints.
+- TLS hostname and namespace placeholders.
+- storage class and PVC requirements.
+- the management/GPU node selectors.
 - any deployment-specific network-policy addresses.
 
 The optional legacy GLM lifecycle adapter is site-specific. If enabled, put
@@ -1712,7 +1712,7 @@ deployed.
 Review `deploy/admin-settings.example.json` as an operator-owned artifact,
 increment its `generation` for every approved policy change, and place it in
 the `lunanexa-admin-settings` ConfigMap. The same read-only document is mounted
-by the controller and all node agents. Enterprise users cannot mutate it; their
+by the controller and all node agents. Enterprise users cannot mutate it. Their
 request choices are bounded by it, while locale and editor presentation remain
 browser-local. See [settings authority](SETTINGS_AUTHORITY.md) for the complete
 ownership table and validation limits. Preserve the example's JSON types:
@@ -1731,18 +1731,18 @@ The command must return no unresolved production placeholder. Apply in this
 order:
 
 1. namespace labels, service accounts, PVC, ConfigMaps and secret-provider
-   resources derived from `deploy/prerequisites.yaml`;
-2. for local development only, PostgreSQL from `deploy/postgres.yaml`; for
+   resources derived from `deploy/prerequisites.yaml`.
+2. for local development only, PostgreSQL from `deploy/postgres.yaml`. For
    production, an approved external HA PostgreSQL service with verified TLS,
    synchronous replication, automated failover and tested backups, then run
-   the `cmd/database` migration check;
+   the `cmd/database` migration check.
 3. private model-source adapter from `deploy/model-source.yaml`, including its
-   dedicated authority and durable import-state PVC;
-4. controller from `deploy/controller.yaml`;
+   dedicated authority and durable import-state PVC.
+4. controller from `deploy/controller.yaml`.
 5. console, enterprise/workbench and any explicitly reviewed public-site
-   gateways;
-6. network policies;
-7. ingress;
+   gateways.
+6. network policies.
+7. ingress.
 8. the node-agent DaemonSet after the first DGX has been prepared.
 
 Check the management plane before enrollment:
@@ -1767,10 +1767,10 @@ The controller Deployment intentionally has three processes but one ready
 writer. Standbys wait on PostgreSQL advisory leadership and do not bind the
 HTTP port. After leader loss, one standby increments the database fencing token,
 restores all authoritative snapshots, and becomes ready. A rollout may briefly
-report two non-ready standbys; this is expected and must not be "fixed" by
+report two non-ready standbys. This is expected and must not be "fixed" by
 making every replica writable. See [PostgreSQL management database](DATABASE.md).
 
-Client-certificate options depend on the chosen identity system; supply them
+Client-certificate options depend on the chosen identity system. Supply them
 without putting private-key material in shell history.
 
 ## 10. Enroll the DGX nodes
@@ -1862,16 +1862,16 @@ The same governed deployment is available from the Rabbita console after the
 management plane is reachable:
 
 1. open the console through the trusted TLS ingress and expand **Controller
-   connection**;
+   connection**.
 2. enter the operator and audit credentials from the deployment secret
-   provider, then select **Connect and refresh**;
+   provider, then select **Connect and refresh**.
 3. on **Overview**, require all four **Deployment launchpad** checks to be
-   green;
-4. select **Open one-click deployment**;
+   green.
+4. select **Open one-click deployment**.
 5. choose the approved immutable template and enter a unique service name. The
-   console displays fixed one-machine capacity and provides no replica control;
+   console displays fixed one-machine capacity and provides no replica control.
 6. select **Deploy model service** once. The controller performs the
-   authoritative preflight and creates one durable, idempotent operation;
+   authoritative preflight and creates one durable, idempotent operation.
 7. follow the operation in **Service operations** until it is ready, then
    promote it if the template requires explicit promotion. A blocked operation
    shows its preflight findings. If the submission result is unknown, check
@@ -1890,13 +1890,13 @@ deployment-specific trust and human approval.
 The dry-run plan must be executable and name only eligible capacity. After the
 deployment is accepted, verify:
 
-- only the selected DGX downloads the model;
-- the cache entry matches the declared size, digest and signature;
+- only the selected DGX downloads the model.
+- the cache entry matches the declared size, digest and signature.
 - the runtime receives a read-only mount at
-  `/var/lib/lunanexa/model/model`;
+  `/var/lib/lunanexa/model/model`.
 - no node credential or logical object reference appears in the runtime
-  environment;
-- the node heartbeat reports the deployment only after runtime health succeeds;
+  environment.
+- the node heartbeat reports the deployment only after runtime health succeeds.
 - inference routing reaches the endpoint mapped to that DGX.
 
 Do not pre-copy the model to the other three nodes. Their caches should remain
@@ -1915,10 +1915,10 @@ lunanexa terminate-node-lease LEASE_ID GENERATION operator-request
 
 Before submitting the example, replace its unique identifiers and both lease
 timestamps. The repository deliberately does not ship a moving or silently
-valid login window; `starts_unix_ms` must be current/future and
+valid login window. `starts_unix_ms` must be current/future and
 `expires_unix_ms` must be later.
 
-Each non-terminal lease owns one machine and one subject; the lease authority
+Each non-terminal lease owns one machine and one subject. The lease authority
 rejects a second lease on that node. The lease body contains a validated
 username and an `ssh-cert:` or `secret:`
 reference. It never contains a password, private key or certificate value.
@@ -1926,7 +1926,7 @@ reference. It never contains a password, private key or certificate value.
 Reservation fences and cordons the selected node but does not immediately
 create login access. The authenticated node poll advances to `Provisioning`
 only after desired assignments and heartbeat-observed runtimes are empty. The
-generic operator transition endpoint is fail-closed; `Active` and `Completed`
+generic operator transition endpoint is fail-closed. `Active` and `Completed`
 require fresh node-helper evidence.
 
 Natural expiry is reconciled when the node polls. The termination command and
@@ -1946,21 +1946,21 @@ selected by the deployment profile.
 Before production use, record evidence that:
 
 - every node in the named acceptance inventory has a distinct credential and
-  truthful inventory;
+  truthful inventory.
 - TLS client identity, controller-to-node authority and heartbeat replay fences
-  reject invalid callers;
-- controller state survives restart under a higher fencing epoch;
-- an approved model deploys to exactly one selected compute node;
-- digest/signature failure prevents runtime launch;
-- an unlicensed or failed-evaluation model is blocked before assignment;
-- draining one node prevents new placement there;
+  reject invalid callers.
+- controller state survives restart under a higher fencing epoch.
+- an approved model deploys to exactly one selected compute node.
+- digest/signature failure prevents runtime launch.
+- an unlicensed or failed-evaluation model is blocked before assignment.
+- draining one node prevents new placement there.
 - natural expiry and early termination kill tenant work, remove the dedicated
   account/home/access material/runtime objects, reject forged evidence, and
-  keep an unclean node quarantined;
-- strict runtime routing cannot reach an unmapped node;
+  keep an unclean node quarantined.
+- strict runtime routing cannot reach an unmapped node.
 - prompts, outputs, secrets, internal paths and node addresses do not appear in
-  public responses or ordinary logs;
-- backup and clean-host restore meet the declared RPO/RTO;
+  public responses or ordinary logs.
+- backup and clean-host restore meet the declared RPO/RTO.
 - measured accelerator performance and model-license acceptance have named
   human approval for the selected profile.
 
@@ -1985,13 +1985,13 @@ replace the named physical-cluster acceptance campaign.
 
 Back up all controller snapshots together:
 
-- controller/audit;
-- registry;
-- enrollment/certificate authority state;
-- scheduler/quota state;
-- telemetry evidence;
-- workspace authority and admission state;
-- model-service deployment operations;
+- controller/audit.
+- registry.
+- enrollment/certificate authority state.
+- scheduler/quota state.
+- telemetry evidence.
+- workspace authority and admission state.
+- model-service deployment operations.
 - exclusive-node lease authority.
 
 Back up `/data/models` separately by immutable digest, including detached
@@ -2007,15 +2007,15 @@ backup of this deployment.
 
 For an upgrade:
 
-1. fence the previous controller;
-2. back up and verify state;
-3. deploy the new controller in reconciliation-only mode with a higher epoch;
-4. inspect `lunanexa recovery-plan`;
-5. enable mutations after node reconciliation;
+1. fence the previous controller.
+2. back up and verify state.
+3. deploy the new controller in reconciliation-only mode with a higher epoch.
+4. inspect `lunanexa recovery-plan`.
+5. enable mutations after node reconciliation.
 6. cordon and upgrade one DGX agent at a time.
 
 Rollback is permitted only when on-disk schemas remain compatible. A rolled-
-back controller still needs a newer epoch; never reuse an older fencing epoch.
+back controller still needs a newer epoch. Never reuse an older fencing epoch.
 
 ## 15. Common deployment failures
 

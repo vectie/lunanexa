@@ -34,7 +34,7 @@ the program starts. Keep inputs stable while reading.
 - Credits, debits and adjustments match by exact entry_id in an independent
   `ledger` identity namespace. A new credit appears separately from its charge.
   Changing a charge's event binding can produce an added event and a changed or
-  removed old event, rather than concealing the binding change.
+  removed old event, instead of concealing the binding change.
 - Equality compares every field of the joined UsageReportRow, including money,
   labels, rate-card version, reason, workload, entry links, time and observation
   availability. Hidden node/actor/legal metadata is not part of this view.
@@ -42,26 +42,26 @@ the program starts. Keep inputs stable while reading.
   creation or deletion in a canonical store. A record can move outside the query
   window or filter, and different snapshot access scopes can hide observations.
   A changed money value is a discrepancy to inspect, not an approved ledger edit.
-- Baseline/candidate ordering is chosen by you; no capture time is inferred.
+- Baseline/candidate ordering is chosen by you. No capture time is inferred.
   The output is an inspection export, not a signed or reopen-verified packet.
   Retain both source snapshots and the query alongside it for reproduction.
 
 JSON schema `lunanexa.usage-changes.v1` includes the query, both row counts,
 unchanged_count, and sorted changes. Each change has identity_kind, identity,
-status, before and after. An absent side is null; an unknown amount inside a
+status, before and after. An absent side is null. An unknown amount inside a
 present row is null. Known zero stays an exact money object. No difference is
 calculated from an unknown amount, and currencies/scales are never converted.
 Identities sort by namespace then exact ID, independent of source array order.
 
 CSV emits one record per present before/after side, exact money columns, and the
 complete joined row as quoted JSON. Embedded punctuation is escaped and cells
-use the existing spreadsheet formula protection. Unchanged rows are omitted;
+use the existing spreadsheet formula protection. Unchanged rows are omitted.
 identical or empty views yield a header-only CSV (JSON carries the counts).
 
 Inputs retain the existing limits: each snapshot file at most 16 MiB and 8 Mi
 UTF-16 characters, query file at most 16 KiB, and at most 20000 items per usage,
 ledger, project and cost-center collection. The two snapshots are validated
-separately; aggregate overflow still rejects either input. Failure returns
+separately. Aggregate overflow still rejects either input. Failure returns
 nonzero, a diagnostic on stderr and empty stdout. No browser, physical hardware,
 provider, database or production qualification is implied by this offline tool.
 

@@ -10,10 +10,10 @@ An actual one-click attempt with the existing
 `operation:zlab-dflash2-live-20260923:1`, state `Blocked`. Preflight returned
 `EvaluationNotPassed` and `NoCompatibleNode`. The underlying
 `z-lab/Qwen3.8-27B-DFlash2` README says it is a speculative *draft* model,
-not a standalone text model; the current template must not be advertised as a
+not a standalone text model. The current template must not be advertised as a
 usable standalone service. The live registry has only two passed evaluations,
 for `tiny-bf16` and the historical `qwen3-0.6b`. Its other approved models used
-the explicitly shelved-evaluation registry policy; deployment preflight still
+the explicitly shelved-evaluation registry policy. Deployment preflight still
 requires a real passed evaluation.
 
 The node placement blocker was real and independently fixed. The cluster
@@ -22,7 +22,7 @@ Sigstore-bundle OCI index, not the runnable image. The exact image manifest
 `moon/lunaflux@sha256:bec873…` exists in the internal registry. The manifest
 now requests that digest, and `registry,config,apply,verify` converged all
 four Sparks. All four now report the matching LunaFlux runtime name in their
-signed heartbeat. This repairs image availability/placement; it does **not**
+signed heartbeat. This repairs image availability/placement. It does **not**
 create an evaluation or prove LunaFlux can serve every imported architecture.
 An independent read-only `/v1/deployment-plans` request after convergence
 returned a concrete placement on `spark-a004-00000004` and only one blocker:
@@ -34,7 +34,7 @@ host-local password file and checking it derives the already trusted public
 key. Host Cosign verification succeeds. Controller verification still rejected
 the request because its read-only container cannot create Cosign's default
 `/.sigstore` cache. A direct container test with the already-mounted
-`sigstore-trusted-root.json` succeeds; the controller adapter and deployment
+`sigstore-trusted-root.json` succeeds. The controller adapter and deployment
 environment have been fixed in source to use that pinned trusted root. Do not
 count the H3 image as controller-verified until the new controller is deployed
 and the API creates a durable verification receipt.
@@ -42,9 +42,9 @@ and the API creates a durable verification receipt.
 The new controller was built and pushed at OCI digest
 `sha256:7a33d2a35e18e0a45c5eb5255ef575af7da7a539b294fdc0df8f8af2d4e96b06`.
 Its rollout failed during PostgreSQL startup with
-`DatabaseError.UnsupportedSnapshot`; the existing controller was rolled back
+`DatabaseError.UnsupportedSnapshot`. The existing controller was rolled back
 and the public API recovered. Two diagnostic rebuilds reproduced the startup
-failure; their images were not left running. The current database snapshot
+failure. Their images were not left running. The current database snapshot
 domains and schema-version columns were read without mutation and appear to
 match the source constants, so the exact throw site is not yet established.
 Do not promote the source-only Cosign adapter change as deployed. The public
@@ -60,7 +60,7 @@ Publication classes requiring distinct work:
 - GLM, DeepSeek, and Step MoE models require compatible MoE/quantization
   runtimes and may require a measured two-node profile. A large downloaded
   artifact or a one-GPU template is not evidence it fits.
-- Qwen-VL needs a multimodal runtime; MiniMax-H3 needs the video runtime,
+- Qwen-VL needs a multimodal runtime. MiniMax-H3 needs the video runtime,
   FL2VA-specific approval/evaluation/template, and applicable license scope.
 - A genuine live launch additionally needs a successful request through the
   public user-facing API, not only an Operator state transition.
@@ -77,7 +77,7 @@ workspace writes under `_build/native/release/build/vectie/lunanexa/`, while
 the image step had read `_build/native/release/build/cmd/`. The stale executable
 did not contain the `exclusive_deliveries` snapshot domain, although the
 current source allowlist did. The failed image reproduced the error against an
-isolated PostgreSQL clone; the freshly built executable passed that startup
+isolated PostgreSQL clone. The freshly built executable passed that startup
 point against the same clone. The builder now requires the workspace-aware
 binary path and refuses to package a missing fresh executable.
 
@@ -89,12 +89,12 @@ controller returned HTTP 200 from `/health`. Production was updated in one
 Deployment patch to include the environment variable and the immutable image
 `moon/lunanexa-control@sha256:08ab022ade2686c0361a44c424300e9beb3387399cb6b1347e6e05dcd34df741`.
 The production Pod became 4/4 ready with zero restarts, acquired PostgreSQL
-leadership, and returned HTTP 200 from `/health`; the public Operator page on
+leadership, and returned HTTP 200 from `/health`. The public Operator page on
 port 4174 also loaded.
 
 The Operator browser is a separate image. Only its `console/index.html` and
 `console/console.js` were replaced in
-`moon/lunanexa-web@sha256:b7c2a84226ada0e177ef3c68de5476ea5f809718933713bb34cb6401ebf005f2`;
+`moon/lunanexa-web@sha256:b7c2a84226ada0e177ef3c68de5476ea5f809718933713bb34cb6401ebf005f2`.
 enterprise, workbench, private contract fonts and other assets were preserved.
 The public `:4174/console/console.js` SHA-256 matched the built bundle
 (`574fc6973b0675c61cb787145745b912c39eeb891987909d905eca0cc819c64b`).
@@ -110,7 +110,7 @@ Absence of evaluation does not create a fake passing result: promotion receipts
 leave `evaluation_id` empty unless a real passed record exists. A read-only
 production plan for `glm53-exl3-text@v2` returned `executable: true`, no
 preflight findings and placement on `spark-a001-00000001` without creating a
-deployment. This proves the former `EvaluationNotPassed` blocker is removed;
+deployment. This proves the former `EvaluationNotPassed` blocker is removed.
 it does **not** prove GLM inference succeeds or establish benchmark performance.
 The separate runtime and physical acceptance work remains open.
 

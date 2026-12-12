@@ -7,7 +7,7 @@ order signed, payment recorded or service launched in this check.
 ## Recorded UI actions
 
 1. Opened public Operator `http://203.0.113.10:4174/console/` in the in-app
-   browser. Loading screen completed; the deployment-open same-origin operator
+   browser. Loading screen completed. The deployment-open same-origin operator
    session entered without a password form.
 2. Read Overview: four of four nodes reported active heartbeats, 17 registry
    approvals, zero queued requests and zero open alerts. The UI explicitly
@@ -15,20 +15,20 @@ order signed, payment recorded or service launched in this check.
    displayed values, not independent inference or telemetry-accuracy proofs.
 3. Observed disabled “打开一键部署” alongside a global production acceptance
    blocker `CommercialProviderAdapterUnavailable`. Source is being corrected
-   so catalog navigation is not gated by unrelated commercial integrations;
+   so catalog navigation is not gated by unrelated commercial integrations.
    actual authorization/deployment preflight is retained. The fix was not live
    during this observation.
 4. Opened public Enterprise `http://203.0.113.10:5002/enterprise/`, entered the
    previously supplied test account's existing credentials and pressed “登录”.
    Login completed into the previously created 双端对账 UI 测试 organization.
-   No new credentials or account were created; secrets are omitted here.
+   No new credentials or account were created. Secrets are omitted here.
 5. Pressed “WebIDE”. “打开 MoonDesk / MoonCode” was disabled and the page said
    no operator-enabled workspace access was available. No launch was attempted.
    The old live copy says “等待运维人员启用”, which fails to distinguish expiry
-   from never-authorized access. Updated source has a no-valid-access message;
+   from never-authorized access. Updated source has a no-valid-access message.
    post-rollout expiry-state verification is still required.
 6. Observed the old Overview checklist still saying “运维分配一个节点”. This
-   contradicts the new node-set architecture; its source copy is being fixed.
+   contradicts the new node-set architecture. Its source copy is being fixed.
 7. Opened Operator “模型”. The live registry showed `minimax-minimax-h3` /
    `modelscope-master` as approved with an accepted license and service alias.
    The separate ModelScope import list showed the 281-file whole-model import

@@ -3,7 +3,7 @@
 This runbook installs one host as LunaNexa's management, PostgreSQL,
 model-data and storage foundation. It does **not** enroll that host as a
 production GPU worker. An Ascend accelerator on the same host may be qualified
-later through the separate temporary-compute path; the future DGX Spark nodes
+later through the separate temporary-compute path. The future DGX Spark nodes
 remain the production compute fleet.
 
 No access node is assumed. The installer connects to the selected SSH targets
@@ -11,7 +11,7 @@ directly or through an operator-owned OpenSSH alias/`ProxyJump`. That optional
 network edge is not registered in LunaNexa and is not required for daily API,
 browser or node-agent traffic. Management and compute are logical roles: this
 host may carry both only when temporary compute is explicitly selected and
-qualified; production placement remains a separate policy decision.
+qualified. Production placement remains a separate policy decision.
 
 The first deployment intentionally omits public ingress. Operators reach the
 web tier through a protected Kubernetes port-forward until a reviewed TLS edge,
@@ -50,11 +50,11 @@ retain them. For a documentation-only release, run
 
 `images/Containerfile.control` supports a native amd64 build with an explicit
 BuildKit `moonleaf_source` named context (see `docs/DEPLOYMENT.md`, image build
-instructions); the local `moon.work` is not copied into the context. When the
+instructions). The local `moon.work` is not copied into the context. When the
 operator workstation is ARM and its amd64 emulator cannot run the MoonBit
 toolchain reliably, build only the `build-deps` stage there, compile the control
 binary in that image on a native amd64 builder, and assemble it with
-`images/Containerfile.control-runtime`. Record this as a packaging bypass; it is
+`images/Containerfile.control-runtime`. Record this as a packaging bypass. It is
 not a substitute for a native CI image pipeline.
 
 The PostgreSQL native stub is compiled with an explicit optimized profile. Do
@@ -100,7 +100,7 @@ Apply instead of leaving the old process running.
 
 ## 3. Generate the protected secret manifest
 
-Create a new file; the generator refuses to overwrite an existing one:
+Create a new file. The generator refuses to overwrite an existing one:
 
 ```sh
 scripts/deploy/generate-management-secrets.sh \
@@ -109,15 +109,15 @@ scripts/deploy/generate-management-secrets.sh \
 
 The output is mode `0600` and contains four Kubernetes Secrets:
 
-- `lunanexa-control-credentials` with distinct 256-bit authorities;
-- `lunanexa-database` with the PostgreSQL database, user, password and URL;
-- `lunanexa-cosign-trust` with a public verification key only;
+- `lunanexa-control-credentials` with distinct 256-bit authorities.
+- `lunanexa-database` with the PostgreSQL database, user, password and URL.
+- `lunanexa-cosign-trust` with a public verification key only.
 - `lunanexa-offline-commerce-readiness` as an explicit pending mount.
 
 Every generated hex authority is exactly 64 printable bytes without a trailing
 line feed. Do not regenerate and apply the database Secret after PostgreSQL has
 initialized unless the database role password is rotated in the same reviewed
-transaction; changing only the Kubernetes Secret will break authentication.
+transaction. Changing only the Kubernetes Secret will break authentication.
 
 Do not commit, upload to the documentation site, paste into the browser or copy
 the contents into a terminal transcript. Back it up in the deployment secret
@@ -130,25 +130,25 @@ bundle. Select **Management foundation** and fill only these references:
 
 For unattended local handoff, set `LUNANEXA_INSTALLER_TOKEN_FILE` to a new
 absolute protected path when starting the companion. This avoids placing the
-ephemeral bearer in terminal scrollback; the file must be deleted after the
+ephemeral bearer in terminal scrollback. The file must be deleted after the
 installer session ends.
 
-1. companion endpoint and ephemeral session token;
-2. SSH user, explicit SSH port, private-key path and pinned `known_hosts` path;
-3. management Kubernetes node name and SSH host;
+1. companion endpoint and ephemeral session token.
+2. SSH user, explicit SSH port, private-key path and pinned `known_hosts` path.
+3. management Kubernetes node name and SSH host.
 4. namespace, kubeconfig, rendered directory and protected management-secret
    manifest path.
 
 Click **Preview and verify**. A successful preview must show all of the
 following before it enables Apply:
 
-- protected operator-side paths accepted;
-- pinned SSH identity accepted without password or host-key prompt;
-- management host disk/model-store inspection complete;
-- the selected Kubernetes node is `Ready`;
-- Kubernetes control plane, CoreDNS and metrics API are reachable;
+- protected operator-side paths accepted.
+- pinned SSH identity accepted without password or host-key prompt.
+- management host disk/model-store inspection complete.
+- the selected Kubernetes node is `Ready`.
+- Kubernetes control plane, CoreDNS and metrics API are reachable.
 - a bounded list of differing non-secret Kubernetes resource identities is
-  shown; protected Secret data is never diffed;
+  shown. Protected Secret data is never diffed.
 - no unresolved placeholder and no cluster mutation.
 
 Type `DEPLOY MANAGEMENT` exactly, review the terminal again and click
@@ -179,7 +179,7 @@ When an operator explicitly accepts plaintext transport risk and an existing
 router rule is fixed as `WAN :4174 -> 192.0.2.175:4174`, the management
 overlay includes `lunanexa-console-public`. K3s ServiceLB binds host port 4174
 and sends it to the dedicated `lunanexa-console-public-gateway` Deployment.
-The gateway is deliberately separate from the private console Pod; its
+The gateway is deliberately separate from the private console Pod. Its
 NetworkPolicy permits inbound HTTP but limits egress to cluster DNS and the
 LunaNexa controller. The controller admits only that exact gateway label.
 
@@ -193,7 +193,7 @@ The same reviewed overlay can expose two non-operator sites through separate
 ServiceLB gateways when the router already owns these exact rules:
 
 - `WAN :4173 -> 192.0.2.175:4173` serves the static bilingual coursebook at
-  `http://203.0.113.10:4173/`;
+  `http://203.0.113.10:4173/`.
 - `WAN :3000 -> 192.0.2.175:3000` serves the user workbench at
   `http://203.0.113.10:3000/workbench/`.
 
@@ -201,7 +201,7 @@ The coursebook gateway has no egress. This first public package is the static
 coursebook only: the guide-pet and coursebook administration APIs remain
 disabled until their authenticated service is packaged and reviewed. The
 workbench gateway may reach only cluster DNS and `lunanexa-control:8080`.
-Public plaintext remains temporary; scoped user credentials must move behind
+Public plaintext remains temporary. Scoped user credentials must move behind
 TLS before real customer use. Both credential-bearing browser surfaces fail
 closed on public HTTP: the operator console disables its operator/audit fields
 and the workbench disables its scoped-token field and Connect action. Use those
@@ -338,11 +338,11 @@ host networking. The retained archive SHA-256 is
 `86b3b32ccee064cd51a3f248fa161551188ffad1f38cb9c376d83afee8386ead`.
 The exact image manifests are:
 
-- control `lunanexa/control:management-20260827-modelsource-recovery-7` —
-  `sha256:7984f1291ebd4caffe66858accf9b409c19d2d6df2776faf1f162dea11c046f2`;
+- control `lunanexa/control:management-20260827-modelsource-recovery-7`:
+  `sha256:7984f1291ebd4caffe66858accf9b409c19d2d6df2776faf1f162dea11c046f2`.
 - ModelSource `lunanexa/model-source:management-20260827-modelsource-recovery-7`
-  — `sha256:f7b3de6b46676548f2a8c5444996d31602956a67ee0bc00fc2a6b36554bbd205`;
-- browser web `lunanexa/web:management-20260827-modelsource-recovery-7` —
+ : `sha256:f7b3de6b46676548f2a8c5444996d31602956a67ee0bc00fc2a6b36554bbd205`.
+- browser web `lunanexa/web:management-20260827-modelsource-recovery-7`:
   `sha256:44f626c7a4d2f64c7e6aec41e0754b335f984eafeee6f802d445f1dfd09accae`.
 
 After the controller generation advanced from epoch 8 to 9, Kubernetes
@@ -351,7 +351,7 @@ and all eight Deployments with one ready, available and updated replica. The
 controller returned healthy and ready responses, ModelSource returned healthy,
 and an authenticated controller-to-ModelSource durable import listing returned
 an empty list. The empty list is expected before the operator starts the first
-UI import; it is not evidence that the model catalog is unavailable.
+UI import. It is not evidence that the model catalog is unavailable.
 
 The deployed console index identifies its JavaScript with content digest
 `96929fd32f2f306d298aa4ebd993b3603b8f8df28336e7979630e8e02f6f5f26`.
@@ -366,7 +366,7 @@ Its transfer archive SHA-256 is
 `7d59067043257f721b8889f9051c4a375129ef4133baba5306d5667da0afc370`.
 Because the guarded installer has no content-only documentation action, this
 single Deployment used a narrow readiness-gated rolling update with automatic
-rollback; it did not reapply management resources or change network state.
+rollback. It did not reapply management resources or change network state.
 Native amd64 readiness and external English/Chinese content probes passed.
 The ARM workstation's nginx/QEMU `io_setup()` failure was retained as an
 emulation limitation and was not counted as an image failure or smoke pass.
@@ -375,28 +375,28 @@ Credential-authenticated summary/readiness, enterprise and workbench workflows
 were **not** counted as passed in this record. Supplying Kubernetes operator,
 audit and inference authorities to a browser session is a distinct sensitive
 operation and requires explicit operator authorization. The unauthenticated
-gate was verified; no credential was extracted as a workaround.
+gate was verified. No credential was extracted as a workaround.
 
 ## 9. Known production gaps
 
 This foundation is usable for controlled validation, but it is not yet an AWS-
 class GPU cloud:
 
-- the host OS still uses cgroup v1 and an older kernel;
+- the host OS still uses cgroup v1 and an older kernel.
 - PostgreSQL is a single instance with no demonstrated backup, restore, PITR or
-  failover;
-- `/data/models` and local-path PVCs share the root RAID filesystem;
-- images are locally imported rather than signed and pulled from a private
-  registry;
-- the controller runtime image does not yet bundle the pinned Cosign executable;
+  failover.
+- `/data/models` and local-path PVCs share the root RAID filesystem.
+- images are locally imported instead of signed and pulled from a private
+  registry.
+- the controller runtime image does not yet bundle the pinned Cosign executable.
 - the inference runtime, offline-commerce readiness, notification provider and
-  machine credential helper are intentionally pending;
-- there is no reviewed public TLS/client-identity edge;
+  machine credential helper are intentionally pending.
+- there is no reviewed public TLS/client-identity edge.
 - no Ascend or DGX node has passed temporary or production compute enrollment.
 
 Promote this host only after these gaps have owners, acceptance tests and a
 rollback procedure. Co-located temporary compute is allowed only through an
-explicit qualification/enrollment scope; the installer never infers it merely
+explicit qualification/enrollment scope. The installer never infers it merely
 because an accelerator is present.
 
 ## 中文快速流程
@@ -405,7 +405,7 @@ because an accelerator is present.
 2. 用渲染脚本生成不含密钥的 `management.yaml`。
 3. 用密钥脚本生成权限为 `0600` 的管理面 Secret 清单，绝不粘贴其内容。
 4. 在安装页面填写 SSH、kubeconfig、渲染目录和 Secret 清单的**路径**。
-5. 先点“预览并验证”；确认终端写明“未修改任何资源”。
+5. 先点“预览并验证”。确认终端写明“未修改任何资源”。
 6. 输入 `DEPLOY MANAGEMENT`，再次审核后执行部署。
-7. 暂时通过受保护的 `kubectl port-forward` 使用控制台；TLS 入口完成前不开放公网。
+7. 暂时通过受保护的 `kubectl port-forward` 使用控制台。TLS 入口完成前不开放公网。
 8. Ascend 仅走临时测试准入，未来 DGX Spark 通过独立的生产计算节点注册流程加入。

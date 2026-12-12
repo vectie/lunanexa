@@ -3,7 +3,7 @@
 The offline capacity CLI can group interleaved observations from one ordinary
 CSV into the existing benchmark evidence array. Each group is one independently
 described run, with its own tested concurrency, origin, source reference and
-measured memory. Statistics are still calculated per run; no samples are pooled.
+measured memory. Statistics are still calculated per run. No samples are pooled.
 This imports saved observations only. It does not execute a benchmark, upload
 anything, contact a controller, provision capacity or authenticate measurements.
 
@@ -25,7 +25,7 @@ $PLAN import-grouped-csv tests/fixtures/benchmark-grouped.synthetic.csv tests/fi
 
 Open this file in **Benchmarks → Capacity-plan workbench → Or import a complete
 producer evidence file**, then select the runs and declare an objective normally.
-The existing single-run `import-csv` command and browser mapping form are unchanged;
+The existing single-run `import-csv` command and browser mapping form are unchanged.
 the grouped mapping is authored as a file for this CLI workflow.
 
 For a reproducible offline comparison, the supplied plan template contains the
@@ -43,10 +43,10 @@ $PLAN samples reopened-packet.json synthetic-csv-concurrency-8 failed latency > 
 
 The template alone is intentionally incomplete: empty evidence cannot prepare a
 packet. All six observations are invented. The concurrency-4 run has three samples,
-p95 280 ms, throughput 400 tokens/s and zero failures; the concurrency-8 run has
+p95 280 ms, throughput 400 tokens/s and zero failures. The concurrency-8 run has
 three samples, p95 420 ms, throughput 533 tokens/s and one failure. Only the first
 meets that fixture objective. These values are never hardware performance claims.
-The source CSV begins with the concurrency-8 run and interleaves both groups;
+The source CSV begins with the concurrency-8 run and interleaves both groups.
 the mapping determines output run order. Reopening retains both runs separately.
 
 Edit a metric in the source CSV and repeat import/prepare to produce a new packet.
@@ -80,10 +80,10 @@ column, and every metric must map to a distinct existing header.
 
 Runs are returned in mapping order, independent of first appearance in the CSV.
 Within each run, samples retain their original file order, including interleaved
-rows. Identical rows remain separate observations; no implicit deduplication,
+rows. Identical rows remain separate observations. No implicit deduplication,
 filtering or sampling occurs. Global row interleaving and ignored columns are not
 retained in Evidence. Preserve the original CSV and mapping for reconstruction.
-Diagnostic record numbers count logical CSV records, including the header;
+Diagnostic record numbers count logical CSV records, including the header.
 quoted embedded newlines do not increment that number.
 
 All groups validate before output. The existing evidence importer enforces the
@@ -96,21 +96,21 @@ incompatible runs in one comparison. It never silently merges or normalizes them
 - UTF-8 CSV: 16 MiB file bytes, 4 Mi UTF-16 code units, 128 columns and 1–10000
   total observation records across all groups. This does not multiply the old
   record budget by the number of runs. Every group must have at least one row.
-- Existing CSV grammar and metrics are unchanged: BOM and LF/CRLF/CR accepted;
-  quoted commas/newlines and doubled quotes accepted; unique trimmed headers;
+- Existing CSV grammar and metrics are unchanged: BOM and LF/CRLF/CR accepted.
+  quoted commas/newlines and doubled quotes accepted. Unique trimmed headers.
   ragged/blank records and malformed quoting rejected. All numeric metrics are
   nonnegative whole decimal integers, duration positive, utilization 0–1000 per
   mille. Failure accepts true/false, TRUE/FALSE or 1/0, with 1 meaning failed.
 - Mapping JSON: at most 64 Ki UTF-16 code units, strict version and fields,
   including every nested context and metric mapping. The CLI's pre-read file
-  bound is 16 MiB; semantic mapping validation applies the tighter character bound.
+  bound is 16 MiB. Semantic mapping validation applies the tighter character bound.
 - Output: the unchanged Evidence[] schema, compact JSON within its existing
   4 Mi-character import bound, without a trailing newline. No new packet version
   or telemetry schema is introduced. Metadata fields retain their usual bounds.
 - Any failure exits nonzero with a stderr diagnostic and empty stdout. Input
   files are not edited. Shell redirection can truncate a destination before the
   CLI starts, so always use a new output filename, never an input path. Files
-  must stay stable during reading; same-size concurrent replacements are not
+  must stay stable during reading. Same-size concurrent replacements are not
   detected by the inherited bounded reader.
 
 Keep raw observations and context private if they contain sensitive operational

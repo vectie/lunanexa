@@ -1,6 +1,6 @@
 # Operations, offline commerce, machine access and guide diagnostics
 
-Status: repository implementation complete; production adapters and physical acceptance gated
+Status: repository implementation complete. Production adapters and physical acceptance gated
 Last reviewed: 2026-08-12
 
 This document closes the five product gaps found during the pre-deployment
@@ -20,7 +20,7 @@ state.
 
 The controller is the only writer of authoritative business state. External
 identity, payment, invoice, signature, mail/SMS, object-storage and malware-scan
-systems are adapters. Their callbacks carry evidence; they do not replace the
+systems are adapters. Their callbacks carry evidence. They do not replace the
 LunaNexa state machine.
 
 Raw passwords, private keys, SSH certificates, contracts, scans, receipts,
@@ -33,14 +33,14 @@ bounded labels and evidence receipts.
 The platform owns a single durable notification authority with two projections:
 
 - an operator alert center for cluster, security, reconciliation and capacity
-  events;
+  events.
 - a tenant inbox for agreement, payment, invoice, lease, access and expiry
   events.
 
 Every event has a stable ID, tenant scope (or explicit platform scope), typed
 topic and severity, audience, source receipt, creation time, optional expiry,
 deduplication key and bounded localization parameters. Delivery channels are
-in-app, email, SMS and webhook. Only in-app is intrinsic; other channels are
+in-app, email, SMS and webhook. Only in-app is intrinsic. Other channels are
 deployment adapters with retryable delivery records.
 
 Alerts support acknowledgement, assignment, bounded silence windows, resolution
@@ -48,7 +48,7 @@ and generation-fenced audited dead-letter redrive. The inbox shows read state
 for the signed-in member. A read of a company-wide event stores one private
 member receipt and advances the generation in that member's inbox. The original
 event and other members' states stay intact. The outbox is idempotent by
-`source_receipt + topic + audience`; retries cannot produce duplicate inbox
+`source_receipt + topic + audience`. Retries cannot produce duplicate inbox
 items.
 
 Legacy company-wide records retain their recorded read state for memberships
@@ -59,13 +59,13 @@ with its `.reads` companion when using file storage.
 
 Minimum rules:
 
-- node unreachable, quarantined, sanitization failed and controller recovery;
-- artifact capacity threshold and artifact verification failure;
-- workload admission/rate/concurrency rejection thresholds;
-- agreement awaiting offline action, evidence rejected and review overdue;
-- payment/invoice reconciliation failure;
+- node unreachable, quarantined, sanitization failed and controller recovery.
+- artifact capacity threshold and artifact verification failure.
+- workload admission/rate/concurrency rejection thresholds.
+- agreement awaiting offline action, evidence rejected and review overdue.
+- payment/invoice reconciliation failure.
 - lease approved, access ready, 72/24/1-hour expiry warnings, user termination,
-  forced revocation and completed sanitization;
+  forced revocation and completed sanitization.
 - guide diagnostic adapter unavailable or knowledge revision stale.
 
 Notification delivery failure is itself an operator alert after the configured
@@ -81,10 +81,10 @@ records, opaque subject preferences, operator alert assignment/actions,
 autonomous stale-heartbeat/controller/database/artifact/offline-commerce and
 exclusive-lease reconciliation, a bounded provider-neutral delivery worker,
 operator alert UI and bilingual tenant inbox/preferences. Critical platform
-incidents escalate through the opaque operator webhook audience; customer
+incidents escalate through the opaque operator webhook audience. Customer
 email/SMS/webhook preferences remain subject-scoped. Stale, resolved, expired
 and silenced deliveries are skipped. The external
-mail/SMS/webhook account/destination adapter remains a deployment prerequisite;
+mail/SMS/webhook account/destination adapter remains a deployment prerequisite.
 the protected readiness contract reports `AdaptersPending` until it is
 explicitly configured and has completed a recent real exchange.
 
@@ -99,7 +99,7 @@ model output, callback bodies, document bytes, SSH material or provider secrets.
 
 Metrics expose lifetime counts and recent-window latency gauges with bounded labels. Raw
 tenant, user, request, lease and workload IDs are never metric labels. Alert
-rules consume typed state/metrics and enqueue notification events; they do not
+rules consume typed state/metrics and enqueue notification events. They do not
 parse human prose logs.
 
 Required observability includes API outcome/latency, controller reconciliation,
@@ -110,7 +110,7 @@ age, exclusive-lease lifecycle, sanitization, and guide requests by outcome
 code. Trace/correlation IDs propagate from ingress to audit and adapter calls.
 
 The deployment must provide an OpenTelemetry-compatible collector path plus
-Prometheus scrape and starter alert rules. External destinations are optional;
+Prometheus scrape and starter alert rules. External destinations are optional.
 the local operator alert center remains functional when they are absent.
 
 Implemented in the current phase: bounded restart-durable operational events,
@@ -121,12 +121,12 @@ lease/delivery lifecycle events, rejection-burst and dead-letter trigger
 integration, and starter Prometheus/OpenTelemetry deployment resources.
 Production collector/Prometheus operators and the external OTLP/log destination
 remain deployment prerequisites. Central readiness remains blocked until a
-fresh authenticated sink-export proof is durable; configuration flags are not
+fresh authenticated sink-export proof is durable. Configuration flags are not
 treated as proof.
 The proof endpoint uses a single-purpose deployment secret distinct from
 monitoring, audit, operator and adapter authorities.
 Artifact storage-capacity alerting remains blocked until a bounded storage
-capacity telemetry source exists; the implementation does not infer capacity
+capacity telemetry source exists. The implementation does not infer capacity
 from artifact count.
 
 ## 3. Hybrid digital-to-offline commerce
@@ -148,7 +148,7 @@ Terminal or corrective states are `NeedsCorrection`, `Rejected`, `Cancelled`
 and `Expired`. A configurable fulfillment policy declares which verified items
 are prerequisites: executed agreement, payment, invoice, identity verification
 and internal approval. Invoice-before-service and invoice-after-service are both
-representable; the controller must never infer local legal policy.
+representable. The controller must never infer local legal policy.
 
 ### Documents
 
@@ -162,12 +162,12 @@ Each `DocumentArtifact` stores kind, template/version, locale, media type, byte
 size, SHA-256 digest, object reference, generation state, scan state, creator
 receipt and creation time. The object store owns bytes. Generated artifacts are
 not downloadable until digest verification and malware/active-content policy
-pass. User uploads use a two-step, size-bounded grant; the callback records the
-verified digest rather than accepting a caller-asserted object reference.
+pass. User uploads use a two-step, size-bounded grant. The callback records the
+verified digest instead of accepting a caller-asserted object reference.
 
 DOCX and PDF require deterministic render-and-visual regression fixtures. XLSX
 requires formula inspection, error scan and rendered-sheet verification. PDF is
-the offline execution copy; DOCX is an explicitly labeled editable source and
+the offline execution copy. DOCX is an explicitly labeled editable source and
 is never accepted as executed evidence without upload/reconciliation.
 
 ### Reconciliation and gating
@@ -176,13 +176,13 @@ Offline evidence kinds include executed contract scan, payment receipt, issued
 invoice and internal approval evidence. A submitter cannot approve the same
 evidence. Review records expected artifact digest, prior/next state, reviewer,
 bounded reason code and audit receipt. Rejected evidence never silently replaces
-the prior file; a new revision is uploaded and linked.
+the prior file. A new revision is uploaded and linked.
 
 Fulfillment requests the commitment/lease only after the configured policy is
 satisfied in the durable business snapshot. Customer notifications are then
 reconstructed idempotently from that authority state. Revocation, refund, void
 or contract expiry triggers the
-configured access action and alerts; provider evidence alone cannot directly
+configured access action and alerts. Provider evidence alone cannot directly
 activate or terminate a node account.
 
 Acceptance requires happy path, every missing-evidence combination, duplicate
@@ -200,13 +200,13 @@ browser tokens are local-development only.
 
 After approval and node provisioning, the user sees a subject-bound lease view:
 
-- state, node display name, start/expiry and live countdown;
+- state, node display name, start/expiry and live countdown.
 - access profile (`ExclusiveNonRoot` initially), username, host alias, SSH port,
-  host-key fingerprint and a copyable connection command;
+  host-key fingerprint and a copyable connection command.
 - credential state and a short-lived, one-time retrieval action or certificate
-  issuance redirect;
-- model/image requests allowed by the lease;
-- terminate-now action with confirmation, reason and generation fencing;
+  issuance redirect.
+- model/image requests allowed by the lease.
+- terminate-now action with confirmation, reason and generation fencing.
 - lifecycle timeline, sanitization status and support correlation ID.
 
 The API never returns a private key or stored password. A credential broker
@@ -214,22 +214,22 @@ returns a single-use envelope or redirects to an approved SSH CA. The broker
 binds subject, lease, node, username, expiry and retrieval count. Access material
 expires no later than the lease and can be revoked independently.
 Response-loss recovery returns the same generation-bound redirect capability
-and durable redemption receipt; it does not allocate another broker record or
+and durable redemption receipt. It does not allocate another broker record or
 credential request.
 The signed readiness document authorizes only its exact issuer origin. A
-handoff whose redirect changes scheme, host or port is rejected; current health
+handoff whose redirect changes scheme, host or port is rejected. Current health
 evidence for one SSH CA never makes another HTTPS service an approved issuer.
 
 “Full machine” initially means an exclusive non-root Linux account with the
 documented filesystem boundary and rootless container runtime. It does not mean
 root/sudo, management-node access, LunaNexa daemon credentials or other tenants'
 data. A root-capable offering requires a separately approved bare-metal reimage
-and attestation product; it is not silently enabled by this workflow.
+and attestation product. It is not silently enabled by this workflow.
 
 ### Expiry and termination
 
 The management authority and node-local guard both enforce expiry. The user may
-terminate an active lease; operators may force termination under audited policy.
+terminate an active lease. Operators may force termination under audited policy.
 Both converge through `Draining -> RevokingAccess -> Sanitizing`. Scheduling is
 restored only after a verified sanitization receipt. Failed cleanup quarantines
 the node and raises a critical alert.
@@ -266,10 +266,10 @@ runbook. It cannot execute commands, mutate state, read secrets, fetch raw logs,
 return prompts/model output or cross tenant boundaries.
 
 Every admin diagnostic request records actor, role, query category, knowledge
-revision, adapter outcome, latency and correlation receipt; the question text is
+revision, adapter outcome, latency and correlation receipt. The question text is
 not logged. Skill manifests declare ID, version, audience, required evidence,
 allowed tools/data and runbook routes. The admin UI shows installed revision,
-last successful index build, adapter health and missing evidence—not hidden
+last successful index build, adapter health and missing evidence, not hidden
 chain-of-thought or evaluator judgment.
 
 Acceptance requires role denial, public/admin response separation, prompt
@@ -301,10 +301,10 @@ when `probe_due` returns true, sends signed administrator identity headers,
 streams both fixed responses through a byte bound, decodes only the allowlisted
 health/knowledge projection, and passes the exact plan plus signed observation
 to `reconcile_planned_observation`. HTTP is accepted only for exact loopback
-origins; production origins require explicit HTTPS enablement. Redirects,
+origins. Production origins require explicit HTTPS enablement. Redirects,
 oversize or malformed JSON, stale timestamps, and wrong correlation receipts
 fail closed without preserving response bodies. Transport failure proves guide
-availability is unknown and therefore raises only `GuideAdapterUnavailable`;
+availability is unknown and therefore raises only `GuideAdapterUnavailable`.
 `KnowledgeRevisionStale` is raised only from authenticated fresh diagnostics
 that explicitly report stale or over-age knowledge. The worker never puts
 response bodies, questions, credentials, node identities or raw logs in an
@@ -323,6 +323,6 @@ observation or notification.
 
 The first six phases are repository implementation work. Approved IdP, SSH CA,
 mail/SMS providers, object store, malware scanner, legal templates, payment/tax
-providers and destructive physical-DGX validation are deployment prerequisites;
-the product must expose them as explicit readiness gates rather than simulate
+providers and destructive physical-DGX validation are deployment prerequisites.
+the product must expose them as explicit readiness gates instead of simulate
 success.

@@ -34,14 +34,14 @@ This exact asset was checked through the public identity edge at
 `moon test cmd/enterprise ui/enterprise --target js --deny-warn`
 with an isolated target directory: **70 passed, 0 failed**.
 
-Coverage added: generated/failed/timeout/error results; stale navigation,
-organization, logout and selection results; draft preservation; duplicate
-generation rejection; empty/`abc` SHA-256 known vectors; the actual JavaScript
+Coverage added: generated/failed/timeout/error results. Stale navigation,
+organization, logout and selection results. Draft preservation. Duplicate
+generation rejection. Empty/`abc` SHA-256 known vectors. The actual JavaScript
 `Uint8Array` → MoonBit `Bytes` digest callback representation.
 
 `moon info --target js`, `moon fmt`, and scoped `git diff --check` completed.
 Unrelated existing console FFI and installer import warnings were not hidden.
-Workspace and standalone path selection are regression-asserted; this record
+Workspace and standalone path selection are regression-asserted. This record
 does not claim a separate full standalone-module build.
 
 ## Actual browser observations
@@ -91,7 +91,7 @@ finish: `git blame HEAD` attributes it to commit `8019f6db` on 2026-09-22.
 It is not a new removal of bilateral-contract delivery in this change. The
 existing creation menu retains a disabled **Traditional rental contract ·
 bilateral execution (temporarily unavailable)** entry. Existing packets remain
-in the packet selector and resolve manifests by their immutable template ID;
+in the packet selector and resolve manifests by their immutable template ID.
 this frontend change does not delete or rewrite them.
 
 The deployed approval scope in `offline-ofl-v2-20260922/operator-approval.md`
@@ -101,5 +101,5 @@ nor the passing OFL production renderer tests establish approved fonts,
 rendering, or rollout of the original traditional-contract templates. This
 release therefore does **not** claim the traditional bilateral-contract entry
 is fully live. Re-enabling it requires a separately approved template/font
-scope and corresponding rendering/browser acceptance, not merely flipping the
+scope and corresponding rendering/browser acceptance, not only flipping the
 menu flag.

@@ -33,7 +33,7 @@ observation. Its optional plan expects two repeats each at 2, 4 and 8 / 16000 Mi
 The resulting rows, sorted by concurrency then total memory, show:
 
 - 2 / 16000 MiB: incomplete, one observed repeat and one missing
-- 4 / 16000 MiB: complete coverage, but only one of two repeats meets the objective;
+- 4 / 16000 MiB: complete coverage, but only one of two repeats meets the objective.
   the failed repeat remains present, and per-run p95 latency ranges from 30 to 90 ms
 - 4 / 32000 MiB: unplanned, retained as its own environment group
 - 8 / 16000 MiB: missing, with no observations or metric ranges
@@ -70,7 +70,7 @@ expected repetitions. With a nonempty plan:
 Coverage is separate from objective success. “Complete” does not mean all runs
 passed, the workload completed successfully, or the measurements establish safe
 production capacity. A failed observed run still counts as an observed repeat.
-An interrupted capture with no valid raw observations cannot be reconstructed;
+An interrupted capture with no valid raw observations cannot be reconstructed.
 its planned group stays missing/incomplete. This format does not identify which
 absent repeat failed to start, ended early or was simply not selected.
 
@@ -88,9 +88,9 @@ The command reopens the saved packet and recomputes its identity and choices.
 The existing packet contract requires exact profile, model digest, runtime
 digest, hardware profile, benchmark kind, workload/dataset revision and output
 unit, with a common declared origin. Use separate packets for changed runtime,
-hardware or workload configurations; the existing two-run `analyze` workflow
+hardware or workload configurations. The existing two-run `analyze` workflow
 can compare such changes explicitly. The hardware profile must identify its
-actual driver/topology/environment revision; a matching label cannot prove that
+actual driver/topology/environment revision. A matching label cannot prove that
 the external environment was unchanged.
 
 Within one packet, total-memory values may differ. A different measured total
@@ -99,7 +99,7 @@ combines these environments. The JSON repeats the common context/objective and
 retains the complete per-run summaries and source identities. Each range is the
 minimum/maximum of independently computed per-run statistics, never a pooled
 percentile, an average of percentiles, confidence interval, or statistical test.
-Different sample counts remain visible. Failed/total counts are exact; the
+Different sample counts remain visible. Failed/total counts are exact. The
 legacy rounded per-mille summary is not used to disguise small failure rates.
 
 Throughput retains the existing sum(output units) / sum(sample durations)
@@ -108,13 +108,13 @@ wall-clock or fleet throughput. The output makes no causal claim, chooses no
 winner or recommended production capacity, and does not extrapolate to untested
 levels. No model-output quality, SLA or independent measurement authentication
 is established. `SyntheticFixture` and `LocalObservation` keep their existing
-operator-declared meanings; importing local observations does not certify them.
+operator-declared meanings. Importing local observations does not certify them.
 
 ## Files, traceability and errors
 
 The JSON is a projection with schema `lunanexa.benchmark-sweep.v1`, the exact
 source `packet_id`, the supplied plan, common context and sorted groups. Save
-the original packet and plan to preserve raw samples and reproduce the report;
+the original packet and plan to preserve raw samples and reproduce the report.
 the projection itself is not a reopenable capacity packet. CSV is one row per
 group with context, objectives, coverage, counts and per-run-statistic ranges.
 Its final three columns are quoted JSON arrays of ordered run IDs, source
@@ -125,11 +125,11 @@ CSV metric cells are empty and JSON `ranges`/`runs` are empty arrays. An omitted
 repeat target has null expected/missing counts in JSON and blank CSV cells.
 Do not treat an empty metric cell as zero or a zero observed failure count with
 zero samples as success. CSV uses UTF-8, CRLF and the existing quoting/formula
-protection. Use JSON for exact metadata; import spreadsheet text columns as text.
+protection. Use JSON for exact metadata. Import spreadsheet text columns as text.
 
 Every command validates all inputs before writing output. Changed packet
 identity/results, invalid plans, unreadable files or invalid UTF-8 exit nonzero,
 write a diagnostic to stderr and leave stdout empty. The source files are never
 rewritten. Repeating a command with identical packet and plan bytes produces
-identical output. Editing a plan changes only the report; it never edits the
+identical output. Editing a plan changes only the report. It never edits the
 packet or executes a benchmark.
