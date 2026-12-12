@@ -4807,16 +4807,30 @@ fn update_message(
       )
     Portal(BindModelSource(key_id, name, source)) => {
       let next = model.portal.update(BindModelSource(key_id, name, source))
-      let cmd = @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
-        try {
-          let body : Json = { "model": name, "source": source }
-          let response = model.request("POST", "/v1/portal/self/api-keys/" + key_id + ":source", body=body.stringify())
-          ModelSourceBound(@json.from_json(@json.parse(response)))
-        } catch {
-          _ => Failed(model.portal.locale, portal_copy(model.portal.locale,
-            "Could not confirm the service. Refresh API keys.", "无法确认服务，请刷新密钥列表。"))
-        }
-      })
+      let cmd = @rabbita.perform(
+        result => emit(scoped_outcome(model, result)),
+        async fn() noraise {
+          try {
+            let body : Json = { "model": name, "source": source }
+            let response = model.request(
+              "POST",
+              "/v1/portal/self/api-keys/" + key_id + ":source",
+              body=body.stringify(),
+            )
+            ModelSourceBound(@json.from_json(@json.parse(response)))
+          } catch {
+            _ =>
+              Failed(
+                model.portal.locale,
+                portal_copy(
+                  model.portal.locale,
+                  "Could not confirm the service. Refresh API keys.",
+                  "无法确认服务，请刷新密钥列表。",
+                ),
+              )
+          }
+        },
+      )
       ({ ..model, portal: next, }, cmd)
     }
     Portal(TestSavedCompanyApiKey(key_id, alias_name)) =>
@@ -5657,8 +5671,25 @@ fn update_message(
     Outcome(ApiKeyIssueCompleted(key_id, result)) =>
       complete_api_key_issue(model, key_id, result, emit)
     Outcome(ModelSourceBound(updated)) => {
-      let api_keys = model.portal.api_keys.map(key => if key.key_id == updated.key_id { updated } else { key })
-      ({ ..model, portal: { ..model.portal, api_keys, loading: false, company_probe: None, }, }, @rabbita.none)
+      let api_keys = model.portal.api_keys.map(key => {
+        if key.key_id == updated.key_id {
+          updated
+        } else {
+          key
+        }
+      })
+      (
+        {
+          ..model,
+          portal: {
+            ..model.portal,
+            api_keys,
+            loading: false,
+            company_probe: None,
+          },
+        },
+        @rabbita.none,
+      )
     }
     Outcome(ApiKeyIssued(generation, issued, hosted_output_limit)) =>
       if generation != model.session_generation {

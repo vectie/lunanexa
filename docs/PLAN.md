@@ -2,11 +2,11 @@
 
 ## Product review after 3a3fc1b
 
-The [next priorities and reproduction cases](SERVICE_CONTINUITY.md#下一轮产品优先级)
-are pending. First bind restore to the release the administrator reviewed.
-Then make the workbench, admission and billing agree on which service a key
-selects when two pools offer the same model. Check these cases before the live
-pilot. Preserve existing access, prices and resource ownership.
+The [fourth delivery ledger](SERVICE_CONTINUITY.md#第四轮交付台账)
+maps these stages to code, regression evidence and the remaining production
+pilot. Restore is tied to a reviewed release. Workbench, admission and billing
+use the same selected service. Existing permissions, prices and resource
+ownership remain the authority.
 
 | Phase | Deliverable | Exit check |
 | --- | --- | --- |

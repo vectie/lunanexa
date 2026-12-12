@@ -66,7 +66,11 @@ fn update_company_rollout(
       )
     Open(_) | Refresh | Poll => ("", "")
     Prepare => {
-      guard panel.available().iter().find_first(target => target.node_id == panel.node_id) is Some(selected) &&
+      guard panel
+        .available()
+        .iter()
+        .find_first(target => target.node_id == panel.node_id)
+        is Some(selected) &&
         panel.choice() is Some(template) else {
         return (model, @rabbita.none)
       }

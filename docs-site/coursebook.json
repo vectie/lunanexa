@@ -11023,7 +11023,7 @@
         },
         {
           "kind": "paragraph",
-          "text": "In MaaS choose a ready model and Connect. Copy an active lnx_… secret or choose Create API key if none matches. The api-key-… record ID cannot authenticate. Test runs up to two short calls under the usual billing and quota rules. Keep keys and private QR codes out of support messages."
+          "text": "In MaaS choose a ready service and Connect. Copy an active lnx_… secret. The api-key-… record ID cannot authenticate. If two services offer the same model ID, check Company reserved or Public shared on the card. Choose Create API key only if none matches. Test makes up to two calls at normal rates."
         },
         {
           "kind": "heading",
@@ -11137,11 +11137,19 @@
             ],
             [
               "RequestBudgetExceeded",
-              "Reduce history, attachments or tool definitions. The deployed profile permits up to 16 MiB of UTF-8 JSON and a separate 10,000,000-byte input budget. The configured GLM context is 524,288 tokens; token capacity does not override byte limits or workspace budgets. Other deployments may set lower limits."
+              "Read the rejected field and current limit. Shorten history, attachments or tools to reduce UTF-8 bytes. A 16 MiB HTTP body allowance can still have a smaller input budget."
+            ],
+            [
+              "WorkspaceLimitExceeded / ContextWindowExceeded",
+              "Use the limits on the selected card. Reduce max_tokens for output issues. Leave room for messages and tools inside the token window. The workspace can impose a smaller byte limit."
+            ],
+            [
+              "ModelSourceRequired",
+              "Open Manage API keys. Bind the existing key to Company reserved or Public shared for this model. Check your selection first. A bound key stays on its chosen service."
             ],
             [
               "RuntimeUnavailable",
-              "Check MaaS service readiness. A stopped service needs an authorized start; repeated client retries cannot start it. If it persists, send the exact public error and time to the operator, without a key or private prompt."
+              "Check the service status. Ask an administrator to start it if stopped. Send the runtime-… reference and time to the operator for a request lookup. Keep secrets, QR codes and messages private."
             ],
             [
               "Wrong URL",

@@ -646,9 +646,17 @@ async fn ApiService::handle_model_services(
         )
       }
       guard payload is { "expected_revision": String(revision), .. } else {
-        return api_error(409, "CompanyRolloutConflict", "refresh the current release before restoring", false)
+        return api_error(
+          409, "CompanyRolloutConflict", "refresh the current release before restoring",
+          false,
+        )
       }
-      self.request_company_model_restore(service.service_id, model, revision, actor) catch {
+      self.request_company_model_restore(
+        service.service_id,
+        model,
+        revision,
+        actor,
+      ) catch {
         _ =>
           return api_error(
             409, "CompanyRolloutConflict", "the release changed. Review the current model before restoring",
@@ -800,7 +808,9 @@ async fn ApiService::model_service_portal_view(
     is Some({ active: Some(revision), candidate, retiring, .. }) {
     let (ready, context) = self.company_revision_readiness(instance, revision)
     let released = company_release(revision.assignment_id)
-    let restore = can_manage && candidate is None && retiring is None &&
+    let restore = can_manage &&
+      candidate is None &&
+      retiring is None &&
       self.restorable_company_binding(instance)
     return add_connection_profile(
       {
@@ -815,7 +825,11 @@ async fn ApiService::model_service_portal_view(
         "can_stop": false,
         "ready": Json(ready),
         "context_window_tokens": Json(context),
-        "restore_revision": if restore { Json(released) } else { Json::null() },
+        "restore_revision": if restore {
+          Json(released)
+        } else {
+          Json::null()
+        },
         "restore_model_alias": if restore {
           Json(instance.model_alias)
         } else {

@@ -17,7 +17,10 @@ async fn exercise_company_placement(paired : Bool) -> Unit {
     deployments_path, "fixture",
   )
   let base = machine_dedicated_template()
-  let template = { ..base, runtime: { ..base.runtime, supports_multi_node: paired, }, }
+  let template = {
+    ..base,
+    runtime: { ..base.runtime, supports_multi_node: paired, },
+  }
   ignore(deployments.register_template(template))
   let registry = machine_dedicated_registry(root + "/registry.json", template)
   let state = @store.FileStore::open(root + "/state.json")
@@ -174,19 +177,37 @@ async fn exercise_company_placement(paired : Bool) -> Unit {
       let labels = first.inventory.labels.copy()
       labels[@contracts.cx7_peer_label] = peer
       labels[@contracts.cx7_address_label] = address
-      { ..first, node_id: id,
-        inventory: { ..first.inventory, node_id: id, labels, accelerators: [
-          { ..first.inventory.accelerators[0], memory_free_mib: free, },
-        ], }, }
+      {
+        ..first,
+        node_id: id,
+        inventory: {
+          ..first.inventory,
+          node_id: id,
+          labels,
+          accelerators: [
+            { ..first.inventory.accelerators[0], memory_free_mib: free, },
+          ],
+        },
+      }
     }
     let a = first.node_id
     let b = "customer-node-b"
-    let pair : Json = { "node_id": a, "peer_node_id": b, "template": Json(template_ref) }
-    let prepare = () => service.handle(Post, path + ":prepare", admin, pair.stringify())
+    let pair : Json = {
+      "node_id": a,
+      "peer_node_id": b,
+      "template": Json(template_ref),
+    }
+    let prepare = () => {
+      service.handle(Post, path + ":prepare", admin, pair.stringify())
+    }
     state.put_heartbeat(beat(a, b, "198.18.0.1", 8192))
     assert_eq(prepare().status, 409)
-    for worker in [beat(b, "another", "198.18.0.2", 8192), beat(b, a, "198.18.0.1", 8192),
-      beat(b, a, "198.18.0.2", 1)] {
+    for
+      worker in [
+        beat(b, "another", "198.18.0.2", 8192),
+        beat(b, a, "198.18.0.1", 8192),
+        beat(b, a, "198.18.0.2", 1),
+      ] {
       state.put_heartbeat(worker)
       assert_eq(prepare().status, 409)
       assert_true(state.assignments().is_empty())
@@ -194,9 +215,25 @@ async fn exercise_company_placement(paired : Bool) -> Unit {
     }
     let worker = beat(b, a, "198.18.0.2", 8192)
     state.put_heartbeat(worker)
-    assert_eq(service.handle(Post, path + ":prepare", admin, payload.stringify()).status, 409)
+    assert_eq(
+      service.handle(Post, path + ":prepare", admin, payload.stringify()).status,
+      409,
+    )
     let options = service.handle(Get, path, admin, "")
-    assert_true(options.body.contains("peer_node_id") && options.body.contains("Available"), msg=options.body)
+    assert_true(
+      options.body.contains("peer_node_id") &&
+      options.body.contains("Available"),
+      msg=options.body,
+    )
+    let times = []
+    for _ in 0..<25 {
+      let start = @async.now()
+      assert_eq(service.handle(Get, path, admin, "").status, 200)
+      times.push(@async.now() - start)
+    }
+    println(
+      "Company preview P95 (25 local reads, two nodes, no customer history): \{timing_p95(times)} ms",
+    )
     let response = prepare()
     assert_eq(response.status, 200, msg=response.body)
     assert_eq(prepare().status, 200)
@@ -214,14 +251,31 @@ async fn exercise_company_placement(paired : Bool) -> Unit {
     }
     state.put_heartbeat({ ..worker, observed_generation: 15L, })
     service.reconcile_company_model_assignment(old, candidate, false)
-    for id in ids { assert_eq(state.assignment(id).unwrap().generation, 16L) }
-    let command = ({"candidate_ref": company_candidate_ref(old.service_id, candidate)} : Json).stringify()
-    assert_eq(service.handle(Post, path + ":promote", admin, command).status, 409)
-    let loaded = @deployment_store.FileDeploymentStore::open(deployments_path, "fixture")
-    assert_eq(loaded.company_model_rollout(old.service_id).unwrap().candidate, Some(candidate))
-    assert_eq(service.handle(Post, path + ":discard", admin, command).status, 200)
+    for id in ids {
+      assert_eq(state.assignment(id).unwrap().generation, 16L)
+    }
+    let command = (
+      { "candidate_ref": company_candidate_ref(old.service_id, candidate) } :
+      Json).stringify()
+    assert_eq(
+      service.handle(Post, path + ":promote", admin, command).status,
+      409,
+    )
+    let loaded = @deployment_store.FileDeploymentStore::open(
+      deployments_path, "fixture",
+    )
+    assert_eq(
+      loaded.company_model_rollout(old.service_id).unwrap().candidate,
+      Some(candidate),
+    )
+    assert_eq(
+      service.handle(Post, path + ":discard", admin, command).status,
+      200,
+    )
     assert_true(state.assignments().is_empty())
-    for id in ids { assert_false(deployments.service(id).unwrap().desired_running) }
+    for id in ids {
+      assert_false(deployments.service(id).unwrap().desired_running)
+    }
     assert_eq(deployments.service(old.service_id), Some(old))
     return
   }
@@ -372,11 +426,18 @@ async fn exercise_company_placement(paired : Bool) -> Unit {
     active: Some(candidate),
   })
   let revision = company_release(candidate.assignment_id)
-  let request = ({ "expected_model": candidate.model_alias, "expected_revision": revision } : Json).stringify()
+  let request = (
+    { "expected_model": candidate.model_alias, "expected_revision": revision } :
+    Json).stringify()
   let reviewed = restore.model_service_portal_view(old, true)
-  assert_true(reviewed is { "restore_revision": String(seen), .. } && seen == revision)
+  assert_true(
+    reviewed is { "restore_revision": String(seen), .. } && seen == revision,
+  )
   let current = recovered.company_model_rollout(old.service_id).unwrap()
-  let changed = { ..current, active: Some({ ..candidate, assignment_id: "replacement-same-name", }), }
+  let changed = {
+    ..current,
+    active: Some({ ..candidate, assignment_id: "replacement-same-name", }),
+  }
   recovered.save_company_model_rollout(Some(current), changed)
   let remaining = state.assignments()
   assert_eq(restore.handle(Post, path + ":restore", admin, request).status, 409)
@@ -385,7 +446,10 @@ async fn exercise_company_placement(paired : Bool) -> Unit {
   assert_eq(recovered.service(old.service_id), Some(old))
   recovered.save_company_model_rollout(Some(changed), current)
   let unversioned = ({ "expected_model": candidate.model_alias } : Json).stringify()
-  assert_eq(restore.handle(Post, path + ":restore", admin, unversioned).status, 409)
+  assert_eq(
+    restore.handle(Post, path + ":restore", admin, unversioned).status,
+    409,
+  )
   assert_eq(
     restore.handle(
       Post,
@@ -442,9 +506,14 @@ async fn exercise_company_placement(paired : Bool) -> Unit {
   )
   restore.reconcile_model_services()
   assert_eq(started.val, 1)
-  let persisted = @deployment_store.FileDeploymentStore::open(deployments_path, "fixture")
+  let persisted = @deployment_store.FileDeploymentStore::open(
+    deployments_path, "fixture",
+  )
   let switched = persisted.company_model_rollout(old.service_id).unwrap().cutover.unwrap()
   assert_eq(switched.previous_model, candidate.model_alias)
   assert_eq(switched.model, old.model_alias)
-  assert_eq(switched.revision, binding_release(persisted.service(old.service_id).unwrap()))
+  assert_eq(
+    switched.revision,
+    binding_release(persisted.service(old.service_id).unwrap()),
+  )
 }

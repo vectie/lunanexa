@@ -169,11 +169,26 @@ async fn ApiService::workspace_admit(
     limit.max_output_units_per_request
   if input_exceeded || output_exceeded {
     let budgets = self.global_settings.request_budgets
-    return (Some(api_error(400, "WorkspaceLimitExceeded",
-      request_limit_message(request.resource_ceiling,
-        limit.max_input_units_per_request.min(budgets.openai_max_input_units),
-        limit.max_output_units_per_request.min(budgets.openai_max_output_units),
-        "Workspace lease"), false)), false)
+    return (
+      Some(
+        api_error(
+          400,
+          "WorkspaceLimitExceeded",
+          request_limit_message(
+            request.resource_ceiling,
+            limit.max_input_units_per_request.min(
+              budgets.openai_max_input_units,
+            ),
+            limit.max_output_units_per_request.min(
+              budgets.openai_max_output_units,
+            ),
+            "Workspace lease",
+          ),
+          false,
+        ),
+      ),
+      false,
+    )
   }
   let request_key = idempotency_scope(request)
   let replay_exists = match self.cached_result(request_key) {

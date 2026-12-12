@@ -2118,7 +2118,12 @@ async fn ApiService::schedule_and_admit(
             api_error(
               400,
               "TrialRequestBudgetExceeded",
-              request_limit_message(request.resource_ceiling, policy.input_budget(), policy.output_budget(), "Trial"),
+              request_limit_message(
+                request.resource_ceiling,
+                policy.input_budget(),
+                policy.output_budget(),
+                "Trial",
+              ),
               false,
             ),
           ),
@@ -2175,7 +2180,9 @@ async fn ApiService::schedule_and_admit(
     return (
       Some(
         api_error(
-          400, "RequestBudgetExceeded", policy_limit_message(request, budgets, now),
+          400,
+          "RequestBudgetExceeded",
+          policy_limit_message(request, budgets, now),
           false,
         ),
       ),
@@ -2250,7 +2257,8 @@ async fn ApiService::schedule_and_admit(
         [],
       )
     }
-    if context_limit_reply(request.resource_ceiling.max_output_units, context) is Some(reply) {
+    if context_limit_reply(request.resource_ceiling.max_output_units, context)
+      is Some(reply) {
       return (Some(reply), [])
     }
     return (None, [route.node_id])
@@ -2276,7 +2284,11 @@ async fn ApiService::schedule_and_admit(
         [],
       )
     }
-    let (ready, context) = if route.assignment_backed { (true, None) } else { self.external_text_observation() }
+    let (ready, context) = if route.assignment_backed {
+      (true, None)
+    } else {
+      self.external_text_observation()
+    }
     if !ready {
       return (
         Some(
@@ -2287,7 +2299,8 @@ async fn ApiService::schedule_and_admit(
         [],
       )
     }
-    if context_limit_reply(request.resource_ceiling.max_output_units, context) is Some(reply) {
+    if context_limit_reply(request.resource_ceiling.max_output_units, context)
+      is Some(reply) {
       return (Some(reply), [])
     }
     return (None, [route.node_id])
@@ -3154,7 +3167,13 @@ async fn ApiService::invoke_workload(
             "workload.fail"
           },
           request.model_selector,
-          evidence.dispatch_state(if started == 0L { "queued" } else { "running" }),
+          evidence.dispatch_state(
+            if started == 0L {
+              "queued"
+            } else {
+              "running"
+            },
+          ),
           if cancelled {
             "cancelled"
           } else {
@@ -3619,7 +3638,10 @@ async fn ApiService::stream_workload(
     request.model_selector,
   )
   if company_error is Some(reply) {
-    send_listener_reply(connection, self.admission_rejection(request, reply, "service"))
+    send_listener_reply(
+      connection,
+      self.admission_rejection(request, reply, "service"),
+    )
     return
   }
   let hosted_model = self.is_hosted_model(request.model_selector)
@@ -3707,7 +3729,10 @@ async fn ApiService::stream_workload(
     request, authority,
   )
   if admission_error is Some(reply) {
-    send_listener_reply(connection, self.admission_rejection(request, reply, "admission"))
+    send_listener_reply(
+      connection,
+      self.admission_rejection(request, reply, "admission"),
+    )
     return
   }
   defer @async.protect_from_cancel(() => {
@@ -3882,7 +3907,13 @@ async fn ApiService::stream_workload(
             "workload.fail"
           },
           request.model_selector,
-          evidence.dispatch_state(if started == 0L { "queued" } else { "streaming" }),
+          evidence.dispatch_state(
+            if started == 0L {
+              "queued"
+            } else {
+              "streaming"
+            },
+          ),
           if cancelled {
             "cancelled"
           } else {
@@ -6484,7 +6515,10 @@ pub async fn ApiService::serve_on(
         self.workspace_admit(workspace_headers, workload, true)
       }
       if workspace_error is Some(reply) {
-        send_listener_reply(connection, self.admission_rejection(workload, reply, "workspace"))
+        send_listener_reply(
+          connection,
+          self.admission_rejection(workload, reply, "workspace"),
+        )
         return
       }
       defer @async.protect_from_cancel(() => {

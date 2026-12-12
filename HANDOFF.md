@@ -8,8 +8,27 @@ An old restore request accepted a newer assignment with the same alias.
 Adding a shared offering with a reserved model's alias changed workbench
 eligibility and both admission modes returned `SharedTrialPlacementMismatch`
 in the synthetic setup. No inference, production operation or ledger write
-was performed. The fixes remain open. Future regression tests should assert
-the desired outcomes described in the plan.
+was performed. Both cases now have permanent regression coverage in the
+[fourth delivery ledger](docs/SERVICE_CONTINUITY.md#第四轮交付台账).
+
+## 2026-12-12 · Service choice, return evidence and paired deployment
+
+An alias can identify several offers and survive several releases. Bind
+credentials to the authorized source and destructive restore to the exact
+reviewed release. An order or delivery keeps its own authority. A shared
+catalog entry alone cannot commandeer a private route. Recheck live access
+before invoking. Never materialize secrets to fill a workbench list.
+
+Recovery compares the preceding seven days with the first day of the new
+release. Missing release or metering evidence cannot prove a return.
+Preserve the signed output-free receipt and keep tests out of that count.
+Restore starts the original binding only after the entire retiring group
+has stopped. The CX7 planner and Kubernetes renderer now agree on private
+and benchmark fabric addresses. API and controller routing remain separate.
+
+Do not treat a successful two-rank fixture as a live fabric or throughput
+test. Check an authorized pair under actual load before claiming production
+performance. Neither a release push nor a healthy node proves inference.
 
 ## 2026-12-12 · Continuity across a change of model
 

@@ -84,7 +84,11 @@ pub impl @json.FromJson for ExternalModelServiceView with fn from_json(
     },
     can_switch: value is { "can_switch": true, .. },
     restore: match value {
-      { "restore_model_alias": String(target), "restore_revision": String(revision), .. } if revision != "" => Some({ target, revision, })
+      {
+        "restore_model_alias": String(target),
+        "restore_revision": String(revision),
+        ..
+      } if revision != "" => Some({ target, revision, })
       _ => None
     },
     transition: match value {
@@ -1223,7 +1227,11 @@ fn delivery_panel_view(
                   on_click=command(emit, Delivery(RequestStartExternal)),
                   match service.restore.map(r => r.target) {
                     Some(model) =>
-                      copy(locale, "Restore original model · \{model}", "恢复原始模型 · \{model}")
+                      copy(
+                        locale,
+                        "Restore original model · \{model}",
+                        "恢复原始模型 · \{model}",
+                      )
                     None => copy(locale, "Start service", "启动服务")
                   },
                 )
@@ -1470,7 +1478,9 @@ fn delivery_panel_view(
       @html.div(class="request-boundary", [
         @html.p(
           match
-            panel.external_model.bind(service => service.restore.map(r => r.target)) {
+            panel.external_model.bind(service => {
+              service.restore.map(r => r.target)
+            }) {
             Some(model) =>
               copy(
                 locale,
@@ -1488,7 +1498,9 @@ fn delivery_panel_view(
           class="primary-button",
           disabled=panel.loading,
           on_click=command(emit, Delivery(ConfirmStartExternal)),
-          if panel.external_model.bind(service => service.restore.map(r => r.target))
+          if panel.external_model.bind(service => {
+              service.restore.map(r => r.target)
+            })
             is Some(_) {
             copy(locale, "Confirm restore", "确认恢复")
           } else {

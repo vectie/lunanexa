@@ -72,8 +72,8 @@ pub async fn FileStore::assignment(Self, String) -> @contracts.DesiredAssignment
 pub async fn FileStore::assignments(Self) -> Array[@contracts.DesiredAssignment]
 pub async fn FileStore::audit_events(Self) -> Array[@contracts.AuditEvent]
 pub async fn FileStore::backup_snapshot(Self) -> String
-pub async fn FileStore::commit_assignment(Self, @contracts.DesiredAssignment, @contracts.AuditEvent) -> Unit
-pub async fn FileStore::commit_assignment_removal(Self, String, @contracts.AuditEvent) -> Bool
+pub async fn FileStore::commit_assignment(Self, @contracts.DesiredAssignment, @contracts.AuditEvent, peer? : @contracts.DesiredAssignment) -> Unit
+pub async fn FileStore::commit_assignment_removal(Self, String, @contracts.AuditEvent, peer_id? : String) -> Bool
 pub async fn FileStore::commit_node_directive(Self, @contracts.NodeDirective, @contracts.AuditEvent) -> Unit
 pub async fn FileStore::commit_workload(Self, String, @contracts.WorkloadResponse, @contracts.AuditEvent, hosted_terms? : HostedApiChargeTerms) -> Unit
 pub async fn FileStore::controller_epoch(Self) -> Int64

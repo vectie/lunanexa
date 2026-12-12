@@ -85,39 +85,122 @@ async test "external text route requires an approved alias and observed model" {
     assert_true(saw_credential[0])
     // A catalogue slot alone must not steal the reserved model's execution
     // or its billing identity. Exercise both paths before the HTTP tests.
-    let audience = @access.AccessStore::open(directory + "/keys.json", "fixture-issuer-more-than-thirty-two-bytes")
+    let audience = @access.AccessStore::open(
+      directory + "/keys.json",
+      "fixture-issuer-more-than-thirty-two-bytes",
+    )
     let now = @async.now()
     let authority : @access.ApiAuthorization = {
-      key_id: "same-alias", tenant_ref: "enterprise-tenant",
-      subject_ref: "company-user", organization_id: "company", project_id: "project",
+      key_id: "same-alias",
+      tenant_ref: "enterprise-tenant",
+      subject_ref: "company-user",
+      organization_id: "company",
+      project_id: "project",
     }
-    ignore(audience.issue({
-      key_id: authority.key_id, tenant_ref: authority.tenant_ref,
-      subject_ref: authority.subject_ref, organization_id: authority.organization_id, project_id: authority.project_id,
-      display_name: "Same model", scopes: [Inference], allowed_models: ["qwen.default"],
-      expires_unix_ms: now + 60000L, maximum_requests: 0L,
-    }, now))
+    ignore(
+      audience.issue(
+        {
+          key_id: authority.key_id,
+          tenant_ref: authority.tenant_ref,
+          subject_ref: authority.subject_ref,
+          organization_id: authority.organization_id,
+          project_id: authority.project_id,
+          display_name: "Same model",
+          scopes: [Inference],
+          allowed_models: ["qwen.default"],
+          expires_unix_ms: now + 60000L,
+          maximum_requests: 0L,
+        },
+        now,
+      ),
+    )
     let membership : @portal.EnterpriseMembership = {
-      membership_id: "membership", subject_ref: authority.subject_ref, tenant_ref: authority.tenant_ref,
-      organization_id: authority.organization_id, roles: [Developer], active: true, created_unix_ms: now,
+      membership_id: "membership",
+      subject_ref: authority.subject_ref,
+      tenant_ref: authority.tenant_ref,
+      organization_id: authority.organization_id,
+      roles: [Developer],
+      active: true,
+      created_unix_ms: now,
     }
     let company = service.with_access_store(audience)
-    let mixed = company.with_shared_trial_offerings([{
-      organization_id: authority.organization_id, tenant_ref: authority.tenant_ref,
-      node_id: "other-machine", node_label: "Shared", model_alias: "qwen.default",
-      model_name: "Same model", kind: "Text", health_url: "http://127.0.0.1:1/health",
-      public_url: "https://example.invalid/user/",
-    }])
-    let planner = @scheduler.FileScheduler::open(directory + "/scheduler.json", 10)
+    let mixed = company.with_shared_trial_offerings([
+      {
+        organization_id: authority.organization_id,
+        tenant_ref: authority.tenant_ref,
+        node_id: "other-machine",
+        node_label: "Shared",
+        model_alias: "qwen.default",
+        model_name: "Same model",
+        kind: "Text",
+        health_url: "http://127.0.0.1:1/health",
+        public_url: "https://example.invalid/user/",
+      },
+    ])
+    let planner = @scheduler.FileScheduler::open(
+      directory + "/scheduler.json",
+      10,
+    )
+    let samples = []
+    let probe = decode_openai_chat(
+      company_key_probe_body("qwen.default", false),
+    ).unwrap()
+    let (envelope, _) = openai_workload(
+      probe,
+      authority,
+      {},
+      false,
+      now,
+      service.global_settings.request_budgets,
+    )
+    let fixture = { ..mixed, scheduler: Some(planner), }
+    for _ in 0..<25 {
+      let start = @async.now()
+      let (selected, denial) = fixture.company_inference_service(
+        authority, "qwen.default",
+      )
+      assert_true(denial is None)
+      assert_eq(selected.schedule_and_admit(envelope, None, authority~).1, [
+        "enterprise-node",
+      ])
+      samples.push(@async.now() - start)
+    }
+    println(
+      "Source + admission P95 (25 loopback readiness checks, no generation): \{timing_p95(samples)} ms",
+    )
     for configured in [company, mixed] {
-      assert_eq(configured.company_workbench_model_memory(membership, authority.key_id, "qwen.default"), Some(1))
-      let (resolved, failure) = { ..configured, scheduler: Some(planner), }.company_inference_service(authority, "qwen.default")
+      assert_eq(
+        configured.company_workbench_model_memory(
+          membership,
+          authority.key_id,
+          "qwen.default",
+        ),
+        Some(1),
+      )
+      let (resolved, failure) = { ..configured, scheduler: Some(planner), }.company_inference_service(
+        authority, "qwen.default",
+      )
       assert_true(failure is None)
-      assert_true(resolved.shared_trial_authorized_key(authority, "qwen.default") is None)
+      assert_true(
+        resolved.shared_trial_authorized_key(authority, "qwen.default") is None,
+      )
       for stream in [false, true] {
-        let input = decode_openai_chat(company_key_probe_body("qwen.default", stream)).unwrap()
-        let (request, _) = openai_workload(input, authority, {}, stream, now, service.global_settings.request_budgets)
-        let (denial, nodes) = resolved.schedule_and_admit(request, None, authority~)
+        let input = decode_openai_chat(
+          company_key_probe_body("qwen.default", stream),
+        ).unwrap()
+        let (request, _) = openai_workload(
+          input,
+          authority,
+          {},
+          stream,
+          now,
+          service.global_settings.request_budgets,
+        )
+        let (denial, nodes) = resolved.schedule_and_admit(
+          request,
+          None,
+          authority~,
+        )
         assert_true(denial is None)
         assert_eq(nodes, ["enterprise-node"])
       }

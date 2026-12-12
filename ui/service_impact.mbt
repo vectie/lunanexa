@@ -103,15 +103,34 @@ fn service_impact(
 ///|
 fn request_outcome_label(locale : @i18n.Locale, code : String) -> String {
   match code {
-    "WorkspaceLimitExceeded" => localized(locale, "Workspace limit · check lease", "工作区超限 · 核对租约")
-    "RequestBudgetExceeded" => localized(locale, "Request limit · check settings", "请求超限 · 核对平台设置")
-    "TrialRequestBudgetExceeded" => localized(locale, "Trial limit · check allowance", "体验超限 · 核对体验设置")
-    "ContextWindowExceeded" => localized(locale, "Context full · reduce output", "上下文不足 · 减少输出")
-    "ModelSourceRequired" => localized(locale, "Choose a service in API keys", "在密钥中选择服务")
-    "CompanyModelReplaced" => localized(locale, "Check current model ID", "核对当前模型 ID")
-    "workspace_rejected" => localized(locale, "Check workspace", "核对工作区")
-    "service_rejected" => localized(locale, "Check serving model", "核对模型服务")
-    "admission_rejected" => localized(locale, "Check admission", "核对准入条件")
+    "WorkspaceLimitExceeded" =>
+      localized(
+        locale, "Workspace limit · check lease", "工作区超限 · 核对租约",
+      )
+    "RequestBudgetExceeded" =>
+      localized(
+        locale, "Request limit · check settings", "请求超限 · 核对平台设置",
+      )
+    "TrialRequestBudgetExceeded" =>
+      localized(
+        locale, "Trial limit · check allowance", "体验超限 · 核对体验设置",
+      )
+    "ContextWindowExceeded" =>
+      localized(
+        locale, "Context full · reduce output", "上下文不足 · 减少输出",
+      )
+    "ModelSourceRequired" =>
+      localized(
+        locale, "Choose a service in API keys", "在密钥中选择服务",
+      )
+    "CompanyModelReplaced" =>
+      localized(locale, "Check current model ID", "核对当前模型 ID")
+    "workspace_rejected" =>
+      localized(locale, "Check workspace", "核对工作区")
+    "service_rejected" =>
+      localized(locale, "Check serving model", "核对模型服务")
+    "admission_rejected" =>
+      localized(locale, "Check admission", "核对准入条件")
     "deadline_exceeded" =>
       localized(
         locale, "Timed out · review limits", "超时 · 核对请求期限",

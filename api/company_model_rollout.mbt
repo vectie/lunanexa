@@ -31,7 +31,9 @@ fn company_model_intent(
     promote_when_ready: false,
     topology_profile: if template.runtime.supports_multi_node {
       Some(@contracts.cx7_pair_topology_profile)
-    } else { None },
+    } else {
+      None
+    },
     target_node_id: None,
   }
 }
@@ -52,7 +54,9 @@ async fn ApiService::company_model_prepare(
     service.node_ids.contains(request.node_id) &&
     store.template(request.template) is Some(template) &&
     template.runtime.supports_multi_node == (request.peer_node_id is Some(_)) &&
-    request.peer_node_id.map_or(true, id => id != request.node_id && service.node_ids.contains(id)) &&
+    request.peer_node_id.map_or(true, id => {
+      id != request.node_id && service.node_ids.contains(id)
+    }) &&
     template.capability == TextGenerate &&
     self.company_alias_approved(
       template.model_selector,
@@ -95,23 +99,41 @@ async fn ApiService::company_model_prepare(
   let intent = company_model_intent(template, key)
   let context = self.planning_evidence(now)
   let ids = [request.node_id]
-  if request.peer_node_id is Some(id) { ids.push(id) }
+  if request.peer_node_id is Some(id) {
+    ids.push(id)
+  }
   let beats = self.store.heartbeats().filter(h => ids.contains(h.node_id))
-  guard beats.length() == ids.length() else { fail("company node heartbeat unavailable") }
+  guard beats.length() == ids.length() else {
+    fail("company node heartbeat unavailable")
+  }
   let samples = self.telemetry.map_or([], telemetry => {
     telemetry.snapshot().samples
   })
   let timing = self.global_settings.control_timing
-  let nodes = beats.map(beat => management_node(beat, now, timing.heartbeat_timeout_ms,
-    observed_available_memory_mib=observed_available_memory_mib(samples, beat.node_id, now, timing.heartbeat_timeout_ms)))
-  let plan = @deployment.preflight([template], intent, { ..context, nodes, })
-  let generation = beats.fold(init=0L, (n, beat) => n.max(beat.observed_generation)) + 1L
-  let assignments = @deployment.desired_assignments(
-      plan,
-      self.store.controller_epoch(),
-      generation,
+  let nodes = beats.map(beat => {
+    management_node(
+      beat,
       now,
+      timing.heartbeat_timeout_ms,
+      observed_available_memory_mib=observed_available_memory_mib(
+        samples,
+        beat.node_id,
+        now,
+        timing.heartbeat_timeout_ms,
+      ),
     )
+  })
+  let plan = @deployment.preflight([template], intent, { ..context, nodes, })
+  let generation = beats.fold(init=0L, (n, beat) => {
+      n.max(beat.observed_generation)
+    }) +
+    1L
+  let assignments = @deployment.desired_assignments(
+    plan,
+    self.store.controller_epoch(),
+    generation,
+    now,
+  )
   guard assignments.map(a => a.node_id) == ids else {
     raise Failure("company model placement unavailable")
   }
@@ -152,13 +174,20 @@ async fn ApiService::company_model_prepare(
   }
   self.check_service_resources(claim)
   if peer is Some(worker) {
-    self.check_service_resources({ ..claim, service_id: worker.assignment_id, node_ids: [worker.node_id],
-      binding_ref: worker.assignment_id, })
+    self.check_service_resources({
+      ..claim,
+      service_id: worker.assignment_id,
+      node_ids: [worker.node_id],
+      binding_ref: worker.assignment_id,
+    })
   }
   let next = {
     ..rollout,
     candidate: Some({
-      peer: peer.map(worker => { node_id: worker.node_id, assignment_id: worker.assignment_id, }),
+      peer: peer.map(worker => {
+        node_id: worker.node_id,
+        assignment_id: worker.assignment_id,
+      }),
       assignment_id: assignment.assignment_id,
       node_id: request.node_id,
       template: request.template,
@@ -261,15 +290,24 @@ async fn ApiService::company_revision_route(
   if revision.peer is Some(peer) {
     guard self.store.assignment(peer.assignment_id) is Some(other) &&
       store.service(peer.assignment_id) is Some(worker) &&
-      worker.desired_running && worker.owner == service.owner &&
-      other.node_id == peer.node_id && other.artifact == assignment.artifact &&
+      worker.desired_running &&
+      worker.owner == service.owner &&
+      other.node_id == peer.node_id &&
+      other.artifact == assignment.artifact &&
       other.deployment_id == assignment.deployment_id &&
-      other.controller_epoch == assignment.controller_epoch && other.generation == assignment.generation &&
-      other.lease_expires_unix_ms > now && assignment.lease_expires_unix_ms > now &&
+      other.controller_epoch == assignment.controller_epoch &&
+      other.generation == assignment.generation &&
+      other.lease_expires_unix_ms > now &&
+      assignment.lease_expires_unix_ms > now &&
       assignment.group is Some({ rank: 0, group_id, world_size: 2, .. }) &&
       other.group is Some({ rank: 1, group_id: group, world_size: 2, .. }) &&
-      group == group_id && self.delivery_runtime_observed(other, now) else { return None }
-  } else if assignment.group is Some(_) { return None }
+      group == group_id &&
+      self.delivery_runtime_observed(other, now) else {
+      return None
+    }
+  } else if assignment.group is Some(_) {
+    return None
+  }
   self.attested_text_assignment_route(
     policy,
     assignment,
@@ -361,13 +399,20 @@ async fn ApiService::reconcile_company_model_assignment(
   let second = if revision.peer is Some(peer) {
     guard self.store.assignment(peer.assignment_id) is Some(worker) &&
       worker.deployment_id == current.deployment_id &&
-      worker.node_id == peer.node_id else { return }
+      worker.node_id == peer.node_id else {
+      return
+    }
     Some(worker)
-  } else { None }
+  } else {
+    None
+  }
   let renew = active && current.lease_expires_unix_ms <= now + 3600000L
   let observed_generation = self.store
     .heartbeats()
-    .filter(beat => beat.node_id == current.node_id || second.map_or(false, other => other.node_id == beat.node_id))
+    .filter(beat => {
+      beat.node_id == current.node_id ||
+      second.map_or(false, other => other.node_id == beat.node_id)
+    })
     .fold(init=0L, (n, beat) => n.max(beat.observed_generation))
   guard current.controller_epoch != epoch ||
     current.generation < observed_generation ||
@@ -387,38 +432,67 @@ async fn ApiService::reconcile_company_model_assignment(
     lease_expires_unix_ms: expires,
     signature: "",
   }
-  self.publish_planned_assignment_locked(next, fixed_company_service=service,
+  self.publish_planned_assignment_locked(
+    next,
+    fixed_company_service=service,
     peer?=second.map(worker => {
-      ..worker, controller_epoch: epoch, generation: next.generation, lease_expires_unix_ms: expires, signature: "",
-    }))
+      ..worker,
+      controller_epoch: epoch,
+      generation: next.generation,
+      lease_expires_unix_ms: expires,
+      signature: "",
+    }),
+  )
 }
 
 ///|
 async fn ApiService::retire_company_revision(
-  self : ApiService, revision : @deployment.CompanyModelRevision,
+  self : ApiService,
+  revision : @deployment.CompanyModelRevision,
 ) -> Unit {
   let mut present = false
   for id in revision.assignment_ids() {
     self.retire_assignment_service(id)
-    if self.store.assignment(id) is Some(_) { present = true }
+    if self.store.assignment(id) is Some(_) {
+      present = true
+    }
   }
   guard present else { return }
   self.with_audit_lock(() => {
     let id = revision.assignment_id
     let now = @async.now()
-    let event = self.next_audit("management-plane", "assignment.stop", id,
-      "desired", "stopped", "accepted", "assignment-stop:\{id}:\{now}", now)
-    ignore(self.store.commit_assignment_removal(id, event,
-      peer_id?=revision.peer.map(worker => worker.assignment_id)))
+    let event = self.next_audit(
+      "management-plane",
+      "assignment.stop",
+      id,
+      "desired",
+      "stopped",
+      "accepted",
+      "assignment-stop:\{id}:\{now}",
+      now,
+    )
+    ignore(
+      self.store.commit_assignment_removal(
+        id,
+        event,
+        peer_id?=revision.peer.map(worker => worker.assignment_id),
+      ),
+    )
   })
 }
 
 ///|
 async fn ApiService::company_revision_stopped(
-  self : ApiService, store : @deployment_store.FileDeploymentStore, revision : @deployment.CompanyModelRevision,
+  self : ApiService,
+  store : @deployment_store.FileDeploymentStore,
+  revision : @deployment.CompanyModelRevision,
 ) -> Bool {
   for id in revision.assignment_ids() {
-    guard self.store.assignment(id) is None && store.service(id) is Some({ desired_running: false, observed: Stopped, .. }) else { return false }
+    guard self.store.assignment(id) is None &&
+      store.service(id)
+      is Some({ desired_running: false, observed: Stopped, .. }) else {
+      return false
+    }
   }
   true
 }
@@ -524,7 +598,9 @@ async fn ApiService::company_model_action(
           candidate: None,
           retiring: rollout.active,
           cutover: Some({
-            previous_model: rollout.active.map_or(service.model_alias, prior => prior.model_alias),
+            previous_model: rollout.active.map_or(service.model_alias, prior => {
+              prior.model_alias
+            }),
             model: candidate.model_alias,
             revision: company_release(candidate.assignment_id),
             started_unix_ms: @async.now(),
@@ -614,9 +690,13 @@ async fn ApiService::company_rollout_view(
         )
     }
   }
-  let recovery = if include_impact && candidate is None && rollout is Some({ cutover: Some(change), .. }) {
+  let recovery = if include_impact &&
+    candidate is None &&
+    rollout is Some({ cutover: Some(change), .. }) {
     self.company_recovery(service, change)
-  } else { None }
+  } else {
+    None
+  }
   let view : Json = {
     "impact": impact,
     "service_id": Json(service.service_id),
@@ -631,16 +711,18 @@ async fn ApiService::company_rollout_view(
     "can_restore": Json(self.restorable_company_binding(service)),
     "active_model": Json(active_model),
     "candidate": candidate.map_or(Json::null(), revision => {
-        let details : Map[String, Json] = {
-          "candidate_ref": Json(
-            company_candidate_ref(service.service_id, revision),
-          ),
-          "model_alias": Json(revision.model_alias),
-          "node_id": Json(revision.node_id),
-          "created_unix_ms": Json(revision.created_unix_ms),
-        }
-        if revision.peer is Some(peer) { details["peer_node_id"] = Json(peer.node_id) }
-        Json::object(details)
+      let details : Map[String, Json] = {
+        "candidate_ref": Json(
+          company_candidate_ref(service.service_id, revision),
+        ),
+        "model_alias": Json(revision.model_alias),
+        "node_id": Json(revision.node_id),
+        "created_unix_ms": Json(revision.created_unix_ms),
+      }
+      if revision.peer is Some(peer) {
+        details["peer_node_id"] = Json(peer.node_id)
+      }
+      Json::object(details)
     }),
     "candidate_state": Json(candidate_state),
     "templates": Json(
@@ -661,7 +743,9 @@ async fn ApiService::company_rollout_view(
       }),
     ),
   }
-  if view is Object(fields) && recovery is Some(summary) { fields["recovery"] = summary }
+  if view is Object(fields) && recovery is Some(summary) {
+    fields["recovery"] = summary
+  }
   view
 }
 

@@ -1571,7 +1571,13 @@ pub fn EnterpriseState::update(
     SelectModelSource(model, source) => {
       let pins = self.api_key_issue_draft.model_sources.copy()
       pins[model] = source
-      { ..self, api_key_issue_draft: { ..self.api_key_issue_draft, model_sources: pins, }, }
+      {
+        ..self,
+        api_key_issue_draft: {
+          ..self.api_key_issue_draft,
+          model_sources: pins,
+        },
+      }
     }
     ApiKeyLifetimeChanged(value) =>
       {
@@ -1758,7 +1764,9 @@ pub fn api_key_issue_valid(state : EnterpriseState) -> Bool {
   @portal.role_allows(membership.roles, Developer) &&
   draft.display_name.trim() != "" &&
   draft.display_name.length() <= 128 &&
-  source_choices(state).all(model => draft.model_sources.get(model) is Some("company" | "shared")) &&
+  source_choices(state).all(model => {
+    draft.model_sources.get(model) is Some("company" | "shared")
+  }) &&
   api_key_issue_project_id(state) != "" &&
   (draft.model_list_scope || draft.inference_scope) &&
   draft.lifetime_days >= 1 &&
@@ -2610,146 +2618,154 @@ fn api_key_issue_dialog(
             )
           None => @html.nothing
         },
-        @html.div(class="account-form", [
-          @html.div(class="field", [
-            @html.label(
-              for_="api-key-display-name",
-              enterprise_copy(state.locale, KeyName),
-            ),
-            @html.input(
-              id="api-key-display-name",
-              value=draft.display_name,
-              maxlength=128,
-              required=true,
-              on_input=text_command(emit, value => {
-                ApiKeyDisplayNameChanged(value)
-              }),
-            ),
-          ]),
-          ..source_choices(state).map(model => source_picker(state, model, emit)),
-          @html.div(class="field", [
-            @html.label(
-              for_="api-key-lifetime",
-              enterprise_copy(state.locale, Lifetime),
-            ),
-            @html.input(
-              id="api-key-lifetime",
-              input_type=Number,
-              min=1,
-              max=365,
-              step=1,
-              inputmode="numeric",
-              required=true,
-              value=if draft.lifetime_days == 0 {
-                ""
-              } else {
-                draft.lifetime_days.to_string()
-              },
-              on_input=text_command(emit, value => {
-                let days = @string.parse_int(value[:]) catch { _ => 0 }
-                ApiKeyLifetimeChanged(days)
-              }),
-            ),
-            if draft.lifetime_days < 0 || draft.lifetime_days > 365 {
-              @html.p(
-                class="field-hint",
-                copy(
-                  state.locale,
-                  "Enter 1–365 days.",
-                  "请输入 1–365 天。",
-                ),
-              )
-            } else {
-              @html.nothing
-            },
-          ]),
-          if state.hosted_api_key is Some(selection) {
-            hosted_api_key_fields(state, selection, emit)
-          } else {
-            @html.details(class="api-key-advanced", [
-              @html.summary(enterprise_copy(state.locale, AdvancedSettings)),
-              @html.div(class="account-form", [
-                @html.div(class="field", [
-                  @html.label(
-                    for_="api-key-project-id",
-                    enterprise_copy(state.locale, BillingProject),
-                  ),
-                  @html.input(
-                    id="api-key-project-id",
-                    value=api_key_issue_project_id(state),
-                    read_only=state.key_order_id is Some(_),
-                    maxlength=256,
-                    required=true,
-                    on_input=text_command(emit, value => ProjectChanged(value)),
-                  ),
-                ]),
-                @html.fieldset(class="scope-picker", [
-                  @html.legend(enterprise_copy(state.locale, Scopes)),
-                  @html.button(
-                    type_="button",
-                    class=if draft.model_list_scope {
-                      "scope-toggle is-selected"
-                    } else {
-                      "scope-toggle"
-                    },
-                    attrs=@html.Attrs::build().aria_pressed(
-                      if draft.model_list_scope {
-                        "true"
-                      } else {
-                        "false"
-                      },
-                    ),
-                    on_click=command(emit, ToggleApiKeyModelListScope),
-                    enterprise_copy(state.locale, ModelList),
-                  ),
-                  @html.button(
-                    type_="button",
-                    class=if draft.inference_scope {
-                      "scope-toggle is-selected"
-                    } else {
-                      "scope-toggle"
-                    },
-                    attrs=@html.Attrs::build().aria_pressed(
-                      if draft.inference_scope {
-                        "true"
-                      } else {
-                        "false"
-                      },
-                    ),
-                    on_click=command(emit, ToggleApiKeyInferenceScope),
-                    enterprise_copy(state.locale, Inference),
-                  ),
-                ]),
-                @html.div(class="field", [
-                  @html.label(
-                    for_="api-key-models",
-                    enterprise_copy(state.locale, AllowedModels),
-                  ),
-                  @html.input(
-                    id="api-key-models",
-                    read_only=state.key_order_id is Some(_),
-                    value=draft.allowed_models,
-                    placeholder=enterprise_copy(
-                      state.locale,
-                      OptionalCommaSeparatedAliases,
-                    ),
-                    on_input=text_command(emit, value => {
-                      ApiKeyAllowedModelsChanged(value)
-                    }),
-                  ),
-                  @html.small(
-                    enterprise_copy(state.locale, SelectSharedModelsExplicitly),
-                  ),
-                ]),
-                if api_key_uses_unmetered_model(state) {
-                  @html.nothing
+        @html.div(
+          class="account-form",
+          [
+            @html.div(class="field", [
+              @html.label(
+                for_="api-key-display-name",
+                enterprise_copy(state.locale, KeyName),
+              ),
+              @html.input(
+                id="api-key-display-name",
+                value=draft.display_name,
+                maxlength=128,
+                required=true,
+                on_input=text_command(emit, value => {
+                  ApiKeyDisplayNameChanged(value)
+                }),
+              ),
+            ]),
+            ..source_choices(state).map(model => {
+              source_picker(state, model, emit)
+            }),
+            @html.div(class="field", [
+              @html.label(
+                for_="api-key-lifetime",
+                enterprise_copy(state.locale, Lifetime),
+              ),
+              @html.input(
+                id="api-key-lifetime",
+                input_type=Number,
+                min=1,
+                max=365,
+                step=1,
+                inputmode="numeric",
+                required=true,
+                value=if draft.lifetime_days == 0 {
+                  ""
                 } else {
-                  api_key_quota_field(state, emit)
+                  draft.lifetime_days.to_string()
                 },
-              ]),
-            ])
-          },
-        ]),
+                on_input=text_command(emit, value => {
+                  let days = @string.parse_int(value[:]) catch { _ => 0 }
+                  ApiKeyLifetimeChanged(days)
+                }),
+              ),
+              if draft.lifetime_days < 0 || draft.lifetime_days > 365 {
+                @html.p(
+                  class="field-hint",
+                  copy(
+                    state.locale,
+                    "Enter 1–365 days.",
+                    "请输入 1–365 天。",
+                  ),
+                )
+              } else {
+                @html.nothing
+              },
+            ]),
+            if state.hosted_api_key is Some(selection) {
+              hosted_api_key_fields(state, selection, emit)
+            } else {
+              @html.details(class="api-key-advanced", [
+                @html.summary(enterprise_copy(state.locale, AdvancedSettings)),
+                @html.div(class="account-form", [
+                  @html.div(class="field", [
+                    @html.label(
+                      for_="api-key-project-id",
+                      enterprise_copy(state.locale, BillingProject),
+                    ),
+                    @html.input(
+                      id="api-key-project-id",
+                      value=api_key_issue_project_id(state),
+                      read_only=state.key_order_id is Some(_),
+                      maxlength=256,
+                      required=true,
+                      on_input=text_command(emit, value => ProjectChanged(value)),
+                    ),
+                  ]),
+                  @html.fieldset(class="scope-picker", [
+                    @html.legend(enterprise_copy(state.locale, Scopes)),
+                    @html.button(
+                      type_="button",
+                      class=if draft.model_list_scope {
+                        "scope-toggle is-selected"
+                      } else {
+                        "scope-toggle"
+                      },
+                      attrs=@html.Attrs::build().aria_pressed(
+                        if draft.model_list_scope {
+                          "true"
+                        } else {
+                          "false"
+                        },
+                      ),
+                      on_click=command(emit, ToggleApiKeyModelListScope),
+                      enterprise_copy(state.locale, ModelList),
+                    ),
+                    @html.button(
+                      type_="button",
+                      class=if draft.inference_scope {
+                        "scope-toggle is-selected"
+                      } else {
+                        "scope-toggle"
+                      },
+                      attrs=@html.Attrs::build().aria_pressed(
+                        if draft.inference_scope {
+                          "true"
+                        } else {
+                          "false"
+                        },
+                      ),
+                      on_click=command(emit, ToggleApiKeyInferenceScope),
+                      enterprise_copy(state.locale, Inference),
+                    ),
+                  ]),
+                  @html.div(class="field", [
+                    @html.label(
+                      for_="api-key-models",
+                      enterprise_copy(state.locale, AllowedModels),
+                    ),
+                    @html.input(
+                      id="api-key-models",
+                      read_only=state.key_order_id is Some(_),
+                      value=draft.allowed_models,
+                      placeholder=enterprise_copy(
+                        state.locale,
+                        OptionalCommaSeparatedAliases,
+                      ),
+                      on_input=text_command(emit, value => {
+                        ApiKeyAllowedModelsChanged(value)
+                      }),
+                    ),
+                    @html.small(
+                      enterprise_copy(
+                        state.locale,
+                        SelectSharedModelsExplicitly,
+                      ),
+                    ),
+                  ]),
+                  if api_key_uses_unmetered_model(state) {
+                    @html.nothing
+                  } else {
+                    api_key_quota_field(state, emit)
+                  },
+                ]),
+              ])
+            },
+          ],
+        ),
         @html.div(class="dialog-actions", [
           @html.button(
             type_="button",

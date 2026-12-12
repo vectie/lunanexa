@@ -124,10 +124,11 @@ async fn ApiService::shared_trial_text_offering(
       shared_trial_offering_visible(offering, organization_id, tenant_ref) else {
       continue
     }
-    if self.managed_shared_trial_operation(offering.node_id)
-      is Some(operation) &&
+    if self.managed_shared_trial_operation(offering.node_id) is Some(operation) &&
       operation.plan.template is Some(template) {
-      if template.model_selector != model_alias { continue }
+      if template.model_selector != model_alias {
+        continue
+      }
       return Some({
         ..offering,
         model_alias,
@@ -197,10 +198,13 @@ async fn ApiService::shared_trial_grant(
 ) -> SharedTrialOffering? {
   let access_key = match self.access_store {
     Some(access) =>
-      access.credential(authority.key_id).filter(key => {
+      access
+      .credential(authority.key_id)
+      .filter(key => {
         key.tenant_ref == authority.tenant_ref &&
         key.subject_ref == authority.subject_ref
-      }).map(key => key.public_view())
+      })
+      .map(key => key.public_view())
     None => None
   }
   let handoff_key = match self.client_handoff_store {

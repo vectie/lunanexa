@@ -259,7 +259,8 @@ pub async fn AccessStore::issue(
   validate_api_key_intent(intent, now_unix_ms)
   if model_sources is Some(sources) {
     for model, source in sources {
-      guard intent.allowed_models.contains(model) && source is ("company" | "shared") else {
+      guard intent.allowed_models.contains(model) &&
+        source is ("company" | "shared") else {
         raise InvalidInput("invalid model source")
       }
     }
@@ -320,13 +321,20 @@ pub async fn AccessStore::bind_model_source(
   self.mutex.acquire()
   defer self.mutex.release()
   guard self.credentials.get(reviewed.key_id) is Some(current) &&
-    current.tenant_ref == reviewed.tenant_ref && current.subject_ref == reviewed.subject_ref &&
+    current.tenant_ref == reviewed.tenant_ref &&
+    current.subject_ref == reviewed.subject_ref &&
     current.organization_id == reviewed.organization_id &&
     current.membership_id == reviewed.membership_id &&
     current.project_id == reviewed.project_id &&
-    current.allowed_models.contains(model) && source is ("company" | "shared") &&
-    current.revoked_unix_ms is None && current.expires_unix_ms > now else { raise Unauthorized }
-  let sources = current.model_sources.map_or(Map([]), previous => previous.copy())
+    current.allowed_models.contains(model) &&
+    source is ("company" | "shared") &&
+    current.revoked_unix_ms is None &&
+    current.expires_unix_ms > now else {
+    raise Unauthorized
+  }
+  let sources = current.model_sources.map_or(Map([]), previous => {
+    previous.copy()
+  })
   if sources.get(model) is Some(existing) {
     guard existing == source else { raise Unauthorized }
     return current.public_view()

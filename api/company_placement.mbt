@@ -18,21 +18,32 @@ fn company_fit(
   }
   let needed = template.resources.accelerator_memory_mib
   let group = [(node, total)]
-  if peer is Some(other) { group.push(other) }
+  if peer is Some(other) {
+    group.push(other)
+  }
   let projected = group.map(entry => {
     let (machine, capacity) = entry
     if occupied && machine.memory_free_mib < needed {
       { ..machine, memory_free_mib: capacity.max(machine.memory_free_mib), }
-    } else { machine }
+    } else {
+      machine
+    }
   })
-  if projected.any(n => n.state != Active) { return "Offline" }
-  if projected.any(n => n.memory_free_mib < needed) { return "Memory" }
+  if projected.any(n => n.state != Active) {
+    return "Offline"
+  }
+  if projected.any(n => n.memory_free_mib < needed) {
+    return "Memory"
+  }
   let plan = @deployment.preflight(
-    [template], company_model_intent(template, "company-preview"),
+    [template],
+    company_model_intent(template, "company-preview"),
     { ..evidence, nodes: projected, },
   )
   if !plan.executable {
-    if plan.findings.any(finding => finding.code == NoCx7Pair) { return "PairRequired" }
+    if plan.findings.any(finding => finding.code == NoCx7Pair) {
+      return "PairRequired"
+    }
     return "Incompatible"
   }
   if occupied {
@@ -127,10 +138,16 @@ async fn ApiService::company_placement_previews(
       heartbeat.map_or(false, beat => {
         beat.inventory.labels.get("lunanexa.gpu.model") == Some("NVIDIA GB10")
       })
-    if node is Some(value) { sites[id] = (value, total) }
-    if reserved || conflict { blockers[id] = "Claimed" }
-    else if node.map_or(true, n => n.state != Active) { blockers[id] = "Offline" }
-    else if unknown { blockers[id] = "MemoryUnknown" }
+    if node is Some(value) {
+      sites[id] = (value, total)
+    }
+    if reserved || conflict {
+      blockers[id] = "Claimed"
+    } else if node.map_or(true, n => n.state != Active) {
+      blockers[id] = "Offline"
+    } else if unknown {
+      blockers[id] = "MemoryUnknown"
+    }
   }
   for template in templates {
     let paired = template.runtime.supports_multi_node
@@ -138,22 +155,54 @@ async fn ApiService::company_placement_previews(
     let ordered = service.node_ids.copy()
     ordered.sort()
     for id in ordered {
-      if shown.contains(id) { continue }
+      if shown.contains(id) {
+        continue
+      }
       let peer_id = if paired {
-        sites.get(id).map(site => site.0.cx7_peer)
-          .filter(other => other != id && ordered.contains(other) && sites.get(other).map_or(true, n => n.0.cx7_peer == id))
-      } else { None }
-      if peer_id is Some(other) { shown[other] = () }
-      let block = if blockers.contains(id) { blockers.get(id) } else { peer_id.bind(other => blockers.get(other)) }
+        sites
+        .get(id)
+        .map(site => site.0.cx7_peer)
+        .filter(other => {
+          other != id &&
+          ordered.contains(other) &&
+          sites.get(other).map_or(true, n => n.0.cx7_peer == id)
+        })
+      } else {
+        None
+      }
+      if peer_id is Some(other) {
+        shown[other] = ()
+      }
+      let block = if blockers.contains(id) {
+        blockers.get(id)
+      } else {
+        peer_id.bind(other => blockers.get(other))
+      }
       let fit = match (block, sites.get(id)) {
         (Some(reason), _) => reason
         (_, None) => "Offline"
-        (_, Some((value, total))) => company_fit(template, evidence, value, total,
-          service.holds_resources(), peer?=peer_id.bind(other => sites.get(other)))
+        (_, Some((value, total))) =>
+          company_fit(
+            template,
+            evidence,
+            value,
+            total,
+            service.holds_resources(),
+            peer?=peer_id.bind(other => sites.get(other)),
+          )
       }
       let cached = artifacts.contains((id, template.artifact.digest)) &&
-        (!paired || peer_id.map_or(false, other => artifacts.contains((other, template.artifact.digest))))
-      let last = if paired { None } else { recent.get((id, template.template_id, template.version)) }
+        (
+          !paired ||
+          peer_id.map_or(false, other => {
+            artifacts.contains((other, template.artifact.digest))
+          })
+        )
+      let last = if paired {
+        None
+      } else {
+        recent.get((id, template.template_id, template.version))
+      }
       let targets = results.get_or_init(
         (template.template_id, template.version),
         () => [],
@@ -163,7 +212,9 @@ async fn ApiService::company_placement_previews(
         "fit": Json(fit),
         "cached": Json(cached),
       }
-      if peer_id is Some(other) { fields["peer_node_id"] = Json(other) }
+      if peer_id is Some(other) {
+        fields["peer_node_id"] = Json(other)
+      }
       if last is Some(op) {
         fields["previous_seconds"] = Json(
           ((op.updated_unix_ms - op.created_unix_ms + 999L) / 1000L).to_int(),

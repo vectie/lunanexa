@@ -87,7 +87,10 @@ async fn request_company_model_action(
   }
   let restore = if start { service.restore } else { None }
   let (verb, body) = if restore is Some(review) {
-    let body : Json = { "expected_model": service.model_alias, "expected_revision": review.revision }
+    let body : Json = {
+      "expected_model": service.model_alias,
+      "expected_revision": review.revision,
+    }
     ("/rollout:restore", body.stringify())
   } else if start {
     (":start", "{}")
@@ -281,7 +284,10 @@ fn company_model_action_observation(
     }
   })
   let message = if failure.kind == StaleRelease && observed {
-    portal_copy(locale, "The service changed. Review the current model before restoring.", "服务已更新，请核对当前模型后重新确认。")
+    portal_copy(
+      locale, "The service changed. Review the current model before restoring.",
+      "服务已更新，请核对当前模型后重新确认。",
+    )
   } else if failure.kind == Unconfirmed || !observed {
     portal_copy(
       locale, "The model service action could not be confirmed. Refresh its status before retrying.",

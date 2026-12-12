@@ -51,7 +51,11 @@ fn PendingApiKeyIssue::matches_key(
   key.scopes == self.intent.scopes &&
   key.allowed_models == self.intent.allowed_models &&
   self.intent.model_sources.map_or(true, pins => {
-    pins.keys().all(model => key.model_sources.bind(values => values.get(model)) == pins.get(model))
+    pins
+    .keys()
+    .all(model => {
+      key.model_sources.bind(values => values.get(model)) == pins.get(model)
+    })
   }) &&
   (
     self.intent.expected_hosted_offer is None ||

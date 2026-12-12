@@ -48,9 +48,10 @@ pub struct AccessStore {
   mutex : @async.Mutex
 }
 pub async fn AccessStore::authorize(Self, String, ApiKeyScope, tenant_ref? : String, model? : String, Int64, Bool, reserve_quota? : async (Int64) -> Bool, unlimited_requests? : Bool) -> ApiAuthorization
+pub async fn AccessStore::bind_model_source(Self, ApiCredential, String, String, Int64) -> ApiCredentialView
 pub async fn AccessStore::cap_expiry_for_subject(Self, String, String, String, Int64, Int64) -> Bool
 pub async fn AccessStore::credential(Self, String) -> ApiCredential?
-pub async fn AccessStore::issue(Self, ApiKeyIssueIntent, Int64, reserve_binding? : async () -> Unit, membership_id? : String) -> IssuedApiKey
+pub async fn AccessStore::issue(Self, ApiKeyIssueIntent, Int64, reserve_binding? : async () -> Unit, membership_id? : String, model_sources? : Map[String, String]) -> IssuedApiKey
 pub async fn AccessStore::open(String, String) -> Self
 pub async fn AccessStore::open_postgres(@database.PostgresDatabase, String) -> Self
 pub async fn AccessStore::revoke(Self, String, Int64) -> ApiCredential
@@ -87,6 +88,7 @@ pub(all) struct ApiCredential {
   secret_sha256 : String
   scopes : Array[ApiKeyScope]
   allowed_models : Array[String]
+  model_sources : Map[String, String]?
   issued_unix_ms : Int64
   expires_unix_ms : Int64
   maximum_requests : Int64
@@ -110,6 +112,7 @@ pub(all) struct ApiCredentialView {
   display_name : String
   scopes : Array[ApiKeyScope]
   allowed_models : Array[String]
+  model_sources : Map[String, String]?
   issued_unix_ms : Int64
   expires_unix_ms : Int64
   maximum_requests : Int64

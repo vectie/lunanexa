@@ -500,10 +500,17 @@ test "a paired runtime renders rank identity, fabric passthrough and a named pee
   let head = paired_assignment(0, "10.77.0.179")
   let settings = { ..runtime_settings(), fabric_address: Some("10.77.0.178"), }
   let fabric = @kubernetes.render_runtime(
-    { ..settings, fabric_address: Some("198.18.0.1"), }, paired_assignment(0, "198.18.0.2"),
-    "/var/lib/lunanexa/models/model", head.artifact.digest, 5L, 1000L,
+    { ..settings, fabric_address: Some("198.18.0.1"), },
+    paired_assignment(0, "198.18.0.2"),
+    "/var/lib/lunanexa/models/model",
+    head.artifact.digest,
+    5L,
+    1000L,
   )
-  assert_eq(environment_value(pod_environment(fabric.pod), "LUNANEXA_PEER_ENDPOINT"), Some("198.18.0.2"))
+  assert_eq(
+    environment_value(pod_environment(fabric.pod), "LUNANEXA_PEER_ENDPOINT"),
+    Some("198.18.0.2"),
+  )
   let resources = @kubernetes.render_runtime(
     settings,
     head,

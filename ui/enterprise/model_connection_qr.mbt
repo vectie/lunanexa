@@ -197,7 +197,8 @@ fn model_connection_qr_dialog(
                   value=key.key_id,
                   selected=value.key_id == Some(key.key_id),
                   match key.source(value.model) {
-                    Some(source) if company_model_alias(state, value.model) && shared_text_alias(state, value.model) =>
+                    Some(source) if company_model_alias(state, value.model) &&
+                      shared_text_alias(state, value.model) =>
                       key.display_name + " · " + source_label(state, source)
                     _ => key.display_name
                   },

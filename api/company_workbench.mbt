@@ -19,18 +19,26 @@ async fn ApiService::company_workbench_model_memory(
   key_id : String,
   model_alias : String,
 ) -> Int32? {
-  guard !self.is_hosted_model(model_alias) && self.access_store is Some(access) &&
-    access.credential(key_id) is Some(key) && key.project_id is Some(project_id) else {
+  guard !self.is_hosted_model(model_alias) &&
+    self.access_store is Some(access) &&
+    access.credential(key_id) is Some(key) &&
+    key.project_id is Some(project_id) else {
     return None
   }
   let authority : @access.ApiAuthorization = {
-    key_id, tenant_ref: membership.tenant_ref, subject_ref: membership.subject_ref,
-    organization_id: membership.organization_id, project_id,
+    key_id,
+    tenant_ref: membership.tenant_ref,
+    subject_ref: membership.subject_ref,
+    organization_id: membership.organization_id,
+    project_id,
   }
   match self.text_source(authority, model_alias) {
-    Company(Published(service, revision)) => return if self.company_revision_route(service, revision) is Some(_) {
-      Some(1)
-    } else { None }
+    Company(Published(service, revision)) =>
+      return if self.company_revision_route(service, revision) is Some(_) {
+        Some(1)
+      } else {
+        None
+      }
     Company(Original) | Default | Bound => ()
     _ => return None
   }

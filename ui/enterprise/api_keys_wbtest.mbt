@@ -103,21 +103,56 @@ test "private model key form and unlimited key card omit quota controls" {
       ..shared_trial.deliveries,
       options: {
         ..shared_trial.deliveries.options,
-        shared_trials: [{ ..shared_trial.deliveries.options.shared_trials[0], model_alias: alias_name, }],
+        shared_trials: [
+          {
+            ..shared_trial.deliveries.options.shared_trials[0],
+            model_alias: alias_name,
+          },
+        ],
       },
     },
   }
   let manual = overlap.update(ApiKeyAllowedModelsChanged(alias_name))
+  let unresolved = {
+    ..manual,
+    api_keys: [
+      {
+        ..manual.api_keys[0],
+        allowed_models: [alias_name],
+        maximum_requests: 0L,
+        model_sources: Some(source_for_model(alias_name, "choose")),
+      },
+    ],
+  }
+  assert_eq(reusable_keys(unresolved, alias_name, false).length(), 1)
+  assert_eq(reusable_keys(unresolved, alias_name, true).length(), 1)
+  assert_false(
+    company_probe_eligible(unresolved, alias_name, unresolved.api_keys[0]),
+  )
+  assert_false(
+    connection_key_eligible(unresolved, alias_name, unresolved.api_keys[0]),
+  )
   assert_false(api_key_issue_valid(manual))
   assert_true(render(manual).contains("Choose service"))
-  for (event, source) in [(CreateModelApiKey(alias_name), "company"), (OpenSharedTrialApiKey(alias_name), "shared")] {
+  for
+    (event, source) in [
+      (CreateModelApiKey(alias_name), "company"),
+      (OpenSharedTrialApiKey(alias_name), "shared"),
+    ] {
     let chosen = overlap.update(event)
     assert_eq(api_key_sources(chosen).unwrap().get(alias_name), Some(source))
-    assert_eq(api_key_sources(manual.update(SelectModelSource(alias_name, source))), api_key_sources(chosen))
+    assert_eq(
+      api_key_sources(manual.update(SelectModelSource(alias_name, source))),
+      api_key_sources(chosen),
+    )
     let key = { ..chosen.api_keys[0], model_sources: api_key_sources(chosen), }
     assert_eq(key.serves(alias_name, true), source == "shared")
     assert_eq(key.serves(alias_name, false), source == "company")
-    let (window, _) = connection_settings({ ..chosen, api_keys: [key], }, alias_name, key_id=Some(key.key_id))
+    let (window, _) = connection_settings(
+      { ..chosen, api_keys: [key], },
+      alias_name,
+      key_id=Some(key.key_id),
+    )
     assert_eq(window, if source == "company" { Some(850000) } else { None })
   }
   assert_false(render(shared_trial).contains("api-key-maximum-requests"))

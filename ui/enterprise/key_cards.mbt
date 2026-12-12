@@ -27,11 +27,14 @@ fn api_key_card(
     if !checking &&
       key.revoked_unix_ms is None &&
       key.expires_unix_ms > state.machine_access.now_unix_ms {
-      @html.div([
-        saved_api_key_controls(state, key, emit),
-        ..key.allowed_models.filter(name => key.source(name) == Some("choose"))
+      @html.div(
+        [
+          saved_api_key_controls(state, key, emit),
+          ..key.allowed_models
+          .filter(name => key.source(name) == Some("choose"))
           .map(name => choose_existing_source(state, key, name, emit)),
-      ])
+        ],
+      )
     } else {
       @html.nothing
     },
@@ -57,10 +60,15 @@ fn api_key_card(
               if key.allowed_models.length() == 0 {
                 enterprise_copy(state.locale, AllEntitledModels)
               } else {
-                key.allowed_models.map(name => match key.source(name) {
-                  Some("company" | "shared" as source) => name + " · " + source_label(state, source)
-                  _ => name
-                }).join(", ")
+                key.allowed_models
+                .map(name => {
+                  match key.source(name) {
+                    Some("company" | "shared" as source) =>
+                      name + " · " + source_label(state, source)
+                    _ => name
+                  }
+                })
+                .join(", ")
               },
             ),
           ]),
@@ -148,7 +156,11 @@ pub fn company_probe_eligible(
   company_key_covers(state, model, key) &&
   (
     (key.serves(model, false) && company_model_alias(state, model)) ||
-    (key.serves(model, true) && shared_text_alias(state, model) && key.maximum_requests == 0L)
+    (
+      key.serves(model, true) &&
+      shared_text_alias(state, model) &&
+      key.maximum_requests == 0L
+    )
   )
 }
 
@@ -170,7 +182,9 @@ pub fn company_probe_revision(
   model : String,
   key_id~ : String? = None,
 ) -> String {
-  connection_settings(state, model, key_id~).1.bind(p => p.revision).unwrap_or("")
+  connection_settings(state, model, key_id~).1
+  .bind(p => p.revision)
+  .unwrap_or("")
 }
 
 ///|
@@ -260,14 +274,46 @@ fn company_probe_button(
 }
 
 ///|
+fn reusable_keys(
+  state : EnterpriseState,
+  model : String,
+  shared : Bool,
+) -> Array[ApiCredentialView] {
+  state.api_keys.filter(key => {
+    if key.source(model) == Some("choose") {
+      company_key_covers(state, model, key)
+    } else {
+      key.serves(model, shared) && company_probe_eligible(state, model, key)
+    }
+  })
+}
+
+///|
+fn bind_from_card(
+  state : EnterpriseState,
+  model : String,
+  key : ApiCredentialView,
+  shared : Bool,
+  emit : @rabbita.Emit[EnterpriseMessage]?,
+) -> @rabbita.Html {
+  let source = if shared { "shared" } else { "company" }
+  @html.button(
+    type_="button",
+    class="quiet-button",
+    disabled=state.loading,
+    on_click=command(emit, BindModelSource(key.key_id, model, source)),
+    copy(state.locale, "Bind key to ", "绑定密钥到") +
+    source_label(state, source),
+  )
+}
+
+///|
 fn rollout_connection(
   state : EnterpriseState,
   model : String,
   emit : @rabbita.Emit[EnterpriseMessage]?,
 ) -> @rabbita.Html {
-  let keys = state.api_keys.filter(key => {
-    key.serves(model, false) && company_probe_eligible(state, model, key)
-  })
+  let keys = reusable_keys(state, model, false)
   if keys.is_empty() {
     @html.button(
       type_="button",
@@ -282,7 +328,11 @@ fn rollout_connection(
       keys.map(key => {
         @html.div(class="page-stack", [
           @html.strong(key.display_name),
-          company_probe_button(state, model, key, emit),
+          if key.source(model) == Some("choose") {
+            bind_from_card(state, model, key, false, emit)
+          } else {
+            company_probe_button(state, model, key, emit)
+          },
         ])
       }),
     )
@@ -298,9 +348,7 @@ fn company_connection_actions(
   shared~ : Bool = false,
 ) -> @rabbita.Html {
   let locale = state.locale
-  let keys = state.api_keys.filter(key => {
-    key.serves(model, shared) && company_probe_eligible(state, model, key)
-  })
+  let keys = reusable_keys(state, model, shared)
   let create = @html.button(
     type_="button",
     class=if keys.is_empty() { "primary-button" } else { "quiet-button" },
@@ -342,15 +390,27 @@ fn company_connection_actions(
           ..keys.map(key => {
             @html.div(class="page-stack", [
               @html.strong(key.display_name),
-              saved_api_key_controls(state, key, emit),
-              if ready {
+              if key.source(model) == Some("choose") {
+                if ready {
+                  bind_from_card(state, model, key, shared, emit)
+                } else {
+                  @html.nothing
+                }
+              } else {
+                saved_api_key_controls(state, key, emit)
+              },
+              if ready && key.source(model) != Some("choose") {
                 company_probe_button(state, model, key, emit)
               } else {
                 @html.nothing
               },
             ])
           }),
-          create,
+          if ready {
+            create
+          } else {
+            @html.nothing
+          },
         ],
       )
     },

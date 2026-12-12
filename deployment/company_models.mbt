@@ -21,7 +21,9 @@ pub(all) struct CompanyModelRevision {
 }
 
 ///|
-pub fn CompanyModelRevision::assignment_ids(self : CompanyModelRevision) -> Array[String] {
+pub fn CompanyModelRevision::assignment_ids(
+  self : CompanyModelRevision,
+) -> Array[String] {
   match self.peer {
     Some(peer) => [self.assignment_id, peer.assignment_id]
     None => [self.assignment_id]
@@ -30,11 +32,15 @@ pub fn CompanyModelRevision::assignment_ids(self : CompanyModelRevision) -> Arra
 
 ///|
 pub fn CompanyModelRevision::owned_by(
-  self : CompanyModelRevision, service : ModelServiceInstance,
+  self : CompanyModelRevision,
+  service : ModelServiceInstance,
 ) -> Bool {
-  service.node_ids.contains(self.node_id) && self.peer.map_or(true, peer =>
-    peer.node_id != self.node_id && peer.assignment_id != self.assignment_id &&
-    service.node_ids.contains(peer.node_id))
+  service.node_ids.contains(self.node_id) &&
+  self.peer.map_or(true, peer => {
+    peer.node_id != self.node_id &&
+    peer.assignment_id != self.assignment_id &&
+    service.node_ids.contains(peer.node_id)
+  })
 }
 
 ///|

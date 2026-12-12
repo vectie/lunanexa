@@ -14,14 +14,22 @@ async fn ApiService::issue_model_sources(
     return if choices.is_empty() { Ok(sources) } else { Err(()) }
   }
   for key, _ in choices {
-    if !intent.allowed_models.contains(key) { return Err(()) }
+    if !intent.allowed_models.contains(key) {
+      return Err(())
+    }
   }
   for model in intent.allowed_models {
-    let company = private_access && self.company_target(
-      membership.tenant_ref, membership.organization_id, model,
-    ) is Some(Original | Published(_, _))
+    let company = private_access &&
+      self.company_target(
+        membership.tenant_ref,
+        membership.organization_id,
+        model,
+      )
+      is Some(Original | Published(_, _))
     let slot = self.shared_trial_text_offering(
-      membership.organization_id, membership.tenant_ref, model,
+      membership.organization_id,
+      membership.tenant_ref,
+      model,
     )
     let shared = slot is Some(s) && (!company || self.has_shared_route(s))
     match choices.get(model) {
@@ -48,18 +56,26 @@ async fn ApiService::bind_existing_source(
   let value = @json.parse(body) catch { _ => Json::null() }
   let now = @async.now()
   guard value is { "model": String(model), "source": String(source), .. } &&
-    source is ("company" | "shared") && key.project_id is Some(project_id) &&
+    source is ("company" | "shared") &&
+    key.project_id is Some(project_id) &&
     @portal.role_allows(membership.roles, Developer) &&
-    key.allowed_models.contains(model) && key.membership_id.map_or(true, id => id == membership.membership_id) else {
+    key.allowed_models.contains(model) &&
+    key.membership_id.map_or(true, id => id == membership.membership_id) else {
     return key_secret_unavailable()
   }
   let authority : @access.ApiAuthorization = {
-    tenant_ref: membership.tenant_ref, subject_ref: membership.subject_ref,
-    organization_id: membership.organization_id, key_id: key.key_id, project_id,
+    tenant_ref: membership.tenant_ref,
+    subject_ref: membership.subject_ref,
+    organization_id: membership.organization_id,
+    key_id: key.key_id,
+    project_id,
   }
-  guard self.review_key_access(store, authority, Inference, Some(model), now) is KeyAuthorized(_) &&
-    (key.model_sources.bind(choices => choices.get(model)) == Some(source) ||
-      self.text_source(authority, model) is ChooseSource) else {
+  guard self.review_key_access(store, authority, Inference, Some(model), now)
+    is KeyAuthorized(_) &&
+    (
+      key.model_sources.bind(choices => choices.get(model)) == Some(source) ||
+      self.text_source(authority, model) is ChooseSource
+    ) else {
     return missing_source_reply()
   }
   let updated = store.bind_model_source(key, model, source, now) catch {
@@ -74,17 +90,26 @@ async fn ApiService::key_source_view(
   self : ApiService,
   key : @access.ApiCredentialView,
 ) -> @access.ApiCredentialView {
-  guard key.maximum_requests == 0L && key.revoked_unix_ms is None &&
-    key.expires_unix_ms > @async.now() && key.organization_id is Some(organization_id) &&
-    key.project_id is Some(project_id) && !self.shared_trial_offerings.is_empty() else { return key }
+  guard key.maximum_requests == 0L &&
+    key.revoked_unix_ms is None &&
+    key.expires_unix_ms > @async.now() &&
+    key.organization_id is Some(organization_id) &&
+    key.project_id is Some(project_id) &&
+    !self.shared_trial_offerings.is_empty() else {
+    return key
+  }
   let authority : @access.ApiAuthorization = {
-    organization_id, project_id, subject_ref: key.subject_ref,
-    tenant_ref: key.tenant_ref, key_id: key.key_id,
+    organization_id,
+    project_id,
+    subject_ref: key.subject_ref,
+    tenant_ref: key.tenant_ref,
+    key_id: key.key_id,
   }
   let pins = key.model_sources.map_or(Map([]), values => values.copy())
   for model in key.allowed_models {
     if pins.get(model) is None &&
-      self.shared_trial_text_offering(organization_id, key.tenant_ref, model) is Some(_) {
+      self.shared_trial_text_offering(organization_id, key.tenant_ref, model)
+      is Some(_) {
       match self.text_source(authority, model) {
         ChooseSource => pins[model] = "choose"
         Shared(_) => pins[model] = "shared"
@@ -93,5 +118,9 @@ async fn ApiService::key_source_view(
       }
     }
   }
-  if pins.is_empty() { key } else { { ..key, model_sources: Some(pins), } }
+  if pins.is_empty() {
+    key
+  } else {
+    { ..key, model_sources: Some(pins), }
+  }
 }

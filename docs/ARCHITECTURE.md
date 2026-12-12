@@ -10,8 +10,15 @@ entries. Instance, revision, route, tenant and artifact changes separate
 observations. Authorization, dispatch and promotion recheck their inputs.
 Portal refreshes perform no test generation.
 
-Company placement reads use the same registry evidence and single-node
-planner as execution. The controller indexes fresh preparation samples and
+Company placement reads use the same registry evidence and planner as
+execution. The recipe chooses a single node or the existing CX7 pair profile.
+The portal submits the reviewed machine IDs. The controller resolves rank
+order from reciprocal inventory declarations. Both nodes must be in the
+fixed allocation. Preparation checks actual memory again. The controller
+holds both claims before a single desired-state commit, renews the two
+generations together and removes both assignments in one transaction.
+Physical starts remain asynchronous. A missing worker keeps the route
+closed. The controller indexes fresh preparation samples and
 previous ready operations once per read. The stop forecast is advisory.
 Only the existing resource-locked execution path creates assignments.
 
@@ -24,11 +31,30 @@ The preview runs for a template choice or verified candidate, outside the
 candidate startup poll. Its cost scales with audit, usage, keys and distinct
 project members. No secret retrieval or new per-request write is involved.
 
-JSON and SSE share text route selection. A request-local value captures
+JSON and SSE share text route selection. An order or delivery owns its
+existing binding. Otherwise a company key can pin the source per alias.
+The current membership, model scope and authorization still apply.
+The request-local service carries that choice through admission and billing.
+An offer with no serving route cannot displace a company model. Legacy
+overlap is resolved through the existing owner session. Workbench lists
+read the same access projection without reconstructing a bearer secret.
+
+A request-local value captures
 the assigned revision at dispatch. A managed assignment, a public deployment
 generation or an unambiguous original binding supplies its opaque digest.
 Only the terminal response carries it. Replays skip dispatch. The browser
 compares each completed stage with its selected release independently.
+The signed request audit qualifies the previous dispatch state with
+`@<revision>` when known. Older audit hashes and client receipt IDs remain
+unchanged. The latest cutover adds only two model aliases, a release tag
+and an instant to the existing signed rollout snapshot. A company
+administrator opening the panel can compare usage in the preceding week
+to real completions on that release in the next day. This on-demand join
+scans existing audit, usage and key records. There is no member history
+table or scheduled inference. Rejected authorized requests add one
+non-billable audit receipt with a step and error code. They never persist
+the rejected body. A failed audit write preserves the original error
+without offering an unsearchable reference.
 The controller reads capability evidence from
 `LUNANEXA_RECIPE_EVIDENCE_JSON` at startup. Custom manifests must carry the
 reviewed template records from [the controller manifest](../deploy/controller.yaml)

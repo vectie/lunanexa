@@ -184,7 +184,11 @@ fn saved_trial_api_test_command(
     async fn() noraise {
       let mut receipt = Json::null()
       let expected = selected.map_or("", name => {
-        @enterprise_ui.company_probe_revision(model.portal, name, key_id=Some(key_id))
+        @enterprise_ui.company_probe_revision(
+          model.portal,
+          name,
+          key_id=Some(key_id),
+        )
       })
       let result = try {
         let path = "/v1/portal/self/api-keys/" + key_id

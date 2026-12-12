@@ -829,8 +829,12 @@ async fn ApiService::handle_enterprise_portal(
           }
       }
       let model_sources = self.issue_model_sources(
-        view.membership, intent, private_access,
-        dedicated_order is Some(_) || trial_authority is Some(_) || has_hosted_model,
+        view.membership,
+        intent,
+        private_access,
+        dedicated_order is Some(_) ||
+        trial_authority is Some(_) ||
+        has_hosted_model,
       )
       guard model_sources is Ok(sources) else { return missing_source_reply() }
       let model_sources = if sources.is_empty() { None } else { Some(sources) }
@@ -963,7 +967,12 @@ async fn ApiService::handle_enterprise_portal(
         return key_secret_unavailable()
       }
       if suffix == ":source" {
-        return self.bind_existing_source(access, view.membership, credential, body)
+        return self.bind_existing_source(
+          access,
+          view.membership,
+          credential,
+          body,
+        )
       }
       let secret = try
         access.secret_for_subject(

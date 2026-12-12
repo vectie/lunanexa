@@ -291,29 +291,55 @@ async fn ApiService::publish_planned_assignment_locked(
   fixed_company_service? : @deployment.ModelServiceInstance,
   peer? : @contracts.DesiredAssignment,
 ) -> Unit {
-  let (signed, owner) = self.review_assignment(unsigned, reservation_id?, tenant_ref?, fixed_company_service?)
+  let (signed, owner) = self.review_assignment(
+    unsigned,
+    reservation_id?,
+    tenant_ref?,
+    fixed_company_service?,
+  )
   let second = match peer {
     None => None
     Some(worker) => {
       guard fixed_company_service is Some(_) &&
         signed.group is Some({ rank: 0, world_size: 2, group_id, .. }) &&
-        worker.group is Some({ rank: 1, world_size: 2, group_id: other, .. }) && other == group_id &&
-        worker.node_id != signed.node_id && worker.deployment_id == signed.deployment_id &&
-        worker.generation == signed.generation && worker.artifact == signed.artifact &&
-        worker.runtime == signed.runtime else { fail("incomplete company placement") }
+        worker.group is Some({ rank: 1, world_size: 2, group_id: other, .. }) &&
+        other == group_id &&
+        worker.node_id != signed.node_id &&
+        worker.deployment_id == signed.deployment_id &&
+        worker.generation == signed.generation &&
+        worker.artifact == signed.artifact &&
+        worker.runtime == signed.runtime else {
+        fail("incomplete company placement")
+      }
       Some(self.review_assignment(worker, fixed_company_service?).0)
     }
   }
   if self.store.assignment(signed.assignment_id) == Some(signed) &&
-    (second is None || (second is Some(other) && self.store.assignment(other.assignment_id) == second)) { return }
+    (
+      second is None ||
+      (
+        second is Some(other) &&
+        self.store.assignment(other.assignment_id) == second
+      )
+    ) {
+    return
+  }
   // Validate both ranks before taking claims. The controller commits their
   // desired state and one audit receipt in the same durable update.
   self.register_assignment_service(unsigned, owner)
-  if second is Some(worker) { self.register_assignment_service(worker, owner) }
+  if second is Some(worker) {
+    self.register_assignment_service(worker, owner)
+  }
   self.with_audit_lock(() => {
     let audit = self.next_audit(
-      actor, "assignment.publish", signed.assignment_id, "unknown", "desired", "accepted",
-      "assignment:\{signed.assignment_id}:\{signed.generation}", @async.now(),
+      actor,
+      "assignment.publish",
+      signed.assignment_id,
+      "unknown",
+      "desired",
+      "accepted",
+      "assignment:\{signed.assignment_id}:\{signed.generation}",
+      @async.now(),
     )
     self.store.commit_assignment(signed, audit, peer?=second)
   })
@@ -420,13 +446,12 @@ async fn ApiService::review_assignment(
   match self.store.assignment(signed.assignment_id) {
     Some(current) if current.generation > signed.generation =>
       raise @deployment.DeploymentError::InvalidState("stale generation")
-    Some(current) if current.generation == signed.generation => {
+    Some(current) if current.generation == signed.generation =>
       if current != signed {
         raise @deployment.DeploymentError::InvalidState(
           "assignment generation conflict",
         )
       }
-    }
     _ => ()
   }
   (signed, owner)

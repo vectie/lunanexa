@@ -118,7 +118,7 @@ Personal delivery replicas retain their existing project and lease visibility;
 they are not exposed through the company-shared runtime list.
 
 For a fixed company allocation, the owning organization's administrator can stage an approved text model
-as a candidate on one of the company's nodes, test generation, and then switch
+as a candidate on the company's allocated machine or CX7 pair, test generation, and then switch
 the company MaaS route to that candidate. The candidate is separate from the
 serving revision until an explicit switch. The inference proof applies to the
 exact candidate instance. Stopping a candidate or replacing a serving revision
@@ -132,9 +132,14 @@ references, the active alias and the current candidate state. It omits runtime
 origins, credentials and deployment internals. The operator view supports
 inspection. Only the company administrator can submit `rollout:prepare`,
 `rollout:verify`, `rollout:promote` and `rollout:discard` under the portal path.
-Preparation takes one assigned machine and a versioned template. The other
-three actions carry the displayed `candidate_ref`. Changing the running
-instance invalidates its inference proof.
+Preparation takes the selected `node_id` and a versioned template. A paired
+recipe also requires the `peer_node_id` shown in that placement. Both nodes
+must belong to the service and meet the recipe. The controller checks the
+link declarations, measurements, claims and reservation conflicts again
+under the resource lock. It commits both ranked assignments together.
+The other three actions carry the displayed `candidate_ref`. Promotion
+requires both ranks to be running and the verified serving instance to match.
+Restoring the original service waits for both stop receipts.
 
 Before preparation and again for a verified candidate, the company
 administrator can see `impact` for the proposed model. It counts distinct
@@ -146,13 +151,20 @@ imply zero affected members. The operator inspection has no such breakdown.
 An alias change still requires a client update even when a key covers both
 models. This preview grants no access and never changes a key.
 
+After promotion or restore, `recovery` compares the preceding seven days
+with up to 24 hours after cutover. It counts project members with a confirmed
+success, only unsuccessful attempts, no recorded attempt or incomplete
+evidence. A matching company usage receipt and a successful request on the
+target release establish a return. Probes, other releases and shared-pool
+requests cannot establish it. No cohort evidence means no count.
+
 Each approved template can include per-machine fit, fresh artifact preparation
 evidence and the most recent successful deployment duration for that template
 version and machine. An occupied company machine can only show a best-case fit
 after interruption. This read never stops a service or allocates a machine.
 Preparation rechecks the live placement, ownership and capacity. A missing
 candidate can be represented by JSON null. The portal enables preparation only
-for an available machine. A candidate must return the expected numeric answer,
+for an available placement. A candidate must return the expected numeric answer,
 a normal stop and the expected artifact before it can be promoted.
 
 An explicit `POST /v1/portal/self/api-keys/{key_id}:test` selects one
@@ -163,6 +175,13 @@ inference calls follow normal charging and quota rules. The optional
 `lunanexa_probe` flag classifies portal self-tests in adoption metrics only.
 Hosted offers use their own project and price selection and receive no
 automatic calls.
+
+Authorized chat requests rejected during workspace, service selection or
+admission checks can carry a `runtime-…` reference in both the error message
+and `error.case_ref`. Operators can search that reference on the request
+page. Input ceilings use UTF-8 bytes of the canonical payload. Output ceilings
+use requested tokens. A known context window also needs space for input.
+Only the runtime can count tokens for a specific formatted conversation.
 
 The switched service offers the same test in place once its route is ready.
 If the ordinary call succeeded but the stream failed, the portal can send

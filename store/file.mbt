@@ -270,7 +270,9 @@ pub async fn FileStore::commit_assignment(
 ) -> Unit {
   self.update(next => {
     next.put_assignment(assignment)
-    if peer is Some(worker) { next.put_assignment(worker) }
+    if peer is Some(worker) {
+      next.put_assignment(worker)
+    }
     next.append_audit(audit)
   })
 }

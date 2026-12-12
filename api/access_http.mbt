@@ -244,8 +244,22 @@ async fn ApiService::api_key_details(
         // First validate the credential without consuming quota. Personal API
         // keys remain derivative of the current account, membership, and
         // contract authorities; a stale key must not outlive any of them.
-        let preview = store.authorize(secret, scope, tenant_ref?, model?, now, false)
-        return self.review_key_access(store, preview, scope, model, now, consume_secret=if consume { Some(secret) } else { None })
+        let preview = store.authorize(
+          secret,
+          scope,
+          tenant_ref?,
+          model?,
+          now,
+          false,
+        )
+        return self.review_key_access(
+          store,
+          preview,
+          scope,
+          model,
+          now,
+          consume_secret=if consume { Some(secret) } else { None },
+        )
       } catch {
         @access.AccessError::QuotaExceeded => return KeyQuotaExceeded
         _ => ()
@@ -507,8 +521,13 @@ async fn ApiService::handle_openai_compatibility(
       }
       let models : Array[Json] = []
       for value in aliases {
-        if !allowed_models.map_or(true, models => models.contains(value.name)) { continue }
-        if details is Some(info) && !self.listed_text_source(info.authority, value.name) { continue }
+        if !allowed_models.map_or(true, models => models.contains(value.name)) {
+          continue
+        }
+        if details is Some(info) &&
+          !self.listed_text_source(info.authority, value.name) {
+          continue
+        }
         models.push({
           "id": value.name,
           "object": "model",

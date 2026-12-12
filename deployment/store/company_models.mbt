@@ -105,15 +105,9 @@ pub async fn FileDeploymentStore::save_company_model_rollout(
   guard self.company_models.get(next.service_id) == expected &&
     self.services.get(next.service_id) is Some(service) &&
     service.reserves_company_node() &&
-    next.active.map_or(true, revision => {
-      revision.owned_by(service)
-    }) &&
-    next.candidate.map_or(true, revision => {
-      revision.owned_by(service)
-    }) &&
-    next.retiring.map_or(true, revision => {
-      revision.owned_by(service)
-    }) else {
+    next.active.map_or(true, revision => revision.owned_by(service)) &&
+    next.candidate.map_or(true, revision => revision.owned_by(service)) &&
+    next.retiring.map_or(true, revision => revision.owned_by(service)) else {
     raise @deployment.DeploymentError::InvalidState(
       "company model rollout changed",
     )

@@ -151,7 +151,11 @@ pub fn CompanyRolloutPanel::available(
   .filter(target => {
     target.fit == "Available" &&
     status.node_ids.contains(target.node_id) &&
-    target.peer_node_id.map_or(true, peer => peer != target.node_id && status.node_ids.contains(peer) && !status.occupied.contains(peer)) &&
+    target.peer_node_id.map_or(true, peer => {
+      peer != target.node_id &&
+      status.node_ids.contains(peer) &&
+      !status.occupied.contains(peer)
+    }) &&
     !status.occupied.contains(target.node_id)
   })
 }
@@ -172,22 +176,52 @@ pub fn CompanyRolloutPanel::select_target(
 }
 
 ///|
-fn recovery_view(locale : @i18n.Locale, value : CompanyRecovery) -> @rabbita.Html {
+fn recovery_view(
+  locale : @i18n.Locale,
+  value : CompanyRecovery,
+) -> @rabbita.Html {
   let total = value.restored + value.failed + value.idle + value.unknown
   @controls.advanced(
-    copy(locale, "Previous users back · \{value.restored}/\{total}", "原使用者已恢复 \{value.restored}/\{total}"),
+    copy(
+      locale,
+      "Previous users back · \{value.restored}/\{total}",
+      "原使用者已恢复 \{value.restored}/\{total}",
+    ),
     [
-      @html.p(value.previous_model + " · " + (if value.complete {
-        copy(locale, "First 24 h · per project", "切换后 24 小时 · 项目内去重")
-      } else { copy(locale, "First 24 h so far · per project", "切换后未满 24 小时 · 项目内去重") })),
-      @html.p(copy(locale,
-        "Failed only \{value.failed} · No calls \{value.idle} · Unknown \{value.unknown}",
-        "仅失败 \{value.failed} · 未调用 \{value.idle} · 证据不足 \{value.unknown}")),
+      @html.p(
+        value.previous_model +
+        " · " +
+        (if value.complete {
+          copy(
+            locale, "First 24 h · per project", "切换后 24 小时 · 项目内去重",
+          )
+        } else {
+          copy(
+            locale, "First 24 h so far · per project", "切换后未满 24 小时 · 项目内去重",
+          )
+        }),
+      ),
+      @html.p(
+        copy(
+          locale,
+          "Failed only \{value.failed} · No calls \{value.idle} · Unknown \{value.unknown}",
+          "仅失败 \{value.failed} · 未调用 \{value.idle} · 证据不足 \{value.unknown}",
+        ),
+      ),
       if value.restored > 0 {
-        @html.p(copy(locale, "Mean time to first success", "首次尝试到成功平均耗时") + " · " +
-          ((value.mean_ms + 999) / 1000).to_string() + " s")
-      } else { @html.nothing },
-    ])
+        @html.p(
+          copy(
+            locale, "Mean time to first success", "首次尝试到成功平均耗时",
+          ) +
+          " · " +
+          ((value.mean_ms + 999) / 1000).to_string() +
+          " s",
+        )
+      } else {
+        @html.nothing
+      },
+    ],
+  )
 }
 
 ///|
@@ -282,7 +316,9 @@ fn company_placement_view(
               locale, "Template unavailable on this machine", "配方与机器不兼容或未获批准",
             )
         }
-        @html.p(placement_name(target.node_id, target.peer_node_id) + " · " + label)
+        @html.p(
+          placement_name(target.node_id, target.peer_node_id) + " · " + label,
+        )
       }),
       @controls.advanced(
         copy(locale, "Placement details", "部署详情"),
@@ -460,7 +496,11 @@ fn company_rollout_panel(
               @html.div([
                 @html.p([
                   @html.strong(candidate.model_alias),
-                  @html.span(class="secondary", " · " + placement_name(candidate.node_id, candidate.peer_node_id)),
+                  @html.span(
+                    class="secondary",
+                    " · " +
+                    placement_name(candidate.node_id, candidate.peer_node_id),
+                  ),
                 ]),
                 if status.candidate_state == "Verified" {
                   impact_view(locale, status, candidate.model_alias)

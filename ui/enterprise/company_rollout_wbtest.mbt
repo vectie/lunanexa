@@ -57,10 +57,27 @@ test "company rollout shows progress until the runtime can be verified" {
     is None,
   )
   let starting = render(state)
-  let after = render({ ..state, company_rollout: Some({ ..panel, switched: true, request: None,
-    status: Some({ ..status, candidate: None, recovery: Some({
-      previous_model: "prior", restored: 2, failed: 1, idle: 3, unknown: 1, complete: false, mean_ms: 1210,
-    }), }), }), })
+  let after = render({
+    ..state,
+    company_rollout: Some({
+      ..panel,
+      switched: true,
+      request: None,
+      status: Some({
+        ..status,
+        candidate: None,
+        recovery: Some({
+          previous_model: "prior",
+          restored: 2,
+          failed: 1,
+          idle: 3,
+          unknown: 1,
+          complete: false,
+          mean_ms: 1210,
+        }),
+      }),
+    }),
+  })
   assert_true(after.contains("Previous users back · 2/7"))
   assert_true(after.contains("No calls 3"))
   assert_true(starting.contains("Starting runtime…"))
@@ -179,9 +196,18 @@ test "preflight selects only a single fitting node and forgets an invalidated ch
   assert_eq(busy.select_target().node_id, "")
   assert_true(busy.available().is_empty())
   assert_true({ ..ready, template: "changed", }.available().is_empty())
-  let pair = { ..status.templates[0], targets: Some([{
-    node_id: "a", peer_node_id: Some("b"), fit: "Available", cached: true, previous_seconds: None,
-  }]), }
+  let pair = {
+    ..status.templates[0],
+    targets: Some([
+      {
+        node_id: "a",
+        peer_node_id: Some("b"),
+        fit: "Available",
+        cached: true,
+        previous_seconds: None,
+      },
+    ]),
+  }
   let paired = { ..status, templates: [pair], occupied: [], }
   let selected = { ..panel, status: Some(paired), }.select_target()
   assert_eq(selected.node_id, "a")
