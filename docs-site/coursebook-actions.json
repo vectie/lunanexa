@@ -390,6 +390,13 @@
       "zh": "领取 SSH 访问凭据"
     },
     {
+      "page_ids": ["exclusive-machine-basics"],
+      "source": "ui/machine_access/machine_access.mbt",
+      "binding": "ConfirmConnection(machine.lease_ref, machine.generation)",
+      "en": "I connected successfully",
+      "zh": "我已成功连接"
+    },
+    {
       "page_ids": [
         "exclusive-machine-basics"
       ],

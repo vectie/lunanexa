@@ -9559,7 +9559,7 @@
             },
             {
               "title": "Claim and verify",
-              "text": "In IaaS · Compute, wait for your lease to become active and the Redeem SSH access button to appear. Copy the connection command and host fingerprint from the details. Follow the short-lived certificate issuer instructions and compare the host fingerprint before connecting; never disable SSH host verification."
+              "text": "In IaaS · Compute, choose Redeem SSH access on the active lease. Copy the connection command and host fingerprint. Follow the certificate issuer instructions and verify the fingerprint before connecting. After your first successful login, choose I connected successfully."
             },
             {
               "title": "Use a local tunnel when needed",
@@ -11034,9 +11034,9 @@
         {
           "kind": "steps",
           "items": [
-            "WorkBuddy · choose OpenAI Chat Completions and enable Custom protocol. Paste the full request URL below. Create one entry per model. Enable tools for the two tested profiles.",
+            "WorkBuddy · choose OpenAI Chat Completions and enable Custom protocol. Paste the full request URL below. Create one entry per model. Enable tools when recommended on the current model card.",
             "The 512K window holds 524288 tokens in total. Reserve 16384 for output and at most 507904 for input including formatting. A smaller workspace or byte budget takes precedence.",
-            "Enable image input only for the tested Qwen vision runtime. Keep it off for GLM. Check the current model card after a switch.",
+            "After a switch, check the model ID and image setting on the model card. Reuse a matching key. If the release changes during a test, refresh before testing again. If only streaming failed, retry just the stream.",
             "DeepSeek Harness · use the OpenAI base URL. In MoonDesk scan Connection QR after selecting the matching key on the signed-in portal."
           ]
         },
@@ -11056,7 +11056,7 @@
           "kind": "steps",
           "items": [
             "Open Settings → Models → Add model → Custom model. Choose OpenAI Chat Completions and turn Full URL on.",
-            "Paste the full request URL below. Copy the selected Model ID, use the image setting on its model card, and put your saved lnx_… secret in API key. This endpoint accepts text and tools.",
+            "Paste the full request URL below. Copy the selected Model ID and put your saved lnx_… secret in API key. Check image and tool support on the model card.",
             "Expand Advanced configuration → Context window. Set Output to 16384 and choose the Default model family. Save, then start a new conversation."
           ]
         },
@@ -11227,6 +11227,7 @@
           "kind": "bullets",
           "items": [
             "Operators can check provisional spend under Orders & billing → Cost centers. Finalize the period through the commercial API.",
+            "Under Third-party APIs → Supplier settlement, select a month in UTC+8. Calls use admission time and adjustments use posting time. Compare only the same offer version, organization, project and currency. The displayed difference is an estimate.",
             "With billing access, open Usage & notifications → Usage & costs → Online payment. When the payment service is ready, click Create secure checkout for a finalized period with an amount due. Click Continue with payment provider when the link appears."
           ]
         },

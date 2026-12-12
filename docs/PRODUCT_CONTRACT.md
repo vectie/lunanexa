@@ -46,6 +46,12 @@ excluded. No sample means unknown. A runtime failure reference of the form
 `runtime-<16 hex digits>` is searchable by audit readers. A missing diagnostic
 does not change the recorded outcome.
 
+This page may also include `release_timings`. Each group carries a model
+alias, an opaque revision and the same per-input counts as the overall
+window. These timings cover up to 256 recent client attempts per controller.
+Missing samples give no rate or latency estimate. Failed attempts count
+separately from successful latency samples.
+
 The account console submits its reviewed `AccountView` as `expected_account`
 on activate, suspend, revoke and role changes. A stale view returns
 `409 AccountChanged` before credential revocation or a state write. Legacy
@@ -130,6 +136,16 @@ Preparation takes one assigned machine and a versioned template. The other
 three actions carry the displayed `candidate_ref`. Changing the running
 instance invalidates its inference proof.
 
+Before preparation and again for a verified candidate, the company
+administrator can see `impact` for the proposed model. It counts distinct
+members per project who successfully used the current model on the company's
+machines in the previous seven days. A successful audit event and matching
+metered client usage are both required. Each member in a project counts once
+as covered, missing an eligible key, or unknown. Missing evidence does not
+imply zero affected members. The operator inspection has no such breakdown.
+An alias change still requires a client update even when a key covers both
+models. This preview grants no access and never changes a key.
+
 Each approved template can include per-machine fit, fresh artifact preparation
 evidence and the most recent successful deployment duration for that template
 version and machine. An occupied company machine can only show a best-case fit
@@ -156,10 +172,21 @@ that stage. Receipts include elapsed time and an optional opaque runtime
 reference. The portal displays the latest result only for its matching key,
 model, organization and connection revision. A new test requires a click.
 
+When dispatch identifies the release, a completion or terminal stream chunk
+includes its opaque `system_fingerprint`. The test returns separate
+`completion_revision` and `stream_revision` values. An empty value means
+unconfirmed. Both must match the selected release for full verification.
+A cached reply cannot establish a fresh release match. Stream retry can
+retain only a matching ordinary result. Discovery alone proves visibility.
+
 The connection profile separates the request byte ceiling from the shared
 token window. Recommended output reserves at most 16,384 tokens, subject to
-the current limits. Image input is offered only for a ready, tested combination
-of artifact digest, runtime image digest, template ID and version.
+the current limits. Image input and tool calling are independent capabilities
+of a ready, tested combination of artifact digest, runtime image digest,
+template ID and version. The connection card and both signed-in QR paths use
+the same limits. The optional `openai.connection.v1` fields
+`max_input_tokens`, `max_input_bytes`, `image_input` and `tool_calling`
+do not change the existing base address, key or model fields.
 
 Dedicated access opened from an order carries `expected_order_id` on the
 existing self-service key request. A missing, expired or incompatible order
@@ -170,15 +197,23 @@ deployment. Issuance is capped by the remaining rental term.
 Opening a paid, active bare GPU order focuses its exact lease. If the current
 machine inventory lacks it, the user can refresh or explicitly show all
 machines. No other machine substitutes for the requested lease. Credential
-availability, redemption and a successful customer login are separate events.
+availability, redemption and customer-confirmed access are separate events.
+After redemption the recipient can submit
+`POST /v1/machine-access/self/{lease}/credential:confirm` with
+`expected_generation`. The first `confirmed_unix_ms` persists across
+repeated confirmation and restart. Confirmation records the customer's
+report. It cannot extend access, override revocation or prove an SSH login.
 
 Only the authenticated operator offer inventory can return `posted_charges`.
-Each row represents original hosted request charges for one offer version,
-organization, project, currency and decimal scale. It counts matching usage
-events through their rated ledger entries. Credits, adjustments, collections
-and supplier payments are outside that total. The operator may compare a
-supplier total for the same scope locally. This estimate never changes a
-price, ledger entry or stored supplier record.
+Each row groups original charges, calls and matched usage by offer version,
+organization, project, currency and decimal scale. With a `statement`, rows
+also split by calendar month in Beijing time, from local midnight on the
+first day up to but excluding the next month's first midnight. Calls count
+in their admission month. A later posting increments `later_postings`.
+Linked corrections enter `adjustments` in their own posting month.
+`net` includes those corrections. The original `amount` excludes them.
+Manual supplier comparison requires the same month and scope. It is a
+local calculation only. It records no supplier payment or realized profit.
 
 The enterprise portal offers **Restore** when a serving revision replaced an
 adopted binding with a configured text route. `POST /{service_id}/rollout:restore`

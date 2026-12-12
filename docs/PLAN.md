@@ -2,8 +2,8 @@
 
 ## Service continuity after 7d345e9
 
-Work through the [customer scenarios](SERVICE_CONTINUITY.md) in this order.
-Preserve existing ownership, public API compatibility and billing rules.
+The [continuity ledger](SERVICE_CONTINUITY.md) links each completed phase to
+code and regression cases. Existing ownership and billing rules still apply.
 
 | Stage | Change | Required evidence |
 | --- | --- | --- |
@@ -14,8 +14,8 @@ Preserve existing ownership, public API compatibility and billing rules.
 | 5 | Record customer-confirmed first access | Only an eligible recipient can confirm, repeated confirmation is safe and expiry takes precedence |
 | 6 | Reconcile hosted usage, adjustments and supplier amount by period | Cross-month posting, reversal, replay, missing costs and separate currencies |
 
-Finish with native, portal, contract, restart and isolated integration gates.
-Keep customer observations and supplier statements separate from fixture data.
+Native, portal, contract, restart and isolated integration gates cover these
+changes. Live customer observations and supplier statements remain separate.
 
 ## Workflow review — 2026-12-12
 
@@ -23,9 +23,8 @@ Follow the [phased workflow plan and acceptance ledger](WORKFLOW_REVIEW.md).
 Record local regression evidence separately from a live company action or payment.
 The [second delivery ledger](WORKFLOW_REVIEW.md#第二轮交付台账) maps the
 six phases below to implementation, tests and remaining live observations.
-The [next product review](SERVICE_CONTINUITY.md) proposes how to measure
-customer continuity across a change of model. These proposals are separate
-from the completed regression runs.
+The [third delivery](SERVICE_CONTINUITY.md) follows customers across a model
+change, from impact preview to release verification and support.
 
 ## Delivery plan after 91573fa
 

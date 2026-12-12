@@ -15,20 +15,52 @@ planner as execution. The controller indexes fresh preparation samples and
 previous ready operations once per read. The stop forecast is advisory.
 Only the existing resource-locked execution path creates assignments.
 
+The [continuity ledger](SERVICE_CONTINUITY.md) traces the rest of a switch.
+The administrator preview indexes successful client workload IDs for the
+current alias from audit events. A single scan of usage under the commercial
+mutex intersects those IDs with the company and assigned nodes. The lock
+is released before projecting key coverage and checking live memberships.
+The preview runs for a template choice or verified candidate, outside the
+candidate startup poll. Its cost scales with audit, usage, keys and distinct
+project members. No secret retrieval or new per-request write is involved.
+
+JSON and SSE share text route selection. A request-local value captures
+the assigned revision at dispatch. A managed assignment, a public deployment
+generation or an unambiguous original binding supplies its opaque digest.
+Only the terminal response carries it. Replays skip dispatch. The browser
+compares each completed stage with its selected release independently.
+The controller reads capability evidence from
+`LUNANEXA_RECIPE_EVIDENCE_JSON` at startup. Custom manifests must carry the
+reviewed template records from [the controller manifest](../deploy/controller.yaml)
+to recommend optional features. Absent or mismatched evidence leaves the
+corresponding recommendations off.
+
 The controller keeps a 256-entry in-memory ring of client attempt timings.
-It records only the request category, streaming and failure flags and durations,
-after a terminal runtime receipt is committed. It excludes probe and replay
+After a terminal runtime receipt is committed it records category, streaming
+and failure flags, output units and durations. A known deployment also adds
+its approved model alias and release digest. It excludes probe and replay
 paths. The first unfiltered request page computes nearest-rank P95 over
 successful samples, with first chunk measured from admission for streams only.
 The three categories are images and text below or at least 64 KiB of serialized
 UTF-8 input. A failed stream includes cancellations and runtime timeouts.
 These figures describe work observed by this controller since restart. They
 cannot measure delivery to the client or errors rejected before admission.
+The release breakdown groups this same ring on demand. Output rate divides
+successful output units by summed request duration including queue and
+prefill, skipping zero output or duration. It measures observed token delivery
+per request, distinct from hardware decode speed or parallel capacity.
 
 The operator offer read aggregates hosted charges from the existing commercial
 ledger in one pass under the commercial mutex. The portal sees grouped totals
 only. Missing commercial persistence omits this projection. A profile or price
-change never re-rates history. No background provider request is needed.
+change never re-rates history. Admission and posting months use a read-local
+cache of Beijing calendar days. No background provider request is needed.
+
+Machine confirmation is one optional timestamp on the current credential
+record, written under the existing handoff lock. The file and PostgreSQL
+stores preserve the first confirmation. Older records without it remain
+readable. Lease eligibility and generation remain authoritative. No node
+agent or login telemetry is added.
 
 Client adoption is derived on the unfiltered first receipt page from existing
 audit, credential and usage projections. Collecting relevant usage under the

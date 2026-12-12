@@ -1,5 +1,24 @@
 # Product simplification — 2026-11-04
 
+## 2026-12-12 · Continuity across a change of model
+
+The [six-stage ledger](docs/SERVICE_CONTINUITY.md) links implementation,
+regression cases and the outstanding live pilot. A visible alias and a
+successful answer alone do not identify the serving release. Capture the
+revision during dispatch for each request, including the terminal SSE event.
+Never stamp a replay from the current route. An administrator's key cannot
+represent the team. A reused machine can serve other models in the same week,
+so join successful calls for the current alias to scoped usage by workload ID
+before grouping by project and member.
+
+Keep reviewed recipe evidence in the controller manifest when deploying
+custom overlays. Image and tool support are independent. A first connection
+is a customer acknowledgement on one lease generation. Late hosted charges
+stay in the admission month and corrections enter their own posting month.
+Test pitfalls included identical fixture digests for two supposedly different
+artifacts and a session issued one millisecond in the future. Use distinct
+fixture values and the actual issue time. Keep the production clock checks.
+
 ## 2026-12-12 · Customer and operator workflow review
 
 The [workflow review](docs/WORKFLOW_REVIEW.md) records the original gaps and
