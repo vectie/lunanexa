@@ -49,6 +49,7 @@ test "OpenAI bridge declares the actual canonical input size" {
     temperature: None,
     top_p: None,
     runtime_prefix_cache: None,
+    lunanexa_probe: None,
   }
   let (workload, _) = openai_workload(
     value,
@@ -89,6 +90,7 @@ test "OpenAI bridge does not under-declare an over-budget canonical payload" {
     temperature: None,
     top_p: None,
     runtime_prefix_cache: None,
+    lunanexa_probe: None,
   }
   let (workload, _) = openai_workload(
     value,

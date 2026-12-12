@@ -173,19 +173,28 @@ async fn ApiService::handle_operator_reads(
     let current = events[offset:(offset + 25).min(events.length())].to_owned()
     let items = if query.list == "request-receipts" { self.request_page_items(current) }
       else { current.map(event => Json(event)) }
+    let summary : Map[String, Int32] = Map([])
+    if query.list == "request-receipts" && query.cursor == "" && search == "" &&
+      self.access_store is Some(access) && self.management_database is Some(_) &&
+      events.any(event => event.correlation_receipt.contains(":openai-client-")) {
+      let keys = access.views()
+      let usage = self.connection_usage_snapshot()
+      for name, count in connection_outcomes(events, keys, usage, @async.now()) {
+        summary[name] = count
+      }
+    }
+    summary["requests"] = all.count_if(event => event.action.has_prefix("workload."))
+    summary["errors"] = all.count_if(event => {
+      event.action.has_prefix("workload.") &&
+      (event.action is ("workload.fail" | "workload.deadline") || event.result != "accepted")
+    })
+    summary["changes"] = all.length().min(20)
     return operator_page_reply(
       items,
       events.length(),
       offset,
       fingerprint,
-      summary={
-        "requests": all.count_if(event => event.action.has_prefix("workload.")),
-        "errors": all.count_if(event => {
-          event.action.has_prefix("workload.") &&
-          (event.action is ("workload.fail" | "workload.deadline") || event.result != "accepted")
-        }),
-        "changes": all.length().min(20),
-      },
+      summary~,
     )
   }
   guard self.account_store is Some(accounts) &&

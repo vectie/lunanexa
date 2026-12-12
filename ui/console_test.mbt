@@ -2771,3 +2771,18 @@ test "operator impact groups affected services across machines and ignores stale
   let mismatch = { ..base, serving: [{ ..allocation, issue: "Epoch", }], }
   assert_true(@ui.render(mismatch).contains("Controller generation changed"))
 }
+
+///|
+test "request summary separates a zero return rate from an immature cohort" {
+  let base = console_state(Requests)
+  let counted = { ..base, workflow_counts: {
+    "connection_attempts": 5, "connection_successes": 3, "mean_first_success_ms": 1350,
+    "reused_7d": 0, "eligible_7d": 2,
+  }, }
+  let html = @ui.render(counted)
+  assert_true(html.contains("Client connections"))
+  assert_true(html.contains("3 / 5"))
+  assert_true(html.contains("1.3 s"))
+  assert_true(html.contains("0 / 2"))
+  assert_false(@ui.render(base).contains("0 / 0"))
+}

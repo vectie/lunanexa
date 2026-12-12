@@ -12,6 +12,7 @@ fn company_key_probe_body(model : String, stream : Bool) -> String {
     "reasoning_effort": "low",
     "max_tokens": 256,
     "stream": Json(stream),
+    "lunanexa_probe": true,
   }
   body.stringify()
 }

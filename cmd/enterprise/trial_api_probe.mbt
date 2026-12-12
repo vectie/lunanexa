@@ -32,7 +32,7 @@ extern "js" fn trial_api_test_promise(
   #|     const response = await fetch(chatUrl, {
   #|       method: 'POST', credentials: 'omit', redirect: 'error', cache: 'no-store', signal: controller.signal,
   #|       headers: {'Authorization': 'Bearer ' + secret, 'Content-Type': 'application/json'},
-  #|       body: JSON.stringify({model, messages:[{role:'user',content:'请用一句话介绍你能如何帮助创业团队。'}], max_tokens:512, stream:false})
+  #|       body: JSON.stringify({model, lunanexa_probe:true, messages:[{role:'user',content:'请用一句话介绍你能如何帮助创业团队。'}], max_tokens:512, stream:false})
   #|     });
   #|     status = response.status;
   #|     if (!response.ok) throw new Error('request rejected');
@@ -44,7 +44,7 @@ extern "js" fn trial_api_test_promise(
   #|     const streamed = await fetch(chatUrl, {
   #|       method:'POST', credentials:'omit', redirect:'error', cache:'no-store', signal:controller.signal,
   #|       headers:{'Authorization':'Bearer ' + secret, 'Content-Type':'application/json'},
-  #|       body:JSON.stringify({model, messages:[{role:'user',content:'请用一句话介绍你能如何帮助创业团队。'}], max_tokens:512, stream:true, stream_options:{include_usage:true}})
+  #|       body:JSON.stringify({model, lunanexa_probe:true, messages:[{role:'user',content:'请用一句话介绍你能如何帮助创业团队。'}], max_tokens:512, stream:true, stream_options:{include_usage:true}})
   #|     });
   #|     status = streamed.status;
   #|     if (!streamed.ok || !streamed.headers.get('content-type')?.includes('text/event-stream')) throw new Error('stream rejected');

@@ -21,6 +21,7 @@ priv struct OpenAiChatRequest {
   temperature : Double?
   top_p : Double?
   runtime_prefix_cache : Bool?
+  lunanexa_probe : Bool?
 }
 
 ///|
@@ -33,7 +34,7 @@ fn decode_openai_chat(body : String) -> OpenAiChatRequest? {
     for
       field in [
         "stream", "max_tokens", "tools", "tool_choice", "parallel_tool_calls", "temperature",
-        "top_p", "runtime_prefix_cache",
+        "top_p", "runtime_prefix_cache", "lunanexa_probe",
       ] {
       if fields.get(field) is Some(Null) {
         fields.remove(field)
@@ -1059,7 +1060,9 @@ fn openai_workload(
     .unwrap_or(budgets.openai_default_output_units)
     .clamp(min=1, max=budgets.openai_max_output_units)
   let idempotency = explicit_key.unwrap_or("openai-\{request_digest[:32]}")
-  let workload_id = "openai-\{request_digest[32:64]}"
+  // This tag classifies portal self-tests only. It changes no quota, route or charge.
+  let source = if value.lunanexa_probe == Some(true) { "probe" } else { "client" }
+  let workload_id = "openai-\{source}-\{request_digest[32:64]}"
   let payload_fields : Map[String, Json] = { "messages": Json(value.messages) }
   // Explicit compute-state opt-in, separate from payload/response retention.
   // The default ephemeral/no-cache API contract remains unchanged.

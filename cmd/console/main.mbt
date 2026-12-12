@@ -2890,6 +2890,7 @@ fn merge_loaded_console(
     // erase a group that was already merged.
     audit: current.audit,
     request_details: current.request_details,
+    workflow_counts: current.workflow_counts,
     requests: {
       ..loaded.requests,
       count: current.requests.count,

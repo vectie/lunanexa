@@ -285,6 +285,7 @@ fn merge_operator_page(
       RequestReceipts =>
         {
           ..next,
+          workflow_counts: if page.page == 0 && read.query.query.trim() == "" { page.summary } else { current.workflow_counts },
           request_details: page.items
           .rev()
           .map(item => {

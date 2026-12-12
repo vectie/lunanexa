@@ -327,3 +327,12 @@ pub fn CommercialStore::has_ledger_entry(
 ) -> Bool {
   self.entries.contains(entry_id)
 }
+
+///|
+/// Read metering evidence without sorting or copying the full billing snapshot.
+/// Consume synchronously under the caller's existing commercial read lock.
+pub fn CommercialStore::usage_observations(
+  self : CommercialStore,
+) -> Iter[UsageObservation] {
+  self.observations.values()
+}

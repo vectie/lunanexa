@@ -10084,6 +10084,7 @@ fn requests_view(
       ),
     ]),
     request_telemetry_chart(state),
+    connection_outcomes_view(state),
     list_controls(state, RequestReceipts, receipts, emit),
     if state.request_details.length() == 0 {
       @html.p(

@@ -1,0 +1,77 @@
+///|
+test "connection outcomes count metered client completions once across keys and Beijing days" {
+  let day = 86400000L
+  // One second before midnight in Beijing.
+  let first = 10L * day + 57600000L - 1000L
+  let now = first + 7L * day
+  let key : @access.ApiCredentialView = {
+    key_id: "a", subject_ref: "user", tenant_ref: "tenant", organization_id: Some("org"),
+    project_id: Some("project"), display_name: "test", scopes: [Inference],
+    allowed_models: ["model"], issued_unix_ms: 1L, expires_unix_ms: now + 1L,
+    revoked_unix_ms: None, maximum_requests: 0L, consumed_requests: 0L,
+  }
+  let event : @contracts.AuditEvent = {
+    sequence: 1L, event_id: "event", timestamp_unix_ms: first,
+    actor: "credential-scope:api-key:a", policy_version: "v1",
+    action: "workload.invoke", target: "model", prior_state: "running",
+    next_state: "succeeded", result: "accepted",
+    correlation_receipt: "workload:openai-client-a:digest", previous_hash: "", event_hash: "",
+  }
+  let usage : @commercial.UsageObservation = {
+    event_id: "u", organization_id: "org", project_id: "project", actor_ref: "user",
+    workload_id: "openai-client-a", node_id: "node", lease_epoch: 0L,
+    meter: "accelerator-second", quantity: 1L, unit: "second",
+    started_unix_ms: first - 500L, ended_unix_ms: first, observed_unix_ms: first,
+  }
+  let rotated = { ..key, key_id: "b", }
+  let retry = { ..event, actor: "credential-scope:api-key:b", timestamp_unix_ms: first + 1000L,
+    action: "workload.invoke.stream", correlation_receipt: "workload:openai-client-b:digest", }
+  let failed = { ..event, action: "workload.fail", timestamp_unix_ms: first - 2000L,
+    next_state: "failed", correlation_receipt: "failed:openai-client-c:digest", }
+  let records = [
+    usage, { ..usage, workload_id: "openai-client-b", },
+    { ..usage, workload_id: "openai-client-d", project_id: "other", },
+  ]
+  let events = [
+    retry, event, event, failed,
+    { ..event, target: "wrong-project", correlation_receipt: "workload:openai-client-d:digest", },
+    { ..event, target: "unbilled", correlation_receipt: "workload:openai-client-e:digest", },
+    { ..event, target: "probe", correlation_receipt: "workload:openai-probe-a:digest", },
+    { ..event, target: "legacy", correlation_receipt: "workload:openai-legacy:digest", },
+    { ..event, actor: "credential-scope:api-key:missing", correlation_receipt: "workload:openai-client-f:digest", },
+  ]
+  let counts = connection_outcomes(events, [key, rotated], connection_usage(records.iter()), now)
+  assert_eq(counts["connection_attempts"], 3)
+  assert_eq(counts["connection_successes"], 1)
+  assert_eq(counts["mean_first_success_ms"], 2000)
+  assert_eq(counts["eligible_7d"], 1)
+  assert_eq(counts["reused_7d"], 1)
+  let partial = connection_outcomes(events, [key, rotated], connection_usage(records.iter()), now - 1L)
+  assert_eq(partial["eligible_7d"], 0)
+  assert_eq(partial["reused_7d"], 0)
+  for time in [first + 500L, now + 1L] {
+    let missed = connection_outcomes([event, { ..retry, timestamp_unix_ms: time, }], [key, rotated], connection_usage(records.iter()), now + 1000L)
+    assert_eq(missed["eligible_7d"], 1)
+    assert_eq(missed["reused_7d"], 0)
+  }
+  let empty = connection_outcomes([failed], [key], connection_usage(records.iter()), now)
+  assert_eq(empty["connection_attempts"], 1)
+  assert_false(empty.contains("mean_first_success_ms"))
+}
+
+///|
+test "portal probe tagging is absent from the runtime payload and does not affect the budget" {
+  let probe = decode_openai_chat(company_key_probe_body("model", true)).unwrap()
+  let authority : @access.ApiAuthorization = {
+    key_id: "key", subject_ref: "subject", tenant_ref: "tenant",
+    organization_id: "organization", project_id: "project",
+  }
+  let budgets = @settings.default_global_admin_settings().request_budgets
+  let (test_request, _) = openai_workload(probe, authority, {}, true, 1L, budgets)
+  let (customer, _) = openai_workload({ ..probe, lunanexa_probe: None, }, authority, {}, true, 1L, budgets)
+  assert_true(test_request.workload_id.has_prefix("openai-probe-"))
+  assert_true(customer.workload_id.has_prefix("openai-client-"))
+  assert_true(customer.resource_ceiling == test_request.resource_ceiling)
+  assert_eq(customer.payload, test_request.payload)
+  assert_false(customer.payload.stringify().contains("lunanexa_probe"))
+}
