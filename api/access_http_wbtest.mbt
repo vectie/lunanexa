@@ -129,6 +129,12 @@ test "OpenAI validation errors identify limits without reflecting payloads" {
   let message = invalid_openai_chat_message(body.stringify(), budgets)
   assert_true(message.has_prefix("max_tokens must be between 1 and "))
   assert_false(message.contains("private-prompt"))
+  assert_true(message.contains("received -1"))
+  let limited = context_limit_reply(8192, Some(8192)).unwrap()
+  assert_true(limited.body.contains("ContextWindowExceeded"))
+  assert_true(limited.body.contains("8192-token context window"))
+  assert_true(context_limit_reply(8192, None) is None)
+  assert_true(context_limit_reply(8191, Some(8192)) is None)
   assert_eq(
     invalid_openai_chat_message("{}", budgets),
     "model must be a nonempty model ID",

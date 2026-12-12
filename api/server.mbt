@@ -2118,7 +2118,7 @@ async fn ApiService::schedule_and_admit(
             api_error(
               400,
               "TrialRequestBudgetExceeded",
-              "trial request exceeds the configured budget: input maximum \{policy.input_budget()} UTF-8 bytes, output maximum \{policy.output_budget()} tokens; reduce the request or ask the operator to update trial settings",
+              request_limit_message(request.resource_ceiling, policy.input_budget(), policy.output_budget(), "Trial"),
               false,
             ),
           ),
@@ -2175,7 +2175,7 @@ async fn ApiService::schedule_and_admit(
     return (
       Some(
         api_error(
-          400, "RequestBudgetExceeded", "request exceeds the active administrator policy",
+          400, "RequestBudgetExceeded", policy_limit_message(request, budgets, now),
           false,
         ),
       ),
@@ -2238,7 +2238,8 @@ async fn ApiService::schedule_and_admit(
         [],
       )
     }
-    if !self.external_route_observation(route).0 {
+    let (ready, context) = self.external_route_observation(route)
+    if !ready {
       return (
         Some(
           api_error(
@@ -2248,6 +2249,9 @@ async fn ApiService::schedule_and_admit(
         ),
         [],
       )
+    }
+    if context_limit_reply(request.resource_ceiling.max_output_units, context) is Some(reply) {
+      return (Some(reply), [])
     }
     return (None, [route.node_id])
   }
@@ -2272,7 +2276,8 @@ async fn ApiService::schedule_and_admit(
         [],
       )
     }
-    if !self.external_text_ready() {
+    let (ready, context) = if route.assignment_backed { (true, None) } else { self.external_text_observation() }
+    if !ready {
       return (
         Some(
           api_error(
@@ -2281,6 +2286,9 @@ async fn ApiService::schedule_and_admit(
         ),
         [],
       )
+    }
+    if context_limit_reply(request.resource_ceiling.max_output_units, context) is Some(reply) {
+      return (Some(reply), [])
     }
     return (None, [route.node_id])
   }

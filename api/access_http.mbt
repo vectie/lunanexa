@@ -102,7 +102,7 @@ fn invalid_openai_chat_message(
     return "chat parameter has an invalid JSON type: stream and parallel_tool_calls must be booleans, max_tokens an integer, tools an array, temperature and top_p numbers; optional fields may be null"
   }
   if !valid_openai_request_budget(value, budgets) {
-    return "max_tokens must be between 1 and \{budgets.openai_max_output_units}; omit it or use null for the default"
+    return "max_tokens must be between 1 and \{budgets.openai_max_output_units} (received \{value.max_tokens.unwrap()}). Omit it or use null for the default"
   }
   "invalid OpenAI-compatible chat request"
 }

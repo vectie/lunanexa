@@ -517,6 +517,9 @@ async fn exercise_event_trial(
     )
     assert_eq(oversized_api.status, 400, msg=oversized_api.body)
     assert_true(oversized_api.body.contains("WorkspaceLimitExceeded"))
+    assert_true(oversized_api.body.contains("max_tokens 4096"))
+    assert_true(oversized_api.body.contains("output maximum 1024 tokens"))
+    assert_false(oversized_api.body.contains("input maximum"))
     let oversized_input = service.handle(
       Post,
       "/v1/chat/completions",
