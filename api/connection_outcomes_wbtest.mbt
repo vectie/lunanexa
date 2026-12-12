@@ -50,6 +50,23 @@ test "connection outcomes count metered client completions once across keys and 
     observed_unix_ms: first,
   }
   let rotated = { ..key, key_id: "b", }
+  let recent = recent_integrations([
+    usage, usage, { ..usage, actor_ref: "second", }, { ..usage, actor_ref: "third", },
+    { ..usage, organization_id: "other", actor_ref: "another", },
+    { ..usage, node_id: "public", actor_ref: "shared", },
+    { ..usage, actor_ref: "old", ended_unix_ms: first - 1L, },
+    { ..usage, workload_id: "openai-probe-test", actor_ref: "probe", },
+  ].iter(), "org", ["node"], now)
+  assert_eq(recent.length(), 3)
+  let active = recent[("project","user")]
+  assert_true(active.matches(key,now))
+  assert_true(active.matches(rotated,now))
+  active.grants["new"] = ()
+  let expired = recent[("project","second")]
+  assert_false(expired.matches({..key,subject_ref:"second",expires_unix_ms:now,},now))
+  let impact = impact_summary(recent.values().to_array(),"new")
+  assert_true(impact is {"covered":1,"missing":1,"unknown":1,..})
+  assert_false(impact.stringify().contains("second"))
   let retry = {
     ..event,
     actor: "credential-scope:api-key:b",

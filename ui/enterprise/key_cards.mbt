@@ -318,6 +318,9 @@ fn company_connection_actions(
     copy(locale, "Manage API keys", "管理 API 密钥"),
   )
   @html.div(class="record-actions", [
+    if ready && !keys.is_empty() {
+      model_connection_value(locale,"Model ID",model,emit)
+    } else { @html.nothing },
     if keys.is_empty() {
       create
     } else {

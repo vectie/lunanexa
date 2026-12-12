@@ -628,7 +628,7 @@ async fn ApiService::handle_model_services(
         404, "NotFound", "company model rollout unavailable", false,
       )
     }
-    if verb == Get && command == "rollout" && can_manage {
+    if verb == Get && command == "rollout" && customer && can_manage {
       return json_reply(200, self.company_rollout_view(service, store))
     }
     if !customer || !can_manage {

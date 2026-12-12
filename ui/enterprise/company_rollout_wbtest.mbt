@@ -2,6 +2,7 @@
 #warnings("-alert_unstable")
 test "company rollout shows progress until the runtime can be verified" {
   let status : CompanyRolloutStatus = {
+    impact: None,
     service_id: "service-1",
     node_ids: ["node-1"],
     occupied: [],
@@ -66,6 +67,12 @@ test "company rollout shows progress until the runtime can be verified" {
     }),
   })
   assert_true(ready.contains("Test inference"))
+  let verified = render({ ..state, company_rollout: Some({ ..panel,request: None,
+    status: Some({ ..status, active_model: "previous", candidate_state: "Verified",
+      impact: Some({ "qwen4-35b-a3b": {covered:1,missing:1,unknown:1,projects:[]}, }), }),
+    }), })
+  assert_true(verified.contains("previous → qwen4-35b-a3b"))
+  assert_true(verified.contains("1 covered · 1 need a key · 1 unknown"))
   assert_false(ready.contains("class=\"deployment-fill\""))
   let switched = {
     ..state,

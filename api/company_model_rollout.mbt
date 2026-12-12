@@ -540,7 +540,14 @@ async fn ApiService::company_rollout_view(
       current.holds_resources() && current.node_ids.contains(node)
     })
   })
+  let impact = match candidate {
+    Some(revision) if candidate_state == "Verified" =>
+      self.company_impact(service, [revision.model_alias])
+    Some(_) => ({} : Json)
+    None => self.company_impact(service, templates.map(t => t.model_selector))
+  }
   {
+    "impact": impact,
     "service_id": Json(service.service_id),
     "node_ids": Json(service.node_ids),
     "occupied": Json(occupied),
