@@ -213,9 +213,20 @@ fn model_connection_qr_dialog(
 
 ///|
 fn owned_connection_model(state : EnterpriseState, model : String) -> Bool {
-  state.deliveries.external_model.map_or(false, service => {
-    service.model_alias == model
-  })
+  company_model_alias(state, model) || shared_text_alias(state, model)
+}
+
+///|
+fn company_model_alias(state : EnterpriseState, model : String) -> Bool {
+  state.deliveries.external_model.map_or(false, service => service.model_alias == model) ||
+    state.deliveries.shared_models.any(service => service.model_alias == model)
+}
+
+///|
+fn shared_text_alias(state : EnterpriseState, model : String) -> Bool {
+  state.deliveries.options.shared_trials.any(slot =>
+    slot.kind == "Text" && slot.model_alias == model)
+
 }
 
 ///|
@@ -230,9 +241,11 @@ fn connection_key_eligible(
   key : ApiCredentialView,
 ) -> Bool {
   guard state.membership is Some(membership) &&
+    key.subject_ref == membership.subject_ref &&
     key.tenant_ref == membership.tenant_ref &&
     key.organization_id.unwrap_or(membership.organization_id) ==
     membership.organization_id &&
+    (key.maximum_requests == 0L || key.consumed_requests < key.maximum_requests) &&
     key.scopes.contains(Inference) &&
     !api_key_revocation_unverified(state, key.key_id) &&
     key.revoked_unix_ms is None &&
@@ -245,7 +258,10 @@ fn connection_key_eligible(
       key.organization_id == Some(trial.organization_id) &&
       key.project_id == Some(trial.project_id)
   }
-  owned_connection_model(state, model)
+  company_model_alias(state, model) ||
+    (shared_text_alias(state, model) && key.maximum_requests == 0L &&
+      key.organization_id == Some(membership.organization_id) &&
+      key.project_id is Some(_) && key.allowed_models.contains(model))
 }
 
 ///|

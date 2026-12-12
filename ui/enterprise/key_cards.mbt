@@ -32,22 +32,8 @@ fn api_key_card(
       @html.nothing
     },
     @controls.advanced(enterprise_copy(state.locale, AdvancedSettings), [
-      if !checking &&
-        key.revoked_unix_ms is None &&
-        key.expires_unix_ms > state.machine_access.now_unix_ms &&
-        key.allowed_models.length() == 2 &&
-        key.scopes.contains(ModelList) &&
-        key.scopes.contains(Inference) {
-        @html.button(
-          type_="button",
-          class="quiet-button",
-          on_click=command(emit, TestSavedCompanyApiKey(key.key_id)),
-          disabled=state.loading,
-          copy(state.locale, "Test both models", "测试两个模型"),
-        )
-      } else {
-        @html.nothing
-      },
+      ..key.allowed_models.filter(model => company_probe_eligible(state, model, key)).map(model =>
+        company_probe_button(state, model, key, emit)),
       copy_detail(state, emit, key.key_id),
       @html.dl(class="account-facts", [
         @html.div([
@@ -126,5 +112,58 @@ fn api_key_card(
     } else {
       @html.nothing
     },
+  ])
+}
+
+///|
+pub fn company_probe_eligible(state : EnterpriseState, model : String, key : ApiCredentialView) -> Bool {
+  !trial_connection_key(state, key.key_id) &&
+  key.allowed_models.contains(model) &&
+  key.project_id is Some(_) &&
+  key.organization_id is Some(_) &&
+  connection_key_eligible(state, model, key)
+}
+
+///|
+fn company_probe_button(state : EnterpriseState, model : String, key : ApiCredentialView,
+  emit : @rabbita.Emit[EnterpriseMessage]?) -> @rabbita.Html {
+  @html.button(type_="button", class="quiet-button",
+    on_click=command(emit, TestSavedCompanyApiKey(key.key_id, model)),
+    disabled=state.loading || (key.maximum_requests > 0L && key.maximum_requests - key.consumed_requests < 2L),
+    copy(state.locale, "Test \{model} · up to 2 calls at normal rates",
+      "测试 \{model} · 最多 2 次，按正常规则计费"))
+}
+
+///|
+fn company_connection_actions(state : EnterpriseState, model : String, ready : Bool,
+  emit : @rabbita.Emit[EnterpriseMessage]?, shared~ : Bool = false) -> @rabbita.Html {
+  let locale = state.locale
+  let keys = state.api_keys.filter(key => company_probe_eligible(state, model, key))
+  let create = @html.button(
+    type_="button", class=if keys.is_empty() { "primary-button" } else { "quiet-button" },
+    disabled=state.deliveries.loading || !ready,
+    on_click=command(emit, if shared { OpenSharedTrialApiKey(model) } else { CreateModelApiKey(model) }),
+    if shared { copy(locale, "Create trial API key", "创建试用 API 密钥") }
+    else { copy(locale, "Create API key", "创建 API 密钥") },
+  )
+  let manage = @html.button(type_="button", class="quiet-button",
+    on_click=command(emit, Navigate(AccountAccess)), copy(locale, "Manage API keys", "管理 API 密钥"))
+  @html.div(class="record-actions", [
+    if keys.is_empty() {
+      create
+    } else {
+      @controls.advanced(copy(locale, "Connect", "连接"), [
+        ..keys.map(key => @html.div(class="page-stack", [
+          @html.strong(key.display_name),
+          saved_api_key_controls(state, key, emit),
+          if ready { company_probe_button(state, model, key, emit) } else { @html.nothing },
+        ])),
+        create,
+      ])
+    },
+    @html.button(type_="button", class="quiet-button",
+      on_click=command(emit, OpenModelConnectionQr(model)),
+      copy(locale, "Connection QR", "连接二维码")),
+    manage,
   ])
 }

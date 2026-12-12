@@ -940,7 +940,7 @@ async fn ApiService::handle_enterprise_portal(
         return key_secret_unavailable()
       }
       if probe {
-        return self.test_company_api_key(secret, credential)
+        return self.test_company_api_key(secret, credential, body)
       }
       json_reply(200, { "key_id": key_id, "secret": secret })
     }

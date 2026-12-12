@@ -213,3 +213,31 @@ test "connection examples retain safe credential handling for normal stream and 
     assert_false(example.contains("api-key-"))
   }
 }
+
+///|
+test "model card reuses explicit keys of any size and excludes stale grants" {
+  let base = demo_state()
+  let service : ExternalModelServiceView = @json.from_json({
+    "model_alias": "chosen", "state": "Running", "can_stop": false, "ready": true,
+  })
+  let state = { ..base, route: Models, deliveries: { ..base.deliveries, external_model: Some(service), }, }
+  for names in [["chosen"], ["other","chosen"], ["one","two","chosen"]] {
+    let key = { ..base.api_keys[0], scopes: [Inference], allowed_models: names, }
+    assert_true(company_probe_eligible(state, "chosen", key))
+    assert_false(company_probe_eligible(state, "chosen", { ..key, revoked_unix_ms: Some(1L), }))
+    assert_false(company_probe_eligible(state, "chosen", { ..key, expires_unix_ms: 1L, }))
+    assert_false(company_probe_eligible(state, "chosen", { ..key, subject_ref: "foreign", }))
+    let html = render({ ..state, api_keys: [key], })
+    assert_true(html.contains("Test chosen"))
+    assert_false(html.contains("Test one"))
+    let example = api_key_first_call_example(state, {
+      key_id: key.key_id, display_name: "Private", secret: "not-in-example",
+      allowed_models: names, api_base_url: None, tenant_ref: key.tenant_ref,
+      memory_ceiling_mib: None, hosted_output_limit: None,
+    })
+    assert_true(example.contains("/user/v1/chat/completions"))
+    assert_true(example.contains("chosen"))
+    assert_false(example.contains("not-in-example"))
+  }
+  assert_false(company_probe_eligible(state, "chosen", { ..base.api_keys[0], allowed_models: [], }))
+}

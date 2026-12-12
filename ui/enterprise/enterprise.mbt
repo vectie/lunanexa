@@ -290,7 +290,7 @@ pub(all) enum EnterpriseMessage {
   CopyOneTimeApiKeySecret
   TestPersonalTrialApiKey
   TestSavedTrialApiKey(String)
-  TestSavedCompanyApiKey(String)
+  TestSavedCompanyApiKey(String, String)
   ToggleApiKeySecret(String)
   CopySavedApiKey(String)
   UseSavedKeyForConnectionQr(String)
@@ -1499,7 +1499,7 @@ pub fn EnterpriseState::update(
     SubmitApiKeyIssue
     | TestPersonalTrialApiKey
     | TestSavedTrialApiKey(_)
-    | TestSavedCompanyApiKey(_) =>
+    | TestSavedCompanyApiKey(_, _) =>
       { ..self, loading: true, success_message: None, error_message: None, }
     MemberInviteEmailChanged(value) if !(self.member_invite_status
       is MemberInviteSubmitting(_)) =>
@@ -2682,9 +2682,7 @@ fn one_time_secret_dialog(
   guard state.one_time_api_key_secret is Some(value) else {
     return @html.nothing
   }
-  let private_model = state.deliveries.external_model.map_or(false, service => {
-    value.allowed_models == [service.model_alias]
-  })
+  let private_model = company_example_model(state, value) is Some(_)
   let key = state.api_keys.iter().find_first(key => key.key_id == value.key_id)
   let trial_model = value.allowed_models.length() == 1 &&
     personal_trial_model(state, value.allowed_models[0]) &&
@@ -3718,17 +3716,8 @@ fn shared_trial_panel(
               @html.nothing
             },
             if slot.kind == "Text" {
-              @html.button(
-                type_="button",
-                class="quiet-button",
-                disabled=!slot.node_online || !slot.service_responding,
-                on_click=command(emit, OpenSharedTrialApiKey(slot.model_alias)),
-                copy(
-                  state.locale,
-                  "Create trial API key",
-                  "创建试用 API 密钥",
-                ),
-              )
+              company_connection_actions(state, slot.model_alias,
+                slot.node_online && slot.service_responding, emit, shared=true)
             } else {
               @html.nothing
             },
@@ -3768,7 +3757,7 @@ fn models_view(
         !state.deliveries.options.reservations.is_empty() &&
         state.deliveries.options.templates.any(value => value.kind == "ModelApi")
       ) {
-      delivery_panel_view(state.deliveries, state.locale, emit, "ModelApi")
+      delivery_panel_view(state, emit, "ModelApi")
     } else {
       @html.nothing
     },
@@ -4343,7 +4332,7 @@ fn desktop_ide_view(
               value.kind == "Workspace"
             })
           ) {
-          delivery_panel_view(state.deliveries, state.locale, emit, "Workspace")
+          delivery_panel_view(state, emit, "Workspace")
         } else {
           @html.nothing
         },
@@ -4893,8 +4882,7 @@ fn content(
           @html.nothing
         } else {
           delivery_panel_view(
-            state.deliveries,
-            state.locale,
+            state,
             emit,
             "GpuContainer",
           )

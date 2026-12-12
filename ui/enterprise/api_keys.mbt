@@ -88,14 +88,7 @@ pub fn api_key_uses_unmetered_model(state : EnterpriseState) -> Bool {
     trial.maximum_requests == 0L &&
     models.all(model => personal_trial_model(state, model))
   }) ||
-  models.all(model => {
-    state.deliveries.external_model.map_or(false, service => {
-      service.model_alias == model
-    }) ||
-    state.deliveries.options.shared_trials.any(slot => {
-      slot.kind == "Text" && slot.model_alias == model
-    })
-  })
+  models.all(model => owned_connection_model(state, model))
 }
 
 ///|

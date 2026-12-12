@@ -755,11 +755,12 @@ fn delivery_overview(
 
 ///|
 fn delivery_panel_view(
-  panel : DeliveryPanel,
-  locale : @i18n.Locale,
+  state : EnterpriseState,
   emit : @rabbita.Emit[EnterpriseMessage]?,
   kind : String,
 ) -> @rabbita.Html {
+  let panel = state.deliveries
+  let locale = state.locale
   let templates = panel.options.templates.filter(option => option.kind == kind)
   let operations = panel.operations.filter(operation => operation.kind == kind)
   let now = model_service_browser_time()
@@ -1145,28 +1146,7 @@ fn delivery_panel_view(
               } else {
                 @html.nothing
               },
-              @html.button(
-                type_="button",
-                class="quiet-button",
-                on_click=command(
-                  emit,
-                  OpenModelConnectionQr(service.model_alias),
-                ),
-                copy(locale, "Connection QR", "连接二维码"),
-              ),
-              @html.button(
-                type_="button",
-                class="primary-button",
-                disabled=panel.loading || !service.ready,
-                on_click=command(emit, CreateModelApiKey(service.model_alias)),
-                copy(locale, "Create API key", "创建 API 密钥"),
-              ),
-              @html.button(
-                type_="button",
-                class="quiet-button",
-                on_click=command(emit, Navigate(AccountAccess)),
-                copy(locale, "Manage API keys", "管理 API 密钥"),
-              ),
+              company_connection_actions(state, service.model_alias, service.ready, emit),
               if service.can_stop_runtime(now) {
                 @html.button(
                   type_="button",

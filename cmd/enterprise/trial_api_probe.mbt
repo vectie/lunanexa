@@ -133,7 +133,7 @@ fn saved_trial_api_test_command(
   model : AppModel,
   key_id : String,
   emit : @rabbita.Emit[AppMessage],
-  company~ : Bool = false,
+  selected~ : String? = None,
 ) -> (AppModel, @rabbita.Cmd) {
   guard !model.demo_mode &&
     !model.portal.loading &&
@@ -141,7 +141,7 @@ fn saved_trial_api_test_command(
     return (model, @rabbita.none)
   }
   let now = current_unix_ms()
-  let (models, message) = if company {
+  let (models, message) = if selected is Some(alias_name) {
     guard model.portal.membership is Some(membership) &&
       model.portal.api_keys
       .iter()
@@ -152,14 +152,12 @@ fn saved_trial_api_test_command(
         key.subject_ref == membership.subject_ref &&
         key.revoked_unix_ms is None &&
         key.expires_unix_ms > now &&
-        key.allowed_models.length() == 2 &&
-        key.scopes.contains(ModelList) &&
-        key.scopes.contains(Inference)
+        @enterprise_ui.company_probe_eligible(model.portal, alias_name, key)
       })
-      is Some(key) else {
+      is Some(_) else {
       return (model, @rabbita.none)
     }
-    (key.allowed_models, @enterprise_ui.TestSavedCompanyApiKey(key_id))
+    ([alias_name], @enterprise_ui.TestSavedCompanyApiKey(key_id, alias_name))
   } else {
     guard model.portal.trial is Some(trial) &&
       trial.api_key_id == Some(key_id) &&
@@ -177,44 +175,10 @@ fn saved_trial_api_test_command(
       let result = try {
         let path = "/v1/portal/self/api-keys/" + key_id
         let locale = model.portal.locale
-        if company {
-          let reply = model.request(
-            "POST",
-            path + ":test",
-            body="{}",
-            timeout_ms=55000,
-          )
-          match @json.parse(reply) {
-            { "ok": true, "models": Array(verified), .. } if verified ==
-              models.map(name => Json(name)) =>
-              Ok(
-                portal_copy(
-                  locale, "Both models passed model listing, chat and streaming.",
-                  "两个模型的列表、普通推理和流式推理均已通过。",
-                ),
-              )
-            {
-              "ok": false,
-              "stage": String(stage),
-              "status": Number(status, ..),
-              "model": String(name),
-              ..
-            } => {
-              let check = match stage {
-                "models" => portal_copy(locale, "Model list", "模型列表")
-                "completion" => portal_copy(locale, "Chat", "普通推理")
-                _ => portal_copy(locale, "Streaming", "流式推理")
-              }
-              let status = status.to_int()
-              let detail = if status > 0 {
-                "HTTP \{status}"
-              } else {
-                trial_api_error_hint(status, locale)
-              }
-              Err("\{name} \{check} · \{detail}")
-            }
-            _ => raise Failure("invalid test receipt")
-          }
+        if selected is Some(name) {
+          let payload : Json = { "model": name }
+          let reply = model.request("POST", path + ":test", body=payload.stringify(), timeout_ms=55000)
+          company_probe_summary(@json.parse(reply), name, locale)
         } else {
           let reply = model.request("POST", path + ":secret", body="{}")
           let key : SavedApiKeySecret = @json.from_json(@json.parse(reply))
@@ -286,4 +250,34 @@ fn trial_api_test_command(
     },
   )
   (next, command)
+}
+
+///|
+fn company_probe_summary(receipt : Json, model : String, locale : @i18n.Locale) -> Result[String, String] {
+  let invalid = Err(portal_copy(locale, "Invalid test receipt", "无法确认测试结果"))
+  guard receipt is { "model": String(name), "ok": True | False as ok, "stage": String(stage),
+    "status": Number(status, ..), "passed": Array(passed), "discovery": True | False as discovery, .. } && name == model else {
+    return invalid
+  }
+  let checks = if discovery == Json(true) { ["models", "completion", "stream"] } else { ["completion", "stream"] }
+  let labels : Array[String] = []
+  if discovery == Json(false) { labels.push(portal_copy(locale, "Listing skipped", "无列表权限，已跳过")) }
+  for i, check in checks {
+    let label = match check {
+      "models" => portal_copy(locale, "List", "列表")
+      "completion" => portal_copy(locale, "Chat", "普通推理")
+      _ => portal_copy(locale, "Stream", "流式推理")
+    }
+    if passed.get(i) == Some(Json(check)) {
+      labels.push(label + " ✓")
+    } else if ok == Json(false) && stage == check && i == passed.length() {
+      let detail = if status > 0 && status != 200 { "HTTP " + status.to_int().to_string() }
+        else { trial_api_error_hint(status.to_int(), locale) }
+      labels.push(label + " · " + detail)
+      return Err(model + " · " + labels.join(" · "))
+    } else { return invalid }
+  }
+  if ok == Json(true) && stage == "complete" && passed.length() == checks.length() && status == 200 {
+    Ok(model + " · " + labels.join(" · "))
+  } else { invalid }
 }

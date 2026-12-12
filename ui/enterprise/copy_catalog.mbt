@@ -616,7 +616,7 @@ fn enterprise_copy(
       )
     Models => @i18n.copy(locale, "Models", "模型")
     AllEntitledModels =>
-      @i18n.copy(locale, "All entitled models", "所有已授权模型")
+      @i18n.copy(locale, "Legacy scope · check service access", "旧密钥 · 以服务授权为准")
     QuotaExhausted148 =>
       @i18n.copy(locale, "Quota exhausted", "额度已用尽")
     WarningLessThanRemaining =>

@@ -33,6 +33,18 @@ fn model_discovery_example(base_url : String) -> String {
 }
 
 ///|
+fn company_example_model(state : EnterpriseState, value : OneTimeApiKeySecret) -> String? {
+  if trial_connection_key(state, value.key_id) || value.hosted_output_limit is Some(_) {
+    return None
+  }
+  if state.deliveries.external_model is Some(service) &&
+    value.allowed_models.contains(service.model_alias) {
+    return Some(service.model_alias)
+  }
+  value.allowed_models.iter().find_first(model => owned_connection_model(state, model))
+}
+
+///|
 pub fn api_key_first_call_example(
   state : EnterpriseState,
   value : OneTimeApiKeySecret,
@@ -53,9 +65,8 @@ pub fn api_key_first_call_example(
       max_tokens=connection_output_budget(state, value.allowed_models[0]),
     )
   }
-  match state.deliveries.external_model {
-    Some(service) if value.allowed_models == [service.model_alias] =>
-      model_api_example(public_maas_base_url(), service.model_alias)
+  match company_example_model(state, value) {
+    Some(model) => model_api_example(public_maas_base_url(), model)
     _ => first_call_example(value)
   }
 }
