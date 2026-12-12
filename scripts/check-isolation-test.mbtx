@@ -73,7 +73,21 @@ async fn main {
   @fs.write_file(scratch + "/ui/apps.mbt", "import {\n \"vectie/moonrobo\"\n}")
   assert_true(@shell.Cmd("sh", [scratch + "/scripts/check-isolation.sh"]).output().exit_code() != 0)
   @fs.write_file(scratch + "/ui/apps.mbt", "")
+  let archive = scratch + "/output/retained"
+  @fs.mkdir(scratch + "/output")
+  @fs.mkdir(archive)
+  @fs.mkdir(archive + "/node")
+  @fs.mkdir(archive + "/node/kubernetes")
+  let journal = archive + "/node/kubernetes/journal.mbt"
+  @fs.write_file(journal, "struct Journal { container_id : String }")
+  @fs.write_file(archive + "/moon.mod", "name = \"other/package\"")
+  assert_true(@shell.Cmd("sh", [scratch + "/scripts/check-isolation.sh"]).output().exit_code() != 0)
+  @fs.write_file(archive + "/moon.mod", "name = \"vectie/lunanexa\"")
+  assert_eq(@shell.Cmd("sh", [scratch + "/scripts/check-isolation.sh"]).output().exit_code(), 0)
+  @fs.write_file(journal, "pub struct Reply { container_id : String }")
+  assert_true(@shell.Cmd("sh", [scratch + "/scripts/check-isolation.sh"]).output().exit_code() != 0)
+  @fs.write_file(journal, "")
   @fs.write_file(scratch + "/node/control.mbt", "let client_path = \"/moontown\"")
   assert_true(@shell.Cmd("sh", [scratch + "/scripts/check-isolation.sh"]).output().exit_code() != 0)
-  println("Isolation/response scan fixtures: \{cases.length() + 7} passed. Static scans do not replace public-response tests.")
+  println("Isolation/response scan fixtures: \{cases.length() + 10} passed. Static scans do not replace public-response tests.")
 }

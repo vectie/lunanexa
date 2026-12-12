@@ -172,7 +172,15 @@ async fn main {
   let products = "(moongate|moonsuite|moonclaw|moondesk|moonrobo|moontown)"
   let dependency_args = ["-i", "-l", "(^|[\"/])" + products + "([\"/]|$)"]
   let profile_sources : Array[String] = []
+  // Release evidence can contain complete source snapshots. Keep scanning
+  // every file, with the same private adapter boundary as the original module.
+  let adapter_roots = [root + "/node/kubernetes/"]
   for path in paths {
+    if path.has_prefix(root + "/output/") &&
+      path.strip_suffix("/moon.mod") is Some(module_root) &&
+      @fs.read_file(path).text().split("\n").any(line => line.trim() == "name = \"vectie/lunanexa\"") {
+      adapter_roots.push(module_root.to_owned() + "/node/kubernetes/")
+    }
     // Static client IDs and public route names are part of the published
     // browser handoff contract. They are not source dependencies. Manifests
     // remain checked everywhere, including these adapter/UI packages.
@@ -191,7 +199,7 @@ async fn main {
   }
   for path in paths {
     let source = @fs.read_file(path).text()
-    for line in scan_source(source, internal_records=path.has_prefix(root + "/node/kubernetes/")) {
+    for line in scan_source(source, internal_records=adapter_roots.any(prefix => path.has_prefix(prefix))) {
       println(path + ":" + line.to_string() + ": possible public-response field (value withheld)")
       failed = true
     }
