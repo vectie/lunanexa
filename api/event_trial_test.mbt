@@ -188,6 +188,7 @@ async fn exercise_event_trial(
       if !external {
         store.put_assignment({
           ..api_assignment(),
+          lease_expires_unix_ms: now + 3600000L,
           assignment_id: "assignment-\{node}",
           deployment_id: "deployment-\{node}",
           node_id: node,
@@ -321,8 +322,10 @@ async fn exercise_event_trial(
       },
     }
     for i in 0..<8 {
+      refresh_trial_heartbeats(store)
       let workload = {
         ..request,
+        deadline_unix_ms: @async.now() + 10000L,
         workload_id: "event-work-\{i}",
         idempotency_key: "event-request-\{i}",
       }
@@ -396,6 +399,7 @@ async fn exercise_event_trial(
       accounts.trial_for_account(registered.account.account_id).unwrap().api_key_id,
       Some(issued.credential.key_id),
     )
+    refresh_trial_heartbeats(store)
     let chat = service.handle(
       Post,
       "/v1/chat/completions",
@@ -418,6 +422,7 @@ async fn exercise_event_trial(
       headers,
       Json({
         ..request,
+        deadline_unix_ms: @async.now() + 10000L,
         workload_id: "after-cordon",
         idempotency_key: "after-cordon",
       }).stringify(),
@@ -474,6 +479,7 @@ async fn exercise_event_trial(
       headers,
       Json({
         ..request,
+        deadline_unix_ms: @async.now() + 10000L,
         model_selector: "foreign.model",
         workload_id: "wrong-model",
         idempotency_key: "wrong-model",
@@ -486,6 +492,7 @@ async fn exercise_event_trial(
       headers,
       Json({
         ..request,
+        deadline_unix_ms: @async.now() + 10000L,
         workload_id: "oversized",
         idempotency_key: "oversized",
         resource_ceiling: {
@@ -531,6 +538,7 @@ async fn exercise_event_trial(
       headers,
       Json({
         ..request,
+        deadline_unix_ms: @async.now() + 10000L,
         workload_id: "unplaceable",
         idempotency_key: "unplaceable",
         data_policy: { ..request.data_policy, classification: Restricted, },
@@ -608,6 +616,7 @@ async fn exercise_event_trial(
       @json.parse(trial_projection.body) is [{ "max_output_tokens": 8192, .. }],
       msg=trial_projection.body,
     )
+    refresh_trial_heartbeats(store)
     let long_request = service.handle(
       Post,
       "/v1/chat/completions",
@@ -664,4 +673,16 @@ async test "event operator invitations exercise normal user access while public 
 ///|
 async test "ongoing seven day trial supports uncapped key issuance and real gateway routes" {
   exercise_event_trial(external=true, ongoing=true)
+}
+
+///|
+/// These flows represent live replicas. Renew stale fixture samples without
+/// resetting readiness, replica membership, clock-skew evidence or cordons.
+async fn refresh_trial_heartbeats(store : @store.FileStore) -> Unit {
+  let now = @async.now()
+  for beat in store.heartbeats() {
+    if now - beat.timestamp_unix_ms >= 5000L {
+      store.put_heartbeat({ ..beat, timestamp_unix_ms: now, })
+    }
+  }
 }

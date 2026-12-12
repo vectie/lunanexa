@@ -93,10 +93,11 @@ async fn main {
       0 else {
       fail("Could not isolate PostgreSQL fixtures in \{database}")
     }
-    // Black-box and white-box executables share each fixture database. Keep
-    // their startup DDL serial, while tests can still exercise concurrent SQL.
+    // Match the native gate's compiler options so switching suites can reuse
+    // the API binaries. Serialize fixture startup DDL on the shared database.
     let args = [
-      "test", "--target", "native", "--deny-warn", "--no-parallelize", ..packages,
+      "test", "--target", "native", "--strip", "--deny-warn", "--warn-list", "+73",
+      "--no-parallelize", ..packages,
     ]
     let url = base + database + "?sslmode=disable"
     guard @process.run("moon", args, extra_env={

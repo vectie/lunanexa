@@ -148,7 +148,11 @@ async test "named operator prepares existing purchaser workspace and records bou
   assert_eq(result.artifact_ids, [])
   assert_eq(commerce.snapshot().reviews.length(), 0)
   assert_eq(directory.snapshot(now).leases[0].state, Requested)
-  assert_true(service.technical_documentary_waiver_allowed(result, now + 1000L))
+  let issued_at = result.technical_acceptance_waiver.unwrap().issued_unix_ms
+  assert_false(
+    service.technical_documentary_waiver_allowed(result, issued_at - 1L),
+  )
+  assert_true(service.technical_documentary_waiver_allowed(result, issued_at))
   assert_false(
     service.technical_documentary_waiver_allowed(result, result.expires_unix_ms),
   )

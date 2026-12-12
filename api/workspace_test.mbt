@@ -643,6 +643,8 @@ async test "actual canonical payload bytes cannot bypass declared or lease input
 async test "active cancellation requires durable subject ownership" {
   let temp = @fs.tmpdir(prefix="lunanexa-workspace-cancel-owner-api-")
   let runtime_server = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
+  let entered = @async.Semaphore(1, initial_value=0)
+  let finish = @async.Semaphore(1, initial_value=0)
   @async.with_task_group <| group => {
     group.spawn_bg(no_wait=true, allow_failure=true) <| () => {
       runtime_server.run_forever(allow_failure=true) <| ((
@@ -651,7 +653,8 @@ async test "active cancellation requires durable subject ownership" {
         connection,
       ) => {
         ignore(body.read_all())
-        @async.sleep(500)
+        entered.release()
+        finish.acquire()
         connection.send_response(200, "OK", extra_headers={
           "Content-Type": "application/json",
         })
@@ -692,7 +695,7 @@ async test "active cancellation requires durable subject ownership" {
         request.to_json().stringify(),
       )
     })
-    @async.sleep(100)
+    @async.with_timeout(10000, () => entered.acquire())
     let wrong_subject = service.handle(
       Post,
       "/v1/workloads/workspace-cancel-owned/cancel",
@@ -717,6 +720,7 @@ async test "active cancellation requires durable subject ownership" {
       @json.parse(completed.body),
     )
     assert_eq(response.state, Cancelled)
+    finish.release()
     runtime_server.close()
   }
   @fs.rmdir(temp, recursive=true)

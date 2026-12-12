@@ -683,6 +683,8 @@ async test "cancellation aborts an active upstream invocation and persists recei
   let directory = @fs.tmpdir(prefix="lunanexa-cancel-test-")
   let runtime_server = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
   let api_server = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
+  let entered = @async.Semaphore(1, initial_value=0)
+  let finish = @async.Semaphore(1, initial_value=0)
   @async.with_task_group <| group => {
     group.spawn_bg(no_wait=true, allow_failure=true) <| () => {
       runtime_server.run_forever(allow_failure=true) <| ((
@@ -691,7 +693,8 @@ async test "cancellation aborts an active upstream invocation and persists recei
         connection,
       ) => {
         ignore(body.read_all())
-        @async.sleep(1000)
+        entered.release()
+        finish.acquire()
         connection.send_response(200, "OK")
         connection.write_string("{\"output_text\":\"too late\"}")
         connection.end_response()
@@ -723,7 +726,7 @@ async test "cancellation aborts an active upstream invocation and persists recei
         headers~,
       )
     }
-    @async.sleep(50)
+    @async.with_timeout(10000, () => entered.acquire())
     let (cancel_response, _) = @http.post(
       "http://\{api_server.addr}/v1/workloads/api-workload-1/cancel",
       "",
@@ -736,6 +739,7 @@ async test "cancellation aborts an active upstream invocation and persists recei
       @json.parse(body.text()),
     )
     assert_eq(cancelled.state, Cancelled)
+    finish.release()
     assert_eq(
       durable.workload_result("api-workload-1").unwrap().state,
       Cancelled,

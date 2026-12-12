@@ -1458,6 +1458,9 @@ async test "settled bare order provisions internally without leaking its node" {
   )
   assert_eq(changed_order.status, 409)
   assert_true(changed_order.body.contains("CapacityUnavailable"))
+  // The paid checkout fixture intentionally waits for expiry. Report current
+  // inventory before reconciliation, just as an active node would.
+  durable.put_heartbeat({ ..heartbeat, timestamp_unix_ms: @async.now(), })
   service.reconcile_machine_commerce()
   let refund_record = service.commercial_integrations.durable_snapshot().records
     .iter()

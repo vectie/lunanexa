@@ -173,15 +173,24 @@ async test "PostgreSQL leadership is exclusive and transfers after connection cl
   let first = @database.PostgresDatabase::open(url)
   let second = @database.PostgresDatabase::open(url)
   defer second.close()
-  let token = first
-    .try_acquire_controller_leadership("media-test-first")
-    .unwrap()
+  guard first.try_acquire_controller_leadership("media-test-first")
+    is Some(token) else {
+    fail("initial controller could not acquire the fixture lock")
+  }
   assert_true(first.controller_leadership_is_current("media-test-first", token))
   assert_eq(second.try_acquire_controller_leadership("media-test-second"), None)
   first.close()
-  let next = second
-    .try_acquire_controller_leadership("media-test-second")
-    .unwrap()
+  // Closing the local socket precedes the server releasing its session lock.
+  // Keep the exclusivity assertion above immediate. Wait only after close.
+  let next = @async.with_timeout(5000, () => {
+    for ;; {
+      if second.try_acquire_controller_leadership("media-test-second")
+        is Some(epoch) {
+        break epoch
+      }
+      @async.sleep(10)
+    }
+  })
   assert_true(next > token)
   assert_true(
     second.controller_leadership_is_current("media-test-second", next),

@@ -16,7 +16,7 @@ async fn credential_membership_sign_in(
       now,
       now + 30000L,
     ),
-    "{\"lifetime_ms\":\"60000\"}",
+    "{\"lifetime_ms\":\"600000\"}",
     true,
   )
   assert_eq(reply.status, 201, msg=reply.body)
