@@ -146,27 +146,138 @@ pub fn company_probe_eligible(
 }
 
 ///|
+#derive(Eq)
+pub(all) struct CompanyProbe {
+  key_id : String
+  model : String
+  revision : String
+  retry_stream : Bool
+  passed : Bool
+  summary : String
+  case_ref : String
+}
+
+///|
+pub fn company_probe_revision(
+  state : EnterpriseState,
+  model : String,
+) -> String {
+  connection_settings(state, model).1.bind(p => p.revision).unwrap_or("")
+}
+
+///|
+fn matching_probe(
+  state : EnterpriseState,
+  key : String,
+  model : String,
+) -> CompanyProbe? {
+  state.company_probe.filter(p => {
+    p.key_id == key &&
+    p.model == model &&
+    p.revision == company_probe_revision(state, model)
+  })
+}
+
+///|
+pub fn retry_stream_available(
+  state : EnterpriseState,
+  key : String,
+  model : String,
+) -> Bool {
+  matching_probe(state, key, model) is Some({ retry_stream: true, .. })
+}
+
+///|
 fn company_probe_button(
   state : EnterpriseState,
   model : String,
   key : ApiCredentialView,
   emit : @rabbita.Emit[EnterpriseMessage]?,
 ) -> @rabbita.Html {
-  @html.button(
-    type_="button",
-    class="quiet-button",
-    on_click=command(emit, TestSavedCompanyApiKey(key.key_id, model)),
-    disabled=state.loading ||
-      (
-        key.maximum_requests > 0L &&
-        key.maximum_requests - key.consumed_requests < 2L
+  let probe = matching_probe(state, key.key_id, model)
+  let retry = probe is Some({ retry_stream: true, .. })
+  let needed = if retry { 1L } else { 2L }
+  let insufficient = key.maximum_requests > 0L &&
+    key.maximum_requests - key.consumed_requests < needed
+  @html.div(class="page-stack", [
+    @html.button(
+      type_="button",
+      class="quiet-button",
+      on_click=command(
+        emit,
+        if retry {
+          RetryCompanyStream(key.key_id, model)
+        } else {
+          TestSavedCompanyApiKey(key.key_id, model)
+        },
       ),
-    copy(
-      state.locale,
-      "Test \{model} · up to 2 calls at normal rates",
-      "测试 \{model} · 最多 2 次，按正常规则计费",
+      disabled=state.loading || insufficient,
+      if insufficient {
+        copy(
+          state.locale,
+          "Test needs \{needed} remaining calls",
+          "测试需要 \{needed} 次剩余额度",
+        )
+      } else if retry {
+        copy(
+          state.locale,
+          "Retry stream · 1 call at normal rates",
+          "重试流式推理 · 1 次，按正常规则计费",
+        )
+      } else {
+        copy(
+          state.locale,
+          "Test \{model} · up to 2 calls at normal rates",
+          "测试 \{model} · 最多 2 次，按正常规则计费",
+        )
+      },
     ),
-  )
+    if probe is Some(result) {
+      @html.div(attrs=@html.Attrs::build().role("status"), [
+        @html.p(
+          class=if result.passed { "success-message" } else { "error-message" },
+          result.summary,
+        ),
+        if result.case_ref != "" {
+          copy_detail(state, emit, result.case_ref)
+        } else {
+          @html.nothing
+        },
+      ])
+    } else {
+      @html.nothing
+    },
+  ])
+}
+
+///|
+fn rollout_connection(
+  state : EnterpriseState,
+  model : String,
+  emit : @rabbita.Emit[EnterpriseMessage]?,
+) -> @rabbita.Html {
+  let keys = state.api_keys.filter(key => {
+    company_probe_eligible(state, model, key)
+  })
+  if keys.is_empty() {
+    @html.button(
+      type_="button",
+      class="primary-button",
+      disabled=state.loading,
+      on_click=command(emit, CreateModelApiKey(model)),
+      copy(state.locale, "Create API key", "创建 API 密钥"),
+    )
+  } else {
+    @html.div(
+      class="record-actions",
+      keys.map(key => {
+        @html.div(class="page-stack", [
+          @html.strong(key.display_name),
+          company_probe_button(state, model, key, emit),
+        ])
+      }),
+    )
+  }
 }
 
 ///|

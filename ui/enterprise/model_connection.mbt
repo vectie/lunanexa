@@ -4,6 +4,7 @@ pub(all) struct ClientLimits {
   input_bytes : Int32
   output_tokens : Int32
   context : Int32
+  revision : String?
   image : Bool
 }
 
@@ -109,7 +110,7 @@ fn model_connection_guides(
         model_connection_value(
           locale,
           copy(
-            locale, "Input budget including formatting", "输入预算（含格式开销）",
+            locale, "Input tokens including formatting", "输入 Token（含格式开销）",
           ),
           (total - output).to_string(),
           emit,

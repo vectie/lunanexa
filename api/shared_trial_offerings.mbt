@@ -329,7 +329,7 @@ async fn ApiService::shared_trial_offering_view(
         operation.deployment_id,
       )
       context = window
-      image = ready && verified_image_input(template.runtime.image_digest)
+      image = ready && verified_image_input(template)
       ready
     } else {
       false
@@ -365,5 +365,8 @@ async fn ApiService::shared_trial_offering_view(
     limits,
     image,
     context,
+    revision=operation.map_or(offering.node_id + "/" + model_alias, op => {
+      op.deployment_id + "/" + op.generation.to_string()
+    }),
   )
 }

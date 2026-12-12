@@ -220,6 +220,7 @@ pub(all) struct EnterpriseState {
   api_key_issue_draft : ApiKeyIssueDraft
   api_key_issue_open : Bool
   key_order_id : String?
+  company_probe : CompanyProbe?
   api_key_revoke_id : String?
   api_key_revocation : ApiKeyRevocationState
   one_time_api_key_secret : OneTimeApiKeySecret?
@@ -295,6 +296,7 @@ pub(all) enum EnterpriseMessage {
   TestPersonalTrialApiKey
   TestSavedTrialApiKey(String)
   TestSavedCompanyApiKey(String, String)
+  RetryCompanyStream(String, String)
   ToggleApiKeySecret(String)
   CopySavedApiKey(String)
   UseSavedKeyForConnectionQr(String)
@@ -367,6 +369,7 @@ pub fn default_state(now_unix_ms : Int64) -> EnterpriseState {
     },
     api_key_issue_open: false,
     key_order_id: None,
+    company_probe: None,
     api_key_revoke_id: None,
     api_key_revocation: RevokeReady,
     one_time_api_key_secret: None,
@@ -1537,7 +1540,8 @@ pub fn EnterpriseState::update(
     SubmitApiKeyIssue
     | TestPersonalTrialApiKey
     | TestSavedTrialApiKey(_)
-    | TestSavedCompanyApiKey(_, _) =>
+    | TestSavedCompanyApiKey(_, _)
+    | RetryCompanyStream(_, _) =>
       { ..self, loading: true, success_message: None, error_message: None, }
     MemberInviteEmailChanged(value) if !(self.member_invite_status
       is MemberInviteSubmitting(_)) =>

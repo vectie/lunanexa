@@ -916,14 +916,25 @@ async fn ApiService::handle_enterprise_portal(
       })
     }
     (Post, _) if path.has_prefix("/v1/portal/self/api-keys/") &&
-      (path.has_suffix(":secret") || path.has_suffix(":test")) => {
+      (
+        path.has_suffix(":secret") ||
+        path.has_suffix(":test") ||
+        path.has_suffix(":test-stream")
+      ) => {
       guard self.access_store is Some(access) else {
         return api_error(
           503, "AccessStoreUnavailable", "API key state is unavailable", true,
         )
       }
-      let probe = path.has_suffix(":test")
-      let suffix = if probe { ":test" } else { ":secret" }
+      let stream_only = path.has_suffix(":test-stream")
+      let probe = stream_only || path.has_suffix(":test")
+      let suffix = if stream_only {
+        ":test-stream"
+      } else if probe {
+        ":test"
+      } else {
+        ":secret"
+      }
       let key_id = path["/v1/portal/self/api-keys/".length():path.length() -
       suffix.length()].to_owned()
       let view = try
@@ -961,7 +972,7 @@ async fn ApiService::handle_enterprise_portal(
         return key_secret_unavailable()
       }
       if probe {
-        return self.test_company_api_key(secret, credential, body)
+        return self.test_company_api_key(secret, credential, body, stream_only~)
       }
       json_reply(200, { "key_id": key_id, "secret": secret })
     }

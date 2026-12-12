@@ -36,3 +36,46 @@ test "probe checks model, answer, order and terminal events" {
   )
   assert_false(company_key_probe_stream_answer(delta + stop + done + delta))
 }
+
+///|
+test "promotion proof needs the expected answer and a complete generation" {
+  assert_true(
+    verified_candidate_output({ "output_text": " 4\n", "finish_reason": "stop" }),
+  )
+  assert_false(
+    verified_candidate_output({
+      "output_text": "wrong",
+      "finish_reason": "stop",
+    }),
+  )
+  assert_false(
+    verified_candidate_output({ "output_text": "4", "finish_reason": "length" }),
+  )
+  assert_false(verified_candidate_output({ "output_text": "4" }))
+  assert_false(
+    verified_candidate_output({
+      "output_text": "4",
+      "finish_reason": "stop",
+      "error": "failed",
+    }),
+  )
+  assert_eq(
+    probe_reference("error · runtime-1234567890abcdef\" other"),
+    Some("runtime-1234567890abcdef"),
+  )
+  assert_eq(probe_reference("runtime-1234567890abcdef1234"), None)
+  assert_eq(probe_reference("runtime-example"), None)
+}
+
+///|
+test "image proof is bound to the tested artifact, recipe and runtime" {
+  let item = image_evidence[0]
+  let base = machine_dedicated_template()
+  let tested = {..base,template_id:item.template_id,version:item.version,
+    runtime:{..base.runtime,image_digest:item.image,},
+    artifact:{..base.artifact,digest:item.artifact,},}
+  assert_true(verified_image_input(tested))
+  assert_false(verified_image_input({..tested,artifact:base.artifact,}))
+  assert_false(verified_image_input({..tested,version:"v2",}))
+  assert_false(verified_image_input({..tested,runtime:base.runtime,}))
+}

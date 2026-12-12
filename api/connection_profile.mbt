@@ -1,10 +1,31 @@
 ///|
-/// Compatibility evidence belongs to the tested runtime image. A name or a
-/// new release of the same model cannot inherit a prior image-input result.
-/// Evidence: HANDOFF.md, Public Qwen image deployment, 2026-12-09.
-fn verified_image_input(digest : String) -> Bool {
-  digest ==
-  "sha256:3d63256f793a48d9145acdf3c8adadbb31dfac0101debc84918d6ed488da9090"
+/// Evidence from the approved artifact (Dec 5) and image test (Dec 9).
+/// The same server image can also run a text-only recipe.
+priv struct ImageEvidence {
+  template_id : String
+  version : String
+  artifact : String
+  image : String
+}
+
+///|
+let image_evidence : Array[ImageEvidence] = [
+  {
+    template_id: "qwen4-35b-a3b-fp8-spark-vision",
+    version: "v1",
+    artifact: "sha256:ffc63b5e970d252c529cc90eeaba45f6479642feb99fb3f4fc3bc4f0d90b88c3",
+    image: "sha256:3d63256f793a48d9145acdf3c8adadbb31dfac0101debc84918d6ed488da9090",
+  },
+]
+
+///|
+fn verified_image_input(template : @deployment.ModelServiceTemplate) -> Bool {
+  image_evidence.any(item => {
+    item.template_id == template.template_id &&
+    item.version == template.version &&
+    item.artifact == template.artifact.digest &&
+    item.image == template.runtime.image_digest
+  })
 }
 
 ///|
@@ -47,12 +68,14 @@ fn add_connection_profile(
   limits : (Int32, Int32)?,
   image : Bool,
   context : Int32?,
+  revision~ : String,
 ) -> Json {
   if value is Object(fields) && limits is Some((input, output)) {
     fields["connection"] = {
       "input_bytes": Json(input),
       "output_tokens": Json(output),
       "image": Json(image),
+      "revision": Json(digest_hex(revision)[:16].to_owned()),
       "context": Json(context.unwrap_or(0)),
     }
   }

@@ -419,6 +419,7 @@ priv enum Outcome {
   ApiKeyIssued(Int64, @enterprise_ui.IssuedApiKeyView, Int32?)
   ApiKeyIssueCompleted(String, ApiKeyIssueResult)
   TrialApiTested(Int64, Result[String, String])
+  CompanyApiTested(Int64, @enterprise_ui.CompanyProbe)
   ApiKeyRevocationChecked(String, ApiKeyRevocationResult)
   ApiKeySecretLoaded(Int64, Int64, String, String, KeySecretPurpose)
   ApiKeySecretLoadFailed(Int64, Int64)
@@ -4771,6 +4772,14 @@ fn update_message(
     Portal(TestPersonalTrialApiKey) => trial_api_test_command(model, emit)
     Portal(TestSavedTrialApiKey(key_id)) =>
       saved_trial_api_test_command(model, key_id, emit)
+    Portal(RetryCompanyStream(key_id, alias_name)) =>
+      saved_trial_api_test_command(
+        model,
+        key_id,
+        emit,
+        selected=Some(alias_name),
+        stream_only=true,
+      )
     Portal(TestSavedCompanyApiKey(key_id, alias_name)) =>
       saved_trial_api_test_command(
         model,
@@ -5565,6 +5574,22 @@ fn update_message(
       finish_member_invitation(model, attempt, result, emit)
     Outcome(MemberInvitationClipboardFinished(secret, copied)) =>
       (finish_member_invitation_copy(model, secret, copied), @rabbita.none)
+    Outcome(CompanyApiTested(generation, probe)) =>
+      if generation != model.session_generation {
+        (model, @rabbita.none)
+      } else {
+        (
+          {
+            ..model,
+            portal: {
+              ..model.portal,
+              loading: false,
+              company_probe: Some(probe),
+            },
+          },
+          @rabbita.none,
+        )
+      }
     Outcome(TrialApiTested(generation, result)) =>
       if generation != model.session_generation {
         (model, @rabbita.none)

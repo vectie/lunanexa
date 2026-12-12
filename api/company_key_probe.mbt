@@ -1,13 +1,40 @@
 ///|
+let verification_prompt = "What is 2 + 2? Reply with the number 4 only."
+
+///|
+fn verified_answer(answer : String) -> Bool {
+  answer.trim() == "4"
+}
+
+///|
+fn verified_candidate_output(value : Json) -> Bool {
+  value is { "output_text": String(answer), "finish_reason": "stop", .. } &&
+  verified_answer(answer) &&
+  !(value is { "error": _, .. })
+}
+
+///|
+/// Only transport the gateway's opaque reference, never an upstream error.
+fn probe_reference(raw : String) -> String? {
+  for part in raw.split("runtime-").drop(1) {
+    if part.length() >= 16 {
+      let suffix = part[:16].to_owned()
+      if suffix
+        .to_array()
+        .all(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) &&
+        (part.length() == 16 || [34, 32, 10, 13].contains(part[16].to_int())) {
+        return Some("runtime-" + suffix)
+      }
+    }
+  }
+  None
+}
+
+///|
 fn company_key_probe_body(model : String, stream : Bool) -> String {
   let body : Json = {
     "model": model,
-    "messages": [
-      {
-        "role": "user",
-        "content": "What is 2 + 2? Reply with the number 4 only.",
-      },
-    ],
+    "messages": [{ "role": "user", "content": Json(verification_prompt) }],
     "temperature": 0,
     "reasoning_effort": "low",
     "max_tokens": 256,
@@ -58,7 +85,7 @@ fn company_key_probe_stream_answer(raw : String, model~ : String = "") -> Bool {
       answer.write_string(text)
     }
   }
-  done && stopped && answer.to_string().trim() == "4"
+  done && stopped && verified_answer(answer.to_string())
 }
 
 ///|
@@ -79,6 +106,7 @@ async fn ApiService::test_company_api_key(
   secret : String,
   credential : @access.ApiCredential,
   body : String,
+  stream_only~ : Bool = false,
 ) -> HttpReply {
   guard self.client_launch_config is Some(config) &&
     config.public_api_base_url.has_prefix("https://") &&
@@ -140,9 +168,16 @@ async fn ApiService::test_company_api_key(
   let now = @async.now()
   let base = config.public_api_base_url
   let origin = base[:base.length() - "/user/v1".length()].to_owned()
-  let discover = credential.scopes.contains(ModelList)
+  let discover = !stream_only && credential.scopes.contains(ModelList)
+  let mut failure_ref : String? = None
   let passed : Array[String] = []
-  let mut stage = if discover { "models" } else { "completion" }
+  let mut stage = if discover {
+    "models"
+  } else if stream_only {
+    "stream"
+  } else {
+    "completion"
+  }
   let mut status = 0
   let ok = try {
     @async.with_timeout(45000, () => {
@@ -158,7 +193,7 @@ async fn ApiService::test_company_api_key(
         }
         passed.push(stage)
       }
-      for stream in [false, true] {
+      for stream in (if stream_only { [true] } else { [false, true] }) {
         stage = if stream { "stream" } else { "completion" }
         status = 0
         status = client.post(
@@ -166,13 +201,17 @@ async fn ApiService::test_company_api_key(
             company_key_probe_body(model, stream),
             extra_headers=headers,
           ).code
-        guard status == 200 else { fail("public request rejected") }
         let raw = key_probe_response(client)
+        guard status == 200 else {
+          failure_ref = probe_reference(raw)
+          fail("public request rejected")
+        }
         guard (if stream {
           company_key_probe_stream_answer(raw, model~)
         } else {
           company_key_probe_answer(raw, model)
         }) else {
+          failure_ref = probe_reference(raw)
           fail("incomplete answer")
         }
         passed.push(stage)
@@ -193,6 +232,8 @@ async fn ApiService::test_company_api_key(
     "model": Json(model),
     "passed": Json(passed),
     "discovery": Json(discover),
+    "stream_only": Json(stream_only),
+    "case_ref": Json(failure_ref.unwrap_or("")),
     "elapsed_ms": Json((@async.now() - now).max(0L)),
   })
 }
@@ -213,6 +254,6 @@ fn company_key_probe_answer(raw : String, model : String) -> Bool {
     ..
   } &&
   id == model &&
-  answer.trim() == "4" &&
+  verified_answer(answer) &&
   !(event is { "error": _, .. })
 }

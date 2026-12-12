@@ -134,6 +134,7 @@ fn saved_trial_api_test_command(
   key_id : String,
   emit : @rabbita.Emit[AppMessage],
   selected~ : String? = None,
+  stream_only~ : Bool = false,
 ) -> (AppModel, @rabbita.Cmd) {
   guard !model.demo_mode &&
     !model.portal.loading &&
@@ -142,7 +143,11 @@ fn saved_trial_api_test_command(
   }
   let now = current_unix_ms()
   let (models, message) = if selected is Some(alias_name) {
-    guard model.portal.membership is Some(membership) &&
+    guard (
+        !stream_only ||
+        @enterprise_ui.retry_stream_available(model.portal, key_id, alias_name)
+      ) &&
+      model.portal.membership is Some(membership) &&
       model.portal.api_keys
       .iter()
       .find_first(key => {
@@ -152,6 +157,11 @@ fn saved_trial_api_test_command(
         key.subject_ref == membership.subject_ref &&
         key.revoked_unix_ms is None &&
         key.expires_unix_ms > now &&
+        (
+          key.maximum_requests == 0L ||
+          key.maximum_requests - key.consumed_requests >=
+          (if stream_only { 1L } else { 2L })
+        ) &&
         @enterprise_ui.company_probe_eligible(model.portal, alias_name, key)
       })
       is Some(_) else {
@@ -172,6 +182,7 @@ fn saved_trial_api_test_command(
   let command = @rabbita.perform(
     result => emit(scoped_outcome(model, result)),
     async fn() noraise {
+      let mut receipt = Json::null()
       let result = try {
         let path = "/v1/portal/self/api-keys/" + key_id
         let locale = model.portal.locale
@@ -179,11 +190,12 @@ fn saved_trial_api_test_command(
           let payload : Json = { "model": name }
           let reply = model.request(
             "POST",
-            path + ":test",
+            path + (if stream_only { ":test-stream" } else { ":test" }),
             body=payload.stringify(),
             timeout_ms=55000,
           )
-          company_probe_summary(@json.parse(reply), name, locale)
+          receipt = @json.parse(reply)
+          company_probe_summary(receipt, name, locale, stream_only~)
         } else {
           let reply = model.request("POST", path + ":secret", body="{}")
           let key : SavedApiKeySecret = @json.from_json(@json.parse(reply))
@@ -206,7 +218,46 @@ fn saved_trial_api_test_command(
             ),
           )
       }
-      TrialApiTested(model.session_generation, result)
+      if selected is Some(name) {
+        let elapsed = match receipt {
+          { "elapsed_ms": String(ms), .. } => " · " + ms + " ms"
+          { "elapsed_ms": Number(ms, ..), .. } =>
+            " · " + ms.to_int().to_string() + " ms"
+          _ => ""
+        }
+        CompanyApiTested(model.session_generation, {
+          key_id,
+          model: name,
+          revision: @enterprise_ui.company_probe_revision(model.portal, name),
+          retry_stream: result is Err(_) &&
+          (
+            stream_only ||
+            (
+              receipt
+              is {
+                "model": String(id),
+                "ok": false,
+                "stage": "stream",
+                "passed": [.., "completion"],
+                ..
+              } &&
+              id == name
+            )
+          ),
+          passed: result is Ok(_),
+          summary: (match result {
+            Ok(msg) | Err(msg) => msg
+          }) +
+          elapsed,
+          case_ref: match receipt {
+            { "case_ref": String(code), .. } if code.has_prefix("runtime-") &&
+              code.length() == 24 => code
+            _ => ""
+          },
+        })
+      } else {
+        TrialApiTested(model.session_generation, result)
+      }
     },
   )
   (next, command)
@@ -262,6 +313,7 @@ fn company_probe_summary(
   receipt : Json,
   model : String,
   locale : @i18n.Locale,
+  stream_only~ : Bool = false,
 ) -> Result[String, String] {
   let invalid = Err(
     portal_copy(locale, "Invalid test receipt", "无法确认测试结果"),
@@ -278,16 +330,19 @@ fn company_probe_summary(
       | False as discovery,
       ..
     } &&
-    name == model else {
+    name == model &&
+    stream_only == (receipt is { "stream_only": true, .. }) else {
     return invalid
   }
-  let checks = if discovery == Json(true) {
+  let checks = if stream_only {
+    ["stream"]
+  } else if discovery == Json(true) {
     ["models", "completion", "stream"]
   } else {
     ["completion", "stream"]
   }
   let labels : Array[String] = []
-  if discovery == Json(false) {
+  if !stream_only && discovery == Json(false) {
     labels.push(
       portal_copy(locale, "Listing skipped", "无列表权限，已跳过"),
     )

@@ -15,12 +15,15 @@ priv struct CompanyModelPreparation {
 }
 
 ///|
-fn company_model_intent(template : @deployment.ModelServiceTemplate, key : String) -> @deployment.ModelServiceIntent {
+fn company_model_intent(
+  template : @deployment.ModelServiceTemplate,
+  key : String,
+) -> @deployment.ModelServiceIntent {
   {
     version: @contracts.contract_version,
     idempotency_key: key,
     deployment_id: key,
-    template: { template_id: template.template_id, version: template.version },
+    template: { template_id: template.template_id, version: template.version, },
     replicas: 1,
     data_class: template.data_policy.classification,
     lease_duration_ms: 86400000L,
@@ -387,14 +390,14 @@ async fn ApiService::company_model_verify(
     credential_scope: "company-model-verification",
     capability: TextGenerate,
     model_selector: candidate.model_alias,
-    payload: { "input": "Reply with the single word OK." },
+    payload: { "input": Json(verification_prompt), "temperature": 0 },
     data_policy: template.data_policy,
     deadline_unix_ms: now + 30000L,
     priority: Background,
     latency_class: Standard,
     resource_ceiling: {
       max_input_units: 128,
-      max_output_units: 32,
+      max_output_units: 256,
       max_runtime_ms: 30000L,
       max_accelerator_memory_mib: template.resources.accelerator_memory_mib,
     },
@@ -404,9 +407,8 @@ async fn ApiService::company_model_verify(
   }
   let result = @async.with_timeout(30000, () => route.runtime.invoke(request))
   guard result.artifact_digest == candidate.artifact_digest &&
-    result.output is { "output_text": String(output), .. } &&
-    !output.trim().is_empty() else {
-    raise Failure("candidate returned no text")
+    verified_candidate_output(result.output) else {
+    raise Failure("candidate answer incomplete or incorrect")
   }
   instance_id
 }
@@ -527,7 +529,9 @@ async fn ApiService::company_rollout_view(
     }
   }
   let claims = store.services()
-  let previews = if templates.is_empty() { Map([]) } else {
+  let previews = if templates.is_empty() {
+    Map([])
+  } else {
     self.company_placement_previews(service, templates, claims)
   }
   let occupied = service.node_ids.filter(node => {
@@ -568,7 +572,11 @@ async fn ApiService::company_rollout_view(
             "template_id": Json(template.template_id),
             "version": Json(template.version),
             "model_alias": Json(template.model_selector),
-            "targets": Json(previews.get((template.template_id, template.version)).unwrap_or([])),
+            "targets": Json(
+              previews
+              .get((template.template_id, template.version))
+              .unwrap_or([]),
+            ),
             "memory_mib": Json(template.resources.accelerator_memory_mib),
             "artifact_bytes": Json(template.artifact.size_bytes),
           } : Json)

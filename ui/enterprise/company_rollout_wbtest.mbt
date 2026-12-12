@@ -92,7 +92,8 @@ test "company rollout shows progress until the runtime can be verified" {
       }),
     },
   })
-  assert_true(serving.contains("Switched. Test the public connection"))
+  assert_true(serving.contains("Create API key"))
+  assert_false(serving.contains("on the model card"))
   let exhausted = {
     ..state.api_keys[0],
     allowed_models: [status.active_model],
@@ -109,23 +110,46 @@ test "company rollout shows progress until the runtime can be verified" {
 ///|
 test "preflight selects only a single fitting node and forgets an invalidated choice" {
   let status : CompanyRolloutStatus = decode_company_rollout({
-    "service_id": "company", "node_ids": ["a","b"], "occupied": ["a"],
-    "retiring": false, "can_restore": true, "active_model": "original",
-    "candidate_state": "Empty", "candidate": null,
-    "templates": [{ "template_id": "t", "version": "v", "model_alias": "next",
-      "memory_mib": 2048, "artifact_bytes": "1048576",
-      "targets": [
-        { "node_id": "a", "fit": "Interrupt", "cached": false },
-        { "node_id": "b", "fit": "Available", "cached": true, "previous_seconds": 104 },
-      ] }],
+    "service_id": "company",
+    "node_ids": ["a", "b"],
+    "occupied": ["a"],
+    "retiring": false,
+    "can_restore": true,
+    "active_model": "original",
+    "candidate_state": "Empty",
+    "candidate": null,
+    "templates": [
+      {
+        "template_id": "t",
+        "version": "v",
+        "model_alias": "next",
+        "memory_mib": 2048,
+        "artifact_bytes": "1048576",
+        "targets": [
+          { "node_id": "a", "fit": "Interrupt", "cached": false },
+          {
+            "node_id": "b",
+            "fit": "Available",
+            "cached": true,
+            "previous_seconds": 104,
+          },
+        ],
+      },
+    ],
   })
   let panel : CompanyRolloutPanel = {
-    service_id: "company", status: Some(status), request_id: "", request: None, node_id: "",
-    template: "t@v", switched: false, error: None,
+    service_id: "company",
+    status: Some(status),
+    request_id: "",
+    request: None,
+    node_id: "",
+    template: "t@v",
+    switched: false,
+    error: None,
   }
   let ready = panel.select_target()
   assert_eq(ready.node_id, "b")
-  let busy = { ..ready, status: Some({ ..status, occupied: ["a","b"], }), }
+  let busy = { ..ready, status: Some({ ..status, occupied: ["a", "b"], }), }
   assert_eq(busy.select_target().node_id, "")
   assert_true(busy.available().is_empty())
   assert_true({ ..ready, template: "changed", }.available().is_empty())

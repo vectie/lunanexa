@@ -819,10 +819,11 @@ async fn ApiService::model_service_portal_view(
       },
       limits,
       ready &&
-      store
-      .template(revision.template)
-      .map_or(false, item => verified_image_input(item.runtime.image_digest)),
+      store.template(revision.template).map_or(false, verified_image_input),
       context,
+      revision=revision.assignment_id +
+        "/" +
+        revision.verified_instance_id.unwrap_or(""),
     )
   }
   let (ready, context) = self.model_service_readiness(instance)
@@ -843,7 +844,13 @@ async fn ApiService::model_service_portal_view(
   if self.model_service_transition(instance, ready) is Some(transition) {
     fields["transition"] = Json(transition)
   }
-  add_connection_profile(Json(fields), limits, false, context)
+  add_connection_profile(
+    Json(fields),
+    limits,
+    false,
+    context,
+    revision=instance.service_id + "/" + instance.generation.to_string(),
+  )
 }
 
 ///|

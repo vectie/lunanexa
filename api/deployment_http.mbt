@@ -189,12 +189,19 @@ fn observed_available_memory_mib(
 }
 
 ///|
-async fn ApiService::planning_evidence(self : ApiService, now : Int64) -> @deployment.PlanningContext {
+async fn ApiService::planning_evidence(
+  self : ApiService,
+  now : Int64,
+) -> @deployment.PlanningContext {
   guard self.registry is Some(registry) else {
     raise @deployment.DeploymentError::InvalidState("registry unavailable")
   }
   let snapshot = registry.snapshot()
-  {registry: registry_evidence(snapshot, now, registry.requires_evaluation()), nodes: [], available_secret_refs: self.available_secret_refs }
+  {
+    registry: registry_evidence(snapshot, now, registry.requires_evaluation()),
+    nodes: [],
+    available_secret_refs: self.available_secret_refs,
+  }
 }
 
 ///|

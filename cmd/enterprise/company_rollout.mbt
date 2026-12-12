@@ -48,7 +48,9 @@ fn update_company_rollout(
     return (model, @rabbita.none)
   }
   let (action, body) = match message {
-    SelectNode(node_id) if !panel.available().any(option => option.node_id == node_id) => return (model, @rabbita.none)
+    SelectNode(node_id) if !panel
+      .available()
+      .any(option => option.node_id == node_id) => return (model, @rabbita.none)
     SelectNode(node_id) =>
       return (
         company_rollout_state(model, Some({ ..panel, node_id, })),
@@ -56,7 +58,10 @@ fn update_company_rollout(
       )
     SelectTemplate(template) =>
       return (
-        company_rollout_state(model, Some({ ..panel, template, }.select_target())),
+        company_rollout_state(
+          model,
+          Some({ ..panel, template, }.select_target()),
+        ),
         @rabbita.none,
       )
     Open(_) | Refresh | Poll => ("", "")
