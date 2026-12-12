@@ -10970,14 +10970,18 @@
     {
       "id": "client-api",
       "group_id": "quickstart",
-      "title": "Connect GLM in TRAE or through the API",
-      "summary": "Use the published GLM alias with your own scoped key, check current service readiness, and configure a normal or streamed API request.",
+      "title": "Connect a MaaS model",
+      "summary": "Choose a model, copy client settings and verify chat and streaming.",
       "audience": "Model API users and developers",
       "estimated_minutes": 5,
       "status": "implemented",
       "tags": [
         "GLM",
         "TRAE",
+        "Qwen",
+        "WorkBuddy",
+        "MoonDesk",
+        "DeepSeek Harness",
         "API key",
         "streaming",
         "401",
@@ -11008,12 +11012,39 @@
         {
           "kind": "code",
           "language": "text",
-          "label": "Model ID",
+          "label": "GLM model ID",
           "code": "glm-5.3.flash"
         },
         {
+          "kind": "code",
+          "language": "text",
+          "label": "Qwen model ID",
+          "code": "qwen4-35b-a3b"
+        },
+        {
           "kind": "paragraph",
-          "text": "Open MaaS → Create API key. In Account & API keys, keys stay masked as ********. Click the eye to reveal the actual lnx_… key or the copy icon to copy it again until expiry or revocation. The api-key-… value is only a record ID. Do not send secrets in support messages."
+          "text": "In MaaS choose a ready model and Connect. Copy an active lnx_… secret or choose Create API key if none matches. The api-key-… record ID cannot authenticate. Test runs up to two short calls under the usual billing and quota rules. Keep keys and private QR codes out of support messages."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "id": "clients",
+          "text": "WorkBuddy, DeepSeek Harness and MoonDesk"
+        },
+        {
+          "kind": "steps",
+          "items": [
+            "WorkBuddy · choose OpenAI Chat Completions and enable Custom protocol. Paste the full request URL below. Create one entry per model. Enable tools for the two tested profiles.",
+            "The 512K window holds 524288 tokens in total. Reserve 16384 for output and at most 507904 for input including formatting. A smaller workspace or byte budget takes precedence.",
+            "Enable image input only for the tested Qwen vision runtime. Keep it off for GLM. Check the current model card after a switch.",
+            "DeepSeek Harness · use the OpenAI base URL. In MoonDesk scan Connection QR after selecting the matching key on the signed-in portal."
+          ]
+        },
+        {
+          "kind": "code",
+          "language": "text",
+          "label": "512K input including formatting",
+          "code": "507904"
         },
         {
           "kind": "heading",
@@ -11025,14 +11056,14 @@
           "kind": "steps",
           "items": [
             "Open Settings → Models → Add model → Custom model. Choose OpenAI Chat Completions and turn Full URL on.",
-            "Paste the full request URL below. Set Model ID to glm-5.3.flash, turn off image input in Advanced configuration, and put your saved lnx_… secret in API key. This endpoint accepts text and tools.",
+            "Paste the full request URL below. Copy the selected Model ID, use the image setting on its model card, and put your saved lnx_… secret in API key. This endpoint accepts text and tools.",
             "Expand Advanced configuration → Context window. Set Output to 16384 and choose the Default model family. Save, then start a new conversation."
           ]
         },
         {
           "kind": "code",
           "language": "text",
-          "label": "TRAE full request URL — Full URL on",
+          "label": "Full request URL for TRAE and WorkBuddy",
           "code": "https://suanli.kechuangfuwu.com:8443/user/v1/chat/completions"
         },
         {

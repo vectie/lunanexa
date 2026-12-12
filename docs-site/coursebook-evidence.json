@@ -10,7 +10,8 @@
     {
       "id": "glm-api",
       "path": "docs/GLM_API_QUICKSTART.md",
-      "digest": "sha256:0e1474c5a65fe9b1e237464d4c7f486518632ea4ec7bd79a89c55a1aafb4967c",
+      "source_snapshot_commit": "ddb252120067a3547b937e5ca9e3d9ffbe9347f1",
+      "digest": "sha256:07386026ad30197eb950615735a2901d0c63ee8a865d78de9a46ec2e3a13deee",
       "kind": "client-guide",
       "public": true
     },

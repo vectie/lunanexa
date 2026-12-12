@@ -2528,8 +2528,8 @@
       ]
     },
     "client-api": {
-      "title": "使用 TRAE 或 API 连接 GLM",
-      "summary": "复制正式 GLM 接口和模型 ID，配置 TRAE，并使用自己的授权密钥验证普通或流式请求。",
+      "title": "连接 MaaS 模型",
+      "summary": "选择模型，复制客户端配置，验证普通与流式推理。",
       "audience": "模型 API 用户与开发者",
       "blocks": [
         {
@@ -2542,11 +2542,32 @@
         },
         {
           "kind": "code",
-          "label": "模型 ID"
+          "label": "GLM 模型 ID"
+        },
+        {
+          "kind": "code",
+          "label": "Qwen 模型 ID"
         },
         {
           "kind": "paragraph",
-          "text": "打开 MaaS → 创建 API 密钥。在“账户与 API 密钥”中，密钥默认显示为 ********，点击眼睛可显示实际 lnx_… 密钥，点击复制图标可重复复制，到期或撤销后不可用。api-key-… 仅是记录编号。不要向客服发送密钥。"
+          "text": "在 MaaS 选择就绪的模型，点「连接」复制有效的 lnx_… 密钥。没有匹配密钥时点「创建 API 密钥」。api-key-… 只是记录编号。测试最多发起两次短推理，适用正常计费与额度规则。请勿向客服发送密钥或私密二维码。"
+        },
+        {
+          "kind": "heading",
+          "text": "WorkBuddy、DeepSeek Harness 与 MoonDesk"
+        },
+        {
+          "kind": "steps",
+          "items": [
+            "WorkBuddy 选择 OpenAI Chat Completions，开启自定义协议，使用下方完整请求地址。每个模型单独添加，两个已测配置均可开启工具调用。",
+            "512K 窗口包含输入与输出共 524288 个 Token。为输出预留 16384，输入最多 507904，含格式开销。工作区或字节限制更低时按更低值执行。",
+            "仅在已验证的 Qwen 视觉版开启图片输入。GLM 关闭。切换后以当前模型卡为准。",
+            "DeepSeek Harness 使用 OpenAI 基础地址。MoonDesk 在已登录的 MaaS 页面点「连接二维码」，选择匹配密钥后扫码。"
+          ]
+        },
+        {
+          "kind": "code",
+          "label": "512K 输入上限（含格式开销）"
         },
         {
           "kind": "heading",
@@ -2556,13 +2577,13 @@
           "kind": "steps",
           "items": [
             "打开 设置 → 模型 → 添加模型 → 自定义模型，选择 OpenAI Chat Completions，开启“完整 URL”。",
-            "粘贴下方完整请求地址，模型 ID 填 glm-5.3.flash，在高级配置中关闭图片输入，API 密钥填已保存的 lnx_… 密钥。此接口支持文本和工具调用。",
+            "粘贴下方完整请求地址，填入所选模型 ID，图片输入按模型卡设置，API 密钥填已保存的 lnx_… 密钥。此接口支持文本和工具调用。",
             "展开 高级配置 → 上下文窗口，将“输出”设为 16384，模型系列选择“默认”。保存后新建对话。"
           ]
         },
         {
           "kind": "code",
-          "label": "TRAE 完整请求地址 · 开启完整 URL"
+          "label": "TRAE 与 WorkBuddy 完整请求地址"
         },
         {
           "kind": "code",

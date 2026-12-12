@@ -144,8 +144,8 @@
       "page_ids": [
         "client-api"
       ],
-      "source": "ui/enterprise/delivery.mbt",
-      "binding": "on_click=command(emit, CreateModelApiKey(service.model_alias))",
+      "source": "ui/enterprise/key_cards.mbt",
+      "binding": "on_click=command(emit, if shared { OpenSharedTrialApiKey(model) } else { CreateModelApiKey(model) })",
       "en": "Create API key",
       "zh": "创建 API 密钥"
     },

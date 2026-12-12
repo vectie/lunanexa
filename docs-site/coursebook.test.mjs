@@ -412,6 +412,13 @@ test("GLM quickstart distinguishes client URL modes, safe output and record IDs"
   assert.ok(codes.some((block) => block.code === base));
   assert.ok(codes.some((block) => block.code === `${base}/chat/completions`));
   assert.ok(codes.some((block) => block.code === "glm-5.3.flash"));
+  assert.ok(codes.some((block) => block.code === "qwen4-35b-a3b"));
+  assert.ok(codes.some((block) => block.code === String(524288 - 16384)));
+  for (const content of [page, zhBook.pages["client-api"]]) {
+    for (const client of ["TRAE", "WorkBuddy", "DeepSeek Harness", "MoonDesk"]) {
+      assert.ok(JSON.stringify(content).includes(client));
+    }
+  }
   assert.ok(codes.some((block) => block.code === "16384"));
   const requests = codes.filter((block) => block.language === "sh");
   assert.equal(requests.length, 3);
