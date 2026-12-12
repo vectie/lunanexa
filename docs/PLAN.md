@@ -8,6 +8,10 @@ pilot. Restore is tied to a reviewed release. Workbench, admission and billing
 use the same selected service. Existing permissions, prices and resource
 ownership remain the authority.
 
+The [isolated acceptance record](SERVICE_CONTINUITY.md#第四轮验收结果)
+tracks the tested code revision, performance samples and work that still
+requires an authorized customer pilot.
+
 | Phase | Deliverable | Exit check |
 | --- | --- | --- |
 | 1 | Bind restore to the displayed assignment and original model | Stale same-name restore is rejected, duplicate current requests resume one transition |
