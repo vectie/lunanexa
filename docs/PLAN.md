@@ -1,5 +1,10 @@
 # LunaNexa phased implementation plan
 
+## Workflow review — 2026-12-12
+
+Follow the [phased workflow plan and acceptance ledger](WORKFLOW_REVIEW.md).
+Record local regression evidence separately from a live company action or payment.
+
 ## Portal simplification completion — 2026-11-08
 
 The implementation checklist in [the portal ledger](PORTAL_SIMPLIFICATION.md)

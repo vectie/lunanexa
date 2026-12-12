@@ -1,5 +1,14 @@
 # Product simplification — 2026-11-04
 
+## 2026-12-12 · Customer and operator workflow review
+
+See the [workflow review](docs/WORKFLOW_REVIEW.md) before changing key tests,
+service readiness or company rollouts. The enterprise test assumes exactly
+two aliases. Operator and customer readiness use different evidence for an
+active replacement. Enterprise restore was exercised, but that result cannot
+establish a complete owner-driven candidate switch. Track those three outcomes
+separately. This review checked public assets and source only.
+
 ## 2026-12-07 · Identity TLS and node overlay recovery
 
 For browser identity-provider errors, verify both internal TLS hops using
