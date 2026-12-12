@@ -2114,6 +2114,8 @@ pub(all) struct ConsoleState {
   nodes : Array[NodeRow]
   cluster_snapshot_stale : Bool
   node_ownership : Map[String, String]
+  serving : Array[ServiceAllocation]
+  workflow_counts : Map[String, Int32]
   storage_nodes : Array[StorageNodeRow]
   models : Array[ModelRow]
   deployments : Array[DeploymentRow]
@@ -2426,6 +2428,7 @@ pub fn default_state() -> ConsoleState {
     access_record_account: "",
     list_pages: Map([]),
     node_ownership: Map([]),
+    serving: [], workflow_counts: Map([]),
     remote_list_pages: Map([]),
     account_choices: None,
     access_organizations: [],
@@ -3028,6 +3031,7 @@ pub fn demo_state() -> ConsoleState {
     access_record_account: "",
     list_pages: Map([]),
     node_ownership: Map([]),
+    serving: [], workflow_counts: Map([]),
     remote_list_pages: Map([]),
     account_choices: None,
     access_organizations: [
@@ -3677,6 +3681,7 @@ fn overview_view(
   now_unix_ms : Int64,
 ) -> @rabbita.Html {
   @html.section(attrs=@html.Attrs::build().aria_labelledby("overview-title"), [
+    service_impact(state, emit),
     @html.div(class="overview-grid", [
       @html.div(
         class=if state.cluster_snapshot_stale || state.overview.total_nodes == 0 {
@@ -3924,21 +3929,22 @@ fn overview_view(
               ),
               readiness_item(
                 state.locale,
-                state.overview.total_nodes == 4,
+                !state.cluster_snapshot_stale && state.overview.total_nodes > 0,
                 localized(
                   state.locale,
-                  "Four DGX nodes enrolled",
-                  "已注册四台 DGX 节点",
+                  "Node inventory available",
+                  "已获取节点清单",
                 ),
                 localized(
                   state.locale,
-                  "\{state.overview.total_nodes} of 4 reporting telemetry",
-                  "4 台中有 \{state.overview.total_nodes} 台上报遥测",
+                  "Check node telemetry",
+                  "检查节点遥测",
                 ),
               ),
               readiness_item(
                 state.locale,
-                state.overview.active_nodes == 4 && state.overview.alerts == 0,
+                !state.cluster_snapshot_stale && state.overview.total_nodes > 0 &&
+                  state.overview.active_nodes == state.overview.total_nodes && state.overview.alerts == 0,
                 localized(state.locale, "Fleet healthy", "机群健康"),
                 localized(
                   state.locale,

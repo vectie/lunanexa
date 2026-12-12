@@ -198,6 +198,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
     access_record_account: "",
     list_pages: Map([]),
     node_ownership: Map([]),
+    serving: [], workflow_counts: Map([]),
     remote_list_pages: Map([]),
     account_choices: None,
     access_organizations: [],
@@ -739,7 +740,7 @@ test "demo snapshot presents the four-node nine-model fleet" {
   assert_eq(state.models.length(), 9)
   assert_eq(state.catalog_templates.length(), 1)
   let overview = @ui.render(state)
-  assert_true(overview.contains("4 of 4"))
+  assert_true(overview.contains("4/4"))
   assert_true(overview.contains("9"))
   assert_true(overview.contains("Choose a service template"))
   assert_true(overview.contains("Open service catalog"))
@@ -2752,4 +2753,20 @@ test "approved legacy licence casing does not offer acceptance as the next step"
   assert_false(
     button_tag_for(html, "Accept licence…").contains("primary-button"),
   )
+}
+
+///|
+test "operator impact groups affected services across machines and ignores stale telemetry" {
+  let base = console_state(Overview)
+  let allocation : @ui.ServiceAllocation = {
+    id: "a", node: "node-1", model: "selected.model", company: "North", generation: 7L, issue: "",
+  }
+  let state = { ..base, serving: [allocation, allocation], nodes: [{ ..base.nodes[0], state: Unreachable, }], }
+  let html = @ui.render(state)
+  assert_true(html.contains("Services to check · 1"))
+  assert_true(html.contains("North · selected.model · Node unreachable"))
+  assert_false(@ui.render({ ..state, cluster_snapshot_stale: true, }).contains("Services to check"))
+  assert_false(html.contains("Four DGX nodes"))
+  let mismatch = { ..base, serving: [{ ..allocation, issue: "Epoch", }], }
+  assert_true(@ui.render(mismatch).contains("Controller generation changed"))
 }

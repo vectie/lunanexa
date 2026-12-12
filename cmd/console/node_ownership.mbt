@@ -5,6 +5,11 @@ priv struct NodeOwnershipRead {
   tenant_ref : String
   organization_id : String
   display_name : String
+  service_id : String?
+  model_alias : String?
+  generation : Int64?
+  desired_running : Bool?
+  issue : String?
 }
 
 ///|
@@ -34,11 +39,18 @@ fn node_ownership_labels(
 async fn load_node_ownership(
   endpoint : String,
   token : String,
-) -> Map[String, String] {
+) -> (Map[String, String], Array[@ui.ServiceAllocation]) {
   let rows : Array[NodeOwnershipRead] = @json.from_json(
     parse_console_json(
       request("POST", endpoint, "/v1/operator/node-ownership", token, body="{}"),
     ),
   )
-  node_ownership_labels(rows)
+  let serving : Array[@ui.ServiceAllocation] = []
+  for row in rows {
+    if row.desired_running == Some(true) && row.service_id is Some(id) &&
+      row.model_alias is Some(model) && row.generation is Some(generation) {
+      serving.push({ id, model, generation, node: row.node_id, company: row.display_name, issue: row.issue.unwrap_or(""), })
+    }
+  }
+  (node_ownership_labels(rows), serving)
 }

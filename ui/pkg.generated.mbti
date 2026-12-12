@@ -382,50 +382,6 @@ pub fn BrowserSessionView::not_equal(Self, Self) -> Bool
 pub fn BrowserSessionView::to_json(Self) -> @json.Json
 pub fn BrowserSessionView::to_repr(Self) -> @debug.Repr
 
-#derive(Eq)
-pub(all) enum CompanyRolloutMessage {
-  Open(String)
-  Close
-  SelectNode(String)
-  SelectTemplate(String)
-  Refresh
-  Poll
-  Prepare
-  Verify
-  Promote
-  Discard
-}
-
-#derive(Eq)
-pub(all) struct CompanyRolloutPanel {
-  service_id : String
-  status : CompanyRolloutStatus?
-  request_id : String
-  request : CompanyRolloutMessage?
-  node_id : String
-  template : String
-  switched : Bool
-  error : String?
-}
-
-#derive(Eq, @json.FromJson)
-pub(all) struct CompanyRolloutStatus {
-  service_id : String
-  node_ids : Array[String]
-  active_model : String
-  candidate : @deployment.CompanyModelRevision?
-  candidate_state : String
-  templates : Array[CompanyRolloutTemplate]
-}
-
-#derive(Eq, @json.FromJson)
-pub(all) struct CompanyRolloutTemplate {
-  template_id : String
-  version : String
-  model_alias : String
-}
-pub fn CompanyRolloutTemplate::selection(Self) -> String
-
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ComputeLeaseRow {
   lease_id : String
@@ -458,7 +414,6 @@ pub fn Confirmation::to_repr(Self) -> @debug.Repr
 
 #derive(Eq)
 pub(all) enum ConsoleMessage {
-  CompanyRollout(CompanyRolloutMessage)
   ModelPoolSelect(String)
   ModelPoolSpeculativeSelect(String)
   ModelPoolTuningSelect(String, String)
@@ -613,6 +568,8 @@ pub(all) struct ConsoleState {
   nodes : Array[NodeRow]
   cluster_snapshot_stale : Bool
   node_ownership : Map[String, String]
+  serving : Array[ServiceAllocation]
+  workflow_counts : Map[String, Int32]
   storage_nodes : Array[StorageNodeRow]
   models : Array[ModelRow]
   deployments : Array[DeploymentRow]
@@ -620,7 +577,6 @@ pub(all) struct ConsoleState {
   hosted_api_configured_models : Array[String]
   catalog_templates : Array[@deployment.ModelServiceTemplate]
   service_deployments : Array[@deployment.DeploymentOperation]
-  company_rollout : CompanyRolloutPanel?
   requests : RequestMetrics
   request_details : Array[RequestDetail]
   stream_events : Array[StreamEventView]
@@ -723,7 +679,6 @@ pub(all) struct DeploymentRow {
   observed : @contracts.DeploymentState
   transition : @deployment.ServiceTransition?
   placement_reason : String
-  company_switch_available : Bool
   rollout_active : Bool
 }
 pub fn DeploymentRow::can_start(Self, now_unix_ms? : Int64) -> Bool
@@ -1543,6 +1498,16 @@ pub(all) struct RuntimeProfileDraft {
 pub fn RuntimeProfileDraft::equal(Self, Self) -> Bool
 pub fn RuntimeProfileDraft::not_equal(Self, Self) -> Bool
 pub fn RuntimeProfileDraft::to_repr(Self) -> @debug.Repr
+
+#derive(Eq)
+pub(all) struct ServiceAllocation {
+  id : String
+  model : String
+  generation : Int64
+  node : String
+  company : String
+  issue : String
+}
 
 #derive(Eq, @json.FromJson)
 pub(all) struct StorageNodeRow {

@@ -96,6 +96,7 @@ test "remote page outcomes reject old search person and session and retain off-p
 ///|
 test "ownership labels combine services of the same company and expose conflicting allocations" {
   let one : NodeOwnershipRead = {
+    service_id: None, model_alias: None, generation: None, desired_running: None, issue: None,
     node_id: "node-a",
     tenant_ref: "tenant-a",
     organization_id: "org-a",

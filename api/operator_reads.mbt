@@ -363,6 +363,8 @@ async fn ApiService::operator_node_observations(self : ApiService) -> HttpReply 
 async fn ApiService::operator_node_ownership(self : ApiService) -> HttpReply {
   guard self.deployment_store is Some(store) else { return json_reply(200, []) }
   let organizations = self.commercial_store.durable_snapshot().commercial.organizations
+  let epoch = self.store.controller_epoch()
+  let now = @async.now()
   let rows : Array[Json] = []
   for
     service in store
@@ -370,8 +372,30 @@ async fn ApiService::operator_node_ownership(self : ApiService) -> HttpReply {
     .filter(service => {
       service.reserves_company_node() || service.holds_resources()
     }) {
+    let assignment = if service.runtime_kind == NodeAssignment {
+      self.store.assignment(service.service_id)
+    } else { None }
+    let problem = if !service.desired_running ||
+      self.model_service_transitions.get(service.service_id).map_or(false, value =>
+        value.generation == service.generation && value.progress.is_active(now)) {
+      ""
+    } else if assignment is Some(current) && current.controller_epoch != epoch {
+      "Epoch"
+    } else if service.observed == Partial {
+      "Partial"
+    } else if service.observed != Running && now - service.updated_unix_ms > model_service_progress_window_ms {
+      "Unconfirmed"
+    } else { "" }
+    let model = if assignment is Some(current) &&
+      store.operation(current.deployment_id) is Some({ plan: { template: Some(template), .. }, .. }) {
+      template.model_selector
+    } else { service.model_alias }
     for node_id in service.node_ids {
       rows.push({
+        "model_alias": Json(model),
+        "generation": Json(assignment.map_or(service.generation, item => item.generation)),
+        "desired_running": Json(service.desired_running),
+        "issue": Json(problem),
         "node_id": Json(node_id),
         "service_id": Json(service.service_id),
         "tenant_ref": Json(service.owner.tenant_ref),

@@ -1427,7 +1427,7 @@ async fn load_console(
   let nodes = observations.map_or([], snapshot => {
     build_node_rows(snapshot, telemetry, None, locale)
   })
-  let node_ownership = load_node_ownership(endpoint, token)
+  let (node_ownership, serving) = load_node_ownership(endpoint, token)
   let models : Array[@ui.ModelRow] = [
     for model in registry.models => {
       {
@@ -1472,6 +1472,7 @@ async fn load_console(
     },
     nodes,
     node_ownership,
+    serving, workflow_counts: Map([]),
     cluster_snapshot_stale: observations is None,
     storage_nodes,
     models,
