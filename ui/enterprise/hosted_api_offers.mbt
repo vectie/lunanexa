@@ -109,6 +109,7 @@ fn EnterpriseState::open_hosted_api_key(
       model_list_scope: true,
       inference_scope: true,
       allowed_models: model_alias,
+      model_sources: {},
       lifetime_days: 30,
       maximum_requests: 100L,
     },

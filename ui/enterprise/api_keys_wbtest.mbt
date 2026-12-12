@@ -96,6 +96,30 @@ test "private model key form and unlimited key card omit quota controls" {
   assert_eq(shared_trial.route, Models)
   assert_eq(shared_trial.api_key_issue_draft.allowed_models, "text.qwen")
   assert_true(api_key_uses_unmetered_model(shared_trial))
+  let alias_name = "glm-5.3.flash"
+  let overlap = {
+    ..shared_trial,
+    deliveries: {
+      ..shared_trial.deliveries,
+      options: {
+        ..shared_trial.deliveries.options,
+        shared_trials: [{ ..shared_trial.deliveries.options.shared_trials[0], model_alias: alias_name, }],
+      },
+    },
+  }
+  let manual = overlap.update(ApiKeyAllowedModelsChanged(alias_name))
+  assert_false(api_key_issue_valid(manual))
+  assert_true(render(manual).contains("Choose service"))
+  for (event, source) in [(CreateModelApiKey(alias_name), "company"), (OpenSharedTrialApiKey(alias_name), "shared")] {
+    let chosen = overlap.update(event)
+    assert_eq(api_key_sources(chosen).unwrap().get(alias_name), Some(source))
+    assert_eq(api_key_sources(manual.update(SelectModelSource(alias_name, source))), api_key_sources(chosen))
+    let key = { ..chosen.api_keys[0], model_sources: api_key_sources(chosen), }
+    assert_eq(key.serves(alias_name, true), source == "shared")
+    assert_eq(key.serves(alias_name, false), source == "company")
+    let (window, _) = connection_settings({ ..chosen, api_keys: [key], }, alias_name, key_id=Some(key.key_id))
+    assert_eq(window, if source == "company" { Some(850000) } else { None })
+  }
   assert_false(render(shared_trial).contains("api-key-maximum-requests"))
   let mixed = {
     ..shared_trial,

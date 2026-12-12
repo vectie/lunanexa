@@ -65,6 +65,7 @@ pub(all) struct ApiCredential {
   secret_sha256 : String
   scopes : Array[ApiKeyScope]
   allowed_models : Array[String]
+  model_sources : Map[String, String]?
   issued_unix_ms : Int64
   expires_unix_ms : Int64
   /// The maximum Int64 is the durable unbounded ceiling. Public views use zero.
@@ -156,6 +157,7 @@ pub(all) struct ApiCredentialView {
   display_name : String
   scopes : Array[ApiKeyScope]
   allowed_models : Array[String]
+  model_sources : Map[String, String]?
   issued_unix_ms : Int64
   expires_unix_ms : Int64
   /// Zero means no request-count cap.

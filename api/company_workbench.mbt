@@ -19,37 +19,25 @@ async fn ApiService::company_workbench_model_memory(
   key_id : String,
   model_alias : String,
 ) -> Int32? {
-  // The canonical workload route uses managed/external text placement.
-  // Hosted offers and shared trial capacity use their own entry points.
-  if self.is_hosted_model(model_alias) ||
-    self.shared_trial_text_offering(
-      membership.organization_id,
-      membership.tenant_ref,
-      model_alias,
-    )
-    is Some(_) {
+  guard !self.is_hosted_model(model_alias) && self.access_store is Some(access) &&
+    access.credential(key_id) is Some(key) && key.project_id is Some(project_id) else {
     return None
+  }
+  let authority : @access.ApiAuthorization = {
+    key_id, tenant_ref: membership.tenant_ref, subject_ref: membership.subject_ref,
+    organization_id: membership.organization_id, project_id,
+  }
+  match self.text_source(authority, model_alias) {
+    Company(Published(service, revision)) => return if self.company_revision_route(service, revision) is Some(_) {
+      Some(1)
+    } else { None }
+    Company(Original) | Default | Bound => ()
+    _ => return None
   }
   let external = self.external_text_route.filter(route => {
     route.tenant_ref == membership.tenant_ref &&
     route.model_alias == model_alias
   })
-  for
-    (service, revision) in self.company_active_models(
-      membership.tenant_ref,
-      membership.organization_id,
-    ) {
-    if revision.model_alias == model_alias {
-      return if self.company_revision_route(service, revision) is Some(_) {
-        Some(1)
-      } else {
-        None
-      }
-    }
-    if service.model_alias == model_alias {
-      return None
-    }
-  }
   if external is Some(_) || self.scheduler is None {
     // An explicitly bound key must use its own scheduled deployment.
     if (
@@ -129,22 +117,19 @@ async fn ApiService::company_workbench_keys(
       is Some(project) else {
       continue
     }
-    guard self.company_workbench_key_headers(membership, key.key_id, now)
-      is Some(headers) else {
-      continue
+    let authority : @access.ApiAuthorization = {
+      key_id: key.key_id,
+      tenant_ref: membership.tenant_ref,
+      subject_ref: membership.subject_ref,
+      organization_id: membership.organization_id,
+      project_id,
     }
     let allowed_models : Array[String] = []
     let model_memory_mib : Map[String, Int32] = Map([])
     for model in key.allowed_models {
       if self.company_workbench_model_memory(membership, key.key_id, model)
         is Some(memory) &&
-        self.api_key_check(
-          headers,
-          Inference,
-          Some(membership.tenant_ref),
-          Some(model),
-          false,
-        )
+        self.review_key_access(access, authority, Inference, Some(model), now)
         is KeyAuthorized(_) {
         allowed_models.push(model)
         model_memory_mib[model] = memory

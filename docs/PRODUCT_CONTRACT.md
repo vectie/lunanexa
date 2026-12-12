@@ -908,6 +908,19 @@ selected node and bound to its live signed assignment; the controller never
 opens an SSH, copy or arbitrary shell channel and does not mount model bytes in
 the production HA profile.
 
+### Service choice for text keys
+
+An order or delivery retains its existing deployment binding. For a company
+key, the controller resolves each explicit model to its authorized service.
+If both pools can serve that ID, select one on its model card or in the key
+form. The optional `model_sources` map in key issuance pins each ID to
+`company` or `shared`. Only ambiguous legacy keys show `choose` on read.
+Their owner can POST `{"model":"…","source":"company"}` to
+`/v1/portal/self/api-keys/{id}:source` once. An identical retry is safe.
+The choice grants no additional rights. A stopped or withdrawn source never
+redirects a pinned key. Discovery, test calls, QR limits, inference and
+accounting use that choice. Workbench lists use access metadata only.
+
 ## 7. Explicit non-goals for v1
 
 - Building a new container orchestrator, object store or metrics engine.

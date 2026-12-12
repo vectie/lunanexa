@@ -27,17 +27,21 @@ fn input_tokens(window : Int32?, output : Int32) -> Int32? {
 fn connection_settings(
   state : EnterpriseState,
   model : String,
+  key_id~ : String? = None,
 ) -> (Int32?, ClientLimits?) {
-  if state.deliveries.external_model is Some(current) &&
+  let source = state.api_keys.iter().find_first(key => Some(key.key_id) == key_id).bind(key => key.source(model))
+  if source == Some("choose") { return (None, None) }
+  if source != Some("shared") && state.deliveries.external_model is Some(current) &&
     current.model_alias == model {
     return (current.context_window_tokens, current.connection)
   }
-  if state.deliveries.shared_models
+  if source != Some("shared") && state.deliveries.shared_models
     .iter()
     .find_first(item => item.model_alias == model)
     is Some(item) {
     return (item.context_window_tokens, item.connection)
   }
+  if source == Some("company") { return (None, None) }
   let limits = state.deliveries.options.shared_trials
     .iter()
     .find_first(slot => slot.kind == "Text" && slot.model_alias == model)

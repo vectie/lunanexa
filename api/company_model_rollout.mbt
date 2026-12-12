@@ -632,68 +632,6 @@ async fn ApiService::company_active_models(
 }
 
 ///|
-async fn ApiService::company_inference_service(
-  self : ApiService,
-  authority : @access.ApiAuthorization,
-  model : String,
-) -> (ApiService, HttpReply?) {
-  if self.delivery_key_binding(authority.key_id) is Some(_) ||
-    (
-      self.machine_commerce_store is Some(commerce) &&
-      commerce.order_for_access_key(authority.key_id) is Some(_)
-    ) {
-    return (self, None)
-  }
-  for
-    (service, revision) in self.company_active_models(
-      authority.tenant_ref,
-      authority.organization_id,
-    ) {
-    if revision.model_alias == model {
-      guard self.company_revision_route(service, revision) is Some((route, _)) else {
-        return (
-          self,
-          Some(
-            api_error(
-              503, "CompanyModelUnavailable", "the company model is not serving",
-              true,
-            ),
-          ),
-        )
-      }
-      return ({ ..self, external_text_route: Some(route), }, None)
-    }
-    if service.model_alias == model {
-      return (
-        self,
-        Some(
-          api_error(
-            404, "CompanyModelReplaced", "the company model was replaced", false,
-          ),
-        ),
-      )
-    }
-  }
-  if self.shared_trial_authorized_key(authority, model) is Some(offering) &&
-    self.managed_shared_trial_operation(offering.node_id, model=Some(model))
-    is Some(operation) {
-    guard self.managed_shared_trial_route(offering, operation) is Some(route) else {
-      return (
-        self,
-        Some(
-          api_error(
-            503, "SharedTrialModelUnavailable", "the shared trial model is not serving",
-            true,
-          ),
-        ),
-      )
-    }
-    return ({ ..self, shared_trial_text_route: Some(route), }, None)
-  }
-  (self, None)
-}
-
-///|
 fn company_candidate_ref(
   service_id : String,
   candidate : @deployment.CompanyModelRevision,

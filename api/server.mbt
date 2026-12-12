@@ -116,6 +116,7 @@ pub struct ApiService {
   company_text_runtime_route : @contracts.RuntimeRoutePolicy?
   hosted_api : HostedApiServing?
   pending_hosted_charges : Map[String, @store.WorkloadResultRecord]
+  priv selected_source : TextSource?
   shared_trial_text_route : ExternalTextRoute?
   shared_trial_offerings : Array[SharedTrialOffering]
   external_media_providers : Array[ExternalMediaProvider]
@@ -242,6 +243,7 @@ pub fn ApiService::new(
     company_text_runtime_route: None,
     hosted_api: None,
     pending_hosted_charges: Map([]),
+    selected_source: None,
     shared_trial_text_route: None,
     shared_trial_offerings: [],
     external_media_providers: [],
@@ -368,6 +370,7 @@ pub fn ApiService::with_registry(
     company_text_runtime_route: None,
     hosted_api: None,
     pending_hosted_charges: Map([]),
+    selected_source: None,
     shared_trial_text_route: None,
     shared_trial_offerings: [],
     external_media_providers: [],
@@ -495,6 +498,7 @@ pub fn ApiService::with_services(
     company_text_runtime_route: None,
     hosted_api: None,
     pending_hosted_charges: Map([]),
+    selected_source: None,
     shared_trial_text_route: None,
     shared_trial_offerings: [],
     external_media_providers: [],
@@ -624,6 +628,7 @@ pub fn ApiService::with_control_plane(
     company_text_runtime_route: None,
     hosted_api: None,
     pending_hosted_charges: Map([]),
+    selected_source: None,
     shared_trial_text_route: None,
     shared_trial_offerings: [],
     external_media_providers: [],

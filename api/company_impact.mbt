@@ -168,7 +168,8 @@ async fn ApiService::company_impact(
       continue
     }
     let relevant = key.allowed_models.filter(model => {
-      targets.contains(model) && !row.grants.contains(model)
+      targets.contains(model) && !row.grants.contains(model) &&
+      key.model_sources.bind(pins => pins.get(model)) != Some("shared")
     })
     guard !relevant.is_empty() &&
       access.credential(key.key_id) is Some(current) &&
@@ -194,6 +195,7 @@ async fn ApiService::company_impact(
         aliases.contains(target) ||
         (
           key.maximum_requests == 0L &&
+          key.model_sources.bind(pins => pins.get(target)) != Some("company") &&
           self.shared_trial_text_offering(org, tenant, target) is Some(_)
         ) {
         row.uncertain[target] = ()

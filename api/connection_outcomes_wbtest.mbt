@@ -17,6 +17,7 @@ test "connection outcomes count metered client completions once across keys and 
     expires_unix_ms: now + 1L,
     revoked_unix_ms: None,
     maximum_requests: 0L,
+    model_sources: None,
     consumed_requests: 0L,
   }
   let event : @contracts.AuditEvent = {

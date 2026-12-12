@@ -254,8 +254,16 @@ pub async fn AccessStore::issue(
   now_unix_ms : Int64,
   reserve_binding? : async () -> Unit,
   membership_id? : String,
+  model_sources? : Map[String, String],
 ) -> IssuedApiKey {
   validate_api_key_intent(intent, now_unix_ms)
+  if model_sources is Some(sources) {
+    for model, source in sources {
+      guard intent.allowed_models.contains(model) && source is ("company" | "shared") else {
+        raise InvalidInput("invalid model source")
+      }
+    }
+  }
   if membership_id.map_or(false, id => !@contracts.valid_identifier(id)) {
     raise InvalidInput("invalid API credential membership")
   }
@@ -280,6 +288,7 @@ pub async fn AccessStore::issue(
     membership_id,
     display_name: intent.display_name,
     secret_sha256: digest_secret(secret),
+    model_sources: model_sources.map(values => values.copy()),
     scopes: intent.scopes,
     allowed_models: intent.allowed_models,
     issued_unix_ms: now_unix_ms,
@@ -296,6 +305,38 @@ pub async fn AccessStore::issue(
   self.persist()
   committed = true
   { credential, secret, }
+}
+
+///|
+/// Resolve a legacy, explicitly scoped key once. The caller has verified
+/// access to both services. Never broaden an allow-list or repoint a key.
+pub async fn AccessStore::bind_model_source(
+  self : AccessStore,
+  reviewed : ApiCredential,
+  model : String,
+  source : String,
+  now : Int64,
+) -> ApiCredentialView {
+  self.mutex.acquire()
+  defer self.mutex.release()
+  guard self.credentials.get(reviewed.key_id) is Some(current) &&
+    current.tenant_ref == reviewed.tenant_ref && current.subject_ref == reviewed.subject_ref &&
+    current.organization_id == reviewed.organization_id &&
+    current.membership_id == reviewed.membership_id &&
+    current.project_id == reviewed.project_id &&
+    current.allowed_models.contains(model) && source is ("company" | "shared") &&
+    current.revoked_unix_ms is None && current.expires_unix_ms > now else { raise Unauthorized }
+  let sources = current.model_sources.map_or(Map([]), previous => previous.copy())
+  if sources.get(model) is Some(existing) {
+    guard existing == source else { raise Unauthorized }
+    return current.public_view()
+  }
+  sources[model] = source
+  let changed = { ..current, model_sources: Some(sources), }
+  self.credentials[current.key_id] = changed
+  errdefer self.credentials.set(current.key_id, current)
+  self.persist()
+  changed.public_view()
 }
 
 ///|
@@ -486,6 +527,7 @@ pub fn ApiCredential::public_view(self : ApiCredential) -> ApiCredentialView {
     display_name: self.display_name,
     scopes: self.scopes,
     allowed_models: self.allowed_models,
+    model_sources: self.model_sources.map(values => values.copy()),
     issued_unix_ms: self.issued_unix_ms,
     expires_unix_ms: self.expires_unix_ms,
     maximum_requests: public_request_limit(self.maximum_requests),

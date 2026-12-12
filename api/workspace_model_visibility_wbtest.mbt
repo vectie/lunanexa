@@ -12,6 +12,7 @@ test "unbounded company model key stays visible to the workbench" {
     issued_unix_ms: 1L,
     expires_unix_ms: 100L,
     maximum_requests: 0L,
+    model_sources: None,
     consumed_requests: 42L,
     revoked_unix_ms: None,
   }

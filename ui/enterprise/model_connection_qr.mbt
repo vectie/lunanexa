@@ -52,6 +52,7 @@ fn model_connection_qr(
   model : String,
   secret : String,
   trial : Bool,
+  key_id~ : String? = None,
 ) -> @rabbita.Html {
   guard valid_connection_secret(secret) else { return @html.nothing }
   let locale = state.locale
@@ -63,7 +64,7 @@ fn model_connection_qr(
   let (window, limits) = if trial {
     (None, None)
   } else {
-    connection_settings(state, model)
+    connection_settings(state, model, key_id~)
   }
   let max_output_tokens = if trial {
     connection_output_budget(state, model)
@@ -195,7 +196,11 @@ fn model_connection_qr_dialog(
                 @html.option(
                   value=key.key_id,
                   selected=value.key_id == Some(key.key_id),
-                  key.display_name,
+                  match key.source(value.model) {
+                    Some(source) if company_model_alias(state, value.model) && shared_text_alias(state, value.model) =>
+                      key.display_name + " · " + source_label(state, source)
+                    _ => key.display_name
+                  },
                 )
               }
             ],
@@ -224,6 +229,7 @@ fn model_connection_qr_dialog(
             value.model,
             value.secret,
             trial_connection,
+            key_id=value.key_id,
           )
         } else {
           @html.nothing
@@ -293,8 +299,9 @@ fn connection_key_eligible(
       key.organization_id == Some(trial.organization_id) &&
       key.project_id == Some(trial.project_id)
   }
-  company_model_alias(state, model) ||
+  (key.serves(model, false) && company_model_alias(state, model)) ||
   (
+    key.serves(model, true) &&
     shared_text_alias(state, model) &&
     key.maximum_requests == 0L &&
     key.organization_id == Some(membership.organization_id) &&

@@ -244,224 +244,8 @@ async fn ApiService::api_key_details(
         // First validate the credential without consuming quota. Personal API
         // keys remain derivative of the current account, membership, and
         // contract authorities; a stale key must not outlive any of them.
-        let preview = match (tenant_ref, model) {
-          (Some(tenant), Some(selected_model)) =>
-            store.authorize(
-              secret,
-              scope,
-              tenant_ref=tenant,
-              model=selected_model,
-              now,
-              false,
-            )
-          (Some(tenant), None) =>
-            store.authorize(secret, scope, tenant_ref=tenant, now, false)
-          (None, Some(selected_model)) =>
-            store.authorize(secret, scope, model=selected_model, now, false)
-          (None, None) => store.authorize(secret, scope, now, false)
-        }
-        guard store.credential(preview.key_id) is Some(current) &&
-          current.revoked_unix_ms is None &&
-          self.credential_membership_active(
-            preview.subject_ref,
-            preview.tenant_ref,
-            preview.organization_id,
-            current.membership_id,
-          ) else {
-          return KeyDenied
-        }
-        if !self.credential_account_active(preview.subject_ref) {
-          return KeyDenied
-        }
-        let credential = current.public_view()
-        let private_access = self.private_workspace_key_authorized(
-          preview.key_id,
-          preview.tenant_ref,
-          preview.subject_ref,
-          now,
-        )
-        let shared_trial_model = credential.maximum_requests == 0L &&
-          self.shared_trial_text_key_scope(
-            preview.organization_id,
-            preview.tenant_ref,
-            credential.allowed_models,
-          )
-        let unmetered = shared_trial_model ||
-          (
-            private_access &&
-            self.unmetered_company_key_scope(
-              preview.organization_id,
-              preview.tenant_ref,
-              credential.allowed_models,
-              private_access~,
-              company_models=self
-                .company_active_models(
-                  preview.tenant_ref,
-                  preview.organization_id,
-                )
-                .map(value => value.1.model_alias),
-            )
-          )
-        let contract_active = private_access ||
-          shared_trial_model ||
-          (match self.contract_document_store {
-            Some(contracts) =>
-              self.has_effective_rental_authority(
-                contracts,
-                preview.tenant_ref,
-                preview.subject_ref,
-                now,
-                organization_id=preview.organization_id,
-              )
-            None => self.allow_legacy_unbound_access
-          })
-        let personal_trial = match self.account_store {
-          Some(accounts) =>
-            match accounts.active_trial_for_subject(preview.subject_ref, now) {
-              Some(trial) if trial.tenant_ref == preview.tenant_ref &&
-                trial.organization_id == preview.organization_id &&
-                trial.project_id == preview.project_id &&
-                trial.api_key_id == Some(preview.key_id) &&
-                model.map_or(true, selected => {
-                  trial.allowed_models.contains(selected)
-                }) => Some(trial)
-              _ => None
-            }
-          None => None
-        }
-        let trial_active = personal_trial is Some(_)
-        let hosted_models = if credential.maximum_requests > 0L {
-          credential.allowed_models.filter(selected => {
-            self.hosted_offer_for(selected, preview, now) is Some(_)
-          })
-        } else {
-          []
-        }
-        let hosted_access = match model {
-          Some(selected) => hosted_models.contains(selected)
-          None => scope == ModelList && !hosted_models.is_empty()
-        }
-        if model.map_or(false, selected => self.is_hosted_model(selected)) &&
-          !hosted_access {
-          return KeyDenied
-        }
-        if credential.maximum_requests == 0L && !unmetered && !trial_active {
-          return KeyDenied
-        }
-        let (dedicated_order, order_denied) = self.dedicated_order_binding(
-          preview, model, now,
-        )
-        if order_denied is Some(_) ||
-          (
-            !contract_active &&
-            !trial_active &&
-            dedicated_order is None &&
-            !hosted_access
-          ) {
-          return KeyDenied
-        }
-        let (_, delivery_denied) = self.delivery_binding(preview)
-        if delivery_denied is Some(_) {
-          return KeyDenied
-        }
-        let allowed_models = if scope == ModelList {
-          let credential_models = if credential.allowed_models.is_empty() {
-            None
-          } else {
-            Some(credential.allowed_models)
-          }
-          let bound_models = match dedicated_order {
-            Some(order) =>
-              Some(
-                order.requested_model_selector.map_or([], selected => [selected]),
-              )
-            None =>
-              if contract_active {
-                None
-              } else {
-                personal_trial.map(trial => trial.allowed_models)
-              }
-          }
-          if !contract_active && !trial_active && dedicated_order is None {
-            Some(hosted_models)
-          } else if credential_models is None &&
-            bound_models is None &&
-            private_access &&
-            !trial_active {
-            // A historical empty key has no explicit shared/hosted grant.
-            // Show only the private aliases for this organization.
-            let aliases = self
-              .company_active_models(
-                preview.tenant_ref,
-                preview.organization_id,
-              )
-              .map(item => item.1.model_alias)
-            if aliases.is_empty() &&
-              self.external_text_route is Some(route) &&
-              route.tenant_ref == preview.tenant_ref {
-              aliases.push(route.model_alias)
-            }
-            Some(aliases)
-          } else {
-            intersect_model_scope(credential_models, bound_models)
-          }
-        } else {
-          None
-        }
-        let value = if consume {
-          if dedicated_order is None &&
-            !contract_active &&
-            personal_trial is Some(trial) {
-            let authority = self.consume_personal_trial_key(
-              secret, scope, model, trial,
-            ) catch {
-              @access.AccessError::QuotaExceeded => return KeyQuotaExceeded
-              _ => return KeyDenied
-            }
-            return KeyAuthorized({ authority, allowed_models, })
-          }
-          match (tenant_ref, model) {
-            (Some(tenant), Some(selected_model)) =>
-              store.authorize(
-                secret,
-                scope,
-                tenant_ref=tenant,
-                model=selected_model,
-                now,
-                true,
-                unlimited_requests=unmetered,
-              )
-            (Some(tenant), None) =>
-              store.authorize(
-                secret,
-                scope,
-                tenant_ref=tenant,
-                now,
-                true,
-                unlimited_requests=unmetered,
-              )
-            (None, Some(selected_model)) =>
-              store.authorize(
-                secret,
-                scope,
-                model=selected_model,
-                now,
-                true,
-                unlimited_requests=unmetered,
-              )
-            (None, None) =>
-              store.authorize(
-                secret,
-                scope,
-                now,
-                true,
-                unlimited_requests=unmetered,
-              )
-          }
-        } else {
-          preview
-        }
-        return KeyAuthorized({ authority: value, allowed_models, })
+        let preview = store.authorize(secret, scope, tenant_ref?, model?, now, false)
+        return self.review_key_access(store, preview, scope, model, now, consume_secret=if consume { Some(secret) } else { None })
       } catch {
         @access.AccessError::QuotaExceeded => return KeyQuotaExceeded
         _ => ()
@@ -721,15 +505,16 @@ async fn ApiService::handle_openai_compatibility(
         Some(registry) => registry.snapshot().aliases
         None => []
       }
-      let models : Array[Json] = aliases
-        .filter(value => {
-          allowed_models.map_or(true, models => models.contains(value.name))
-        })
-        .map(value => {
+      let models : Array[Json] = []
+      for value in aliases {
+        if !allowed_models.map_or(true, models => models.contains(value.name)) { continue }
+        if details is Some(info) && !self.listed_text_source(info.authority, value.name) { continue }
+        models.push({
           "id": value.name,
           "object": "model",
           "owned_by": "lunanexa",
         })
+      }
       if details is Some({ authority, allowed_models: Some(allowed), }) {
         let now = @async.now()
         for model_alias in allowed {

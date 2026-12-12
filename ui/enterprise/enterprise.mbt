@@ -80,6 +80,7 @@ pub(all) struct ApiKeyIssueDraft {
   model_list_scope : Bool
   inference_scope : Bool
   allowed_models : String
+  model_sources : Map[String, String]
   lifetime_days : Int32
   maximum_requests : Int64
 }
@@ -119,6 +120,7 @@ pub(all) enum ApiKeyScope {
 ///|
 #derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ApiCredentialView {
+  model_sources : Map[String, String]?
   key_id : String
   tenant_ref : String
   subject_ref : String
@@ -286,6 +288,8 @@ pub(all) enum EnterpriseMessage {
   ToggleApiKeyModelListScope
   ToggleApiKeyInferenceScope
   ApiKeyAllowedModelsChanged(String)
+  SelectModelSource(String, String)
+  BindModelSource(String, String, String)
   ApiKeyLifetimeChanged(Int32)
   ApiKeyMaximumRequestsChanged(Int64)
   SubmitApiKeyIssue
@@ -365,6 +369,7 @@ pub fn default_state(now_unix_ms : Int64) -> EnterpriseState {
       model_list_scope: true,
       inference_scope: true,
       allowed_models: "",
+      model_sources: {},
       lifetime_days: 30,
       maximum_requests: 10000L,
     },
@@ -652,6 +657,7 @@ pub fn demo_state_at(now : Int64) -> EnterpriseState {
         issued_unix_ms: now - 86400000L,
         expires_unix_ms: now + 2505600000L,
         maximum_requests: 10000L,
+        model_sources: None,
         consumed_requests: 184L,
         revoked_unix_ms: None,
       },
@@ -667,6 +673,7 @@ pub fn demo_state_at(now : Int64) -> EnterpriseState {
         issued_unix_ms: now - 2592000000L,
         expires_unix_ms: now + 86400000L,
         maximum_requests: 1000L,
+        model_sources: None,
         consumed_requests: 612L,
         revoked_unix_ms: Some(now - 3600000L),
       },
@@ -1170,6 +1177,7 @@ pub fn EnterpriseState::update(
           ..self.api_key_issue_draft,
           display_name: model_name,
           allowed_models: model_name,
+          model_sources: source_for_model(model_name, "company"),
           model_list_scope: true,
           inference_scope: true,
         },
@@ -1291,6 +1299,7 @@ pub fn EnterpriseState::update(
           ..default_state(self.machine_access.now_unix_ms).api_key_issue_draft,
           display_name: "Dedicated · \{id}",
           allowed_models: order.model_selector.unwrap_or(""),
+          model_sources: {},
           lifetime_days: ((order.duration_hours + 23) / 24).clamp(
             min=1,
             max=365,
@@ -1519,6 +1528,7 @@ pub fn EnterpriseState::update(
           ..self.api_key_issue_draft,
           display_name: "Shared trial · \{model_alias}",
           allowed_models: model_alias,
+          model_sources: source_for_model(model_alias, "shared"),
         },
         success_message: None,
         error_message: None,
@@ -1555,8 +1565,14 @@ pub fn EnterpriseState::update(
         api_key_issue_draft: {
           ..self.api_key_issue_draft,
           allowed_models: value,
+          model_sources: {},
         },
       }
+    SelectModelSource(model, source) => {
+      let pins = self.api_key_issue_draft.model_sources.copy()
+      pins[model] = source
+      { ..self, api_key_issue_draft: { ..self.api_key_issue_draft, model_sources: pins, }, }
+    }
     ApiKeyLifetimeChanged(value) =>
       {
         ..self,
@@ -1577,6 +1593,7 @@ pub fn EnterpriseState::update(
     | TestPersonalTrialApiKey
     | TestSavedTrialApiKey(_)
     | TestSavedCompanyApiKey(_, _)
+    | BindModelSource(_, _, _)
     | RetryCompanyStream(_, _) =>
       { ..self, loading: true, success_message: None, error_message: None, }
     MemberInviteEmailChanged(value) if !(self.member_invite_status
@@ -1741,6 +1758,7 @@ pub fn api_key_issue_valid(state : EnterpriseState) -> Bool {
   @portal.role_allows(membership.roles, Developer) &&
   draft.display_name.trim() != "" &&
   draft.display_name.length() <= 128 &&
+  source_choices(state).all(model => draft.model_sources.get(model) is Some("company" | "shared")) &&
   api_key_issue_project_id(state) != "" &&
   (draft.model_list_scope || draft.inference_scope) &&
   draft.lifetime_days >= 1 &&
@@ -2608,6 +2626,7 @@ fn api_key_issue_dialog(
               }),
             ),
           ]),
+          ..source_choices(state).map(model => source_picker(state, model, emit)),
           @html.div(class="field", [
             @html.label(
               for_="api-key-lifetime",
@@ -2870,6 +2889,7 @@ fn one_time_secret_dialog(
                 value.allowed_models[0],
                 value.secret,
                 trial_model,
+                key_id=Some(value.key_id),
               ),
             ],
           )

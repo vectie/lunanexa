@@ -27,7 +27,11 @@ fn api_key_card(
     if !checking &&
       key.revoked_unix_ms is None &&
       key.expires_unix_ms > state.machine_access.now_unix_ms {
-      saved_api_key_controls(state, key, emit)
+      @html.div([
+        saved_api_key_controls(state, key, emit),
+        ..key.allowed_models.filter(name => key.source(name) == Some("choose"))
+          .map(name => choose_existing_source(state, key, name, emit)),
+      ])
     } else {
       @html.nothing
     },
@@ -53,7 +57,10 @@ fn api_key_card(
               if key.allowed_models.length() == 0 {
                 enterprise_copy(state.locale, AllEntitledModels)
               } else {
-                key.allowed_models.join(", ")
+                key.allowed_models.map(name => match key.source(name) {
+                  Some("company" | "shared" as source) => name + " · " + source_label(state, source)
+                  _ => name
+                }).join(", ")
               },
             ),
           ]),
@@ -140,8 +147,8 @@ pub fn company_probe_eligible(
 ) -> Bool {
   company_key_covers(state, model, key) &&
   (
-    company_model_alias(state, model) ||
-    (shared_text_alias(state, model) && key.maximum_requests == 0L)
+    (key.serves(model, false) && company_model_alias(state, model)) ||
+    (key.serves(model, true) && shared_text_alias(state, model) && key.maximum_requests == 0L)
   )
 }
 
@@ -161,8 +168,9 @@ pub(all) struct CompanyProbe {
 pub fn company_probe_revision(
   state : EnterpriseState,
   model : String,
+  key_id~ : String? = None,
 ) -> String {
-  connection_settings(state, model).1.bind(p => p.revision).unwrap_or("")
+  connection_settings(state, model, key_id~).1.bind(p => p.revision).unwrap_or("")
 }
 
 ///|
@@ -175,7 +183,7 @@ fn matching_probe(
     p.key_id == key &&
     p.model == model &&
     (p.revision != "" || (!p.retry_stream && !p.passed)) &&
-    p.revision == company_probe_revision(state, model)
+    p.revision == company_probe_revision(state, model, key_id=Some(key))
   })
 }
 
@@ -258,7 +266,7 @@ fn rollout_connection(
   emit : @rabbita.Emit[EnterpriseMessage]?,
 ) -> @rabbita.Html {
   let keys = state.api_keys.filter(key => {
-    company_probe_eligible(state, model, key)
+    key.serves(model, false) && company_probe_eligible(state, model, key)
   })
   if keys.is_empty() {
     @html.button(
@@ -291,7 +299,7 @@ fn company_connection_actions(
 ) -> @rabbita.Html {
   let locale = state.locale
   let keys = state.api_keys.filter(key => {
-    company_probe_eligible(state, model, key)
+    key.serves(model, shared) && company_probe_eligible(state, model, key)
   })
   let create = @html.button(
     type_="button",
@@ -323,7 +331,9 @@ fn company_connection_actions(
     } else {
       @html.nothing
     },
-    if keys.is_empty() {
+    if !ready && keys.is_empty() {
+      @html.nothing
+    } else if keys.is_empty() {
       create
     } else {
       @controls.advanced(

@@ -456,6 +456,57 @@ async test "one access package intent is resumable and enables only after contra
     },
   ])
   guard clock_intent is Object(clock_fields) else { fail("missing intent") }
+  let overlap = model_service.with_shared_trial_offerings([
+    { ..mixed_service.shared_trial_offerings[0], model_alias: "private.model", },
+  ]).with_shared_trial_text_route(
+    "private.model", "tenant-friendly", "shared-node", "http://127.0.0.1:19092",
+    "shared", "runtime-v1", "sha256:" + "b".repeat(64), "sha256:" + "a".repeat(64), "fixture-only",
+  )
+  let legacy = access.issue({
+    key_id: "legacy-overlap", tenant_ref: "tenant-friendly", subject_ref: account.subject_ref,
+    organization_id: "org-friendly", project_id: "private-project", display_name: "Legacy",
+    scopes: [ModelList, Inference], allowed_models: ["private.model"],
+    expires_unix_ms: @async.now() + 3600000L, maximum_requests: 0L,
+  }, @async.now(), membership_id=access.credential(clock_key.credential.key_id).unwrap().membership_id.unwrap())
+  let list = overlap.handle(Get, "/v1/portal/self/api-keys", key_headers, "")
+  assert_true(list.body.contains("choose"))
+  assert_false(list.body.contains(legacy.secret))
+  let path = "/v1/portal/self/api-keys/legacy-overlap:source"
+  for (source, expected) in [("company", 200), ("company", 200), ("shared", 409)] {
+    let body : Json = { "source": source, "model": "private.model" }
+    let result = overlap.handle(Post, path, key_headers, body.stringify())
+    assert_eq(result.status, expected)
+    assert_false(result.body.contains(legacy.secret))
+  }
+  let original_headers = { "Authorization": "Bearer " + legacy.secret }
+  guard overlap.api_key_check(original_headers, Inference, None, Some("private.model"), false) is KeyAuthorized(legacy_authority) else {
+    fail("binding must keep the original secret valid")
+  }
+  assert_true(overlap.text_source(legacy_authority, "private.model") is Company(Original))
+  let pinned = clock_fields.copy()
+  pinned["key_id"] = Json("overlap-key")
+  assert_eq(overlap.handle(Post, "/v1/portal/self/api-keys", key_headers, Json::object(pinned).stringify()).status, 409)
+  pinned["model_sources"] = { "private.model": "shared" }
+  let chosen = overlap.handle(Post, "/v1/portal/self/api-keys", key_headers, Json::object(pinned).stringify())
+  assert_eq(chosen.status, 201)
+  let shared_key : @access.IssuedApiKeyView = @json.from_json(@json.parse(chosen.body))
+  for (issued_key, is_public) in [(clock_key, false), (shared_key, true)] {
+    let bearer = { "Authorization": "Bearer " + issued_key.secret }
+    guard overlap.api_key_check(bearer, Inference, None, Some("private.model"), false) is KeyAuthorized(owner) else {
+      fail("expected authorized model")
+    }
+    let (resolved, err) = overlap.company_inference_service(owner, "private.model")
+    assert_true(err is None)
+    assert_eq(resolved.shared_trial_authorized_key(owner, "private.model") is Some(_), is_public)
+    assert_eq(resolved.shared_trial_text_route is Some(_), is_public)
+    assert_eq(resolved.external_text_route is Some(_), !is_public)
+    if is_public {
+      assert_false(model_service.listed_text_source(owner, "private.model"))
+      assert_true(model_service.company_inference_service(owner, "private.model").1 is Some(_))
+    } else {
+      assert_true(model_service.listed_text_source(owner, "private.model"))
+    }
+  }
   let mixed_fields = clock_fields.copy()
   mixed_fields["key_id"] = Json("mixed-annual-key")
   mixed_fields["allowed_models"] = Json(["private.model", "shared.model"])

@@ -100,6 +100,7 @@ fn decode_lease_review(body : String) -> @portal.LeaseReview? {
 ///|
 #derive(FromJson)
 priv struct PortalApiKeyIntent {
+  model_sources : Map[String, String]?
   key_id : String
   project_id : String
   display_name : String
@@ -540,6 +541,7 @@ async fn ApiService::handle_enterprise_portal(
                 membership_id=view.membership.membership_id,
                 include_unbound~,
               ) => {
+              let key = self.key_source_view(key)
               if (
                   private_access &&
                   self.private_model_key_scope(
@@ -826,6 +828,12 @@ async fn ApiService::handle_enterprise_portal(
             duration_expires
           }
       }
+      let model_sources = self.issue_model_sources(
+        view.membership, intent, private_access,
+        dedicated_order is Some(_) || trial_authority is Some(_) || has_hosted_model,
+      )
+      guard model_sources is Ok(sources) else { return missing_source_reply() }
+      let model_sources = if sources.is_empty() { None } else { Some(sources) }
       let issued = try
         access.issue(
           {
@@ -846,6 +854,7 @@ async fn ApiService::handle_enterprise_portal(
           },
           now,
           reserve_binding?,
+          model_sources?,
           membership_id=view.membership.membership_id,
         )
       catch {
@@ -917,6 +926,7 @@ async fn ApiService::handle_enterprise_portal(
     }
     (Post, _) if path.has_prefix("/v1/portal/self/api-keys/") &&
       (
+        path.has_suffix(":source") ||
         path.has_suffix(":secret") ||
         path.has_suffix(":test") ||
         path.has_suffix(":test-stream")
@@ -928,7 +938,9 @@ async fn ApiService::handle_enterprise_portal(
       }
       let stream_only = path.has_suffix(":test-stream")
       let probe = stream_only || path.has_suffix(":test")
-      let suffix = if stream_only {
+      let suffix = if path.has_suffix(":source") {
+        ":source"
+      } else if stream_only {
         ":test-stream"
       } else if probe {
         ":test"
@@ -949,6 +961,9 @@ async fn ApiService::handle_enterprise_portal(
         credential.tenant_ref == view.membership.tenant_ref &&
         credential.organization_id == Some(view.membership.organization_id) else {
         return key_secret_unavailable()
+      }
+      if suffix == ":source" {
+        return self.bind_existing_source(access, view.membership, credential, body)
       }
       let secret = try
         access.secret_for_subject(

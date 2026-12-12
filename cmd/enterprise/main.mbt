@@ -139,6 +139,7 @@ priv struct PortalApiKeyIssueIntent {
   display_name : String
   scopes : Array[@enterprise_ui.ApiKeyScope]
   allowed_models : Array[String]
+  model_sources : Map[String, String]?
   expires_unix_ms : Int64
   lifetime_days : Int32?
   maximum_requests : Int64
@@ -418,6 +419,7 @@ priv enum Outcome {
   ContractPreviewLoaded(Int64, @contractdoc.ContractPreviewDocument)
   ContractPreviewFailed(Int64, @i18n.Locale, String)
   ApiKeyIssued(Int64, @enterprise_ui.IssuedApiKeyView, Int32?)
+  ModelSourceBound(@enterprise_ui.ApiCredentialView)
   ApiKeyIssueCompleted(String, ApiKeyIssueResult)
   TrialApiTested(Int64, Result[String, String])
   CompanyApiTested(Int64, @enterprise_ui.CompanyProbe)
@@ -2128,6 +2130,7 @@ fn portal_api_key_issue_intent(
     display_name: draft.display_name.trim().to_owned(),
     scopes: @enterprise_ui.api_key_scopes(portal),
     allowed_models: @enterprise_ui.api_key_allowed_models(portal),
+    model_sources: @enterprise_ui.api_key_sources(portal),
     expires_unix_ms: api_key_issue_expiry(portal, now_unix_ms),
     lifetime_days: if [1, 7, 30, 90, 365].contains(draft.lifetime_days) {
       Some(draft.lifetime_days)
@@ -4802,6 +4805,20 @@ fn update_message(
         selected=Some(alias_name),
         stream_only=true,
       )
+    Portal(BindModelSource(key_id, name, source)) => {
+      let next = model.portal.update(BindModelSource(key_id, name, source))
+      let cmd = @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
+        try {
+          let body : Json = { "model": name, "source": source }
+          let response = model.request("POST", "/v1/portal/self/api-keys/" + key_id + ":source", body=body.stringify())
+          ModelSourceBound(@json.from_json(@json.parse(response)))
+        } catch {
+          _ => Failed(model.portal.locale, portal_copy(model.portal.locale,
+            "Could not confirm the service. Refresh API keys.", "无法确认服务，请刷新密钥列表。"))
+        }
+      })
+      ({ ..model, portal: next, }, cmd)
+    }
     Portal(TestSavedCompanyApiKey(key_id, alias_name)) =>
       saved_trial_api_test_command(
         model,
@@ -5639,6 +5656,10 @@ fn update_message(
       }
     Outcome(ApiKeyIssueCompleted(key_id, result)) =>
       complete_api_key_issue(model, key_id, result, emit)
+    Outcome(ModelSourceBound(updated)) => {
+      let api_keys = model.portal.api_keys.map(key => if key.key_id == updated.key_id { updated } else { key })
+      ({ ..model, portal: { ..model.portal, api_keys, loading: false, company_probe: None, }, }, @rabbita.none)
+    }
     Outcome(ApiKeyIssued(generation, issued, hosted_output_limit)) =>
       if generation != model.session_generation {
         (model, @rabbita.none)
@@ -5672,6 +5693,7 @@ fn update_message(
                 model_list_scope: true,
                 inference_scope: true,
                 allowed_models: "",
+                model_sources: {},
                 lifetime_days: 30,
                 maximum_requests: 10000L,
               },
