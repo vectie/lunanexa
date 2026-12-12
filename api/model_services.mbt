@@ -573,6 +573,7 @@ async fn ApiService::handle_model_services(
   let mut organization : String? = None
   let mut can_manage = false
   let mut actor = ""
+  let mut client_subject = ""
   if customer {
     guard self.portal_store is Some(portal) &&
       self.portal_subject(headers, allow_asserted_subject) is Some(subject) else {
@@ -586,6 +587,7 @@ async fn ApiService::handle_model_services(
     tenant = Some(view.membership.tenant_ref)
     organization = Some(view.membership.organization_id)
     can_manage = view.membership.roles.contains(OrganizationAdministrator)
+    client_subject = subject
     actor = "portal:" + subject
   } else {
     if !self.operator_authorized(headers) {
@@ -677,7 +679,7 @@ async fn ApiService::handle_model_services(
   }
   if verb == Get && path == prefix {
     return if customer {
-      let limits = self.client_limits(actor["portal:".length():].to_owned(), tenant.unwrap_or(""))
+      let limits = self.client_limits(client_subject, tenant.unwrap_or(""))
       json_reply(
         200,
         Json(
@@ -767,10 +769,7 @@ async fn ApiService::model_service_portal_view(
   if self.deployment_store is Some(store) &&
     store.company_model_rollout(instance.service_id)
     is Some({ restore_requested_unix_ms: Some(requested), .. }) {
-    let transition : @deployment.ServiceTransition = {
-      kind: Starting,
-      deadline_unix_ms: requested + 600000L,
-    }
+    let transition = company_restore_transition(requested)
     return {
       "service_id": Json(instance.service_id),
       "model_alias": Json(instance.model_alias),
@@ -783,11 +782,7 @@ async fn ApiService::model_service_portal_view(
   if self.deployment_store is Some(store) &&
     store.company_model_rollout(instance.service_id)
     is Some({ active: Some(revision), candidate, retiring, .. }) {
-    let (ready, context) = match
-      self.company_revision_route(instance, revision) {
-      Some((route, _)) => self.external_route_observation(route)
-      None => (false, None)
-    }
+    let (ready, context) = self.company_revision_readiness(instance, revision)
     return add_connection_profile({
       "service_id": Json(instance.service_id),
       "can_switch": Json(can_switch),
@@ -842,7 +837,7 @@ async fn ApiService::model_service_readiness(
   if self.external_text_route is Some(route) &&
     route.service_scope_matches(instance) {
     if instance.artifact_digest == route.runtime.artifact_digest() {
-      self.external_route_observation(route)
+      self.observe_model_status(route, instance.service_id + ":" + instance.generation.to_string())
     } else {
       (false, None)
     }
@@ -860,10 +855,19 @@ async fn ApiService::model_service_operator_view(
     fail("expected service object")
   }
   fields["company_switch_available"] = false
+  if self.deployment_store is Some(store) && store.company_model_rollout(instance.service_id)
+    is Some({ restore_requested_unix_ms: Some(requested), .. }) {
+    fields["ready"] = false
+    fields["observed"] = "Stopped"
+    fields["desired_running"] = true
+    fields["transition"] = Json(company_restore_transition(requested))
+    return Json(fields)
+  }
   if self.deployment_store is Some(store) &&
     store.company_model_rollout(instance.service_id)
     is Some({ active: Some(revision), .. }) {
-    let ready = self.company_revision_route(instance, revision) is Some(_)
+    let (ready, context) = self.company_revision_readiness(instance, revision)
+    fields["context_window_tokens"] = Json(context)
     fields["model_alias"] = Json(revision.model_alias)
     fields["artifact_digest"] = Json(revision.artifact_digest)
     fields["desired_running"] = true
@@ -878,4 +882,9 @@ async fn ApiService::model_service_operator_view(
     fields["transition"] = Json(transition)
   }
   Json(fields)
+}
+
+///|
+fn company_restore_transition(requested : Int64) -> @deployment.ServiceTransition {
+  { kind: Starting, deadline_unix_ms: requested + 600000L, }
 }

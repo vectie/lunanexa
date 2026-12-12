@@ -323,7 +323,7 @@ async fn ApiService::shared_trial_offering_view(
     is Some(operation) &&
     operation.plan.template is Some(template) {
     let ready = if node_online && self.managed_shared_trial_route(offering, operation) is Some(route) {
-      let (ready, window) = self.external_route_observation(route)
+      let (ready, window) = self.observe_model_status(route, operation.deployment_id)
       context = window
       image = ready && verified_image_input(template.runtime.image_digest)
       ready
