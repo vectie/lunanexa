@@ -180,6 +180,7 @@ async fn ApiService::handle_operator_reads(
       current.map(event => Json(event))
     }
     let summary : Map[String, Int32] = Map([])
+    if query.list == "request-receipts" && query.cursor == "" && search == "" { self.client_window.summarize(summary) }
     if query.list == "request-receipts" &&
       query.cursor == "" &&
       search == "" &&
