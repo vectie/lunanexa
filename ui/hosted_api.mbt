@@ -211,99 +211,146 @@ fn hosted_settlement_view(
   guard state.hosted_charges is Some(rows) && !rows.is_empty() else {
     return @html.nothing
   }
+  let periods : Map[String, Array[@commercial.HostedCharges]] = Map([])
+  for row in rows {
+    let period = row.statement.map_or("", s => s.period)
+    periods.get_or_init(period, () => []).push(row)
+  }
+  let months = periods.keys().to_array()
+  months.sort()
   @controls.advanced(
     localized(
-      locale, "Posted charges · compare supplier statement", "入账核对 · 供应方结算",
+      locale, "Supplier settlement · UTC+8", "供应方对账 · 北京时间",
     ),
-    [
-      @html.div(class="table-scroll", attrs=table_scroll_attrs(locale), [
-        @html.table(class="resource-table", [
-          @html.thead(
-            @html.tr([
-              @html.th(
-                scope=Col,
-                localized(locale, "Offer / version", "报价 / 版本"),
-              ),
-              @html.th(
-                scope=Col,
-                localized(locale, "Organization / project", "企业 / 项目"),
-              ),
-              @html.th(
-                scope=Col,
-                localized(
-                  locale, "Matched / billed calls", "用量匹配 / 计费次数",
-                ),
-              ),
-              @html.th(
-                scope=Col,
-                localized(locale, "Before adjustments", "调整前入账"),
-              ),
-              @html.th(
-                scope=Col,
-                localized(locale, "Supplier total", "供应方结算总额"),
-              ),
-              @html.th(
-                scope=Col,
-                localized(locale, "Estimated difference", "预估差额"),
-              ),
-            ]),
+    months
+    .rev()
+    .map(period => {
+      let title = if period == "" {
+        localized(locale, "Period unknown", "账期未知")
+      } else {
+        period
+      }
+      @controls.advanced(title, [
+        hosted_statement_table(state, periods[period], emit),
+      ])
+    }),
+  )
+}
+
+///|
+fn hosted_statement_table(
+  state : ConsoleState,
+  rows : Array[@commercial.HostedCharges],
+  emit : @rabbita.Emit[ConsoleMessage]?,
+) -> @rabbita.Html {
+  let locale = state.locale
+  @html.div(class="table-scroll", attrs=table_scroll_attrs(locale), [
+    @html.table(class="resource-table", [
+      @html.thead(
+        @html.tr([
+          @html.th(
+            scope=Col,
+            localized(locale, "Offer / version", "报价 / 版本"),
           ),
-          @html.tbody(
-            rows.map(row => {
-              let value = match state.supplier_cost {
-                Some((current, input)) if current == row => input
-                _ => ""
-              }
-              let label = localized(
-                  locale, "Supplier total", "供应方结算总额",
-                ) +
-                " " +
-                row.offer_id +
-                " " +
-                row.version +
-                " " +
-                row.organization_id +
-                " " +
-                row.project_id +
-                " " +
-                row.amount.currency
-              @html.tr([
-                @html.td(row.offer_id + " / " + row.version),
-                @html.td(row.organization_id + " / " + row.project_id),
-                @html.td("\{row.matched} / \{row.calls}"),
-                @html.td(row.amount.format()),
-                @html.td(
-                  if row.calls != row.matched {
-                    @html.nothing
-                  } else {
-                    @html.input(
-                      attrs=@html.Attrs::build().aria_label(label),
-                      placeholder=row.amount.currency,
-                      value~,
-                      maxlength=24,
-                      auto_complete="off",
-                      on_input=text_command(emit, input => {
-                        SupplierCostChanged(row, input)
-                      }),
-                    )
-                  },
-                ),
-                @html.td(
-                  if row.calls != row.matched {
-                    localized(locale, "Check usage", "需核对用量")
-                  } else if value == "" {
-                    "—"
-                  } else {
-                    hosted_difference(row.amount, value).unwrap_or(
-                      localized(locale, "Check amount", "请核对金额"),
-                    )
-                  },
-                ),
-              ])
-            }),
+          @html.th(
+            scope=Col,
+            localized(locale, "Organization / project", "企业 / 项目"),
+          ),
+          @html.th(
+            scope=Col,
+            localized(
+              locale, "Matched / billed calls", "用量匹配 / 计费次数",
+            ),
+          ),
+          @html.th(
+            scope=Col,
+            localized(locale, "Usage at admission", "受理月费用"),
+          ),
+          @html.th(
+            scope=Col,
+            localized(locale, "Adjustments posted", "当月调整"),
+          ),
+          @html.th(scope=Col, localized(locale, "Net", "净额")),
+          @html.th(
+            scope=Col,
+            localized(locale, "Supplier total", "供应方结算总额"),
+          ),
+          @html.th(
+            scope=Col,
+            localized(locale, "Estimated difference", "预估差额"),
           ),
         ]),
-      ]),
-    ],
-  )
+      ),
+      @html.tbody(
+        rows.map(row => {
+          let value = match state.supplier_cost {
+            Some((current, input)) if current == row => input
+            _ => ""
+          }
+          let label = localized(
+              locale, "Supplier total", "供应方结算总额",
+            ) +
+            " " +
+            row.offer_id +
+            " " +
+            row.version +
+            " " +
+            row.organization_id +
+            " " +
+            row.project_id +
+            " " +
+            row.amount.currency +
+            " " +
+            row.statement.map_or("", s => s.period)
+          @html.tr([
+            @html.td(row.offer_id + " / " + row.version),
+            @html.td(row.organization_id + " / " + row.project_id),
+            @html.td("\{row.matched} / \{row.calls}"),
+            @html.td([
+              @html.span(row.amount.format()),
+              if row.statement is Some(s) && s.later_postings > 0L {
+                @html.small(
+                  " · " +
+                  localized(locale, "Posted later", "跨月入账") +
+                  " " +
+                  s.later_postings.to_string(),
+                )
+              } else {
+                @html.nothing
+              },
+            ]),
+            @html.td(row.statement.map_or("—", s => s.adjustments.format())),
+            @html.td(row.statement.map_or("—", s => s.net.format())),
+            @html.td(
+              if row.calls != row.matched || row.statement is None {
+                @html.nothing
+              } else {
+                @html.input(
+                  attrs=@html.Attrs::build().aria_label(label),
+                  placeholder=row.amount.currency,
+                  value~,
+                  maxlength=24,
+                  auto_complete="off",
+                  on_input=text_command(emit, input => {
+                    SupplierCostChanged(row, input)
+                  }),
+                )
+              },
+            ),
+            @html.td(
+              if row.calls != row.matched {
+                localized(locale, "Check usage", "需核对用量")
+              } else if value != "" && row.statement is Some(s) {
+                hosted_difference(s.net, value).unwrap_or(
+                  localized(locale, "Check amount", "请核对金额"),
+                )
+              } else {
+                "—"
+              },
+            ),
+          ])
+        }),
+      ),
+    ]),
+  ])
 }

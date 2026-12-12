@@ -109,6 +109,12 @@ test "supplier totals use exact decimals and reject missing or rounded costs" {
 #warnings("-alert_unstable")
 test "settlement estimates stay on the matching posted version and project" {
   let row : @commercial.HostedCharges = {
+    statement: Some({
+      period: "2026-12",
+      later_postings: 1L,
+      adjustments: { minor_units: -100L, currency: "USD", scale: 2, },
+      net: { minor_units: 700L, currency: "USD", scale: 2, },
+    }),
     offer_id: "archived",
     version: "v1",
     organization_id: "example",
@@ -126,11 +132,14 @@ test "settlement estimates stay on the matching posted version and project" {
   }
   let page = hosted_api_offers_view(state, 100L).render_to_string()
   assert_true(page.contains("archived / v1"))
-  assert_true(page.contains("USD 2.80"))
+  assert_true(page.contains("USD 1.80"))
+  assert_true(page.contains("2026-12"))
+  assert_true(page.contains("USD -1.00"))
+  assert_true(page.contains("Posted later"))
   assert_true(page.contains("Check usage"))
   assert_false(
     hosted_api_offers_view({ ..state, hosted_charges: None, }, 100L)
     .render_to_string()
-    .contains("USD 2.80"),
+    .contains("USD 1.80"),
   )
 }

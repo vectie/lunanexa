@@ -135,7 +135,15 @@ async fn ApiService::hosted_operator_inventory(self : ApiService) -> Json {
   }
   if self.management_database is Some(_) {
     self.commercial_mutex.acquire()
-    let charges = Some(self.commercial_store.hosted_charges()) catch {
+    let months : Map[Int64, String] = Map([])
+    let charges = Some(
+      self.commercial_store.hosted_charges(period_of=ms => {
+        let day = (ms + 28800000L) / 86400000L
+        months.get_or_init(day, () => {
+          @contractdoc.format_unix_ms_beijing(ms)[:7].to_owned()
+        })
+      }),
+    ) catch {
       _ => None
     }
     self.commercial_mutex.release()

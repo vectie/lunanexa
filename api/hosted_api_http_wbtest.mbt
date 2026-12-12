@@ -560,6 +560,8 @@ async fn exercise_hosted_supplier(
   let posted : @commercial.HostedCharges = @json.from_json(row)
   assert_eq(posted.calls, paid_requests.to_int64())
   assert_eq(posted.matched, posted.calls)
+  assert_eq(posted.statement.unwrap().net, posted.amount)
+  assert_eq(posted.statement.unwrap().period.length(), 7)
   assert_eq(posted.amount, @commercial.money(4L, "CNY", 2))
   assert_eq(posted.version, offer.version)
   let old_offer_issue = service.handle(

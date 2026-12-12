@@ -152,10 +152,22 @@ pub fn HostedApiCatalog::offer_for_project(
 }
 
 ///|
+/// Charges use the acceptance month. Linked adjustments take effect in
+/// their own posting month. Later postings never move an accepted call.
+#derive(Eq, ToJson, FromJson)
+pub(all) struct HostedStatement {
+  period : String
+  later_postings : Int64
+  adjustments : FixedMoney
+  net : FixedMoney
+}
+
+///|
 /// Posted charges before adjustments. Group by the terms on the ledger even
 /// when an offer has been repriced or withdrawn from the current catalogue.
 #derive(Eq, ToJson, FromJson)
 pub(all) struct HostedCharges {
+  statement : HostedStatement?
   offer_id : String
   version : String
   organization_id : String
@@ -168,16 +180,25 @@ pub(all) struct HostedCharges {
 ///|
 pub fn CommercialStore::hosted_charges(
   self : CommercialStore,
+  period_of? : (Int64) -> String,
 ) -> Array[HostedCharges] raise CommercialError {
   let groups : Map[
-    (String, String, String, String, String, Int32),
+    (String, String, String, String, String, String, Int32),
     HostedCharges,
   ] = Map([])
   for entry in self.entries.values() {
-    guard entry.kind == Charge && entry.meter == HOSTED_API_REQUEST_METER else {
+    guard entry.meter == HOSTED_API_REQUEST_METER &&
+      (entry.kind == Charge || period_of is Some(_)) else {
       continue
     }
+    let posted = period_of.map_or("", period => period(entry.recorded_unix_ms))
+    let period = if entry.kind == Charge && period_of is Some(month) {
+      month(entry.service_started_unix_ms)
+    } else {
+      posted
+    }
     let key = (
+      period,
       entry.rate_card_id,
       entry.rate_card_version,
       entry.organization_id,
@@ -186,6 +207,12 @@ pub fn CommercialStore::hosted_charges(
       entry.amount.scale,
     )
     let row = groups.get_or_init(key, () => {
+      statement: period_of.map(_ => {
+        period,
+        later_postings: 0L,
+        adjustments: { ..entry.amount, minor_units: 0L, },
+        net: { ..entry.amount, minor_units: 0L, },
+      }),
       offer_id: entry.rate_card_id,
       version: entry.rate_card_version,
       organization_id: entry.organization_id,
@@ -194,6 +221,28 @@ pub fn CommercialStore::hosted_charges(
       matched: 0L,
       amount: { ..entry.amount, minor_units: 0L, },
     })
+    let statement = match row.statement {
+      None => None
+      Some(total) =>
+        Some({
+          ..total,
+          adjustments: if entry.kind == Charge {
+            total.adjustments
+          } else {
+            total.adjustments.add(entry.amount)
+          },
+          net: total.net.add(entry.amount),
+          later_postings: if posted != period {
+            total.later_postings + 1L
+          } else {
+            total.later_postings
+          },
+        })
+    }
+    if entry.kind != Charge {
+      groups[key] = { ..row, statement, }
+      continue
+    }
     let matched = self.observations.get(entry.source_event_id) is Some(usage) &&
       usage.organization_id == row.organization_id &&
       usage.project_id == row.project_id &&
@@ -203,6 +252,7 @@ pub fn CommercialStore::hosted_charges(
       self.rated_events.get(entry.source_event_id) == Some(entry.entry_id)
     groups[key] = {
       ..row,
+      statement,
       calls: checked_add_int64(row.calls, entry.quantity),
       matched: if matched {
         row.matched + 1L
@@ -214,6 +264,11 @@ pub fn CommercialStore::hosted_charges(
   }
   let rows = groups.values().to_array()
   rows.sort_by((a, b) => {
+    if a.statement is Some(left) &&
+      b.statement is Some(right) &&
+      left.period != right.period {
+      return right.period.compare(left.period)
+    }
     for
       (x, y) in [
         (a.offer_id, b.offer_id),

@@ -371,7 +371,7 @@ pub fn CommercialStore::from_durable_snapshot(CommercialDurableSnapshot) -> Self
 pub fn CommercialStore::grant_role(Self, RoleGrant) -> Unit raise CommercialError
 pub fn CommercialStore::has_ledger_entry(Self, String) -> Bool
 pub fn CommercialStore::has_permission(Self, String, String, CommercialPermission, Int64) -> Bool
-pub fn CommercialStore::hosted_charges(Self) -> Array[HostedCharges] raise CommercialError
+pub fn CommercialStore::hosted_charges(Self, period_of? : (Int64) -> String) -> Array[HostedCharges] raise CommercialError
 pub fn CommercialStore::ingest_usage(Self, UsageObservation) -> IdempotencyResult raise CommercialError
 pub fn CommercialStore::new() -> Self
 pub fn CommercialStore::organization(Self, String) -> Organization?
@@ -532,6 +532,7 @@ pub(all) enum HostedApiOfferState {
 
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct HostedCharges {
+  statement : HostedStatement?
   offer_id : String
   version : String
   organization_id : String
@@ -539,6 +540,14 @@ pub(all) struct HostedCharges {
   calls : Int64
   matched : Int64
   amount : FixedMoney
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct HostedStatement {
+  period : String
+  later_postings : Int64
+  adjustments : FixedMoney
+  net : FixedMoney
 }
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
