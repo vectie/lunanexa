@@ -174,6 +174,7 @@ fn matching_probe(
   state.company_probe.filter(p => {
     p.key_id == key &&
     p.model == model &&
+    (p.revision != "" || (!p.retry_stream && !p.passed)) &&
     p.revision == company_probe_revision(state, model)
   })
 }

@@ -83,3 +83,18 @@ test "image proof is bound to the tested artifact, recipe and runtime" {
   assert_false(verified_image_input({ ..tested, version: "v2", }))
   assert_false(verified_image_input({ ..tested, runtime: base.runtime, }))
 }
+///|
+test "only a terminal dispatch fingerprint confirms the serving release" {
+  let tag = company_release("assignment-a")
+  let answer : Json = {"model":"test","choices":[{"message":{"content":"4"},"finish_reason":"stop"}]}
+  let evidence : DispatchEvidence = {revision: None,}
+  assert_true(company_key_probe_answer(with_release(answer, Some(tag)).stringify(), "test", evidence~))
+  assert_eq(evidence.revision, Some(tag))
+  let chunk : Json = {"model":"test","choices":[{"delta":{"content":"4"},"finish_reason":"stop"}]}
+  let frame = with_release(chunk, Some(company_release("assignment-b"))).stringify()
+  assert_true(company_key_probe_stream_answer("data: " + frame + "\n\ndata: [DONE]\n", model="test", evidence~))
+  assert_true(evidence.revision != Some(tag))
+  assert_eq(release_fingerprint(with_release({},None)), None)
+  assert_eq(release_fingerprint({"system_fingerprint":"private-path"}), None)
+}
+

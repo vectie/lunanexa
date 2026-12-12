@@ -2529,26 +2529,9 @@ async fn ApiService::invoke_with_bounded_retry(
   self : ApiService,
   request : @contracts.WorkloadEnvelope,
   routing_nodes : Array[String],
+  evidence : DispatchEvidence,
 ) -> (@runtimes.RuntimeInvocationResult, String) {
-  if self.external_event_route(request, routing_nodes) is Some(route) {
-    return (route.runtime.invoke(request), route.node_id)
-  }
-  if self.shared_trial_text_route is Some(route) &&
-    request.model_selector == route.model_alias &&
-    request.tenant_ref == route.tenant_ref &&
-    routing_nodes.length() == 1 &&
-    routing_nodes[0] == route.node_id {
-    if !self.external_route_observation(route).0 {
-      raise Failure::Failure("shared trial model became unavailable")
-    }
-    return (route.runtime.invoke(request), route.node_id)
-  }
-  if self.external_text_route is Some(route) &&
-    request.model_selector == route.model_alias &&
-    request.tenant_ref == route.tenant_ref {
-    if !self.external_text_ready() {
-      raise Failure::Failure("external model became unavailable")
-    }
+  if self.dispatch_text_route(request, routing_nodes, evidence) is Some(route) {
     return (route.runtime.invoke(request), route.node_id)
   }
   let primary = routing_nodes.get(0).unwrap_or("")
@@ -2578,27 +2561,10 @@ async fn ApiService::invoke_stream_with_bounded_retry(
   self : ApiService,
   request : @contracts.WorkloadEnvelope,
   routing_nodes : Array[String],
+  evidence : DispatchEvidence,
   on_chunk : async (Json) -> Unit,
 ) -> (@runtimes.RuntimeInvocationResult, String) {
-  if self.external_event_route(request, routing_nodes) is Some(route) {
-    return (route.runtime.invoke_stream(request, on_chunk), route.node_id)
-  }
-  if self.shared_trial_text_route is Some(route) &&
-    request.model_selector == route.model_alias &&
-    request.tenant_ref == route.tenant_ref &&
-    routing_nodes.length() == 1 &&
-    routing_nodes[0] == route.node_id {
-    if !self.external_route_observation(route).0 {
-      raise Failure::Failure("shared trial model became unavailable")
-    }
-    return (route.runtime.invoke_stream(request, on_chunk), route.node_id)
-  }
-  if self.external_text_route is Some(route) &&
-    request.model_selector == route.model_alias &&
-    request.tenant_ref == route.tenant_ref {
-    if !self.external_text_ready() {
-      raise Failure::Failure("external model became unavailable")
-    }
+  if self.dispatch_text_route(request, routing_nodes, evidence) is Some(route) {
     return (route.runtime.invoke_stream(request, on_chunk), route.node_id)
   }
   let primary = routing_nodes.get(0).unwrap_or("")
@@ -2965,6 +2931,7 @@ async fn ApiService::invoke_workload(
   request : @contracts.WorkloadEnvelope,
   authority : @access.ApiAuthorization,
   openai_replay~ : Bool = false,
+  evidence~ : DispatchEvidence = { revision: None, },
   hosted_headers? : Map[String, String],
 ) -> HttpReply {
   let (self, company_error) = self.company_inference_service(
@@ -3064,7 +3031,7 @@ async fn ApiService::invoke_workload(
             () => {
               match hosted {
                 Some(execution) => (execution.runtime.invoke(request), "")
-                None => self.invoke_with_bounded_retry(request, routing_nodes)
+                None => self.invoke_with_bounded_retry(request, routing_nodes, evidence)
               }
             },
           )
@@ -3506,6 +3473,7 @@ async fn send_compatible_stream_event(
   connection : @http.ServerConnection,
   event : @contracts.WorkloadStreamEvent,
   openai : OpenAiStreamContext?,
+  revision~ : String? = None,
 ) -> Unit {
   guard openai is Some(context) else {
     send_stream_event(connection, event)
@@ -3562,7 +3530,7 @@ async fn send_compatible_stream_event(
           }
         None => Json::null()
       }
-      let completed_payload : Json = {
+      let completed_payload = with_release({
         "id": context.id,
         "object": "chat.completion.chunk",
         "created": Json::number(context.created_unix_seconds.to_double()),
@@ -3579,7 +3547,7 @@ async fn send_compatible_stream_event(
         ],
         "lunanexa_receipt": receipt,
         "usage": usage,
-      }
+      }, revision)
       if usage is Object(fields) &&
         completed_output is Some({ "cached_input_tokens": Number(n, ..), .. }) {
         fields["prompt_tokens_details"] = { "cached_tokens": Json(n) }
@@ -3747,6 +3715,7 @@ async fn ApiService::stream_workload(
   let accepted = hosted.map_or(@async.now(), execution => {
     execution.admission.now_unix_ms
   })
+  let evidence : DispatchEvidence = { revision: None, }
   let mut started = 0L
   let mut sequence = 0
   let mut first_output = 0L
@@ -3795,7 +3764,7 @@ async fn ApiService::stream_workload(
                   (execution.runtime.invoke_stream(request, on_chunk), "")
                 None =>
                   self.invoke_stream_with_bounded_retry(
-                    request, routing_nodes, on_chunk,
+                    request, routing_nodes, evidence, on_chunk,
                   )
               }
             },
@@ -4095,6 +4064,7 @@ async fn ApiService::stream_workload(
       }),
     },
     openai,
+    revision=evidence.revision,
   )
   connection.end_response()
 }

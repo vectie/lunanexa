@@ -223,6 +223,7 @@ test "model card reuses explicit keys of any size and excludes stale grants" {
   let base = demo_state()
   let service : ExternalModelServiceView = @json.from_json({
     "model_alias": "chosen",
+    "connection": {"input_bytes": 65536, "output_tokens": 100, "context": 1024, "revision": "current", "image": false},
     "state": "Running",
     "can_stop": false,
     "ready": true,
@@ -245,7 +246,7 @@ test "model card reuses explicit keys of any size and excludes stale grants" {
       company_probe: Some({
         key_id: key.key_id,
         model: "chosen",
-        revision: "",
+        revision: "current",
         retry_stream: true,
         passed: false,
         summary: "Chat ✓",

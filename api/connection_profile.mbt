@@ -68,14 +68,14 @@ fn add_connection_profile(
   limits : (Int32, Int32)?,
   image : Bool,
   context : Int32?,
-  revision~ : String,
+  revision~ : String?,
 ) -> Json {
   if value is Object(fields) && limits is Some((input, output)) {
     fields["connection"] = {
       "input_bytes": Json(input),
       "output_tokens": Json(output),
       "image": Json(image),
-      "revision": Json(digest_hex(revision)[:16].to_owned()),
+      "revision": Json(revision.unwrap_or("")),
       "context": Json(context.unwrap_or(0)),
     }
   }

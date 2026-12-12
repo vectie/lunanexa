@@ -821,9 +821,7 @@ async fn ApiService::model_service_portal_view(
       ready &&
       store.template(revision.template).map_or(false, verified_image_input),
       context,
-      revision=revision.assignment_id +
-        "/" +
-        revision.verified_instance_id.unwrap_or(""),
+      revision=Some(company_release(revision.assignment_id)),
     )
   }
   let (ready, context) = self.model_service_readiness(instance)
@@ -849,7 +847,7 @@ async fn ApiService::model_service_portal_view(
     limits,
     false,
     context,
-    revision=instance.service_id + "/" + instance.generation.to_string(),
+    revision=Some(binding_release(instance)),
   )
 }
 

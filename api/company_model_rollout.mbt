@@ -304,6 +304,7 @@ async fn ApiService::attested_text_assignment_route(
         credential: "",
         runtime: adapter,
         assignment_backed: true,
+        revision: Some(company_release(assignment.assignment_id)),
       },
       endpoint.instance_id,
     ),

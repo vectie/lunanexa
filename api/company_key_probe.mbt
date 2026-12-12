@@ -47,7 +47,7 @@ fn company_key_probe_body(model : String, stream : Bool) -> String {
 ///|
 /// Match the real output instead of treating an HTTP error frame or an empty
 /// stream as a successful inference request.
-fn company_key_probe_stream_answer(raw : String, model~ : String = "") -> Bool {
+fn company_key_probe_stream_answer(raw : String, model~ : String = "", evidence~ : DispatchEvidence = {revision: None,}) -> Bool {
   let answer = StringBuilder()
   let mut done = false
   let mut stopped = false
@@ -72,7 +72,11 @@ fn company_key_probe_stream_answer(raw : String, model~ : String = "") -> Bool {
     }
     match event {
       { "error": _, .. } => return false
-      { "choices": [{ "finish_reason": "stop", .. }], .. } => stopped = true
+      { "choices": [{ "finish_reason": "stop", .. }], .. } => {
+        if stopped { return false }
+        stopped = true
+        evidence.revision = release_fingerprint(event)
+      }
       _ => ()
     }
     if event
@@ -179,6 +183,8 @@ async fn ApiService::test_company_api_key(
     "completion"
   }
   let mut status = 0
+  let completion : DispatchEvidence = {revision: None,}
+  let stream_result : DispatchEvidence = {revision: None,}
   let ok = try {
     @async.with_timeout(45000, () => {
       let client = @http.Client(origin)
@@ -207,9 +213,9 @@ async fn ApiService::test_company_api_key(
           fail("public request rejected")
         }
         guard (if stream {
-          company_key_probe_stream_answer(raw, model~)
+          company_key_probe_stream_answer(raw, model~, evidence=stream_result)
         } else {
-          company_key_probe_answer(raw, model)
+          company_key_probe_answer(raw, model, evidence=completion)
         }) else {
           failure_ref = probe_reference(raw)
           fail("incomplete answer")
@@ -231,6 +237,8 @@ async fn ApiService::test_company_api_key(
     "status": Json(status),
     "model": Json(model),
     "passed": Json(passed),
+    "completion_revision": Json(completion.revision.unwrap_or("")),
+    "stream_revision": Json(stream_result.revision.unwrap_or("")),
     "discovery": Json(discover),
     "stream_only": Json(stream_only),
     "case_ref": Json(failure_ref.unwrap_or("")),
@@ -239,8 +247,18 @@ async fn ApiService::test_company_api_key(
 }
 
 ///|
-fn company_key_probe_answer(raw : String, model : String) -> Bool {
+fn release_fingerprint(event : Json) -> String? {
+  guard event is {"system_fingerprint": String(tag), ..} &&
+    tag.length() == 16 && tag.to_array().all(c => c is ('0'..='9' | 'a'..='f')) else {
+    return None
+  }
+  Some(tag)
+}
+
+///|
+fn company_key_probe_answer(raw : String, model : String, evidence~ : DispatchEvidence = {revision: None,}) -> Bool {
   let event = @json.parse(raw) catch { _ => return false }
+  evidence.revision = release_fingerprint(event)
   event
   is {
     "model": String(id),

@@ -840,8 +840,10 @@ async fn ApiService::invoke_openai_chat(
   if workspace_error is Some(reply) {
     return reply
   }
+  let evidence : DispatchEvidence = { revision: None, }
   let canonical = self.invoke_workload(
     request,
+    evidence~,
     authority,
     openai_replay=true,
     hosted_headers=headers,
@@ -898,7 +900,7 @@ async fn ApiService::invoke_openai_chat(
   if !tool_calls.is_empty() {
     message["tool_calls"] = Json::array(tool_calls)
   }
-  json_reply(200, {
+  json_reply(200, with_release({
     "id": "chatcmpl-\{request_digest[:32]}",
     "object": "chat.completion",
     "created": Json::number((now / 1000L).to_double()),
@@ -919,7 +921,7 @@ async fn ApiService::invoke_openai_chat(
       "total_tokens": response.usage.input_units + response.usage.output_units,
     },
     "lunanexa_receipt": response.audit_receipt,
-  })
+  }, evidence.revision))
 }
 
 ///|

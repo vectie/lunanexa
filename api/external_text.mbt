@@ -10,6 +10,7 @@ struct ExternalTextRoute {
   credential : String
   runtime : @runtimes.OpenAiTextRuntime
   assignment_backed : Bool
+  revision : String?
 }
 
 ///|
@@ -264,6 +265,7 @@ pub fn ApiService::with_external_text_route(
       credential,
       runtime,
       assignment_backed: false,
+      revision: None,
     }),
   }
 }
