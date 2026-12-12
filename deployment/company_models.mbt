@@ -12,6 +12,17 @@ pub(all) struct CompanyModelRevision {
 }
 
 ///|
+/// Only the most recent transition is compared. Membership remains in the
+/// controller's existing usage receipts, outside the deployment manifest.
+#derive(Debug, Eq, ToJson, FromJson)
+pub(all) struct CompanyCutover {
+  previous_model : String
+  model : String
+  revision : String
+  started_unix_ms : Int64
+}
+
+///|
 /// Staging and serving are separate. Starting a replacement never moves the
 /// company's public inference route.
 #derive(Debug, Eq, ToJson, FromJson)
@@ -21,4 +32,5 @@ pub(all) struct CompanyModelRollout {
   candidate : CompanyModelRevision?
   retiring : CompanyModelRevision?
   restore_requested_unix_ms : Int64?
+  cutover : CompanyCutover?
 }

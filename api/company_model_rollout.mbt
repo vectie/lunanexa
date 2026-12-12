@@ -64,6 +64,7 @@ async fn ApiService::company_model_prepare(
     candidate: None,
     retiring: None,
     restore_requested_unix_ms: None,
+    cutover: None,
   })
   guard rollout.retiring is None && rollout.restore_requested_unix_ms is None else {
     raise Failure("previous model is stopping")
@@ -230,6 +231,7 @@ async fn ApiService::request_company_model_restore(
     active: None,
     retiring: Some(active),
     restore_requested_unix_ms: Some(now),
+    cutover: None,
   })
   self.operator_audit_as(
     actor,
@@ -473,6 +475,12 @@ async fn ApiService::company_model_action(
           active: Some(candidate),
           candidate: None,
           retiring: rollout.active,
+          cutover: Some({
+            previous_model: rollout.active.map_or(service.model_alias, prior => prior.model_alias),
+            model: candidate.model_alias,
+            revision: company_release(candidate.assignment_id),
+            started_unix_ms: @async.now(),
+          }),
         }
       }
     }
@@ -562,7 +570,10 @@ async fn ApiService::company_rollout_view(
         )
     }
   }
-  {
+  let recovery = if include_impact && candidate is None && rollout is Some({ cutover: Some(change), .. }) {
+    self.company_recovery(service, change)
+  } else { None }
+  let view : Json = {
     "impact": impact,
     "service_id": Json(service.service_id),
     "node_ids": Json(service.node_ids),
@@ -605,6 +616,8 @@ async fn ApiService::company_rollout_view(
       }),
     ),
   }
+  if view is Object(fields) && recovery is Some(summary) { fields["recovery"] = summary }
+  view
 }
 
 ///|

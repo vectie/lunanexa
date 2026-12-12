@@ -374,4 +374,9 @@ async test "fixed company candidate stages on the selected node and cannot switc
   )
   restore.reconcile_model_services()
   assert_eq(started.val, 1)
+  let persisted = @deployment_store.FileDeploymentStore::open(deployments_path, "fixture")
+  let switched = persisted.company_model_rollout(old.service_id).unwrap().cutover.unwrap()
+  assert_eq(switched.previous_model, candidate.model_alias)
+  assert_eq(switched.model, old.model_alias)
+  assert_eq(switched.revision, binding_release(persisted.service(old.service_id).unwrap()))
 }

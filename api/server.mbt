@@ -3154,11 +3154,7 @@ async fn ApiService::invoke_workload(
             "workload.fail"
           },
           request.model_selector,
-          if started == 0L {
-            "queued"
-          } else {
-            "running"
-          },
+          evidence.dispatch_state(if started == 0L { "queued" } else { "running" }),
           if cancelled {
             "cancelled"
           } else {
@@ -3234,7 +3230,7 @@ async fn ApiService::invoke_workload(
       "credential-scope:\{request.credential_scope}",
       "workload.invoke",
       request.model_selector,
-      "admitted",
+      evidence.dispatch_state("admitted"),
       "succeeded",
       "accepted",
       receipt,
@@ -3886,11 +3882,7 @@ async fn ApiService::stream_workload(
             "workload.fail"
           },
           request.model_selector,
-          if started == 0L {
-            "queued"
-          } else {
-            "streaming"
-          },
+          evidence.dispatch_state(if started == 0L { "queued" } else { "streaming" }),
           if cancelled {
             "cancelled"
           } else {
@@ -3995,7 +3987,7 @@ async fn ApiService::stream_workload(
       "credential-scope:\{request.credential_scope}",
       "workload.invoke.stream",
       request.model_selector,
-      "streaming",
+      evidence.dispatch_state("streaming"),
       "succeeded",
       "accepted",
       receipt,

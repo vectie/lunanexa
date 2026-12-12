@@ -474,6 +474,7 @@ async fn ApiService::apply_model_service_action(
       store.save_company_model_rollout(rollout, {
         ..restore,
         retiring: None,
+        cutover: restored_cutover(restore, current),
         restore_requested_unix_ms: None,
       })
       return current
@@ -505,6 +506,7 @@ async fn ApiService::apply_model_service_action(
     store.save_company_model_rollout(rollout, {
       ..restore,
       retiring: None,
+      cutover: restored_cutover(restore, desired),
       restore_requested_unix_ms: None,
     })
   }

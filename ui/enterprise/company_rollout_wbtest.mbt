@@ -3,6 +3,7 @@
 test "company rollout shows progress until the runtime can be verified" {
   let status : CompanyRolloutStatus = {
     impact: None,
+    recovery: None,
     service_id: "service-1",
     node_ids: ["node-1"],
     occupied: [],
@@ -55,6 +56,12 @@ test "company rollout shows progress until the runtime can be verified" {
     is None,
   )
   let starting = render(state)
+  let after = render({ ..state, company_rollout: Some({ ..panel, switched: true, request: None,
+    status: Some({ ..status, candidate: None, recovery: Some({
+      previous_model: "prior", restored: 2, failed: 1, idle: 3, unknown: 1, complete: false, mean_ms: 1210,
+    }), }), }), })
+  assert_true(after.contains("Previous users back · 2/7"))
+  assert_true(after.contains("No calls 3"))
   assert_true(starting.contains("Starting runtime…"))
   assert_true(starting.contains("class=\"deployment-fill\""))
   assert_true(starting.contains("Stop candidate"))

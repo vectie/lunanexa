@@ -41,6 +41,7 @@ async test "deployment catalog and operations restore from PostgreSQL" {
     }),
     retiring: None,
     restore_requested_unix_ms: None,
+    cutover: Some({ previous_model: "prior", model: "next", revision: "0123456789abcdef", started_unix_ms: 3L, }),
   }
   store.save_company_model_rollout(
     store.company_model_rollout(service.service_id),

@@ -143,6 +143,30 @@ test "connection outcomes count metered client completions once across keys and 
     { ..usage, workload_id: "openai-client-b", },
     { ..usage, workload_id: "openai-client-d", project_id: "other", },
   ]
+  let release = "0123456789abcdef"
+  let proof : DispatchEvidence = { revision: Some(release), }
+  let change : @deployment.CompanyCutover = {
+    model: "model", previous_model: "old", revision: release, started_unix_ms: first,
+  }
+  let second = { ..key, key_id: "second", subject_ref: "second", }
+  let third = { ..key, key_id: "third", subject_ref: "third", }
+  let tagged = { ..retry, prior_state: proof.dispatch_state("streaming"), }
+  let receipt = { ..usage, started_unix_ms: first + 100L, ended_unix_ms: first + 1000L, workload_id: "openai-client-b", }
+  let post = [
+    tagged, tagged,
+    { ..failed, actor: "credential-scope:api-key:second", timestamp_unix_ms: first + 250L,
+      prior_state: proof.dispatch_state("running"), },
+    { ..tagged, actor: "credential-scope:api-key:third", prior_state: "running@public-release", },
+    { ..tagged, actor: "credential-scope:api-key:third", correlation_receipt: "workload:openai-probe-test:digest", },
+    { ..tagged, actor: "credential-scope:api-key:third", timestamp_unix_ms: first + day + 1L, },
+  ]
+  let summary = recovery_summary(change, "org", ["node"], recent, post,
+    [key, rotated, second, third], connection_usage([receipt].iter()), now)
+  assert_true(summary is { "restored": 1, "failed": 1, "idle": 1, "unknown": 0, "mean_ms": 900, "complete": true, .. }, msg=summary.stringify())
+  assert_false(summary.stringify().contains("second"))
+  let missing = recovery_summary(change, "org", ["node"], recent, post,
+    [key, rotated, second, third], Map([]), now)
+  assert_true(missing is { "restored": 0, "unknown": 1, .. })
   let events = [
     retry,
     event,

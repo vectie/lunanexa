@@ -47,7 +47,20 @@ pub(all) struct ImpactSummary {
 
 ///|
 #derive(Eq, FromJson)
+pub(all) struct CompanyRecovery {
+  previous_model : String
+  restored : Int32
+  failed : Int32
+  idle : Int32
+  unknown : Int32
+  mean_ms : Int32
+  complete : Bool
+}
+
+///|
+#derive(Eq, FromJson)
 pub(all) struct CompanyRolloutStatus {
+  recovery : CompanyRecovery?
   impact : Map[String, ImpactSummary]?
   occupied : Array[String]
   can_restore : Bool
@@ -148,6 +161,25 @@ pub fn CompanyRolloutPanel::select_target(
     ""
   }
   { ..self, node_id, }
+}
+
+///|
+fn recovery_view(locale : @i18n.Locale, value : CompanyRecovery) -> @rabbita.Html {
+  let total = value.restored + value.failed + value.idle + value.unknown
+  @controls.advanced(
+    copy(locale, "Previous users back · \{value.restored}/\{total}", "原使用者已恢复 \{value.restored}/\{total}"),
+    [
+      @html.p(value.previous_model + " · " + (if value.complete {
+        copy(locale, "First 24 h · per project", "切换后 24 小时 · 项目内去重")
+      } else { copy(locale, "First 24 h so far · per project", "切换后未满 24 小时 · 项目内去重") })),
+      @html.p(copy(locale,
+        "Failed only \{value.failed} · No calls \{value.idle} · Unknown \{value.unknown}",
+        "仅失败 \{value.failed} · 未调用 \{value.idle} · 证据不足 \{value.unknown}")),
+      if value.restored > 0 {
+        @html.p(copy(locale, "Mean time to first success", "首次尝试到成功平均耗时") + " · " +
+          ((value.mean_ms + 999) / 1000).to_string() + " s")
+      } else { @html.nothing },
+    ])
 }
 
 ///|
@@ -305,6 +337,10 @@ fn company_rollout_panel(
             ),
             @html.strong(status.active_model),
           ]),
+          match status.recovery {
+            Some(value) => recovery_view(locale, value)
+            None => @html.nothing
+          },
           match status.candidate {
             None if panel.switched => @html.nothing
             None =>
