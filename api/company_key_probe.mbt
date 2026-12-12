@@ -29,14 +29,20 @@ fn company_key_probe_stream_answer(raw : String, model~ : String = "") -> Bool {
       continue
     }
     let data = line[5:].trim().to_owned()
-    if done { return false }
+    if done {
+      return false
+    }
     if data == "[DONE]" {
-      if !stopped { return false }
+      if !stopped {
+        return false
+      }
       done = true
       continue
     }
     let event = @json.parse(data) catch { _ => return false }
-    if model != "" && event is { "model": String(id), .. } && id != model { return false }
+    if model != "" && event is { "model": String(id), .. } && id != model {
+      return false
+    }
     match event {
       { "error": _, .. } => return false
       { "choices": [{ "finish_reason": "stop", .. }], .. } => stopped = true
@@ -44,7 +50,11 @@ fn company_key_probe_stream_answer(raw : String, model~ : String = "") -> Bool {
     }
     if event
       is { "choices": [{ "delta": { "content": String(text), .. }, .. }], .. } {
-      if stopped && text != "" && !(event is { "choices": [{ "finish_reason": "stop", .. }], .. }) { return false }
+      if stopped &&
+        text != "" &&
+        !(event is { "choices": [{ "finish_reason": "stop", .. }], .. }) {
+        return false
+      }
       answer.write_string(text)
     }
   }
@@ -84,7 +94,8 @@ async fn ApiService::test_company_api_key(
     credential.allowed_models.contains(model) &&
     !self.is_hosted_model(model) else {
     return api_error(
-      400, "PublicModelProbeScope", "select one explicitly authorized company model", false,
+      400, "PublicModelProbeScope", "select one explicitly authorized company model",
+      false,
     )
   }
   let headers : @http.Headers = {
@@ -93,18 +104,38 @@ async fn ApiService::test_company_api_key(
   }
   // Preview without spending quota. The public requests still pass normal
   // admission and accounting. Never probe a hosted or personal trial offer.
-  guard self.api_key_check({ "Authorization": "Bearer " + secret }, Inference, None, Some(model), false)
+  guard self.api_key_check(
+      { "Authorization": "Bearer " + secret },
+      Inference,
+      None,
+      Some(model),
+      false,
+    )
     is KeyAuthorized(authority) &&
-    (self.shared_trial_authorized_key(authority, model) is Some(_) ||
-      (self.private_workspace_key_authorized(
-        credential.key_id, credential.tenant_ref, credential.subject_ref, @async.now(),
-      ) && self.private_model_key_scope(
-        credential.tenant_ref, [model],
-        company_models=self.company_active_models(
-          authority.tenant_ref, authority.organization_id,
-        ).map(item => item.1.model_alias),
-      ))) else {
-    return api_error(403, "PublicModelProbeScope", "model access is unavailable for this key", false)
+    (
+      self.shared_trial_authorized_key(authority, model) is Some(_) ||
+      (
+        self.private_workspace_key_authorized(
+          credential.key_id,
+          credential.tenant_ref,
+          credential.subject_ref,
+          @async.now(),
+        ) &&
+        self.private_model_key_scope(
+          credential.tenant_ref,
+          [model],
+          company_models=self
+            .company_active_models(
+              authority.tenant_ref,
+              authority.organization_id,
+            )
+            .map(item => item.1.model_alias),
+        )
+      )
+    ) else {
+    return api_error(
+      403, "PublicModelProbeScope", "model access is unavailable for this key", false,
+    )
   }
   let now = @async.now()
   let base = config.public_api_base_url
@@ -120,7 +151,8 @@ async fn ApiService::test_company_api_key(
       if discover {
         status = client.get("/user/v1/models", extra_headers=headers).code
         guard status == 200 &&
-          @json.parse(key_probe_response(client)) is { "data": Array(models), .. } &&
+          @json.parse(key_probe_response(client))
+          is { "data": Array(models), .. } &&
           models.any(item => item is { "id": String(id), .. } && id == model) else {
           fail("selected model is missing")
         }
@@ -130,24 +162,33 @@ async fn ApiService::test_company_api_key(
         stage = if stream { "stream" } else { "completion" }
         status = 0
         status = client.post(
-          "/user/v1/chat/completions", company_key_probe_body(model, stream),
-          extra_headers=headers,
-        ).code
+            "/user/v1/chat/completions",
+            company_key_probe_body(model, stream),
+            extra_headers=headers,
+          ).code
         guard status == 200 else { fail("public request rejected") }
         let raw = key_probe_response(client)
         guard (if stream {
           company_key_probe_stream_answer(raw, model~)
         } else {
           company_key_probe_answer(raw, model)
-        }) else { fail("incomplete answer") }
+        }) else {
+          fail("incomplete answer")
+        }
         passed.push(stage)
       }
     })
     true
-  } catch { _ => false }
+  } catch {
+    _ => false
+  }
   json_reply(200, {
     "ok": Json(ok),
-    "stage": if ok { Json("complete") } else { Json(stage) },
+    "stage": if ok {
+      Json("complete")
+    } else {
+      Json(stage)
+    },
     "status": Json(status),
     "model": Json(model),
     "passed": Json(passed),
@@ -159,11 +200,19 @@ async fn ApiService::test_company_api_key(
 ///|
 fn company_key_probe_answer(raw : String, model : String) -> Bool {
   let event = @json.parse(raw) catch { _ => return false }
-  event is {
+  event
+  is {
     "model": String(id),
-    "choices": [{
-      "message": { "content": String(answer), .. },
-      "finish_reason": "stop", ..
-    }], ..
-  } && id == model && answer.trim() == "4" && !(event is { "error": _, .. })
+    "choices": [
+      {
+        "message": { "content": String(answer), .. },
+        "finish_reason": "stop",
+        ..
+      },
+    ],
+    ..
+  } &&
+  id == model &&
+  answer.trim() == "4" &&
+  !(event is { "error": _, .. })
 }

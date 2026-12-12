@@ -33,15 +33,21 @@ fn model_discovery_example(base_url : String) -> String {
 }
 
 ///|
-fn company_example_model(state : EnterpriseState, value : OneTimeApiKeySecret) -> String? {
-  if trial_connection_key(state, value.key_id) || value.hosted_output_limit is Some(_) {
+fn company_example_model(
+  state : EnterpriseState,
+  value : OneTimeApiKeySecret,
+) -> String? {
+  if trial_connection_key(state, value.key_id) ||
+    value.hosted_output_limit is Some(_) {
     return None
   }
   if state.deliveries.external_model is Some(service) &&
     value.allowed_models.contains(service.model_alias) {
     return Some(service.model_alias)
   }
-  value.allowed_models.iter().find_first(model => owned_connection_model(state, model))
+  value.allowed_models
+  .iter()
+  .find_first(model => owned_connection_model(state, model))
 }
 
 ///|

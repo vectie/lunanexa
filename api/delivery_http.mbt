@@ -372,7 +372,9 @@ async fn ApiService::handle_delivery(
           view.membership.organization_id,
           view.membership.tenant_ref,
         ) {
-        shared_trials.push(self.shared_trial_offering_view(offering, now, limits~))
+        shared_trials.push(
+          self.shared_trial_offering_view(offering, now, limits~),
+        )
       }
     }
     let undertaking_orders = match self.offline_commerce_store {

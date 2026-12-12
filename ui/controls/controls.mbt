@@ -115,6 +115,7 @@ pub fn advanced(
     @html.div(class="ln-advanced-content", children),
   ])
 }
+
 ///|
 pub fn deployment_progress(label : String) -> @rabbita.Html {
   @html.div(class="deployment-progress", [

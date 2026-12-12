@@ -499,9 +499,13 @@ async fn ApiService::company_rollout_view(
         Some((_, instance_id)) if revision.verified_instance_id ==
           Some(instance_id) => "Verified"
         Some(_) => "ReadyForTest"
-        None => if @async.now() - revision.created_unix_ms > model_service_progress_window_ms {
-          "Delayed"
-        } else { "Starting" }
+        None =>
+          if @async.now() - revision.created_unix_ms >
+            model_service_progress_window_ms {
+            "Delayed"
+          } else {
+            "Starting"
+          }
       }
     None => "Empty"
   }
@@ -518,23 +522,36 @@ async fn ApiService::company_rollout_view(
     }
   }
   let claims = store.services()
-  let occupied = service.node_ids.filter(node => claims.any(current =>
-    current.holds_resources() && current.node_ids.contains(node)))
+  let occupied = service.node_ids.filter(node => {
+    claims.any(current => {
+      current.holds_resources() && current.node_ids.contains(node)
+    })
+  })
   {
     "service_id": Json(service.service_id),
     "node_ids": Json(service.node_ids),
     "occupied": Json(occupied),
-    "retiring": Json(rollout.map_or(false, current => current.retiring is Some(_) || current.restore_requested_unix_ms is Some(_))),
+    "retiring": Json(
+      rollout.map_or(false, current => {
+        current.retiring is Some(_) ||
+        current.restore_requested_unix_ms is Some(_)
+      }),
+    ),
     "can_restore": Json(self.restorable_company_binding(service)),
     "active_model": Json(
       active.map_or(service.model_alias, revision => revision.model_alias),
     ),
-    "candidate": candidate.map_or(Json::null(), revision => ({
-      "candidate_ref": Json(company_candidate_ref(service.service_id, revision)),
-      "model_alias": Json(revision.model_alias),
-      "node_id": Json(revision.node_id),
-      "created_unix_ms": Json(revision.created_unix_ms),
-    } : Json)),
+    "candidate": candidate.map_or(Json::null(), revision => {
+      (
+        {
+          "candidate_ref": Json(
+            company_candidate_ref(service.service_id, revision),
+          ),
+          "model_alias": Json(revision.model_alias),
+          "node_id": Json(revision.node_id),
+          "created_unix_ms": Json(revision.created_unix_ms),
+        } : Json)
+    }),
     "candidate_state": Json(candidate_state),
     "templates": Json(
       templates.map(template => {
@@ -636,6 +653,9 @@ async fn ApiService::company_inference_service(
 }
 
 ///|
-fn company_candidate_ref(service_id : String, candidate : @deployment.CompanyModelRevision) -> String {
+fn company_candidate_ref(
+  service_id : String,
+  candidate : @deployment.CompanyModelRevision,
+) -> String {
   provider_request_digest(service_id, candidate.assignment_id)
 }

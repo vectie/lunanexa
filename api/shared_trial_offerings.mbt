@@ -322,12 +322,18 @@ async fn ApiService::shared_trial_offering_view(
   let (model_alias, model_name, service_responding) = if operation
     is Some(operation) &&
     operation.plan.template is Some(template) {
-    let ready = if node_online && self.managed_shared_trial_route(offering, operation) is Some(route) {
-      let (ready, window) = self.observe_model_status(route, operation.deployment_id)
+    let ready = if node_online &&
+      self.managed_shared_trial_route(offering, operation) is Some(route) {
+      let (ready, window) = self.observe_model_status(
+        route,
+        operation.deployment_id,
+      )
       context = window
       image = ready && verified_image_input(template.runtime.image_digest)
       ready
-    } else { false }
+    } else {
+      false
+    }
     (template.model_selector, template.display_name, ready)
   } else {
     let ready = node_online &&
@@ -343,16 +349,21 @@ async fn ApiService::shared_trial_offering_view(
       })
     (offering.model_alias, offering.model_name, ready)
   }
-  add_connection_profile({
-    "node_id": offering.node_id,
-    "node_label": offering.node_label,
-    "model_alias": model_alias,
-    "model_name": model_name,
-    "kind": offering.kind,
-    "node_online": node_online,
-    "service_responding": service_responding,
-    "public_url": offering.public_url,
-    "shared": true,
-    "request_limit": "none",
-  }, limits, image, context)
+  add_connection_profile(
+    {
+      "node_id": offering.node_id,
+      "node_label": offering.node_label,
+      "model_alias": model_alias,
+      "model_name": model_name,
+      "kind": offering.kind,
+      "node_online": node_online,
+      "service_responding": service_responding,
+      "public_url": offering.public_url,
+      "shared": true,
+      "request_limit": "none",
+    },
+    limits,
+    image,
+    context,
+  )
 }

@@ -69,7 +69,10 @@ fn company_rollout_panel(
   state : EnterpriseState,
   emit : @rabbita.Emit[EnterpriseMessage]?,
 ) -> @rabbita.Html {
-  guard state.company_rollout is Some(panel) && state.can_change_model(panel.service_id) else { return @html.nothing }
+  guard state.company_rollout is Some(panel) &&
+    state.can_change_model(panel.service_id) else {
+    return @html.nothing
+  }
   let locale = state.locale
   let busy = !(panel.request is (None | Some(Poll)))
   @html.section(class="record-card page-stack", [
@@ -96,9 +99,7 @@ fn company_rollout_panel(
               @html.div([
                 @html.div(class="page-stack", [
                   @html.label([
-                    @html.span(
-                      copy(locale, "Model template", "模型模板"),
-                    ),
+                    @html.span(copy(locale, "Model template", "模型模板")),
                     @html.select(
                       disabled=busy,
                       on_change=text_command(emit, value => {
@@ -124,9 +125,7 @@ fn company_rollout_panel(
                     ),
                   ]),
                   @html.label([
-                    @html.span(
-                      copy(locale, "Company machine", "企业机器"),
-                    ),
+                    @html.span(copy(locale, "Company machine", "企业机器")),
                     @html.select(
                       disabled=busy,
                       on_change=text_command(emit, value => {
@@ -136,15 +135,18 @@ fn company_rollout_panel(
                         @html.option(
                           value="",
                           selected=panel.node_id == "",
-                          copy(
-                            locale, "Select a machine", "选择企业机器",
-                          ),
+                          copy(locale, "Select a machine", "选择企业机器"),
                         ),
                         ..status.node_ids.map(id => {
                           @html.option(
                             value=id,
-                            selected=panel.node_id == id, disabled=status.occupied.contains(id),
-                            if status.occupied.contains(id) { id + copy(locale, " · In use", " · 使用中") } else { id },
+                            selected=panel.node_id == id,
+                            disabled=status.occupied.contains(id),
+                            if status.occupied.contains(id) {
+                              id + copy(locale, " · In use", " · 使用中")
+                            } else {
+                              id
+                            },
                           )
                         }),
                       ],
@@ -152,20 +154,45 @@ fn company_rollout_panel(
                   ]),
                 ]),
                 if status.retiring {
-                  @html.p(copy(locale, "Waiting for the previous runtime to stop.", "上一版本正在释放资源。"))
+                  @html.p(
+                    copy(
+                      locale, "Waiting for the previous runtime to stop.", "上一版本正在释放资源。",
+                    ),
+                  )
                 } else if status.node_ids.all(id => status.occupied.contains(id)) {
-                  @html.p(copy(locale, "No idle machine. Stopping the current service interrupts all company calls. Stop it on the service card, then refresh.", "没有空闲机器。停机会中断企业调用，请先在服务卡确认停机，再刷新。"))
-                } else { @html.nothing },
+                  @html.p(
+                    copy(
+                      locale, "No idle machine. Stopping the current service interrupts all company calls. Stop it on the service card, then refresh.",
+                      "没有空闲机器。停机会中断企业调用，请先在服务卡确认停机，再刷新。",
+                    ),
+                  )
+                } else {
+                  @html.nothing
+                },
                 if !status.can_restore {
-                  @html.p(copy(locale, "No automatic restore to the original service.", "原服务没有自动恢复路径。"))
-                } else { @html.nothing },
-                @html.button(type_="button", class="quiet-button", disabled=busy,
-                  on_click=command(emit, CompanyRollout(Refresh)), copy(locale, "Refresh", "刷新")),
+                  @html.p(
+                    copy(
+                      locale, "No automatic restore to the original service.", "原服务没有自动恢复路径。",
+                    ),
+                  )
+                } else {
+                  @html.nothing
+                },
+                @html.button(
+                  type_="button",
+                  class="quiet-button",
+                  disabled=busy,
+                  on_click=command(emit, CompanyRollout(Refresh)),
+                  copy(locale, "Refresh", "刷新"),
+                ),
                 @html.button(
                   type_="button",
                   class="primary-button",
-                  disabled=busy || panel.template == "" || panel.node_id == "" ||
-                    status.retiring || status.occupied.contains(panel.node_id),
+                  disabled=busy ||
+                    panel.template == "" ||
+                    panel.node_id == "" ||
+                    status.retiring ||
+                    status.occupied.contains(panel.node_id),
                   on_click=command(emit, CompanyRollout(Prepare)),
                   copy(locale, "Deploy candidate", "部署候选"),
                 ),
@@ -176,11 +203,20 @@ fn company_rollout_panel(
                   @html.strong(candidate.model_alias),
                   @html.span(class="secondary", " · " + candidate.node_id),
                 ]),
-                if !state.api_keys.any(key => key.allowed_models.contains(candidate.model_alias) &&
-                  key.scopes.contains(Inference) && key.revoked_unix_ms is None &&
-                  key.expires_unix_ms > state.machine_access.now_unix_ms) {
-                  @html.p(copy(locale, "You will need a matching key after the switch.", "当前没有匹配的密钥，切换后需创建。"))
-                } else { @html.nothing },
+                if !state.api_keys.any(key => {
+                    key.allowed_models.contains(candidate.model_alias) &&
+                    key.scopes.contains(Inference) &&
+                    key.revoked_unix_ms is None &&
+                    key.expires_unix_ms > state.machine_access.now_unix_ms
+                  }) {
+                  @html.p(
+                    copy(
+                      locale, "You will need a matching key after the switch.", "当前没有匹配的密钥，切换后需创建。",
+                    ),
+                  )
+                } else {
+                  @html.nothing
+                },
                 @html.div(class="record-actions", [
                   match status.candidate_state {
                     "Verified" =>
@@ -255,9 +291,7 @@ fn company_rollout_panel(
           match panel.status {
             Some({ candidate_state: "Starting", .. }) if panel.error is None =>
               @controls.deployment_progress(
-                copy(
-                  locale, "Starting runtime…", "运行时启动中…",
-                ),
+                copy(locale, "Starting runtime…", "运行时启动中…"),
               )
             Some({ candidate_state: "Starting", .. }) =>
               @html.p(
@@ -267,18 +301,22 @@ fn company_rollout_panel(
               )
             Some({ candidate_state: "ReadyForTest", .. }) =>
               @html.p(
-                copy(
-                  locale, "Ready for inference test", "可以验证推理",
-                ),
+                copy(locale, "Ready for inference test", "可以验证推理"),
               )
             Some({ candidate_state: "Delayed", .. }) =>
-              @html.p(copy(locale, "Startup unconfirmed. Refresh or stop the candidate.", "启动未确认，可刷新或停止候选。"))
+              @html.p(
+                copy(
+                  locale, "Startup unconfirmed. Refresh or stop the candidate.",
+                  "启动未确认，可刷新或停止候选。",
+                ),
+              )
             Some({ candidate_state: "Verified", .. }) =>
               @html.p(copy(locale, "Inference passed", "推理已通过"))
             Some(_) if panel.switched =>
               @html.p(
                 copy(
-                  locale, "Switched. Test the public connection on the model card.", "已切换，请在模型卡测试公网连接。",
+                  locale, "Switched. Test the public connection on the model card.",
+                  "已切换，请在模型卡测试公网连接。",
                 ),
               )
             None if busy =>
@@ -302,10 +340,16 @@ fn company_rollout_panel(
 }
 
 ///|
-pub fn EnterpriseState::can_change_model(self : EnterpriseState, service_id : String) -> Bool {
-  self.route == Models && self.membership is Some(membership) && membership.active &&
+pub fn EnterpriseState::can_change_model(
+  self : EnterpriseState,
+  service_id : String,
+) -> Bool {
+  self.route == Models &&
+  self.membership is Some(membership) &&
+  membership.active &&
   membership.roles.contains(OrganizationAdministrator) &&
   selected_organization_header(self) == Some(membership.organization_id) &&
-  self.deliveries.external_model is Some(service) && service.service_id == service_id &&
+  self.deliveries.external_model is Some(service) &&
+  service.service_id == service_id &&
   service.can_switch
 }

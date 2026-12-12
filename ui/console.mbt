@@ -2429,7 +2429,8 @@ pub fn default_state() -> ConsoleState {
     access_record_account: "",
     list_pages: Map([]),
     node_ownership: Map([]),
-    serving: [], workflow_counts: Map([]),
+    serving: [],
+    workflow_counts: Map([]),
     remote_list_pages: Map([]),
     account_choices: None,
     access_organizations: [],
@@ -3034,7 +3035,8 @@ pub fn demo_state() -> ConsoleState {
     access_record_account: "",
     list_pages: Map([]),
     node_ownership: Map([]),
-    serving: [], workflow_counts: Map([]),
+    serving: [],
+    workflow_counts: Map([]),
     remote_list_pages: Map([]),
     account_choices: None,
     access_organizations: [
@@ -3946,8 +3948,10 @@ fn overview_view(
               ),
               readiness_item(
                 state.locale,
-                !state.cluster_snapshot_stale && state.overview.total_nodes > 0 &&
-                  state.overview.active_nodes == state.overview.total_nodes && state.overview.alerts == 0,
+                !state.cluster_snapshot_stale &&
+                state.overview.total_nodes > 0 &&
+                state.overview.active_nodes == state.overview.total_nodes &&
+                state.overview.alerts == 0,
                 localized(state.locale, "Fleet healthy", "机群健康"),
                 localized(
                   state.locale,
@@ -10131,12 +10135,24 @@ fn requests_view(
                       detail.timestamp_unix_ms,
                     ),
                   ),
-                  @html.td(match detail.duration_ms { Some(ms) => detail.action + " · " + ms.to_string() + " ms"; None => detail.action }),
+                  @html.td(
+                    match detail.duration_ms {
+                      Some(ms) =>
+                        detail.action + " · " + ms.to_string() + " ms"
+                      None => detail.action
+                    },
+                  ),
                   @html.td(class="mono", detail.model_selector),
                   @html.td(
                     status_badge(
                       request_outcome_label(state.locale, detail.result),
-                      if detail.result is ("accepted" | "succeeded") { "ok" } else if detail.result == "cancelled" { "neutral" } else { "danger" },
+                      if detail.result is ("accepted" | "succeeded") {
+                        "ok"
+                      } else if detail.result == "cancelled" {
+                        "neutral"
+                      } else {
+                        "danger"
+                      },
                     ),
                   ),
                   @html.td(receipt_detail(state.locale, detail.receipt, emit)),

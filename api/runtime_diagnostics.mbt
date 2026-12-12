@@ -86,7 +86,8 @@ fn failure_reference(event : @contracts.AuditEvent) -> String? {
 /// Attach only the closed outcome and elapsed time to the current page. A
 /// missing diagnostic (e.g. log rotation) never turns a failure into success.
 async fn ApiService::request_page_items(
-  self : ApiService, events : Array[@contracts.AuditEvent],
+  self : ApiService,
+  events : Array[@contracts.AuditEvent],
 ) -> Array[Json] {
   let rows = events.map(event => Json(event))
   let pending : Map[String, Map[String, Json]] = Map([])

@@ -540,14 +540,26 @@ async test "operator node observations use the controller clock and timing with 
 ///|
 test "a client failure reference finds the same request without exposing input" {
   let event : @contracts.AuditEvent = {
-    sequence: 1L, event_id: "event-1", timestamp_unix_ms: 1L, actor: "scoped",
-    action: "workload.fail", target: "test.model", result: "accepted", next_state: "failed",
-    prior_state: "streaming", policy_version: "v1", previous_hash: "previous", event_hash: "hash",
+    sequence: 1L,
+    event_id: "event-1",
+    timestamp_unix_ms: 1L,
+    actor: "scoped",
+    action: "workload.fail",
+    target: "test.model",
+    result: "accepted",
+    next_state: "failed",
+    prior_state: "streaming",
+    policy_version: "v1",
+    previous_hash: "previous",
+    event_hash: "hash",
     correlation_receipt: "failed:openai-test:opaque",
   }
   let reference = runtime_reference("openai-test")
   assert_false(reference.contains("openai-test"))
-  let (rows, _, _) = operator_audit_window(page_query("request-receipts", query=reference), [event]).unwrap()
+  let (rows, _, _) = operator_audit_window(
+    page_query("request-receipts", query=reference),
+    [event],
+  ).unwrap()
   assert_eq(rows, [event])
   assert_eq(failure_reference({ ..event, action: "workload.invoke", }), None)
 }

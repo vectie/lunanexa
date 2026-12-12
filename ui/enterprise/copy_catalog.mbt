@@ -526,8 +526,7 @@ fn enterprise_copy(
       )
     SelectSharedModelsExplicitly =>
       @i18n.copy(
-        locale, "Select each shared model explicitly.",
-        "使用共享模型时，请逐个选择。",
+        locale, "Select each shared model explicitly.", "使用共享模型时，请逐个选择。",
       )
     Lifetime => @i18n.copy(locale, "Lifetime (days)", "有效期（天）")
     Days => @i18n.copy(locale, "7 days", "7 天")
@@ -614,7 +613,9 @@ fn enterprise_copy(
       )
     Models => @i18n.copy(locale, "Models", "模型")
     AllEntitledModels =>
-      @i18n.copy(locale, "Legacy scope · check service access", "旧密钥 · 以服务授权为准")
+      @i18n.copy(
+        locale, "Legacy scope · check service access", "旧密钥 · 以服务授权为准",
+      )
     QuotaExhausted148 =>
       @i18n.copy(locale, "Quota exhausted", "额度已用尽")
     WarningLessThanRemaining =>

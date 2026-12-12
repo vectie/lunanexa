@@ -17,16 +17,24 @@ fn suggested_output(window : Int32?, limits : ClientLimits?) -> Int32 {
 }
 
 ///|
-fn connection_settings(state : EnterpriseState, model : String) -> (Int32?, ClientLimits?) {
-  if state.deliveries.external_model is Some(current) && current.model_alias == model {
+fn connection_settings(
+  state : EnterpriseState,
+  model : String,
+) -> (Int32?, ClientLimits?) {
+  if state.deliveries.external_model is Some(current) &&
+    current.model_alias == model {
     return (current.context_window_tokens, current.connection)
   }
-  if state.deliveries.shared_models.iter().find_first(item => item.model_alias == model) is Some(item) {
+  if state.deliveries.shared_models
+    .iter()
+    .find_first(item => item.model_alias == model)
+    is Some(item) {
     return (item.context_window_tokens, item.connection)
   }
-  let limits = state.deliveries.options.shared_trials.iter().find_first(slot => {
-    slot.kind == "Text" && slot.model_alias == model
-  }).bind(slot => slot.connection)
+  let limits = state.deliveries.options.shared_trials
+    .iter()
+    .find_first(slot => slot.kind == "Text" && slot.model_alias == model)
+    .bind(slot => slot.connection)
   (limits.map(profile => profile.context).filter(n => n > 0), limits)
 }
 
@@ -85,22 +93,63 @@ fn model_connection_guides(
   let full_url = base + "/chat/completions"
   @html.div([
     @controls.advanced(copy(locale, "WorkBuddy setup", "WorkBuddy 接入"), [
-      @html.p(copy(locale, "OpenAI Chat Completions · custom protocol on", "OpenAI Chat Completions · 开启自定义协议")),
-      model_connection_value(locale, copy(locale, "Request URL", "请求地址"), full_url, emit),
+      @html.p(
+        copy(
+          locale, "OpenAI Chat Completions · custom protocol on", "OpenAI Chat Completions · 开启自定义协议",
+        ),
+      ),
+      model_connection_value(
+        locale,
+        copy(locale, "Request URL", "请求地址"),
+        full_url,
+        emit,
+      ),
       model_connection_value(locale, "Model ID", model, emit),
       if window is Some(total) && total > output {
-        model_connection_value(locale, copy(locale, "Input budget including formatting", "输入预算（含格式开销）"),
-          (total - output).to_string(), emit)
-      } else { @html.nothing },
-      model_connection_value(locale, copy(locale, "Output tokens", "输出 Token"), output.to_string(), emit),
-      @html.p(if image { copy(locale, "Image input on", "开启图片输入") } else { copy(locale, "Image input off", "关闭图片输入") }),
+        model_connection_value(
+          locale,
+          copy(
+            locale, "Input budget including formatting", "输入预算（含格式开销）",
+          ),
+          (total - output).to_string(),
+          emit,
+        )
+      } else {
+        @html.nothing
+      },
+      model_connection_value(
+        locale,
+        copy(locale, "Output tokens", "输出 Token"),
+        output.to_string(),
+        emit,
+      ),
+      @html.p(
+        if image {
+          copy(locale, "Image input on", "开启图片输入")
+        } else {
+          copy(locale, "Image input off", "关闭图片输入")
+        },
+      ),
     ]),
-    @controls.advanced(copy(locale, "MoonDesk and OpenAI clients", "MoonDesk 与 OpenAI 兼容客户端"), [
-      @html.p(copy(locale, "MoonDesk · scan your private connection QR.", "MoonDesk · 扫描私密连接二维码。")),
-      model_connection_value(locale, "Base URL", base, emit),
-      model_connection_value(locale, "Model ID", model, emit),
-      @html.p(copy(locale, "DeepSeek Harness · choose OpenAI Chat Completions.", "DeepSeek Harness · 选择 OpenAI Chat Completions。")),
-    ]),
+    @controls.advanced(
+      copy(
+        locale, "MoonDesk and OpenAI clients", "MoonDesk 与 OpenAI 兼容客户端",
+      ),
+      [
+        @html.p(
+          copy(
+            locale, "MoonDesk · scan your private connection QR.", "MoonDesk · 扫描私密连接二维码。",
+          ),
+        ),
+        model_connection_value(locale, "Base URL", base, emit),
+        model_connection_value(locale, "Model ID", model, emit),
+        @html.p(
+          copy(
+            locale, "DeepSeek Harness · choose OpenAI Chat Completions.", "DeepSeek Harness · 选择 OpenAI Chat Completions。",
+          ),
+        ),
+      ],
+    ),
     @controls.advanced(copy(locale, "TRAE setup", "TRAE 接入"), [
       @html.p(
         copy(
@@ -125,9 +174,17 @@ fn model_connection_guides(
         emit,
       ),
       @html.p(
-        if image { copy(locale, "Multimodal available · save and start a new conversation.", "可开启多模态，保存后新建对话。") }
-        else { copy(locale, "Turn off Multimodal beside Model ID. Save and start a new conversation.",
-          "关闭模型 ID 旁的多模态，保存后新建对话。") },
+        if image {
+          copy(
+            locale, "Multimodal available · save and start a new conversation.",
+            "可开启多模态，保存后新建对话。",
+          )
+        } else {
+          copy(
+            locale, "Turn off Multimodal beside Model ID. Save and start a new conversation.",
+            "关闭模型 ID 旁的多模态，保存后新建对话。",
+          )
+        },
       ),
     ]),
     @controls.advanced(copy(locale, "Call examples", "调用示例"), [
@@ -154,9 +211,16 @@ fn model_connection_guides(
       copy(locale, "Advanced · limits and errors", "高级 · 限制与排错"),
       [
         if limits is Some(profile) {
-          @html.p(copy(locale, "UTF-8 input ≤ \{profile.input_bytes} bytes · output ≤ \{profile.output_tokens} tokens",
-            "UTF-8 输入 ≤ \{profile.input_bytes} 字节 · 输出 ≤ \{profile.output_tokens} Token"))
-        } else { @html.nothing },
+          @html.p(
+            copy(
+              locale,
+              "UTF-8 input ≤ \{profile.input_bytes} bytes · output ≤ \{profile.output_tokens} tokens",
+              "UTF-8 输入 ≤ \{profile.input_bytes} 字节 · 输出 ≤ \{profile.output_tokens} Token",
+            ),
+          )
+        } else {
+          @html.nothing
+        },
         @html.ul([
           @html.li(
             copy(
@@ -166,7 +230,8 @@ fn model_connection_guides(
           ),
           @html.li(
             copy(
-              locale, "InvalidRequest · set output to \{output} and leave room for the prompt.",
+              locale,
+              "InvalidRequest · set output to \{output} and leave room for the prompt.",
               "InvalidRequest · 输出设为 \{output}，为提示词预留空间。",
             ),
           ),

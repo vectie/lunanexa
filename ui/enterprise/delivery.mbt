@@ -71,7 +71,8 @@ pub impl @json.FromJson for ExternalModelServiceView with fn from_json(
     ready: @json.from_json(ready, path=path.add_key("ready")),
     context_window_tokens,
     connection: match value {
-      { "connection": Object(_) as profile, .. } => Some(@json.from_json(profile, path=path.add_key("connection")))
+      { "connection": Object(_) as profile, .. } =>
+        Some(@json.from_json(profile, path=path.add_key("connection")))
       _ => None
     },
     can_switch: value is { "can_switch": true, .. },
@@ -552,12 +553,16 @@ fn delivery_overview_destination(kind : String) -> EnterpriseRoute {
 ///|
 fn DeliveryPanel::at_time(self : DeliveryPanel, now : Int64) -> DeliveryPanel {
   let operations = self.operations.map(op => {
-    if op.expires_at_ms <= now && !(op.stage is ("Stopped" | "Revoked" | "Expired")) {
+    if op.expires_at_ms <= now &&
+      !(op.stage is ("Stopped" | "Revoked" | "Expired")) {
       { ..op, stage: "Expired", can_manage: false, }
-    } else { op }
+    } else {
+      op
+    }
   })
   let stop_confirmation = match self.stop_confirmation {
-    Some(id) if !self.operations_stale && operations.any(op => op.operation_id == id && op.can_stop()) => Some(id)
+    Some(id) if !self.operations_stale &&
+      operations.any(op => op.operation_id == id && op.can_stop()) => Some(id)
     _ => None
   }
   { ..self, operations, stop_confirmation, }
@@ -565,7 +570,12 @@ fn DeliveryPanel::at_time(self : DeliveryPanel, now : Int64) -> DeliveryPanel {
 
 ///|
 fn DeliveryView::in_progress(self : DeliveryView) -> Bool {
-  self.stage is ("Reserving" | "PreparingModel" | "LoadingModel" | "StartingWorkspace" | "Stopping")
+  self.stage
+  is ("Reserving"
+  | "PreparingModel"
+  | "LoadingModel"
+  | "StartingWorkspace"
+  | "Stopping")
 }
 
 ///|
@@ -577,13 +587,25 @@ fn delivery_overview(
 ) -> @rabbita.Html {
   let locale = state.locale
   let panel = state.deliveries.at_time(state.machine_access.now_unix_ms)
-  let panel = if panel.operations_stale { { ..panel, operations: [], } } else { panel }
+  let panel = if panel.operations_stale {
+    { ..panel, operations: [], }
+  } else {
+    panel
+  }
   let ready = panel.operations.count_if(op => op.stage == "Ready")
   let preparing = panel.operations.count_if(op => op.in_progress())
   let failed = panel.operations.count_if(op => op.stage == "Failed")
-  let current = panel.operations.iter().find_first(op => {
-    if failed > 0 { op.stage == "Failed" } else if preparing > 0 { op.in_progress() } else { op.stage == "Ready" }
-  })
+  let current = panel.operations
+    .iter()
+    .find_first(op => {
+      if failed > 0 {
+        op.stage == "Failed"
+      } else if preparing > 0 {
+        op.in_progress()
+      } else {
+        op.stage == "Ready"
+      }
+    })
   @html.section(
     class="service-status-overview",
     attrs=@html.Attrs::build().aria_labelledby("service-status-title"),
@@ -1129,7 +1151,13 @@ fn delivery_panel_view(
                   command(emit, CopyDetail(service.model_alias)),
                 ),
               ]),
-              model_connection_guides(locale, service.model_alias, service.context_window_tokens, service.connection, emit),
+              model_connection_guides(
+                locale,
+                service.model_alias,
+                service.context_window_tokens,
+                service.connection,
+                emit,
+              ),
             ]),
             @html.div(class="record-actions", [
               if model_service_needs_attention(service, now) {
@@ -1147,13 +1175,28 @@ fn delivery_panel_view(
               } else {
                 @html.nothing
               },
-              company_connection_actions(state, service.model_alias, service.ready, emit),
-              if state.can_change_model(service.service_id) && state.company_rollout is None {
-                @html.button(type_="button", class="quiet-button",
-                  on_click=command(emit, CompanyRollout(Open(service.service_id))),
-                  disabled=panel.loading || service.transition.map_or(false, t => t.is_active(now)),
-                  copy(locale, "Change model", "更换模型"))
-              } else { @html.nothing },
+              company_connection_actions(
+                state,
+                service.model_alias,
+                service.ready,
+                emit,
+              ),
+              if state.can_change_model(service.service_id) &&
+                state.company_rollout is None {
+                @html.button(
+                  type_="button",
+                  class="quiet-button",
+                  on_click=command(
+                    emit,
+                    CompanyRollout(Open(service.service_id)),
+                  ),
+                  disabled=panel.loading ||
+                    service.transition.map_or(false, t => t.is_active(now)),
+                  copy(locale, "Change model", "更换模型"),
+                )
+              } else {
+                @html.nothing
+              },
               if service.can_stop_runtime(now) {
                 @html.button(
                   type_="button",

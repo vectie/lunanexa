@@ -80,7 +80,11 @@ async test "operator readiness requires the published model endpoint, not only a
 
 ///|
 test "status evidence expires at three seconds and cannot survive clock reversal" {
-  let entry : ModelObservation = { mutex: Mutex(), stamp: 1000L, result: (true, Some(4096)), }
+  let entry : ModelObservation = {
+    mutex: Mutex(),
+    stamp: 1000L,
+    result: (true, Some(4096)),
+  }
   assert_false(entry.fresh(999L))
   assert_true(entry.fresh(3999L))
   assert_false(entry.fresh(4000L))

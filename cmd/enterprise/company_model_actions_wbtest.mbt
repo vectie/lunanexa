@@ -10,7 +10,9 @@ fn company_model_action_fixture(
     can_stop: true,
     ready: state == "Running",
     context_window_tokens: None,
-    connection: None, can_switch: false, restore_model_alias: None,
+    connection: None,
+    can_switch: false,
+    restore_model_alias: None,
     transition: None,
   }
 }
@@ -357,20 +359,40 @@ test "a pending company model write does not own PaaS reads or its draft" {
 #warnings("-alert_unstable")
 test "company rollout stays with the initiating admin and selection" {
   let portal = @enterprise_ui.demo_state()
-  let service = { ..company_model_action_fixture("owned", "Stopped"), can_switch: true, }
-  let panel = { ..portal.deliveries, external_model: Some(service), shared_models: [service], }
-  let admin = { ..gateway_auth_test_model(), token: "test-session", demo_mode: false,
-    portal: { ..portal, route: Models, deliveries: panel, }, }
+  let service = {
+    ..company_model_action_fixture("owned", "Stopped"),
+    can_switch: true,
+  }
+  let panel = {
+    ..portal.deliveries,
+    external_model: Some(service),
+    shared_models: [service],
+  }
+  let admin = {
+    ..gateway_auth_test_model(),
+    token: "test-session",
+    demo_mode: false,
+    portal: { ..portal, route: Models, deliveries: panel, },
+  }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
   let (foreign, _) = update(admin, Portal(CompanyRollout(Open("other"))), emit)
   assert_true(foreign == admin)
-  let viewer = { ..admin, portal: { ..admin.portal, membership: Some({
-    ..portal.membership.unwrap(), roles: [Developer], }), }, }
+  let viewer = {
+    ..admin,
+    portal: {
+      ..admin.portal,
+      membership: Some({ ..portal.membership.unwrap(), roles: [Developer], }),
+    },
+  }
   let (denied, _) = update(viewer, Portal(CompanyRollout(Open("owned"))), emit)
   assert_true(denied == viewer)
   let (opened, _) = update(admin, Portal(CompanyRollout(Open("owned"))), emit)
   let id = opened.portal.company_rollout.unwrap().request_id
   let (closed, _) = update(opened, Portal(CompanyRollout(Close)), emit)
-  let (stale, _) = update(closed, Outcome(CompanyRolloutRead(id, Err("old"))), emit)
+  let (stale, _) = update(
+    closed,
+    Outcome(CompanyRolloutRead(id, Err("old"))),
+    emit,
+  )
   assert_true(stale.portal.company_rollout is None)
 }

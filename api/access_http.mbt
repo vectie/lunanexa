@@ -384,14 +384,20 @@ async fn ApiService::api_key_details(
           }
           if !contract_active && !trial_active && dedicated_order is None {
             Some(hosted_models)
-          } else if credential_models is None && bound_models is None &&
-            private_access && !trial_active {
+          } else if credential_models is None &&
+            bound_models is None &&
+            private_access &&
+            !trial_active {
             // A historical empty key has no explicit shared/hosted grant.
             // Show only the private aliases for this organization.
-            let aliases = self.company_active_models(
-              preview.tenant_ref, preview.organization_id,
-            ).map(item => item.1.model_alias)
-            if aliases.is_empty() && self.external_text_route is Some(route) &&
+            let aliases = self
+              .company_active_models(
+                preview.tenant_ref,
+                preview.organization_id,
+              )
+              .map(item => item.1.model_alias)
+            if aliases.is_empty() &&
+              self.external_text_route is Some(route) &&
               route.tenant_ref == preview.tenant_ref {
               aliases.push(route.model_alias)
             }
@@ -1061,7 +1067,11 @@ fn openai_workload(
     .clamp(min=1, max=budgets.openai_max_output_units)
   let idempotency = explicit_key.unwrap_or("openai-\{request_digest[:32]}")
   // This tag classifies portal self-tests only. It changes no quota, route or charge.
-  let source = if value.lunanexa_probe == Some(true) { "probe" } else { "client" }
+  let source = if value.lunanexa_probe == Some(true) {
+    "probe"
+  } else {
+    "client"
+  }
   let workload_id = "openai-\{source}-\{request_digest[32:64]}"
   let payload_fields : Map[String, Json] = { "messages": Json(value.messages) }
   // Explicit compute-state opt-in, separate from payload/response retention.

@@ -343,7 +343,8 @@ test "MoonDesk model picker separates trial Qwen from dedicated GLM and blocks o
     service_responding: false,
     public_url: "",
     shared: true,
-    connection: None, request_limit: "none",
+    connection: None,
+    request_limit: "none",
   }
   let state = {
     ..demo,
@@ -360,7 +361,9 @@ test "MoonDesk model picker separates trial Qwen from dedicated GLM and blocks o
         ready: false,
         service_id: "fixture-model-service",
         context_window_tokens: None,
-        connection: None, can_switch: false, restore_model_alias: None,
+        connection: None,
+        can_switch: false,
+        restore_model_alias: None,
         transition: None,
       }),
     },

@@ -327,7 +327,10 @@ priv struct DesktopClientHandoffLaunch {
 
 ///|
 priv enum Outcome {
-  CompanyRolloutRead(String, Result[@enterprise_ui.CompanyRolloutStatus, String])
+  CompanyRolloutRead(
+    String,
+    Result[@enterprise_ui.CompanyRolloutStatus, String],
+  )
   MemberInvitationFinished(MemberInvitationAttempt, MemberInvitationResult)
   MemberInvitationClipboardFinished(String, Bool)
   OrganizationMembershipDenied(String)
@@ -3987,14 +3990,19 @@ fn update_message(
       }
       ({ ..model, portal: { ..model.portal, deliveries, }, }, @rabbita.none)
     }
-    Portal(CompanyRollout(message)) => update_company_rollout(model, message, emit)
-    Outcome(CompanyRolloutRead(id, result)) => apply_company_rollout(model, id, result, emit)
+    Portal(CompanyRollout(message)) =>
+      update_company_rollout(model, message, emit)
+    Outcome(CompanyRolloutRead(id, result)) =>
+      apply_company_rollout(model, id, result, emit)
     CompanyRolloutPollDue(id) =>
       if model.portal.company_rollout is Some(panel) &&
-        panel.request_id == id && panel.request is None &&
+        panel.request_id == id &&
+        panel.request is None &&
         panel.status is Some({ candidate_state: "Starting", .. }) {
         update_company_rollout(model, Poll, emit)
-      } else { (model, @rabbita.none) }
+      } else {
+        (model, @rabbita.none)
+      }
     Portal(Delivery(message)) => {
       if model.portal.deliveries.loading ||
         (
@@ -4764,7 +4772,12 @@ fn update_message(
     Portal(TestSavedTrialApiKey(key_id)) =>
       saved_trial_api_test_command(model, key_id, emit)
     Portal(TestSavedCompanyApiKey(key_id, alias_name)) =>
-      saved_trial_api_test_command(model, key_id, emit, selected=Some(alias_name))
+      saved_trial_api_test_command(
+        model,
+        key_id,
+        emit,
+        selected=Some(alias_name),
+      )
     Portal(ToggleApiKeySecret(key_id))
     | Portal(CopySavedApiKey(key_id))
     | Portal(UseSavedKeyForConnectionQr(key_id)) => {

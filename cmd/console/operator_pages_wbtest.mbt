@@ -96,7 +96,11 @@ test "remote page outcomes reject old search person and session and retain off-p
 ///|
 test "ownership labels combine services of the same company and expose conflicting allocations" {
   let one : NodeOwnershipRead = {
-    service_id: None, model_alias: None, generation: None, desired_running: None, issue: None,
+    service_id: None,
+    model_alias: None,
+    generation: None,
+    desired_running: None,
+    issue: None,
     node_id: "node-a",
     tenant_ref: "tenant-a",
     organization_id: "org-a",
@@ -116,12 +120,27 @@ test "ownership labels combine services of the same company and expose conflicti
 ///|
 test "accepted audit writes do not turn failed calls green" {
   let event : @contracts.AuditEvent = {
-    sequence: 1L, event_id: "event-1", timestamp_unix_ms: 1L, actor: "scoped",
-    action: "workload.fail", target: "model", result: "accepted", next_state: "failed",
-    prior_state: "streaming", policy_version: "v1", previous_hash: "previous", event_hash: "hash",
+    sequence: 1L,
+    event_id: "event-1",
+    timestamp_unix_ms: 1L,
+    actor: "scoped",
+    action: "workload.fail",
+    target: "model",
+    result: "accepted",
+    next_state: "failed",
+    prior_state: "streaming",
+    policy_version: "v1",
+    previous_hash: "previous",
+    event_hash: "hash",
     correlation_receipt: "failed:openai-test:opaque",
   }
-  assert_eq(request_result(event, { "runtime_outcome": "missing_completion_marker" }), "missing_completion_marker")
+  assert_eq(
+    request_result(event, { "runtime_outcome": "missing_completion_marker" }),
+    "missing_completion_marker",
+  )
   assert_eq(request_result(event, {}), "runtime_failure")
-  assert_eq(request_result({ ..event, action: "workload.deadline", }, {}), "deadline_exceeded")
+  assert_eq(
+    request_result({ ..event, action: "workload.deadline", }, {}),
+    "deadline_exceeded",
+  )
 }

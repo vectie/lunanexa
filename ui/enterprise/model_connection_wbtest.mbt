@@ -43,7 +43,9 @@ test "private model call example uses chat completion without secrets or infrast
         ready: true,
         service_id: "fixture-model-service",
         context_window_tokens: Some(850000),
-        connection: None, can_switch: false, restore_model_alias: None,
+        connection: None,
+        can_switch: false,
+        restore_model_alias: None,
         transition: None,
       }),
     },
@@ -138,7 +140,8 @@ test "private model call example uses chat completion without secrets or infrast
             service_responding: true,
             public_url: "https://example.test/comfyui/",
             shared: true,
-            connection: None, request_limit: "none",
+            connection: None,
+            request_limit: "none",
           },
           {
             node_id: "spark-trial-b",
@@ -150,7 +153,8 @@ test "private model call example uses chat completion without secrets or infrast
             service_responding: false,
             public_url: "https://example.test/user/",
             shared: true,
-            connection: None, request_limit: "none",
+            connection: None,
+            request_limit: "none",
           },
         ],
       },
@@ -218,44 +222,95 @@ test "connection examples retain safe credential handling for normal stream and 
 test "model card reuses explicit keys of any size and excludes stale grants" {
   let base = demo_state()
   let service : ExternalModelServiceView = @json.from_json({
-    "model_alias": "chosen", "state": "Running", "can_stop": false, "ready": true,
+    "model_alias": "chosen",
+    "state": "Running",
+    "can_stop": false,
+    "ready": true,
   })
-  let state = { ..base, route: Models, deliveries: { ..base.deliveries, external_model: Some(service), }, }
-  for names in [["chosen"], ["other","chosen"], ["one","two","chosen"]] {
-    let key = { ..base.api_keys[0], scopes: [Inference], allowed_models: names, }
+  let state = {
+    ..base,
+    route: Models,
+    deliveries: { ..base.deliveries, external_model: Some(service), },
+  }
+  for names in [["chosen"], ["other", "chosen"], ["one", "two", "chosen"]] {
+    let key = {
+      ..base.api_keys[0],
+      scopes: [Inference],
+      allowed_models: names,
+    }
     assert_true(company_probe_eligible(state, "chosen", key))
-    assert_false(company_probe_eligible(state, "chosen", { ..key, revoked_unix_ms: Some(1L), }))
-    assert_false(company_probe_eligible(state, "chosen", { ..key, expires_unix_ms: 1L, }))
-    assert_false(company_probe_eligible(state, "chosen", { ..key, subject_ref: "foreign", }))
+    assert_false(
+      company_probe_eligible(state, "chosen", {
+        ..key,
+        revoked_unix_ms: Some(1L),
+      }),
+    )
+    assert_false(
+      company_probe_eligible(state, "chosen", { ..key, expires_unix_ms: 1L, }),
+    )
+    assert_false(
+      company_probe_eligible(state, "chosen", { ..key, subject_ref: "foreign", }),
+    )
     let html = render({ ..state, api_keys: [key], })
     assert_true(html.contains("Test chosen"))
     assert_false(html.contains("Test one"))
     let example = api_key_first_call_example(state, {
-      key_id: key.key_id, display_name: "Private", secret: "not-in-example",
-      allowed_models: names, api_base_url: None, tenant_ref: key.tenant_ref,
-      memory_ceiling_mib: None, hosted_output_limit: None,
+      key_id: key.key_id,
+      display_name: "Private",
+      secret: "not-in-example",
+      allowed_models: names,
+      api_base_url: None,
+      tenant_ref: key.tenant_ref,
+      memory_ceiling_mib: None,
+      hosted_output_limit: None,
     })
     assert_true(example.contains("/user/v1/chat/completions"))
     assert_true(example.contains("chosen"))
     assert_false(example.contains("not-in-example"))
   }
-  assert_false(company_probe_eligible(state, "chosen", { ..base.api_keys[0], allowed_models: [], }))
+  assert_false(
+    company_probe_eligible(state, "chosen", {
+      ..base.api_keys[0],
+      allowed_models: [],
+    }),
+  )
 }
 
 ///|
 test "configuration, examples and private QR share the active service budget" {
   let live : ExternalModelServiceView = @json.from_json({
-    "model_alias": "vision", "state": "Running", "ready": true, "can_stop": true,
+    "model_alias": "vision",
+    "state": "Running",
+    "ready": true,
+    "can_stop": true,
     "context_window_tokens": 524288,
-    "connection": {"image": true, "context": 524288, "output_tokens": 32768, "input_bytes": 1048576},
+    "connection": {
+      "image": true,
+      "context": 524288,
+      "output_tokens": 32768,
+      "input_bytes": 1048576,
+    },
   })
   let base = demo_state()
-  let state = { ..base, route: Models, deliveries: { ..base.deliveries, external_model: Some(live), }, }
+  let state = {
+    ..base,
+    route: Models,
+    deliveries: { ..base.deliveries, external_model: Some(live), },
+  }
   assert_eq(connection_output_budget(state, "vision"), 16384)
   let page = render(state)
-  for value in ["507904", "WorkBuddy", "Image input on", "1048576", "DeepSeek Harness"] {
+  for
+    value in [
+      "507904", "WorkBuddy", "Image input on", "1048576", "DeepSeek Harness",
+    ] {
     assert_true(page.contains(value))
   }
   assert_eq(suggested_output(Some(4096), live.connection), 2048)
-  assert_eq(suggested_output(Some(524288), Some({ ..live.connection.unwrap(), output_tokens: 512, })), 512)
+  assert_eq(
+    suggested_output(
+      Some(524288),
+      Some({ ..live.connection.unwrap(), output_tokens: 512, }),
+    ),
+    512,
+  )
 }

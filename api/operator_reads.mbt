@@ -93,7 +93,10 @@ fn operator_audit_window(
       (query.list != "request-receipts" || event.action.has_prefix("workload.")) &&
       (
         search == "" ||
-        (search.has_prefix("runtime-") && failure_reference(event) == Some(search)) ||
+        (
+          search.has_prefix("runtime-") &&
+          failure_reference(event) == Some(search)
+        ) ||
         "\{event.actor} \{event.action} \{event.target} \{event.result} \{event.correlation_receipt}"
         .to_lower()
         .contains(search)
@@ -171,11 +174,17 @@ async fn ApiService::handle_operator_reads(
       return operator_cursor_changed()
     }
     let current = events[offset:(offset + 25).min(events.length())].to_owned()
-    let items = if query.list == "request-receipts" { self.request_page_items(current) }
-      else { current.map(event => Json(event)) }
+    let items = if query.list == "request-receipts" {
+      self.request_page_items(current)
+    } else {
+      current.map(event => Json(event))
+    }
     let summary : Map[String, Int32] = Map([])
-    if query.list == "request-receipts" && query.cursor == "" && search == "" &&
-      self.access_store is Some(access) && self.management_database is Some(_) &&
+    if query.list == "request-receipts" &&
+      query.cursor == "" &&
+      search == "" &&
+      self.access_store is Some(access) &&
+      self.management_database is Some(_) &&
       events.any(event => event.correlation_receipt.contains(":openai-client-")) {
       let keys = access.views()
       let usage = self.connection_usage_snapshot()
@@ -183,10 +192,15 @@ async fn ApiService::handle_operator_reads(
         summary[name] = count
       }
     }
-    summary["requests"] = all.count_if(event => event.action.has_prefix("workload."))
+    summary["requests"] = all.count_if(event => {
+      event.action.has_prefix("workload.")
+    })
     summary["errors"] = all.count_if(event => {
       event.action.has_prefix("workload.") &&
-      (event.action is ("workload.fail" | "workload.deadline") || event.result != "accepted")
+      (
+        event.action is ("workload.fail" | "workload.deadline") ||
+        event.result != "accepted"
+      )
     })
     summary["changes"] = all.length().min(20)
     return operator_page_reply(
@@ -387,26 +401,39 @@ async fn ApiService::operator_node_ownership(self : ApiService) -> HttpReply {
     }) {
     let assignment = if service.runtime_kind == NodeAssignment {
       self.store.assignment(service.service_id)
-    } else { None }
+    } else {
+      None
+    }
     let problem = if !service.desired_running ||
-      self.model_service_transitions.get(service.service_id).map_or(false, value =>
-        value.generation == service.generation && value.progress.is_active(now)) {
+      self.model_service_transitions
+      .get(service.service_id)
+      .map_or(false, value => {
+        value.generation == service.generation && value.progress.is_active(now)
+      }) {
       ""
     } else if assignment is Some(current) && current.controller_epoch != epoch {
       "Epoch"
     } else if service.observed == Partial {
       "Partial"
-    } else if service.observed != Running && now - service.updated_unix_ms > model_service_progress_window_ms {
+    } else if service.observed != Running &&
+      now - service.updated_unix_ms > model_service_progress_window_ms {
       "Unconfirmed"
-    } else { "" }
+    } else {
+      ""
+    }
     let model = if assignment is Some(current) &&
-      store.operation(current.deployment_id) is Some({ plan: { template: Some(template), .. }, .. }) {
+      store.operation(current.deployment_id)
+      is Some({ plan: { template: Some(template), .. }, .. }) {
       template.model_selector
-    } else { service.model_alias }
+    } else {
+      service.model_alias
+    }
     for node_id in service.node_ids {
       rows.push({
         "model_alias": Json(model),
-        "generation": Json(assignment.map_or(service.generation, item => item.generation)),
+        "generation": Json(
+          assignment.map_or(service.generation, item => item.generation),
+        ),
         "desired_running": Json(service.desired_running),
         "issue": Json(problem),
         "node_id": Json(node_id),

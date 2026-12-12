@@ -387,6 +387,7 @@ pub fn CommercialStore::set_template_state(Self, String, String, AgreementTempla
 pub fn CommercialStore::snapshot(Self, String) -> CommercialSnapshot raise CommercialError
 pub fn CommercialStore::summary(Self, String, String, Int32, Int64) -> CommercialSummary raise CommercialError
 pub fn CommercialStore::transition_agreement(Self, String, String, String, AgreementState, Int64) -> Agreement raise CommercialError
+pub fn CommercialStore::usage_observations(Self) -> Iter[UsageObservation]
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct CommercialSummary {

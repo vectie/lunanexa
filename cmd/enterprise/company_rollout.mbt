@@ -12,14 +12,18 @@ fn update_company_rollout(
   message : @enterprise_ui.CompanyRolloutMessage,
   emit : @rabbita.Emit[AppMessage],
 ) -> (AppModel, @rabbita.Cmd) {
-  guard model.token != "" && !model.demo_mode && !model.connecting &&
-    model.company_model_action_pending() is None && model.portal.route == Models else {
+  guard model.token != "" &&
+    !model.demo_mode &&
+    !model.connecting &&
+    model.company_model_action_pending() is None &&
+    model.portal.route == Models else {
     return (model, @rabbita.none)
   }
   if message is Close {
     return (company_rollout_state(model, None), @rabbita.none)
   }
-  let panel : @enterprise_ui.CompanyRolloutPanel = if message is Open(service_id) {
+  let panel : @enterprise_ui.CompanyRolloutPanel = if message
+    is Open(service_id) {
     {
       service_id,
       status: None,
@@ -40,7 +44,9 @@ fn update_company_rollout(
     }
     panel
   }
-  guard model.portal.can_change_model(panel.service_id) else { return (model, @rabbita.none) }
+  guard model.portal.can_change_model(panel.service_id) else {
+    return (model, @rabbita.none)
+  }
   let (action, body) = match message {
     SelectNode(node_id) =>
       return (
@@ -55,8 +61,10 @@ fn update_company_rollout(
     Open(_) | Refresh | Poll => ("", "")
     Prepare => {
       guard panel.status is Some(status) &&
-        status.candidate is None && !status.retiring &&
-        status.node_ids.contains(panel.node_id) && !status.occupied.contains(panel.node_id) &&
+        status.candidate is None &&
+        !status.retiring &&
+        status.node_ids.contains(panel.node_id) &&
+        !status.occupied.contains(panel.node_id) &&
         status.templates
         .iter()
         .find_first(item => item.selection() == panel.template)
@@ -73,39 +81,76 @@ fn update_company_rollout(
       ("prepare", payload.stringify())
     }
     Verify | Promote | Discard => {
-      guard panel.status is Some(status) && status.candidate is Some(candidate) &&
-        (message is Discard || (message is Verify && status.candidate_state == "ReadyForTest") ||
-          (message is Promote && status.candidate_state == "Verified")) else {
+      guard panel.status is Some(status) &&
+        status.candidate is Some(candidate) &&
+        (
+          message is Discard ||
+          (message is Verify && status.candidate_state == "ReadyForTest") ||
+          (message is Promote && status.candidate_state == "Verified")
+        ) else {
         return (model, @rabbita.none)
       }
       let payload : Json = { "candidate_ref": candidate.candidate_ref }
-      (if message is Verify { "verify" } else if message is Promote { "promote" } else { "discard" }, payload.stringify())
+      (
+        if message is Verify {
+          "verify"
+        } else if message is Promote {
+          "promote"
+        } else {
+          "discard"
+        },
+        payload.stringify(),
+      )
     }
     Close => return (model, @rabbita.none)
   }
   let request_id = random_identifier("company-rollout")
   let cmd = @rabbita.perform(
-    result => emit(scoped_outcome(model, CompanyRolloutRead(request_id, result))),
+    result => {
+      emit(scoped_outcome(model, CompanyRolloutRead(request_id, result)))
+    },
     async fn() noraise {
-      let base = "/v1/portal/self/model-services/" + panel.service_id + "/rollout"
+      let base = "/v1/portal/self/model-services/" +
+        panel.service_id +
+        "/rollout"
       let status : @enterprise_ui.CompanyRolloutStatus = try {
         let raw = if action == "" {
           model.request("GET", base, timeout_ms=10000)
         } else {
           model.request("POST", base + ":" + action, body~, timeout_ms=40000)
         }
-        let value : @enterprise_ui.CompanyRolloutStatus = @json.from_json(@json.parse(raw))
-        guard value.service_id == panel.service_id else { fail("unexpected service") }
+        let value : @enterprise_ui.CompanyRolloutStatus = @json.from_json(
+          @json.parse(raw),
+        )
+        guard value.service_id == panel.service_id else {
+          fail("unexpected service")
+        }
         value
       } catch {
         _ => {
           let locale = model.portal.locale
-          return Err(match message {
-            Prepare => portal_copy(locale, "Check available memory and machine occupancy, then refresh.", "请核对可用内存和机器占用，刷新后重试。")
-            Verify => portal_copy(locale, "Inference not confirmed. Refresh before retesting.", "推理未通过，请刷新后再验证。")
-            Promote | Discard => portal_copy(locale, "Result unconfirmed. Refresh before continuing.", "操作结果未确认，请先刷新。")
-            _ => portal_copy(locale, "Could not read the candidate. Check administrator access.", "无法读取候选，请核对企业管理员权限。")
-          })
+          return Err(
+            match message {
+              Prepare =>
+                portal_copy(
+                  locale, "Check available memory and machine occupancy, then refresh.",
+                  "请核对可用内存和机器占用，刷新后重试。",
+                )
+              Verify =>
+                portal_copy(
+                  locale, "Inference not confirmed. Refresh before retesting.", "推理未通过，请刷新后再验证。",
+                )
+              Promote | Discard =>
+                portal_copy(
+                  locale, "Result unconfirmed. Refresh before continuing.", "操作结果未确认，请先刷新。",
+                )
+              _ =>
+                portal_copy(
+                  locale, "Could not read the candidate. Check administrator access.",
+                  "无法读取候选，请核对企业管理员权限。",
+                )
+            },
+          )
         }
       }
       Ok(status)
@@ -138,8 +183,16 @@ fn apply_company_rollout(
       {
         ..panel,
         status: Some(status),
-        node_id: if status.occupied.contains(panel.node_id) { "" } else { panel.node_id },
-        template: if panel.request is Some(Promote | Discard) { "" } else { panel.template },
+        node_id: if status.occupied.contains(panel.node_id) {
+          ""
+        } else {
+          panel.node_id
+        },
+        template: if panel.request is Some(Promote | Discard) {
+          ""
+        } else {
+          panel.template
+        },
         request: None,
         switched: panel.request is Some(Promote) ||
         (panel.switched && status.candidate is None),
@@ -152,7 +205,9 @@ fn apply_company_rollout(
     (
       next_model,
       @rabbita.perform(_ => emit(CompanyRolloutPollDue(request_id)), async fn() noraise {
-        ignore(contract_preview_delay_promise(5000).wait()) catch { _ => () }
+        ignore(contract_preview_delay_promise(5000).wait()) catch {
+          _ => ()
+        }
       }),
     )
   } else if result is Ok(_) && panel.request is Some(Promote) {

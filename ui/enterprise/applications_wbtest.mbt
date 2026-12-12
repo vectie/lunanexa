@@ -284,7 +284,9 @@ test "application cards honor stopped company models outside the selected MaaS s
     can_stop: true,
     ready: true,
     context_window_tokens: None,
-    connection: None, can_switch: false, restore_model_alias: None,
+    connection: None,
+    can_switch: false,
+    restore_model_alias: None,
     transition: None,
   }
   let stopped = {

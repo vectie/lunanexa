@@ -684,7 +684,9 @@ async fn ApiService::handle_model_services(
         200,
         Json(
           [
-            for s in visible => self.model_service_portal_view(s, can_manage, limits~)
+            for s in visible => {
+              self.model_service_portal_view(s, can_manage, limits~)
+            }
           ],
         ),
       )
@@ -765,7 +767,9 @@ async fn ApiService::model_service_portal_view(
   can_manage : Bool,
   limits~ : (Int32, Int32)? = None,
 ) -> Json {
-  let can_switch = can_manage && instance.reserves_company_node() && self.company_text_runtime_route is Some(_)
+  let can_switch = can_manage &&
+    instance.reserves_company_node() &&
+    self.company_text_runtime_route is Some(_)
   if self.deployment_store is Some(store) &&
     store.company_model_rollout(instance.service_id)
     is Some({ restore_requested_unix_ms: Some(requested), .. }) {
@@ -783,27 +787,35 @@ async fn ApiService::model_service_portal_view(
     store.company_model_rollout(instance.service_id)
     is Some({ active: Some(revision), candidate, retiring, .. }) {
     let (ready, context) = self.company_revision_readiness(instance, revision)
-    return add_connection_profile({
-      "service_id": Json(instance.service_id),
-      "can_switch": Json(can_switch),
-      "model_alias": Json(revision.model_alias),
-      "state": if ready {
-        "Running"
-      } else {
-        "Unavailable"
+    return add_connection_profile(
+      {
+        "service_id": Json(instance.service_id),
+        "can_switch": Json(can_switch),
+        "model_alias": Json(revision.model_alias),
+        "state": if ready {
+          "Running"
+        } else {
+          "Unavailable"
+        },
+        "can_stop": false,
+        "ready": Json(ready),
+        "context_window_tokens": Json(context),
+        "restore_model_alias": if can_manage &&
+          candidate is None &&
+          retiring is None &&
+          self.restorable_company_binding(instance) {
+          Json(instance.model_alias)
+        } else {
+          Json::null()
+        },
       },
-      "can_stop": false,
-      "ready": Json(ready),
-      "context_window_tokens": Json(context),
-      "restore_model_alias": if can_manage &&
-        candidate is None &&
-        retiring is None &&
-        self.restorable_company_binding(instance) {
-        Json(instance.model_alias)
-      } else {
-        Json::null()
-      },
-    }, limits, ready && store.template(revision.template).map_or(false, item => verified_image_input(item.runtime.image_digest)), context)
+      limits,
+      ready &&
+      store
+      .template(revision.template)
+      .map_or(false, item => verified_image_input(item.runtime.image_digest)),
+      context,
+    )
   }
   let (ready, context) = self.model_service_readiness(instance)
   let fields : Map[String, Json] = {
@@ -837,7 +849,10 @@ async fn ApiService::model_service_readiness(
   if self.external_text_route is Some(route) &&
     route.service_scope_matches(instance) {
     if instance.artifact_digest == route.runtime.artifact_digest() {
-      self.observe_model_status(route, instance.service_id + ":" + instance.generation.to_string())
+      self.observe_model_status(
+        route,
+        instance.service_id + ":" + instance.generation.to_string(),
+      )
     } else {
       (false, None)
     }
@@ -854,7 +869,8 @@ async fn ApiService::model_service_operator_view(
   guard Json(instance) is Object(fields) else {
     fail("expected service object")
   }
-  if self.deployment_store is Some(store) && store.company_model_rollout(instance.service_id)
+  if self.deployment_store is Some(store) &&
+    store.company_model_rollout(instance.service_id)
     is Some({ restore_requested_unix_ms: Some(requested), .. }) {
     fields["ready"] = false
     fields["observed"] = "Stopped"
@@ -884,6 +900,8 @@ async fn ApiService::model_service_operator_view(
 }
 
 ///|
-fn company_restore_transition(requested : Int64) -> @deployment.ServiceTransition {
+fn company_restore_transition(
+  requested : Int64,
+) -> @deployment.ServiceTransition {
   { kind: Starting, deadline_unix_ms: requested + 600000L, }
 }

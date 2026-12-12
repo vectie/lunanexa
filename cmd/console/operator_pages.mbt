@@ -285,7 +285,11 @@ fn merge_operator_page(
       RequestReceipts =>
         {
           ..next,
-          workflow_counts: if page.page == 0 && read.query.query.trim() == "" { page.summary } else { current.workflow_counts },
+          workflow_counts: if page.page == 0 && read.query.query.trim() == "" {
+            page.summary
+          } else {
+            current.workflow_counts
+          },
           request_details: page.items
           .rev()
           .map(item => {
@@ -295,7 +299,10 @@ fn merge_operator_page(
               action: event.action,
               model_selector: event.target,
               result: request_result(event, item),
-              duration_ms: match item { { "duration_ms": Number(ms, ..), .. } => Some(ms.to_int64()); _ => None },
+              duration_ms: match item {
+                { "duration_ms": Number(ms, ..), .. } => Some(ms.to_int64())
+                _ => None
+              },
               receipt: match item {
                 { "case_ref": String(id), .. } => id
                 _ => event.correlation_receipt

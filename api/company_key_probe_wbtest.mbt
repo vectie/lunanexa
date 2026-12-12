@@ -31,6 +31,8 @@ test "probe checks model, answer, order and terminal events" {
   let stop = "data: {\"choices\":[{\"finish_reason\":\"stop\"}]}\n"
   let done = "data: [DONE]\n"
   assert_false(company_key_probe_stream_answer(delta + done + stop))
-  assert_false(company_key_probe_stream_answer(delta + stop + done, model="other"))
+  assert_false(
+    company_key_probe_stream_answer(delta + stop + done, model="other"),
+  )
   assert_false(company_key_probe_stream_answer(delta + stop + done + delta))
 }

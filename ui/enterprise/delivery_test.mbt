@@ -95,9 +95,17 @@ test "delivery progress renders truthful cache status and stop confirmation with
     }).contains("Confirm stop"),
   )
   assert_true(confirming.update(CancelStop).stop_confirmation is None)
-  let expired = { ..state, route: DesktopIde, locale: English, deliveries: {
-    ..confirming, operations: [{ ..panel.operations[0], stage: "Ready", expires_at_ms: 100L, }],
-  }, }
+  let expired = {
+    ..state,
+    route: DesktopIde,
+    locale: English,
+    deliveries: {
+      ..confirming,
+      operations: [
+        { ..panel.operations[0], stage: "Ready", expires_at_ms: 100L, },
+      ],
+    },
+  }
   let html = @enterprise.render(expired)
   assert_true(html.contains("Expired"))
   assert_false(html.contains("Confirm stop"))
@@ -419,7 +427,9 @@ test "shared external GLM stop belongs to company administrator in MaaS" {
     ready: true,
     service_id: "fixture-model-service",
     context_window_tokens: Some(65536),
-    connection: None, can_switch: false, restore_model_alias: None,
+    connection: None,
+    can_switch: false,
+    restore_model_alias: None,
     transition: None,
   }
   let panel = {

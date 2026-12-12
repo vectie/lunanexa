@@ -384,7 +384,10 @@ pub fn default_state(now_unix_ms : Int64) -> EnterpriseState {
     notification_preferences: [],
     inbox_status: Idle,
     notification_preferences_status: Idle,
-    machine_access: { ..@machine_access.default_state(@i18n.default_locale()), now_unix_ms, },
+    machine_access: {
+      ..@machine_access.default_state(@i18n.default_locale()),
+      now_unix_ms,
+    },
     offline_commerce: @offline_commerce.default_state(
       @i18n.default_locale(),
       CustomerCommerce,
@@ -1000,15 +1003,27 @@ pub fn EnterpriseState::update(
   self : EnterpriseState,
   message : EnterpriseMessage,
 ) -> EnterpriseState {
-  if self.key_order_id is Some(_) && message is (Navigate(_) | CancelApiKeyIssue |
-    CreateHostedApiKey(_) | OpenApiKeyIssue | CreateModelApiKey(_) | OpenSharedTrialApiKey(_)) {
-    return { ..self, key_order_id: None, api_key_issue_open: false,
+  if self.key_order_id is Some(_) &&
+    message
+    is (Navigate(_)
+    | CancelApiKeyIssue
+    | CreateHostedApiKey(_)
+    | OpenApiKeyIssue
+    | CreateModelApiKey(_)
+    | OpenSharedTrialApiKey(_)) {
+    return {
+      ..self,
+      key_order_id: None,
+      api_key_issue_open: false,
       api_key_issue_draft: default_state(self.machine_access.now_unix_ms).api_key_issue_draft,
     }.update(message)
   }
   if self.company_rollout is Some(_) &&
-    (message is Navigate(_) || message is SelfService(SelectOrganization(_)) ||
-      message is Delivery(SelectSharedModel(_))) {
+    (
+      message is Navigate(_) ||
+      message is SelfService(SelectOrganization(_)) ||
+      message is Delivery(SelectSharedModel(_))
+    ) {
     return { ..self, company_rollout: None, }.update(message)
   }
   if self.hosted_api_key is Some(_) &&
@@ -1179,11 +1194,17 @@ pub fn EnterpriseState::update(
           Loading
         },
       }
-    Delivery(RequestStop(id) | ConfirmStop(id) | Retry(id) | IssueApiAccess(id) | OpenWorkspace(id)) if !self.deliveries.operations.any(operation => {
-          operation.operation_id == id && operation.expires_at_ms > self.machine_access.now_unix_ms &&
-          delivery_overview_destination(operation.kind) == self.route
-        },
-      ) => self
+    Delivery(
+      RequestStop(id)
+      | ConfirmStop(id)
+      | Retry(id)
+      | IssueApiAccess(id)
+      | OpenWorkspace(id),
+    ) if !self.deliveries.operations.any(operation => {
+        operation.operation_id == id &&
+        operation.expires_at_ms > self.machine_access.now_unix_ms &&
+        delivery_overview_destination(operation.kind) == self.route
+      }) => self
     Delivery(message) =>
       { ..self, deliveries: self.deliveries.update(message), }
     SelectWebIdeOrder(order_id) => {
@@ -1230,17 +1251,26 @@ pub fn EnterpriseState::update(
       }
     }
     OpenDedicatedAccess(id) => {
-      guard self.route == SelfService && !self.loading &&
-        self.self_service.order is Some(order) && order.order_id == id &&
-        order.dedicated_access_ready() else { return self }
+      guard self.route == SelfService &&
+        !self.loading &&
+        self.self_service.order is Some(order) &&
+        order.order_id == id &&
+        order.dedicated_access_ready() else {
+        return self
+      }
       let next = self.update(Navigate(AccountAccess))
       {
-        ..next, key_order_id: Some(id), api_key_issue_open: true,
+        ..next,
+        key_order_id: Some(id),
+        api_key_issue_open: true,
         api_key_issue_draft: {
           ..default_state(self.machine_access.now_unix_ms).api_key_issue_draft,
           display_name: "Dedicated · \{id}",
           allowed_models: order.model_selector.unwrap_or(""),
-          lifetime_days: ((order.duration_hours + 23) / 24).clamp(min=1, max=365),
+          lifetime_days: ((order.duration_hours + 23) / 24).clamp(
+            min=1,
+            max=365,
+          ),
         },
       }
     }
@@ -1263,7 +1293,13 @@ pub fn EnterpriseState::update(
         }
       }
       let offline_commerce = self.offline_commerce.update(ClearNotice)
-      { ..self, route, offline_commerce, success_message: None, error_message: None, }
+      {
+        ..self,
+        route,
+        offline_commerce,
+        success_message: None,
+        error_message: None,
+      }
     }
     LocaleChanged(locale) =>
       {
@@ -1707,9 +1743,12 @@ pub fn api_key_allowed_models(state : EnterpriseState) -> Array[String] {
 ///|
 pub fn api_key_issue_project_id(state : EnterpriseState) -> String {
   if state.key_order_id is Some(id) {
-    guard state.self_service.order is Some(order) && order.order_id == id &&
-      order.dedicated_access_ready() && order.model_selector == Some(state.api_key_issue_draft.allowed_models)
-      else { return "" }
+    guard state.self_service.order is Some(order) &&
+      order.order_id == id &&
+      order.dedicated_access_ready() &&
+      order.model_selector == Some(state.api_key_issue_draft.allowed_models) else {
+      return ""
+    }
     return order.project_id
   }
   match state.hosted_api_key {
@@ -3727,10 +3766,22 @@ fn shared_trial_panel(
             },
             if slot.kind == "Text" {
               @html.div([
-                model_connection_guides(state.locale, slot.model_alias,
-                  slot.connection.map(profile => profile.context).filter(n => n > 0), slot.connection, emit),
-                company_connection_actions(state, slot.model_alias,
-                  slot.node_online && slot.service_responding, emit, shared=true),
+                model_connection_guides(
+                  state.locale,
+                  slot.model_alias,
+                  slot.connection
+                  .map(profile => profile.context)
+                  .filter(n => n > 0),
+                  slot.connection,
+                  emit,
+                ),
+                company_connection_actions(
+                  state,
+                  slot.model_alias,
+                  slot.node_online && slot.service_responding,
+                  emit,
+                  shared=true,
+                ),
               ])
             } else {
               @html.nothing
@@ -4894,11 +4945,7 @@ fn content(
           }) {
           @html.nothing
         } else {
-          delivery_panel_view(
-            state,
-            emit,
-            "GpuContainer",
-          )
+          delivery_panel_view(state, emit, "GpuContainer")
         },
       ])
     }

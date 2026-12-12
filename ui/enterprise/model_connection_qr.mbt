@@ -219,15 +219,17 @@ fn owned_connection_model(state : EnterpriseState, model : String) -> Bool {
 
 ///|
 fn company_model_alias(state : EnterpriseState, model : String) -> Bool {
-  state.deliveries.external_model.map_or(false, service => service.model_alias == model) ||
-    state.deliveries.shared_models.any(service => service.model_alias == model)
+  state.deliveries.external_model.map_or(false, service => {
+    service.model_alias == model
+  }) ||
+  state.deliveries.shared_models.any(service => service.model_alias == model)
 }
 
 ///|
 fn shared_text_alias(state : EnterpriseState, model : String) -> Bool {
-  state.deliveries.options.shared_trials.any(slot =>
-    slot.kind == "Text" && slot.model_alias == model)
-
+  state.deliveries.options.shared_trials.any(slot => {
+    slot.kind == "Text" && slot.model_alias == model
+  })
 }
 
 ///|
@@ -241,33 +243,43 @@ fn connection_key_active(
   model : String,
   key : ApiCredentialView,
 ) -> Bool {
-  state.membership is Some(membership) && membership.active &&
-    key.subject_ref == membership.subject_ref &&
-    key.tenant_ref == membership.tenant_ref &&
-    key.organization_id.unwrap_or(membership.organization_id) ==
-    membership.organization_id &&
-    (key.maximum_requests == 0L || key.consumed_requests < key.maximum_requests) &&
-    key.scopes.contains(Inference) &&
-    !api_key_revocation_unverified(state, key.key_id) &&
-    key.revoked_unix_ms is None &&
-    key.expires_unix_ms > state.machine_access.now_unix_ms &&
-    (key.allowed_models.is_empty() || key.allowed_models.contains(model))
+  state.membership is Some(membership) &&
+  membership.active &&
+  key.subject_ref == membership.subject_ref &&
+  key.tenant_ref == membership.tenant_ref &&
+  key.organization_id.unwrap_or(membership.organization_id) ==
+  membership.organization_id &&
+  (key.maximum_requests == 0L || key.consumed_requests < key.maximum_requests) &&
+  key.scopes.contains(Inference) &&
+  !api_key_revocation_unverified(state, key.key_id) &&
+  key.revoked_unix_ms is None &&
+  key.expires_unix_ms > state.machine_access.now_unix_ms &&
+  (key.allowed_models.is_empty() || key.allowed_models.contains(model))
 }
 
 ///|
 fn connection_key_eligible(
-  state : EnterpriseState, model : String, key : ApiCredentialView,
+  state : EnterpriseState,
+  model : String,
+  key : ApiCredentialView,
 ) -> Bool {
-  guard connection_key_active(state, model, key) && state.membership is Some(membership) else { return false }
+  guard connection_key_active(state, model, key) &&
+    state.membership is Some(membership) else {
+    return false
+  }
   if state.trial is Some(trial) && trial.api_key_id == Some(key.key_id) {
     return personal_trial_model(state, model) &&
       key.organization_id == Some(trial.organization_id) &&
       key.project_id == Some(trial.project_id)
   }
   company_model_alias(state, model) ||
-    (shared_text_alias(state, model) && key.maximum_requests == 0L &&
-      key.organization_id == Some(membership.organization_id) &&
-      key.project_id is Some(_) && key.allowed_models.contains(model))
+  (
+    shared_text_alias(state, model) &&
+    key.maximum_requests == 0L &&
+    key.organization_id == Some(membership.organization_id) &&
+    key.project_id is Some(_) &&
+    key.allowed_models.contains(model)
+  )
 }
 
 ///|

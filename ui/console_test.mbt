@@ -199,7 +199,8 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
     access_record_account: "",
     list_pages: Map([]),
     node_ownership: Map([]),
-    serving: [], workflow_counts: Map([]),
+    serving: [],
+    workflow_counts: Map([]),
     remote_list_pages: Map([]),
     account_choices: None,
     access_organizations: [],
@@ -2760,13 +2761,26 @@ test "approved legacy licence casing does not offer acceptance as the next step"
 test "operator impact groups affected services across machines and ignores stale telemetry" {
   let base = console_state(Overview)
   let allocation : @ui.ServiceAllocation = {
-    id: "a", node: "node-1", model: "selected.model", company: "North", generation: 7L, issue: "",
+    id: "a",
+    node: "node-1",
+    model: "selected.model",
+    company: "North",
+    generation: 7L,
+    issue: "",
   }
-  let state = { ..base, serving: [allocation, allocation], nodes: [{ ..base.nodes[0], state: Unreachable, }], }
+  let state = {
+    ..base,
+    serving: [allocation, allocation],
+    nodes: [{ ..base.nodes[0], state: Unreachable, }],
+  }
   let html = @ui.render(state)
   assert_true(html.contains("Services to check · 1"))
   assert_true(html.contains("North · selected.model · Node unreachable"))
-  assert_false(@ui.render({ ..state, cluster_snapshot_stale: true, }).contains("Services to check"))
+  assert_false(
+    @ui.render({ ..state, cluster_snapshot_stale: true, }).contains(
+      "Services to check",
+    ),
+  )
   assert_false(html.contains("Four DGX nodes"))
   let mismatch = { ..base, serving: [{ ..allocation, issue: "Epoch", }], }
   assert_true(@ui.render(mismatch).contains("Controller generation changed"))
@@ -2775,10 +2789,16 @@ test "operator impact groups affected services across machines and ignores stale
 ///|
 test "request summary separates a zero return rate from an immature cohort" {
   let base = console_state(Requests)
-  let counted = { ..base, workflow_counts: {
-    "connection_attempts": 5, "connection_successes": 3, "mean_first_success_ms": 1350,
-    "reused_7d": 0, "eligible_7d": 2,
-  }, }
+  let counted = {
+    ..base,
+    workflow_counts: {
+      "connection_attempts": 5,
+      "connection_successes": 3,
+      "mean_first_success_ms": 1350,
+      "reused_7d": 0,
+      "eligible_7d": 2,
+    },
+  }
   let html = @ui.render(counted)
   assert_true(html.contains("Client connections"))
   assert_true(html.contains("3 / 5"))

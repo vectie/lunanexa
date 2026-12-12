@@ -47,9 +47,18 @@ async fn load_node_ownership(
   )
   let serving : Array[@ui.ServiceAllocation] = []
   for row in rows {
-    if row.desired_running == Some(true) && row.service_id is Some(id) &&
-      row.model_alias is Some(model) && row.generation is Some(generation) {
-      serving.push({ id, model, generation, node: row.node_id, company: row.display_name, issue: row.issue.unwrap_or(""), })
+    if row.desired_running == Some(true) &&
+      row.service_id is Some(id) &&
+      row.model_alias is Some(model) &&
+      row.generation is Some(generation) {
+      serving.push({
+        id,
+        model,
+        generation,
+        node: row.node_id,
+        company: row.display_name,
+        issue: row.issue.unwrap_or(""),
+      })
     }
   }
   (node_ownership_labels(rows), serving)
