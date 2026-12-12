@@ -189,19 +189,25 @@ fn observed_available_memory_mib(
 }
 
 ///|
-async fn ApiService::deployment_planning_context(
-  self : ApiService,
-) -> @deployment.PlanningContext {
+async fn ApiService::planning_evidence(self : ApiService, now : Int64) -> @deployment.PlanningContext {
   guard self.registry is Some(registry) else {
     raise @deployment.DeploymentError::InvalidState("registry unavailable")
   }
-  let now = @async.now()
   let snapshot = registry.snapshot()
+  {registry: registry_evidence(snapshot, now, registry.requires_evaluation()), nodes: [], available_secret_refs: self.available_secret_refs }
+}
+
+///|
+async fn ApiService::deployment_planning_context(
+  self : ApiService,
+) -> @deployment.PlanningContext {
+  let now = @async.now()
+  let context = self.planning_evidence(now)
   let telemetry_samples = self.telemetry.map_or([], telemetry => {
     telemetry.snapshot().samples
   })
   {
-    registry: registry_evidence(snapshot, now, registry.requires_evaluation()),
+    ..context,
     nodes: [
       for heartbeat in self.store.heartbeats() => {
         let node = management_node(
@@ -230,7 +236,6 @@ async fn ApiService::deployment_planning_context(
         }
       }
     ],
-    available_secret_refs: self.available_secret_refs,
   }
 }
 

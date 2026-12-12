@@ -48,6 +48,7 @@ fn update_company_rollout(
     return (model, @rabbita.none)
   }
   let (action, body) = match message {
+    SelectNode(node_id) if !panel.available().any(option => option.node_id == node_id) => return (model, @rabbita.none)
     SelectNode(node_id) =>
       return (
         company_rollout_state(model, Some({ ..panel, node_id, })),
@@ -55,20 +56,13 @@ fn update_company_rollout(
       )
     SelectTemplate(template) =>
       return (
-        company_rollout_state(model, Some({ ..panel, template, })),
+        company_rollout_state(model, Some({ ..panel, template, }.select_target())),
         @rabbita.none,
       )
     Open(_) | Refresh | Poll => ("", "")
     Prepare => {
-      guard panel.status is Some(status) &&
-        status.candidate is None &&
-        !status.retiring &&
-        status.node_ids.contains(panel.node_id) &&
-        !status.occupied.contains(panel.node_id) &&
-        status.templates
-        .iter()
-        .find_first(item => item.selection() == panel.template)
-        is Some(template) else {
+      guard panel.available().any(target => target.node_id == panel.node_id) &&
+        panel.choice() is Some(template) else {
         return (model, @rabbita.none)
       }
       let payload : Json = {
@@ -119,7 +113,7 @@ fn update_company_rollout(
         } else {
           model.request("POST", base + ":" + action, body~, timeout_ms=40000)
         }
-        let value : @enterprise_ui.CompanyRolloutStatus = @json.from_json(
+        let value : @enterprise_ui.CompanyRolloutStatus = @enterprise_ui.decode_company_rollout(
           @json.parse(raw),
         )
         guard value.service_id == panel.service_id else {
@@ -199,7 +193,7 @@ fn apply_company_rollout(
       }
     Err(error) => { ..panel, error: Some(error), request: None, status: None, }
   }
-  let next_model = company_rollout_state(model, Some(next))
+  let next_model = company_rollout_state(model, Some(next.select_target()))
   if next.error is None &&
     next.status is Some({ candidate_state: "Starting", .. }) {
     (

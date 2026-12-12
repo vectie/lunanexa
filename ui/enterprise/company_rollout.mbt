@@ -1,6 +1,18 @@
 ///|
 #derive(Eq, FromJson)
+pub(all) struct CompanyTarget {
+  node_id : String
+  fit : String
+  cached : Bool
+  previous_seconds : Int32?
+}
+
+///|
+#derive(Eq, FromJson)
 pub(all) struct CompanyRolloutTemplate {
+  targets : Array[CompanyTarget]?
+  memory_mib : Int32?
+  artifact_bytes : Int64?
   template_id : String
   version : String
   model_alias : String
@@ -27,6 +39,16 @@ pub(all) struct CompanyRolloutStatus {
   candidate : CompanyCandidate?
   candidate_state : String
   templates : Array[CompanyRolloutTemplate]
+}
+
+///|
+/// The controller emits explicit null when there is no staged candidate.
+/// Derived optional object fields in MoonBit require omission in this case.
+pub fn decode_company_rollout(value : Json) -> CompanyRolloutStatus raise {
+  if value is Object(fields) && fields.get("candidate") is Some(Null) {
+    fields.remove("candidate")
+  }
+  @json.from_json(value)
 }
 
 ///|
@@ -62,6 +84,56 @@ pub fn CompanyRolloutTemplate::selection(
   self : CompanyRolloutTemplate,
 ) -> String {
   "\{self.template_id}@\{self.version}"
+}
+
+///|
+pub fn CompanyRolloutPanel::choice(self : CompanyRolloutPanel) -> CompanyRolloutTemplate? {
+  self.status.bind(status => status.templates.iter().find_first(item => item.selection() == self.template))
+}
+
+///|
+pub fn CompanyRolloutPanel::available(self : CompanyRolloutPanel) -> Array[CompanyTarget] {
+  guard self.status is Some(status) && !status.retiring && status.candidate is None &&
+    self.choice() is Some(choice) else { return [] }
+  choice.targets.unwrap_or([]).filter(target => target.fit == "Available" &&
+    status.node_ids.contains(target.node_id) && !status.occupied.contains(target.node_id))
+}
+
+///|
+pub fn CompanyRolloutPanel::select_target(self : CompanyRolloutPanel) -> CompanyRolloutPanel {
+  let options = self.available()
+  let node_id = if options is [only] { only.node_id }
+    else if options.any(item => item.node_id == self.node_id) { self.node_id } else { "" }
+  { ..self, node_id, }
+}
+
+///|
+fn company_placement_view(panel : CompanyRolloutPanel, locale : @i18n.Locale) -> @rabbita.Html {
+  guard panel.choice() is Some(template) else { return @html.nothing }
+  let options = template.targets.unwrap_or([])
+  if options.is_empty() { return @html.p(copy(locale,"Placement not confirmed. Refresh the service.","暂无预检结果，请刷新服务。")) }
+  @html.div([
+    ..options.map(target => {
+      let label = match target.fit {
+        "Available" => copy(locale,"Available","可部署")
+        "Interrupt" => copy(locale,"Requires stopping the current service. Recheck memory after stopping.","需中断当前服务，停机后须复核可用内存")
+        "Claimed" => copy(locale,"In use by another allocation","其他任务占用")
+        "Offline" => copy(locale,"No current heartbeat","心跳不可用")
+        "PairRequired" => copy(locale,"This template requires a pair","需要双机配方，当前仅支持单机候选")
+        "MemoryUnknown" => copy(locale,"Memory measurement unavailable","缺少内存实测")
+        "Memory" => copy(locale,"Insufficient memory","可用内存不足")
+        _ => copy(locale,"Template unavailable on this machine","配方与机器不兼容或未获批准")
+      }
+      @html.p(target.node_id + " · " + label)
+    }),
+    @controls.advanced(copy(locale,"Placement details","部署详情"), [
+      @html.p(template.memory_mib.map_or("—",m => m.to_string() + " MiB") + " · " +
+        copy(locale,"Model size ","模型大小 ") + template.artifact_bytes.map_or("—", n => (n / 1048576L).to_string() + " MiB")),
+      ..options.map(t => @html.p(t.node_id + " · " +
+        (if t.cached { copy(locale,"Verified cache","已验证缓存") } else { copy(locale,"Cache unconfirmed","缓存待确认") }) +
+        " · " + copy(locale,"Last deployment ","上次部署 ") + t.previous_seconds.map_or("—", n => n.to_string() + " s"))),
+    ]),
+  ])
 }
 
 ///|
@@ -125,46 +197,19 @@ fn company_rollout_panel(
                       ],
                     ),
                   ]),
-                  @html.label([
-                    @html.span(copy(locale, "Company machine", "企业机器")),
-                    @html.select(
-                      disabled=busy,
-                      on_change=text_command(emit, value => {
-                        CompanyRollout(SelectNode(value))
-                      }),
-                      [
-                        @html.option(
-                          value="",
-                          selected=panel.node_id == "",
-                          copy(locale, "Select a machine", "选择企业机器"),
-                        ),
-                        ..status.node_ids.map(id => {
-                          @html.option(
-                            value=id,
-                            selected=panel.node_id == id,
-                            disabled=status.occupied.contains(id),
-                            if status.occupied.contains(id) {
-                              id + copy(locale, " · In use", " · 使用中")
-                            } else {
-                              id
-                            },
-                          )
-                        }),
-                      ],
-                    ),
-                  ]),
+                  if panel.available().length() > 1 {
+                    @html.label([@html.span(copy(locale, "Company machine", "企业机器")),
+                      @html.select(disabled=busy,on_change=text_command(emit,value => CompanyRollout(SelectNode(value))),[
+                        @html.option(value="",selected=panel.node_id=="",copy(locale,"Select a machine","选择企业机器")),
+                        ..panel.available().map(item => @html.option(value=item.node_id,selected=panel.node_id==item.node_id,item.node_id)),
+                      ])])
+                  } else { @html.nothing },
+                  company_placement_view(panel, locale),
                 ]),
                 if status.retiring {
                   @html.p(
                     copy(
                       locale, "Waiting for the previous runtime to stop.", "上一版本正在释放资源。",
-                    ),
-                  )
-                } else if status.node_ids.all(id => status.occupied.contains(id)) {
-                  @html.p(
-                    copy(
-                      locale, "No idle machine. Stopping the current service interrupts all company calls. Stop it on the service card, then refresh.",
-                      "没有空闲机器。停机会中断企业调用，请先在服务卡确认停机，再刷新。",
                     ),
                   )
                 } else {
@@ -190,10 +235,7 @@ fn company_rollout_panel(
                   type_="button",
                   class="primary-button",
                   disabled=busy ||
-                    panel.template == "" ||
-                    panel.node_id == "" ||
-                    status.retiring ||
-                    status.occupied.contains(panel.node_id),
+                    !panel.available().any(target => target.node_id == panel.node_id),
                   on_click=command(emit, CompanyRollout(Prepare)),
                   copy(locale, "Deploy candidate", "部署候选"),
                 ),

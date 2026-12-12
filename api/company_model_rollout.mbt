@@ -15,6 +15,22 @@ priv struct CompanyModelPreparation {
 }
 
 ///|
+fn company_model_intent(template : @deployment.ModelServiceTemplate, key : String) -> @deployment.ModelServiceIntent {
+  {
+    version: @contracts.contract_version,
+    idempotency_key: key,
+    deployment_id: key,
+    template: { template_id: template.template_id, version: template.version },
+    replicas: 1,
+    data_class: template.data_policy.classification,
+    lease_duration_ms: 86400000L,
+    promote_when_ready: false,
+    topology_profile: None,
+    target_node_id: None,
+  }
+}
+
+///|
 async fn ApiService::company_model_prepare(
   self : ApiService,
   service_id : String,
@@ -65,19 +81,8 @@ async fn ApiService::company_model_prepare(
     "\{request.node_id}:\{request.template.template_id}:\{request.template.version}:\{identity}",
   )
   let key = "company-\{suffix[0:32]}"
-  let intent : @deployment.ModelServiceIntent = {
-    version: @contracts.contract_version,
-    idempotency_key: key,
-    deployment_id: key,
-    template: request.template,
-    replicas: 1,
-    data_class: template.data_policy.classification,
-    lease_duration_ms: 86400000L,
-    promote_when_ready: false,
-    topology_profile: None,
-    target_node_id: None,
-  }
-  let context = self.deployment_planning_context()
+  let intent = company_model_intent(template, key)
+  let context = self.planning_evidence(now)
   guard self.store
     .heartbeats()
     .iter()
@@ -522,6 +527,9 @@ async fn ApiService::company_rollout_view(
     }
   }
   let claims = store.services()
+  let previews = if templates.is_empty() { Map([]) } else {
+    self.company_placement_previews(service, templates, claims)
+  }
   let occupied = service.node_ids.filter(node => {
     claims.any(current => {
       current.holds_resources() && current.node_ids.contains(node)
@@ -560,6 +568,9 @@ async fn ApiService::company_rollout_view(
             "template_id": Json(template.template_id),
             "version": Json(template.version),
             "model_alias": Json(template.model_selector),
+            "targets": Json(previews.get((template.template_id, template.version)).unwrap_or([])),
+            "memory_mib": Json(template.resources.accelerator_memory_mib),
+            "artifact_bytes": Json(template.artifact.size_bytes),
           } : Json)
       }),
     ),

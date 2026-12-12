@@ -24,7 +24,7 @@ fn runtime_state(raw : String) -> @deployment.ServiceRuntimeState {
 ///|
 /// All lifecycle writers hold resource_mutex while checking and committing.
 /// Reservations remain the authority for company delivery budgets.
-async fn ApiService::check_service_resources(
+async fn ApiService::check_service_reservations(
   self : ApiService,
   candidate : @deployment.ModelServiceInstance,
 ) -> Unit {
@@ -55,6 +55,14 @@ async fn ApiService::check_service_resources(
       )
     }
   }
+}
+
+///|
+async fn ApiService::check_service_resources(
+  self : ApiService,
+  candidate : @deployment.ModelServiceInstance,
+) -> Unit {
+  self.check_service_reservations(candidate)
   if self.deployment_store is Some(store) {
     for current in store.services() {
       if @deployment.service_conflicts(candidate, current) {

@@ -155,7 +155,19 @@ async test "fixed company candidate stages on the selected node and cannot switc
     service.handle(Get, path, company_headers("other-admin"), "").status,
     404,
   )
-  assert_eq(service.handle(Get, path, admin, "").status, 200)
+  let preview = service.handle(Get, path, admin, "")
+  assert_eq(preview.status, 200)
+  assert_true(preview.body.contains("\"Available\""))
+  assert_true(preview.body.contains("\"Offline\""))
+  assert_false(preview.body.contains(template.artifact.uri))
+  assert_true(state.assignments().is_empty())
+  assert_true(deployments.company_model_rollout(old.service_id) is None)
+  let evidence = service.planning_evidence(now)
+  let node = management_node(state.heartbeats()[0], now, 60000L)
+  let empty = { ..node, memory_free_mib: 0, }
+  assert_eq(company_fit(template, evidence, empty, node.memory_free_mib, true), "Interrupt")
+  assert_eq(company_fit(template, evidence, empty, node.memory_free_mib, false), "Memory")
+  assert_eq(company_fit({ ..template, runtime: { ..template.runtime, supports_multi_node: true, }, }, evidence, node, node.memory_free_mib, false), "PairRequired")
   let prepared = service.handle(
     Post,
     path + ":prepare",
