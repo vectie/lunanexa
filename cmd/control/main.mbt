@@ -1701,6 +1701,10 @@ async fn main {
     }
     None => service
   }
+  let service = match @env.get_env_var("LUNANEXA_RECIPE_EVIDENCE_JSON") {
+    Some(raw) if raw != "" => service.with_recipe_evidence(raw)
+    _ => service
+  }
   let service = match @env.get_env_var("LUNANEXA_EXTERNAL_TEXT_ROUTE_JSON") {
     Some(raw) if raw != "" => {
       let route : ExternalTextRouteConfig = @json.from_json(@json.parse(raw))

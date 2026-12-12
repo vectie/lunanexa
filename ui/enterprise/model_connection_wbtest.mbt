@@ -325,6 +325,11 @@ test "configuration, examples and private QR share the active service budget" {
     deliveries: { ..base.deliveries, external_model: Some(live), },
   }
   assert_eq(connection_output_budget(state, "vision"), 16384)
+  let (window, limits) = connection_settings(state, "vision")
+  let qr = model_connection_import_json(public_maas_base_url(),"vision","redacted",window~,limits~,max_output_tokens=suggested_output(window,limits))
+  assert_true(qr is {"max_input_tokens":507904,"max_output_tokens":16384,"image_input":true,"max_input_bytes":1048576,..})
+  assert_false(qr is {"tool_calling":_,..})
+  assert_false(qr.stringify().contains("chat/completions"))
   let page = render(state)
   for
     value in [

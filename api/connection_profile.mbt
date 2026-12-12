@@ -1,31 +1,54 @@
 ///|
-/// Evidence from the approved artifact (Dec 5) and image test (Dec 9).
-/// The same server image can also run a text-only recipe.
-priv struct ImageEvidence {
+/// Deployment-owned test results. Capabilities are independent of the model
+/// family and do not grant permission to schedule or invoke a recipe.
+#derive(FromJson)
+priv struct RecipeEvidence {
   template_id : String
   version : String
   artifact : String
   image : String
+  image_input : Bool
+  tool_calling : Bool
 }
 
 ///|
-let image_evidence : Array[ImageEvidence] = [
-  {
-    template_id: "qwen4-35b-a3b-fp8-spark-vision",
-    version: "v1",
-    artifact: "sha256:ffc63b5e970d252c529cc90eeaba45f6479642feb99fb3f4fc3bc4f0d90b88c3",
-    image: "sha256:3d63256f793a48d9145acdf3c8adadbb31dfac0101debc84918d6ed488da9090",
-  },
-]
+priv struct ClientFeatures {
+  image : Bool
+  tools : Bool
+}
 
 ///|
-fn verified_image_input(template : @deployment.ModelServiceTemplate) -> Bool {
-  image_evidence.any(item => {
-    item.template_id == template.template_id &&
-    item.version == template.version &&
-    item.artifact == template.artifact.digest &&
-    item.image == template.runtime.image_digest
-  })
+let text_features : ClientFeatures = {image:false, tools:false}
+
+///|
+fn recipe_evidence(raw : String) -> Map[(String,String),RecipeEvidence] raise {
+  let records : Array[RecipeEvidence] = @json.from_json(@json.parse(raw))
+  let index = Map([])
+  for item in records {
+    let id = (item.template_id, item.version)
+    guard !index.contains(id) && item.template_id.trim() != "" &&
+      item.version.trim() != "" && @contracts.valid_sha256_digest(item.artifact) &&
+      @contracts.valid_sha256_digest(item.image) else {fail("invalid or duplicate recipe evidence")}
+    index[id] = item
+  }
+  index
+}
+
+///|
+/// Load operator-reviewed recipe capabilities once at controller startup.
+/// An empty array disables all optional feature recommendations.
+pub fn ApiService::with_recipe_evidence(self : ApiService, raw : String) -> ApiService raise {
+  {..self, recipe_evidence: recipe_evidence(raw),}
+}
+
+///|
+fn verified_features(
+  index : Map[(String,String),RecipeEvidence],
+  template : @deployment.ModelServiceTemplate,
+) -> ClientFeatures {
+  guard index.get((template.template_id,template.version)) is Some(item) &&
+    item.artifact == template.artifact.digest && item.image == template.runtime.image_digest else {return text_features}
+  {image:item.image_input,tools:item.tool_calling}
 }
 
 ///|
@@ -66,7 +89,7 @@ async fn ApiService::client_limits(
 fn add_connection_profile(
   value : Json,
   limits : (Int32, Int32)?,
-  image : Bool,
+  features : ClientFeatures,
   context : Int32?,
   revision~ : String?,
 ) -> Json {
@@ -74,7 +97,8 @@ fn add_connection_profile(
     fields["connection"] = {
       "input_bytes": Json(input),
       "output_tokens": Json(output),
-      "image": Json(image),
+      "image": Json(features.image),
+      "tools": Json(features.tools),
       "revision": Json(revision.unwrap_or("")),
       "context": Json(context.unwrap_or(0)),
     }

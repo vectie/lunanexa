@@ -15,8 +15,10 @@ fn model_connection_import_json(
   model : String,
   secret : String,
   max_output_tokens~ : Int32 = 16384,
+  window~ : Int32? = None,
+  limits~ : ClientLimits? = None,
 ) -> Json {
-  {
+  let fields : Map[String,Json] = {
     "version": "openai.connection.v1",
     "api": "chat.completions",
     "base_url": base_url,
@@ -24,6 +26,15 @@ fn model_connection_import_json(
     "model": model,
     "max_output_tokens": max_output_tokens,
   }
+  if input_tokens(window,max_output_tokens) is Some(input) {
+    fields["max_input_tokens"] = Json(input)
+  }
+  if limits is Some(profile) {
+    fields["max_input_bytes"] = Json(profile.input_bytes)
+    fields["image_input"] = Json(profile.image)
+    if profile.tools is Some(tools) {fields["tool_calling"] = Json(tools)}
+  }
+  Json::object(fields)
 }
 
 ///|
@@ -35,19 +46,23 @@ fn valid_connection_secret(secret : String) -> Bool {
 
 ///|
 fn model_connection_qr(
-  locale : @i18n.Locale,
+  state : EnterpriseState,
   model : String,
   secret : String,
-  _emit : @rabbita.Emit[EnterpriseMessage]?,
-  base_url~ : String = public_maas_base_url(),
-  max_output_tokens~ : Int32 = 16384,
+  trial : Bool,
 ) -> @rabbita.Html {
   guard valid_connection_secret(secret) else { return @html.nothing }
+  let locale = state.locale
+  let base_url = if trial { connection_base_url(state,model) } else { public_maas_base_url() }
+  let (window,limits) = if trial { (None,None) } else { connection_settings(state,model) }
+  let max_output_tokens = if trial { connection_output_budget(state,model) } else { suggested_output(window,limits) }
   let payload = model_connection_import_json(
     base_url,
     model,
     secret,
     max_output_tokens~,
+    window~,
+    limits~,
   ).stringify()
   guard payload.length() <= 1000 && payload.all(c => c <= '\u{7f}') else {
     return @html.p(
@@ -125,12 +140,6 @@ fn model_connection_qr_dialog(
   } else {
     public_maas_base_url()
   }
-  let max_output_tokens = if trial_connection {
-    connection_output_budget(state, value.model)
-  } else {
-    let (window, limits) = connection_settings(state, value.model)
-    suggested_output(window, limits)
-  }
   @html.div(class="modal-backdrop", [
     @html.section(
       class="confirmation-dialog account-dialog",
@@ -196,14 +205,7 @@ fn model_connection_qr_dialog(
         model_connection_value(state.locale, "API Base URL", base_url, emit),
         model_connection_value(state.locale, "Model ID", value.model, emit),
         if selected_key is Some(_) {
-          model_connection_qr(
-            state.locale,
-            value.model,
-            value.secret,
-            emit,
-            base_url~,
-            max_output_tokens~,
-          )
+          model_connection_qr(state,value.model,value.secret,trial_connection)
         } else {
           @html.nothing
         },

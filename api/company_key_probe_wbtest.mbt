@@ -69,7 +69,11 @@ test "promotion proof needs the expected answer and a complete generation" {
 
 ///|
 test "image proof is bound to the tested artifact, recipe and runtime" {
-  let item = image_evidence[0]
+  let raw : Json = {"template_id":"tested","version":"v1",
+    "artifact":"sha256:" + "a".repeat(64), "image":"sha256:" + "b".repeat(64),
+    "image_input":true,"tool_calling":false}
+  let records = recipe_evidence(Json([raw]).stringify())
+  let item = records[("tested","v1")]
   let base = machine_dedicated_template()
   let tested = {
     ..base,
@@ -78,10 +82,13 @@ test "image proof is bound to the tested artifact, recipe and runtime" {
     runtime: { ..base.runtime, image_digest: item.image, },
     artifact: { ..base.artifact, digest: item.artifact, },
   }
-  assert_true(verified_image_input(tested))
-  assert_false(verified_image_input({ ..tested, artifact: base.artifact, }))
-  assert_false(verified_image_input({ ..tested, version: "v2", }))
-  assert_false(verified_image_input({ ..tested, runtime: base.runtime, }))
+  assert_true(verified_features(records,tested).image)
+  assert_false(verified_features(records,tested).tools)
+  assert_false(verified_features(records,{ ..tested, artifact: base.artifact, }).image)
+  assert_false(verified_features(records,{ ..tested, version: "v2", }).image)
+  assert_false(verified_features(records,{ ..tested, runtime: base.runtime, }).image)
+  let duplicate = try Some(recipe_evidence(Json([raw,raw]).stringify())) catch { _ => None }
+  assert_true(duplicate is None)
 }
 ///|
 test "only a terminal dispatch fingerprint confirms the serving release" {

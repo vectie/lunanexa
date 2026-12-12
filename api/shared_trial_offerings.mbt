@@ -318,7 +318,7 @@ async fn ApiService::shared_trial_offering_view(
     None
   }
   let mut context = None
-  let mut image = false
+  let mut features = text_features
   let (model_alias, model_name, service_responding) = if operation
     is Some(operation) &&
     operation.plan.template is Some(template) {
@@ -329,7 +329,7 @@ async fn ApiService::shared_trial_offering_view(
         operation.deployment_id,
       )
       context = window
-      image = ready && verified_image_input(template)
+      if ready { features = verified_features(self.recipe_evidence,template) }
       ready
     } else {
       false
@@ -363,7 +363,7 @@ async fn ApiService::shared_trial_offering_view(
       "request_limit": "none",
     },
     limits,
-    image,
+    features,
     context,
     revision=operation.map(public_release),
   )

@@ -2864,22 +2864,7 @@ fn one_time_secret_dialog(
               "客户端连接二维码",
             ),
             [
-              model_connection_qr(
-                state.locale,
-                value.allowed_models[0],
-                value.secret,
-                emit,
-                base_url=if trial_model {
-                  connection_base_url(state, value.allowed_models[0])
-                } else {
-                  public_maas_base_url()
-                },
-                max_output_tokens=if trial_model {
-                  connection_output_budget(state, value.allowed_models[0])
-                } else {
-                  16384
-                },
-              ),
+              model_connection_qr(state,value.allowed_models[0],value.secret,trial_model),
             ],
           )
         } else {

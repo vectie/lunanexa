@@ -262,6 +262,7 @@ pub fn ApiService::with_personal_desktop_launches(Self, Array[PersonalDesktopLau
 pub fn ApiService::with_portal_store(Self, @vectie/lunanexa/portal/store.FilePortalStore) -> Self
 pub fn ApiService::with_private_cloud_workspace_access(Self, Bool) -> Self
 pub fn ApiService::with_provider_callback_secrets(Self, Map[String, String]) -> Self raise
+pub fn ApiService::with_recipe_evidence(Self, String) -> Self raise
 pub fn ApiService::with_reconciliation_only(Self, Bool) -> Self
 pub fn ApiService::with_registry(@vectie/lunanexa/store.FileStore, @registry.FileRegistry, @runtimes.OpenAiTextRuntime, String, String, String, String) -> Self
 pub fn ApiService::with_reservation_host(Self, @reservation_host.ReservationHost, Map[String, String]) -> Self

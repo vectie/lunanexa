@@ -6,6 +6,7 @@ pub(all) struct ClientLimits {
   context : Int32
   revision : String?
   image : Bool
+  tools : Bool?
 }
 
 ///|
@@ -15,6 +16,11 @@ fn suggested_output(window : Int32?, limits : ClientLimits?) -> Int32 {
     Some(n) if n > 0 => cap.min((n / 2).max(1))
     _ => cap
   }
+}
+
+///|
+fn input_tokens(window : Int32?, output : Int32) -> Int32? {
+  window.filter(total => total > output).map(total => total - output)
 }
 
 ///|
@@ -106,13 +112,13 @@ fn model_connection_guides(
         emit,
       ),
       model_connection_value(locale, "Model ID", model, emit),
-      if window is Some(total) && total > output {
+      if input_tokens(window,output) is Some(input) {
         model_connection_value(
           locale,
           copy(
             locale, "Input tokens including formatting", "输入 Token（含格式开销）",
           ),
-          (total - output).to_string(),
+          input.to_string(),
           emit,
         )
       } else {
@@ -131,6 +137,9 @@ fn model_connection_guides(
           copy(locale, "Image input off", "关闭图片输入")
         },
       ),
+      if limits is Some({tools: Some(true), ..}) {
+        @html.p(copy(locale, "Tool calling on", "开启工具调用"))
+      } else { @html.nothing },
     ]),
     @controls.advanced(
       copy(

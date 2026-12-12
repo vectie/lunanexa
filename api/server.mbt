@@ -160,6 +160,7 @@ pub struct ApiService {
   priv stream_replay_cache : StreamReplayCache
   priv model_observations : Map[String, ModelObservation]
   priv client_window : ClientWindow
+  priv recipe_evidence : Map[(String,String),RecipeEvidence]
   audit_mutex : @async.Mutex
   resource_mutex : @async.Mutex
   reservation_host : @reservation_host.ReservationHost?
@@ -282,6 +283,7 @@ pub fn ApiService::new(
     stream_replay_cache: { retained: Map([]), units: 0, },
     model_observations: Map([]),
     client_window: ClientWindow::new(),
+    recipe_evidence: Map([]),
     audit_mutex: Mutex(),
     resource_mutex: Mutex(),
     trial_account_mutex: Mutex(),
@@ -407,6 +409,7 @@ pub fn ApiService::with_registry(
     stream_replay_cache: { retained: Map([]), units: 0, },
     model_observations: Map([]),
     client_window: ClientWindow::new(),
+    recipe_evidence: Map([]),
     audit_mutex: Mutex(),
     resource_mutex: Mutex(),
     trial_account_mutex: Mutex(),
@@ -533,6 +536,7 @@ pub fn ApiService::with_services(
     stream_replay_cache: { retained: Map([]), units: 0, },
     model_observations: Map([]),
     client_window: ClientWindow::new(),
+    recipe_evidence: Map([]),
     audit_mutex: Mutex(),
     resource_mutex: Mutex(),
     trial_account_mutex: Mutex(),
@@ -661,6 +665,7 @@ pub fn ApiService::with_control_plane(
     stream_replay_cache: { retained: Map([]), units: 0, },
     model_observations: Map([]),
     client_window: ClientWindow::new(),
+    recipe_evidence: Map([]),
     audit_mutex: Mutex(),
     resource_mutex: Mutex(),
     trial_account_mutex: Mutex(),

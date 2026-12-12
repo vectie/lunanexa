@@ -818,8 +818,9 @@ async fn ApiService::model_service_portal_view(
         },
       },
       limits,
-      ready &&
-      store.template(revision.template).map_or(false, verified_image_input),
+      if ready && store.template(revision.template) is Some(template) {
+        verified_features(self.recipe_evidence, template)
+      } else { text_features },
       context,
       revision=Some(company_release(revision.assignment_id)),
     )
@@ -845,7 +846,7 @@ async fn ApiService::model_service_portal_view(
   add_connection_profile(
     Json(fields),
     limits,
-    false,
+    text_features,
     context,
     revision=Some(binding_release(instance)),
   )
