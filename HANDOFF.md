@@ -15,6 +15,11 @@ requires an explicit stop with interruption visible to the administrator.
 Readiness of a new serving revision and a successful public client request
 are separate checkpoints.
 
+At 91573fa the candidate check asks for OK but accepts any nonempty text
+from the expected artifact. The public probe checks the answer and the end
+of the stream. Keep this gap open until a wrong-answer fixture actually
+fails verification. See the [next product priorities](docs/WORKFLOW_REVIEW.md#lunanexa-下一轮产品优先级).
+
 Opening the keys page no longer starts issuance for the last rental. Keep
 the selected order ID, project and model bound through submission. An active
 order can still lack a current SSH handoff. A cached Ready delivery can expire

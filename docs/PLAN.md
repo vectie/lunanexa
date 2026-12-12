@@ -4,6 +4,24 @@
 
 Follow the [phased workflow plan and acceptance ledger](WORKFLOW_REVIEW.md).
 Record local regression evidence separately from a live company action or payment.
+The [next product priorities](WORKFLOW_REVIEW.md#lunanexa-下一轮产品优先级)
+start with assessing replacement feasibility before downtime, verifying
+the expected answer and completing the public test on the same service.
+
+## Delivery plan after 91573fa
+
+| Phase | Product decision | Exit evidence |
+| --- | --- | --- |
+| 1. Placement | Preview each permitted company target before downtime, then recheck live claims at execution. | Wrong topology and conflicting ownership block deployment. Forecasts distinguish measured values from unknowns. |
+| 2. Verification | Check the actual answer, then test the public connection from the same switch. | A wrong answer cannot authorize promotion. Retrying a failed stream does not repeat a successful paid completion. |
+| 3. Client settings | Derive client settings from versioned evidence, leases and actual serving limits. | Distinct models using the same image cannot inherit an image-input proof. Configurations preserve separate byte and token limits. |
+| 4. Operations | Connect user failures to scoped diagnostics and service performance. | Short and long requests can be compared separately. No background inference or raw conversation storage. |
+| 5. Delivery and sales | Keep the order, access evidence, project, charge and supplier costs traceable. | Expired handoffs are unavailable. Successful and replayed paid requests reconcile without invented margin. |
+| 6. Portals and acceptance | Prioritize customer tasks and operator exceptions in existing views. | Role and state tests, native workspace, browser packages, bilingual guides, release scans and remote main verification. |
+
+Track public release, real credentials, service interruptions, supplier charges and
+retention observations separately from automated tests. No new service, daemon
+or approval workflow is required.
 
 ## Portal simplification completion — 2026-11-08
 
