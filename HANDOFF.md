@@ -32,6 +32,15 @@ artifact and recipe version as well. Hosted settlement estimates compare
 like-for-like totals, using the original posted charges before adjustments.
 The supplier total stays in the operator form and is cleared on refresh.
 
+Busy builds exposed timing dependencies in the integration fixtures.
+The API package now runs at most two independent async cases on the same
+event loop. Within-scenario concurrency and production limits are unchanged.
+Cancellation waits for the upstream to receive the request. Each fixture
+request gets its own deadline and active simulated nodes renew heartbeats.
+Check waiver validity at the recorded issuance time. On PostgreSQL, verify
+exclusivity before closing the current leader, then wait for the server
+to release the advisory lock. The local close can return first.
+
 Opening the keys page no longer starts issuance for the last rental. Keep
 the selected order ID, project and model bound through submission. An active
 order can still lack a current SSH handoff. A cached Ready delivery can expire
