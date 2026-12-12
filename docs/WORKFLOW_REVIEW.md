@@ -19,7 +19,76 @@
 
 先做 1–3，再在相同授权和状态模型上做 4–6，最后串联 7–8。每阶段做定向检查，完成后跑原生全量、两端 JS 和文档检查。沿用现有部署、计费与审计记录，不引入第二套调度或常驻探测。发布只认正式站点，测试夹具不能替代上线回执。
 
+## 交付路径与反馈
+
+```mermaid
+flowchart LR
+  U["用户选择企业、项目、模型"] --> P["/user/ 模型卡"]
+  M["/mana/ 运维批准配方与分配资源"] --> S["服务归属和部署记录"]
+  P -->|企业管理员准备候选| S
+  S -->|当前实例、代次、路由| R["服务就绪判断"]
+  R -->|企业可见状态| P
+  R -->|受影响的服务和节点| M
+  P -->|选密钥、复制配置或扫码| C["兼容客户端"]
+  C -->|API 请求| G["鉴权、模型范围、租约、预算"]
+  G -->|平台和企业模型| A["服务路由与运行时"]
+  G -->|获授权的外部模型| B["上游 API 和已接受报价"]
+  A --> Z["推理结果、用量和审计回执"]
+  B --> Z
+  Z -->|输出或可查问题编号| C
+  Z -->|用量、价格、账单| P
+  Z -->|失败定位与去重统计| M
+  D["/docs/ 公开模板与客户端说明"] --> C
+```
+
+交付结果各有依据。租用机器要核对租约与访问凭据，工作区要核对交付实例和有效期，企业模型要核对当前运行版本。客户能拿到配置、运行时能回答、企业调用能入账，需要分别验证。
+
+## 实施结果
+
+| 阶段 | 已实现 | 如何复查 |
+|---|---|---|
+| 1 | 在模型卡复用当前组织的可用密钥。只测选中的模型，允许仅推理权限，失败保留成功阶段。空范围旧密钥不会因此获得共享模型权限。 | [连接动作](../ui/enterprise/key_cards.mbt) · [输出和断流](../api/company_key_probe_wbtest.mbt) |
+| 2 | 服务返回当前租约与全局策略共同允许的上限，连接示例和私密二维码读取同一配置。图片能力跟随验证过的运行时镜像。文档保留公开示例和验证版本。 | [服务配置](../api/connection_profile.mbt) · [双语指南检查](../docs-site/coursebook.test.mjs) |
+| 3 | 两端复用相同版本的路由、健康与模型观察。相同服务的并发读取共享结果 3 秒，最多保留 256 项。不会缓存用户权限或主动发推理。 | [状态读取](../api/model_observation.mbt) · [就绪用例](../api/model_service_readiness_wbtest.mbt) |
+| 4 | 企业管理员在用户端选择获批配方和空闲预留机，准备单机候选、实测、确认切换或放弃。恢复沿用原服务配置，可覆盖原多机组。运维端保留公共资源操作。 | [企业端](../cmd/enterprise/company_rollout.mbt) · [实例变化与冲突](../api/company_model_rollout_wbtest.mbt) |
+| 5 | 运维首屏按服务、代次和异常归并受影响对象，显示归属并进入节点或部署。主动停机不触发故障卡。 | [影响汇总](../ui/service_impact.mbt) · [资源归属](../cmd/console/node_ownership.mbt) |
+| 6 | 普通与流式推理失败可用同一格式的问题编号检索，区分审计写入成功与推理成功。当前页最多 25 条，诊断缺失也不显示成功。 | [故障关联](../api/runtime_diagnostics.mbt) · [检索回归](../api/operator_reads_wbtest.mbt) |
+| 7 | 切组织清理旧选择，专属订单显式发起并绑定项目和模型，失效交付不能继续操作。第三方报价展开后可用对应项目的密钥和普通调用示例。 | [订单](../api/machine_commerce_reconciler_wbtest.mbt) · [工作区](../ui/enterprise/delivery_test.mbt) · [报价](../ui/enterprise/hosted_api_offers_wbtest.mbt) |
+| 8 | 请求监控的折叠区汇总首用和七日复用。缺少样本显示横线。统计只返回计数与平均时长。 | [计算逻辑](../api/connection_outcomes.mbt) · [跨日、重试、换密钥和缺少回执](../api/connection_outcomes_wbtest.mbt) |
+
+### 为什么减少这些步骤
+
+| 问题 | 处理方式 |
+|---|---|
+| 可以直接删除 | 删除企业换模的旧运维操作入口、进入密钥页自动弹出的专属签发框、固定机器数量和重复说明。 |
+| 可以合并 | 两端读取相同就绪证据，客户端示例与二维码复用连接参数。共享模型不再要求用户凑齐两个别名才能测试。 |
+| 规则冲突 | 公共资源由运维操作，企业资源由所属企业管理员操作。用户看到的可用范围取决于授权、当前租约、实际服务和密钥。 |
+| 没有复用的经验 | 将旧版本仍在运行、断流、空范围、试用与企业同名、额度不足和租约过期写入回归用例。 |
+| 现在能低成本完成 | 在读请求监控首页时汇总已有审计和用量，读取状态不发模型请求。长上下文、图片和真实扣费只在相应能力变更时专项验证。 |
+| 从零设计会保留 | 继续使用现有服务归属、部署、计费及审计记录。各端按职责显示下一步，模型和客户端的特殊约束只进入对应配置或适配器。 |
+
+### 统计边界与运行成本
+
+只统计新版本可识别的 OpenAI 兼容客户端请求。企业、用户和模型组成一个样本，轮换密钥、同一工作负载重放不增加样本。平台自测、历史来源不明、无法关联到组织和项目的密钥不计。成功同时需要完成审计和同主体、同项目的用量记录。按北京时间判断跨日，只对首次成功已满 168 小时的样本统计窗口内另一天的成功。
+
+首用计时从可观察的最早请求证据到首次成功。成功请求有用量开始时间，失败只有结束回执。未进入运行时的配置错误、客户端是否实际收到最后一个字节、人工排障次数仍需试点记录。该统计不用于计费。首次无搜索的请求页按现有审计、密钥和用量记录线性汇总，筛选和后续翻页不重复统计。数据增长后先测读取耗时再决定是否增加索引。
+
+## 本轮验证
+
+| 范围 | 结果 |
+|---|---|
+| MoonBit 原生工作区 | `moon info`、`moon fmt`、原生检查含 `--deny-warn` 及完整 CLI 夹具。2,073 项测试通过。 |
+| 浏览器端 | 12 个 UI 包及 4 个入口的 JS 检查和 755 项测试通过。管理端、用户端、工作台和安装器发布包完成构建及摘要比对。 |
+| 文档 | 在隔离的文档测试服务器运行 `node --test docs-site/*.test.mjs`，启用 Chromium 浏览器用例，81 项通过，零跳过。 |
+| 发布检查 | 33 个隔离与响应扫描用例、14 个密钥扫描用例、产品依赖、镜像、身份入口与 LunaFlux 边界通过。回滚存档仍参与扫描。 |
+
+工作区依赖 MoonLeaf 仍引用已弃用的 `moonbit-community/flate@0.8.5`。该提示来自依赖解析，原生和 JS 的编译警告检查均通过。本轮未修改相邻仓库。
+
+本轮未发布到集群，未签发真实密钥、切换机器、创建订单或触发付费。以下历史验收只对应当时版本。
+
 ## 改动前的证据范围
+
+以下各节记录改动前的问题及设计依据。源码行号固定到改动前的版本，当前实现见上表。
 
 本次从工作系统审查中保留三条原则。一个事实由一个负责方维护。同一故障共用一次调查，保留各次尝试。每个“完成”都指明谁在什么条件下验证了什么。
 
@@ -27,7 +96,7 @@
 
 ## P0　让密钥的选择、配置和验证指向同一个模型
 
-**现状。** [模型发现](../api/access_http.mbt#L688)会按密钥范围过滤注册别名。[共享模型路由](../api/shared_trial_offerings.mbt#L195)另查组织、项目、额度类型和显式别名。12 月 9 日曾有一把未指定模型的密钥能列出 21 个别名，却无法调用其中的共享模型，见[密钥范围复盘](../HANDOFF.md#enterprise-key-scope--2026-12-09)。[密钥卡](../ui/enterprise/key_cards.mbt#L34)、[操作处理](../cmd/enterprise/trial_api_probe.mbt#L155)与[控制器检查](../api/company_key_probe.mbt#L62)均限制企业测试使用恰好两个显式模型。两次推理乘以两个模型共四次，先失败的模型会中断后续检查。
+**现状。** [模型发现](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/api/access_http.mbt#L688)会按密钥范围过滤注册别名。[共享模型路由](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/api/shared_trial_offerings.mbt#L195)另查组织、项目、额度类型和显式别名。12 月 9 日曾有一把未指定模型的密钥能列出 21 个别名，却无法调用其中的共享模型，见[密钥范围复盘](../HANDOFF.md#enterprise-key-scope--2026-12-09)。[密钥卡](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/ui/enterprise/key_cards.mbt#L34)、[操作处理](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/cmd/enterprise/trial_api_probe.mbt#L155)与[控制器检查](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/api/company_key_probe.mbt#L62)均限制企业测试使用恰好两个显式模型。两次推理乘以两个模型共四次，先失败的模型会中断后续检查。
 
 **建议路径。** 在 /user/ 的 MaaS 模型卡上选择「连接」→ 选择或创建兼容密钥 → 复制配置或测试当前模型。只剩一把匹配密钥时可预选，显示密钥或生成私密二维码仍须明确点击。保留现有「二维码 → 选密钥 → 显示」捷径。密钥页负责轮换、撤销和查历史。已可用的服务不必反复引导用户创建新密钥。
 
@@ -38,7 +107,7 @@
 
 ## P0　让两端对同一次服务状态给出一致结论
 
-**现状。** [12 月 8 日切换记录](evidence/public-qwen-company-glm-cutover-20261208.md#L114)出现过分配仍就绪而公网返回 503。当前[管理端投影](../api/model_services.mbt#L850)对已切换的企业版本按路由是否存在标记就绪，[企业端投影](../api/model_services.mbt#L759)还要核对[运行时健康和模型别名](../api/external_text.mbt#L383)。两者都不能证明具体密钥已从公网完成调用。管理首页[机群摘要](../ui/console.mbt#L3688)按实际总数判断，[部署检查](../ui/console.mbt#L3931)仍假设四台 DGX。
+**现状。** [12 月 8 日切换记录](evidence/public-qwen-company-glm-cutover-20261208.md#L114)出现过分配仍就绪而公网返回 503。当前[管理端投影](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/api/model_services.mbt#L850)对已切换的企业版本按路由是否存在标记就绪，[企业端投影](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/api/model_services.mbt#L759)还要核对[运行时健康和模型别名](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/api/external_text.mbt#L383)。两者都不能证明具体密钥已从公网完成调用。管理首页[机群摘要](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/ui/console.mbt#L3688)按实际总数判断，[部署检查](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/ui/console.mbt#L3931)仍假设四台 DGX。
 
 **建议路径。** 控制器按服务与当前运行版本汇总证据，两端各取有权查看的部分。保留已有签名、资源归属、代次检查和自动对账。历史成功附时间，过期或换版本后标为待验证。一个用户的密钥失效不能将整个平台标为故障。
 
@@ -50,23 +119,23 @@
 | 运行中，路由或模型检查失败 | 提示服务暂不可用，复制问题编号 | 查看最后成功时间、代次差异和受影响服务 |
 | 只有流式调用失败 | 标明普通请求结果，重测流式 | 以同一编号查失败阶段和经过时间 |
 
-复用[运行时分类](../api/runtime_diagnostics.mbt)和[已有告警去重](../notifications/store/store.mbt#L424)。同一服务版本的同一故障归并显示，持续失败保留次数和首次时间。不同租户的明细保持隔离。默认摘要使用当前受管清单和数据新鲜度，四节点检查只用于明确选择的验收环境。用户无需发送密钥、完整请求或提示词。
+复用[运行时分类](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/api/runtime_diagnostics.mbt)和[已有告警去重](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/notifications/store/store.mbt#L424)。同一服务版本的同一故障归并显示，持续失败保留次数和首次时间。不同租户的明细保持隔离。默认摘要使用当前受管清单和数据新鲜度，四节点检查只用于明确选择的验收环境。用户无需发送密钥、完整请求或提示词。
 
 按已有心跳和操作回执更新，多页面读取共享有期限的观察结果。避免每个浏览器会话各自对所有模型发请求。页面刷新、告警汇总和帮助文档均不触发推理。
 
 ## P0　补上企业管理员自主换模的中间步骤
 
-**现状。** [服务接口](../api/model_services.mbt#L610)允许企业管理员准备、验证、切换、丢弃及恢复候选，但读取完整候选详情的 GET 分支只对运维开放。[管理端开关](../api/model_services.mbt#L857)已关闭企业换模按钮，[企业端操作](../cmd/enterprise/company_model_actions.mbt#L80)目前接入启停和恢复。旧管理端有[候选操作面板](../ui/company_rollout.mbt#L68)。历史管理端换模和后来企业端恢复的验收，分别证明了不同阶段的能力。
+**现状。** [服务接口](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/api/model_services.mbt#L610)允许企业管理员准备、验证、切换、丢弃及恢复候选，但读取完整候选详情的 GET 分支只对运维开放。[管理端开关](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/api/model_services.mbt#L857)已关闭企业换模按钮，[企业端操作](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/cmd/enterprise/company_model_actions.mbt#L80)目前接入启停和恢复。旧管理端有[候选操作面板](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/ui/company_rollout.mbt#L68)。历史管理端换模和后来企业端恢复的验收，分别证明了不同阶段的能力。
 
 **建议路径。** /mana/ 负责公共机器、模板批准和企业预留归属。/user/ 的企业管理员在自己的服务上选择「更换模型」→ 查看可用配方、机器和中断影响 → 准备并验证 → 确认切换。普通成员只看结果。为企业端提供组织内、字段裁剪后的候选读取，复用现有部署记录，避免另一份任务状态。
 
-- 区分并行候选和同机替换。容量不足时先说明会中断哪些服务、哪些旧密钥不覆盖目标、能否恢复。多机配方作为一个资源组处理。当前[候选路径](../api/company_model_rollout.mbt#L18)按单节点准备，原有双机绑定恢复不能当作任意双机配方已受支持。
-- 启动后显示已有证据支持的阶段、耗时和失败点。刷新或重新登录可继续查看同一次操作。没有字节总量时不显示虚构百分比。复用[当前实例验证](../api/company_model_rollout.mbt#L365)，实例变化后旧验证失效。
+- 区分并行候选和同机替换。容量不足时先说明会中断哪些服务、哪些旧密钥不覆盖目标、能否恢复。多机配方作为一个资源组处理。当前[候选路径](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/api/company_model_rollout.mbt#L18)按单节点准备，原有双机绑定恢复不能当作任意双机配方已受支持。
+- 启动后显示已有证据支持的阶段、耗时和失败点。刷新或重新登录可继续查看同一次操作。没有字节总量时不显示虚构百分比。复用[当前实例验证](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/api/company_model_rollout.mbt#L365)，实例变化后旧验证失效。
 - 切换前验证候选，切换后单独核对公网入口。失败时展示最后有效版本和有权执行的恢复选项。保留企业归属、工作区、模型文件与原密钥范围。公共节点和其他企业不受影响。
 
 ## P1　把配置写一次，把经验变成回归用例
 
-[首次调用示例](../ui/enterprise/guidance.mbt#L36)在多模型密钥下可能退回通用工作负载接口。[接入提示](../ui/enterprise/model_connection.mbt#L43)统一要求关闭多模态。[企业二维码](../ui/enterprise/model_connection_qr.mbt#L112)默认输出为 16,384。[在线指南](https://suanli.kechuangfuwu.com:8443/docs/?page=client-api)仍以 GLM 和 TRAE 为主。[12 月 10 日实测](../HANDOFF.md#full-context-maas-request-path--2026-12-10)已覆盖两款模型的长输入及部分客户端能力。
+[首次调用示例](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/ui/enterprise/guidance.mbt#L36)在多模型密钥下可能退回通用工作负载接口。[接入提示](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/ui/enterprise/model_connection.mbt#L43)统一要求关闭多模态。[企业二维码](https://github.com/vectie/lunanexa/blob/ab247c98420569cea5a458354b81c33c077da365/ui/enterprise/model_connection_qr.mbt#L112)默认输出为 16,384。[在线指南](https://suanli.kechuangfuwu.com:8443/docs/?page=client-api)仍以 GLM 和 TRAE 为主。[12 月 10 日实测](../HANDOFF.md#full-context-maas-request-path--2026-12-10)已覆盖两款模型的长输入及部分客户端能力。
 
 从已批准的服务能力、当前租约和客户端兼容记录推导连接信息。模型能力、客户端支持、用户权限分别记录。示例沿用所选服务协议和别名。公开文档只读脱敏模板，账号页才处理私密配置。保留 MoonGate 与各客户端的协议适配职责，GPU 节点不引入客户端逻辑。
 
@@ -85,7 +154,7 @@
 
 延用[门户验收台账](PORTAL_SIMPLIFICATION.md#L1473)和[发布标准](RELEASE_ACCEPTANCE.md)，未取得真实回执的项目保持待验。跨页面只携带当前主体有权读取的引用。异常时由责任方处理，用户回到原操作继续。
 
-## 先做一个可衡量的试点
+## 发布后试点
 
 选同一企业的管理员和普通成员，完成接入、次日复用、一次受控换模后的再连接。先记录现状，再对照改动。复用现有脱敏回执，排除平台自测、重试和重放。无法识别的客户端或人工协助次数记为未知。
 

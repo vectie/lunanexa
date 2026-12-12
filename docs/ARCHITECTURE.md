@@ -2,6 +2,20 @@
 
 ## Bounded operator projections
 
+The [workflow diagram and evidence ledger](WORKFLOW_REVIEW.md) trace the
+customer request, operator controls, service ownership, runtime, accounting
+and feedback to each portal. Reconciliation owns the service record. Reads
+share current route observations for at most three seconds, bounded to 256
+entries. Instance, revision, route, tenant and artifact changes separate
+observations. Authorization, dispatch and promotion recheck their inputs.
+Portal refreshes perform no test generation.
+
+Client adoption is derived on the unfiltered first receipt page from existing
+audit, credential and usage projections. Collecting relevant usage under the
+commercial mutex avoids copying and sorting all business records. Grouping
+runs after the lock is released. This costs a linear scan on that read and
+adds no inference-time analytics writes or persistent client identifiers.
+
 Operator lists use the shared `operator_read` wire envelope and controller-owned
 read projections. Filtering and the 25-row window precede expensive access-record
 projection and JSON transfer. The browser keeps only the visible table window,

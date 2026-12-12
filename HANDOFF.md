@@ -2,12 +2,29 @@
 
 ## 2026-12-12 · Customer and operator workflow review
 
-See the [workflow review](docs/WORKFLOW_REVIEW.md) before changing key tests,
-service readiness or company rollouts. The enterprise test assumes exactly
-two aliases. Operator and customer readiness use different evidence for an
-active replacement. Enterprise restore was exercised, but that result cannot
-establish a complete owner-driven candidate switch. Track those three outcomes
-separately. This review checked public assets and source only.
+The [workflow review](docs/WORKFLOW_REVIEW.md) records the original gaps and
+the eight implementation phases. Keep the model selected for the test separate
+from the size of the key scope. A successful HTTP status can still carry an
+incomplete stream. Audit acceptance can record a failed inference. Do not
+count a portal probe, replay or missing usage receipt as a new adoption.
+
+Customer and operator reads now share a short-lived, versioned observation.
+Only the owner administrator prepares, verifies or promotes a company model.
+Changing the candidate invalidates a pending action. An occupied machine
+requires an explicit stop with interruption visible to the administrator.
+Readiness of a new serving revision and a successful public client request
+are separate checkpoints.
+
+Opening the keys page no longer starts issuance for the last rental. Keep
+the selected order ID, project and model bound through submission. An active
+order can still lack a current SSH handoff. A cached Ready delivery can expire
+before its next reconciliation.
+
+The scanner previously treated a retained copy of the Kubernetes journal as
+a public response. Retained LunaNexa modules under output now receive the same
+private adapter check while all files and public fields stay in the scan.
+This pass used local fixtures and public assets. Live replacement, paid calls
+and a full seven-day customer cohort remain separate release evidence.
 
 ## 2026-12-07 · Identity TLS and node overlay recovery
 

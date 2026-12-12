@@ -38,6 +38,14 @@ search, person or session cannot replace the current page. These POST endpoints
 are reads during reconciliation and do not create operator mutation-audit events.
 Ordinary request monitoring remains enabled.
 
+The unfiltered first page of `request-receipts` can include aggregate first
+success and seven-day reuse counts. A successful sample requires a completed
+invocation and a matching usage observation. The grouping uses organization,
+subject and model across key rotations. Probes and unclassified history are
+excluded. No sample means unknown. A runtime failure reference of the form
+`runtime-<16 hex digits>` is searchable by audit readers. A missing diagnostic
+does not change the recorded outcome.
+
 The account console submits its reviewed `AccountView` as `expected_account`
 on activate, suspend, revoke and role changes. A stale view returns
 `409 AccountChanged` before credential revocation or a state write. Legacy
@@ -110,6 +118,32 @@ serving revision until an explicit switch. The inference proof applies to the
 exact candidate instance. Stopping a candidate or replacing a serving revision
 does not release the company's node allocation. Company-visible models and
 credential issuance use the serving revision under the selected organization.
+
+The owning administrator reads
+`GET /v1/portal/self/model-services/{service_id}/rollout` for the selected
+company. The projection includes machine choices, occupancy, approved template
+references, the active alias and the current candidate state. It omits runtime
+origins, credentials and deployment internals. The operator view supports
+inspection. Only the company administrator can submit `rollout:prepare`,
+`rollout:verify`, `rollout:promote` and `rollout:discard` under the portal path.
+Preparation takes one assigned machine and a versioned template. The other
+three actions carry the displayed `candidate_ref`. Changing the running
+instance invalidates its inference proof.
+
+An explicit `POST /v1/portal/self/api-keys/{key_id}:test` selects one
+authorized company or shared alias in `model`. The public HTTPS check lists
+models only when permitted, then checks an ordinary completion and a completed
+stream. It returns completed stages and stops on the first failure. Both
+inference calls follow normal charging and quota rules. The optional
+`lunanexa_probe` flag classifies portal self-tests in adoption metrics only.
+Hosted offers use their own project and price selection and receive no
+automatic calls.
+
+Dedicated access opened from an order carries `expected_order_id` on the
+existing self-service key request. A missing, expired or incompatible order
+cannot silently use a different entitlement. The active order must belong
+to the subject and organization and match the project, model and ready
+deployment. Issuance is capped by the remaining rental term.
 
 The enterprise portal offers **Restore** when a serving revision replaced an
 adopted binding with a configured text route. `POST /{service_id}/rollout:restore`
