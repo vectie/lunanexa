@@ -187,6 +187,29 @@ test "several projects require a choice and real client receipts are release spe
   let result = render(platform)
   assert_true(result.contains("Platform test passed"))
   assert_false(result.contains("Last successful client call"))
+  let legacy = { ..model, connection: None, }
+  let unversioned = {
+    ..platform,
+    deliveries: {
+      ..platform.deliveries,
+      external_model: Some(legacy),
+      shared_models: [legacy],
+    },
+    company_probe: platform.company_probe.map(p => {
+      ..p,
+      revision: "",
+      summary: "Chat and stream passed · release unknown",
+    }),
+  }
+  let direct = render(unversioned)
+  assert_true(direct.contains("release unknown"))
+  assert_false(direct.contains("Platform test passed"))
+  assert_false(direct.contains("Last successful client call"))
+  assert_false(
+    render({ ..platform, company_probe: unversioned.company_probe, }).contains(
+      "release unknown",
+    ),
+  )
   assert_false(
     render(platform.update(ModelDesk(ChooseKey(key.key_id)))).contains(
       "Platform test passed",

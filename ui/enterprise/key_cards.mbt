@@ -196,7 +196,7 @@ fn matching_probe(
   state.company_probe.filter(p => {
     p.key_id == key &&
     p.model == model &&
-    (p.revision != "" || (!p.retry_stream && !p.passed)) &&
+    (p.revision != "" || !p.retry_stream) &&
     p.revision == company_probe_revision(state, model, key_id=Some(key))
   })
 }
@@ -292,13 +292,13 @@ fn company_probe_button(
       @html.div(attrs=@html.Attrs::build().role("status"), [
         @html.p(
           class=if result.passed { "success-message" } else { "error-message" },
-          if result.passed && on_sheet {
+          if result.passed && on_sheet && result.revision != "" {
             copy(state.locale, "Platform test passed", "平台测试通过")
           } else {
             result.summary
           },
         ),
-        if result.passed && on_sheet {
+        if result.passed && on_sheet && result.revision != "" {
           @controls.advanced(
             copy(state.locale, "Test details", "测试详情"),
             [@html.p(result.summary)],

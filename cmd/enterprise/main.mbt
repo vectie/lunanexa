@@ -5698,6 +5698,7 @@ fn update_message(
         model_connection_import: None,
         revealed_api_key: None,
         company_probe: portal.company_probe.filter(probe => {
+          probe.revision != "" &&
           fresh.any(k => {
             k.key_id == probe.key_id &&
             @enterprise_ui.company_probe_eligible(portal, probe.model, k)

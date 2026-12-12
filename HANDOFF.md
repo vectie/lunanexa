@@ -32,6 +32,22 @@ LunaFlux requires the exact UTF-8 Content-Length and a terminal stop-prefix
 tail appended once. Preserve mixed CRLF and LF endings in the three HTTP
 fixtures. Those captures use an echo worker and grant no deployment authority.
 
+## 2026-12-13 · Portal rollout and mixed controller versions
+
+The older company test endpoint ignores the selected alias and probes both
+models on a two-model key. Check for a service revision before calling it.
+Without a revision, use the saved key on the same-origin inference routes
+without session cookies. Test only the chosen alias. Require a valid answer,
+a matching stream, a stop and the end marker. Clear unversioned evidence
+when keys refresh. Never infer a client call or a serving revision from it.
+
+A model can remain discoverable while its runtime is stopped. In this case
+the desktop runner waited until the test deadline, while an ordinary request
+returned HTTP 503 almost immediately. Check the actual serving process and
+the public route alongside the key grants. Record them separately in the
+[verification ledger](docs/UX_REDESIGN_PLAN.md). A static release can be
+rolled independently of the single-replica control plane.
+
 ## 2026-12-13 · Member connection and operator handoff
 
 The [UX plan and verification ledger](docs/UX_REDESIGN_PLAN.md) tracks the
