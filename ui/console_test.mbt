@@ -201,6 +201,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
     node_ownership: Map([]),
     serving: [],
     workflow_counts: Map([]),
+    release_timings: [],
     remote_list_pages: Map([]),
     account_choices: None,
     access_organizations: [],
@@ -2793,6 +2794,7 @@ test "request summary separates a zero return rate from an immature cohort" {
   let base = console_state(Requests)
   let counted = {
     ..base,
+    release_timings: [{model:"sample", revision:"1234566789abcdef",counts:{"latency_short_count":1,"latency_short_rate_tenths":253}}],
     workflow_counts: {
       "connection_attempts": 5,
       "connection_successes": 3,
@@ -2809,6 +2811,8 @@ test "request summary separates a zero return rate from an immature cohort" {
   }
   let html = @ui.render(counted)
   assert_true(html.contains("Client connections"))
+  assert_true(html.contains("1234566789abcdef"))
+  assert_true(html.contains("25.3"))
   assert_true(html.contains("1 / 21"))
   assert_true(html.contains("2.5 s"))
   assert_false(@ui.render(base).contains("Client latency"))

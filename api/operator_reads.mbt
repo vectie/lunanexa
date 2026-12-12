@@ -40,8 +40,10 @@ fn operator_page_reply(
   offset : Int32,
   fingerprint : String,
   summary~ : Map[String, Int32] = Map([]),
+  release_timings~ : Array[@operator_read.ReleaseTiming]? = None,
 ) -> HttpReply {
   let page : @operator_read.ReadPage = {
+    release_timings,
     items,
     total,
     page: offset / 25,
@@ -180,12 +182,11 @@ async fn ApiService::handle_operator_reads(
       current.map(event => Json(event))
     }
     let summary : Map[String, Int32] = Map([])
-    if query.list == "request-receipts" && query.cursor == "" && search == "" {
+    let overview = query.list == "request-receipts" && query.cursor == "" && search == ""
+    if overview {
       self.client_window.summarize(summary)
     }
-    if query.list == "request-receipts" &&
-      query.cursor == "" &&
-      search == "" &&
+    if overview &&
       self.access_store is Some(access) &&
       self.management_database is Some(_) &&
       events.any(event => event.correlation_receipt.contains(":openai-client-")) {
@@ -212,6 +213,7 @@ async fn ApiService::handle_operator_reads(
       offset,
       fingerprint,
       summary~,
+      release_timings=if overview {Some(self.client_window.by_release())} else {None},
     )
   }
   guard self.account_store is Some(accounts) &&

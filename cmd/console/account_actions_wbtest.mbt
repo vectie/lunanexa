@@ -256,6 +256,7 @@ test "account confirmation binds the row and its lifecycle until the requested c
       previous_cursor: "",
       next_cursor: "",
       summary: Map([]),
+      release_timings: None,
     },
   }
   assert_eq(merge_operator_page(completed.console, page).accounts, [current])

@@ -2117,6 +2117,7 @@ pub(all) struct ConsoleState {
   node_ownership : Map[String, String]
   serving : Array[ServiceAllocation]
   workflow_counts : Map[String, Int32]
+  release_timings : Array[@operator_read.ReleaseTiming]
   storage_nodes : Array[StorageNodeRow]
   models : Array[ModelRow]
   deployments : Array[DeploymentRow]
@@ -2434,6 +2435,7 @@ pub fn default_state() -> ConsoleState {
     node_ownership: Map([]),
     serving: [],
     workflow_counts: Map([]),
+    release_timings: [],
     remote_list_pages: Map([]),
     account_choices: None,
     access_organizations: [],
@@ -3042,6 +3044,7 @@ pub fn demo_state() -> ConsoleState {
     node_ownership: Map([]),
     serving: [],
     workflow_counts: Map([]),
+    release_timings: [],
     remote_list_pages: Map([]),
     account_choices: None,
     access_organizations: [

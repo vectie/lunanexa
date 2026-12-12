@@ -273,6 +273,7 @@ test "membership confirmation follows the selected company and preserves its con
     previous_cursor: "",
     next_cursor: "",
     summary: Map([]),
+    release_timings: None,
   }
   let refreshed = merge_operator_page(resolved.console, {
     kind: AccessRecords,

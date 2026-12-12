@@ -1474,6 +1474,7 @@ async fn load_console(
     node_ownership,
     serving,
     workflow_counts: Map([]),
+    release_timings: [],
     cluster_snapshot_stale: observations is None,
     storage_nodes,
     models,
@@ -2896,6 +2897,7 @@ fn merge_loaded_console(
     audit: current.audit,
     request_details: current.request_details,
     workflow_counts: current.workflow_counts,
+    release_timings: current.release_timings,
     requests: {
       ..loaded.requests,
       count: current.requests.count,

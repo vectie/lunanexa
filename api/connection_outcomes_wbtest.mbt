@@ -203,6 +203,8 @@ test "client timing separates images and long inputs, drops old samples and excl
   )
   let window = ClientWindow::new()
   let sample : ClientTiming = {
+    release: Some(("approved","A")),
+    output: 10,
     category: "short",
     stream: false,
     failed: false,
@@ -223,4 +225,11 @@ test "client timing separates images and long inputs, drops old samples and excl
   assert_true(counts.get("latency_short_first") is None)
   assert_true(counts.get("latency_long_count") is None)
   assert_eq(timing_p95([ for i in 1..<=20 => i.to_int64() ]), 19)
+  window.append({..sample, release: Some(("approved","B")), failed:true,})
+  let rows = window.by_release()
+  assert_eq(rows.length(),2)
+  assert_eq(rows[0].counts["latency_short_count"],255)
+  assert_eq(rows[0].counts["latency_short_rate_tenths"],2500)
+  assert_eq(rows[1].counts["latency_short_failed"],1)
+  assert_false(rows[1].counts.contains("latency_short_total"))
 }

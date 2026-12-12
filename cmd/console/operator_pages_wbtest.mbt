@@ -18,6 +18,7 @@ test "remote page outcomes reject old search person and session and retain off-p
       previous_cursor: "",
       next_cursor: "",
       summary: Map([]),
+      release_timings: None,
     },
   }
   let (next, _) = update_live(

@@ -56,6 +56,7 @@ async test "grant revocation needs the matching committed row and reconciles onl
       previous_cursor: "",
       next_cursor: "",
       summary: Map([]),
+      release_timings: None,
     }
     Json(page).stringify()
   }
@@ -237,6 +238,7 @@ test "grant confirmation fences stale rows and only retries a read" {
       previous_cursor: "",
       next_cursor: "",
       summary: Map([]),
+      release_timings: None,
     },
   }
   assert_eq(merge_operator_page(completed.console, read).access_grants, [

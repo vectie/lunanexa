@@ -3166,7 +3166,7 @@ async fn ApiService::invoke_workload(
           completed - effective_started,
         )
       }
-      self.record_client_timing(request, response)
+      self.record_client_timing(request, response, evidence)
       if self.bill_or_retry_reply(request, response, authority) is Some(reply) {
         return reply
       }
@@ -3235,7 +3235,7 @@ async fn ApiService::invoke_workload(
   if hosted is None {
     self.complete_admission(request.workload_id, completed - effective_started)
   }
-  self.record_client_timing(request, response)
+  self.record_client_timing(request, response, evidence)
   if self.bill_or_retry_reply(request, response, authority) is Some(reply) {
     return reply
   }
@@ -3900,7 +3900,7 @@ async fn ApiService::stream_workload(
           completed - effective_started,
         )
       }
-      self.record_client_timing(request, response)
+      self.record_client_timing(request, response, evidence)
       if self.bill_or_retry_reply(request, response, authority) is Some(reply) {
         connection.write_string("data: \{reply.body}\n\n") catch {
           _ => ()
@@ -3994,7 +3994,7 @@ async fn ApiService::stream_workload(
       hosted_terms?,
     )
   })
-  self.record_client_timing(request, response)
+  self.record_client_timing(request, response, evidence)
   let receipt_committed = @async.now()
   if openai is Some(context) {
     let stream_replay = match
