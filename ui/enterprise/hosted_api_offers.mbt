@@ -220,59 +220,78 @@ fn hosted_api_request_price(
 }
 
 ///|
-fn hosted_offer_connection(
+fn hosted_active_keys(
   state : EnterpriseState,
   offer : @commercial.HostedApiOffer,
-  emit : @rabbita.Emit[EnterpriseMessage]?,
-) -> @rabbita.Html {
-  let locale = state.locale
+) -> Array[ApiCredentialView] {
   let projects = hosted_api_billing_projects(state, offer.model_alias)
   guard !projects.is_empty() &&
     hosted_api_offer_effective(offer, state.machine_access.now_unix_ms) &&
     state.membership is Some(membership) &&
     selected_organization_header(state) == Some(membership.organization_id) else {
-    return @html.nothing
+    return []
   }
-  let keys = state.api_keys.filter(key => {
+  state.api_keys.filter(key => {
     key.organization_id == Some(membership.organization_id) &&
     key.allowed_models.contains(offer.model_alias) &&
     key.maximum_requests > 0L &&
     projects.any(project => key.project_id == Some(project.project_id)) &&
     connection_key_active(state, offer.model_alias, key)
   })
-  if keys.is_empty() {
-    return @html.nothing
+}
+
+///|
+/// Only users with a live, funded project key enter here. The provider's
+/// published terms do not establish a context window or a free test.
+fn hosted_model_detail(
+  state : EnterpriseState,
+  offer : @commercial.HostedApiOffer,
+  emit : @rabbita.Emit[EnterpriseMessage]?,
+) -> @rabbita.Html {
+  let locale = state.locale
+  let client = state.model_desk.client
+  let limits : ClientLimits = {
+    input_bytes: offer.maximum_input_bytes,
+    output_tokens: offer.maximum_output_tokens,
+    context: 0,
+    tools: None,
+    revision: None,
+    image: false,
   }
-  @html.div(
-    [
-      ..keys.map(key => {
-        @html.div([
-          @html.strong(key.display_name + " · " + key.project_id.unwrap_or("")),
-          saved_api_key_controls(state, key, emit),
-        ])
-      }),
-      model_connection_example(
-        locale,
-        copy(locale, "Call example", "调用示例"),
-        model_api_example(
-          public_maas_base_url(),
-          offer.model_alias,
-          max_tokens=offer.maximum_output_tokens.min(1024),
-        ),
-        emit,
-      ),
-      if billing_membership(state) is Some(_) {
-        @html.button(
-          type_="button",
-          class="quiet-button",
-          on_click=command(emit, Navigate(Costs)),
-          enterprise_copy(locale, UsageCosts),
-        )
-      } else {
-        @html.nothing
-      },
-    ],
-  )
+  @html.section(class="connection-sheet", [
+    @html.div(class="desk-heading", [
+      @html.h2(offer.display_name),
+      @html.span(offer.publisher),
+      @html.strong(hosted_api_request_price(locale, offer)),
+    ]),
+    client_picker(locale, client, emit),
+    client_settings(locale, client, None, Some(limits), emit),
+    model_connection_value(locale, "Model ID", offer.model_alias, emit),
+    connection_key_actions(
+      state,
+      offer.model_alias,
+      false,
+      hosted_active_keys(state, offer),
+      emit,
+      hosted=true,
+    ),
+    connection_help(locale, client, offer.model_alias, None, Some(limits), emit),
+    @html.p(
+      copy(locale, "Concurrent requests", "并发请求") +
+      " · " +
+      offer.maximum_concurrent_requests.to_string(),
+    ),
+    if billing_membership(state) is Some(_) {
+      @html.button(
+        type_="button",
+        class="quiet-button",
+        on_click=command(emit, Navigate(Costs)),
+        enterprise_copy(locale, UsageCosts),
+      )
+    } else {
+      @html.nothing
+    },
+  ])
 }
 
 ///|
@@ -318,7 +337,6 @@ fn hosted_api_offer_row(
           @html.dd(offer.maximum_concurrent_requests.to_string()),
         ]),
       ]),
-      hosted_offer_connection(state, offer, emit),
     ]),
     @html.div(class="hosted-api-offer-actions", [
       @controls.icon_button(
@@ -352,7 +370,11 @@ fn hosted_api_offers_view(
   let locale = state.locale
   let can_issue = can_create_hosted_api_key(state)
   match state.hosted_api_offers {
-    Offers(catalog) if !catalog.offers.is_empty() =>
+    Offers(catalog) => {
+      let available = catalog.offers.filter(offer => {
+        hosted_active_keys(state, offer).is_empty()
+      })
+      guard !available.is_empty() else { return @html.nothing }
       @html.section(
         class="request-history hosted-api-catalog",
         [
@@ -360,7 +382,7 @@ fn hosted_api_offers_view(
           @html.style_tag(
             ".hosted-api-catalog h2{margin:0 0 .6rem}.hosted-api-offer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:.5rem;padding:.35rem 0;border-top:1px solid var(--line)}.hosted-api-offer summary{min-height:44px;padding:.65rem .3rem;cursor:pointer}.hosted-api-offer-line{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:.35rem 1rem;padding-left:.25rem;max-width:calc(100% - 1.5rem)}.hosted-api-offer-line code{overflow-wrap:anywhere}.hosted-api-offer-limits{display:flex;flex-wrap:wrap;gap:.75rem 1.5rem;margin:0 0 .6rem 1.25rem}.hosted-api-offer-limits dt{color:var(--muted)}.hosted-api-offer-limits dd{margin:0}.hosted-api-offer-actions{display:flex;align-items:center;gap:.25rem}@media(max-width:440px){.hosted-api-offer{grid-template-columns:minmax(0,1fr);gap:.15rem}.hosted-api-offer-actions{justify-content:flex-end}}",
           ),
-          ..catalog.offers.map(offer => {
+          ..available.map(offer => {
             let authorized = can_issue &&
               catalog.billing_projects
               .get(offer.model_alias)
@@ -369,6 +391,7 @@ fn hosted_api_offers_view(
           }),
         ],
       )
+    }
     Unavailable | Retrying =>
       @html.section(class="request-history hosted-api-catalog", [
         @html.div(class="section-heading", [

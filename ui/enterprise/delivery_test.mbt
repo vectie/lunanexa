@@ -419,7 +419,7 @@ test "company machines prompt each colleague to activate their own workspace" {
 
 ///|
 test "shared external GLM stop belongs to company administrator in MaaS" {
-  let state = @enterprise.default_state(100L)
+  let state = @enterprise.demo_state()
   let shared : @enterprise.ExternalModelServiceView = {
     model_alias: "glm-5.3.flash",
     state: "Running",
@@ -441,10 +441,10 @@ test "shared external GLM stop belongs to company administrator in MaaS" {
   assert_true(owner.contains("Stop service"))
   assert_true(owner.contains("Running"))
   assert_true(owner.contains("/user/v1"))
-  assert_true(owner.contains("Public API (OpenAI compatible)"))
-  assert_true(owner.contains("Copy model name"))
+  assert_true(owner.contains("OpenAI API"))
+  assert_true(owner.contains("Copy Model ID"))
   assert_true(owner.contains("Context: 64K"))
-  assert_true(owner.contains("Copy API endpoint"))
+  assert_true(owner.contains("Copy Base URL"))
   let confirm = panel.update(RequestStopExternal)
   assert_true(
     @enterprise.render({ ..state, route: Models, deliveries: confirm, }).contains(

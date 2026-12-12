@@ -20,9 +20,9 @@ test "enterprise portal separates customer requests from operator assignment" {
   assert_false(models.contains("65536 MiB"))
   assert_false(models.contains("/data/models"))
   assert_true(models.contains("Usage &amp; costs"))
-  assert_true(models.contains("IaaS · Compute"))
-  assert_true(models.contains("MaaS · Model services"))
-  assert_true(models.contains("Orders &amp; contracts"))
+  assert_true(models.contains(">Compute</button>"))
+  assert_true(models.contains(">Models</button>"))
+  assert_true(models.contains(">Orders &amp; documents</button>"))
   assert_true(models.contains("aria-current=\"page\""))
   assert_true(models.contains("prefers-reduced-motion:reduce"))
 }

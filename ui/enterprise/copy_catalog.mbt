@@ -9,7 +9,6 @@ priv enum EnterpriseCopyMessage {
   ManagedRequests
   Notifications
   UsageCosts
-  ModelCatalog
   Webide
   MyMachine
   OrdersDocuments
@@ -34,7 +33,6 @@ priv enum EnterpriseCopyMessage {
   NodeReserved
   Rejected
   Cancelled
-  Enterprise
   EnterpriseNavigation
   SelectOrganization
   InterfaceLanguage
@@ -179,7 +177,6 @@ priv enum EnterpriseCopyMessage {
   Spend
   Status
   SharedModelCatalog
-  NoApprovedModelsAreEntitledFor
   DesktopClient
   YourOperatorMustFinishDesktopIntegration
   CompleteTheMasterleaseEverythingElseStays
@@ -422,10 +419,8 @@ fn enterprise_copy(
     ManagedRequests => @i18n.copy(locale, "Managed requests", "受管申请")
     Notifications => @i18n.copy(locale, "Notifications", "通知")
     UsageCosts => @i18n.copy(locale, "Usage & costs", "用量与成本")
-    ModelCatalog =>
-      @i18n.copy(locale, "MaaS · Model services", "MaaS · 模型服务")
     Webide => @i18n.copy(locale, "Applications", "应用")
-    MyMachine => @i18n.copy(locale, "IaaS · Compute", "IaaS · 算力实例")
+    MyMachine => @i18n.copy(locale, "Compute", "算力")
     OrdersDocuments =>
       @i18n.copy(locale, "Orders & documents", "订单与材料")
     ContractForms => @i18n.copy(locale, "Contract forms", "合同表单")
@@ -453,7 +448,6 @@ fn enterprise_copy(
     NodeReserved => @i18n.copy(locale, "Node reserved", "节点已预留")
     Rejected => @i18n.copy(locale, "Rejected", "已拒绝")
     Cancelled => @i18n.copy(locale, "Cancelled", "已取消")
-    Enterprise => @i18n.copy(locale, "Enterprise", "企业平台")
     EnterpriseNavigation =>
       @i18n.copy(locale, "Enterprise navigation", "企业导航")
     SelectOrganization =>
@@ -744,10 +738,6 @@ fn enterprise_copy(
     Status => @i18n.copy(locale, "Status", "状态")
     SharedModelCatalog =>
       @i18n.copy(locale, "Shared model catalog", "共享模型目录")
-    NoApprovedModelsAreEntitledFor =>
-      @i18n.copy(
-        locale, "No approved models are entitled for this tenant.", "此租户暂无已批准模型。",
-      )
     DesktopClient => @i18n.copy(locale, "Desktop client", "桌面客户端")
     YourOperatorMustFinishDesktopIntegration =>
       @i18n.copy(

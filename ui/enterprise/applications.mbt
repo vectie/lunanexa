@@ -69,9 +69,10 @@ fn application_cards(
 ) -> @rabbita.Html {
   let explicit_source = state.webide_order_id is Some(_) ||
     state.webide_model_alias is Some(_)
+  let choices = application_choices(state)
   @html.section(class="application-launcher", [
     @html.style_tag(
-      ".application-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}.application-card{display:flex;flex-direction:column;align-items:flex-start;gap:1rem;min-width:0;padding:1.4rem;border:1px solid var(--line);border-radius:1rem;background:var(--panel)}.application-card.is-selected{border-color:var(--mint)}.application-card img{display:block;width:64px;height:64px;object-fit:contain;border-radius:15px}.application-card h3{margin:0;font-size:1.15rem}.application-card p{margin:0;color:var(--muted);font-size:.9rem}.application-card button{min-height:44px;margin-top:auto;width:100%}.application-settings>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:.5rem}.application-settings>summary:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.application-settings[open]>summary{margin-bottom:1rem}.application-settings-content{display:grid;gap:1rem}.delivery-new-service{margin-top:1rem}.delivery-new-service>summary,.record-main details>summary{min-height:44px;padding:.7rem 0;cursor:pointer}.delivery-new-service>summary:focus-visible,.record-main details>summary:focus-visible{outline:2px solid var(--mint);outline-offset:2px}@media(max-width:1250px){.application-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:540px){.application-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}.application-card{padding:1rem;gap:.75rem}.application-card img{width:48px;height:48px}.application-card h3{font-size:1rem;overflow-wrap:anywhere}.application-card button{padding:.6rem .4rem;white-space:normal}}@media(max-width:340px){.application-grid{grid-template-columns:minmax(0,1fr)}}",
+      ".application-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}.application-card{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.85rem;min-width:0;padding:1.15rem;border:1px solid var(--line);border-radius:1rem;background:var(--panel)}.application-card.is-selected{border-color:var(--mint)}.application-card img{display:block;width:64px;height:64px;object-fit:contain;border-radius:15px}.application-card h3{margin:0;font-size:1.15rem}.application-card p{margin:0;color:var(--muted);font-size:.9rem}.application-card button{overflow-wrap:anywhere;white-space:normal;min-height:44px;margin-top:auto;width:100%}.application-settings>summary{cursor:pointer;min-height:44px;padding:.7rem 0}.application-settings>summary:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.application-settings[open]>summary{margin-bottom:1rem}.application-settings-content{display:grid;gap:1rem}@media(max-width:1250px){.application-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:540px){.application-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}.application-card{padding:1rem;gap:.75rem}.application-card img{width:48px;height:48px}.application-card h3{font-size:1rem;overflow-wrap:anywhere}.application-card button{padding:.6rem .4rem;white-space:normal}}@media(max-width:340px){.application-grid{grid-template-columns:minmax(0,1fr)}}.application-icon{display:flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:15px;background:var(--bg);color:var(--muted);font-size:1rem;font-weight:700;letter-spacing:.08em}",
     ),
     @html.div(class="section-heading", [
       @html.h2(copy(state.locale, "My applications", "我的应用")),
@@ -86,7 +87,7 @@ fn application_cards(
         busy=state.loading,
       ),
     ]),
-    if application_choices(state).is_empty() {
+    if choices.is_empty() && !explicit_source {
       @html.p(
         copy(
           state.locale,
@@ -97,13 +98,10 @@ fn application_cards(
     } else {
       @html.nothing
     },
-    @html.style_tag(
-      ".application-settings>summary{display:list-item;padding:.7rem 0}.application-icon{display:flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:15px;background:#edf4f7;color:#294a62;font-size:1rem;font-weight:700;letter-spacing:.08em}",
-    ),
     @html.div(
       class="application-grid",
       [
-        for (id, name) in application_choices(state) => {
+        for (id, name) in choices => {
           let client = state.desktop_clients
             .iter()
             .find_first(client => client.client_id == id)
@@ -138,6 +136,66 @@ fn application_cards(
             state.deliveries.operations_stale
           let ready = !refresh_delivery &&
             (direct || (comfy is Some(_) && !explicit_source))
+          let activation_due = state.deliveries.company_workspace.map_or(
+            false,
+            workspace => workspace.status == "NeedsActivation",
+          )
+          let refresh = copy(state.locale, "Refresh status", "刷新状态")
+          let launch = copy(state.locale, "Open \{name}", "打开 \{name}")
+          let (action, label) : (EnterpriseMessage, String) = match
+            (comfy, client) {
+            _ if refresh_delivery => (Delivery(Refresh), refresh)
+            (Some(operation), _) if !explicit_source =>
+              (Delivery(OpenWorkspace(operation.operation_id)), launch)
+            (Some(_), None) =>
+              (
+                SelectWebIdeOrder(""),
+                copy(
+                  state.locale,
+                  "Use all authorized models",
+                  "使用全部授权模型",
+                ),
+              )
+            _ if direct => (OpenApplication(id), launch)
+            (_, None) => (RefreshDesktopStatus, refresh)
+            (_, Some(current)) if explicit_source && current.ready =>
+              (
+                Navigate(Models),
+                copy(state.locale, "View model source", "查看模型来源"),
+              )
+            (_, Some(_)) if id == "comfyui" && !hosted_comfy =>
+              (
+                SelectWebIde(id),
+                copy(state.locale, "Set up workspace", "配置工作区"),
+              )
+            (_, Some(current)) if !current.contract_ready =>
+              (
+                Navigate(ContractDocuments),
+                enterprise_copy(state.locale, CompleteMasterlease),
+              )
+            (_, Some(current)) if !current.workspace_ready && activation_due =>
+              (
+                Delivery(ActivateCompanyWorkspace),
+                copy(state.locale, "Activate my access", "开通我的权限"),
+              )
+            (_, Some(current)) if !current.workspace_ready =>
+              (
+                Navigate(OfflineCommerce),
+                copy(state.locale, "View orders", "查看订单"),
+              )
+            (_, Some(current)) if state.route == DesktopIde &&
+              (selected || !current.models_ready) =>
+              (RefreshDesktopStatus, refresh)
+            _ =>
+              (
+                SelectWebIde(id),
+                copy(
+                  state.locale,
+                  "View access requirements",
+                  "查看开通条件",
+                ),
+              )
+          }
           let logo = if id == "desktop-workspace" { "moondesk" } else { id }
           @html.article(
             class=if selected {
@@ -149,16 +207,15 @@ fn application_cards(
               if ["comfyui", "desktop-workspace", "moonrobo", "moontown"].contains(
                   id,
                 ) {
-                @html.img(
-                  src="./apps/\{logo}.svg",
-                  alt="\{name} logo",
-                  width=64,
-                  height=64,
-                )
+                @html.img(src="./apps/\{logo}.svg", alt="", width=64, height=64)
               } else {
                 @html.span(class="application-icon", "APP")
               },
-              @html.h3(name),
+              if ready {
+                @html.nothing
+              } else {
+                @html.h3(name)
+              },
               if ready {
                 @html.nothing
               } else {
@@ -213,41 +270,9 @@ fn application_cards(
                 type_="button",
                 class=if ready { "primary-button" } else { "quiet-button" },
                 disabled=state.loading ||
-                  (refresh_delivery && state.deliveries.loading) ||
-                  (client is None && comfy is None),
-                on_click=command(
-                  emit,
-                  match comfy {
-                    _ if refresh_delivery => Delivery(Refresh)
-                    Some(operation) if !explicit_source =>
-                      Delivery(OpenWorkspace(operation.operation_id))
-                    Some(_) if client is None => SelectWebIdeOrder("")
-                    _ if direct => OpenApplication(id)
-                    _ => SelectWebIde(id)
-                  },
-                ),
-                if ready {
-                  copy(state.locale, "Open \{name}", "打开 \{name}")
-                } else if refresh_delivery {
-                  copy(state.locale, "Refresh status", "刷新状态")
-                } else if client is None && comfy is Some(_) {
-                  copy(
-                    state.locale,
-                    "Use all authorized models",
-                    "使用全部授权模型",
-                  )
-                } else if client is None {
-                  copy(state.locale, "Unavailable", "暂未开放")
-                } else if explicit_source &&
-                  client.map_or(false, client => client.ready) {
-                  copy(state.locale, "View model source", "查看模型来源")
-                } else {
-                  copy(
-                    state.locale,
-                    "View access requirements",
-                    "查看开通条件",
-                  )
-                },
+                  (action is Delivery(_) && state.deliveries.loading),
+                on_click=command(emit, action),
+                label,
               ),
             ],
           )

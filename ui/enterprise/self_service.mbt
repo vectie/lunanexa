@@ -2428,100 +2428,6 @@ fn provisioning_step(
               )
             _ => @html.nothing
           },
-          @html.ol(class="provisioning-timeline", [
-            @html.li(class="is-complete", [
-              @html.strong(enterprise_copy(state.locale, OrderAccepted)),
-            ]),
-            @html.li(
-              class=if order.payment_confirmed {
-                "is-complete"
-              } else if order.status == AwaitingPayment {
-                "is-current"
-              } else {
-                ""
-              },
-              [
-                @html.strong(
-                  if order.payment_confirmed {
-                    enterprise_copy(state.locale, PaymentSettled462)
-                  } else {
-                    copy(
-                      state.locale,
-                      "Payment not confirmed",
-                      "付款未确认",
-                    )
-                  },
-                ),
-              ],
-            ),
-            @html.li(
-              class=if order.status == ProvisioningOrder {
-                "is-current"
-              } else if order.status == ActiveOrder {
-                "is-complete"
-              } else {
-                ""
-              },
-              [@html.strong(enterprise_copy(state.locale, CapacityProvisioned))],
-            ),
-            @html.li(
-              class=if ready {
-                "is-complete"
-              } else if order.status is (ProvisioningOrder | ActiveOrder) {
-                "is-current"
-              } else {
-                ""
-              },
-              [
-                @html.strong(
-                  if order.kind == DedicatedMaaS {
-                    enterprise_copy(state.locale, ModelDeployed)
-                  } else if ready {
-                    enterprise_copy(state.locale, AccessIssued)
-                  } else {
-                    copy(state.locale, "Check SSH access", "核对 SSH 访问")
-                  },
-                ),
-              ],
-            ),
-            if ready {
-              @html.li(class="is-complete", [
-                @html.strong(enterprise_copy(state.locale, Ready)),
-              ])
-            } else {
-              @html.nothing
-            },
-          ]),
-          @html.dl(class="selection-summary", [
-            @html.div([
-              @html.dt(enterprise_copy(state.locale, Gpu)),
-              @html.dd(order.gpu_sku),
-            ]),
-            @html.div([
-              @html.dt(enterprise_copy(state.locale, Region)),
-              @html.dd(order.region),
-            ]),
-            @html.div([
-              @html.dt(enterprise_copy(state.locale, Lease)),
-              @html.dd([
-                copy_detail(state, emit, order.lease_ref.unwrap_or("—")),
-              ]),
-            ]),
-            @html.div([
-              @html.dt(enterprise_copy(state.locale, Deployment)),
-              @html.dd([
-                copy_detail(state, emit, order.deployment_ref.unwrap_or("—")),
-              ]),
-            ]),
-            if order.kind == DedicatedMaaS && order.status == ActiveOrder {
-              @html.div([
-                @html.dt(enterprise_copy(state.locale, Endpoint)),
-                @html.dd([copy_detail(state, emit, "/v1/workloads")]),
-              ])
-            } else {
-              @html.nothing
-            },
-          ]),
           if order.status == ActiveOrder && !order.closeout_pending {
             @html.div(class="wizard-actions", [
               @html.button(
@@ -2548,40 +2454,13 @@ fn provisioning_step(
                   enterprise_copy(state.locale, ViewEndpointAccess)
                 },
               ),
-              @html.button(
-                type_="button",
-                class="danger-button",
-                disabled=state.self_service.action_loading,
-                on_click=self_service_command(
-                  emit,
-                  TerminateMachineOrder(order.order_id, order.generation),
-                ),
-                enterprise_copy(state.locale, TerminateService),
-              ),
             ])
-          } else if !order.closeout_pending {
+          } else if !order.closeout_pending &&
+            order.status is (PaymentSettled | ProvisioningOrder) {
             @html.p(
               class="inline-state",
               attrs=@html.Attrs::build().role("status").aria_live("polite"),
               enterprise_copy(state.locale, YouCanSafelyLeaveThisPage),
-            )
-          } else {
-            @html.nothing
-          },
-          if !order.closeout_pending &&
-            (
-              order.status == PaymentSettled ||
-              order.status == ProvisioningOrder
-            ) {
-            @html.button(
-              type_="button",
-              class="danger-button",
-              disabled=state.self_service.action_loading,
-              on_click=self_service_command(
-                emit,
-                CancelMachineOrder(order.order_id, order.generation),
-              ),
-              enterprise_copy(state.locale, RequestCancellation),
             )
           } else {
             @html.nothing
@@ -2592,6 +2471,150 @@ fn provisioning_step(
             self_service_command(emit, RefreshMachineOrders),
             busy=state.self_service.action_loading,
           ),
+          @html.details(class="provider-history", [
+            @html.summary(copy(state.locale, "Order details", "订单详情")),
+            @html.ol(class="provisioning-timeline", [
+              @html.li(class="is-complete", [
+                @html.strong(enterprise_copy(state.locale, OrderAccepted)),
+              ]),
+              @html.li(
+                class=if order.payment_confirmed {
+                  "is-complete"
+                } else if order.status == AwaitingPayment {
+                  "is-current"
+                } else {
+                  ""
+                },
+                [
+                  @html.strong(
+                    if order.payment_confirmed {
+                      enterprise_copy(state.locale, PaymentSettled462)
+                    } else {
+                      copy(
+                        state.locale,
+                        "Payment not confirmed",
+                        "付款未确认",
+                      )
+                    },
+                  ),
+                ],
+              ),
+              @html.li(
+                class=if order.status == ProvisioningOrder {
+                  "is-current"
+                } else if order.status == ActiveOrder {
+                  "is-complete"
+                } else {
+                  ""
+                },
+                [
+                  @html.strong(
+                    enterprise_copy(state.locale, CapacityProvisioned),
+                  ),
+                ],
+              ),
+              @html.li(
+                class=if ready {
+                  "is-complete"
+                } else if order.status is (ProvisioningOrder | ActiveOrder) {
+                  "is-current"
+                } else {
+                  ""
+                },
+                [
+                  @html.strong(
+                    if order.kind == DedicatedMaaS {
+                      enterprise_copy(state.locale, ModelDeployed)
+                    } else if ready {
+                      enterprise_copy(state.locale, AccessIssued)
+                    } else {
+                      copy(
+                        state.locale,
+                        "Check SSH access",
+                        "核对 SSH 访问",
+                      )
+                    },
+                  ),
+                ],
+              ),
+              if ready {
+                @html.li(class="is-complete", [
+                  @html.strong(enterprise_copy(state.locale, Ready)),
+                ])
+              } else {
+                @html.nothing
+              },
+            ]),
+            @html.dl(class="selection-summary", [
+              @html.div([
+                @html.dt(enterprise_copy(state.locale, Gpu)),
+                @html.dd(order.gpu_sku),
+              ]),
+              @html.div([
+                @html.dt(enterprise_copy(state.locale, Region)),
+                @html.dd(order.region),
+              ]),
+              @html.div([
+                @html.dt(enterprise_copy(state.locale, Lease)),
+                @html.dd([
+                  copy_detail(state, emit, order.lease_ref.unwrap_or("—")),
+                ]),
+              ]),
+              if order.deployment_ref is Some(_) {
+                @html.div([
+                  @html.dt(enterprise_copy(state.locale, Deployment)),
+                  @html.dd([
+                    copy_detail(
+                      state,
+                      emit,
+                      order.deployment_ref.unwrap_or("—"),
+                    ),
+                  ]),
+                ])
+              } else {
+                @html.nothing
+              },
+              if order.kind == DedicatedMaaS && ready {
+                @html.div([
+                  @html.dt(enterprise_copy(state.locale, Endpoint)),
+                  @html.dd([copy_detail(state, emit, "/v1/workloads")]),
+                ])
+              } else {
+                @html.nothing
+              },
+            ]),
+          ]),
+          if !order.closeout_pending &&
+            order.status is (PaymentSettled | ProvisioningOrder | ActiveOrder) {
+            @html.details(class="provider-history", [
+              @html.summary(copy(state.locale, "Manage order", "管理订单")),
+              if order.status == ActiveOrder {
+                @html.button(
+                  type_="button",
+                  class="danger-button",
+                  disabled=state.self_service.action_loading,
+                  on_click=self_service_command(
+                    emit,
+                    TerminateMachineOrder(order.order_id, order.generation),
+                  ),
+                  enterprise_copy(state.locale, TerminateService),
+                )
+              } else {
+                @html.button(
+                  type_="button",
+                  class="danger-button",
+                  disabled=state.self_service.action_loading,
+                  on_click=self_service_command(
+                    emit,
+                    CancelMachineOrder(order.order_id, order.generation),
+                  ),
+                  enterprise_copy(state.locale, RequestCancellation),
+                )
+              },
+            ])
+          } else {
+            @html.nothing
+          },
         ])
       }
       None =>
@@ -2674,14 +2697,22 @@ fn recent_orders(
   state : EnterpriseState,
   emit : @rabbita.Emit[EnterpriseMessage]?,
 ) -> @rabbita.Html {
-  if state.self_service.orders.is_empty() {
+  let selected = if state.self_service.step == Provisioning {
+    state.self_service.order.map(order => order.order_id)
+  } else {
+    None
+  }
+  let orders = state.self_service.orders.filter(order => {
+    Some(order.order_id) != selected
+  })
+  if orders.is_empty() {
     return @html.nothing
   }
   @html.section(class="recent-machine-orders", [
     @html.h3(enterprise_copy(state.locale, RecentMachineOrders)),
     @html.ul(
       [
-        for order in state.self_service.orders => {
+        for order in orders => {
           @html.li([
             copy_detail(state, emit, order.order_id),
             @html.span(order.gpu_sku + " · " + order.display_amount),
@@ -2689,12 +2720,7 @@ fn recent_orders(
             @html.button(
               type_="button",
               class="quiet-button",
-              disabled=state.self_service.action_loading ||
-                (
-                  state.self_service.step == Provisioning &&
-                  state.self_service.order.map(o => o.order_id) ==
-                  Some(order.order_id)
-                ),
+              disabled=state.self_service.action_loading,
               on_click=self_service_command(
                 emit,
                 ResumeMachineOrder(order.order_id),

@@ -67,7 +67,7 @@ pub fn icon_button(
 ) -> @rabbita.Html {
   @html.button(
     type_="button",
-    class="ln-icon-button",
+    class=if icon is Copy { "ln-icon-button ln-copy" } else { "ln-icon-button" },
     disabled=disabled || busy,
     attrs=@html.Attrs::build()
       .aria_label(label)
@@ -88,6 +88,8 @@ pub fn icon_button(
 /// Shared interaction treatment; color inherits the consuming surface.
 pub fn styles() -> String {
   let css =
+    #|.ln-icon-button.ln-copied .ln-command-glyph{visibility:hidden}
+    #|.ln-icon-button.ln-copied::after{content:"";position:absolute;width:7px;height:13px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
     #|.deployment-progress { display: grid; gap: .45rem; max-width: 28rem; margin-block: .75rem 0; color: var(--muted-strong,currentColor); }
     #|.deployment-track { height: .38rem; overflow: hidden; border-radius: 999px; background: var(--line); }
     #|.deployment-fill { display: block; height: 100%; width: 32%; border-radius: inherit; background: var(--accent,var(--mint,currentColor)); animation: deployment-wait 1.6s ease-in-out infinite; }

@@ -42,6 +42,17 @@ async test "file store atomically survives process reconstruction" {
   first.append_audit(durable_event())
   let second = @store.FileStore::open(path)
   assert_eq(second.audit_events(), [durable_event()])
+  let newer = {
+    ..durable_event(),
+    sequence: 2L,
+    event_id: "event-durable-2",
+    previous_hash: "hash-durable-1",
+    event_hash: "hash-durable-2",
+  }
+  second.append_audit(newer)
+  assert_eq(second.audit_events(limit=1), [newer])
+  assert_eq(second.audit_events(limit=0), [])
+  assert_eq(second.audit_events(limit=256), [durable_event(), newer])
   assert_true(@fs.exists(path))
   @fs.rmdir(directory, recursive=true)
 }

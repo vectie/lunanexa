@@ -363,6 +363,7 @@ priv enum Outcome {
   )
   Loaded(
     Int64,
+    @enterprise_ui.EnterpriseRoute?,
     @portal.EnterpriseSelfView,
     @enterprise_ui.AccountView?,
     @enterprise_ui.TrialEntitlementView?,
@@ -423,6 +424,7 @@ priv enum Outcome {
   ApiKeyIssueCompleted(String, ApiKeyIssueResult)
   TrialApiTested(Int64, Result[String, String])
   CompanyApiTested(Int64, @enterprise_ui.CompanyProbe)
+  ModelKeysRead(Int64, Array[@enterprise_ui.ApiCredentialView]?)
   ApiKeyRevocationChecked(String, ApiKeyRevocationResult)
   ApiKeySecretLoaded(Int64, Int64, String, String, KeySecretPurpose)
   ApiKeySecretLoadFailed(Int64, Int64)
@@ -558,33 +560,6 @@ extern "js" fn stored_locale_preference() -> String =
   #| }
 
 ///|
-extern "js" fn stored_organization_preference() -> String =
-  #| () => {
-  #|   try { return globalThis.localStorage?.getItem("lunanexa.organization") || ""; }
-  #|   catch (_) { return ""; }
-  #| }
-
-///|
-extern "js" fn maas_organization_parameter() -> String =
-  #| () => {
-  #|   try {
-  #|     const url = new URL(globalThis.location.href);
-  #|     if (url.pathname !== "/user/" || url.searchParams.get("view") !== "maas") return "";
-  #|     const choices = url.searchParams.getAll("organization");
-  #|     return choices.length === 1 ? choices[0] : "";
-  #|   } catch (_) { return ""; }
-  #| }
-
-///|
-extern "js" fn store_organization_preference(organization_id : String) -> Unit =
-  #| organizationId => {
-  #|   try {
-  #|     if (organizationId) globalThis.localStorage?.setItem("lunanexa.organization", organizationId);
-  #|     else globalThis.localStorage?.removeItem("lunanexa.organization");
-  #|   } catch (_) {}
-  #| }
-
-///|
 extern "js" fn commit_enterprise_locale(
   storage_value : String,
   language_tag : String,
@@ -659,15 +634,6 @@ fn apply_enterprise_locale(locale : @i18n.Locale) -> Unit {
 
 ///|
 extern "js" fn current_unix_ms() -> Int64 = "() => BigInt(Date.now())"
-
-///|
-extern "js" fn copy_text_promise(value : String) -> @js.Promise[@js.Value] =
-  #| async value => {
-  #|   if (!globalThis.navigator?.clipboard?.writeText) {
-  #|     throw new Error("Clipboard API is unavailable; select and copy the secret manually.");
-  #|   }
-  #|   await globalThis.navigator.clipboard.writeText(value);
-  #| }
 
 ///|
 extern "js" fn machine_clock_promise(
@@ -1024,9 +990,6 @@ async fn load_organizations_outcome(
   denied_organization : String?,
 ) -> Outcome noraise {
   let generation = model.session_generation
-  let requested = model.portal.selected_organization_id.unwrap_or(
-    stored_organization_preference(),
-  )
   try {
     let account = if denied_organization is Some(_) {
       model.portal.account
@@ -1053,8 +1016,18 @@ async fn load_organizations_outcome(
         ),
       )
   } noraise {
-    (organizations, account) =>
+    (organizations, account) => {
+      let requested = match model.portal.selected_organization_id {
+        Some(id) => id
+        None =>
+          organizations
+          .get(0)
+          .map_or("", first => {
+            read_destination(company_preference(first.membership.subject_ref))
+          })
+      }
       OrganizationsLoaded(generation, organizations, Some(requested), account)
+    }
   }
 }
 
@@ -1065,7 +1038,6 @@ fn reload_added_organization(
   emit : @rabbita.Emit[AppMessage],
 ) -> (AppModel, @rabbita.Cmd) {
   let cleared = model.portal.update(SelfService(SelectOrganization("")))
-  store_organization_preference(organization_id)
   let next = {
     ..model,
     session_generation: model.session_generation + 1L,
@@ -2159,7 +2131,7 @@ fn copy_api_key_secret_command(
   emit : @rabbita.Emit[AppMessage],
 ) -> @rabbita.Cmd {
   @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
-    try copy_text_promise(secret).wait() catch {
+    try @browser_transport.copy_text(secret).wait() catch {
       error =>
         Failed(
           model.portal.locale,
@@ -2454,14 +2426,34 @@ fn logout_command(
 fn load_command(
   model : AppModel,
   emit : @rabbita.Emit[AppMessage],
+  initial~ : Bool = false,
 ) -> @rabbita.Cmd {
   @rabbita.perform(result => emit(scoped_outcome(model, result)), () => {
-    load_self_outcome(model)
+    load_self_outcome(model, initial~)
   })
 }
 
 ///|
-async fn load_self_outcome(model : AppModel) -> Outcome noraise {
+/// Keep the initial loading screen until the company read resolves. Otherwise
+/// an empty overview briefly offers onboarding before any services arrive.
+fn enter_company(
+  model : AppModel,
+  emit : @rabbita.Emit[AppMessage],
+  initial~ : Bool,
+) -> (AppModel, @rabbita.Cmd) {
+  let next = {
+    ..model,
+    connecting: true,
+    portal: { ..model.portal, loading: initial, },
+  }
+  (next, load_command(next, emit, initial~))
+}
+
+///|
+async fn load_self_outcome(
+  model : AppModel,
+  initial~ : Bool = false,
+) -> Outcome noraise {
   try load_self(model) catch {
     CompanySelfReadError::SelectedOrganizationDenied(organization_id) =>
       OrganizationMembershipDenied(organization_id)
@@ -2497,6 +2489,11 @@ async fn load_self_outcome(model : AppModel) -> Outcome noraise {
     ) =>
       Loaded(
         model.session_generation,
+        if initial {
+          Some(model.portal.route)
+        } else {
+          None
+        },
         view,
         account,
         trial,
@@ -3368,7 +3365,6 @@ fn upsert_provider_request(
 
 ///|
 fn signed_out_model(model : AppModel) -> AppModel {
-  store_organization_preference("")
   let locale = model.portal.locale
   {
     ..model,
@@ -3411,6 +3407,19 @@ fn update(
   emit : @rabbita.Emit[AppMessage],
 ) -> (AppModel, @rabbita.Cmd) {
   let (next, cmd) = update_message(model, message, emit)
+  if message is Logout ||
+    (message is Portal(_) && model.portal.route != next.portal.route) ||
+    (
+      model.portal.membership is Some(_) &&
+      next.portal.selected_organization_id !=
+      model.portal.selected_organization_id
+    ) {
+    clear_task_link()
+  }
+  if model.portal.route != next.portal.route ||
+    (model.connecting && !next.connecting) {
+    remember_portal_section(model, next)
+  }
   let next = if (
       next.session_generation != model.session_generation ||
       next.portal.selected_organization_id !=
@@ -3564,45 +3573,44 @@ fn update_message(
       }
       (next, @rabbita.none)
     }
-    EnterpriseSignInSubmitted =>
-      if model.connecting ||
-        model.registering ||
-        model.login_email.trim() == "" ||
-        model.login_password == "" {
-        (model, @rabbita.none)
-      } else {
-        let next = {
-          ..model,
-          connecting: true,
-          session_generation: model.session_generation + 1L,
-          portal: {
-            ..model.portal,
-            error_message: None,
-            success_message: None,
-          },
-        }
-        (next, gateway_auth_command(next, emit))
+    EnterpriseSignInSubmitted | EnterpriseRegistrationSubmitted => {
+      guard !model.connecting &&
+        model.registering == (message is EnterpriseRegistrationSubmitted) else {
+        return (model, @rabbita.none)
       }
-    EnterpriseRegistrationSubmitted =>
-      if model.connecting ||
-        !model.registering ||
-        model.login_email.trim() == "" ||
-        model.register_display_name.trim() == "" ||
-        model.login_password == "" {
-        (model, @rabbita.none)
-      } else {
-        let next = {
-          ..model,
-          connecting: true,
-          session_generation: model.session_generation + 1L,
-          portal: {
-            ..model.portal,
-            error_message: None,
-            success_message: None,
-          },
-        }
-        (next, gateway_auth_command(next, emit))
+      // Some credential managers fill inputs without dispatching input events.
+      let draft = {
+        ..model,
+        login_email: @browser_transport.submitted_field(
+          "portal-login-email",
+          model.login_email,
+        ),
+        login_password: @browser_transport.submitted_field(
+          "portal-login-password",
+          model.login_password,
+        ),
+        register_display_name: if model.registering {
+          @browser_transport.submitted_field(
+            "portal-register-name",
+            model.register_display_name,
+          )
+        } else {
+          model.register_display_name
+        },
       }
+      guard draft.login_email.trim() != "" &&
+        draft.login_password != "" &&
+        (!draft.registering || draft.register_display_name.trim() != "") else {
+        return (model, @rabbita.none)
+      }
+      let next = {
+        ..draft,
+        connecting: true,
+        session_generation: model.session_generation + 1L,
+        portal: { ..model.portal, error_message: None, success_message: None, },
+      }
+      (next, gateway_auth_command(next, emit))
+    }
     EnterpriseAuthRefused(generation, dispatched_locale, message) => {
       if generation != model.session_generation || !model.connecting {
         return (model, @rabbita.none)
@@ -4058,6 +4066,14 @@ fn update_message(
         | DismissApiAccess
         | CancelStop => (next, @rabbita.none)
         _ if model.demo_mode => (model, @rabbita.none)
+        Refresh if next.portal.route == Models =>
+          (
+            next,
+            @rabbita.batch([
+              delivery_command(next, Some(Refresh), emit),
+              refresh_model_keys(next, emit),
+            ]),
+          )
         ConfirmStartExternal | ConfirmStopExternal => {
           let next = {
             ..next,
@@ -4126,12 +4142,24 @@ fn update_message(
       guard portal != model.portal else { return (model, @rabbita.none) }
       update({ ..model, portal, }, Portal(Navigate(MachineAccess)), emit)
     }
-    Portal(OpenOrderMachine(id)) => {
-      let selected = model.portal.update(OpenOrderMachine(id))
-      guard selected.route == MachineAccess && selected != model.portal else {
+    Portal(OpenOrderMachine(_) as action)
+    | Portal(OpenNotification(_) as action) => {
+      let selected = model.portal.update(action)
+      guard selected.route != model.portal.route else {
         return (model, @rabbita.none)
       }
-      let (next, cmd) = update(model, Portal(Navigate(MachineAccess)), emit)
+      if selected.route != MachineAccess {
+        return update_message(
+          { ..model, portal: selected, },
+          Portal(Navigate(selected.route)),
+          emit,
+        )
+      }
+      let (next, cmd) = update_message(
+        model,
+        Portal(Navigate(MachineAccess)),
+        emit,
+      )
       guard next.portal.route == MachineAccess else { return (next, cmd) }
       (
         {
@@ -4147,9 +4175,18 @@ fn update_message(
         cmd,
       )
     }
+    Portal(ModelDesk(OpenSection(_) as selection)) if model.portal.route !=
+      Models => {
+      let (next, cmd) = update_message(model, Portal(Navigate(Models)), emit)
+      if next.portal.route == Models {
+        ({ ..next, portal: next.portal.update(ModelDesk(selection)), }, cmd)
+      } else {
+        (next, cmd)
+      }
+    }
     Portal(Navigate(route)) => {
       // Choosing the remaining company is an explicit step, even when only
-      // one company can still be used. A sidebar click must not inherit it.
+      // one company can still be used. Navigation must not inherit it.
       if route != SelfService &&
         model.token.has_prefix("lnxs_") &&
         model.portal.route == SelfService &&
@@ -4168,7 +4205,6 @@ fn update_message(
             ..model,
             portal: {
               ..model.portal,
-              navigation_open: false,
               error_message: Some(
                 portal_copy(
                   model.portal.locale,
@@ -4266,18 +4302,19 @@ fn update_message(
       }
       match @enterprise_ui.selected_organization_header(portal) {
         Some(selected) if !model.demo_mode => {
-          store_organization_preference(selected)
-          let loading = { ..next, connecting: true, }
-          (loading, load_command(loading, emit))
+          let initial = model.portal.membership is None &&
+            model.portal.route == SelfService &&
+            (
+              portal_parameter("organization") == "" ||
+              portal_parameter("organization") == selected
+            ) &&
+            (
+              linked_destination(portal_parameter("view")) is Some(_) ||
+              model.portal.organizations.length() > 1
+            )
+          enter_company(next, emit, initial~)
         }
-        Some(selected) => {
-          store_organization_preference(selected)
-          (next, @rabbita.none)
-        }
-        None => {
-          store_organization_preference("")
-          (next, @rabbita.none)
-        }
+        _ => (next, @rabbita.none)
       }
     }
     Portal(SelfService(SubmitCreateCompany)) => {
@@ -5629,6 +5666,46 @@ fn update_message(
       finish_member_invitation(model, attempt, result, emit)
     Outcome(MemberInvitationClipboardFinished(secret, copied)) =>
       (finish_member_invitation_copy(model, secret, copied), @rabbita.none)
+    Outcome(ModelKeysRead(generation, keys)) => {
+      let portal = model.portal
+      guard portal.route == Models &&
+        generation == portal.deliveries.poll_generation else {
+        return (model, @rabbita.none)
+      }
+      guard keys is Some(fresh) else {
+        return (
+          {
+            ..model,
+            portal: {
+              ..portal,
+              error_message: Some(
+                portal_copy(
+                  portal.locale,
+                  "Could not refresh API keys. Retry.",
+                  "无法刷新密钥，请重试。",
+                ),
+              ),
+            },
+          },
+          @rabbita.none,
+        )
+      }
+      let updated = {
+        ..portal,
+        api_keys: fresh,
+        api_key_secret_request: None,
+        api_key_secret_generation: portal.api_key_secret_generation + 1L,
+        model_connection_import: None,
+        revealed_api_key: None,
+        company_probe: portal.company_probe.filter(probe => {
+          fresh.any(k => {
+            k.key_id == probe.key_id &&
+            @enterprise_ui.company_probe_eligible(portal, probe.model, k)
+          })
+        }),
+      }
+      ({ ..model, portal: updated, }, @rabbita.none)
+    }
     Outcome(CompanyApiTested(generation, probe)) =>
       if generation != model.session_generation {
         (model, @rabbita.none)
@@ -5715,6 +5792,21 @@ fn update_message(
               ..model.portal,
               api_keys,
               trial,
+              model_desk: if model.portal.route == Models &&
+                model.portal.key_order_id is None &&
+                issued.trial_id is None {
+                {
+                  ..model.portal.model_desk,
+                  key_id: Some(issued.credential.key_id),
+                  detail: true,
+                  section: match model.portal.hosted_api_key {
+                    Some(selection) => Vendor(selection.offer.model_alias)
+                    None => model.portal.model_desk.section
+                  },
+                }
+              } else {
+                model.portal.model_desk
+              },
               api_key_issue_open: false,
               key_order_id: None,
               api_key_revoke_id: None,
@@ -5868,7 +5960,6 @@ fn update_message(
       match preferred_organization(organizations, requested_id) {
         Some(selection) => {
           let organization_id = selection.organization.organization_id
-          store_organization_preference(organization_id)
           let base = {
             ..model.portal,
             organizations,
@@ -5887,14 +5978,15 @@ fn update_message(
             } else {
               model.session_generation
             },
-            connecting: true,
             portal,
             contract_poll_generation: model.contract_poll_generation + 1L,
           }
-          (next, load_command(next, emit))
+          let initial = model.portal.membership is None &&
+            model.portal.route == Overview &&
+            !model.demo_mode
+          enter_company(next, emit, initial~)
         }
         None => {
-          store_organization_preference("")
           let empty = organizations.length() == 0
           let cleared = model.portal.update(SelfService(SelectOrganization("")))
           let next = {
@@ -5958,7 +6050,6 @@ fn update_message(
           value.organization.organization_id != organization_id
         }),
       ]
-      store_organization_preference(organization_id)
       let base = {
         ..model.portal,
         organizations,
@@ -6139,6 +6230,7 @@ fn update_message(
     Outcome(
       Loaded(
         dispatched_session_generation,
+        initial_route,
         view,
         account,
         trial,
@@ -6370,6 +6462,10 @@ fn update_message(
           ..next.portal,
           contract_documents: next.portal.contract_documents.restore_order_context(),
         },
+      }
+      let next = {
+        ..next,
+        portal: authenticated_landing(next.portal, initial_route),
       }
       let (next, poll) = if next.portal.route == ContractDocuments {
         schedule_contract_preview(next, next.portal.contract_documents, 0, emit)
@@ -6952,12 +7048,12 @@ fn app_view(
   let development_allowed = development_transport_allowed(model.endpoint)
   let shell_styles =
     #|:root{color-scheme:dark}body{margin:0;background:#071016;color:#ecf5f2;font:14px/1.5 Inter,"PingFang SC","Noto Sans SC",system-ui,sans-serif}
-    #|.login-gate{box-sizing:border-box;min-height:100vh;padding:clamp(1rem,5vw,3rem);display:grid;place-items:center;background:#071016}.login-card{box-sizing:border-box;width:min(28rem,100%);padding:clamp(1.25rem,4vw,2rem);border:1px solid #29424f;border-radius:1rem;background:#0d1820;box-shadow:0 1rem 3rem rgba(0,0,0,.2)}.login-brand{display:flex;align-items:center;gap:.75rem;margin-bottom:1.75rem;font-size:.85rem}.login-brand img{flex:none}.login-card h1{margin:0 0 1.5rem;font-size:1.5rem;line-height:1.25}
-    #|.login-sso-note{padding:.6rem .75rem;border-left:3px solid #7ee0bd;background:rgba(126,224,189,.06)}.sso-start{min-height:44px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:.65rem 1rem;border:1px solid #35505f;border-radius:.55rem;color:#ecf5f2;text-decoration:none;font-weight:650}.sso-start:hover{background:#172b35}
-    #|.development-fallback{margin-top:1.5rem;border:1px solid #29424f;border-radius:.6rem}.development-fallback summary{min-height:44px;box-sizing:border-box;padding:.7rem .8rem;cursor:pointer;font-weight:650;color:#9db0b6}.development-form{display:grid;gap:1rem;padding:0 1rem 1rem}.login-card>.development-form{padding:0}.development-form label{display:block;margin-bottom:.35rem;font-weight:650}.development-form input{width:100%;min-height:44px;box-sizing:border-box;padding:.65rem .75rem;border:1px solid #35505f;border-radius:.55rem;background:#071218;color:#ecf5f2;font:inherit}.development-form button,.session-strip button{min-height:44px;padding:.65rem 1rem;border:1px solid #35bd8d;border-radius:.55rem;background:#7ee0bd;color:#06251a;font:inherit;font-weight:750;cursor:pointer}.development-form button:disabled{opacity:.45;cursor:not-allowed}
+    #|.login-gate{box-sizing:border-box;min-height:100vh;padding:clamp(1rem,5vw,3rem);display:grid;place-items:center;background:#071016}.login-card{box-sizing:border-box;width:min(28rem,100%);padding:clamp(1.25rem,4vw,2rem);border:1px solid #29424f;border-radius:.875rem;background:#0d1820}.login-brand{display:flex;align-items:center;gap:.75rem;margin-bottom:1.75rem;font-size:.85rem}.login-brand img{flex:none;border-radius:.45rem}.login-card h1{margin:0 0 1.5rem;font-size:1.5rem;line-height:1.25}
+    #|.login-sso-note{padding:.6rem .75rem;border-radius:.5rem;background:#14312c}.sso-start{min-height:44px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:.65rem 1rem;border:1px solid #35505f;border-radius:.55rem;color:#ecf5f2;text-decoration:none;font-weight:650}.sso-start:hover{background:#172b35}
+    #|.development-fallback{margin-top:1.5rem;border:1px solid #29424f;border-radius:.6rem}.development-fallback summary{min-height:44px;box-sizing:border-box;padding:.7rem .8rem;cursor:pointer;font-weight:650;color:#9db0b6}.development-form{display:grid;gap:1rem;padding:0 1rem 1rem}.login-card>.development-form{padding:0}.development-form label{display:block;margin-bottom:.35rem;font-weight:650}.development-form input{width:100%;min-height:44px;box-sizing:border-box;padding:.65rem .75rem;border:1px solid #35505f;border-radius:.55rem;background:#071218;color:#ecf5f2;font:inherit;font-size:1rem;caret-color:#7ee0bd}.development-form button{min-height:44px;padding:.65rem 1rem;border:1px solid #35bd8d;border-radius:.55rem;background:#7ee0bd;color:#06251a;font:inherit;font-weight:750;cursor:pointer}.development-form button:disabled{opacity:.45;cursor:not-allowed}
     #|.login-actions{display:grid;gap:.5rem}.login-actions button[type=button]{background:transparent;color:#b7cacb;border-color:transparent}.login-actions button[type=button]:hover{background:#172b35}.password-requirements{margin:.4rem 0 0;color:#9db0b6;font-size:.8rem}.login-card :is(button,a,input,select,summary):focus-visible{outline:2px solid #7ee0bd;outline-offset:3px}.login-divider{display:flex;align-items:center;gap:.6rem;margin:1.15rem 0;color:#9db0b6;font-size:.8rem}.login-divider::before,.login-divider::after{height:1px;flex:1;background:#29424f;content:""}
-    #|.development-warning,.login-error{margin:.75rem 0 0;padding:.75rem;border-radius:.55rem}.development-warning{color:#f1c66c;background:rgba(241,198,108,.08)}.login-error{color:#ffadad;background:rgba(241,111,111,.1)}.session-strip{position:relative;z-index:45;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.65rem 1rem;border-bottom:1px solid #223743;background:#09151c;color:#9db0b6}.session-strip strong{color:#ecf5f2}.session-strip p{margin:0}.session-strip button{background:transparent;color:#ecf5f2;border-color:#35505f}.demo-flag{position:fixed;z-index:45;right:1rem;top:1rem;padding:.45rem .65rem;border:1px solid rgba(126,224,189,.3);border-radius:999px;background:#0b1720;color:#7ee0bd;font:800 .65rem/1 system-ui}
-    #|@media(max-width:38rem){.demo-flag{position:absolute}.session-strip{align-items:stretch;flex-direction:column}.session-strip button{width:100%}.login-gate{place-items:start center;padding-top:2rem}}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+    #|.development-warning,.login-error{margin:.75rem 0 0;padding:.75rem;border-radius:.55rem}.development-warning{color:#f1c66c;background:rgba(241,198,108,.08)}.login-error{color:#ffadad;background:rgba(241,111,111,.1)}.demo-flag{position:fixed;z-index:45;right:1rem;top:1rem;padding:.45rem .65rem;border:1px solid rgba(126,224,189,.3);border-radius:999px;background:#0b1720;color:#7ee0bd;font:800 .65rem/1 system-ui}
+    #|@media(max-width:38rem){.demo-flag{position:absolute}.login-gate{place-items:start center;padding-top:2rem}}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
   if model.demo_mode {
     return @html.div([
       @html.style_tag(shell_styles),
@@ -7013,6 +7109,7 @@ fn app_view(
           ),
           @html.form(
             class="development-form",
+            method_="post",
             on_submit=emit(
               if model.registering {
                 EnterpriseRegistrationSubmitted
@@ -7029,7 +7126,8 @@ fn app_view(
                 @html.input(
                   id="portal-login-email",
                   value=model.login_email,
-                  auto_complete="on",
+                  auto_complete="username",
+                  required=true,
                   maxlength=320,
                   attrs=@html.Attrs::build().disabled(
                     !transport_allowed || model.connecting,
@@ -7048,7 +7146,8 @@ fn app_view(
                   @html.input(
                     id="portal-register-name",
                     value=model.register_display_name,
-                    auto_complete="on",
+                    auto_complete="name",
+                    required=true,
                     maxlength=128,
                     attrs=@html.Attrs::build().disabled(
                       !transport_allowed || model.connecting,
@@ -7068,7 +7167,12 @@ fn app_view(
                   id="portal-login-password",
                   input_type=Password,
                   value=model.login_password,
-                  auto_complete="on",
+                  auto_complete=if model.registering {
+                    "new-password"
+                  } else {
+                    "current-password"
+                  },
+                  required=true,
                   maxlength=256,
                   attrs={
                     let attrs = @html.Attrs::build().disabled(
@@ -7098,14 +7202,7 @@ fn app_view(
               @html.div(class="login-actions", [
                 @html.button(
                   type_="submit",
-                  disabled=!transport_allowed ||
-                    model.connecting ||
-                    model.login_email.trim() == "" ||
-                    model.login_password == "" ||
-                    (
-                      model.registering &&
-                      model.register_display_name.trim() == ""
-                    ),
+                  disabled=!transport_allowed || model.connecting,
                   if model.connecting {
                     portal_copy(
                       locale, "Checking sign-in…", "正在验证…",
@@ -7266,7 +7363,8 @@ fn app_view(
       ),
     ])
   }
-  if model.connecting && model.portal.membership is None {
+  if model.connecting &&
+    (model.portal.membership is None || model.portal.loading) {
     return @html.main_(class="login-gate", [
       @html.style_tag(shell_styles),
       @html.section(class="login-card", [
@@ -7308,31 +7406,16 @@ fn app_view(
       ]),
     ])
   }
-  let session_scope = match model.portal.account {
-    Some(account) => account.display_name
-    None => portal_copy(locale, "Signed in", "已登录")
-  }
   @html.div([
     @html.style_tag(shell_styles),
-    @html.header(class="session-strip", [
-      @html.p([
-        @html.strong(session_scope),
-        if model.endpoint.has_prefix("http://") && !development_allowed {
-          @html.span(
-            portal_copy(
-              locale, " · Unencrypted connection", " · 连接未加密",
-            ),
-          )
-        } else {
-          @html.nothing
-        },
-      ]),
-      @html.button(
-        type_="button",
-        on_click=emit(Logout),
-        portal_copy(locale, "Log out", "退出登录"),
-      ),
-    ]),
+    if model.endpoint.has_prefix("http://") && !development_allowed {
+      @html.p(
+        class="development-warning",
+        portal_copy(locale, "Unencrypted connection", "连接未加密"),
+      )
+    } else {
+      @html.nothing
+    },
     if event_trial_entry() {
       @html.section(class="login-card", [
         @html.h2(portal_copy(locale, "Event trial", "活动体验")),
@@ -7393,6 +7476,7 @@ fn app_view(
       emit.map(message => Portal(message)),
       company_workbench_enabled=model.token.has_prefix("lnxs_") &&
         !model.connecting,
+      logout=Some(emit(Logout)),
     ),
   ])
 }
@@ -7412,11 +7496,14 @@ fn subscriptions(
 ///|
 fn main {
   install_dialog_focus()
+  install_portal_menu_handlers()
   let initial_locale = @i18n.parse_locale(stored_locale_preference())
   apply_enterprise_locale(initial_locale)
-  let maas_organization = maas_organization_parameter()
-  let initial_company = if @contracts.valid_identifier(maas_organization) {
-    Some(maas_organization)
+  let linked_company = portal_parameter("organization")
+  let initial_company = if linked_destination(portal_parameter("view"))
+    is Some(_) &&
+    @contracts.valid_identifier(linked_company) {
+    Some(linked_company)
   } else {
     None
   }
@@ -7440,11 +7527,6 @@ fn main {
       portal: {
         ..@enterprise_ui.default_state(current_unix_ms()),
         selected_organization_id: initial_company,
-        route: if initial_company is Some(_) {
-          Models
-        } else {
-          Overview
-        },
         docs_base_url: if configured_docs_url() == "" {
           None
         } else {

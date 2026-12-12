@@ -304,6 +304,7 @@ fn merge_operator_page(
               action: event.action,
               model_selector: event.target,
               result: request_result(event, item),
+              revision: receipt_revision(event.prior_state),
               duration_ms: match item {
                 { "duration_ms": Number(ms, ..), .. } => Some(ms.to_int64())
                 _ => None

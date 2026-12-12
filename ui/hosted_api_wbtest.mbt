@@ -23,7 +23,7 @@ test "hosted API offers distinguish lifecycle windows and show exact public pric
     hosted_api_configured_models: [offer.model_alias],
   }
   let html = hosted_api_offers_view(state, 100L).render_to_string()
-  assert_true(html.contains("第三方 API"))
+  assert_true(html.contains("供应方"))
   assert_true(html.contains("已发布"))
   assert_true(html.contains("partner.text"))
   assert_true(html.contains("Partner &lt;public&gt;"))

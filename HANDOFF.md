@@ -32,6 +32,33 @@ LunaFlux requires the exact UTF-8 Content-Length and a terminal stop-prefix
 tail appended once. Preserve mixed CRLF and LF endings in the three HTTP
 fixtures. Those captures use an echo worker and grant no deployment authority.
 
+## 2026-12-13 · Member connection and operator handoff
+
+The [UX plan and verification ledger](docs/UX_REDESIGN_PLAN.md) tracks the
+three portal entries, model setup, deployment ownership and remaining live
+checks. Route preferences are scoped to the signed-in membership. Never
+resolve a same-name service from its display label alone. A fresh organization
+or service revision invalidates the previous selection and verification.
+
+Opening a QR picker does not consume a call or erase the current test.
+A full connection test can use two requests. Retry only the failed stream
+while the key and release still match. A platform probe cannot confirm a
+client setup. The optional recent-call time requires matching audit and usage
+evidence in a bounded window. No matching record means unknown. Preserve
+the receipt filter on return from a service incident.
+
+Enterprise lease decisions live on Agreements under CommerceReads. Leases
+shows workspace leases under AccessReads. Direct the review task to
+Agreements. When the optional portal snapshot fails, preserve the other
+commerce pages and allow a retry without offering stale lease decisions.
+
+In the trial key repair fixture the valid key was issued 10 ms ahead of the
+test clock. A fast run could return 401 before repair. Issue it at the trial
+start and keep both rejection and success assertions. Do not loosen the real
+credential clock check. The release checks use MoonLeaf 0.1.53 as declared
+in moon.mod. The adjacent unreleased PDF tests also require the pdflite
+workspace from MoonLeaf's own checkout.
+
 ## 2026-12-12 · Budget and timeout regression checks
 
 The workspace denial must still identify the active workspace lease. Include

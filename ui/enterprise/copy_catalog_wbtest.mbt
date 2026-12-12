@@ -18,7 +18,6 @@ test "static enterprise catalog has complete unique bilingual entries" {
     ManagedRequests,
     Notifications,
     UsageCosts,
-    ModelCatalog,
     Webide,
     MyMachine,
     OrdersDocuments,
@@ -43,7 +42,6 @@ test "static enterprise catalog has complete unique bilingual entries" {
     NodeReserved,
     Rejected,
     Cancelled,
-    Enterprise,
     EnterpriseNavigation,
     SelectOrganization,
     InterfaceLanguage,
@@ -188,7 +186,6 @@ test "static enterprise catalog has complete unique bilingual entries" {
     Spend,
     Status,
     SharedModelCatalog,
-    NoApprovedModelsAreEntitledFor,
     DesktopClient,
     YourOperatorMustFinishDesktopIntegration,
     CompleteTheMasterleaseEverythingElseStays,
@@ -418,5 +415,5 @@ test "static enterprise catalog has complete unique bilingual entries" {
     assert_false(seen.contains(pair))
     seen[pair] = true
   }
-  assert_eq(keys.length(), 397)
+  assert_eq(keys.length(), 394)
 }

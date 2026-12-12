@@ -50,6 +50,23 @@ test "machine access view explains safe handoff and live lifecycle" {
 }
 
 ///|
+test "a failed refresh hides the previous machine and credential actions" {
+  let state = {
+    ..@machine_access.default_state(English),
+    machines: [machine_view(Active, Available)],
+    refresh_error: Some("Refresh failed"),
+  }
+  let page = @machine_access.render(state)
+  assert_true(page.contains("Refresh failed"))
+  assert_false(page.contains("lease-visible-1"))
+  assert_false(page.contains("Ready to redeem"))
+  assert_false(page.contains("Redeem SSH access"))
+  let retry = @machine_access.render(state.update(RefreshMachines))
+  assert_false(retry.contains("lease-visible-1"))
+  assert_false(retry.contains("Redeem SSH access"))
+}
+
+///|
 test "pending SSH handoff gives only the current reason and never offers redemption" {
   let machine = machine_view(Active, Pending)
   let state = { ..@machine_access.default_state(English), now_unix_ms: 5000L, }

@@ -119,7 +119,23 @@ pub(all) enum ApiKeyScope {
 
 ///|
 #derive(Debug, Eq, ToJson, FromJson)
+pub(all) struct StandardRate {
+  price : String
+  valid_until_unix_ms : Int64
+}
+
+///|
+#derive(Debug, Eq, ToJson, FromJson)
+pub(all) struct RecentCall {
+  revision : String
+  completed_unix_ms : Int64
+}
+
+///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ApiCredentialView {
+  recent_calls : Map[String, RecentCall]?
+  standard_rate : StandardRate?
   model_sources : Map[String, String]?
   key_id : String
   tenant_ref : String
@@ -210,7 +226,6 @@ pub(all) struct TrialEntitlementView {
 pub(all) struct EnterpriseState {
   docs_base_url : String?
   route : EnterpriseRoute
-  navigation_open : Bool
   locale : @i18n.Locale
   membership : @portal.EnterpriseMembership?
   organizations : Array[SelfServiceOrganizationView]
@@ -230,6 +245,7 @@ pub(all) struct EnterpriseState {
   api_key_secret_request : String?
   api_key_secret_generation : Int64
   model_connection_import : ModelConnectionImport?
+  model_desk : ModelDesk
   company_rollout : CompanyRolloutPanel?
   member_invite_email : String
   member_invite_secret : String?
@@ -274,9 +290,9 @@ pub(all) struct EnterpriseState {
 ///|
 #derive(Eq)
 pub(all) enum EnterpriseMessage {
+  ModelDesk(ModelDeskMessage)
   CompanyRollout(CompanyRolloutMessage)
   Navigate(EnterpriseRoute)
-  ToggleNavigation
   SelfService(SelfServiceMessage)
   LocaleChanged(@i18n.Locale)
   OpenApiKeyIssue
@@ -336,6 +352,7 @@ pub(all) enum EnterpriseMessage {
   DismissModelConnectionQr
   SelectWebIdeOrder(String)
   Delivery(DeliveryMessage)
+  OpenNotification(String)
   MarkNotificationRead(String, Int64)
   SetNotificationEmail(@notifications.NotificationTopic, Bool)
   RefreshNotifications(NotificationSection)
@@ -355,7 +372,6 @@ pub fn default_state(now_unix_ms : Int64) -> EnterpriseState {
   {
     docs_base_url: None,
     route: Overview,
-    navigation_open: false,
     locale: @i18n.default_locale(),
     membership: None,
     organizations: [],
@@ -383,6 +399,7 @@ pub fn default_state(now_unix_ms : Int64) -> EnterpriseState {
     api_key_secret_request: None,
     api_key_secret_generation: 0L,
     model_connection_import: None,
+    model_desk: initial_desk(),
     company_rollout: None,
     member_invite_email: "",
     member_invite_secret: None,
@@ -658,6 +675,8 @@ pub fn demo_state_at(now : Int64) -> EnterpriseState {
         expires_unix_ms: now + 2505600000L,
         maximum_requests: 10000L,
         model_sources: None,
+        recent_calls: None,
+        standard_rate: None,
         consumed_requests: 184L,
         revoked_unix_ms: None,
       },
@@ -674,6 +693,8 @@ pub fn demo_state_at(now : Int64) -> EnterpriseState {
         expires_unix_ms: now + 86400000L,
         maximum_requests: 1000L,
         model_sources: None,
+        recent_calls: None,
+        standard_rate: None,
         consumed_requests: 612L,
         revoked_unix_ms: Some(now - 3600000L),
       },
@@ -1071,7 +1092,7 @@ pub fn EnterpriseState::update(
   }
   match message {
     CompanyRollout(_) => self
-    ToggleNavigation => { ..self, navigation_open: !self.navigation_open, }
+    ModelDesk(action) => self.update_desk(action)
     ToggleApiKeySecret(key_id) => {
       let active = self.api_keys.any(key => {
         key.key_id == key_id &&
@@ -1100,7 +1121,7 @@ pub fn EnterpriseState::update(
     UseSavedKeyForConnectionQr(key_id) => {
       guard self.model_connection_import is Some(value) else { return self }
       let selected = self.api_keys.any(key => {
-        key.key_id == key_id && connection_key_eligible(self, value.model, key)
+        key.key_id == key_id && value.accepts(self, key)
       })
       {
         ..self,
@@ -1144,6 +1165,7 @@ pub fn EnterpriseState::update(
           route: Models,
           model_connection_import: Some({
             model: model_name,
+            shared: None,
             secret: "",
             key_id: None,
           }),
@@ -1218,6 +1240,16 @@ pub fn EnterpriseState::update(
         operation.expires_at_ms > self.machine_access.now_unix_ms &&
         delivery_overview_destination(operation.kind) == self.route
       }) => self
+    Delivery(SelectSharedModel(id) as action) => {
+      let panel = self.deliveries.update(action)
+      guard !panel.loading &&
+        panel.external_model is Some(service) &&
+        service.service_id == id else {
+        return self
+      }
+      let selected = self.update_desk(OpenSection(Reserved))
+      { ..selected, deliveries: panel, }
+    }
     Delivery(message) =>
       { ..self, deliveries: self.deliveries.update(message), }
     SelectWebIdeOrder(order_id) => {
@@ -1308,9 +1340,6 @@ pub fn EnterpriseState::update(
       }
     }
     Navigate(route) => {
-      if self.navigation_open {
-        return { ..self, navigation_open: false, }.update(message)
-      }
       if route != AccountAccess && self.api_key_revoke_id is Some(_) {
         return { ..self, api_key_revoke_id: None, }.update(message)
       }
@@ -1495,7 +1524,8 @@ pub fn EnterpriseState::update(
         }
       }
     }
-    SelfService(ResumeMachineOrder(id)) if self.route == Overview => {
+    SelfService(ResumeMachineOrder(id)) if self.route
+      is (Overview | MachineAccess) => {
       guard !self.self_service.action_loading &&
         self.self_service.orders.any(o => o.order_id == id) else {
         return self
@@ -1695,6 +1725,7 @@ pub fn EnterpriseState::update(
       }
     RefreshDesktopStatus =>
       { ..self, loading: true, success_message: None, error_message: None, }
+    OpenNotification(id) => self.open_notification(id)
     MarkNotificationRead(_, _)
     | SetNotificationEmail(_, _)
     | RefreshNotifications(_) => self
@@ -1870,7 +1901,7 @@ fn route_label(locale : @i18n.Locale, route : EnterpriseRoute) -> String {
     LeaseRequests => enterprise_copy(locale, ManagedRequests)
     Notifications => enterprise_copy(locale, Notifications)
     Costs => enterprise_copy(locale, UsageCosts)
-    Models => enterprise_copy(locale, ModelCatalog)
+    Models => enterprise_copy(locale, Models)
     DesktopIde => enterprise_copy(locale, Webide)
     MachineAccess => enterprise_copy(locale, MyMachine)
     OfflineCommerce => enterprise_copy(locale, OrdersDocuments)
@@ -2119,205 +2150,16 @@ fn request_state_label(
 }
 
 ///|
-fn navigation(
-  state : EnterpriseState,
-  emit : @rabbita.Emit[EnterpriseMessage]?,
-) -> @rabbita.Html {
-  let items : Array[@rabbita.Html] = []
-  for
-    route in [
-      EnterpriseRoute::Overview,
-      DesktopIde,
-      Models,
-      MachineAccess,
-      AccountAccess,
-    ] {
-    items.push(enterprise_nav_link(state, emit, route))
-  }
-  items.push(
-    @html.a(
-      class="nav-item nav-link",
-      href="/user/services/",
-      copy(state.locale, "My services", "我的服务"),
-    ),
-  )
-  for
-    (label, routes) in [
-      (
-        copy(state.locale, "Orders & contracts", "订单与合同"),
-        [
-          EnterpriseRoute::SelfService,
-          OfflineCommerce,
-          Agreements,
-          ContractDocuments,
-          LeaseRequests,
-        ],
-      ),
-      (
-        copy(state.locale, "Usage & notifications", "用量与消息"),
-        [Costs, Notifications],
-      ),
-    ] {
-    items.push(
-      @html.details(
-        class="navigation-group",
-        open=routes.contains(state.route),
-        [
-          @html.summary(label),
-          @html.div(
-            [
-              for route in routes => enterprise_nav_link(state, emit, route)
-            ],
-          ),
-        ],
-      ),
-    )
-  }
-  @html.aside(
-    class=if state.navigation_open {
-      "enterprise-sidebar is-open"
-    } else {
-      "enterprise-sidebar"
-    },
-    [
-      @html.a(class="enterprise-brand", href="./", [
-        @html.span(
-          class="brand-mark",
-          style=[
-            "overflow: hidden", "flex-shrink: 0", "width: 3.5rem", "height: 3.5rem",
-          ],
-          [
-            @html.img(src="/user/assets/platform-logo-light.png", alt="", style=[
-              "display: block", "width: 100%", "height: 100%", "object-fit: contain",
-              "transform: scale(1.22)", "transform-origin: center",
-            ]),
-          ],
-        ),
-        @html.span([
-          @html.strong("能源谷“创未来”生态街区"),
-          @html.small(enterprise_copy(state.locale, Enterprise)),
-        ]),
-      ]),
-      @html.button(
-        type_="button",
-        class="quiet-button mobile-nav-toggle",
-        attrs=@html.Attrs::build()
-          .aria_controls("enterprise-navigation")
-          .aria_expanded(state.navigation_open.to_string()),
-        on_click=command(emit, ToggleNavigation),
-        copy(state.locale, "Menu", "菜单"),
-      ),
-      @html.nav(
-        id="enterprise-navigation",
-        attrs=@html.Attrs::build().aria_label(
-          enterprise_copy(state.locale, EnterpriseNavigation),
-        ),
-        items,
-      ),
-      @html.a(
-        class="nav-item nav-link",
-        href="/docs/",
-        style=["margin-top: 1rem"],
-        copy(state.locale, "Documentation", "使用文档"),
-      ),
-    ],
-  )
-}
-
-///|
-fn enterprise_nav_link(
-  state : EnterpriseState,
-  emit : @rabbita.Emit[EnterpriseMessage]?,
-  route : EnterpriseRoute,
-) -> @rabbita.Html {
-  @html.button(
-    type_="button",
-    class=if state.route == route { "nav-item is-active" } else { "nav-item" },
-    attrs=@html.Attrs::build().aria_current(
-      if state.route == route {
-        "page"
-      } else {
-        "false"
-      },
-    ),
-    on_click=command(emit, Navigate(route)),
-    route_label(state.locale, route),
-  )
-}
-
-///|
-fn page_header(
-  state : EnterpriseState,
-  emit : @rabbita.Emit[EnterpriseMessage]?,
-) -> @rabbita.Html {
-  let organization_options : Array[@rabbita.Html] = [
-    @html.option(
-      value="",
-      selected=state.selected_organization_id is None,
-      enterprise_copy(state.locale, SelectOrganization),
-    ),
-  ]
-  for value in state.organizations {
-    organization_options.push(
-      @html.option(
-        value=value.organization.organization_id,
-        selected=state.selected_organization_id ==
-          Some(value.organization.organization_id),
-        value.organization.display_name,
-      ),
-    )
-  }
-  @html.header(class="enterprise-topbar", [
-    @html.div([@html.h1(route_label(state.locale, state.route))]),
-    @html.div(class="topbar-actions", [
-      @html.div(class="locale-control", [
-        @html.select(
-          id="enterprise-locale",
-          on_change=text_command(emit, value => {
-            LocaleChanged(@i18n.parse_locale(value))
-          }),
-          attrs=@html.Attrs::build().aria_label(
-            enterprise_copy(state.locale, InterfaceLanguage),
-          ),
-          [
-            @html.option(
-              value=@i18n.English.storage_value(),
-              selected=state.locale == English,
-              @i18n.English.label(),
-            ),
-            @html.option(
-              value=@i18n.ChineseSimplified.storage_value(),
-              selected=state.locale == ChineseSimplified,
-              @i18n.ChineseSimplified.label(),
-            ),
-          ],
-        ),
-      ]),
-      if state.organizations.length() > 1 &&
-        !(state.route == SelfService &&
-        state.self_service.step == Organization &&
-        !has_customer_membership(state)) {
-        @html.div(class="organization-control", [
-          @html.label(
-            for_="enterprise-organization",
-            enterprise_copy(state.locale, Organization),
-          ),
-          @html.select(
-            id="enterprise-organization",
-            attrs=@html.Attrs::build().aria_label(
-              enterprise_copy(state.locale, ActiveOrganizationForScopedRequests),
-            ),
-            on_change=self_service_text_command(emit, value => {
-              SelectOrganization(value)
-            }),
-            organization_options,
-          ),
-        ])
-      } else {
-        @html.nothing
-      },
-    ]),
-  ])
+fn EnterpriseState::company_trial(
+  self : EnterpriseState,
+) -> TrialEntitlementView? {
+  self.trial.filter(trial => {
+    trial.revoked_unix_ms is None &&
+    self.membership.map_or(false, membership => {
+      membership.organization_id == trial.organization_id &&
+      membership.tenant_ref == trial.tenant_ref
+    })
+  })
 }
 
 ///|
@@ -2325,12 +2167,8 @@ fn personal_trial_panel(
   state : EnterpriseState,
   emit : @rabbita.Emit[EnterpriseMessage]?,
 ) -> @rabbita.Html {
-  match state.trial {
-    Some(trial) if trial.revoked_unix_ms is None &&
-      state.membership.map_or(false, membership => {
-        membership.organization_id == trial.organization_id &&
-        membership.tenant_ref == trial.tenant_ref
-      }) => {
+  match state.company_trial() {
+    Some(trial) => {
       let active = trial.expires_unix_ms > state.machine_access.now_unix_ms
       let key_consumed = match trial.api_key_id {
         Some(key_id) =>
@@ -2487,26 +2325,42 @@ fn overview_view(
     .find_first(o => {
       o.closeout_pending || o.status is (AwaitingPayment | CompensationPending)
     })
+  let destination = state.first_destination()
+  let no_tasks = pending == 0 &&
+    open_requests == 0 &&
+    order is None &&
+    state.company_trial() is None
+  let has_delivery = !state.deliveries.operations.is_empty() ||
+    state.deliveries.external_model is Some(_) ||
+    state.deliveries.error is Some(_)
   @html.div(class="page-stack", [
     personal_trial_panel(state, emit),
     overview_actions(state, emit, pending, open_requests, order),
-    if !state.deliveries.operations.is_empty() ||
-      state.deliveries.external_model is Some(_) ||
-      state.deliveries.error is Some(_) {
+    if has_delivery {
       delivery_overview(state, emit)
+    } else if no_tasks && destination is (Models | DesktopIde) {
+      @html.div(class="record-actions", [
+        @html.button(
+          type_="button",
+          class="primary-button",
+          on_click=command(emit, Navigate(destination)),
+          if destination == Models {
+            copy(state.locale, "Open models", "打开模型")
+          } else {
+            copy(state.locale, "Open applications", "打开应用")
+          },
+        ),
+      ])
     } else {
       @html.nothing
     },
     @html.details(
       class="delivery-new-service",
-      open=state.desktop_clients.is_empty() &&
-        state.deliveries.operations.is_empty() &&
-        state.deliveries.external_model is None &&
-        state.trial is None &&
-        order is None &&
-        pending == 0 &&
-        open_requests == 0 &&
-        state.machine_access.machines.is_empty(),
+      open=no_tasks &&
+        !has_delivery &&
+        !state.deliveries.loading &&
+        !state.loading &&
+        destination == Overview,
       [
         @html.summary(
           copy(state.locale, "Get a new service", "开通新服务"),
@@ -2520,11 +2374,6 @@ fn overview_view(
         ),
       ],
     ),
-    if !state.desktop_clients.is_empty() {
-      application_cards(state, emit)
-    } else {
-      @html.nothing
-    },
   ])
 }
 
@@ -3703,85 +3552,15 @@ fn lease_requests_view(
 }
 
 ///|
-fn costs_view(
-  state : EnterpriseState,
-  emit : @rabbita.Emit[EnterpriseMessage]?,
-) -> @rabbita.Html {
-  let rows = [
-    for center in state.cost_centers => {
-      @html.tr([
-        @html.td([
-          @html.strong(center.display_name),
-          @controls.advanced(enterprise_copy(state.locale, AdvancedSettings), [
-            copy_detail(state, emit, center.cost_center_id),
-          ]),
-        ]),
-        @html.td(center.project_count.to_string()),
-        @html.td(center.provisional_spend),
-        @html.td(center.budget_posture),
-      ])
-    }
-  ]
-  @html.div(class="page-stack", [
-    @html.section(class="section-heading", [
-      @html.h2(enterprise_copy(state.locale, UsageAndCostAllocation)),
-      @html.button(
-        type_="button",
-        class="quiet-button",
-        on_click=command(emit, ExportCosts),
-        enterprise_copy(state.locale, ExportCostsCsv),
-      ),
-    ]),
-    @html.div(class="metric-grid", [
-      @html.div(class="metric", [
-        @html.span(enterprise_copy(state.locale, ProvisionalCharges)),
-        @html.strong(state.provisional_spend),
-      ]),
-      @html.div(class="metric", [
-        @html.span(enterprise_copy(state.locale, CostCenters)),
-        @html.strong(state.cost_centers.length().to_string()),
-      ]),
-    ]),
-    finalized_period_payment_view(state, emit),
-    if rows.length() == 0 {
-      @html.p(
-        class="empty",
-        enterprise_copy(state.locale, CommercialStateIsNotConfiguredFor),
-      )
-    } else {
-      @html.section(class="data-table-panel", [
-        @html.h3(enterprise_copy(state.locale, CostCenters)),
-        @html.div(
-          class="table-scroll",
-          attrs=@html.Attrs::build()
-            .tabindex(0)
-            .role("region")
-            .aria_label(enterprise_copy(state.locale, CostCenters)),
-          [
-            @html.table([
-              @html.thead([
-                @html.tr([
-                  @html.th(enterprise_copy(state.locale, CostCenter)),
-                  @html.th(enterprise_copy(state.locale, Projects)),
-                  @html.th(enterprise_copy(state.locale, Spend)),
-                  @html.th(enterprise_copy(state.locale, Status)),
-                ]),
-              ]),
-              @html.tbody(rows),
-            ]),
-          ],
-        ),
-      ])
-    },
-  ])
-}
-
-///|
 fn shared_trial_panel(
   state : EnterpriseState,
   emit : @rabbita.Emit[EnterpriseMessage]?,
+  video_only~ : Bool = false,
 ) -> @rabbita.Html {
-  if state.deliveries.options.shared_trials.is_empty() {
+  let slots = state.deliveries.options.shared_trials.filter(slot => {
+    !video_only || slot.kind != "Text"
+  })
+  if slots.is_empty() {
     return @html.nothing
   }
   @html.section(class="welcome-panel shared-trial-panel", [
@@ -3790,7 +3569,7 @@ fn shared_trial_panel(
         @html.h2(
           copy(state.locale, "Shared trial machines", "共享试用机器"),
         ),
-        ..state.deliveries.options.shared_trials.map(slot => {
+        ..slots.map(slot => {
           @html.div(class="record-card shared-trial-card", [
             @html.h3("\{slot.model_name} · \{slot.node_label}"),
             @html.p(
@@ -3825,24 +3604,15 @@ fn shared_trial_panel(
               @html.nothing
             },
             if slot.kind == "Text" {
-              @html.div([
-                model_connection_guides(
-                  state.locale,
-                  slot.model_alias,
-                  slot.connection
-                  .map(profile => profile.context)
-                  .filter(n => n > 0),
-                  slot.connection,
+              @html.button(
+                type_="button",
+                class="quiet-button",
+                on_click=command(
                   emit,
+                  ModelDesk(OpenSection(PublicModel(slot.model_alias))),
                 ),
-                company_connection_actions(
-                  state,
-                  slot.model_alias,
-                  slot.node_online && slot.service_responding,
-                  emit,
-                  shared=true,
-                ),
-              ])
+                copy(state.locale, "Connect", "接入模型"),
+              )
             } else {
               @html.nothing
             },
@@ -3850,618 +3620,6 @@ fn shared_trial_panel(
         }),
       ],
     ),
-  ])
-}
-
-///|
-fn models_view(
-  state : EnterpriseState,
-  emit : @rabbita.Emit[EnterpriseMessage]?,
-) -> @rabbita.Html {
-  let cards = [
-    for model in state.model_catalog => {
-      model_card(
-        state,
-        emit,
-        model.model_id,
-        model.alias_name.unwrap_or(model.version),
-        model.alias_name is Some(_),
-      )
-    }
-  ]
-  @html.div(class="page-stack", [
-    personal_trial_panel(state, emit),
-    shared_trial_panel(state, emit),
-    if state.deliveries.company_workspace.map_or(false, value => {
-        value.status != "NoCompanyMachines"
-      }) ||
-      state.deliveries.error is Some(_) ||
-      state.deliveries.external_model is Some(_) ||
-      state.deliveries.operations.any(value => value.kind == "ModelApi") ||
-      (
-        !state.deliveries.options.reservations.is_empty() &&
-        state.deliveries.options.templates.any(value => value.kind == "ModelApi")
-      ) {
-      delivery_panel_view(state, emit, "ModelApi")
-    } else {
-      @html.nothing
-    },
-    company_rollout_panel(state, emit),
-    hosted_api_offers_view(state, emit),
-    if state.deliveries.external_model is Some(_) {
-      @controls.advanced(enterprise_copy(state.locale, SharedModelCatalog), [
-        @html.div(class="model-grid", cards),
-      ])
-    } else {
-      @html.section([
-        @html.div(class="section-heading", [
-          @html.h2(enterprise_copy(state.locale, SharedModelCatalog)),
-        ]),
-        if cards.length() == 0 {
-          @html.p(
-            class="empty",
-            enterprise_copy(state.locale, NoApprovedModelsAreEntitledFor),
-          )
-        } else {
-          @html.div(class="model-grid", cards)
-        },
-      ])
-    },
-    api_key_issue_dialog(state, emit),
-    one_time_secret_dialog(state, emit),
-    model_connection_qr_dialog(state, emit),
-  ])
-}
-
-///|
-fn webide_model_source_status(
-  state : EnterpriseState,
-  model_name : String,
-) -> Bool? {
-  if state.deliveries.options.shared_trials
-    .iter()
-    .find_first(slot => slot.kind == "Text" && slot.model_alias == model_name)
-    is Some(slot) {
-    return Some(slot.node_online && slot.service_responding)
-  }
-  // MaaS selection controls what is displayed. Every known company service
-  // contributes to readiness before falling back to catalog-only models.
-  let mut observed = false
-  for service in state.deliveries.shared_models {
-    if service.model_alias != model_name {
-      continue
-    }
-    if service.ready {
-      return Some(true)
-    }
-    observed = true
-  }
-  if observed {
-    return Some(false)
-  }
-  match state.deliveries.external_model {
-    Some(service) if service.model_alias == model_name => Some(service.ready)
-    _ if state.model_catalog.any(model => model.alias_name == Some(model_name)) =>
-      Some(true)
-    _ => None
-  }
-}
-
-///|
-fn webide_model_source_known(
-  state : EnterpriseState,
-  model_name : String,
-) -> Bool {
-  webide_model_source_status(state, model_name) is Some(_)
-}
-
-///|
-fn webide_model_source_ready(
-  state : EnterpriseState,
-  model_name : String,
-) -> Bool {
-  webide_model_source_status(state, model_name).unwrap_or(false)
-}
-
-///|
-/// Resolves the user's explicit model source without silently falling back
-/// from a missing, terminated or stale dedicated order to shared inference.
-pub fn webide_launch_selection(
-  state : EnterpriseState,
-) -> (String?, String, Array[String])? {
-  guard state.desktop_client is Some(client) &&
-    // The hosted ComfyUI gateway has a fixed public base path. Legacy direct
-    // GPU pages still require a delivery; they are not personal workspaces.
-    !(client.client_id == "comfyui" &&
-    !client.launch_uri.has_suffix("/comfyui/connect")) &&
-    // A loopback MoonDesk is one machine-wide profile, not a tenant-isolated
-    // hosted workspace. Never issue another person's handoff into it.
-    !(client.client_id == "desktop-workspace" &&
-    (
-      client.launch_uri.contains("127.0.0.1") ||
-      client.launch_uri.contains("localhost")
-    )) &&
-    client.ready &&
-    !client.approved_model_aliases.is_empty() else {
-    return None
-  }
-  match state.webide_order_id {
-    None =>
-      if state.project_id.is_empty() {
-        None
-      } else if state.webide_model_alias is Some(model_name) {
-        if webide_model_source_ready(state, model_name) &&
-          client.approved_model_aliases.contains(model_name) {
-          Some((None, state.project_id, [model_name]))
-        } else {
-          None
-        }
-      } else {
-        // Client discovery can precede a runtime stop or a delivery refresh.
-        // Do not include a model the current service snapshot marks offline.
-        let models = client.approved_model_aliases.filter(model => {
-          webide_model_source_status(state, model).unwrap_or(true)
-        })
-        if models.is_empty() {
-          None
-        } else {
-          Some((None, state.project_id, models))
-        }
-      }
-    Some(order_id) => {
-      let orders = webide_orders(state)
-      guard orders.filter(order => order.order_id == order_id).get(0)
-        is Some(order) &&
-        order.dedicated_access_ready() &&
-        order.model_selector is Some(model) &&
-        client.approved_model_aliases.contains(model) else {
-        return None
-      }
-      Some((Some(order_id), order.project_id, [model]))
-    }
-  }
-}
-
-///|
-pub fn personal_webide_control_uri(client : EnterpriseDesktopClient) -> String? {
-  if (
-      client.client_id != "desktop-workspace" &&
-      client.client_id != "moonrobo" &&
-      client.client_id != "moontown" &&
-      !(client.client_id == "comfyui" &&
-      client.launch_uri.has_suffix("/comfyui/connect"))
-    ) ||
-    !client.launch_uri.has_suffix("/connect") {
-    return None
-  }
-  Some(
-    client.launch_uri[0:client.launch_uri.length() - "/connect".length()].to_owned() +
-    "/workspace-control",
-  )
-}
-
-///|
-fn personal_moongate_stats_uri(client : EnterpriseDesktopClient) -> String? {
-  if client.client_id != "desktop-workspace" ||
-    !client.launch_uri.has_suffix("/moondesk/connect") {
-    return None
-  }
-  Some(
-    client.launch_uri[0:client.launch_uri.length() - "/connect".length()].to_owned() +
-    "/api/desktop/moongate-stats/view",
-  )
-}
-
-///|
-fn webide_orders(state : EnterpriseState) -> Array[SelfServiceOrderView] {
-  let values : Map[String, SelfServiceOrderView] = Map([])
-  for order in state.self_service.orders {
-    values[order.order_id] = order
-  }
-  if state.self_service.order is Some(order) {
-    if values
-      .get(order.order_id)
-      .map_or(true, previous => previous.updated_unix_ms < order.updated_unix_ms) {
-      values[order.order_id] = order
-    }
-  }
-  let result = values.values().to_array()
-  result.sort_by_key(order => order.order_id)
-  result
-}
-
-///|
-fn desktop_connect_progress_view(
-  state : EnterpriseState,
-  emit : @rabbita.Emit[EnterpriseMessage]?,
-) -> @rabbita.Html {
-  let name = state.desktop_client.map_or("", client => client.display_name)
-  let status = match state.desktop_connect_phase {
-    IssuingHandoff =>
-      copy(state.locale, "Opening \{name}…", "正在打开 \{name}…")
-    ClientOpened =>
-      copy(state.locale, "Continue in \{name}.", "请在 \{name} 中继续。")
-    ConnectFailed =>
-      copy(
-        state.locale,
-        "Could not open the application. Retry when ready.",
-        "无法打开应用，就绪后可重试。",
-      )
-    NotStarted =>
-      if webide_launch_selection(state) is Some(_) {
-        copy(state.locale, "Ready", "已就绪")
-      } else if state.desktop_client is None {
-        copy(
-          state.locale,
-          "Choose an application or model.",
-          "请选择应用或模型。",
-        )
-      } else if !state.desktop_client.map_or(false, client => {
-          client.workspace_ready
-        }) {
-        copy(
-          state.locale,
-          "Workspace access is not active: not enabled, expired, or revoked.",
-          "工作区权限无效：未开通、已到期或已撤销。",
-        )
-      } else {
-        copy(
-          state.locale,
-          "Waiting for a serving model compatible with this application.",
-          "等待此应用支持的可调用模型。",
-        )
-      }
-  }
-  @html.section(class="workflow-panel", [
-    @html.div(class="section-heading", [
-      @html.p(
-        attrs=@html.Attrs::build().role("status").aria_live("polite"),
-        status,
-      ),
-      @controls.icon_button(
-        Refresh,
-        if state.loading {
-          copy(
-            state.locale,
-            "Checking model and access…",
-            "正在检查模型与权限…",
-          )
-        } else {
-          copy(
-            state.locale,
-            "Refresh model and access",
-            "刷新模型与权限状态",
-          )
-        },
-        command(emit, RefreshDesktopStatus),
-        busy=state.loading,
-      ),
-    ]),
-  ])
-}
-
-///|
-fn desktop_ide_view(
-  state : EnterpriseState,
-  emit : @rabbita.Emit[EnterpriseMessage]?,
-  company_workbench_enabled : Bool,
-) -> @rabbita.Html {
-  let is_comfyui = state.desktop_client.map_or(false, client => {
-    client.client_id == "comfyui" &&
-    !client.launch_uri.has_suffix("/comfyui/connect")
-  })
-  let (name, contract_ready, workspace_ready, models_ready, ready) = match
-    state.desktop_client {
-    Some(client) =>
-      (
-        client.display_name,
-        client.contract_ready,
-        client.workspace_ready,
-        client.models_ready,
-        client.ready,
-      )
-    None =>
-      (enterprise_copy(state.locale, DesktopClient), false, false, false, false)
-  }
-  let available = ready &&
-    !state.loading &&
-    webide_launch_selection(state) is Some(_)
-  let next_action = if state.desktop_client is None &&
-    state.webide_model_alias is Some(_) {
-    copy(
-      state.locale,
-      "No application supports this model. Choose another model.",
-      "暂无应用支持此模型，请选择其他模型。",
-    )
-  } else if state.desktop_client is None {
-    enterprise_copy(state.locale, YourOperatorMustFinishDesktopIntegration)
-  } else if state.desktop_client is Some(client) &&
-    client.client_id == "desktop-workspace" &&
-    (
-      client.launch_uri.contains("127.0.0.1") ||
-      client.launch_uri.contains("localhost")
-    ) {
-    copy(
-      state.locale,
-      "MoonDesk access is paused. Contact your administrator to restore your workspace; your saved files are preserved.",
-      "MoonDesk 访问已暂停。请联系管理员恢复工作区；已保存的文件仍保留。",
-    )
-  } else if is_comfyui {
-    copy(
-      state.locale,
-      "Set up a GPU workspace below, then open ComfyUI from that workspace.",
-      "请先在下方配置 GPU 工作区，再从该工作区打开 ComfyUI。",
-    )
-  } else if !contract_ready {
-    enterprise_copy(state.locale, CompleteTheMasterleaseEverythingElseStays)
-  } else if !workspace_ready {
-    enterprise_copy(state.locale, YourOperatorNeedsToEnableThe)
-  } else if !models_ready {
-    copy(
-      state.locale,
-      "A model must be deployed and serving before \{name} can open.",
-      "请先部署并验证至少一个可调用模型，然后再打开 \{name}。",
-    )
-  } else if (
-      state.webide_order_id is Some(_) || state.webide_model_alias is Some(_)
-    ) &&
-    webide_launch_selection(state) is None {
-    ""
-  } else {
-    enterprise_copy(state.locale, YourAccessIsReadyOpenThe)
-  }
-  @html.div(class="page-stack", [
-    application_model_context(state, emit),
-    application_cards(state, emit),
-    company_workbench_action(state, company_workbench_enabled),
-    @html.details(class="application-settings", open=!available, [
-      @html.summary(copy(state.locale, "Workspace settings", "工作区设置")),
-      @html.div(class="application-settings-content", [
-        if !is_comfyui {
-          @html.section(class="workflow-panel", [
-            @html.label(
-              for_="webide-model-source",
-              enterprise_copy(state.locale, ModelSource),
-            ),
-            @html.select(
-              id="webide-model-source",
-              disabled=state.loading,
-              on_change=text_command(emit, value => SelectWebIdeOrder(value)),
-              [
-                @html.option(
-                  value="",
-                  selected=state.webide_order_id is None &&
-                    state.webide_model_alias is None,
-                  copy(
-                    state.locale,
-                    "All authorized models",
-                    "全部已授权模型",
-                  ),
-                ),
-                ..match state.webide_model_alias {
-                  Some(model) if !state.deliveries.options.shared_trials.any(slot => {
-                      slot.kind == "Text" && slot.model_alias == model
-                    }) &&
-                    !state.deliveries.external_model.map_or(false, service => {
-                      service.model_alias == model
-                    }) =>
-                    [
-                      @html.option(
-                        value="model:" + model,
-                        selected=true,
-                        disabled=!webide_model_source_known(state, model),
-                        model,
-                      ),
-                    ]
-                  _ => []
-                },
-                ..[
-                  for slot in state.deliveries.options.shared_trials if slot.kind ==
-                  "Text" => {
-                    @html.option(
-                      value="model:" + slot.model_alias,
-                      selected=state.webide_model_alias ==
-                        Some(slot.model_alias),
-                      copy(state.locale, "Trial · ", "试用 · ") +
-                      slot.model_name +
-                      (if slot.node_online && slot.service_responding {
-                        copy(state.locale, " · ready", " · 可用")
-                      } else {
-                        copy(
-                          state.locale,
-                          " · unavailable",
-                          " · 暂不可用",
-                        )
-                      }),
-                    )
-                  }
-                ],
-                ..match state.deliveries.external_model {
-                  Some(service) =>
-                    [
-                      @html.option(
-                        value="model:" + service.model_alias,
-                        selected=state.webide_model_alias ==
-                          Some(service.model_alias),
-                        copy(state.locale, "Dedicated · ", "企业专属 · ") +
-                        service.model_alias +
-                        (if service.ready {
-                          copy(state.locale, " · ready", " · 可用")
-                        } else {
-                          copy(
-                            state.locale,
-                            " · unavailable",
-                            " · 暂不可用",
-                          )
-                        }),
-                      ),
-                    ]
-                  None => []
-                },
-                ..match state.webide_order_id {
-                  Some(id) if !webide_orders(state).any(order => {
-                      order.order_id == id && order.kind == DedicatedMaaS
-                    }) =>
-                    [
-                      @html.option(
-                        value=id,
-                        disabled=true,
-                        selected=true,
-                        enterprise_copy(
-                          state.locale,
-                          SelectedOrderIsUnavailable,
-                        ),
-                      ),
-                    ]
-                  _ => []
-                },
-                ..[
-                  for order in webide_orders(state) if order.kind ==
-                  DedicatedMaaS => {
-                    @html.option(
-                      value=order.order_id,
-                      disabled=order.status != ActiveOrder,
-                      selected=state.webide_order_id == Some(order.order_id),
-                      order.gpu_sku +
-                      " · " +
-                      order.model_selector.unwrap_or("") +
-                      " · " +
-                      order.order_id,
-                    )
-                  }
-                ],
-              ],
-            ),
-          ])
-        } else {
-          @html.nothing
-        },
-        @html.section(class="welcome-panel", [
-          @html.div([
-            @html.h2(
-              if state.desktop_client is None {
-                enterprise_copy(state.locale, Webide)
-              } else {
-                copy(
-                  state.locale,
-                  "Continue working in \{name}",
-                  "在 \{name} 中继续工作",
-                )
-              },
-            ),
-            if !available && next_action != "" {
-              @html.p(next_action)
-            } else {
-              @html.nothing
-            },
-          ]),
-          if is_comfyui {
-            @html.nothing
-          } else if state.desktop_client is None &&
-            state.webide_model_alias is Some(_) {
-            @html.button(
-              type_="button",
-              class="primary-action",
-              on_click=command(emit, Navigate(Models)),
-              copy(state.locale, "Choose another model", "选择其他模型"),
-            )
-          } else if !contract_ready && state.desktop_client is Some(_) {
-            @html.button(
-              type_="button",
-              class="primary-action",
-              on_click=command(emit, Navigate(ContractDocuments)),
-              enterprise_copy(state.locale, CompleteMasterlease),
-            )
-          } else if !workspace_ready && state.desktop_client is Some(_) {
-            @html.button(
-              type_="button",
-              class="primary-action",
-              on_click=command(emit, Navigate(OfflineCommerce)),
-              copy(state.locale, "View orders", "查看订单"),
-            )
-          } else {
-            @html.button(
-              type_="button",
-              class="primary-action",
-              disabled=!available,
-              on_click=command(emit, LaunchDesktopClient),
-              if state.loading {
-                enterprise_copy(state.locale, Connecting)
-              } else {
-                copy(state.locale, "Open \{name}", "打开 \{name}")
-              },
-            )
-          },
-          match state.desktop_client {
-            Some(client) if personal_webide_control_uri(client) is Some(url) =>
-              @html.button(
-                type_="button",
-                class="quiet-button external-action",
-                disabled=state.loading,
-                on_click=command(emit, ManageWebIde(url)),
-                copy(
-                  state.locale,
-                  "Manage / stop my WebIDE",
-                  "管理／停止我的 WebIDE",
-                ),
-              )
-            _ => @html.nothing
-          },
-        ]),
-        if !is_comfyui {
-          desktop_connect_progress_view(state, emit)
-        } else {
-          @html.nothing
-        },
-        match state.desktop_client {
-          Some(client) if personal_moongate_stats_uri(client) is Some(uri) =>
-            @html.details(class="workflow-panel", [
-              @html.summary(
-                copy(
-                  state.locale,
-                  "MoonGate usage for my MoonDesk",
-                  "我的 MoonDesk · MoonGate 用量",
-                ),
-              ),
-              @html.p(
-                copy(
-                  state.locale,
-                  "Open live counters from your personal MoonGate. They reset when this workspace restarts and are not the company's shared-model total.",
-                  "查看个人 MoonGate 的实时统计；工作区重启后计数会归零，也不代表企业共享模型的总用量。",
-                ),
-              ),
-              @html.a(
-                class="quiet-button external-action",
-                href=uri,
-                target=Blank,
-                rel="noopener noreferrer",
-                escape=true,
-                copy(
-                  state.locale,
-                  "Open live MoonGate statistics",
-                  "打开 MoonGate 实时统计",
-                ),
-              ),
-            ])
-          _ => @html.nothing
-        },
-        if is_comfyui ||
-          state.deliveries.company_workspace.map_or(false, value => {
-            value.status != "NoCompanyMachines"
-          }) ||
-          state.deliveries.operations.any(value => value.kind == "Workspace") ||
-          (
-            !state.deliveries.options.reservations.is_empty() &&
-            state.deliveries.options.templates.any(value => {
-              value.kind == "Workspace"
-            })
-          ) {
-          delivery_panel_view(state, emit, "Workspace")
-        } else {
-          @html.nothing
-        },
-      ]),
-    ]),
   ])
 }
 
@@ -4865,25 +4023,7 @@ fn notifications_view(
                     ),
                   ]),
                 ]),
-                if record.lifecycle == Unread {
-                  @html.div(class="record-actions", [
-                    @html.button(
-                      type_="button",
-                      class="primary-action",
-                      disabled=state.inbox_status == Saving,
-                      on_click=command(
-                        emit,
-                        MarkNotificationRead(
-                          record.event.notification_id,
-                          record.generation,
-                        ),
-                      ),
-                      enterprise_copy(state.locale, MarkAsRead),
-                    ),
-                  ])
-                } else {
-                  @html.nothing
-                },
+                inbox_actions(state, record, emit),
               ],
             )
           }
@@ -4909,106 +4049,7 @@ fn content(
     Costs => costs_view(state, emit)
     Models => models_view(state, emit)
     DesktopIde => desktop_ide_view(state, emit, company_workbench_enabled)
-    MachineAccess => {
-      let machine = { ..state.machine_access, locale: state.locale, }
-      let reservations = state.deliveries.options.reservations.filter(item => {
-        item.expires_at_ms > state.machine_access.now_unix_ms
-      })
-      let show_access = !machine.machines.is_empty() ||
-        reservations.is_empty() ||
-        machine.refreshing ||
-        machine.refresh_error is Some(_)
-      @html.div(class="page-stack", [
-        shared_trial_panel(state, emit),
-        if !reservations.is_empty() {
-          @html.section(class="welcome-panel", [
-            @html.div(
-              [
-                @html.h2(
-                  copy(
-                    state.locale,
-                    "Company reserved machines",
-                    "公司预留机器",
-                  ),
-                ),
-                ..reservations.map(item => {
-                  @html.p(
-                    "\{item.node_count} " +
-                    copy(
-                      state.locale,
-                      "machines · until ",
-                      "台 · 到期于 ",
-                    ) +
-                    @contractdoc.format_unix_ms_beijing(item.expires_at_ms),
-                  )
-                }),
-                if !show_access {
-                  @html.p(
-                    copy(
-                      state.locale,
-                      "Compute reserved; direct machine sign-in is not enabled.",
-                      "算力已预留；尚未开通直接登录机器。",
-                    ),
-                  )
-                } else {
-                  @html.nothing
-                },
-              ],
-            ),
-            @html.div(class="record-actions", [
-              if !show_access {
-                @controls.icon_button(
-                  Refresh,
-                  copy(
-                    state.locale,
-                    "Refresh machine access",
-                    "刷新机器访问",
-                  ),
-                  command(emit, MachineAccess(RefreshMachines)),
-                )
-              } else {
-                @html.nothing
-              },
-              match state.deliveries.external_model {
-                Some(service) =>
-                  @html.button(
-                    type_="button",
-                    class="primary-button",
-                    on_click=command(emit, Navigate(Models)),
-                    copy(state.locale, "Open model API", "打开模型 API") +
-                    " · " +
-                    service.model_alias,
-                  )
-                None => @html.nothing
-              },
-            ]),
-          ])
-        } else {
-          @html.nothing
-        },
-        if show_access {
-          match emit {
-            Some(send) =>
-              @machine_access.interactive_view(
-                machine,
-                send.map(message => MachineAccess(message)),
-              )
-            None => @machine_access.view(machine)
-          }
-        } else {
-          @html.nothing
-        },
-        if !reservations.is_empty() &&
-          state.deliveries.external_model is Some(_) &&
-          !state.deliveries.options.templates.any(item => {
-            item.kind == "GpuContainer"
-          }) {
-          @html.nothing
-        } else {
-          delivery_panel_view(state, emit, "GpuContainer")
-        },
-      ])
-    }
+    MachineAccess => compute_view(state, emit)
     OfflineCommerce => {
       let commerce = {
         ..state.offline_commerce,
@@ -5061,9 +4102,10 @@ fn enterprise_view(
   state : EnterpriseState,
   emit : @rabbita.Emit[EnterpriseMessage]?,
   company_workbench_enabled : Bool,
+  logout~ : @rabbita.Cmd? = None,
 ) -> @rabbita.Html {
   let stylesheet =
-    #|:root{color-scheme:dark;--bg:#071016;--panel:#0d1820;--panel2:#111f29;--line:#223743;--ink:#ecf5f2;--muted:#91a7ad;--mint:#7ee0bd;--mint2:#35bd8d;--amber:#f1c66c}*{box-sizing:border-box}html{background:var(--bg);scroll-behavior:smooth}body{margin:0;background:radial-gradient(circle at 85% -10%,rgba(53,189,141,.12),transparent 30rem),var(--bg);color:var(--ink);font:14px/1.5 Inter,"PingFang SC","Noto Sans SC",system-ui,sans-serif}.skip-link{position:fixed;left:1rem;top:-5rem;z-index:100;padding:.65rem .9rem;background:var(--mint);color:#04251a}.skip-link:focus{top:1rem}.enterprise-root{min-height:100vh;display:grid;grid-template-columns:16rem minmax(0,1fr)}.enterprise-sidebar{position:sticky;top:0;height:100vh;padding:1.25rem 1rem;border-right:1px solid var(--line);background:rgba(7,16,22,.92);display:flex;flex-direction:column}.enterprise-brand{display:flex;gap:.75rem;align-items:center;padding:.5rem;color:var(--ink);text-decoration:none}.brand-mark{width:2.2rem;height:2.2rem;border-radius:.65rem;background:var(--mint);color:#08251c;display:grid;place-items:center;font-weight:900}.enterprise-brand span:last-child{display:flex;flex-direction:column}.enterprise-brand small{color:var(--muted)}.enterprise-sidebar nav{display:grid;gap:.3rem;margin-top:2rem}.nav-item{min-height:2.75rem;padding:.65rem .8rem;border:1px solid transparent;border-radius:.55rem;background:transparent;color:var(--muted);text-align:left;font:inherit;font-weight:700;cursor:pointer}.nav-item:hover,.nav-item:focus-visible{border-color:var(--line);color:var(--ink)}.nav-item.is-active{background:rgba(126,224,189,.1);border-color:rgba(126,224,189,.25);color:var(--mint)}.nav-link{display:flex;align-items:center;text-decoration:none}.enterprise-main{min-width:0}.enterprise-topbar{min-height:6rem;padding:1.25rem 2rem;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:1rem}.eyebrow{margin:0 0 .2rem;color:var(--mint);font-size:.66rem;font-weight:850;letter-spacing:.12em}.enterprise-topbar h1{margin:0;font-size:1.65rem}.topbar-actions{display:flex;align-items:center;gap:.75rem}.locale-control{display:flex;align-items:center;gap:.4rem}.locale-control select{min-height:44px;padding:.5rem 1.8rem .5rem .65rem;border:1px solid #35505f;border-radius:.45rem;background:#09151c;color:var(--ink);font:inherit}.role-pill,.count-pill,.state-pill,.entitled{padding:.28rem .5rem;border:1px solid var(--line);border-radius:999px;font-size:.67rem}.enterprise-content{max-width:90rem;margin:0 auto;padding:2rem}.page-stack{display:grid;gap:1.25rem}.welcome-panel,.workflow-panel,.request-form,.request-history,.data-table-panel{border:1px solid var(--line);border-radius:.85rem;background:linear-gradient(145deg,rgba(17,31,41,.96),rgba(10,22,29,.96));padding:1.35rem}.welcome-panel{display:flex;justify-content:space-between;gap:2rem;align-items:end}.welcome-panel h2{max-width:50rem;margin:.2rem 0 .5rem;font-size:clamp(1.6rem,3vw,2.6rem);line-height:1.1}.welcome-panel p:last-child{max-width:48rem;margin:0;color:var(--muted)}.primary-action,.primary-button{min-height:2.75rem;padding:.65rem 1rem;border:1px solid var(--mint2);border-radius:.55rem;background:var(--mint);color:#06251a;font:inherit;font-weight:850;cursor:pointer}.primary-action:disabled,.primary-button:disabled,.quiet-button:disabled{opacity:.42;cursor:not-allowed}.quiet-button{min-height:2.75rem;padding:.65rem 1rem;border:1px solid var(--line);border-radius:.55rem;background:var(--panel2);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}.metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem}.metric{min-height:8rem;padding:1rem;border:1px solid var(--line);border-radius:.75rem;background:var(--panel)}.metric span,.metric small{display:block;color:var(--muted)}.metric strong{display:block;margin:.45rem 0;font-size:1.8rem}.workflow-panel h2,.section-heading h2,.request-form h2,.request-history h2{margin:0}.workflow-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;padding:0;list-style:none}.workflow-steps li{display:flex;gap:.7rem}.workflow-steps>li>span{flex:0 0 2rem;height:2rem;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;color:var(--muted);font-weight:800}.workflow-steps .is-complete>span{background:var(--mint);color:#06251a}.workflow-steps .is-current>span{border-color:var(--amber);color:var(--amber)}.workflow-steps p{margin:.25rem 0 0;color:var(--muted);font-size:.75rem}.section-heading{display:flex;justify-content:space-between;gap:1rem;align-items:center}.section-heading p{margin:.3rem 0 0;color:var(--muted)}.record-list{display:grid;gap:.75rem}.record-card{display:flex;justify-content:space-between;gap:1.5rem;padding:1.1rem;border:1px solid var(--line);border-radius:.75rem;background:var(--panel)}.record-main{min-width:0}.record-title{display:flex;align-items:center;gap:.7rem}.record-title h3{margin:0}.record-card p{color:var(--muted)}.state-pill{color:var(--amber)}.record-meta{display:flex;flex-wrap:wrap;gap:1rem;margin:0}.record-meta div{min-width:9rem}.record-meta dt{color:var(--muted);font-size:.65rem}.record-meta dd{margin:.15rem 0 0}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}.record-actions{max-width:16rem;display:flex;flex-direction:column;align-items:flex-end;gap:.5rem}.record-actions small{color:var(--muted);text-align:right}.lease-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(20rem,.65fr);gap:1rem}.request-form>p{color:var(--muted)}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem;margin:1.25rem 0}.field-wide{grid-column:1/-1}.field label{display:block;margin-bottom:.35rem;font-weight:750}.field input,.field textarea{width:100%;min-height:2.8rem;padding:.65rem .75rem;border:1px solid #35505f;border-radius:.5rem;background:#09151c;color:var(--ink);font:inherit}.field textarea{min-height:7rem;resize:vertical}.field small{display:block;margin-top:.3rem;color:var(--muted)}.request-boundary{margin:1rem 0;padding:.8rem;border-left:3px solid var(--mint);background:rgba(126,224,189,.06)}.request-boundary p{margin:.25rem 0 0}.request-history .record-card{display:block}.compact .record-meta{display:grid;gap:.5rem}.empty{color:var(--muted)}.data-table-panel{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{padding:.75rem;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-size:.7rem}.model-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem}.model-card{position:relative;padding:1rem;border:1px solid var(--line);border-radius:.75rem;background:var(--panel)}.model-card h3{margin:.8rem 0 .2rem}.model-card p{margin:0;color:var(--muted)}.model-card dl div{display:flex;justify-content:space-between;gap:.5rem}.model-card dt{color:var(--muted)}.model-card dd{margin:0}.model-icon{width:2.5rem;height:2.5rem;border-radius:.6rem;background:rgba(126,224,189,.13);display:grid;place-items:center;color:var(--mint);font-weight:900}.entitled{position:absolute;right:1rem;top:1rem;color:var(--mint)}.notice{margin:0 2rem;padding:.75rem 1rem;border:1px solid rgba(126,224,189,.35);border-radius:.6rem;background:rgba(126,224,189,.08);color:var(--mint)}.notice.is-error,.notice.error{border-color:rgba(241,111,111,.4);background:rgba(241,111,111,.08);color:#f5a0a0}.contract-documents{display:grid;gap:1rem}.contract-documents-header{display:flex;justify-content:space-between;align-items:end;gap:2rem;padding:1.35rem;border:1px solid var(--line);border-radius:.85rem;background:linear-gradient(145deg,rgba(17,31,41,.96),rgba(10,22,29,.96))}.contract-documents-header h1{margin:.15rem 0 .45rem}.contract-documents-header p:last-child{max-width:55rem;margin:0;color:var(--muted)}.contract-workspace{border:1px solid var(--line);border-radius:.85rem;background:var(--panel);overflow:hidden}.contract-progress{display:flex;flex-wrap:wrap;gap:.75rem;padding:.85rem 1rem;border-bottom:1px solid var(--line);color:var(--muted)}.contract-progress strong{color:var(--mint);margin-right:auto}.contract-editor-layout{display:grid;grid-template-columns:minmax(15rem,.32fr) minmax(0,1fr)}.contract-form-nav{padding:.8rem;border-right:1px solid var(--line);display:grid;align-content:start;gap:.4rem}.contract-form-tab{min-height:3.2rem;padding:.6rem .75rem;border:1px solid transparent;border-radius:.5rem;background:transparent;color:var(--ink);font:inherit;text-align:left;display:flex;flex-direction:column;cursor:pointer}.contract-form-tab small{color:var(--muted)}.contract-form-tab.is-active{border-color:rgba(126,224,189,.35);background:rgba(126,224,189,.08)}.contract-form-panel{min-width:0;padding:1.25rem}.contract-form-heading{max-width:48rem}.contract-form-heading h2{margin:.15rem 0}.contract-form-heading p:last-child{color:var(--muted)}.contract-field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem;margin:1.2rem 0}.contract-field label{display:flex;justify-content:space-between;gap:.5rem;margin-bottom:.35rem;font-weight:750}.contract-field label small{color:var(--muted);font-weight:500}.contract-field input,.contract-field select,.contract-field textarea{width:100%;min-height:44px;padding:.65rem .75rem;border:1px solid #35505f;border-radius:.5rem;background:#09151c;color:var(--ink);font:inherit}.contract-field textarea{min-height:7rem;resize:vertical}.contract-offline-field{padding:.8rem;border:1px dashed #51636d;border-radius:.5rem;background:rgba(145,167,173,.05)}.contract-offline-field p{margin:.25rem 0 0;color:var(--muted)}.contract-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.65rem;padding-top:1rem;border-top:1px solid var(--line)}.modal-backdrop{position:fixed;inset:0;z-index:50;padding:1rem;background:rgba(0,0,0,.7);display:grid;place-items:center}.confirmation-dialog{width:min(36rem,100%);padding:1.4rem;border:1px solid #416454;border-radius:.8rem;background:#0d1820;box-shadow:0 1.5rem 5rem rgba(0,0,0,.5)}.confirmation-dialog h2{margin-top:0}.confirmation-dialog p{color:var(--muted)}.dialog-actions{display:flex;justify-content:flex-end;gap:.6rem}.empty-state{padding:2rem;border:1px dashed var(--line);border-radius:.8rem;color:var(--muted)}html[lang^=zh] .eyebrow{letter-spacing:.04em}@media(max-width:74rem){.metric-grid,.model-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workflow-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.lease-layout{grid-template-columns:1fr}}@media(max-width:52rem){.enterprise-root{display:block}.enterprise-sidebar{position:relative;height:auto;border-right:0;border-bottom:1px solid var(--line)}.enterprise-sidebar nav{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:1rem}.trust-note{margin-top:1rem}.enterprise-topbar{padding:1rem;align-items:flex-start}.topbar-actions{align-items:flex-end;flex-direction:column}.topbar-meta{display:none}.enterprise-content{padding:1rem}.welcome-panel,.record-card,.contract-documents-header{align-items:stretch;flex-direction:column}.metric-grid,.model-grid,.workflow-steps,.form-grid,.contract-field-grid{grid-template-columns:1fr}.contract-editor-layout{grid-template-columns:1fr}.contract-form-nav{border-right:0;border-bottom:1px solid var(--line)}.field-wide{grid-column:auto}.record-actions{max-width:none;align-items:stretch}.record-actions small{text-align:left}}@media(max-width:32rem){.enterprise-sidebar nav{grid-template-columns:1fr 1fr}.enterprise-topbar{flex-wrap:wrap}.enterprise-topbar h1{font-size:1.35rem}.topbar-actions,.locale-control{width:100%;align-items:stretch}.locale-control{display:grid}.locale-control select{width:100%}.dialog-actions{display:grid}.contract-actions>*{width:100%}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+    #|:root{color-scheme:dark;--bg:#071016;--panel:#0d1820;--panel2:#111f29;--line:#223743;--ink:#ecf5f2;--muted:#91a7ad;--mint:#7ee0bd;--mint2:#35bd8d;--amber:#f1c66c}*{box-sizing:border-box}html{background:var(--bg);scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,"PingFang SC","Noto Sans SC",system-ui,sans-serif}.skip-link{position:fixed;left:1rem;top:-5rem;z-index:100;padding:.65rem .9rem;background:var(--mint);color:#04251a}.skip-link:focus{top:1rem}.enterprise-root{min-height:100vh}.enterprise-main{min-width:0}.eyebrow{margin:0 0 .2rem;color:var(--mint);font-size:.66rem;font-weight:850;letter-spacing:.12em}.role-pill,.count-pill,.state-pill,.entitled{padding:.28rem .5rem;border:1px solid var(--line);border-radius:999px;font-size:.67rem}.enterprise-content{max-width:90rem;margin:0 auto;padding:2rem}.page-stack{display:grid;gap:1.25rem}.welcome-panel,.workflow-panel,.request-form,.request-history,.data-table-panel{border:1px solid var(--line);border-radius:.85rem;background:linear-gradient(145deg,rgba(17,31,41,.96),rgba(10,22,29,.96));padding:1.35rem}.welcome-panel{display:flex;justify-content:space-between;gap:2rem;align-items:end}.welcome-panel h2{max-width:50rem;margin:.2rem 0 .5rem;font-size:clamp(1.6rem,3vw,2.6rem);line-height:1.1}.welcome-panel p:last-child{max-width:48rem;margin:0;color:var(--muted)}.primary-action,.primary-button{min-height:2.75rem;padding:.65rem 1rem;border:1px solid var(--mint2);border-radius:.55rem;background:var(--mint);color:#06251a;font:inherit;font-weight:850;cursor:pointer}.primary-action:disabled,.primary-button:disabled,.quiet-button:disabled{opacity:.42;cursor:not-allowed}.quiet-button{min-height:2.75rem;padding:.65rem 1rem;border:1px solid var(--line);border-radius:.55rem;background:var(--panel2);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}.metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem}.metric{min-height:8rem;padding:1rem;border:1px solid var(--line);border-radius:.75rem;background:var(--panel)}.metric span,.metric small{display:block;color:var(--muted)}.metric strong{display:block;margin:.45rem 0;font-size:1.8rem}.workflow-panel h2,.section-heading h2,.request-form h2,.request-history h2{margin:0}.workflow-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;padding:0;list-style:none}.workflow-steps li{display:flex;gap:.7rem}.workflow-steps>li>span{flex:0 0 2rem;height:2rem;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;color:var(--muted);font-weight:800}.workflow-steps .is-complete>span{background:var(--mint);color:#06251a}.workflow-steps .is-current>span{border-color:var(--amber);color:var(--amber)}.workflow-steps p{margin:.25rem 0 0;color:var(--muted);font-size:.75rem}.section-heading{display:flex;justify-content:space-between;gap:1rem;align-items:center}.section-heading p{margin:.3rem 0 0;color:var(--muted)}.record-list{display:grid;gap:.75rem}.record-card{display:flex;justify-content:space-between;gap:1.5rem;padding:1.1rem;border:1px solid var(--line);border-radius:.75rem;background:var(--panel)}.record-main{min-width:0}.record-title{display:flex;align-items:center;gap:.7rem}.record-title h3{margin:0}.record-card p{color:var(--muted)}.state-pill{color:var(--amber)}.record-meta{display:flex;flex-wrap:wrap;gap:1rem;margin:0}.record-meta div{min-width:9rem}.record-meta dt{color:var(--muted);font-size:.65rem}.record-meta dd{margin:.15rem 0 0}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}.record-actions{max-width:16rem;display:flex;flex-direction:column;align-items:flex-end;gap:.5rem}.record-actions small{color:var(--muted);text-align:right}.lease-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(20rem,.65fr);gap:1rem}.request-form>p{color:var(--muted)}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem;margin:1.25rem 0}.field-wide{grid-column:1/-1}.field label{display:block;margin-bottom:.35rem;font-weight:750}.field input,.field textarea{width:100%;min-height:2.8rem;padding:.65rem .75rem;border:1px solid #35505f;border-radius:.5rem;background:#09151c;color:var(--ink);font:inherit}.field textarea{min-height:7rem;resize:vertical}.field small{display:block;margin-top:.3rem;color:var(--muted)}.request-boundary{margin:1rem 0;padding:.8rem;border-left:3px solid var(--mint);background:rgba(126,224,189,.06)}.request-boundary p{margin:.25rem 0 0}.request-history .record-card{display:block}.compact .record-meta{display:grid;gap:.5rem}.empty{color:var(--muted)}.data-table-panel{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{padding:.75rem;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-size:.7rem}.model-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem}.model-card{position:relative;padding:1rem;border:1px solid var(--line);border-radius:.75rem;background:var(--panel)}.model-card h3{margin:.8rem 0 .2rem}.model-card p{margin:0;color:var(--muted)}.model-card dl div{display:flex;justify-content:space-between;gap:.5rem}.model-card dt{color:var(--muted)}.model-card dd{margin:0}.model-icon{width:2.5rem;height:2.5rem;border-radius:.6rem;background:rgba(126,224,189,.13);display:grid;place-items:center;color:var(--mint);font-weight:900}.entitled{position:absolute;right:1rem;top:1rem;color:var(--mint)}.notice{margin:0 2rem;padding:.75rem 1rem;border:1px solid rgba(126,224,189,.35);border-radius:.6rem;background:rgba(126,224,189,.08);color:var(--mint)}.notice.is-error,.notice.error{border-color:rgba(241,111,111,.4);background:rgba(241,111,111,.08);color:#f5a0a0}.contract-documents{display:grid;gap:1rem}.contract-documents-header{display:flex;justify-content:space-between;align-items:end;gap:2rem;padding:1.35rem;border:1px solid var(--line);border-radius:.85rem;background:linear-gradient(145deg,rgba(17,31,41,.96),rgba(10,22,29,.96))}.contract-documents-header h1{margin:.15rem 0 .45rem}.contract-documents-header p:last-child{max-width:55rem;margin:0;color:var(--muted)}.contract-workspace{border:1px solid var(--line);border-radius:.85rem;background:var(--panel);overflow:hidden}.contract-progress{display:flex;flex-wrap:wrap;gap:.75rem;padding:.85rem 1rem;border-bottom:1px solid var(--line);color:var(--muted)}.contract-progress strong{color:var(--mint);margin-right:auto}.contract-editor-layout{display:grid;grid-template-columns:minmax(15rem,.32fr) minmax(0,1fr)}.contract-form-nav{padding:.8rem;border-right:1px solid var(--line);display:grid;align-content:start;gap:.4rem}.contract-form-tab{min-height:3.2rem;padding:.6rem .75rem;border:1px solid transparent;border-radius:.5rem;background:transparent;color:var(--ink);font:inherit;text-align:left;display:flex;flex-direction:column;cursor:pointer}.contract-form-tab small{color:var(--muted)}.contract-form-tab.is-active{border-color:rgba(126,224,189,.35);background:rgba(126,224,189,.08)}.contract-form-panel{min-width:0;padding:1.25rem}.contract-form-heading{max-width:48rem}.contract-form-heading h2{margin:.15rem 0}.contract-form-heading p:last-child{color:var(--muted)}.contract-field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem;margin:1.2rem 0}.contract-field label{display:flex;justify-content:space-between;gap:.5rem;margin-bottom:.35rem;font-weight:750}.contract-field label small{color:var(--muted);font-weight:500}.contract-field input,.contract-field select,.contract-field textarea{width:100%;min-height:44px;padding:.65rem .75rem;border:1px solid #35505f;border-radius:.5rem;background:#09151c;color:var(--ink);font:inherit}.contract-field textarea{min-height:7rem;resize:vertical}.contract-offline-field{padding:.8rem;border:1px dashed #51636d;border-radius:.5rem;background:rgba(145,167,173,.05)}.contract-offline-field p{margin:.25rem 0 0;color:var(--muted)}.contract-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.65rem;padding-top:1rem;border-top:1px solid var(--line)}.modal-backdrop{position:fixed;inset:0;z-index:50;padding:1rem;background:rgba(0,0,0,.7);display:grid;place-items:center}.confirmation-dialog{width:min(36rem,100%);padding:1.4rem;border:1px solid #416454;border-radius:.8rem;background:#0d1820;box-shadow:0 1.5rem 5rem rgba(0,0,0,.5)}.confirmation-dialog h2{margin-top:0}.confirmation-dialog p{color:var(--muted)}.dialog-actions{display:flex;justify-content:flex-end;gap:.6rem}.empty-state{padding:2rem;border:1px dashed var(--line);border-radius:.8rem;color:var(--muted)}html[lang^=zh] .eyebrow{letter-spacing:.04em}@media(max-width:74rem){.metric-grid,.model-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workflow-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.lease-layout{grid-template-columns:1fr}}@media(max-width:52rem){.enterprise-content{padding:1rem}.welcome-panel,.record-card,.contract-documents-header{align-items:stretch;flex-direction:column}.metric-grid,.model-grid,.workflow-steps,.form-grid,.contract-field-grid{grid-template-columns:1fr}.contract-editor-layout{grid-template-columns:1fr}.contract-form-nav{border-right:0;border-bottom:1px solid var(--line)}.field-wide{grid-column:auto}.record-actions{max-width:none;align-items:stretch}.record-actions small{text-align:left}}@media(max-width:32rem){.dialog-actions{display:grid}.contract-actions>*{width:100%}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
   let account_styles =
     #|.danger-button{min-height:2.75rem;padding:.65rem 1rem;border:1px solid #7f4148;border-radius:.55rem;background:#27151a;color:#ffb2b8;font:inherit;font-weight:750;cursor:pointer}.danger-button:disabled{opacity:.42;cursor:not-allowed}.account-identity,.api-key-panel{padding:1.35rem;border:1px solid var(--line);border-radius:.85rem;background:linear-gradient(145deg,rgba(17,31,41,.96),rgba(10,22,29,.96))}.account-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem;margin:1.1rem 0}.account-facts>div{min-width:0;padding:.7rem;border:1px solid var(--line);border-radius:.55rem;background:rgba(7,16,22,.5)}.account-facts dt{color:var(--muted);font-size:.68rem}.account-facts dd{margin:.2rem 0 0}.role-list,.api-key-actions{display:flex;flex-wrap:wrap;gap:.5rem}.account-state-active,.api-key-state-active{color:var(--mint)}.account-state-inactive,.api-key-state-expired{color:var(--amber)}.api-key-state-revoked{color:#ffadb3}.rotation-note{display:flex;gap:.65rem;padding:.8rem;border-left:3px solid var(--amber);background:rgba(241,198,108,.06);color:var(--muted)}.rotation-note strong{color:var(--amber)}.api-key-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}.api-key-card{padding:1rem;border:1px solid var(--line);border-radius:.75rem;background:var(--panel)}.api-key-card-heading{display:flex;justify-content:space-between;gap:1rem}.api-key-card h3{margin:0}.secondary{color:var(--muted);font-size:.7rem}.api-key-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.api-key-actions{justify-content:flex-end}.account-dialog{max-height:calc(100vh - 2rem);overflow:auto}.account-form{display:grid;gap:.8rem}.account-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}.account-form .field select{width:100%;min-height:44px;padding:.6rem;border:1px solid #35505f;border-radius:.5rem;background:#09151c;color:var(--ink);font:inherit}.scope-picker{display:flex;flex-wrap:wrap;gap:.5rem;border:1px solid var(--line);border-radius:.55rem;padding:.75rem}.scope-picker legend{padding:0 .35rem;color:var(--muted)}.scope-toggle{min-height:44px;padding:.55rem .75rem;border:1px solid var(--line);border-radius:.5rem;background:var(--panel2);color:var(--ink);font:inherit}.scope-toggle.is-selected{border-color:var(--mint2);background:rgba(126,224,189,.1);color:var(--mint)}.one-time-secret{padding:1rem;border:1px solid var(--mint2);border-radius:.55rem;background:#06100d;color:#a8f4d5;white-space:pre-wrap;overflow-wrap:anywhere}.confirmation-scope{padding:.7rem;border:1px solid var(--line);border-radius:.5rem}@media(max-width:52rem){.account-facts,.api-key-list,.account-form-grid{grid-template-columns:1fr}.account-access-page .section-heading{align-items:stretch;flex-direction:column}.api-key-actions>*{width:100%}}@media(max-width:32rem){.account-dialog .dialog-actions>*{width:100%}}
   let provider_styles =
@@ -5114,17 +4156,14 @@ fn enterprise_view(
     @html.style_tag(
       ".confirmation-dialog{max-height:calc(100dvh - 2rem);overflow:auto}.first-call-guide pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font-size:.75rem}.copy-detail{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.5rem}.copy-detail .quiet-button{min-height:44px}.quota-track{display:block;height:.55rem;background:#223743;min-width:8rem;border-radius:.3rem;overflow:hidden}.quota-fill{display:block;height:100%;background:#7ee0bd}.quota-warning .quota-fill{background:#f1c66c}",
     ),
-    @html.style_tag(
-      ".enterprise-topbar{flex-wrap:wrap}.topbar-actions{min-width:0;max-width:100%;flex-wrap:wrap}.organization-control{display:flex;align-items:center;gap:.4rem;min-width:0}.organization-control select{max-width:min(24rem,70vw);min-width:0;min-height:44px;padding:.5rem .65rem;border:1px solid #35505f;border-radius:.45rem;background:#09151c;color:var(--ink);font:inherit}@media(max-width:52rem){.organization-control{width:100%}.organization-control select{max-width:none;width:100%}}",
-    ),
     @html.a(
       class="skip-link",
       href="#enterprise-main",
       enterprise_copy(state.locale, SkipToContent),
     ),
-    navigation(state, emit),
+    @html.style_tag(enterprise_navigation_styles()),
+    navigation(state, emit, logout~),
     @html.div(class="enterprise-main", [
-      page_header(state, emit),
       success_notice,
       error_notice,
       if state.error_message is Some(_) {
@@ -5133,7 +4172,14 @@ fn enterprise_view(
         @html.nothing
       },
       @html.main_(id="enterprise-main", class="enterprise-content", [
-        guide_link(state, tutorial_page(state.route), false),
+        @html.h1(
+          class=if state.route == Models {
+            "portal-title models-title"
+          } else {
+            "portal-title"
+          },
+          route_label(state.locale, state.route),
+        ),
         content(state, emit, company_workbench_enabled),
       ]),
     ]),
@@ -5150,8 +4196,9 @@ pub fn interactive_view(
   state : EnterpriseState,
   emit : @rabbita.Emit[EnterpriseMessage],
   company_workbench_enabled~ : Bool = false,
+  logout~ : @rabbita.Cmd? = None,
 ) -> @rabbita.Html {
-  enterprise_view(state, Some(emit), company_workbench_enabled)
+  enterprise_view(state, Some(emit), company_workbench_enabled, logout~)
 }
 
 ///|

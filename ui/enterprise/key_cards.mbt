@@ -218,55 +218,121 @@ fn company_probe_button(
   emit : @rabbita.Emit[EnterpriseMessage]?,
 ) -> @rabbita.Html {
   let probe = matching_probe(state, key.key_id, model)
+  let latest = key.recent_calls
+    .bind(calls => calls.get(model))
+    .filter(call => {
+      call.revision != "" &&
+      call.revision ==
+      company_probe_revision(state, model, key_id=Some(key.key_id))
+    })
+  let on_sheet = state.route == Models && state.company_rollout is None
   let retry = probe is Some({ retry_stream: true, .. })
   let needed = if retry { 1L } else { 2L }
   let insufficient = key.maximum_requests > 0L &&
     key.maximum_requests - key.consumed_requests < needed
-  @html.div(class="page-stack", [
-    @html.button(
-      type_="button",
-      class="quiet-button",
-      on_click=command(
-        emit,
-        if retry {
-          RetryCompanyStream(key.key_id, model)
+  @html.div(class="desk-verification", [
+    @html.div(class="desk-probe", [
+      @html.span(
+        if insufficient {
+          copy(
+            state.locale,
+            "Test needs \{needed} remaining calls",
+            "测试需要 \{needed} 次剩余额度",
+          )
         } else {
-          TestSavedCompanyApiKey(key.key_id, model)
+          let calls = if retry {
+            copy(state.locale, "1 call", "1 次")
+          } else {
+            copy(state.locale, "Up to 2 calls", "最多 2 次")
+          }
+          let pricing = match key.standard_rate {
+            Some(rate) if rate.valid_until_unix_ms >
+              state.machine_access.now_unix_ms =>
+              copy(
+                state.locale,
+                "If metered, \{rate.price} per accelerator second",
+                "按量计费单价 \{rate.price} / 加速卡秒",
+              )
+            _ =>
+              copy(
+                state.locale,
+                "Check rates with your project admin",
+                "单价请向项目管理员确认",
+              )
+          }
+          calls + " · " + pricing
         },
       ),
-      disabled=state.loading || insufficient,
-      if insufficient {
-        copy(
-          state.locale,
-          "Test needs \{needed} remaining calls",
-          "测试需要 \{needed} 次剩余额度",
-        )
-      } else if retry {
-        copy(
-          state.locale,
-          "Retry stream · 1 call at normal rates",
-          "重试流式推理 · 1 次，按正常规则计费",
-        )
-      } else {
-        copy(
-          state.locale,
-          "Test \{model} · up to 2 calls at normal rates",
-          "测试 \{model} · 最多 2 次，按正常规则计费",
-        )
-      },
-    ),
+      @html.button(
+        type_="button",
+        class=if on_sheet && !(probe is Some({ passed: true, .. })) {
+          "primary-button"
+        } else {
+          "quiet-button"
+        },
+        on_click=command(
+          emit,
+          if retry {
+            RetryCompanyStream(key.key_id, model)
+          } else {
+            TestSavedCompanyApiKey(key.key_id, model)
+          },
+        ),
+        disabled=state.loading || insufficient,
+        if retry {
+          copy(state.locale, "Retry stream", "重试流式推理")
+        } else if on_sheet {
+          copy(state.locale, "Test connection", "测试连接")
+        } else {
+          copy(state.locale, "Test \{model}", "测试 \{model}")
+        },
+      ),
+    ]),
     if probe is Some(result) {
       @html.div(attrs=@html.Attrs::build().role("status"), [
         @html.p(
           class=if result.passed { "success-message" } else { "error-message" },
-          result.summary,
+          if result.passed && on_sheet {
+            copy(state.locale, "Platform test passed", "平台测试通过")
+          } else {
+            result.summary
+          },
         ),
+        if result.passed && on_sheet {
+          @controls.advanced(
+            copy(state.locale, "Test details", "测试详情"),
+            [@html.p(result.summary)],
+          )
+        } else {
+          @html.nothing
+        },
         if result.case_ref != "" {
           copy_detail(state, emit, result.case_ref)
         } else {
           @html.nothing
         },
       ])
+    } else {
+      @html.nothing
+    },
+    if latest is Some(call) {
+      @html.p(
+        class="desk-last-call",
+        copy(
+          state.locale,
+          "Last successful client call · ",
+          "最近客户端调用成功 · ",
+        ) +
+        @contractdoc.format_unix_ms_beijing(call.completed_unix_ms),
+      )
+    } else if on_sheet && probe is Some({ passed: true, .. }) {
+      @html.p(
+        copy(
+          state.locale,
+          "Send a message in your client to confirm setup.",
+          "请在客户端发一条消息，确认能收到回复。",
+        ),
+      )
     } else {
       @html.nothing
     },
@@ -340,86 +406,145 @@ fn rollout_connection(
 }
 
 ///|
-fn company_connection_actions(
+fn connection_key_actions(
   state : EnterpriseState,
   model : String,
-  ready : Bool,
+  shared : Bool,
+  keys : Array[ApiCredentialView],
   emit : @rabbita.Emit[EnterpriseMessage]?,
-  shared~ : Bool = false,
+  hosted~ : Bool = false,
 ) -> @rabbita.Html {
   let locale = state.locale
-  let keys = reusable_keys(state, model, shared)
-  let create = @html.button(
-    type_="button",
-    class=if keys.is_empty() { "primary-button" } else { "quiet-button" },
-    disabled=state.deliveries.loading || !ready,
-    on_click=command(
-      emit,
-      if shared {
-        OpenSharedTrialApiKey(model)
-      } else {
-        CreateModelApiKey(model)
-      },
-    ),
-    if shared {
-      copy(locale, "Create trial API key", "创建试用 API 密钥")
-    } else {
-      copy(locale, "Create API key", "创建 API 密钥")
-    },
-  )
+  let active = match state.model_desk.key_id {
+    Some(id) => keys.iter().find_first(key => key.key_id == id)
+    None if keys.length() == 1 => keys.get(0)
+    None => None
+  }
+  let may_create = if hosted {
+    can_create_hosted_api_key(state)
+  } else {
+    state.membership is Some(membership) &&
+    membership.active &&
+    @portal.role_allows(membership.roles, Developer)
+  }
+  let create = if may_create {
+    @html.button(
+      type_="button",
+      class=if keys.is_empty() { "primary-button" } else { "quiet-button" },
+      disabled=state.deliveries.loading || state.loading,
+      on_click=command(
+        emit,
+        if hosted {
+          CreateHostedApiKey(model)
+        } else if shared {
+          OpenSharedTrialApiKey(model)
+        } else {
+          CreateModelApiKey(model)
+        },
+      ),
+      copy(locale, "Create API key", "创建 API 密钥"),
+    )
+  } else {
+    @html.nothing
+  }
   let manage = @html.button(
     type_="button",
     class="quiet-button",
     on_click=command(emit, Navigate(AccountAccess)),
     copy(locale, "Manage API keys", "管理 API 密钥"),
   )
-  @html.div(class="record-actions", [
-    if shared && ready {
-      model_connection_value(locale, "Model ID", model, emit)
+  @html.div(class="desk-keys", [
+    if keys.is_empty() {
+      if may_create {
+        @html.div(class="record-actions", [create, manage])
+      } else {
+        @html.p(
+          copy(
+            locale, "Ask your company administrator for developer access.", "请联系企业管理员开通开发者权限。",
+          ),
+        )
+      }
     } else {
-      @html.nothing
-    },
-    if !ready && keys.is_empty() {
-      @html.nothing
-    } else if keys.is_empty() {
-      create
-    } else {
-      @controls.advanced(
-        copy(locale, "Connect", "连接"),
-        [
-          ..keys.map(key => {
-            @html.div(class="page-stack", [
+      @html.div(class="desk-fields", [
+        if keys.length() > 1 || active is None {
+          @html.label(class="desk-picker", [
+            @html.span(copy(locale, "API key", "API 密钥")),
+            @html.select(
+              disabled=state.loading,
+              on_change=text_command(emit, id => ModelDesk(ChooseKey(id))),
+              [
+                @html.option(
+                  value="",
+                  selected=active is None,
+                  copy(locale, "Select a key", "选择密钥"),
+                ),
+                ..keys.map(key => {
+                  @html.option(
+                    value=key.key_id,
+                    selected=active.map_or(false, x => x.key_id == key.key_id),
+                    key.display_name +
+                    key.project_id.map_or("", p => " · " + p),
+                  )
+                }),
+              ],
+            ),
+          ])
+        } else {
+          @html.nothing
+        },
+        match active {
+          Some(key) if !hosted && key.source(model) == Some("choose") =>
+            @html.div(class="record-actions", [
               @html.strong(key.display_name),
-              if key.source(model) == Some("choose") {
-                if ready {
-                  bind_from_card(state, model, key, shared, emit)
-                } else {
-                  @html.nothing
-                }
-              } else {
-                saved_api_key_controls(state, key, emit)
-              },
-              if ready && key.source(model) != Some("choose") {
-                company_probe_button(state, model, key, emit)
+              bind_from_card(state, model, key, shared, emit),
+            ])
+          Some(key) =>
+            @html.div(class="desk-fields", [
+              @html.div(class="desk-secret", [
+                @html.span(
+                  if keys.length() == 1 {
+                    copy(locale, "API key", "API 密钥") +
+                    " · " +
+                    key.display_name
+                  } else {
+                    copy(locale, "Secret", "密钥值")
+                  },
+                ),
+                saved_api_key_controls(state, key, emit),
+              ]),
+              if key.project_id is Some(project) {
+                @html.div(class="desk-project", [
+                  @html.span(copy(locale, "Project", "项目")),
+                  @html.span(project),
+                ])
               } else {
                 @html.nothing
               },
+              if hosted {
+                @html.nothing
+              } else {
+                company_probe_button(state, model, key, emit)
+              },
             ])
-          }),
-          if ready {
-            create
+          None => @html.nothing
+        },
+        @html.div(class="desk-more", [
+          if !hosted && keys.any(key => key.source(model) != Some("choose")) {
+            @html.button(
+              type_="button",
+              class="quiet-button",
+              on_click=command(emit, ModelDesk(ShowQr(model, shared))),
+              copy(locale, "Connection QR", "连接二维码"),
+            )
           } else {
             @html.nothing
           },
-        ],
-      )
+          @controls.advanced(
+            copy(locale, "More key actions", "更多密钥操作"),
+            [create, manage],
+          ),
+        ]),
+      ])
     },
-    @html.button(
-      type_="button",
-      class="quiet-button",
-      on_click=command(emit, OpenModelConnectionQr(model)),
-      copy(locale, "Connection QR", "连接二维码"),
-    ),
-    manage,
   ])
 }

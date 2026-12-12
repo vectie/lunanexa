@@ -70,12 +70,16 @@ test "private model call example uses chat completion without secrets or infrast
   let page = render(state)
   assert_true(page.contains("Manage API keys"))
   assert_true(page.contains("Copy Call example"))
-  assert_true(page.contains("TRAE setup"))
-  assert_true(page.contains("Full URL: on"))
-  assert_true(page.contains("16384"))
-  assert_true(page.contains("Turn off Multimodal beside Model ID"))
-  assert_true(page.contains("/chat/completions"))
-  assert_true(page.contains("RequestBudgetExceeded"))
+  assert_true(page.contains("TRAE"))
+  assert_true(page.contains("Copy Base URL"))
+  assert_false(page.contains("Full URL: on"))
+  let trae = render(state.update(ModelDesk(ChooseClient(Trae))))
+  assert_true(trae.contains("Full URL: on"))
+  assert_true(trae.contains("16384"))
+  assert_true(trae.contains("Multimodal: off"))
+  assert_true(trae.contains("/chat/completions"))
+  assert_true(trae.contains("/docs/?page=client-api#trae"))
+  assert_false(trae.contains("Copy Base URL"))
   assert_false(page.contains("<details class=\"ln-advanced\" open"))
   assert_true(page.contains("/docs/?page=client-api"))
   let overview = render({
@@ -184,8 +188,11 @@ test "private model call example uses chat completion without secrets or infrast
     },
   }
   assert_false(render(text_responding).contains("https://example.test/user/"))
+  assert_true(render({ ..trial, route: Models, }).contains("Qwen3.8-27B"))
   assert_true(
-    render({ ..trial, route: Models, }).contains("Shared trial machines"),
+    render({ ..trial, route: Models, }.update(ModelDesk(OpenSection(Discover)))).contains(
+      "Shared trial machines",
+    ),
   )
   let shared = api_key_first_call_example(state, {
     ..value,
@@ -262,6 +269,11 @@ test "model card reuses explicit keys of any size and excludes stale grants" {
     assert_true(retry_stream_available(retry, key.key_id, "chosen"))
     assert_false(retry_stream_available(retry, "another", "chosen"))
     assert_true(render(retry).contains("Retry stream"))
+    let reopen = retry
+      .update(ModelDesk(ShowQr("chosen", false)))
+      .update(DismissModelConnectionQr)
+    assert_true(retry_stream_available(reopen, key.key_id, "chosen"))
+    assert_true(render(reopen).contains("Retry stream"))
     assert_true(render(retry).contains("runtime-1234567890abcdef"))
     let stale = {
       ..retry,
@@ -285,7 +297,7 @@ test "model card reuses explicit keys of any size and excludes stale grants" {
       company_probe_eligible(state, "chosen", { ..key, subject_ref: "foreign", }),
     )
     let html = render({ ..state, api_keys: [key], })
-    assert_true(html.contains("Test chosen"))
+    assert_true(html.contains("Test connection"))
     assert_false(html.contains("Test one"))
     let example = api_key_first_call_example(state, {
       key_id: key.key_id,
@@ -352,10 +364,11 @@ test "configuration, examples and private QR share the active service budget" {
   )
   assert_false(qr is { "tool_calling": _, .. })
   assert_false(qr.stringify().contains("chat/completions"))
-  let page = render(state)
+  let page = render(state.update(ModelDesk(ChooseClient(WorkBuddy))))
+  assert_false(page.contains("Copy Base URL"))
   for
     value in [
-      "507904", "WorkBuddy", "Image input on", "1048576", "DeepSeek Harness",
+      "507904", "WorkBuddy", "Image input on", "1048576", "/docs/?page=client-api#workbuddy",
     ] {
     assert_true(page.contains(value))
   }

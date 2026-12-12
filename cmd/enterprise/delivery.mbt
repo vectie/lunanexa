@@ -2,6 +2,31 @@
 let delivery_read_timeout_ms = 10000
 
 ///|
+/// Only the member's refresh button requests a fresh list. Service polling,
+/// changing clients and copying configuration never fetch keys or run a test.
+fn refresh_model_keys(
+  model : AppModel,
+  emit : @rabbita.Emit[AppMessage],
+) -> @rabbita.Cmd {
+  let generation = model.portal.deliveries.poll_generation
+  @rabbita.perform(
+    result => emit(scoped_outcome(model, ModelKeysRead(generation, result))),
+    async fn() noraise {
+      try {
+        let body = model.request(
+          "GET",
+          "/v1/portal/self/api-keys",
+          timeout_ms=delivery_read_timeout_ms,
+        )
+        Some(@json.from_json(@json.parse(body)))
+      } catch {
+        _ => None
+      }
+    },
+  )
+}
+
+///|
 fn delivery_read_remaining(deadline : Int64) -> Int32 raise {
   let remaining = deadline - current_unix_ms()
   guard remaining > 0L else { fail("Delivery status read timed out") }

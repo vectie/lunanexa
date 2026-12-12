@@ -51,6 +51,70 @@ test "connection outcomes count metered client completions once across keys and 
     observed_unix_ms: first,
   }
   let rotated = { ..key, key_id: "b", }
+  let version = company_release("assignment-1")
+  let tagged = { ..event, prior_state: "running@" + version, }
+  let charge = inference_charge_identity(usage.workload_id, "org", "project")
+  let usage_id = "usage-\{charge[:32]}"
+  let receipts = Map([(usage_id, { ..usage, event_id: usage_id, })])
+  let verified = recent_completions(
+    [key, rotated],
+    [
+      {
+        ..tagged,
+        action: "workload.invoke.stream",
+        timestamp_unix_ms: first + 1L,
+      },
+      tagged,
+      { ..tagged, next_state: "failed", timestamp_unix_ms: now, },
+      {
+        ..tagged,
+        timestamp_unix_ms: now,
+        correlation_receipt: "workload:openai-probe-test:receipt",
+      },
+    ],
+    receipts,
+    now,
+  )
+  let completed = verified["a"]["model"]
+  assert_eq(completed.completed_unix_ms, first + 1L)
+  assert_eq(completed.revision, version)
+  assert_false(verified.contains("b"))
+  assert_true(recent_completions([key], [event], receipts, now).is_empty())
+  assert_true(recent_completions([key], [tagged], Map([]), now).is_empty())
+  for
+    other in [
+      rotated,
+      { ..key, subject_ref: "other", },
+      { ..key, organization_id: Some("another"), },
+      { ..key, project_id: Some("other"), },
+      { ..key, allowed_models: ["different"], },
+      { ..key, revoked_unix_ms: Some(now), },
+      { ..key, expires_unix_ms: now, },
+      { ..key, issued_unix_ms: first, },
+      { ..key, scopes: [ModelList], },
+    ] {
+    assert_true(recent_completions([other], [tagged], receipts, now).is_empty())
+  }
+  let card : @commercial.RateCard = {
+    rate_card_id: "rate",
+    version: "v1",
+    meter: "accelerator-second",
+    unit: "second",
+    unit_price: @commercial.money(25L, "CNY", 2),
+    effective_from_unix_ms: first,
+    effective_until_unix_ms: now,
+  }
+  let rate = metered_rate_hint(Some(card), first)
+  assert_true(metered_rate_hint(Some(card), now) is None)
+  assert_true(metered_rate_hint(Some(card), first - 1L) is None)
+  let payload = with_recent_calls(key, verified.get("a"), rate~).stringify()
+  assert_true(payload.contains("CNY 0.25"))
+  assert_false(payload.contains("rate_card_id"))
+  assert_true(payload.contains("recent_calls") && payload.contains(version))
+  assert_false(payload.contains("openai-client-") || payload.contains(usage_id))
+  assert_false(
+    with_recent_calls(key, None).stringify().contains("recent_calls"),
+  )
   let calls = recent_model_calls(
     [
       event,

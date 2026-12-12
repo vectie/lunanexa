@@ -4,6 +4,8 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
     locale: English,
     route,
     navigation_open: false,
+    operator_focus: Browse,
+    issue_lookup: "",
     overview: {
       active_nodes: 3,
       total_nodes: 4,
@@ -83,6 +85,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
         timestamp_unix_ms: 1000L,
         action: "workload.invoke",
         duration_ms: None,
+        revision: None,
         model_selector: "text.default",
         result: "accepted",
         receipt: "workload:1",
@@ -1163,7 +1166,8 @@ test "one-click form blocks hostile names and fixes capacity to one machine" {
     quick_deployment_id: "valid-service",
   })
   assert_true(valid.contains("aria-invalid=\"false\""))
-  assert_true(valid.contains("Capacity is fixed."))
+  assert_true(valid.contains("One service · one assigned machine"))
+  assert_true(valid.contains("Placement · Automatic · 1 day"))
   assert_false(valid.contains("type=\"number\""))
 }
 
@@ -2152,7 +2156,11 @@ test "empty model registry points to governed ModelScope onboarding" {
 ///|
 test "requests route renders bounded payload-free receipt detail" {
   let html = @ui.render(console_state(Requests))
-  assert_true(html.contains("workload.invoke"))
+  assert_true(html.contains(">Inference<"))
+  assert_false(html.contains("workload.invoke"))
+  let zh = @ui.render({ ..console_state(Requests), locale: ChineseSimplified, })
+  assert_true(zh.contains("普通推理"))
+  assert_false(zh.contains("workload.invoke"))
   assert_true(html.contains("text.default"))
   assert_true(html.contains("workload:1"))
   assert_false(html.contains("excludes raw payloads"))

@@ -26,7 +26,9 @@ test "partial and unavailable model services retain their reference and expose a
     let html = render(state)
     assert_true(html.contains("Copy service reference"))
     assert_true(html.contains("platform operator"))
-    assert_true(html.contains("Model: model.chat"))
+    assert_true(html.contains("<h2>model.chat</h2>"))
+    assert_false(html.contains("Create API key"))
+    assert_false(html.contains("Test model.chat"))
     assert_true(
       html.contains(
         if status == "Partial" {
@@ -51,7 +53,7 @@ test "partial and unavailable model services retain their reference and expose a
 
 ///|
 test "MaaS displays accepted progress and avoids duplicate lifecycle buttons" {
-  let base = default_state(1000L)
+  let base = demo_state()
   let now = model_service_browser_time()
   for
     (kind, observed, active, status, start, stop) in [
@@ -77,6 +79,19 @@ test "MaaS displays accepted progress and avoids duplicate lifecycle buttons" {
     let panel = { ..base.deliveries, external_model: Some(service), }
     let page = render({ ..base, route: Models, deliveries: panel, })
     assert_true(page.contains(status))
+    assert_eq(page.contains("class=\"deployment-track\""), active)
+    let membership = { ..base.membership.unwrap(), roles: [Developer], }
+    let member_page = render({
+      ..base,
+      route: Models,
+      deliveries: panel,
+      membership: Some(membership),
+    })
+    assert_false(
+      member_page.contains(">Stop service<") ||
+      member_page.contains(">Start service<"),
+    )
+    assert_false(member_page.contains("Test connection"))
     assert_eq(page.contains(">Start service<"), start)
     assert_eq(page.contains(">Stop service<"), stop)
     assert_eq(page.contains("Copy service reference"), !active)

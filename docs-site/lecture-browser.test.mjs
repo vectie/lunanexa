@@ -3,6 +3,116 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import test from "node:test";
 
+test("model guide keeps client settings, copies and historical links in the right section", {
+  skip: process.env.LUNANEXA_BROWSER_TEST !== "1", timeout: 30_000,
+}, async () => {
+  const require = createRequire(import.meta.url);
+  const { chromium } = require(process.env.LUNANEXA_PLAYWRIGHT || "playwright");
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.LUNANEXA_CHROME || undefined });
+  const origin = (process.env.COURSEBOOK_PREVIEW_ORIGIN || "http://127.0.0.1:4396").replace(/\/$/, "");
+  const base = "https://suanli.kechuangfuwu.com:8443/user/v1";
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors = [];
+    const requests = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("request", request => requests.push(request.url()));
+    // Exercise the real copy event without touching the operator's clipboard.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: async value => { window.copiedField = value; } },
+      });
+    });
+    const areaLinks = page.locator("[data-product-nav] a");
+    const currentArea = page.locator("[data-product-nav] [aria-current]");
+    const fields = page.locator(".client-settings .copy-field");
+    const checkCopy = async (field, value) => {
+      assert.equal(await field.locator("code").textContent(), value);
+      await field.getByRole("button").click();
+      assert.equal(await page.evaluate(() => window.copiedField), value);
+    };
+    const capture = async name => {
+      const prefix = process.env.COURSEBOOK_UX_SCREENSHOTS;
+      if (prefix) await page.screenshot({ path: prefix + "-" + name + ".png" });
+    };
+    await page.goto(origin + "/");
+    await page.locator("#connection").waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("page"), "client-api");
+    assert.equal(await page.locator(".models-link").getAttribute("href"), base.replace("v1", "?view=models"));
+    assert.deepEqual(await areaLinks.allTextContents(), ["使用指南", "运维手册", "课程"]);
+    assert.equal(await currentArea.textContent(), "使用指南");
+    assert.equal(await fields.count(), 1);
+    assert.equal(await page.locator(".guide-details[open]").count(), 0);
+    await capture("desktop");
+    const startupCount = requests.length;
+    await checkCopy(fields.first(), base);
+
+    await page.locator('.client-nav a[href$="#workbuddy"]').press("Enter");
+    assert.equal(await page.locator(".client-nav a:focus").textContent(), "WorkBuddy");
+    assert.equal(new URL(page.url()).hash, "#workbuddy");
+    assert.equal(await page.locator("#connection").count(), 0);
+    for (const [index, value] of [base + "/chat/completions", "507904", "16384"].entries()) {
+      await checkCopy(fields.nth(index), value);
+    }
+    assert.equal(requests.length, startupCount, "Switching clients and copying must stay local");
+    for (const width of [1024, 900, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Overflow at " + width);
+      if (width === 390) await capture("mobile");
+    }
+    await page.locator("[data-toggle-nav]").click();
+    assert.ok(await page.locator("[data-sidebar]").isVisible());
+    await page.keyboard.press("Escape");
+    assert.ok(await page.locator("[data-toggle-nav]:focus").isVisible());
+    await page.locator("[data-toggle-nav]").click();
+    await page.mouse.click(312, 336);
+    assert.ok(await page.locator("[data-sidebar]").isHidden());
+    await page.locator("[data-locale-select]").selectOption("en");
+    assert.deepEqual(await areaLinks.allTextContents(), ["User guide", "Operations", "Courses"]);
+    assert.equal(await page.locator(".client-nav [aria-current]").textContent(), "WorkBuddy");
+    await capture("mobile-en");
+    await page.goto(origin + "/?page=client-api#trae");
+    await page.locator("#trae").waitFor();
+    await checkCopy(fields.first(), base + "/chat/completions");
+    await page.goBack();
+    await page.locator("#workbuddy").waitFor();
+    await page.goto(origin + "/?page=client-api#clients");
+    await page.locator("#workbuddy").waitFor();
+    await page.goto(origin + "/?page=client-api#examples");
+    await page.locator("#examples[open] select").selectOption("qwen4-35b-a3b");
+    const snippets = page.locator("#examples .code-block");
+    await checkCopy(snippets.first(), "qwen4-35b-a3b");
+    for (const snippet of [snippets.nth(2), snippets.nth(3)]) {
+      const request = await snippet.locator("code").textContent();
+      assert.match(request, /"model":"qwen4-35b-a3b"/);
+      assert.doesNotMatch(request, /glm-5\.3\.flash/);
+      await checkCopy(snippet, request);
+    }
+    await page.goto(origin + "/?page=client-api#troubleshooting");
+    await page.locator("#troubleshooting[open]").waitFor();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.locator("[data-toggle-advanced]").click();
+    const ids = [];
+    for (const [index, id] of ["client-api", "operator-console", "ai-course-map"].entries()) {
+      await areaLinks.nth(index).click();
+      assert.equal(new URL(page.url()).searchParams.get("page"), id);
+      assert.equal(await currentArea.textContent(), await areaLinks.nth(index).textContent());
+      ids.push(...await page.locator("[data-sidebar-nav] [data-page-id]").evaluateAll(links => links.map(link => link.dataset.pageId)));
+    }
+    const book = JSON.parse(await readFile(new URL("coursebook.json", import.meta.url), "utf8"));
+    assert.deepEqual(ids.sort(), book.pages.map(page => page.id).sort());
+    await page.locator("[data-open-search]").click();
+    const search = page.getByRole("dialog").getByRole("searchbox");
+    await search.fill("DeepSeek Harness");
+    await search.press("Enter");
+    assert.equal(new URL(page.url()).hash, "#deepseek-harness");
+    assert.equal(await currentArea.textContent(), "User guide");
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
 test("guide search opens the first result with Enter and tolerates malformed legacy anchors", {
   skip: process.env.LUNANEXA_BROWSER_TEST !== "1", timeout: 30_000,
 }, async () => {

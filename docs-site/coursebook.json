@@ -87,14 +87,20 @@
       "label": "Quickstart",
       "page_ids": [
         "client-api",
-        "hosted-api",
         "trial-quickstart",
         "enterprise-portal-day-one",
         "exclusive-machine-basics",
         "comfyui-quickstart",
-        "local-quickstart",
-        "operator-console",
         "developer-workbench"
+      ]
+    },
+    {
+      "id": "operator-start",
+      "label": "Get started",
+      "page_ids": [
+        "operator-console",
+        "hosted-api",
+        "local-quickstart"
       ]
     },
     {
@@ -9418,7 +9424,7 @@
             },
             {
               "title": "Choose a model",
-              "text": "Open MaaS and check the available models, expiry and usage allowance."
+              "text": "Open Models and check the available models, expiry and usage allowance."
             },
             {
               "title": "Create and copy a key",
@@ -9485,7 +9491,7 @@
             },
             {
               "title": "Use the granted resource",
-              "text": "In MaaS · Model services, create a scoped key and choose Copy first-call example. Use Account & API keys to retrieve an active key later. For PaaS, go to Applications → My applications and click Open on an enabled card. For IaaS, open IaaS · Compute once your machine lease is active."
+              "text": "In Models, select a service and reuse a matching API key. For trials, choose Copy first-call example. Open Account & API keys to retrieve an active key. Start a workspace from Applications. When your machine lease is active, open Compute."
             },
             {
               "title": "Keep your work and evidence",
@@ -9559,7 +9565,7 @@
             },
             {
               "title": "Claim and verify",
-              "text": "In IaaS · Compute, choose Redeem SSH access on the active lease. Copy the connection command and host fingerprint. Follow the certificate issuer instructions and verify the fingerprint before connecting. After your first successful login, choose I connected successfully."
+              "text": "In Compute, choose Redeem SSH access on the active lease. Copy the connection command and host fingerprint. Follow the certificate issuer instructions and verify the fingerprint before connecting. After your first successful login, choose I connected successfully."
             },
             {
               "title": "Use a local tunnel when needed",
@@ -10687,7 +10693,7 @@
     },
     {
       "id": "local-quickstart",
-      "group_id": "quickstart",
+      "group_id": "operator-start",
       "title": "Run the local functional path",
       "summary": "Use the repository gate and dedicated simulations to validate behavior on a development machine. These commands prove software contracts and local orchestration—not DGX performance or production security.",
       "audience": "Developer or reviewer with the repository checkout",
@@ -10762,9 +10768,9 @@
     },
     {
       "id": "operator-console",
-      "group_id": "quickstart",
+      "group_id": "operator-start",
       "title": "Use the management console",
-      "summary": "Use the management portal to inspect the fleet, review access and operate the same model-service instances shown to authorized customers.",
+      "summary": "Operators run public services and review access. Company administrators manage their reserved deployments in the customer portal.",
       "audience": "能源谷“创未来”生态街区 operator",
       "estimated_minutes": 9,
       "status": "implemented",
@@ -10789,20 +10795,20 @@
           "kind": "steps",
           "items": [
             {
-              "title": "Open the supported management portal",
-              "text": "Sign in at /mana/ with operator authority, then open Overview. Review alerts and current node/service observations."
+              "title": "Check tasks",
+              "text": "Sign in at /mana/ with operator authority, then open Tasks. Review affected services and check current node status."
             },
             {
-              "title": "Open the existing service",
-              "text": "Use Deployments for a service that already exists. Catalog is the new-deployment path. From a person's access package, retain the person and organization context and use the return action after inspecting deployments."
+              "title": "Find the service",
+              "text": "In Running services, check the model, resource owner and current status."
             },
             {
-              "title": "Read desired and observed state",
-              "text": "Start requests execution on the service's existing authorized resources; Stop waits for runtime termination. Unknown means observation failed, not that resources are free. A fixed company allocation remains after a stop."
+              "title": "Confirm capacity",
+              "text": "A stopped company allocation stays reserved. If the status is Unknown, check the node heartbeat before assigning capacity."
             },
             {
-              "title": "Change state deliberately",
-              "text": "Review the service and resource owner before Start or Stop. Use the displayed confirmations for consequential actions, then wait for actual readiness or termination. Refreshing a page does not repeat a lifecycle mutation."
+              "title": "Start or stop a public service",
+              "text": "Confirm the action when prompted. Wait for the service to report ready or stopped. You can refresh safely while waiting."
             }
           ]
         },
@@ -10818,18 +10824,18 @@
           "items": [
             {
               "title": "Nodes",
-              "text": "Inspect topology, compute inventory, storage and heartbeat age; a stale inventory is historical."
+              "text": "Inspect topology, available compute and storage, and the latest heartbeat."
             },
             {
-              "title": "Models and catalog",
+              "title": "Model library",
               "text": "Review approved artifacts, compatibility, optional evaluation evidence and signed deployment templates."
             },
             {
-              "title": "Deployments",
-              "text": "Operate existing service identity and resources; actual endpoint readiness determines Ready."
+              "title": "Running services",
+              "text": "Deploy public models, inspect ownership and check endpoint readiness."
             },
             {
-              "title": "Users & access",
+              "title": "Users",
               "text": "Review companies, memberships and access records."
             }
           ]
@@ -10845,7 +10851,7 @@
           "items": [
             {
               "title": "Review the person and company",
-              "text": "In Users & access, expand Review and open access. Select the registered person and approved organization, check the duration, and click Approve and open access. For a new person, expand New person / manual identity verification, verify their identity, and click Prepare access."
+              "text": "In Users, expand Review and open access. Select the registered person and approved organization, check the duration, and click Approve and open access. For a new person, expand New person / manual identity verification, verify their identity, and click Prepare access."
             },
             {
               "title": "Check the access record",
@@ -10905,7 +10911,7 @@
             },
             {
               "title": "Choose a key and model",
-              "text": "Choose the key for your billing project if several are available. If none are available, open MaaS, create a key for a company text model and refresh the workbench. Third-party offers use the MaaS API. Your administrator can enable workspace access when a grant or lease is missing."
+              "text": "Choose the key for your billing project. If none match, open Models, create a key for a company text model and refresh the workbench. Third-party offers use the MaaS API. Your administrator can enable workspace access when a grant or lease is missing."
             },
             {
               "title": "Edit locally",
@@ -10970,8 +10976,8 @@
     {
       "id": "client-api",
       "group_id": "quickstart",
-      "title": "Connect a MaaS model",
-      "summary": "Choose a model, copy client settings and verify chat and streaming.",
+      "title": "Connect a model",
+      "summary": "In Models, choose a ready service. Use its model ID and an active API key for that same service.",
       "audience": "Model API users and developers",
       "estimated_minutes": 5,
       "status": "implemented",
@@ -10998,99 +11004,163 @@
       ],
       "blocks": [
         {
-          "kind": "heading",
-          "level": 2,
-          "id": "connection",
-          "text": "Connection details"
-        },
-        {
-          "kind": "code",
-          "language": "text",
-          "label": "Base URL — clients append the request path",
-          "code": "https://suanli.kechuangfuwu.com:8443/user/v1"
-        },
-        {
-          "kind": "code",
-          "language": "text",
-          "label": "GLM model ID",
-          "code": "glm-5.3.flash"
-        },
-        {
-          "kind": "code",
-          "language": "text",
-          "label": "Qwen model ID",
-          "code": "qwen4-35b-a3b"
-        },
-        {
-          "kind": "paragraph",
-          "text": "In MaaS choose a ready service and Connect. Copy an active lnx_… secret. The api-key-… record ID cannot authenticate. If two services offer the same model ID, check Company reserved or Public shared on the card. Choose Create API key only if none matches. Test makes up to two calls at normal rates."
-        },
-        {
-          "kind": "heading",
-          "level": 2,
-          "id": "clients",
-          "text": "WorkBuddy, DeepSeek Harness and MoonDesk"
-        },
-        {
-          "kind": "steps",
-          "items": [
-            "WorkBuddy · choose OpenAI Chat Completions and enable Custom protocol. Paste the full request URL below. Create one entry per model. Enable tools when recommended on the current model card.",
-            "The 512K window holds 524288 tokens in total. Reserve 16384 for output and at most 507904 for input including formatting. A smaller workspace or byte budget takes precedence.",
-            "After a switch, check the model ID and image setting on the model card. Reuse a matching key. If the release changes during a test, refresh before testing again. If only streaming failed, retry just the stream.",
-            "DeepSeek Harness · use the OpenAI base URL. In MoonDesk scan Connection QR after selecting the matching key on the signed-in portal."
-          ]
-        },
-        {
-          "kind": "code",
-          "language": "text",
-          "label": "512K input including formatting",
-          "code": "507904"
-        },
-        {
-          "kind": "heading",
-          "level": 2,
-          "id": "trae",
-          "text": "TRAE settings"
-        },
-        {
-          "kind": "steps",
-          "items": [
-            "Open Settings → Models → Add model → Custom model. Choose OpenAI Chat Completions and turn Full URL on.",
-            "Paste the full request URL below. Copy the selected Model ID and put your saved lnx_… secret in API key. Check image and tool support on the model card.",
-            "Expand Advanced configuration → Context window. Set Output to 16384 and choose the Default model family. Save, then start a new conversation."
-          ]
-        },
-        {
-          "kind": "code",
-          "language": "text",
-          "label": "Full request URL for TRAE and WorkBuddy",
-          "code": "https://suanli.kechuangfuwu.com:8443/user/v1/chat/completions"
-        },
-        {
-          "kind": "code",
-          "language": "text",
-          "label": "TRAE output tokens",
-          "code": "16384"
-        },
-        {
           "kind": "cards",
           "items": [
             {
-              "title": "TRAE model settings reference",
-              "text": "Official instructions for full URLs, model IDs and separate input/output windows.",
-              "href": "https://docs.trae.cn/ide_custom-models"
+              "title": "Open Models",
+              "href": "https://suanli.kechuangfuwu.com:8443/user/?view=models",
+              "text": ""
             }
           ]
         },
         {
           "kind": "heading",
           "level": 2,
-          "id": "examples",
-          "text": "Copyable API examples"
+          "id": "connection",
+          "text": "OpenAI API",
+          "client": true
         },
         {
           "kind": "paragraph",
-          "text": "Load your saved secret into the local API_KEY environment variable through your secret manager before running these shell commands. The examples do not contain a key and will not send a request when API_KEY is empty."
+          "text": "Choose the OpenAI Chat Completions format. Use this base URL when the client appends /chat/completions. For a trial, copy the address shown in your portal."
+        },
+        {
+          "kind": "code",
+          "language": "text",
+          "label": "Base URL",
+          "code": "https://suanli.kechuangfuwu.com:8443/user/v1"
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "id": "workbuddy",
+          "text": "WorkBuddy",
+          "client": true
+        },
+        {
+          "kind": "paragraph",
+          "text": "Open Settings → Models → Add custom model. Choose OpenAI Chat Completions and enable Custom protocol. Match image input and tool calling to the service in Models. Save a separate entry for each model."
+        },
+        {
+          "kind": "code",
+          "language": "text",
+          "label": "Full request URL",
+          "code": "https://suanli.kechuangfuwu.com:8443/user/v1/chat/completions"
+        },
+        {
+          "kind": "paragraph",
+          "text": "For a 512K window the total is 524,288 tokens. Include formatting in the input budget. Use any lower limits shown in Models."
+        },
+        {
+          "kind": "code",
+          "language": "text",
+          "label": "Max input tokens",
+          "code": "507904"
+        },
+        {
+          "kind": "code",
+          "language": "text",
+          "label": "Max output tokens",
+          "code": "16384"
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "id": "trae",
+          "text": "TRAE",
+          "client": true
+        },
+        {
+          "kind": "paragraph",
+          "text": "Open Settings → Models → Add model → Custom model. Choose OpenAI Chat Completions, enable Full URL and keep the Default model family."
+        },
+        {
+          "kind": "code",
+          "language": "text",
+          "label": "Full request URL",
+          "code": "https://suanli.kechuangfuwu.com:8443/user/v1/chat/completions"
+        },
+        {
+          "kind": "code",
+          "language": "text",
+          "label": "Context window → Output (512K example)",
+          "code": "16384"
+        },
+        {
+          "kind": "paragraph",
+          "text": "Under Advanced configuration, use the output limit in Models if lower. Leave Multimodal off for a text-only service."
+        },
+        {
+          "kind": "cards",
+          "items": [
+            {
+              "title": "TRAE settings reference",
+              "href": "https://docs.trae.cn/ide_custom-models",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "id": "deepseek-harness",
+          "text": "DeepSeek Harness",
+          "client": true
+        },
+        {
+          "kind": "paragraph",
+          "text": "Choose an OpenAI-compatible provider and use the base URL. Enter the secret alone in the API key field."
+        },
+        {
+          "kind": "code",
+          "language": "text",
+          "label": "Base URL",
+          "code": "https://suanli.kechuangfuwu.com:8443/user/v1"
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "id": "moondesk",
+          "text": "MoonDesk",
+          "client": true
+        },
+        {
+          "kind": "paragraph",
+          "text": "In the signed-in portal, choose Connection QR, select a key and scan the code in MoonDesk. It contains the secret. Close it after import and keep it private."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "id": "verify",
+          "text": "Check the connection"
+        },
+        {
+          "kind": "paragraph",
+          "text": "Save your settings and select the model in a new conversation. Ask it to reply OK. A reply there verifies your client. The portal test checks the service separately and can make two billable calls. If only streaming fails, retry just that step."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "id": "examples",
+          "text": "API examples"
+        },
+        {
+          "kind": "paragraph",
+          "text": "Use the example that matches your access. Load the secret into API_KEY through your local secret manager. Listing needs model-list access. Sending a chat consumes quota and may incur charges."
+        },
+        {
+          "kind": "code",
+          "language": "text",
+          "label": "GLM model ID",
+          "code": "glm-5.3.flash",
+          "model_example": true
+        },
+        {
+          "kind": "code",
+          "language": "text",
+          "label": "Qwen model ID",
+          "code": "qwen4-35b-a3b",
+          "model_example": true
         },
         {
           "kind": "code",
@@ -11112,13 +11182,13 @@
         },
         {
           "kind": "paragraph",
-          "text": "A successful normal request contains assistant text and a finish reason. A successful stream contains text chunks, a terminal finish reason and [DONE]. HTTP 200 alone is insufficient: a stream can contain an error event."
+          "text": "Look for assistant text and a finish reason. A completed stream also ends with [DONE]. HTTP 200 alone does not prove success."
         },
         {
           "kind": "heading",
           "level": 2,
           "id": "troubleshooting",
-          "text": "Limits and troubleshooting"
+          "text": "Troubleshooting"
         },
         {
           "kind": "table",
@@ -11129,7 +11199,7 @@
           "rows": [
             [
               "401 / Unauthenticated",
-              "Use the lnx_… secret, not its api-key-… record ID. Check expiry, revocation and allowed model scope."
+              "Copy an active lnx_… secret. The api-key-… record ID cannot authenticate. Check the expiry and allowed models. Choose Create API key only if no valid key matches."
             ],
             [
               "InvalidRequest / max_tokens",
@@ -11145,35 +11215,25 @@
             ],
             [
               "ModelSourceRequired",
-              "Open Manage API keys. Bind the existing key to Company reserved or Public shared for this model. Check your selection first. A bound key stays on its chosen service."
+              "When the model ID is shared, check Company reserved or Public shared before binding an existing key. A bound key stays on the chosen service."
             ],
             [
               "RuntimeUnavailable",
-              "Check the service status. Ask an administrator to start it if stopped. Send the runtime-… reference and time to the operator for a request lookup. Keep secrets, QR codes and messages private."
+              "Check service status. If stopped, ask its administrator to start it. Otherwise share only the runtime-… reference and time with your operator."
             ],
             [
               "Wrong URL",
-              "Use HTTPS with :8443 and /user/v1. For a full-URL client use /chat/completions once; for a base-URL client let it append the path."
+              "Use HTTPS with :8443 and /user/v1. Include /chat/completions once for full URLs. Omit that suffix for base URLs."
             ]
-          ]
-        },
-        {
-          "kind": "cards",
-          "items": [
-            {
-              "title": "Open the customer portal",
-              "text": "In MaaS, choose Connection QR, select a key and scan its QR with MoonDesk. Only scan this private QR with your own trusted client.",
-              "href": "https://suanli.kechuangfuwu.com:8443/user/"
-            }
           ]
         }
       ]
     },
     {
       "id": "hosted-api",
-      "group_id": "quickstart",
+      "group_id": "operator-start",
       "title": "Publish and use a third-party API",
-      "summary": "Publish an OpenAI-compatible text API for a company project, then connect from MaaS with a scoped key and verify the charge.",
+      "summary": "Publish an OpenAI-compatible text API for a company project, then connect from Models with a scoped key and verify the charge.",
       "audience": "Platform operators and company MaaS users",
       "estimated_minutes": 3,
       "status": "implemented",
@@ -11199,19 +11259,19 @@
           "items": [
             "In the controller deployment, register the provider’s OpenAI-compatible HTTPS text API, exact upstream model ID, and mounted secret reference. Allow controller egress to the approved HTTPS destination.",
             "Configure a draft offer with a public model alias, version, price per successful request, validity window, input and output limits, and concurrency. Grant the offer to the company’s billing project and set the grant expiry.",
-            "In the management portal, open Third-party APIs, review the offer version, and click Publish. Click Pause on that offer to stop new calls."
+            "In the management portal, open Models & providers → Providers, review the offer version, and click Publish. Click Pause on that offer to stop new calls."
           ]
         },
         {
           "kind": "heading",
           "level": 2,
           "id": "connect",
-          "text": "Connect from MaaS"
+          "text": "Connect from Models"
         },
         {
           "kind": "steps",
           "items": [
-            "Select your company and open MaaS → Third-party APIs. Expand the offer to check its limits and copy its model ID.",
+            "Open Models for the selected company and find the provider offer. Expand the offer to check its limits and copy its model ID.",
             "Click Create key with developer access and select an authorized billing project. To change the quota, open Advanced → Request quota. In your OpenAI-compatible client, enter the scoped LunaNexa key, the offer’s model ID, and the MaaS API base URL."
           ]
         },
@@ -11234,8 +11294,8 @@
         {
           "kind": "bullets",
           "items": [
-            "Operators can check provisional spend under Orders & billing → Cost centers. Finalize the period through the commercial API.",
-            "Under Third-party APIs → Supplier settlement, select a month in UTC+8. Calls use admission time and adjustments use posting time. Compare only the same offer version, organization, project and currency. The displayed difference is an estimate.",
+            "Operators can check provisional spend under Delivery & billing → Cost centers. Finalize the period through the commercial API.",
+            "Under Providers → Supplier settlement, select a month in UTC+8. Calls use admission time and adjustments use posting time. Compare only the same offer version, organization, project and currency. The displayed difference is an estimate.",
             "With billing access, open Usage & notifications → Usage & costs → Online payment. When the payment service is ready, click Create secure checkout for a finalized period with an amount due. Click Continue with payment provider when the link appears."
           ]
         },
@@ -11249,7 +11309,7 @@
             },
             {
               "title": "Open customer portal",
-              "text": "Find offers and create a key in MaaS.",
+              "text": "Find offers and create a key in Models.",
               "href": "https://suanli.kechuangfuwu.com:8443/user/"
             }
           ]
@@ -11570,7 +11630,7 @@
         {
           "kind": "steps",
           "items": [
-            "Operator: open Alerts, inspect Critical and High items first, and retain the correlation or source receipt before changing anything. Do not assume a sortable table or a separate detail dialog.",
+            "Operator: open Diagnostics & audit → Alerts, inspect Critical and High items first, and retain the correlation or source receipt before changing anything. Do not assume a sortable table or a separate detail dialog.",
             "Operator: inspect the current evidence, then acknowledge ownership. Assign it to a named responder; use a bounded silence only when a maintenance window explains the signal.",
             "Operator: resolve only after the typed condition has recovered. Resolution closes the alert lifecycle but preserves its evidence.",
             "Customer: open Notifications in the enterprise portal, confirm the message belongs to the expected order or lease, follow its safe action, and choose Mark as read.",
@@ -11678,7 +11738,7 @@
         {
           "kind": "steps",
           "items": [
-            "Customer: open IaaS · Compute and verify lease state, machine display name, username, coarse reachability, handoff state, start time, and expiry before connecting. The portal intentionally does not reveal the physical node ID or a raw credential.",
+            "Customer: open Compute and verify lease state, machine display name, username, coarse reachability, handoff state, start time, and expiry before connecting. The portal intentionally does not reveal the physical node ID or a raw credential.",
             "Customer: follow the opaque handoff reference to the approved credential broker or SSH certificate redirect. That separate trusted surface supplies the authorized host alias, port, certificate, and host-key fingerprint; compare the fingerprint before the first login.",
             "Customer: before manual termination, save work and stop personal processes. Review the current lease generation, type the exact confirmation shown by the portal, and submit once.",
             "Operator: watch Draining, RevokingAccess, and Sanitizing. Do not restore managed scheduling merely because the account disappeared.",
@@ -13036,17 +13096,17 @@
           ],
           "rows": [
             [
-              "MaaS · model services",
+              "Models",
               "Use an allowed model from a client or the workbench",
-              "Check the existing service in MaaS, then use a scoped active key or authorized browser session."
+              "Check the existing service in Models, then use a scoped active key or authorized browser session."
             ],
             [
-              "PaaS · applications",
+              "Applications",
               "Work in a published personal application or hosted workspace",
               "Select the intended organization and open an enabled application; keep its model scope and personal files."
             ],
             [
-              "IaaS · compute",
+              "Compute",
               "Use capacity granted to your organization; SSH requires the separate bare-machine access path",
               "Inspect your current resources first. An allocation, a model service and an exclusive-machine lease are distinct authorities."
             ]

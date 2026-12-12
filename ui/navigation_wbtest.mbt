@@ -6,6 +6,7 @@ test "operator secondary destinations remain reachable and expand on direct navi
     Alerts,
     Nodes,
     Models,
+    HostedApis,
     Deployments,
     Users,
     Catalog,
@@ -32,7 +33,7 @@ test "operator secondary destinations remain reachable and expand on direct navi
     assert_eq(html.split("aria-current=\"page\"").to_array().length(), 2)
     assert_eq(
       html.contains(" open"),
-      ![Overview, Alerts, Nodes, Models, Deployments, Users].contains(route),
+      ![Overview, Deployments, Nodes, Users].contains(route),
     )
   }
 }

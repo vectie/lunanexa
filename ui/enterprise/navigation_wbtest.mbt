@@ -1,6 +1,6 @@
 ///|
 #warnings("-alert_unstable")
-test "simplified navigation keeps every destination and reveals the active secondary group" {
+test "three permanent destinations and two closed menus retain every route" {
   let routes : Array[EnterpriseRoute] = [
     Overview,
     MachineAccess,
@@ -26,19 +26,84 @@ test "simplified navigation keeps every destination and reveals the active secon
       )
     }
     assert_eq(html.split("aria-current=\"page\"").to_array().length(), 2)
-    assert_eq(
-      html.contains(" open"),
-      [
-        EnterpriseRoute::SelfService,
-        Agreements,
-        OfflineCommerce,
-        ContractDocuments,
-        LeaseRequests,
-        Costs,
-        Notifications,
-      ].contains(route),
+    assert_false(html.contains(" open"))
+    assert_true(html.contains("Northstar Research"))
+    assert_true(html.contains("href=\"/user/services/\""))
+    let primary = html.split("<nav ").to_array()[1].split("</nav>").to_array()[0]
+    assert_eq(primary.split("<button").to_array().length(), 4)
+    assert_true(
+      primary.find(">Compute<").unwrap() < primary.find(">Models<").unwrap(),
     )
+    assert_true(
+      primary.find(">Models<").unwrap() <
+      primary.find(">Applications<").unwrap(),
+    )
+    assert_false(primary.contains("Account"))
   }
+}
+
+///|
+test "the overview steers serviced members to work and only expands onboarding for an empty scope" {
+  let base = demo_state()
+  let portal = {
+    ..base,
+    route: Overview,
+    deliveries: { ..default_delivery_panel(), loaded: true, },
+    lease_requests: [],
+    agreements: [],
+    self_service: default_self_service_state(),
+    machine_access: { ..base.machine_access, machines: [], },
+    trial: None,
+  }
+  let html = render(portal)
+  assert_true(html.contains(">Open models</button>"))
+  assert_false(html.contains("<article class=\"application-card"))
+  assert_false(html.contains("class=\"delivery-new-service\" open"))
+  let apps = { ..portal, model_catalog: [], api_keys: [], }
+  assert_true(render(apps).contains(">Open applications</button>"))
+  let empty = render({ ..apps, desktop_clients: [], })
+  assert_true(empty.contains("class=\"delivery-new-service\" open"))
+}
+
+///|
+test "notification handoffs select the scoped packet or order and ignore old alerts" {
+  let portal = { ..demo_state(), route: Notifications, }
+  let item = portal.notifications[0]
+  let action = OpenNotification(item.event.notification_id)
+  let packet = portal.contract_documents.packets[1]
+  let event = {
+    ..item.event,
+    code: "ContractExpiring",
+    parameters: { "packet_id": packet.packet_id },
+  }
+  let contract = { ..portal, notifications: [{ ..item, event, }], }.update(
+    action,
+  )
+  assert_eq(contract.route, ContractDocuments)
+  assert_eq(
+    contract.contract_documents.selected_packet_id,
+    Some(packet.packet_id),
+  )
+  let order = portal.offline_commerce.orders[0]
+  let order_notice = {
+    ..item.event,
+    code: "OfflineDocumentsRequired",
+    parameters: { "order_id": order.order_id },
+  }
+  let orders = { ..portal, notifications: [{ ..item, event: order_notice, }], }.update(
+    action,
+  )
+  assert_eq(orders.route, OfflineCommerce)
+  assert_eq(orders.offline_commerce.selected_order_id, Some(order.order_id))
+  let stale = { ..portal, selected_organization_id: Some("another-company"), }
+  assert_true(stale.update(action) == stale)
+  let removed = {
+    ..portal,
+    machine_access: { ..portal.machine_access, machines: [], },
+  }
+  assert_true(removed.update(action) == removed)
+  assert_false(render(removed).contains(">View machine</button>"))
+  assert_true(render(portal).contains(">View machine</button>"))
 }
 
 ///|

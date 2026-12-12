@@ -167,6 +167,18 @@ candidate can be represented by JSON null. The portal enables preparation only
 for an available placement. A candidate must return the expected numeric answer,
 a normal stop and the expected artifact before it can be promoted.
 
+The signed-in member's `GET /v1/portal/self/api-keys` can include an optional
+`recent_calls` map by explicitly authorized model. Each entry contains only the
+opaque `revision` and `completed_unix_ms` of a successful client request with
+a matching usage receipt for that member, key, organization and project. This
+hint considers the last 256 audit events and excludes portal probes. The UI
+shows it only for the current release. Absence is inconclusive. Reading the
+list does not send inference traffic or identify a particular application.
+An inference key can also carry a current `standard_rate` with a formatted
+`price` per accelerator second and `valid_until_unix_ms`. This is the standard
+metered rate. It is not an estimate of total cost or a change to prepaid,
+trial or third-party offer terms.
+
 An explicit `POST /v1/portal/self/api-keys/{key_id}:test` selects one
 authorized company or shared alias in `model`. The public HTTPS check lists
 models only when permitted, then checks an ordinary completion and a completed

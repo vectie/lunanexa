@@ -5,8 +5,7 @@ priv struct TrackedServiceTransition {
 }
 
 ///|
-// The observed Qwen startup can take over six minutes. This is a UI deadline.
-let model_service_progress_window_ms : Int64 = 600000L
+let model_service_progress_window_ms : Int64 = @deployment.SERVICE_OBSERVATION_MS
 
 ///|
 fn ApiService::model_service_transition(

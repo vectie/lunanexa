@@ -1450,6 +1450,7 @@ pub extend RequestMetrics with FromJson::{from_json}
 ///|
 #derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct RequestDetail {
+  revision : String?
   duration_ms : Int64?
   timestamp_unix_ms : Int64
   action : String
@@ -2106,6 +2107,8 @@ pub fn AlertsWindow::label(
 ///|
 #derive(Eq)
 pub(all) struct ConsoleState {
+  operator_focus : OperatorFocus
+  issue_lookup : String
   remote_list_pages : Map[OperatorList, RemoteListPage]
   account_choices : Array[AccountChoice]?
   locale : @i18n.Locale
@@ -2216,6 +2219,11 @@ pub(all) enum ConsoleMessage {
   ResourceDelivery(ResourceDeliveryMessage)
   LocaleChanged(@i18n.Locale)
   Navigate(OperatorRoute)
+  IssueLookupChanged(String)
+  FindIssue
+  OpenDeployment(ModelRow?)
+  InspectReceipt(RequestDetail)
+  InspectService(ServiceAllocation)
   ToggleNavigation
   OpenAccessStep(String, String, OperatorRoute)
   ClearAccessContext
@@ -2373,6 +2381,8 @@ pub fn default_state() -> ConsoleState {
     locale: @i18n.default_locale(),
     route: Overview,
     navigation_open: false,
+    operator_focus: Browse,
+    issue_lookup: "",
     overview: {
       active_nodes: 0,
       total_nodes: 0,
@@ -2919,6 +2929,7 @@ pub fn demo_state() -> ConsoleState {
         timestamp_unix_ms: 1786500320000L,
         action: "workload.invoke",
         duration_ms: None,
+        revision: None,
         model_selector: "text.default",
         result: "accepted",
         receipt: "demo:workload:1842",
@@ -2927,6 +2938,7 @@ pub fn demo_state() -> ConsoleState {
         timestamp_unix_ms: 1786500280000L,
         action: "workload.stream",
         duration_ms: None,
+        revision: None,
         model_selector: "code.assist",
         result: "accepted",
         receipt: "demo:workload:1841",
@@ -3477,9 +3489,9 @@ fn lease_resource_label(locale : @i18n.Locale, value : String) -> String {
 ///|
 fn route_label(locale : @i18n.Locale, route : OperatorRoute) -> String {
   match route {
-    Overview => localized(locale, "Overview", "概览")
+    Overview => localized(locale, "Tasks", "待办")
     Alerts => localized(locale, "Alerts", "告警")
-    Users => localized(locale, "Users & access", "用户与访问权限")
+    Users => localized(locale, "Users", "用户")
     Leases => localized(locale, "Leases", "租约")
     CostCenters => localized(locale, "Cost centers", "成本中心")
     Agreements => localized(locale, "Agreements", "数字协议")
@@ -3487,10 +3499,10 @@ fn route_label(locale : @i18n.Locale, route : OperatorRoute) -> String {
     ContractDocuments => localized(locale, "Contract documents", "合同资料")
     QualifiedServices => localized(locale, "Qualified services", "资质服务")
     Nodes => localized(locale, "Nodes", "节点")
-    Models => localized(locale, "Models", "模型")
+    Models => localized(locale, "Model library", "模型库")
     Catalog => localized(locale, "Catalog", "目录")
-    Deployments => localized(locale, "Deployments", "部署")
-    HostedApis => localized(locale, "Third-party APIs", "第三方 API")
+    Deployments => localized(locale, "Running services", "运行服务")
+    HostedApis => localized(locale, "Providers", "供应方")
     Requests => localized(locale, "Requests", "请求")
     Benchmarks => localized(locale, "Benchmarks", "基准测试")
     Policies => localized(locale, "Policies", "策略")
@@ -3543,22 +3555,19 @@ fn navigation(
     ),
     [
       nav_link(locale, Overview, current, emit),
-      nav_link(locale, Alerts, current, emit),
-      nav_link(locale, Nodes, current, emit),
-      nav_link(locale, Models, current, emit),
       nav_link(locale, Deployments, current, emit),
-      nav_link(locale, HostedApis, current, emit),
+      nav_link(locale, Nodes, current, emit),
       nav_link(locale, Users, current, emit),
       console_nav_group(
         locale,
-        localized(locale, "Service configuration", "服务配置"),
-        [Catalog, QualifiedServices, Policies],
+        localized(locale, "Models & providers", "模型与供应方"),
+        [Models, Catalog, HostedApis, QualifiedServices],
         current,
         emit,
       ),
       console_nav_group(
         locale,
-        localized(locale, "Orders & billing", "订单与结算"),
+        localized(locale, "Delivery & billing", "交付与结算"),
         [OfflineCommerce, Agreements, ContractDocuments, Leases, CostCenters],
         current,
         emit,
@@ -3566,11 +3575,11 @@ fn navigation(
       console_nav_group(
         locale,
         localized(locale, "Diagnostics & audit", "诊断与审计"),
-        [Benchmarks, Requests, Audit],
+        [Alerts, Requests, Benchmarks, Policies, Audit],
         current,
         emit,
       ),
-      @html.a(class="nav-link", href="/docs/", [
+      @html.a(class="nav-link", href="/docs/?page=daily-operations", [
         @html.span(localized(locale, "Documentation", "使用文档")),
       ]),
     ],
@@ -3610,7 +3619,7 @@ fn nav_link(
         "false"
       },
     ),
-    [@html.span(class="nav-indicator", ""), @html.span(label)],
+    @html.span(label),
   )
 }
 
@@ -3697,7 +3706,8 @@ fn overview_view(
 ) -> @rabbita.Html {
   @html.section(attrs=@html.Attrs::build().aria_labelledby("overview-title"), [
     service_impact(state, emit),
-    @html.div(class="overview-grid", [
+    @html.div(class="overview-work", [
+      overview_work(state, emit),
       @html.div(
         class=if state.cluster_snapshot_stale || state.overview.total_nodes == 0 {
           "health-panel health-panel-unknown"
@@ -3758,28 +3768,8 @@ fn overview_view(
           } else {
             @html.nothing
           },
-          overview_work(state, emit),
         ],
       ),
-      @html.aside(class="activity-panel", [
-        @html.p(
-          class="eyebrow",
-          localized(state.locale, "Change activity", "变更活动"),
-        ),
-        @html.p(
-          class="activity-value",
-          if state.overview.recent_changes < 0 {
-            localized(state.locale, "Not loaded", "尚未加载")
-          } else {
-            state.overview.recent_changes.to_string()
-          },
-        ),
-        @html.button(
-          type_="button",
-          on_click=command(emit, Navigate(Audit)),
-          localized(state.locale, "Audit", "审计"),
-        ),
-      ]),
     ]),
     @html.dl(class="stats", [
       stat(
@@ -4770,18 +4760,6 @@ fn users_view(
         ),
       ]),
     ]),
-    registered_access_records(state, emit, membership_actions),
-    @html.details(
-      class="trial-administration",
-      open=state.event_trial.editing,
-      [
-        @html.summary(
-          localized(state.locale, "Trials and events", "试用与活动管理"),
-        ),
-        trial_summary_view(state),
-        event_trial_panel(state, emit),
-      ],
-    ),
     @html.section(id="company-review", class="panel", [
       @html.div(class="section-heading", [
         @html.div([
@@ -4846,6 +4824,18 @@ fn users_view(
         )
       },
     ]),
+    registered_access_records(state, emit, membership_actions),
+    @html.details(
+      class="trial-administration",
+      open=state.event_trial.editing,
+      [
+        @html.summary(
+          localized(state.locale, "Trials and events", "试用与活动管理"),
+        ),
+        trial_summary_view(state),
+        event_trial_panel(state, emit),
+      ],
+    ),
     registered_access_form(state, emit),
     match state.authenticated_account {
       Some(account) =>
@@ -6283,7 +6273,7 @@ fn nodes_view(
       @html.div(
         class="node-list",
         [
-          for node in state.nodes => {
+          for node in incident_first(state) => {
             node_item(
               state.locale,
               node,
@@ -8441,6 +8431,14 @@ fn model_candidate_actions(
   @html.div(class="row-actions model-candidate-actions", [
     if primary >= 0 {
       buttons[primary]
+    } else if model.state == Approved {
+      @html.button(
+        type_="button",
+        class="primary-button",
+        disabled=!offered || state.quick_deployment_check.locks_form(),
+        on_click=command(emit, OpenDeployment(Some(model))),
+        localized(locale, "Deploy", "部署"),
+      )
     } else {
       @html.nothing
     },
@@ -9037,7 +9035,7 @@ fn template_registration_form(
 ) -> @rabbita.Html {
   let locale = state.locale
   let draft = state.template_draft
-  let valid = template_draft_valid(draft)
+  let valid = template_draft_valid(draft) && state.template_matches_focus()
   let runtimes = known_runtimes(state)
   let selected_runtime = runtimes
     .iter()
@@ -9189,16 +9187,20 @@ fn template_registration_form(
       ),
     ),
     @html.div(class="model-onboarding-grid", [
-      template_select_group(
-        locale,
-        "template-model-picker",
-        "Model",
-        "模型",
-        "Fills the model identity and the artifact the registry attested for it.",
-        "填入模型身份以及注册表为其证明的制品。",
-        model_options,
-        text_command(emit, value => TemplateModelSelected(value)),
-      ),
+      if state.operator_focus is DeployFromLibrary(_) {
+        @html.nothing
+      } else {
+        template_select_group(
+          locale,
+          "template-model-picker",
+          "Model",
+          "模型",
+          "Fills the model identity and the artifact the registry attested for it.",
+          "填入模型身份以及注册表为其证明的制品。",
+          model_options,
+          text_command(emit, value => TemplateModelSelected(value)),
+        )
+      },
       template_select_group(
         locale,
         "template-runtime-picker",
@@ -9214,20 +9216,16 @@ fn template_registration_form(
   body.push_iter(sections.iter())
   body.push(
     @html.div(class="operation-actions", [
-      @html.span(
-        class="secondary",
-        if valid {
+      if !state.template_matches_focus() {
+        @html.span(
+          class="field-error",
           localized(
-            locale, "The receipt and signature are the control plane's own; the caller submits neither.",
-            "回执与签名由控制平面生成；调用方两者都不提交。",
-          )
-        } else {
-          localized(
-            locale, "Submittable when every field matches its rule, the accelerator architecture appears in the runtime architectures, and the capability is one the runtime serves.",
-            "当每个字段符合其规则、加速器架构出现在运行时架构中，且能力为运行时实际提供的能力时，方可提交。",
-          )
-        },
-      ),
+            locale, "Match the selected model, version and artifact.", "模型、版本与文件摘要须与所选模型一致。",
+          ),
+        )
+      } else {
+        @html.nothing
+      },
       @html.button(
         type_="submit",
         class="primary-button",
@@ -9268,30 +9266,47 @@ fn catalog_view(
   state : ConsoleState,
   emit : @rabbita.Emit[ConsoleMessage]?,
 ) -> @rabbita.Html {
+  let matches = deployment_templates(state)
+  if state.operator_focus is (DeployFromLibrary(_) | DeployFromServices) {
+    if state.quick_deployment_check.locks_form() {
+      return quick_deployment_feedback(state, emit)
+    }
+    if state.operator_focus is DeployFromLibrary(row) &&
+      !state.models.contains(row) {
+      return @html.p(
+        class="empty-state",
+        localized(
+          state.locale,
+          "The model changed. Select it again in the model library.",
+          "模型已变更，请返回模型库重新选择。",
+        ),
+      )
+    }
+    if matches.is_empty() {
+      return @html.div([
+        @html.p(
+          class="secondary",
+          localized(
+            state.locale,
+            "No matching template. Register one to continue.",
+            "暂无匹配的模板，请先注册。",
+          ),
+        ),
+        template_registration_form(state, emit),
+      ])
+    }
+    return @html.div([
+      quick_deployment_form(state, matches, emit),
+      match (state.quick_deployment_check, quick_deployment_record(state)) {
+        (QuickDeploymentResolved, Some(operation)) =>
+          service_operations(state, [operation], emit)
+        _ => @html.nothing
+      },
+    ])
+  }
   let templates = paged_rows(state, ServiceCatalog, state.catalog_templates, template => {
     "\{template.display_name} \{template.template_id} \{template.version} \{template.model_selector}"
   })
-  let template_options : Array[@rabbita.Html] = [
-    @html.option(
-      value="",
-      selected=state.quick_template == "",
-      localized(state.locale, "Select a template", "选择模板"),
-    ),
-  ]
-  for template in state.catalog_templates {
-    template_options.push(
-      @html.option(
-        value="\{template.template_id}@\{template.version}",
-        selected=state.quick_template ==
-          "\{template.template_id}@\{template.version}",
-        "\{template.display_name} · \{template.version}",
-      ),
-    )
-  }
-  let form_locked = state.quick_deployment_check.locks_form()
-  let service_name_present = state.quick_deployment_id.trim() != ""
-  let service_name_valid = !service_name_present ||
-    quick_service_name_valid(state.quick_deployment_id)
   @html.section(attrs=@html.Attrs::build().aria_labelledby("catalog-title"), [
     @html.div(class="section-heading", [
       @html.div([
@@ -9309,284 +9324,7 @@ fn catalog_view(
         ),
       ),
     ]),
-    @html.div(class="operation-panel", [
-      @html.div(class="operation-heading", [
-        @html.div([
-          @html.h3(
-            localized(
-              state.locale,
-              "One-click model service",
-              "一键模型服务",
-            ),
-          ),
-        ]),
-      ]),
-      @html.details(class="deployment-process", [
-        @html.summary(
-          localized(
-            state.locale,
-            "What happens after deployment",
-            "部署流程",
-          ),
-        ),
-        @html.ol(class="deployment-steps", [
-          @html.li([
-            @html.span("1"),
-            @html.strong(
-              localized(
-                state.locale,
-                "Select approved template",
-                "选择已批准模板",
-              ),
-            ),
-          ]),
-          @html.li([
-            @html.span("2"),
-            @html.strong(
-              localized(state.locale, "Name the service", "命名服务"),
-            ),
-          ]),
-          @html.li([
-            @html.span("3"),
-            @html.strong(
-              localized(state.locale, "Preflight and deploy", "预检并部署"),
-            ),
-          ]),
-        ]),
-      ]),
-      @html.p(
-        class="secondary",
-        localized(
-          state.locale,
-          "Placement: \{state.quick_topology.label(state.locale)}. Preflight selects eligible machines before starting the service.",
-          "部署方式：\{state.quick_topology.label(state.locale)}。系统预检后选择符合条件的机器并启动服务。",
-        ),
-      ),
-      @html.div(class="operation-form", [
-        @html.div(class="field-group", [
-          @html.label(
-            for_="quick-deployment-id",
-            if state.quick_deployment_check is QuickDeploymentIdle {
-              localized(
-                state.locale,
-                "Service name (optional)",
-                "服务名称（可选）",
-              )
-            } else {
-              localized(state.locale, "Service name", "服务名称")
-            },
-          ),
-          @html.input(
-            input_type=Text,
-            id="quick-deployment-id",
-            maxlength=58,
-            attrs=if service_name_present && !service_name_valid {
-              @html.Attrs::build()
-              .disabled(form_locked)
-              .aria_describedby("quick-deployment-id-help")
-              .aria_invalid("true")
-            } else {
-              @html.Attrs::build().disabled(form_locked).aria_invalid("false")
-            },
-            placeholder=if state.quick_deployment_check is QuickDeploymentIdle {
-              localized(
-                state.locale,
-                "Generated automatically when empty",
-                "留空自动生成",
-              )
-            } else {
-              ""
-            },
-            value=state.quick_deployment_id,
-            on_input=text_command(emit, value => QuickDeploymentIdChanged(value)),
-          ),
-          if service_name_present && !service_name_valid {
-            @html.p(
-              id="quick-deployment-id-help",
-              class="field-help field-error",
-              localized(
-                state.locale,
-                "Use 1–58 lowercase letters, digits or hyphens. Start and end with a letter or digit.",
-                "使用 1–58 个小写字母、数字或连字符，首尾须为小写字母或数字。",
-              ),
-            )
-          } else {
-            @html.nothing
-          },
-        ]),
-        @html.div(class="field-group", [
-          @html.label(
-            for_="quick-template",
-            localized(state.locale, "Approved template", "已批准模板"),
-          ),
-          @html.select(
-            id="quick-template",
-            disabled=form_locked,
-            on_change=text_command(emit, value => QuickTemplateChanged(value)),
-            template_options,
-          ),
-        ]),
-        @controls.advanced(
-          localized(
-            state.locale,
-            "Advanced: placement",
-            "高级：放置设置",
-          ),
-          [
-            @html.div(class="field-group", [
-              @html.label(
-                for_="quick-topology",
-                localized(state.locale, "Topology", "拓扑"),
-              ),
-              @html.select(
-                id="quick-topology",
-                disabled=form_locked,
-                on_change=text_command(emit, value => {
-                  QuickTopologyChanged(value)
-                }),
-                [
-                  for choice in [SingleMachine, Cx7Pair] => {
-                    @html.option(
-                      value=choice.storage_value(),
-                      selected=choice == state.quick_topology,
-                      choice.label(state.locale),
-                    )
-                  }
-                ],
-              ),
-              @html.p(
-                class="field-help",
-                localized(
-                  state.locale,
-                  "CX7 pairs require verified fabric links, a multi-node runtime, and an eligible placement policy.",
-                  "CX7 双机对需要已验证互联、支持多机的运行时及匹配的放置策略。",
-                ),
-              ),
-            ]),
-            @html.div(class="fixed-capacity", [
-              @html.div(
-                class="fixed-capacity-mark",
-                if state.quick_topology == Cx7Pair {
-                  "2"
-                } else {
-                  "1"
-                },
-              ),
-              @html.div([
-                @html.strong(
-                  if state.quick_topology == Cx7Pair {
-                    localized(
-                      state.locale,
-                      "One service · one validated CX7 pair",
-                      "一个服务 · 一个已验证的 CX7 对",
-                    )
-                  } else {
-                    localized(
-                      state.locale,
-                      "One service · one assigned machine",
-                      "一个服务 · 一台分配机器",
-                    )
-                  },
-                ),
-                @html.p(
-                  if state.quick_topology == Cx7Pair {
-                    localized(
-                      state.locale,
-                      "Two machines are selected after preflight. Capacity is fixed.",
-                      "预检后将选择两台机器，容量固定。",
-                    )
-                  } else {
-                    localized(
-                      state.locale,
-                      "One machine is selected after preflight. Capacity is fixed.",
-                      "预检后将选择一台机器，容量固定。",
-                    )
-                  },
-                ),
-              ]),
-            ]),
-            if state.quick_topology == SingleMachine {
-              @html.div(class="field-group", [
-                @html.label(
-                  for_="quick-node",
-                  localized(state.locale, "Public machine", "公共机器"),
-                ),
-                @html.select(
-                  id="quick-node",
-                  disabled=form_locked,
-                  on_change=text_command(emit, value => QuickNodeChanged(value)),
-                  [
-                    @html.option(
-                      value="",
-                      selected=state.quick_node_id == "",
-                      localized(state.locale, "Automatic", "自动分配"),
-                    ),
-                    ..state.nodes
-                    .filter(node => !state.node_ownership.contains(node.node_id))
-                    .map(node => {
-                      let label = state.model_pool.view
-                        .bind(pool => {
-                          pool.replicas
-                          .iter()
-                          .find_first(replica => replica.node_id == node.node_id)
-                        })
-                        .bind(replica => replica.display_name)
-                      @html.option(
-                        value=node.node_id,
-                        selected=state.quick_node_id == node.node_id,
-                        label.map_or(node.node_id, name => {
-                          "\{name} · \{node.node_id}"
-                        }),
-                      )
-                    }),
-                  ],
-                ),
-              ])
-            } else {
-              @html.nothing
-            },
-            @html.div(class="field-group", [
-              @html.label(
-                for_="quick-lease-days",
-                localized(state.locale, "Deployment lease", "部署租期"),
-              ),
-              @html.select(
-                id="quick-lease-days",
-                disabled=form_locked,
-                on_change=text_command(emit, value => {
-                  QuickLeaseDaysChanged(
-                    match value {
-                      "30" => 30
-                      "7" => 7
-                      _ => 1
-                    },
-                  )
-                }),
-                [
-                  for days in [1, 7, 30] => {
-                    @html.option(
-                      value=days.to_string(),
-                      selected=state.quick_lease_days == days,
-                      localized(state.locale, "\{days} days", "\{days} 天"),
-                    )
-                  }
-                ],
-              ),
-            ]),
-          ],
-        ),
-      ]),
-      @html.div(class="operation-actions", [
-        @html.button(
-          type_="button",
-          class="primary-button",
-          disabled=!quick_deployment_can_submit(state),
-          on_click=command(emit, SubmitQuickDeployment),
-          localized(state.locale, "Deploy model service", "部署模型服务"),
-        ),
-      ]),
-      quick_deployment_feedback(state, emit),
-    ]),
+    quick_deployment_form(state, matches, emit),
     list_controls(state, ServiceCatalog, templates, emit),
     if state.catalog_templates.length() == 0 {
       @html.p(
@@ -9670,20 +9408,335 @@ fn catalog_view(
         ]),
       ])
     },
-    @html.details(
-      class="ln-advanced",
-      open=state.catalog_templates.is_empty(),
-      [
-        @html.summary(
-          localized(
-            state.locale,
-            "Publish service template",
-            "发布服务模板",
-          ),
+    @html.details(class="ln-advanced", open=matches.is_empty(), [
+      @html.summary(
+        localized(
+          state.locale,
+          "Publish service template",
+          "发布服务模板",
         ),
-        template_registration_form(state, emit),
-      ],
+      ),
+      template_registration_form(state, emit),
+    ]),
+    service_operations(state, state.service_deployments, emit),
+  ])
+}
+
+///|
+fn quick_deployment_form(
+  state : ConsoleState,
+  matches : Array[@deployment.ModelServiceTemplate],
+  emit : @rabbita.Emit[ConsoleMessage]?,
+) -> @rabbita.Html {
+  let template_options : Array[@rabbita.Html] = [
+    @html.option(
+      value="",
+      selected=state.quick_template == "",
+      localized(state.locale, "Select a template", "选择模板"),
     ),
+  ]
+  for template in matches {
+    template_options.push(
+      @html.option(
+        value="\{template.template_id}@\{template.version}",
+        selected=state.quick_template ==
+          "\{template.template_id}@\{template.version}",
+        "\{template.display_name} · \{template.version}",
+      ),
+    )
+  }
+  let form_locked = state.quick_deployment_check.locks_form()
+  let service_name_present = state.quick_deployment_id.trim() != ""
+  let service_name_valid = !service_name_present ||
+    quick_service_name_valid(state.quick_deployment_id)
+  @html.div(class="operation-panel", [
+    if state.operator_focus is Browse {
+      @html.div([
+        @html.div(class="operation-heading", [
+          @html.div([
+            @html.h3(
+              localized(
+                state.locale,
+                "One-click model service",
+                "一键模型服务",
+              ),
+            ),
+          ]),
+        ]),
+        @html.details(class="deployment-process", [
+          @html.summary(
+            localized(
+              state.locale,
+              "What happens after deployment",
+              "部署流程",
+            ),
+          ),
+          @html.ol(class="deployment-steps", [
+            @html.li([
+              @html.span("1"),
+              @html.strong(
+                localized(
+                  state.locale,
+                  "Select approved template",
+                  "选择已批准模板",
+                ),
+              ),
+            ]),
+            @html.li([
+              @html.span("2"),
+              @html.strong(
+                localized(state.locale, "Name the service", "命名服务"),
+              ),
+            ]),
+            @html.li([
+              @html.span("3"),
+              @html.strong(
+                localized(
+                  state.locale,
+                  "Preflight and deploy",
+                  "预检并部署",
+                ),
+              ),
+            ]),
+          ]),
+        ]),
+      ])
+    } else {
+      @html.nothing
+    },
+    @html.div(class="operation-form", [
+      @html.div(class="field-group", [
+        @html.label(
+          for_="quick-deployment-id",
+          if state.quick_deployment_check is QuickDeploymentIdle {
+            localized(
+              state.locale,
+              "Service name (optional)",
+              "服务名称（可选）",
+            )
+          } else {
+            localized(state.locale, "Service name", "服务名称")
+          },
+        ),
+        @html.input(
+          input_type=Text,
+          id="quick-deployment-id",
+          maxlength=58,
+          attrs=if service_name_present && !service_name_valid {
+            @html.Attrs::build()
+            .disabled(form_locked)
+            .aria_describedby("quick-deployment-id-help")
+            .aria_invalid("true")
+          } else {
+            @html.Attrs::build().disabled(form_locked).aria_invalid("false")
+          },
+          placeholder=if state.quick_deployment_check is QuickDeploymentIdle {
+            localized(
+              state.locale,
+              "Generated automatically when empty",
+              "留空自动生成",
+            )
+          } else {
+            ""
+          },
+          value=state.quick_deployment_id,
+          on_input=text_command(emit, value => QuickDeploymentIdChanged(value)),
+        ),
+        if service_name_present && !service_name_valid {
+          @html.p(
+            id="quick-deployment-id-help",
+            class="field-help field-error",
+            localized(
+              state.locale,
+              "Use 1–58 lowercase letters, digits or hyphens. Start and end with a letter or digit.",
+              "使用 1–58 个小写字母、数字或连字符，首尾须为小写字母或数字。",
+            ),
+          )
+        } else {
+          @html.nothing
+        },
+      ]),
+      @html.div(class="field-group", [
+        @html.label(
+          for_="quick-template",
+          localized(state.locale, "Approved template", "已批准模板"),
+        ),
+        @html.select(
+          id="quick-template",
+          disabled=form_locked,
+          on_change=text_command(emit, value => QuickTemplateChanged(value)),
+          template_options,
+        ),
+      ]),
+      @controls.advanced(placement_summary(state), [
+        @html.div(class="field-group", [
+          @html.label(
+            for_="quick-topology",
+            localized(state.locale, "Topology", "拓扑"),
+          ),
+          @html.select(
+            id="quick-topology",
+            disabled=form_locked,
+            on_change=text_command(emit, value => QuickTopologyChanged(value)),
+            [
+              for choice in [SingleMachine, Cx7Pair] => {
+                @html.option(
+                  value=choice.storage_value(),
+                  selected=choice == state.quick_topology,
+                  choice.label(state.locale),
+                )
+              }
+            ],
+          ),
+          @html.p(
+            class="field-help",
+            localized(
+              state.locale,
+              "CX7 pairs require verified fabric links, a multi-node runtime, and an eligible placement policy.",
+              "CX7 双机对需要已验证互联、支持多机的运行时及匹配的放置策略。",
+            ),
+          ),
+        ]),
+        @html.div(class="fixed-capacity", [
+          @html.div(
+            class="fixed-capacity-mark",
+            if state.quick_topology == Cx7Pair {
+              "2"
+            } else {
+              "1"
+            },
+          ),
+          @html.div([
+            @html.strong(
+              if state.quick_topology == Cx7Pair {
+                localized(
+                  state.locale,
+                  "One service · one validated CX7 pair",
+                  "一个服务 · 一个已验证的 CX7 对",
+                )
+              } else {
+                localized(
+                  state.locale,
+                  "One service · one assigned machine",
+                  "一个服务 · 一台分配机器",
+                )
+              },
+            ),
+          ]),
+        ]),
+        if state.quick_topology == SingleMachine {
+          @html.div(class="field-group", [
+            @html.label(
+              for_="quick-node",
+              localized(state.locale, "Public machine", "公共机器"),
+            ),
+            @html.select(
+              id="quick-node",
+              disabled=form_locked,
+              on_change=text_command(emit, value => QuickNodeChanged(value)),
+              [
+                @html.option(
+                  value="",
+                  selected=state.quick_node_id == "",
+                  localized(state.locale, "Automatic", "自动分配"),
+                ),
+                if !state.quick_machine_available() {
+                  @html.option(
+                    value=state.quick_node_id,
+                    selected=true,
+                    disabled=true,
+                    state.quick_node_id,
+                  )
+                } else {
+                  @html.nothing
+                },
+                ..state.nodes
+                .filter(node => !state.node_ownership.contains(node.node_id))
+                .map(node => {
+                  let label = state.model_pool.view
+                    .bind(pool => {
+                      pool.replicas
+                      .iter()
+                      .find_first(replica => replica.node_id == node.node_id)
+                    })
+                    .bind(replica => replica.display_name)
+                  @html.option(
+                    value=node.node_id,
+                    selected=state.quick_node_id == node.node_id,
+                    label.map_or(node.node_id, name => {
+                      "\{name} · \{node.node_id}"
+                    }),
+                  )
+                }),
+              ],
+            ),
+          ])
+        } else {
+          @html.nothing
+        },
+        @html.div(class="field-group", [
+          @html.label(
+            for_="quick-lease-days",
+            localized(state.locale, "Deployment lease", "部署租期"),
+          ),
+          @html.select(
+            id="quick-lease-days",
+            disabled=form_locked,
+            on_change=text_command(emit, value => {
+              QuickLeaseDaysChanged(
+                match value {
+                  "30" => 30
+                  "7" => 7
+                  _ => 1
+                },
+              )
+            }),
+            [
+              for days in [1, 7, 30] => {
+                @html.option(
+                  value=days.to_string(),
+                  selected=state.quick_lease_days == days,
+                  localized(state.locale, "\{days} days", "\{days} 天"),
+                )
+              }
+            ],
+          ),
+        ]),
+      ]),
+    ]),
+    @html.div(class="operation-actions", [
+      @html.button(
+        type_="button",
+        class="primary-button",
+        disabled=!quick_deployment_can_submit(state),
+        on_click=command(emit, SubmitQuickDeployment),
+        localized(state.locale, "Deploy model service", "部署模型服务"),
+      ),
+    ]),
+    if !state.quick_machine_available() &&
+      !state.quick_deployment_check.locks_form() {
+      @html.p(
+        class="field-error",
+        attrs=@html.Attrs::build().role("alert"),
+        localized(
+          state.locale,
+          "Machine unavailable. Choose another in Placement.",
+          "所选机器已不可用，请在放置设置中重新选择。",
+        ),
+      )
+    } else {
+      quick_deployment_feedback(state, emit)
+    },
+  ])
+}
+
+///|
+fn service_operations(
+  state : ConsoleState,
+  operations : Array[@deployment.DeploymentOperation],
+  emit : @rabbita.Emit[ConsoleMessage]?,
+) -> @rabbita.Html {
+  @html.div([
     @html.div(class="section-heading", [
       @html.div([
         @html.h2(localized(state.locale, "Service operations", "服务操作")),
@@ -9692,12 +9745,12 @@ fn catalog_view(
         class="resource-count",
         localized(
           state.locale,
-          "\{state.service_deployments.length()} operations",
-          "\{state.service_deployments.length()} 个操作",
+          "\{operations.length()} operations",
+          "\{operations.length()} 个操作",
         ),
       ),
     ]),
-    if state.service_deployments.length() == 0 {
+    if operations.length() == 0 {
       @html.p(
         class="empty-state",
         localized(
@@ -9728,7 +9781,7 @@ fn catalog_view(
           ),
           @html.tbody(
             [
-              for operation in state.service_deployments => {
+              for operation in operations => {
                 @html.tr([
                   @html.td([
                     @html.strong(operation.deployment_id),
@@ -9840,12 +9893,26 @@ fn deployments_view(
             "\{state.deployments.length()} 项服务",
           ),
         ),
-        @html.button(
-          type_="button",
-          class="primary-button",
-          on_click=command(emit, Navigate(Catalog)),
-          localized(state.locale, "Deploy model", "部署模型"),
-        ),
+        if state.operator_focus is (RequestCase(_) | Incident(_)) {
+          @html.button(
+            type_="button",
+            on_click=command(emit, Navigate(Deployments)),
+            localized(state.locale, "All services", "全部服务"),
+          )
+        } else if state.quick_deployment_check.locks_form() {
+          @html.button(
+            type_="button",
+            on_click=command(emit, Navigate(Catalog)),
+            localized(state.locale, "Check deployment", "核对部署"),
+          )
+        } else {
+          @html.button(
+            type_="button",
+            class="primary-button",
+            on_click=command(emit, OpenDeployment(None)),
+            localized(state.locale, "Deploy model", "部署模型"),
+          )
+        },
       ]),
       if state.deployments.length() == 0 {
         @html.nothing
@@ -9858,16 +9925,28 @@ fn deployments_view(
       if state.deployments.length() == 0 {
         @html.div(class="empty-state empty-state-action", [
           @html.strong(
-            localized(state.locale, "No model services", "暂无模型服务"),
+            if state.operator_focus is (RequestCase(_) | Incident(_)) {
+              localized(
+                state.locale,
+                "No current deployment matches this version.",
+                "当前没有与此版本匹配的部署。",
+              )
+            } else {
+              localized(state.locale, "No model services", "暂无模型服务")
+            },
           ),
         ])
       } else {
         deployment_family_groups(state, emit, refreshing, now_unix_ms)
       },
-      @controls.advanced(
-        localized(state.locale, "Runtime settings", "运行设置"),
-        [model_pool_panel(state, emit)],
-      ),
+      if state.operator_focus is (RequestCase(_) | Incident(_)) {
+        @html.nothing
+      } else {
+        @controls.advanced(
+          localized(state.locale, "Runtime settings", "运行设置"),
+          [model_pool_panel(state, emit)],
+        )
+      },
     ],
   )
 }
@@ -9928,7 +10007,16 @@ fn deployment_item(
       (Stopping, true) =>
         localized(locale, "Stop unconfirmed", "停止未确认")
     }
-    status_badge(label, if transition_expired { "warning" } else { "pending" })
+    if transition_expired {
+      status_badge(label, "warning")
+    } else {
+      @controls.deployment_progress(
+        label +
+        " · " +
+        transition.elapsed_seconds(now_unix_ms).to_string() +
+        " s",
+      )
+    }
   } else if deployment.runtime_status_unknown() ||
     (!managed && deployment.observed == Pending) {
     status_badge(
@@ -10000,7 +10088,9 @@ fn deployment_item(
       @html.span(
         class="secondary",
         if deployment.resource_owner != "" {
-          localized(locale, "Company reservation", "公司预留")
+          localized(locale, "Company reservation", "公司预留") +
+          " · " +
+          deployment.resource_owner
         } else {
           localized(locale, "Platform managed", "平台受管")
         },
@@ -10076,11 +10166,18 @@ fn requests_view(
         ),
       ),
     ]),
-    request_telemetry_chart(state),
-    connection_outcomes_view(state),
-    client_timing_view(state),
     list_controls(state, RequestReceipts, receipts, emit),
-    if state.request_details.length() == 0 {
+    if receipts.rows.is_empty() &&
+      (
+        state.remote_list_pages
+        .get(RequestReceipts)
+        .map_or(false, page => page.loading || page.failed) ||
+        state.list_pages
+        .get(RequestReceipts)
+        .map_or(false, page => page.query.trim() != "")
+      ) {
+      @html.nothing
+    } else if state.request_details.length() == 0 {
       @html.p(
         class="empty-state",
         localized(
@@ -10090,69 +10187,78 @@ fn requests_view(
         ),
       )
     } else {
-      @html.div(class="table-scroll", attrs=table_scroll_attrs(state.locale), [
-        @html.table(class="resource-table", [
-          @html.caption(
-            class="sr-only",
-            localized(
-              state.locale,
-              "Bounded workload request receipts",
-              "有边界的工作负载请求回执",
+      @html.div(
+        class="table-scroll request-receipts",
+        attrs=table_scroll_attrs(state.locale),
+        [
+          @html.table(class="resource-table", [
+            @html.caption(
+              class="sr-only",
+              localized(
+                state.locale,
+                "Bounded workload request receipts",
+                "有边界的工作负载请求回执",
+              ),
             ),
-          ),
-          @html.thead(
-            @html.tr([
-              @html.th(
-                scope=Col,
-                localized(state.locale, "Timestamp", "时间戳"),
-              ),
-              @html.th(scope=Col, localized(state.locale, "Action", "操作")),
-              @html.th(
-                scope=Col,
-                localized(state.locale, "Model selector", "模型选择器"),
-              ),
-              @html.th(scope=Col, localized(state.locale, "Result", "结果")),
-              @html.th(scope=Col, localized(state.locale, "Receipt", "回执")),
-            ]),
-          ),
-          @html.tbody(
-            [
-              for detail in receipts.rows => {
-                @html.tr([
-                  @html.td(
-                    class="mono secondary",
-                    @contractdoc.format_unix_ms_beijing(
-                      detail.timestamp_unix_ms,
+            @html.thead(
+              @html.tr([
+                @html.th(
+                  scope=Col,
+                  localized(state.locale, "Timestamp", "时间戳"),
+                ),
+                @html.th(scope=Col, localized(state.locale, "Action", "操作")),
+                @html.th(
+                  scope=Col,
+                  localized(state.locale, "Model selector", "模型选择器"),
+                ),
+                @html.th(scope=Col, localized(state.locale, "Result", "结果")),
+                @html.th(
+                  scope=Col,
+                  localized(state.locale, "Receipt", "回执"),
+                ),
+              ]),
+            ),
+            @html.tbody(
+              [
+                for detail in receipts.rows => {
+                  @html.tr([
+                    @html.td(
+                      class="mono secondary",
+                      @contractdoc.format_unix_ms_beijing(
+                        detail.timestamp_unix_ms,
+                      ),
                     ),
-                  ),
-                  @html.td(
-                    match detail.duration_ms {
-                      Some(ms) =>
-                        detail.action + " · " + ms.to_string() + " ms"
-                      None => detail.action
-                    },
-                  ),
-                  @html.td(class="mono", detail.model_selector),
-                  @html.td(
-                    status_badge(
-                      request_outcome_label(state.locale, detail.result),
-                      if detail.result is ("accepted" | "succeeded") {
-                        "ok"
-                      } else if detail.result == "cancelled" {
-                        "neutral"
-                      } else {
-                        "danger"
-                      },
+                    @html.td(request_action(state.locale, detail)),
+                    @html.td(request_service(state.locale, detail, emit)),
+                    @html.td(
+                      status_badge(
+                        request_outcome_label(state.locale, detail.result),
+                        if detail.result is ("accepted" | "succeeded") {
+                          "ok"
+                        } else if detail.result == "cancelled" {
+                          "neutral"
+                        } else {
+                          "danger"
+                        },
+                      ),
                     ),
-                  ),
-                  @html.td(receipt_detail(state.locale, detail.receipt, emit)),
-                ])
-              }
-            ],
-          ),
-        ]),
-      ])
+                    @html.td(receipt_detail(state.locale, detail.receipt, emit)),
+                  ])
+                }
+              ],
+            ),
+          ]),
+        ],
+      )
     },
+    @controls.advanced(
+      localized(state.locale, "Usage and performance", "使用与性能"),
+      [
+        request_telemetry_chart(state),
+        connection_outcomes_view(state),
+        client_timing_view(state),
+      ],
+    ),
     @html.details(class="ln-advanced", open=!state.stream_events.is_empty(), [
       @html.summary(
         localized(state.locale, "Latest live stream", "最新实时流"),
@@ -11734,122 +11840,119 @@ fn agreements_view(
     state.lease_review is LeaseReviewIdle
   let approval_ready = decision_ready &&
     enterprise_lease_node_available(state, state.portal_node_id)
-  @html.section(
-    attrs=@html.Attrs::build().aria_labelledby("agreements-title"),
-    [
-      @html.div(class="section-heading", [
-        @html.div([
-          @html.h2(
-            id="agreements-title",
-            localized(
-              state.locale,
-              "Digital agreement lifecycle",
-              "数字协议生命周期",
-            ),
-          ),
-        ]),
-        @html.span(
-          class="resource-count",
+  let evidence : Array[@rabbita.Html] = [
+    @html.div(class="section-heading", [
+      @html.div([
+        @html.h2(
+          id="agreements-title",
           localized(
             state.locale,
-            "\{state.agreements.length()} agreements",
-            "\{state.agreements.length()} 份协议",
+            "Digital agreement lifecycle",
+            "数字协议生命周期",
           ),
         ),
       ]),
-      if state.agreements.length() == 0 &&
-        state.enterprise_lease_requests.length() == 0 {
-        @html.nothing
-      } else {
-        @controls.advanced(
-          localized(state.locale, "Agreement lifecycle", "协议生命周期"),
-          [agreement_lifecycle_graph(state)],
-        )
-      },
-      if state.agreements.length() == 0 {
-        @html.p(
-          class="empty-state",
-          localized(
-            state.locale,
-            "No agreement evidence is loaded.",
-            "尚未加载协议证据。",
+      @html.span(
+        class="resource-count",
+        localized(
+          state.locale,
+          "\{state.agreements.length()} agreements",
+          "\{state.agreements.length()} 份协议",
+        ),
+      ),
+    ]),
+    if state.agreements.length() == 0 &&
+      state.enterprise_lease_requests.length() == 0 {
+      @html.nothing
+    } else {
+      @controls.advanced(
+        localized(state.locale, "Agreement lifecycle", "协议生命周期"),
+        [agreement_lifecycle_graph(state)],
+      )
+    },
+    if state.agreements.length() == 0 {
+      @html.p(
+        class="empty-state",
+        localized(
+          state.locale,
+          "No agreement evidence is loaded.",
+          "尚未加载协议证据。",
+        ),
+      )
+    } else {
+      @html.div(class="table-scroll", attrs=table_scroll_attrs(state.locale), [
+        @html.table(class="resource-table", [
+          @html.caption(
+            class="sr-only",
+            localized(
+              state.locale,
+              "Digital agreement evidence",
+              "数字协议证据",
+            ),
           ),
-        )
-      } else {
-        @html.div(
-          class="table-scroll",
-          attrs=table_scroll_attrs(state.locale),
-          [
-            @html.table(class="resource-table", [
-              @html.caption(
-                class="sr-only",
-                localized(
-                  state.locale,
-                  "Digital agreement evidence",
-                  "数字协议证据",
-                ),
+          @html.thead(
+            @html.tr([
+              @html.th(
+                scope=Col,
+                localized(state.locale, "Agreement", "协议"),
               ),
-              @html.thead(
-                @html.tr([
-                  @html.th(
-                    scope=Col,
-                    localized(state.locale, "Agreement", "协议"),
-                  ),
-                  @html.th(scope=Col, localized(state.locale, "Type", "类型")),
-                  @html.th(
-                    scope=Col,
-                    localized(state.locale, "Template", "模板"),
-                  ),
-                  @html.th(
-                    scope=Col,
-                    localized(state.locale, "Organization", "组织"),
-                  ),
-                  @html.th(
-                    scope=Col,
-                    localized(state.locale, "State", "状态"),
-                  ),
-                  @html.th(
-                    scope=Col,
-                    localized(state.locale, "Evidence receipt", "证据回执"),
-                  ),
-                ]),
+              @html.th(scope=Col, localized(state.locale, "Type", "类型")),
+              @html.th(scope=Col, localized(state.locale, "Template", "模板")),
+              @html.th(
+                scope=Col,
+                localized(state.locale, "Organization", "组织"),
               ),
-              @html.tbody(
-                [
-                  for agreement in state.agreements => {
-                    @html.tr([
-                      @html.td(class="mono", agreement.agreement_id),
-                      @html.td(
-                        agreement_type_label(
-                          state.locale,
-                          agreement.agreement_type,
-                        ),
-                      ),
-                      @html.td(class="mono", agreement.template_version),
-                      @html.td(class="mono", agreement.organization_id),
-                      @html.td(
-                        status_badge(
-                          agreement_state_label(state.locale, agreement.state),
-                          if agreement.state == "Executed" {
-                            "ok"
-                          } else {
-                            "pending"
-                          },
-                        ),
-                      ),
-                      @html.td(
-                        class="mono secondary",
-                        agreement.evidence_receipt,
-                      ),
-                    ])
-                  }
-                ],
+              @html.th(scope=Col, localized(state.locale, "State", "状态")),
+              @html.th(
+                scope=Col,
+                localized(state.locale, "Evidence receipt", "证据回执"),
               ),
             ]),
-          ],
-        )
+          ),
+          @html.tbody(
+            [
+              for agreement in state.agreements => {
+                @html.tr([
+                  @html.td(class="mono", agreement.agreement_id),
+                  @html.td(
+                    agreement_type_label(state.locale, agreement.agreement_type),
+                  ),
+                  @html.td(class="mono", agreement.template_version),
+                  @html.td(class="mono", agreement.organization_id),
+                  @html.td(
+                    status_badge(
+                      agreement_state_label(state.locale, agreement.state),
+                      if agreement.state == "Executed" {
+                        "ok"
+                      } else {
+                        "pending"
+                      },
+                    ),
+                  ),
+                  @html.td(class="mono secondary", agreement.evidence_receipt),
+                ])
+              }
+            ],
+          ),
+        ]),
+      ])
+    },
+  ]
+  let requests = state.enterprise_lease_requests
+  let pending = requests.filter(row => row.state == "Submitted")
+  let ordered = if pending.is_empty() {
+    requests
+  } else {
+    pending + requests.filter(row => row.state != "Submitted")
+  }
+  let queue : Array[@rabbita.Html] = [
+    @html.div(
+      class=if pending.is_empty() {
+        "section-heading enterprise-request-heading"
+      } else {
+        "section-heading"
       },
-      @html.div(class="section-heading enterprise-request-heading", [
+      [
         @html.div([
           @html.h2(
             localized(
@@ -11859,9 +11962,7 @@ fn agreements_view(
             ),
           ),
         ]),
-        if state.enterprise_lease_requests.any(request => {
-            request.state == "Submitted"
-          }) {
+        if !pending.is_empty() {
           @html.div(class="portal-node-picker", [
             @html.label(
               for_="portal-node-id",
@@ -11897,138 +11998,139 @@ fn agreements_view(
         } else {
           @html.nothing
         },
-      ]),
-      match state.lease_review {
-        LeaseReviewIdle => @html.nothing
-        LeaseReviewChecking(request, _) =>
-          @html.p(
-            attrs=@html.Attrs::build().role("status"),
-            localized(
-              state.locale,
-              "Checking request \{request.request_id}…",
-              "正在核对申请 \{request.request_id}…",
-            ),
-          )
-        LeaseReviewUnconfirmed(request) =>
-          @html.div(class="table-actions", [
-            @html.span(
-              localized(
-                state.locale,
-                "Decision unconfirmed for \{request.request_id}.",
-                "申请 \{request.request_id} 的结果尚未确认。",
-              ),
-            ),
-            @html.button(
-              type_="button",
-              class="action-button",
-              on_click=command(emit, RetryEnterpriseLeaseRead),
-              localized(state.locale, "Check status", "核对状态"),
-            ),
-          ])
-      },
-      if state.enterprise_lease_requests.length() == 0 {
+      ],
+    ),
+    match state.lease_review {
+      LeaseReviewIdle => @html.nothing
+      LeaseReviewChecking(request, _) =>
         @html.p(
-          class="empty-state",
+          attrs=@html.Attrs::build().role("status"),
           localized(
             state.locale,
-            "No enterprise lease requests are waiting.",
-            "没有待处理的企业租用申请。",
+            "Checking request \{request.request_id}…",
+            "正在核对申请 \{request.request_id}…",
           ),
         )
-      } else {
-        @html.div(
-          class="table-scroll",
-          attrs=table_scroll_attrs(state.locale),
-          [
-            @html.table(class="resource-table", [
-              @html.thead(
-                @html.tr([
-                  @html.th(localized(state.locale, "Request", "申请")),
-                  @html.th(localized(state.locale, "Organization", "组织")),
-                  @html.th(
-                    localized(state.locale, "Project / user", "项目 / 用户"),
-                  ),
-                  @html.th(localized(state.locale, "Models", "模型")),
-                  @html.th(localized(state.locale, "State", "状态")),
-                  @html.th(localized(state.locale, "Decision", "决策")),
-                ]),
+      LeaseReviewUnconfirmed(request) =>
+        @html.div(class="table-actions", [
+          @html.span(
+            localized(
+              state.locale,
+              "Decision unconfirmed for \{request.request_id}.",
+              "申请 \{request.request_id} 的结果尚未确认。",
+            ),
+          ),
+          @html.button(
+            type_="button",
+            class="action-button",
+            on_click=command(emit, RetryEnterpriseLeaseRead),
+            localized(state.locale, "Check status", "核对状态"),
+          ),
+        ])
+    },
+    if state.enterprise_lease_requests.length() == 0 {
+      @html.p(
+        class="empty-state",
+        localized(
+          state.locale,
+          "No enterprise lease requests are waiting.",
+          "没有待处理的企业租用申请。",
+        ),
+      )
+    } else {
+      @html.div(class="table-scroll", attrs=table_scroll_attrs(state.locale), [
+        @html.table(class="resource-table", [
+          @html.thead(
+            @html.tr([
+              @html.th(localized(state.locale, "Request", "申请")),
+              @html.th(localized(state.locale, "Organization", "组织")),
+              @html.th(
+                localized(state.locale, "Project / user", "项目 / 用户"),
               ),
-              @html.tbody(
-                [
-                  for request in state.enterprise_lease_requests => {
-                    @html.tr([
-                      @html.td(class="mono", request.request_id),
-                      @html.td([
-                        @html.strong(request.organization_id),
-                        @html.span(class="mono secondary", request.subject_ref),
-                      ]),
-                      @html.td([
-                        @html.strong(request.project_id),
-                        @html.span(
-                          class="mono secondary",
-                          request.unix_username,
-                        ),
-                      ]),
-                      @html.td(request.requested_models),
-                      @html.td(
-                        status_badge(
-                          enterprise_request_state_label(
-                            state.locale,
-                            request.state,
-                          ),
-                          if request.state == "Submitted" {
-                            "pending"
-                          } else {
-                            "ok"
-                          },
-                        ),
-                      ),
-                      @html.td(
-                        if request.state == "Submitted" {
-                          @html.div(class="table-actions", [
-                            @html.button(
-                              type_="button",
-                              class="action-button primary",
-                              disabled=!approval_ready,
-                              on_click=command(
-                                emit,
-                                ApproveEnterpriseLease(
-                                  request.request_id,
-                                  request.generation,
-                                ),
-                              ),
-                              localized(state.locale, "Approve", "批准"),
-                            ),
-                            @html.button(
-                              type_="button",
-                              class="action-button",
-                              disabled=!decision_ready,
-                              on_click=command(
-                                emit,
-                                RejectEnterpriseLease(
-                                  request.request_id,
-                                  request.generation,
-                                ),
-                              ),
-                              localized(state.locale, "Reject", "拒绝"),
-                            ),
-                          ])
-                        } else {
-                          @html.span(
-                            class="mono secondary",
-                            request.assigned_node_id,
-                          )
-                        },
-                      ),
-                    ])
-                  }
-                ],
-              ),
+              @html.th(localized(state.locale, "Models", "模型")),
+              @html.th(localized(state.locale, "State", "状态")),
+              @html.th(localized(state.locale, "Decision", "决策")),
             ]),
-          ],
-        )
-      },
-    ],
+          ),
+          @html.tbody(
+            [
+              for request in ordered => {
+                @html.tr([
+                  @html.td(class="mono", request.request_id),
+                  @html.td([
+                    @html.strong(request.organization_id),
+                    @html.span(class="mono secondary", request.subject_ref),
+                  ]),
+                  @html.td([
+                    @html.strong(request.project_id),
+                    @html.span(class="mono secondary", request.unix_username),
+                  ]),
+                  @html.td(request.requested_models),
+                  @html.td(
+                    status_badge(
+                      enterprise_request_state_label(
+                        state.locale,
+                        request.state,
+                      ),
+                      if request.state == "Submitted" {
+                        "pending"
+                      } else {
+                        "ok"
+                      },
+                    ),
+                  ),
+                  @html.td(
+                    if request.state == "Submitted" {
+                      @html.div(class="table-actions", [
+                        @html.button(
+                          type_="button",
+                          class="action-button primary",
+                          disabled=!approval_ready,
+                          on_click=command(
+                            emit,
+                            ApproveEnterpriseLease(
+                              request.request_id,
+                              request.generation,
+                            ),
+                          ),
+                          localized(state.locale, "Approve", "批准"),
+                        ),
+                        @html.button(
+                          type_="button",
+                          class="action-button",
+                          disabled=!decision_ready,
+                          on_click=command(
+                            emit,
+                            RejectEnterpriseLease(
+                              request.request_id,
+                              request.generation,
+                            ),
+                          ),
+                          localized(state.locale, "Reject", "拒绝"),
+                        ),
+                      ])
+                    } else {
+                      @html.span(
+                        class="mono secondary",
+                        request.assigned_node_id,
+                      )
+                    },
+                  ),
+                ])
+              }
+            ],
+          ),
+        ]),
+      ])
+    },
+  ]
+  @html.section(
+    attrs=@html.Attrs::build().aria_labelledby("agreements-title"),
+    if pending.is_empty() {
+      evidence + queue
+    } else {
+      queue + evidence
+    },
   )
 }
 
@@ -12480,28 +12582,25 @@ fn console_styles() -> String {
   (
     #|:root {
     #|  color-scheme: light dark;
-    #|  --bg: #f3f6fa;
+    #|  --bg: #f5f7f6;
     #|  --surface: #ffffff;
-    #|  --surface-subtle: #f8fafc;
-    #|  --surface-hover: #f1f5f9;
-    #|  --ink: #101828;
-    #|  --muted: #667085;
-    #|  --muted-strong: #475467;
-    #|  --line: #dce3ec;
-    #|  --line-strong: #c8d2df;
-    #|  --accent: #2f6fed;
-    #|  --accent-hover: #245dcc;
-    #|  --accent-soft: #edf4ff;
+    #|  --surface-subtle: #f7f9f8;
+    #|  --surface-hover: #eff4f2;
+    #|  --ink: #192623;
+    #|  --muted: #566963;
+    #|  --muted-strong: #40534d;
+    #|  --line: #d8e0dd;
+    #|  --line-strong: #b9c7c2;
+    #|  --accent: #126955;
+    #|  --accent-ink: #fff;
+    #|  --accent-hover: #0d5343;
+    #|  --accent-soft: #e3f2ec;
     #|  --success: #087a55;
     #|  --success-soft: #ecfdf3;
     #|  --warning: #a15c07;
     #|  --warning-soft: #fff8e7;
     #|  --danger: #b42318;
     #|  --danger-soft: #fff1f0;
-    #|  --sidebar: #0b1220;
-    #|  --sidebar-ink: #e8eef8;
-    #|  --sidebar-muted: #91a0b8;
-    #|  --sidebar-active: #16243a;
     #|  --shadow-sm: 0 1px 2px rgba(16, 24, 40, .05);
     #|  --shadow-lg: 0 18px 48px rgba(15, 23, 42, .18);
     #|}
@@ -12516,17 +12615,16 @@ fn console_styles() -> String {
     #|    --muted-strong: #c1ccda;
     #|    --line: #2a3546;
     #|    --line-strong: #3a475b;
-    #|    --accent: #79a7ff;
-    #|    --accent-hover: #9abbff;
-    #|    --accent-soft: #182a49;
+    #|    --accent: #79d6b9;
+    #|    --accent-ink: #0b2921;
+    #|    --accent-hover: #9fe2cb;
+    #|    --accent-soft: #153c33;
     #|    --success: #6ce9b2;
     #|    --success-soft: #14372c;
     #|    --warning: #fec84b;
     #|    --warning-soft: #392d15;
     #|    --danger: #fda29b;
     #|    --danger-soft: #40201f;
-    #|    --sidebar: #080d16;
-    #|    --sidebar-active: #152238;
     #|    --shadow-lg: 0 18px 48px rgba(0, 0, 0, .38);
     #|  }
     #|}
@@ -12546,7 +12644,6 @@ fn console_styles() -> String {
     #|}
     #|html[lang^="zh"] .page-eyebrow,
     #|html[lang^="zh"] .eyebrow,
-    #|html[lang^="zh"] .nav-group-label,
     #|html[lang^="zh"] .resource-table th,
     #|html[lang^="zh"] .confirmation-scope dt {
     #|  letter-spacing: .02em;
@@ -12571,7 +12668,7 @@ fn console_styles() -> String {
     #|  outline: 3px solid var(--accent);
     #|  outline-offset: 2px;
     #|}
-    #|.primary-button { border-color: var(--accent); background: var(--accent); color: #fff; }
+    #|.primary-button { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
     #|.primary-button:hover:not(:disabled) { border-color: var(--accent-hover); background: var(--accent-hover); }
     #|.danger-secondary { border-color: color-mix(in srgb, var(--danger) 55%, var(--line)); color: var(--danger); background: transparent; }
     #|.danger-secondary:hover:not(:disabled) { border-color: var(--danger); background: var(--danger-soft); }
@@ -12606,8 +12703,9 @@ fn console_styles() -> String {
     #|  flex-direction: column;
     #|  overflow-y: auto;
     #|  padding: 1.15rem .75rem 1rem;
-    #|  background: var(--sidebar);
-    #|  color: var(--sidebar-ink);
+    #|  border-inline-end: 1px solid var(--line);
+    #|  background: var(--surface);
+    #|  color: var(--ink);
     #|}
     #|.brand {
     #|  display: flex;
@@ -12616,35 +12714,13 @@ fn console_styles() -> String {
     #|  min-height: 3.25rem;
     #|  margin: 0 .35rem 1.1rem;
     #|  padding-bottom: 1rem;
-    #|  border-bottom: 1px solid rgba(255, 255, 255, .1);
+    #|  border-bottom: 1px solid var(--line);
     #|}
-    #|.brand-mark {
-    #|  display: grid;
-    #|  place-items: center;
-    #|  width: 2.1rem;
-    #|  height: 2.1rem;
-    #|  flex: none;
-    #|  border: 1px solid rgba(255, 255, 255, .24);
-    #|  border-radius: .55rem;
-    #|  background: #f8fafc;
-    #|  color: #0b1220;
-    #|  font-size: .72rem;
-    #|  font-weight: 800;
-    #|  letter-spacing: .05em;
-    #|}
+    #|.brand-mark { width: 44px; height: 44px; object-fit: contain; flex: none; }
     #|.brand-copy { min-width: 0; }
-    #|.brand-name { display: block; font-size: .96rem; font-weight: 760; letter-spacing: -.01em; }
-    #|.brand-product { display: block; color: var(--sidebar-muted); font-size: .72rem; }
+    #|.brand-name { display: block; font-size: .84rem; font-weight: 700; letter-spacing: -.01em; }
+    #|.brand-product { display: block; color: var(--muted-strong); font-size: .72rem; }
     #|.sidebar nav { display: flex; flex-direction: column; gap: .15rem; }
-    #|.nav-group-label {
-    #|  margin: 1rem .65rem .35rem;
-    #|  color: var(--sidebar-muted);
-    #|  font-size: .65rem;
-    #|  font-weight: 750;
-    #|  letter-spacing: .11em;
-    #|  text-transform: uppercase;
-    #|}
-    #|.nav-group-label:first-child { margin-top: 0; }
     #|.nav-link {
     #|  position: relative;
     #|  width: 100%;
@@ -12654,14 +12730,16 @@ fn console_styles() -> String {
     #|  padding: .55rem .65rem;
     #|  border-color: transparent;
     #|  background: transparent;
-    #|  color: var(--sidebar-muted);
+    #|  color: var(--muted-strong);
     #|  text-align: left;
     #|  font-weight: 600;
     #|}
-    #|.nav-link:hover:not(:disabled) { border-color: transparent; background: rgba(255, 255, 255, .055); color: var(--sidebar-ink); }
-    #|.nav-link.active { background: var(--sidebar-active); color: #fff; }
-    #|.nav-indicator { width: .3rem; height: .3rem; flex: none; border-radius: 999px; background: currentColor; opacity: .45; }
-    #|.nav-link.active .nav-indicator { width: .38rem; height: 1.2rem; border-radius: .3rem; background: var(--accent); opacity: 1; }
+    #|.nav-link:hover:not(:disabled) { border-color: transparent; background: var(--surface-hover); color: var(--ink); }
+    #|.nav-link.active { background: var(--accent-soft); color: var(--accent); font-weight: 750; }
+    #|.sidebar nav > a { margin-top: .5rem; text-decoration: none; }
+    #|.sidebar .navigation-group > summary { color: var(--muted-strong); }
+    #|.sidebar .navigation-group { margin: 0; }
+    #|.sidebar .navigation-group:first-of-type { margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--line); }
     #|.connection-panel {
     #|  grid-column: 2;
     #|  grid-row: 1;
@@ -12746,6 +12824,7 @@ fn console_styles() -> String {
     #|.workspace { grid-column: 2; grid-row: 2; min-width: 0; }
     #|.workspace-topbar {
     #|  display: flex;
+    #|  flex-wrap: wrap;
     #|  align-items: flex-start;
     #|  justify-content: space-between;
     #|  gap: 1.5rem;
@@ -12754,7 +12833,17 @@ fn console_styles() -> String {
     #|}
     #|.page-eyebrow, .eyebrow { margin: 0 0 .25rem; color: var(--muted); font-size: .68rem; font-weight: 780; letter-spacing: .1em; text-transform: uppercase; }
     #|.page-heading h1 { margin: 0; font-size: 1.55rem; line-height: 1.2; letter-spacing: -.025em; }
-    #|.topbar-actions { display: flex; align-items: center; gap: .6rem; flex: none; }
+    #|.topbar-actions { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+    #|.issue-search { display: flex; gap: .45rem; align-items: center; width: 19rem; max-width: 100%; margin-inline-start: auto; }
+    #|.issue-search input { width: 100%; min-width: 0; min-height: 44px; padding: .55rem .7rem; border: 1px solid var(--line-strong); border-radius: .45rem; color: var(--ink); background: var(--surface); }
+    #|.issue-search button { flex: none; min-height: 44px; }
+    #|.task-header, .request-service { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; overflow-wrap: anywhere; }
+    #|.task-header { margin-bottom: 1rem; }
+    #|.request-service { flex-direction: column; align-items: flex-start; gap: .25rem; }
+    #|.request-service button { white-space: normal; color: var(--accent); }
+    #|@media (max-width: 72rem) {
+    #|  .issue-search { order: 1; width: 100%; }
+    #|}
     #|.locale-control { display: flex; align-items: center; gap: .4rem; min-height: 44px; }
     #|.locale-control label { color: var(--muted); font-size: .72rem; font-weight: 700; }
     #|.locale-select { min-width: 8rem; min-height: 44px; padding: .5rem 1.8rem .5rem .65rem; border: 1px solid var(--line-strong); border-radius: .45rem; background: var(--surface); color: var(--ink); font-weight: 650; }
@@ -12767,35 +12856,29 @@ fn console_styles() -> String {
     #|h2, h3 { letter-spacing: -.015em; }
     #|h2 { margin: 0; font-size: 1.16rem; line-height: 1.35; }
     #|h3 { margin: 1.5rem 0 .65rem; font-size: .96rem; }
-    #|.overview-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr); gap: 1rem; }
-    #|.health-panel, .activity-panel, .stat, .operation-panel, .stream-panel, .evidence-list {
+    #|.health-panel, .stats, .operation-panel, .stream-panel, .evidence-list {
     #|  border: 1px solid var(--line);
     #|  border-radius: .65rem;
     #|  background: var(--surface);
     #|  box-shadow: var(--shadow-sm);
     #|}
-    #|.health-panel { position: relative; overflow: hidden; padding: 1.4rem 1.5rem; }
-    #|.health-panel::before { position: absolute; inset: 0 auto 0 0; width: .25rem; background: var(--success); content: ""; }
-    #|.health-panel-unknown::before { background: var(--line-strong); }
-    #|.health-panel-warning::before { background: var(--warning); }
+    #|.overview-work {display:flex;align-items:center;flex-wrap:wrap;gap:.75rem 1.25rem}
+    #|.overview-actions {display:flex;align-items:center;flex-wrap:wrap;gap:.65rem}
+    #|.overview-work .health-panel {padding:.25rem 0;box-shadow:none;background:none;border:0}
+    #|.overview-actions + .health-panel-ok { margin-inline-start:auto; }
+    #|.overview-work .health-panel-ok h2 {font-size:.85rem;color:var(--muted-strong);font-weight:500}
     #|.health-title { display: flex; align-items: center; gap: .65rem; }
     #|.health-title h2 { font-size: 1.35rem; }
     #|.health-dot { width: .7rem; height: .7rem; flex: none; border: .18rem solid color-mix(in srgb, var(--success) 20%, transparent); border-radius: 999px; background: var(--success); box-shadow: 0 0 0 .2rem var(--success-soft); }
     #|.health-panel-unknown .health-dot { background: var(--muted); box-shadow: 0 0 0 .2rem var(--surface-hover); }
     #|.health-panel-warning .health-dot { background: var(--warning); box-shadow: 0 0 0 .2rem var(--warning-soft); }
     #|.health-copy { max-width: 43rem; margin: .55rem 0 1.15rem 1.35rem; color: var(--muted); }
-    #|.activity-panel { padding: 1.25rem 1.35rem; background: linear-gradient(145deg, var(--surface), var(--surface-subtle)); }
-    #|.activity-value { margin: .1rem 0 0; font-size: 2.6rem; font-weight: 780; line-height: 1; letter-spacing: -.05em; }
-    #|.activity-label { margin: .35rem 0 0; color: var(--muted); }
     #|.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin: .8rem 0 0; }
-    #|.stat { position: relative; min-height: 7rem; padding: .95rem 1rem; overflow: hidden; }
-    #|.stat::before { position: absolute; inset: 0 0 auto; height: .16rem; background: var(--line-strong); content: ""; }
-    #|.stat-ok::before { background: var(--success); }
-    #|.stat-warning::before { background: var(--warning); }
-    #|.stat-danger::before { background: var(--danger); }
+    #|.stat { padding: .95rem 1rem; overflow-wrap: anywhere; }
+    #|.stat-warning dd { color: var(--warning); }
+    #|.stat-danger dd { color: var(--danger); }
     #|.stat dt { color: var(--muted); font-size: .72rem; font-weight: 650; }
-    #|.stat dd { margin: .3rem 0 .15rem; font-size: 1.6rem; font-weight: 780; line-height: 1.15; letter-spacing: -.035em; }
-    #|.stat-detail { color: var(--muted); font-size: .7rem; }
+    #|.stat dd { margin: .3rem 0 .15rem; font-size: 1.375rem; font-weight: 720; line-height: 1.15; letter-spacing: -.035em; }
     #|.readiness-panel { display: grid; grid-template-columns: minmax(18rem, .85fr) minmax(24rem, 1.15fr); gap: 1.5rem; margin-top: 1rem; padding: 1.25rem 1.35rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--surface); box-shadow: var(--shadow-sm); }
     #|.readiness-copy h2 { margin-bottom: .35rem; }
     #|.readiness-action { margin-top: 1rem; }
@@ -12834,6 +12917,21 @@ fn console_styles() -> String {
     #|.resource-table th { height: 2.4rem; background: var(--surface-subtle); color: var(--muted); font-size: .66rem; font-weight: 760; letter-spacing: .07em; text-transform: uppercase; }
     #|.resource-table tbody tr:last-child td { border-bottom: 0; }
     #|.resource-table tbody tr:hover { background: var(--surface-hover); }
+    #|@media(max-width:65rem){
+    #|  .request-receipts .resource-table,.request-receipts tbody{display:block;min-width:0;width:100%}
+    #|  .request-receipts thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+    #|  .request-receipts tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"model result" "receipt receipt" "time time" "action action";padding:.9rem;gap:.25rem .75rem;align-items:start}
+    #|  .request-receipts tr+tr{border-top:1px solid var(--line)}
+    #|  .request-receipts tbody tr td {display:block;padding:0;min-width:0;white-space:normal;border:0;overflow-wrap:anywhere}
+    #|  .request-receipts td:nth-child(1){grid-area:time}
+    #|  .request-receipts td:nth-child(2){grid-area:action;color:var(--muted-strong)}
+    #|  .request-receipts td:nth-child(3){grid-area:model}
+    #|  .request-receipts td:nth-child(4){grid-area:result}
+    #|  .request-receipts td:nth-child(5){grid-area:receipt}
+    #|  .request-receipts td:nth-child(5)>div{display:flex;gap:.25rem;flex-direction:row-reverse;align-items:center;justify-content:space-between}
+    #|  .request-receipts .ln-advanced{min-width:0;margin:0}
+    #|  .request-receipts :is(code,summary,button){white-space:normal;overflow-wrap:anywhere;max-width:100%}
+    #|}
     #|.model-service-table { table-layout: fixed; min-width: 36rem; }
     #|.model-service-table th:nth-child(1) { width: auto; }
     #|.model-service-table th:nth-child(2) { width: 6rem; }
@@ -12905,7 +13003,6 @@ fn console_styles() -> String {
     #|.account-invite-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--line); }
     #|.account-table .resource-table { min-width: 49rem; }
     #|.status { display: inline-flex !important; align-items: center; gap: .35rem; width: max-content; padding: .2rem .5rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-subtle); color: var(--muted-strong); font-size: .7rem; font-weight: 720; line-height: 1.2; }
-    #|.status::before { width: .38rem; height: .38rem; border-radius: 999px; background: currentColor; content: ""; }
     #|.status-ok { border-color: color-mix(in srgb, var(--success) 30%, var(--line)); background: var(--success-soft); color: var(--success); }
     #|.status-pending { border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); background: var(--accent-soft); color: var(--accent); }
     #|.status-warning { border-color: color-mix(in srgb, var(--warning) 35%, var(--line)); background: var(--warning-soft); color: var(--warning); }
@@ -12981,9 +13078,9 @@ fn console_styles() -> String {
     #|.fleet-overview .section-heading { margin-bottom: .8rem; }
     #|.fleet-node-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: .75rem; }
     #|.fleet-node { display: grid; align-content: start; gap: .65rem; min-width: 0; padding: 1rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--surface); }
-    #|.fleet-node-unknown, .fleet-node-blocked { border-left: .22rem solid var(--danger); }
-    #|.fleet-node-reserved, .fleet-node-running { border-left: .22rem solid var(--warning); }
-    #|.fleet-node-candidate { border-left: .22rem solid var(--success); }
+    #|.fleet-node .ln-advanced {margin-block:0;padding-block:0}
+    #|.fleet-node .ln-advanced>summary{padding-block:.5rem}
+    #|.fleet-node .fleet-node-actions {margin-top:0}
     #|.fleet-node-heading { display: flex; justify-content: space-between; align-items: start; gap: .6rem; }
     #|.fleet-node-heading h3 { margin: 0; overflow-wrap: anywhere; font-size: .9rem; }
     #|.fleet-node-heading p { margin: .15rem 0 0; font-size: .68rem; }
@@ -13050,7 +13147,7 @@ fn console_styles() -> String {
     #|.stream-list li { padding: .75rem; border: 1px solid var(--line); border-radius: .45rem; background: var(--surface-subtle); }
     #|.stream-meta { display: flex; align-items: center; gap: .55rem; }
     #|.stream-sequence { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: .68rem; font-weight: 760; }
-    #|.stream-output { margin: .6rem 0 0 2.05rem; padding: .65rem; overflow: auto; border-radius: .35rem; background: var(--sidebar); color: var(--sidebar-ink); font: .76rem/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
+    #|.stream-output { margin: .6rem 0 0 2.05rem; padding: .65rem; overflow: auto; border-radius: .35rem; background: var(--surface); color: var(--ink); font: .76rem/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
     #|.evidence-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
     #|.evidence-list li { display: flex; align-items: center; gap: .75rem; min-height: 3.75rem; padding: .65rem 1rem; border-bottom: 1px solid var(--line); }
     #|.evidence-list li:last-child { border-bottom: 0; }
@@ -13159,14 +13256,12 @@ fn console_styles() -> String {
     #|  .sidebar { order: 1; position: static; width: 100%; height: auto; overflow: visible; padding: .75rem; }
     #|  .brand { margin-bottom: .65rem; padding-bottom: .65rem; }
     #|  .sidebar nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem; }
-    #|  .nav-group-label { grid-column: 1 / -1; margin-top: .65rem; }
     #|  .workspace { order: 3; width: 100%; }
     #|  .workspace-topbar { padding: 1.25rem 1rem 1rem; }
     #|  .workspace-main { padding: 1rem 1rem 2.5rem; }
     #|  .topology-heading { flex-direction: column; }
     #|  .topology-summary { justify-content: flex-start; }
     #|  .skip-link:focus { left: 1rem; }
-    #|  .overview-grid { grid-template-columns: 1fr; }
     #|  .connection-form { grid-template-columns: 1fr; margin-left: 0; }
     #|  .connection-actions { display: grid; }
     #|  .node-summary { grid-template-columns: minmax(10rem, 1.4fr) minmax(7rem, .7fr) minmax(7rem, .7fr) auto; }
@@ -13177,8 +13272,9 @@ fn console_styles() -> String {
     #|@media (max-width: 40rem) {
     #|  .connection-endpoint { display: none; }
     #|  .demo-banner { align-items: flex-start; flex-direction: column; margin: 0 .75rem; }
-    #|  .nav-group-label { display: none; }
-    #|  .workspace-topbar, .section-heading, .operation-heading { flex-direction: column; }
+    #|  .section-heading, .operation-heading { flex-direction: column; }
+    #|  .console-root .workspace-topbar .topbar-actions { flex: 1 1 100%; }
+    #|  .issue-search { flex: 1 1 100%; }
     #|  .topbar-actions { width: 100%; flex-wrap: wrap; justify-content: space-between; }
     #|  .locale-control { flex: 1; }
     #|  .locale-select { width: 100%; }
@@ -13355,17 +13451,10 @@ fn console_view(
             ),
           ),
           [
-            @html.span(
+            @html.img(
+              src="/mana/assets/platform-logo-light.png",
+              alt="",
               class="brand-mark",
-              style=[
-                "overflow: hidden", "flex-shrink: 0", "width: 3.5rem", "height: 3.5rem",
-              ],
-              [
-                @html.img(src="/mana/assets/platform-logo-light.png", alt="", style=[
-                  "display: block", "width: 100%", "height: 100%", "object-fit: contain",
-                  "transform: scale(1.22)", "transform-origin: center",
-                ]),
-              ],
             ),
             @html.div(class="brand-copy", [
               @html.span(
@@ -13394,8 +13483,16 @@ fn console_view(
     @html.div(class="workspace", [
       @html.header(class="workspace-topbar", [
         @html.div(class="page-heading", [
-          @html.h1(route_label(state.locale, state.route)),
+          @html.h1(
+            if state.operator_focus
+              is (DeployFromLibrary(_) | DeployFromServices) {
+              localized(state.locale, "Deploy model", "部署模型")
+            } else {
+              route_label(state.locale, state.route)
+            },
+          ),
         ]),
+        issue_search(state, emit),
         @html.div(class="topbar-actions", [
           @html.div(class="locale-control", [
             @html.select(
@@ -13421,15 +13518,18 @@ fn console_view(
               ],
             ),
           ]),
-          @html.span(
-            class=if state.overview.total_nodes == 0 {
+          @html.button(
+            type_="button",
+            on_click=command(emit, Navigate(Alerts)),
+            class=if state.cluster_snapshot_stale ||
+              state.overview.total_nodes == 0 {
               "alert-summary awaiting-telemetry"
             } else if state.overview.alerts == 0 {
               "alert-summary"
             } else {
               "alert-summary has-alerts"
             },
-            if state.overview.total_nodes == 0 {
+            if state.cluster_snapshot_stale || state.overview.total_nodes == 0 {
               localized(state.locale, "Awaiting telemetry", "等待遥测")
             } else if state.overview.alerts == 0 {
               localized(state.locale, "No open alerts", "无未解决告警")
@@ -13454,6 +13554,7 @@ fn console_view(
         ]),
       ]),
       @html.main_(id="main", class="workspace-main", [
+        task_header(state, emit),
         access_context_view(state, emit, page_read_state is Ready),
         if state.loading {
           @html.p(

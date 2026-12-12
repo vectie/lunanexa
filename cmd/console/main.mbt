@@ -1460,6 +1460,8 @@ async fn load_console(
     locale,
     route,
     navigation_open: false,
+    operator_focus: Browse,
+    issue_lookup: "",
     overview: {
       active_nodes,
       total_nodes: nodes.length(),
@@ -1654,10 +1656,10 @@ fn deferred_read_pending(
   } else {
     match console_read_group_for_route(route) {
       Some(group) =>
-        if model.console_read_groups.contains(group) {
-          None
-        } else {
-          Some(group)
+        match model.console_read_groups.get(group) {
+          None => Some(group)
+          Some(ReadWithoutPortal) if route == Agreements => Some(group)
+          _ => None
         }
       None => None
     }
@@ -2588,6 +2590,12 @@ fn merge_console_group_read(
         model_pool: { ..current.model_pool, view: payload.model_pool, },
         deployments: payload.deployments,
         service_deployments: payload.service_deployments,
+        quick_deployment_check: match current.quick_deployment_check {
+          QuickDeploymentWaiting(id, _) if !payload.service_deployments.any(op => {
+              op.operation_id == id && op.state is (Planned | Reconciling)
+            }) => QuickDeploymentResolved
+          check => check
+        },
       }
     GroupHostedApis(reply) =>
       {
@@ -2746,6 +2754,7 @@ priv enum ConsoleReadStatus {
   ReadPending(String)
   ReadRefreshing(String)
   ReadReady
+  ReadWithoutPortal
 }
 
 ///|
@@ -2832,6 +2841,9 @@ fn merge_loaded_console(
     ..loaded,
     locale: current.locale,
     route: current.route,
+    operator_focus: current.operator_focus,
+    issue_lookup: current.issue_lookup,
+    navigation_open: current.navigation_open,
     model_source_query: current.model_source_query,
     model_source_results: current.model_source_results,
     model_source_total: current.model_source_total,
@@ -2883,7 +2895,8 @@ fn merge_loaded_console(
     },
     quick_deployment_id: current.quick_deployment_id,
     quick_deployment_check: current.quick_deployment_check,
-    quick_template: if current.quick_template == "" {
+    quick_template: if current.quick_template == "" &&
+      current.operator_focus is Browse {
       loaded.quick_template
     } else {
       current.quick_template
@@ -4467,6 +4480,8 @@ fn console_session_lost(model : AppModel) -> AppModel {
       account_check: AccountCheckIdle,
       lease_review: LeaseReviewIdle,
       quick_deployment_check: QuickDeploymentIdle,
+      operator_focus: Browse,
+      issue_lookup: "",
       confirmation: None,
       capacity_planner: @capacity_planner.interrupt_refresh(
         model.console.capacity_planner,
@@ -4504,6 +4519,8 @@ fn update_live(
         {
           ..clear_contract_approval_request(model.console),
           quick_deployment_check: QuickDeploymentIdle,
+          operator_focus: Browse,
+          issue_lookup: "",
         }
       }
       let next = {
@@ -4543,7 +4560,21 @@ fn update_live(
     LoginPasswordChanged(value) =>
       ({ ..model, login_password: value, }, @rabbita.none)
     OperatorLoginSubmitted => {
-      if model.console.loading || !operator_login_draft_complete(model) {
+      if model.console.loading || !login_transport_allowed(model.endpoint) {
+        return (model, @rabbita.none)
+      }
+      let model = {
+        ..model,
+        login_username: @browser_transport.submitted_field(
+          "login-username",
+          model.login_username,
+        ),
+        login_password: @browser_transport.submitted_field(
+          "login-password",
+          model.login_password,
+        ),
+      }
+      if !operator_login_draft_complete(model) {
         return (model, @rabbita.none)
       }
       let next = {
@@ -4597,6 +4628,8 @@ fn update_live(
           console: {
             ..clear_contract_approval_request(model.console),
             operator_authenticated: false,
+            operator_focus: Browse,
+            issue_lookup: "",
             quick_deployment_check: QuickDeploymentIdle,
             capacity_planner: @capacity_planner.interrupt_refresh(
               model.console.capacity_planner,
@@ -4617,6 +4650,8 @@ fn update_live(
           console: {
             ..clear_contract_approval_request(model.console),
             operator_authenticated: false,
+            operator_focus: Browse,
+            issue_lookup: "",
             quick_deployment_check: QuickDeploymentIdle,
             capacity_planner: @capacity_planner.interrupt_refresh(
               model.console.capacity_planner,
@@ -5022,6 +5057,62 @@ fn update_live(
         },
         cmd,
       )
+    }
+    Console(IssueLookupChanged(value)) =>
+      (
+        { ..model, console: { ..model.console, issue_lookup: value, }, },
+        @rabbita.none,
+      )
+    Console(FindIssue) => find_issue(model, emit)
+    Console(OpenDeployment(target)) => {
+      guard model.console.begin_deployment(target) is Some(start) else {
+        return (model, @rabbita.none)
+      }
+      let start = match target {
+        Some(row) =>
+          {
+            ..start,
+            template_draft: template_draft_for_model(
+              { ..start, template_draft: @ui.empty_template_draft(), },
+              "\{row.model_id}@\{row.version}",
+            ),
+          }
+        None => start
+      }
+      enter_task(
+        { ..model, console: start, },
+        Catalog,
+        start.operator_focus,
+        emit,
+      )
+    }
+    Console(InspectService(item)) => {
+      guard model.console.route == Overview &&
+        model.console.serving.any(service => {
+          service.id == item.id &&
+          service.node == item.node &&
+          service.generation == item.generation
+        }) else {
+        return (model, @rabbita.none)
+      }
+      enter_task(
+        model,
+        if item.issue == "Unreachable" {
+          Nodes
+        } else {
+          Deployments
+        },
+        Incident(item),
+        emit,
+      )
+    }
+    Console(InspectReceipt(receipt)) => {
+      guard model.console.route == Requests &&
+        receipt.revision is Some(_) &&
+        model.console.request_details.contains(receipt) else {
+        return (model, @rabbita.none)
+      }
+      enter_task(model, Deployments, RequestCase(receipt), emit)
     }
     Console(ListQueryChanged(kind, query)) => {
       let pages = model.console.list_pages.copy()
@@ -6056,7 +6147,13 @@ fn update_live(
         groups.remove(group)
         ({ ..model, console_read_groups: groups, }, @rabbita.none)
       } else {
-        groups[group] = ReadReady
+        // Other commerce pages can use a partial snapshot. A missing lease
+        // queue must stay retryable and cannot authorize an approval.
+        groups[group] = match read {
+          GroupCommerce(payload) if !payload.portal_snapshot_read =>
+            ReadWithoutPortal
+          _ => ReadReady
+        }
         let next = {
           ..model,
           console_read_groups: groups,
@@ -6120,8 +6217,8 @@ fn update_live(
       apply_enterprise_lease_read(model, id, credential, result)
     Outcome(QuickDeploymentChecked(id, credential, result)) =>
       apply_quick_deployment_result(model, id, credential, result, emit)
-    QuickDeploymentPollDue(operation_id, credential) =>
-      poll_quick_deployment(model, operation_id, credential, emit)
+    QuickDeploymentPollDue(timer_id, credential) =>
+      poll_quick_deployment(model, timer_id, credential, emit)
     Outcome(AccountChangeChecked(id, result)) =>
       apply_account_change(model, id, result, emit)
     Outcome(HostedApiOfferStateChanged(read_id, result)) =>
@@ -6403,6 +6500,13 @@ fn update_live(
           ..model,
           console: {
             ..model.console,
+            quick_template: if model.console.operator_focus
+              is (DeployFromLibrary(_) | DeployFromServices) &&
+              model.console.quick_template == "" {
+              catalog_template_key(template)
+            } else {
+              model.console.quick_template
+            },
             // The control plane signed the template it returned, so the picker
             // and the table can offer it without a second read.
             catalog_templates: append_catalog_template(
@@ -6624,6 +6728,7 @@ fn update_live(
         console: {
           ..console,
           route,
+          operator_focus: Browse,
           navigation_open: false,
           confirmation: None,
           contract_documents: documents,
@@ -6657,7 +6762,15 @@ fn update_live(
       } else {
         (previewed, @rabbita.none)
       }
-      (previewed, @rabbita.batch([route_reads, preview, resources]))
+      let (resumed, progress) = if route == Catalog &&
+        model.console.route != Catalog &&
+        previewed.console.quick_deployment_check
+        is QuickDeploymentWaiting(_, timer) {
+        poll_quick_deployment(previewed, timer, model.credential, emit)
+      } else {
+        (previewed, @rabbita.none)
+      }
+      (resumed, @rabbita.batch([route_reads, preview, resources, progress]))
     }
     Console(BeginDrain(node_id)) =>
       (
@@ -7946,6 +8059,7 @@ fn update_live(
     Console(SubmitTemplateRegistration) => {
       let draft = model.console.template_draft
       guard model.console.operator_authenticated &&
+        model.console.template_matches_focus() &&
         template_registration_body(draft) is Some(body) else {
         return (
           {
@@ -9609,7 +9723,7 @@ fn update_live(
       (
         model,
         @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
-          try copy_public_identifier_promise(value).wait() catch {
+          try @browser_transport.copy_text(value).wait() catch {
             _ => LocalCopyComplete(false)
           } noraise {
             _ => LocalCopyComplete(true)
@@ -9643,6 +9757,11 @@ fn update(
     match message {
       Console(LocaleChanged(_))
       | Console(ToggleNavigation)
+      | Console(IssueLookupChanged(_))
+      | Console(FindIssue)
+      | Console(OpenDeployment(_))
+      | Console(InspectService(_))
+      | Console(InspectReceipt(_))
       | Console(CapacityPlanner(_))
       | Console(Navigate(_))
       | Console(OpenAccessStep(_, _, _))
@@ -10184,7 +10303,7 @@ fn app_view(
     },
     @ui.interactive_view(
       {
-        ..model.console,
+        ..focused_console(model.console),
         event_trial: {
           ..model.console.event_trial,
           public_origin: console_page_origin(),
@@ -10209,6 +10328,12 @@ fn console_page_read_state(model : AppModel) -> @ui.PageReadState {
     Some(group) =>
       match model.console_read_groups.get(group) {
         Some(ReadReady) => Ready
+        Some(ReadWithoutPortal) =>
+          if model.console.route == Agreements {
+            Failed
+          } else {
+            Ready
+          }
         Some(ReadPending(_)) =>
           if group == HostedApiReads &&
             !model.console.hosted_api_offers.is_empty() {
@@ -10223,7 +10348,6 @@ fn console_page_read_state(model : AppModel) -> @ui.PageReadState {
 }
 
 ///|
-/// The gateway needs both halves, so the form stays inert until they are there.
 fn operator_login_draft_complete(model : AppModel) -> Bool {
   model.login_username.trim() != "" && model.login_password != ""
 }
@@ -10244,14 +10368,14 @@ fn localhost_dev_fallback_allowed(endpoint : String) -> Bool {
 ///|
 fn login_styles() -> String {
   let css =
-    #|*{box-sizing:border-box}html,body,#app{min-height:100%;margin:0}body{background:#f4f6fa;color:#152033;font:14px/1.5 Inter,"PingFang SC","Noto Sans SC",system-ui,sans-serif}
-    #|.login-shell{min-height:100vh;display:grid;place-items:center;padding:clamp(1rem,5vw,3rem)}.login-main{width:min(28rem,100%)}.login-card{width:100%;padding:clamp(1.25rem,4vw,2rem);border:1px solid #d8deea;border-radius:1rem;background:#fff;box-shadow:0 1rem 3rem rgba(24,39,75,.06)}
-    #|.login-brand{display:flex;align-items:center;gap:.75rem;margin-bottom:1.75rem;font-size:.85rem}.login-mark{display:grid;place-items:center}.login-card-header{display:flex;justify-content:space-between;align-items:center;gap:1rem}.login-card h1{margin:0;font-size:1.5rem;line-height:1.25}
-    #|.login-locale select,.login-field input{min-height:44px;border:1px solid #b9c4d6;border-radius:.55rem;background:#fff;color:#152033;font:inherit}.login-locale select{max-width:8rem;padding:.5rem;font-size:.8rem}.login-form{display:grid;gap:1rem;margin-top:1.5rem}.login-field label{display:block;margin-bottom:.35rem;font-weight:650}.login-field input{width:100%;padding:.65rem .75rem}.login-help{display:block;margin-top:.3rem;color:#63708a;font-size:.8rem}
+    #|*{box-sizing:border-box}html,body,#app{min-height:100%;margin:0}body{background:#f5f7f6;color:#192623;font:14px/1.5 Inter,"PingFang SC","Noto Sans SC",system-ui,sans-serif}
+    #|.login-shell{min-height:100vh;display:grid;place-items:center;padding:clamp(1rem,5vw,3rem)}.login-main{width:min(28rem,100%)}.login-card{width:100%;padding:clamp(1.25rem,4vw,2rem);border:1px solid #d8e0dd;border-radius:.75rem;background:#fff}
+    #|.login-brand{display:flex;align-items:center;gap:.75rem;margin-bottom:1.75rem;font-size:.85rem}.login-card-header{display:flex;justify-content:space-between;align-items:center;gap:1rem}.login-card h1{margin:0;font-size:1.5rem;line-height:1.25}
+    #|.login-locale select,.login-field input{min-height:44px;border:1px solid #b9c7c2;border-radius:.55rem;background:#fff;color:#192623;font:inherit}.login-locale select{max-width:8rem;padding:.5rem;font-size:.8rem}.login-form{display:grid;gap:1rem;margin-top:1.5rem}.login-field label{display:block;margin-bottom:.35rem;font-weight:650}.login-field input{width:100%;font-size:1rem;padding:.65rem .75rem}.login-help{display:block;margin-top:.3rem;color:#63708a;font-size:.8rem}
     #|.login-alert{padding:.75rem .85rem;border:1px solid #db8f8f;border-radius:.55rem;background:#fff3f3;color:#9a2424}.login-transport-warning{padding:.8rem;border-left:3px solid #c17a00;background:#fff8e8;color:#775000}
-    #|.login-sso-link{display:flex;align-items:center;justify-content:center;min-height:44px;padding:.65rem 1rem;border:1px solid #b9c4d6;border-radius:.55rem;background:transparent;color:#152033;font-weight:650;text-decoration:none}.login-sso-link:hover{background:#f0f3f8}.login-divider{display:flex;align-items:center;gap:.6rem;margin:1.15rem 0;color:#63708a;font-size:.8rem}.login-divider::before,.login-divider::after{height:1px;flex:1;background:#d8deea;content:""}
-    #|.login-actions{display:flex;margin-top:.25rem}.login-actions button{width:100%;min-height:44px;padding:.65rem 1rem;border:1px solid #345de0;border-radius:.55rem;background:#4569e9;color:#fff;font:inherit;font-weight:750;cursor:pointer}.login-actions button:disabled{opacity:.45;cursor:not-allowed}.login-card :is(button,a,input,select,summary):focus-visible{outline:2px solid #345de0;outline-offset:3px}
-    #|.login-dev-fallback{margin-top:1.5rem;border:1px solid #d8deea;border-radius:.6rem;background:#f8fafc}.login-dev-fallback summary{min-height:44px;padding:.7rem .8rem;cursor:pointer;color:#53617b;font-weight:650}.login-dev-fields{display:grid;gap:.8rem;padding:.8rem;border-top:1px solid #d8deea}.login-dev-warning{margin:0;color:#8a4b00;font-size:.8rem}
+    #|.login-sso-link{display:flex;margin-top:.75rem;align-items:center;justify-content:center;min-height:44px;padding:.65rem 1rem;border:1px solid #b9c7c2;border-radius:.55rem;background:transparent;color:#192623;font-weight:650;text-decoration:none}.login-sso-link:hover{background:#eff4f2}.login-divider{display:flex;align-items:center;gap:.6rem;margin:1.15rem 0;color:#63708a;font-size:.8rem}.login-divider::before,.login-divider::after{height:1px;flex:1;background:#d8e0dd;content:""}
+    #|.login-actions{display:flex;margin-top:.25rem}.login-actions button{width:100%;min-height:44px;padding:.65rem 1rem;border:1px solid #126955;border-radius:.55rem;background:#126955;color:#fff;font:inherit;font-weight:750;cursor:pointer}.login-actions button:disabled{opacity:.45;cursor:not-allowed}.login-card :is(button,a,input,select,summary):focus-visible{outline:2px solid #126955;outline-offset:3px}
+    #|.login-dev-fallback{margin-top:1.5rem;border:1px solid #d8e0dd;border-radius:.6rem;background:#f8fafc}.login-dev-fallback summary{min-height:44px;padding:.7rem .8rem;cursor:pointer;color:#53617b;font-weight:650}.login-dev-fields{display:grid;gap:.8rem;padding:.8rem;border-top:1px solid #d8e0dd}.login-dev-warning{margin:0;color:#8a4b00;font-size:.8rem}
     #|@media(max-width:32rem){.login-shell{align-items:start;padding-top:2rem}.login-card-header{flex-wrap:wrap}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
   css
 }
@@ -10268,18 +10392,9 @@ fn login_view(
     @html.section(class="login-main", [
       @html.div(class="login-card", [
         @html.div(class="login-brand", [
-          @html.span(
-            class="login-mark",
-            style=[
-              "overflow: hidden", "flex-shrink: 0", "width: 3.5rem", "height: 3.5rem",
-            ],
-            [
-              @html.img(src="/mana/assets/platform-logo-light.png", alt="", style=[
-                "display: block", "width: 100%", "height: 100%", "object-fit: contain",
-                "transform: scale(1.22)", "transform-origin: center",
-              ]),
-            ],
-          ),
+          @html.img(src="/mana/assets/platform-logo-light.png", alt="", style=[
+            "width: 44px", "height: 44px", "object-fit: contain",
+          ]),
           @html.strong("能源谷“创未来”生态街区"),
         ]),
         @html.div(class="login-card-header", [
@@ -10349,8 +10464,10 @@ fn login_view(
             ),
             @html.input(
               id="login-username",
+              name="username",
               value=model.login_username,
-              auto_complete="on",
+              auto_complete="username",
+              required=true,
               maxlength=320,
               attrs=@html.Attrs::build().disabled(!transport_allowed),
               on_input=emit.map(value => LoginUsernameChanged(value)),
@@ -10364,8 +10481,10 @@ fn login_view(
             @html.input(
               id="login-password",
               input_type=Password,
+              name="password",
               value=model.login_password,
-              auto_complete="on",
+              auto_complete="current-password",
+              required=true,
               maxlength=256,
               attrs=@html.Attrs::build().disabled(!transport_allowed),
               on_input=emit.map(value => LoginPasswordChanged(value)),
@@ -10374,9 +10493,7 @@ fn login_view(
           @html.div(class="login-actions", [
             @html.button(
               type_="submit",
-              disabled=!transport_allowed ||
-                !operator_login_draft_complete(model) ||
-                model.console.loading,
+              disabled=!transport_allowed || model.console.loading,
               if model.console.loading {
                 console_copy(locale, "Checking sign-in…", "正在验证…")
               } else {

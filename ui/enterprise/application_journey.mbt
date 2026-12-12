@@ -128,6 +128,12 @@ fn application_model_context(
             "This model is no longer available. Choose another model.",
             "此模型已不可用，请重新选择。",
           )
+        } else if workspace_sources(state).get(model) is Some(Ambiguous) {
+          copy(
+            state.locale,
+            "Multiple services use this model ID. Return to Models to connect to the intended service.",
+            "多个服务共用此模型 ID，请返回模型页按服务接入。",
+          )
         } else if !webide_model_source_ready(state, model) {
           copy(
             state.locale,

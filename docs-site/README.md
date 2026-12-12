@@ -1,8 +1,27 @@
-# LunaNexa coursebook site
+# LunaNexa documentation
 
 This is a separate, source-grounded documentation site generated with
 MoonBook's `wiki-course` repository-coursebook skill and reusable site asset.
-It opens with 24 bilingual classroom lessons: LLMs, harnesses and agents,
+The public landing page opens **User guide → Connect a model**. The three
+sections on the top bar keep user tasks, operations and courses separate.
+Search covers all three. Previous and next stay in the current section.
+Use the following stable links from the portals:
+
+| Task | Documentation path |
+| --- | --- |
+| Connect an OpenAI-compatible client | `/docs/?page=client-api#connection` |
+| WorkBuddy or TRAE | `/docs/?page=client-api#workbuddy` or `#trae` |
+| DeepSeek Harness or MoonDesk | `/docs/?page=client-api#deepseek-harness` or `#moondesk` |
+| Verify, view examples or troubleshoot | `/docs/?page=client-api#verify`, `#examples` or `#troubleshooting` |
+| Operations handbook | `/docs/?page=operator-console` or `/docs/?page=daily-operations` |
+| Course directory | `/docs/?page=ai-course-map` |
+
+The guide links to the signed-in Models page for real entitlements, IDs and
+secrets. It copies only public configuration values and illustrative requests.
+Changing the example model updates both the text and streaming request.
+No key is requested by the documentation, and copying performs no inference.
+
+**Courses** contains 24 bilingual classroom lessons covering LLMs, harnesses and agents,
 learning and feedback, infrastructure, real work, and industry. **Start presentation** opens 46 content
 slides, a break and questions, with a 120-minute speaking plan. It begins
 directly with text inputs and outputs. Each screen separates its animated
@@ -42,8 +61,7 @@ page. Its atomic source ledger is
 `docs/UI_PRODUCTION_VALIDATION_50_SCENARIOS.md`; demo-scoped checks and blocked
 external dependencies remain visibly distinct from real production evidence.
 
-The published default begins with the AI landscape, followed by platform overview, quickstart, concepts,
-deployment, operations, troubleshooting, and public reference. Implementation
+Implementation
 status, readiness judgment, repository revision, source provenance, and the
 generation process appear only after the reader explicitly selects **Show
 technical notes** or follows a direct advanced-page link. This is progressive
@@ -55,7 +73,7 @@ dedicated-workspace product. It publishes separate physical and external gates,
 code-size ranges, and the recommended order from internal pilot to focused
 private-cloud capabilities.
 
-The normal **Operations** navigation begins with one bilingual daily runbook
+**Operations** starts with the management console and includes a bilingual daily runbook
 for both sides of the platform. It explains durable operator alerts and tenant
 notifications, the event/metric/typed-trigger model, hybrid offline commercial
 reconciliation, exclusive-machine access through termination and sanitization,
@@ -132,6 +150,20 @@ validation. The digest test reads Git source blobs from the retained
 review can name its own `source_snapshot_commit`. The `drift` command separately
 compares the published digests with the current worktree and identifies sources
 to recheck during the next content review.
+
+## Documentation tests in Chromium
+
+With Playwright and Chrome installed, start `node docs-site/server.mjs`
+with `COURSEBOOK_PORT=4396` in a separate shell, then run:
+
+```sh
+LUNANEXA_BROWSER_TEST=1 COURSEBOOK_PREVIEW_ORIGIN=http://127.0.0.1:4396 node --test docs-site/*.test.mjs
+```
+
+Set `LUNANEXA_PLAYWRIGHT` or `LUNANEXA_CHROME` when using non-default paths.
+Set `COURSEBOOK_UX_SCREENSHOTS` to a temporary file prefix for desktop and
+mobile screenshots of the guide. The test substitutes an in-memory clipboard.
+Check the published release separately at `https://suanli.kechuangfuwu.com:8443/docs/`.
 
 ## Static preview
 

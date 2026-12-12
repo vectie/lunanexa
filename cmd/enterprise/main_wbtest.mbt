@@ -1513,9 +1513,10 @@ test "signed-in shell shows a human status instead of internal tenant ids" {
   }
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
   let html = app_view(model, emit).render_to_string()
-  assert_true(html.contains("<strong>Alice Chen</strong>"))
+  assert_true(html.contains("aria-label=\"Account · Alice Chen\""))
+  assert_true(html.contains(">Log out</button>"))
   assert_false(html.contains("browser session; ends on logout or expiry"))
-  assert_false(html.contains("<strong>subject-"))
+  assert_false(html.contains("aria-label=\"Account · subject-"))
 }
 
 ///|
@@ -1636,6 +1637,9 @@ test "the registration form asks for a display name the sign-in form does not" {
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
   let html = app_view(gateway_auth_test_model(), emit).render_to_string()
   assert_true(html.contains("portal-login-email"))
+  assert_true(html.contains("autocomplete=\"username\""))
+  assert_true(html.contains("autocomplete=\"current-password\""))
+  assert_true(html.contains("method=\"post\""))
   assert_false(html.contains("portal-register-name"))
   assert_false(html.contains("12 characters"))
   assert_false(html.contains("platform stores only a salted"))
@@ -1651,6 +1655,8 @@ test "the registration form asks for a display name the sign-in form does not" {
     emit,
   ).render_to_string()
   assert_true(registering.contains("portal-register-name"))
+  assert_true(registering.contains("autocomplete=\"new-password\""))
+  assert_true(registering.contains("autocomplete=\"name\""))
   assert_true(registering.contains("Create account"))
   // The realm's password policy is stated before the customer picks one.
   assert_true(registering.contains("6 characters"))

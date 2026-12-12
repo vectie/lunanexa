@@ -20,6 +20,7 @@ fn clear_organization_data(state : EnterpriseState) -> EnterpriseState {
     api_key_secret_request: None,
     api_key_secret_generation: state.api_key_secret_generation + 1L,
     model_connection_import: None,
+    model_desk: initial_desk(),
     company_rollout: None,
     member_invite_email: "",
     member_invite_secret: None,

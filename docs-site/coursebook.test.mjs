@@ -169,8 +169,12 @@ test("current reader guides bind named actions to bilingual catalogs and actual 
     if (action.route) {
         assert.match(action.route, /^[A-Z][A-Za-z]+$/);
         assert.match(source, new RegExp(`\\b${action.route}\\s*=>\\s*${label.source}`), `${action.source}: label no longer belongs to named route`);
-        const navigation = source.split("///|").find((block) => /on_click=command\(emit, Navigate\(route\)\)/.test(block) && /route_label\((?:state\.)?locale, route\)/.test(block));
+        const navigationSource = action.source === "ui/enterprise/enterprise.mbt"
+          ? await readFile(resolve(root, "ui/enterprise/navigation.mbt"), "utf8")
+          : source;
+        const navigation = navigationSource.split("///|").find((block) => /on_click=command\(emit, Navigate\(route\)\)/.test(block) && /route_label\((?:state\.)?locale, route\)/.test(block));
         assert.ok(navigation?.includes("@html.button("), `${action.source}: route label is not wired to navigation`);
+        assert.match(navigationSource, new RegExp(`\\b${action.route}\\b`), `${action.route} is missing from the navigation`);
     }
     if (action.binding) {
         const blocks = source.split("///|").filter((candidate) => label.test(candidate));
@@ -405,7 +409,7 @@ test("published screenshots are real local image assets with safe paths", async 
   }
 });
 
-test("GLM quickstart distinguishes client URL modes, safe output and record IDs", () => {
+test("model quickstart distinguishes client URL modes, safe output and record IDs", () => {
   const page = pageById.get("client-api");
   const codes = page.blocks.filter((block) => block.kind === "code");
   const base = "https://suanli.kechuangfuwu.com:8443/user/v1";
@@ -423,6 +427,9 @@ test("GLM quickstart distinguishes client URL modes, safe output and record IDs"
     }
   }
   assert.ok(codes.some((block) => block.code === "16384"));
+  const clients = page.blocks.filter(block => block.client);
+  assert.deepEqual(clients.map(block => block.id), ["connection", "workbuddy", "trae", "deepseek-harness", "moondesk"]);
+  assert.deepEqual(codes.filter(block => block.model_example).map(block => block.code), ["glm-5.3.flash", "qwen4-35b-a3b"]);
   const requests = codes.filter((block) => block.language === "sh");
   assert.equal(requests.length, 3);
   for (const block of requests) {
@@ -447,7 +454,7 @@ test("GLM quickstart distinguishes client URL modes, safe output and record IDs"
 test("third-party API guide uses the live portals and a copyable MaaS base URL", () => {
   const page = pageById.get("hosted-api");
   const origin = "https://suanli.kechuangfuwu.com:8443";
-  assert.equal(page.group_id, "quickstart");
+  assert.equal(page.group_id, "operator-start");
   assert.deepEqual(page.blocks.filter((block) => block.kind === "heading").map((block) => block.id), [
     "publish", "connect", "billing",
   ]);
@@ -770,7 +777,8 @@ test("newcomer mode keeps repository process and readiness judgment opt-in", asy
     ["future-expansion", "production-ui-validation", "readiness", "source-ledger"],
   );
   assert.ok(book.navigation.find((group) => group.id === "overview")?.page_ids.includes("welcome"));
-  assert.ok(book.navigation.find((group) => group.id === "quickstart")?.page_ids.includes("local-quickstart"));
+  assert.equal(book.navigation.find((group) => group.id === "quickstart")?.page_ids[0], "client-api");
+  assert.deepEqual(book.navigation.find((group) => group.id === "operator-start")?.page_ids, ["operator-console", "hosted-api", "local-quickstart"]);
   assert.ok(book.navigation.find((group) => group.id === "troubleshooting")?.page_ids.includes("debug-controller"));
   assert.ok(pageById.get("welcome").blocks.some((block) => block.visibility === "advanced"));
 

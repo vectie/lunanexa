@@ -1,4 +1,18 @@
 ///|
+/// Only acknowledge a completed clipboard write. Never attach the copied
+/// value to the DOM, a timeout or a shared application state field.
+pub extern "js" fn copy_text(value : String) -> @js.Promise[@js.Value] =
+  #| async value => {
+  #|   const button = globalThis.document?.activeElement?.closest?.(".ln-copy");
+  #|   if (!globalThis.navigator?.clipboard?.writeText) throw new Error("Clipboard unavailable");
+  #|   await globalThis.navigator.clipboard.writeText(value);
+  #|   if (button?.isConnected) {
+  #|     button.classList.add("ln-copied");
+  #|     setTimeout(() => button.classList.remove("ln-copied"), 1500);
+  #|   }
+  #| }
+
+///|
 /// Validate a browser API origin. Public HTTP requires an exact deployment
 /// opt-in matching both the page and API origin; it never permits cross-origin
 /// plaintext credentials. This UI policy is not a replacement for gateway auth.
@@ -27,6 +41,12 @@ extern "js" fn page_origin() -> String =
 ///|
 extern "js" fn configured_http_origin() -> String =
   #| () => globalThis.document?.querySelector('meta[name="lunanexa-public-http-origin"]')?.getAttribute('content') || ''
+
+///|
+/// A password manager can fill the input without firing input events.
+/// Read the current value only on form submission. Never persist credentials.
+pub extern "js" fn submitted_field(id : String, fallback : String) -> String =
+  #| (id, fallback) => globalThis.document?.getElementById(id)?.value ?? fallback
 
 ///|
 /// Read deployment metadata, never query parameters or browser storage.

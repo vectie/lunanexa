@@ -128,7 +128,8 @@ test "managed transitions preserve stop during startup and expose refresh after 
     None,
     now_unix_ms=420000L,
   ).render_to_string()
-  assert_true(starting.contains(">启动中<"))
+  assert_true(starting.contains(">启动中 · 420 s<"))
+  assert_true(starting.contains("class=\"deployment-track\""))
   assert_true(starting.contains(">停止…</button>"))
   assert_false(starting.contains(">启动</button>"))
   let start_unconfirmed = deployment_item(
@@ -150,7 +151,7 @@ test "managed transitions preserve stop during startup and expose refresh after 
     None,
     now_unix_ms=420000L,
   ).render_to_string()
-  assert_true(stopping.contains(">停止中<"))
+  assert_true(stopping.contains(">停止中 · 420 s<"))
   assert_false(stopping.contains(">停止…</button>"))
   let stop_unconfirmed = deployment_item(
     ChineseSimplified,

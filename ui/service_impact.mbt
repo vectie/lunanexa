@@ -73,16 +73,7 @@ fn service_impact(
           @html.button(
             type_="button",
             class="quiet-button",
-            on_click=command(
-              emit,
-              Navigate(
-                if item.issue == "Unreachable" {
-                  Nodes
-                } else {
-                  Deployments
-                },
-              ),
-            ),
+            on_click=command(emit, InspectService(item)),
             "\{owner} · \{item.model} · \{reason}",
           )
         }),
@@ -103,6 +94,9 @@ fn service_impact(
 ///|
 fn request_outcome_label(locale : @i18n.Locale, code : String) -> String {
   match code {
+    "failed" => localized(locale, "Failed", "失败")
+    "succeeded" => localized(locale, "Succeeded", "成功")
+    "rejected" => localized(locale, "Rejected", "已拒绝")
     "WorkspaceLimitExceeded" =>
       localized(
         locale, "Workspace limit · check lease", "工作区超限 · 核对租约",
@@ -186,28 +180,31 @@ fn overview_work(
   if !state.cluster_snapshot_stale && state.overview.queue_depth > 0 {
     add(Requests, localized(locale, "Inspect requests", "查看请求"))
   }
+  for (route, label) in review_destinations(state) {
+    add(route, label)
+  }
+  @html.div(class="overview-actions", actions)
+}
+
+///|
+/// Keep lazy queues discoverable before the first read. A missing count
+/// never asserts that a queue is empty.
+fn review_destinations(state : ConsoleState) -> Array[(OperatorRoute, String)] {
   let pending = state.enterprise_lease_requests.count_if(row => {
     row.state == "Submitted"
   })
-  if pending > 0 {
-    add(
-      Leases,
-      localized(locale, "Review leases", "审核租约") +
-      " · " +
-      pending.to_string(),
-    )
-  }
-  if !state.pending_organizations.is_empty() {
-    add(
+  let registrations = state.pending_organizations.length()
+  let suffix = (n : Int32) => if n > 0 { " · " + n.to_string() } else { "" }
+  [
+    (
+      Agreements,
+      localized(state.locale, "Enterprise lease requests", "企业租用申请") +
+      suffix(pending),
+    ),
+    (
       Users,
-      localized(locale, "Review registrations", "审核注册") +
-      " · " +
-      state.pending_organizations.length().to_string(),
-    )
-  }
-  if actions.is_empty() {
-    @html.nothing
-  } else {
-    @html.div(class="record-actions", actions)
-  }
+      localized(state.locale, "Company registrations", "企业注册") +
+      suffix(registrations),
+    ),
+  ]
 }

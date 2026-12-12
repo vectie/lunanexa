@@ -26,6 +26,13 @@
   };
 
   const localeStorageKey = "lunanexa.locale";
+  // The source book keeps its lesson order for the slide deck. Readers enter
+  // through their task, with previous/next links confined to the same area.
+  const areas = [
+    { key: "guide_area", title: "User guide", start: "client-api", groups: ["quickstart", "tutorials", "overview", "roadmap"] },
+    { key: "operator_area", title: "Operations", start: "operator-console", groups: ["operator-start", "operations", "deployment", "troubleshooting", "reference", "concepts", "advanced"] },
+    { key: "course_area", title: "Courses", start: "ai-course-map", groups: [] },
+  ];
   let lectureController;
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -172,6 +179,8 @@
     state.locale = localization && preferredLocale() === "zh-CN" ? "zh-CN" : "en";
     state.pageById = new Map(book.pages.map((page) => [page.id, page]));
     state.groupById = new Map(book.navigation.map((group) => [group.id, group]));
+    const lessons = areas.find(area => area.key === "course_area");
+    lessons.groups = book.navigation.filter(group => group.id.startsWith("ai-")).map(group => group.id);
     state.sourceById = new Map(array(evidence?.sources).map((source) => [source.id, source]));
   }
 
@@ -192,22 +201,28 @@
 
   function requestedPageId() {
     const url = new URL(window.location.href);
-    const candidate = url.searchParams.get("page");
+    const candidate = url.searchParams.get("page") ||
+      (url.searchParams.get("view") === "lecture" ? "ai-start" : "client-api");
     const alias=state.book.page_aliases?.[candidate];
     const routed=alias?(state.book.concept_pages?.[sectionIdFromHash(url.hash)]||alias):candidate;
     const page = state.pageById.get(routed);
     if(alias&&page){url.searchParams.set("page",page.id);history.replaceState({},"",url);}
     state.advancedVisible = url.searchParams.get("view") === "advanced" || page?.visibility === "advanced";
-    return page ? page.id : standardPages()[0]?.id || state.book.pages[0].id;
+    return page?.id || "client-api";
   }
 
   const isAdvanced = (value) => value?.visibility === "advanced";
   const pageIsVisible = (page) => Boolean(page) && (state.advancedVisible || !isAdvanced(page));
   const blockIsVisible = (block) => state.advancedVisible || !isAdvanced(block);
-  const standardPages = () => state.book.pages.filter((page) => !isAdvanced(page));
-  const visibleGroups = () => state.book.navigation.filter((group) =>
-    (state.advancedVisible || !isAdvanced(group)) && array(group.page_ids).some((id) => pageIsVisible(state.pageById.get(id)))
-  );
+  function currentArea() {
+    return areas.find(area => area.groups.includes(state.page.group_id));
+  }
+
+  function visibleGroups() {
+    return currentArea().groups.map(id => state.groupById.get(id)).filter(group =>
+      (state.advancedVisible || !isAdvanced(group)) && group.page_ids.some(id => pageIsVisible(state.pageById.get(id)))
+    );
+  }
 
   function currentGroup(page) {
     return state.groupById.get(page.group_id) || state.book.navigation.find((group) => array(group.page_ids).includes(page.id));
@@ -218,7 +233,9 @@
     link.addEventListener("click", (event) => {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
+      const clientSwitch = link.parentElement?.classList.contains("client-nav");
       navigate(pageId, { sectionId });
+      if (clientSwitch) $(".client-nav [aria-current]")?.focus({ preventScroll: true });
     });
     return link;
   }
@@ -229,10 +246,9 @@
     document.title = `${project.name} · ${t("coursebook", "Coursebook")}`;
     $("[data-project-mark]").textContent = text(project.short_name || project.name.slice(0, 2)).slice(0, 3).toUpperCase();
     $("[data-project-name]").textContent = project.name;
-    $("[data-guide-label]").textContent = t("learning_guide", "Learning guide");
     $("[data-skip-label]").textContent = t("skip_to_content", "Skip to content");
-    $("[data-brand-home]").setAttribute("aria-label", t("coursebook_home", "Coursebook home"));
-    $("[data-product-nav]").setAttribute("aria-label", t("coursebook_sections", "Coursebook sections"));
+    $("[data-brand-home]").setAttribute("aria-label", t("coursebook_home", "Documentation home"));
+    $("[data-product-nav]").setAttribute("aria-label", t("coursebook_sections", "Documentation sections"));
     $("[data-sidebar]").setAttribute("aria-label", t("coursebook_navigation", "Coursebook navigation"));
     $("[data-pet-name]").textContent = t("pet_name", `${project.name} guide`).replace("{project}", project.name);
     $("[data-locale-select]").value = state.locale;
@@ -277,19 +293,20 @@
     const sidebar = $("[data-sidebar-nav]");
     clear(productNav);
     clear(sidebar);
+    for (const area of areas) {
+      const link = makePageLink(area.start, t(area.key, area.title));
+      if (area === currentArea()) link.setAttribute("aria-current", "true");
+      productNav.append(link);
+    }
     for (const group of visibleGroups()) {
       const pageIds = array(group.page_ids).filter((id) => pageIsVisible(state.pageById.get(id)));
-      const firstId = pageIds[0];
-      const topLink = makePageLink(firstId, groupLabel(group));
-      topLink.dataset.groupId = group.id;
-      productNav.append(topLink);
 
       const section = element("details", { className: "sidebar-group" });
       section.open = pageIds.includes(state.page?.id);
       section.append(element("summary", { text: groupLabel(group) }));
       for (const pageId of pageIds) {
-        const page = pageData(pageId);
-        const link = makePageLink(pageId, page.title);
+        const title = state.locale === "zh-CN" ? state.localization.pages[pageId].title : state.pageById.get(pageId).title;
+        const link = makePageLink(pageId, title);
         link.dataset.pageId = pageId;
         section.append(link);
       }
@@ -393,17 +410,30 @@
       return node;
     }
     if (kind === "code") {
-      const node = element("section", { className: "code-block" });
+      const node = element("section", { className: block.language === "text" ? "code-block copy-field" : "code-block" });
+      if (block.code.startsWith("https://")) node.classList.add("url-field");
       const header = element("header");
-      header.append(element("span", { text: block.label || block.language || t("code", "Code") }));
-      const copy = element("button", { text: t("copy", "Copy"), attrs: { type: "button" } });
+      const label = block.label || block.language || t("code", "Code");
+      const action = t("copy", "Copy");
+      header.append(element("span", { text: label }));
+      const copy = element("button", { text: action, attrs: { type: "button", "aria-label": `${action} ${label}`, "aria-live": "polite" } });
+      let resetCopy;
       copy.addEventListener("click", async () => {
         try {
           await navigator.clipboard.writeText(text(block.code));
           copy.textContent = t("copied", "Copied");
-          showToast(t("copied_to_clipboard", "Copied to clipboard"));
-          window.setTimeout(() => { copy.textContent = t("copy", "Copy"); }, 1400);
+          copy.setAttribute("aria-label", `${copy.textContent} ${label}`);
+          window.clearTimeout(resetCopy);
+          resetCopy = window.setTimeout(() => {
+            copy.textContent = action;
+            copy.setAttribute("aria-label", `${action} ${label}`);
+          }, 1400);
         } catch {
+          const range = document.createRange();
+          range.selectNodeContents(pre);
+          const selection = window.getSelection();
+          selection?.removeAllRanges();
+          selection?.addRange(range);
           showToast(t("copy_unavailable", "Copy is unavailable in this browser"));
         }
       });
@@ -453,7 +483,8 @@
         } else {
           card = element("article", { className: "content-card" });
         }
-        card.append(element("strong", { text: item.title }), element("p", { text: item.text }));
+        card.append(element("strong", { text: item.title }));
+        if (item.text) card.append(element("p", { text: item.text }));
         grid.append(card);
       }
       return grid;
@@ -488,6 +519,71 @@
       return node;
     }
     return null;
+  }
+
+  function renderExamples(container, blocks) {
+    // The only possible substitutions are IDs published in this book.
+    // Both displayed and copied requests are built from the same code block.
+    const models = blocks.filter(block => block.model_example);
+    const label = element("label", { className: "example-model", text: t("example_model", "Example model") });
+    const select = element("select");
+    for (const model of models) {
+      select.append(element("option", { text: model.code, attrs: { value: model.code } }));
+    }
+    label.append(select);
+    const result = element("div");
+    const update = () => {
+      clear(result);
+      const model = models[select.selectedIndex];
+      result.append(renderBlock(model));
+      for (const block of blocks) {
+        if (block.model_example) continue;
+        if (block.kind !== "code") result.append(renderBlock(block));
+        else result.append(renderBlock({
+          ...block, code: block.code.replace(JSON.stringify(models[0].code), JSON.stringify(model.code)),
+        }));
+      }
+    };
+    select.addEventListener("change", update);
+    container.append(label, result);
+    update();
+  }
+
+  function renderClientGuide(page, body) {
+    const sections = [];
+    for (const block of page.blocks.filter(blockIsVisible)) {
+      if (block.kind === "heading") sections.push({ ...block, content: [] });
+      else if (sections.length) sections.at(-1).content.push(block);
+      else if (block.kind === "cards") {
+        const link = renderBlock(block).querySelector("a");
+        link.className = "models-link";
+        $("[data-page-title]").after(link);
+      }
+    }
+    const clients = sections.filter(section => section.client);
+    const hash = sectionIdFromHash(window.location.hash);
+    const target = hash === "clients" ? "workbuddy" : hash;
+    const current = clients.find(section => section.id === target) || clients[0];
+    const nav = element("nav", { className: "client-nav", attrs: { "aria-label": t("client", "Client") } });
+    for (const client of clients) {
+      const link = makePageLink(page.id, client.tab || client.text, { sectionId: client.id });
+      if (client === current) link.setAttribute("aria-current", "location");
+      nav.append(link);
+    }
+    body.append(nav);
+    const panel = element("section", {
+      className: "client-settings", attrs: { id: current.id, "aria-label": current.text },
+    });
+    for (const block of current.content) panel.append(renderBlock(block));
+    body.append(panel);
+    for (const section of sections.filter(section => !section.client)) {
+      const details = element("details", { className: "guide-details", attrs: { id: section.id } });
+      details.open = section.id === target;
+      details.append(element("summary", { text: section.text }));
+      if (section.id === "examples") renderExamples(details, section.content);
+      else for (const block of section.content) details.append(renderBlock(block));
+      body.append(details);
+    }
   }
 
   function renderToc(headings) {
@@ -548,7 +644,7 @@
   function renderPage(pageId, focusMain = false) {
     const requested = state.pageById.get(pageId);
     if (isAdvanced(requested)) state.advancedVisible = true;
-    const page = pageData(pageIsVisible(requested) ? requested : standardPages()[0] || state.book.pages[0]);
+    const page = pageData(pageIsVisible(requested) ? requested : "client-api");
     state.page = page;
     const group = currentGroup(page);
     renderChrome();
@@ -582,16 +678,23 @@
     const breadcrumbs = $("[data-breadcrumbs]");
     breadcrumbs.setAttribute("aria-label", t("breadcrumb", "Breadcrumb"));
     clear(breadcrumbs);
-    breadcrumbs.append(makePageLink(state.book.pages[0].id, state.book.project.name));
+    const area = currentArea();
+    breadcrumbs.append(makePageLink(area.start, t(area.key, area.title)));
     breadcrumbs.append(element("span", { text: "›" }), element("span", { text: groupLabel(group) }));
 
     const body = $("[data-page-body]");
+    $(".models-link")?.remove();
+    $("[data-article]").classList.toggle("connection-guide", page.id === "client-api");
     $$(".teaching-figure", body).forEach(figure => figure.stop?.());
     clear(body);
-    const usedHeadingIds = new Set();
-    for (const block of array(page.blocks).filter(blockIsVisible)) {
-      const rendered = renderBlock(block, usedHeadingIds);
-      if (rendered) body.append(rendered);
+    if (page.id === "client-api") {
+      renderClientGuide(page, body);
+    } else {
+      const usedHeadingIds = new Set();
+      for (const block of array(page.blocks).filter(blockIsVisible)) {
+        const rendered = renderBlock(block, usedHeadingIds);
+        if (rendered) body.append(rendered);
+      }
     }
     const headings = $$(`h2[id], h3[id]`, body);
     renderToc(headings);
@@ -600,7 +703,6 @@
     renderPagination(page);
 
     $$('[data-page-id]').forEach((link) => link.setAttribute("aria-current", link.dataset.pageId === page.id ? "page" : "false"));
-    $$('[data-group-id]').forEach((link) => link.setAttribute("aria-current", link.dataset.groupId === group?.id ? "true" : "false"));
     $("[data-loading]").hidden = true;
     $("[data-error]").hidden = true;
     $("[data-article]").hidden = false;
@@ -608,7 +710,8 @@
     if (focusMain) $("#coursebook-main").focus({ preventScroll: true });
 
     const section = sectionIdFromHash(window.location.hash);
-    if (section) window.requestAnimationFrame(() => document.getElementById(section)?.scrollIntoView());
+    const isClient = page.id === "client-api" && (section === "clients" || section === body.querySelector(".client-settings")?.id);
+    if (section && !isClient) window.requestAnimationFrame(() => document.getElementById(section)?.scrollIntoView());
     else window.scrollTo({ top: 0, behavior: "auto" });
   }
 
@@ -618,7 +721,6 @@
     if (options.replace) history.replaceState({ page: pageId }, "", pageHref(pageId, options.sectionId || ""));
     else history.pushState({ page: pageId }, "", pageHref(pageId, options.sectionId || ""));
     renderPage(pageId, true);
-    if (options.sectionId) window.requestAnimationFrame(() => document.getElementById(options.sectionId)?.scrollIntoView());
   }
 
   function pageSearchText(page) {
@@ -656,21 +758,26 @@
     const ranked = searchEntries().map(({ page, title, haystack }) => {
       const score = words.reduce((total, word) => total + (haystack.includes(word) ? 1 : 0), 0);
       const titleScore = words.reduce((total, word) => total + (title.includes(word) ? 1 : 0), 0);
-      return { page, score, titleScore };
+      const sectionId = page.id === "client-api" ? page.blocks.find(block =>
+        block.client && (words.includes(block.id) || block.id.split("-").every(word => words.includes(word)))
+      )?.id : undefined;
+      return { page, score, titleScore, sectionId };
     }).filter((item) => item.score > 0)
-      .sort((a, b) => b.score - a.score || b.titleScore - a.titleScore).slice(0, 20);
+      .sort((a, b) => b.score - a.score ||
+        Number(Boolean(b.sectionId)) - Number(Boolean(a.sectionId)) ||
+        b.titleScore - a.titleScore).slice(0, 20);
     if (!ranked.length) {
       results.append(element("div", { className: "search-empty", text: t("search_empty", "No matching page. Try a component name, command, error code, or shorter phrase.") }));
       return;
     }
-    for (const { page } of ranked) {
-      const link = element("a", { className: "search-result", attrs: { href: pageHref(page.id) } });
+    for (const { page, sectionId } of ranked) {
+      const link = element("a", { className: "search-result", attrs: { href: pageHref(page.id, sectionId) } });
       link.append(element("strong", { text: page.title }), element("small", { text: page.summary }));
       link.addEventListener("click", (event) => {
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         $("[data-search-dialog]").close();
-        navigate(page.id);
+        navigate(page.id, { sectionId });
       });
       results.append(link);
     }
@@ -690,18 +797,18 @@
     document.body.classList.add("nav-open");
     $("[data-toggle-nav]").setAttribute("aria-expanded", "true");
     $("[data-scrim]").hidden = false;
+    $("[data-sidebar-nav] summary")?.focus({ preventScroll: true });
   }
 
   function toggleAdvanced() {
     state.advancedVisible = !state.advancedVisible;
-    let pageId = state.page?.id || standardPages()[0]?.id || state.book.pages[0].id;
-    if (!state.advancedVisible && isAdvanced(state.pageById.get(pageId))) pageId = standardPages()[0]?.id || state.book.pages[0].id;
+    const pageId = !state.advancedVisible && isAdvanced(state.page) ? "operator-console" : state.page.id;
     const url = new URL(window.location.href);
     if (state.advancedVisible) url.searchParams.set("view", "advanced");
     else url.searchParams.delete("view");
     url.searchParams.set("page", pageId);
-    url.hash = "";
-    history.replaceState({ page: pageId }, "", `${url.pathname}${url.search}`);
+    if (pageId !== state.page.id) url.hash = "";
+    history.replaceState({ page: pageId }, "", url);
     renderPage(pageId, true);
   }
 
@@ -717,6 +824,9 @@
   }
 
   function closeMobileNav() {
+    if (document.body.classList.contains("nav-open") && $("[data-sidebar]").contains(document.activeElement)) {
+      $("[data-toggle-nav]").focus({ preventScroll: true });
+    }
     document.body.classList.remove("nav-open");
     $("[data-toggle-nav]").setAttribute("aria-expanded", "false");
     if ($("[data-pet-panel]").hidden) $("[data-scrim]").hidden = true;
@@ -859,6 +969,9 @@
     $("[data-open-lecture]").addEventListener("click", () => openPresentation(state.page.id));
     $("[data-open-search]").addEventListener("click", openSearch);
     const searchDialog = $("[data-search-dialog]");
+    searchDialog.addEventListener("click", event => {
+      if (event.target === searchDialog) searchDialog.close();
+    });
     $("[data-close-search]").addEventListener("click", () => searchDialog.close());
     searchDialog.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;

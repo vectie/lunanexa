@@ -31,4 +31,4 @@ LunaNexa 统一管理公共、企业预留与外部供应方提供的模型服�
 
 ## Evidence on Hand
 
-本页记录长期产品约束。具体行为以[产品契约](docs/PRODUCT_CONTRACT.md)为准。[两端页面台账](docs/PORTAL_SIMPLIFICATION.md)与[服务连续性验收](docs/SERVICE_CONTINUITY.md)区分已实现行为和待验证场景。
+本页记录长期产品约束。具体行为以[产品契约](docs/PRODUCT_CONTRACT.md)为准。[界面重设计与验收](docs/UX_REDESIGN_PLAN.md)、[两端页面台账](docs/PORTAL_SIMPLIFICATION.md)与[服务连续性验收](docs/SERVICE_CONTINUITY.md)区分已实现行为和待验证场景。

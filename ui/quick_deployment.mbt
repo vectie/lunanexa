@@ -7,12 +7,16 @@ pub(all) enum QuickDeploymentCheck {
   QuickDeploymentMissing(String)
   QuickDeploymentNameTaken(String)
   QuickDeploymentRejected(String, access_denied~ : Bool)
+  QuickDeploymentWaiting(String, String)
   QuickDeploymentResolved
 }
 
 ///|
 pub fn QuickDeploymentCheck::locks_form(self : QuickDeploymentCheck) -> Bool {
-  self is QuickDeploymentChecking(_, _) || self is QuickDeploymentUnconfirmed(_)
+  self
+  is (QuickDeploymentChecking(_, _)
+  | QuickDeploymentWaiting(_, _)
+  | QuickDeploymentUnconfirmed(_))
 }
 
 ///|
@@ -40,7 +44,8 @@ pub fn quick_deployment_can_submit(state : ConsoleState) -> Bool {
   !state.quick_deployment_check.locks_form() &&
   (name != "" || state.quick_deployment_check is QuickDeploymentIdle) &&
   (name == "" || quick_service_name_valid(state.quick_deployment_id)) &&
-  state.catalog_templates.any(template => {
+  state.quick_machine_available() &&
+  deployment_templates(state).any(template => {
     state.quick_template == "\{template.template_id}@\{template.version}"
   }) &&
   !(state.quick_deployment_check is QuickDeploymentNameTaken(taken) &&

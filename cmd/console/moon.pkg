@@ -23,6 +23,7 @@ import {
   "moonbit-community/rabbita/js",
   "moonbitlang/async",
   "moonbitlang/core/json",
+  "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/string",
   "moonbitlang/x/crypto",
 }

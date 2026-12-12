@@ -8,6 +8,8 @@ import {
 }
 
 // Values
+pub const SERVICE_OBSERVATION_MS : Int64 = 600000
+
 pub fn desired_assignments(DeploymentPlan, Int64, Int64, Int64) -> Array[@contracts.DesiredAssignment] raise DeploymentError
 
 pub fn operation_transition_allowed(DeploymentOperationState, DeploymentOperationState) -> Bool
@@ -394,6 +396,7 @@ pub(all) struct ServiceTransition {
   kind : ServiceTransitionKind
   deadline_unix_ms : Int64
 }
+pub fn ServiceTransition::elapsed_seconds(Self, Int64) -> Int64
 pub fn ServiceTransition::is_active(Self, Int64) -> Bool
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)

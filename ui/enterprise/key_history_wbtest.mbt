@@ -1,13 +1,12 @@
 ///|
-test "mobile navigation closes after choosing a page" {
-  let base = demo_state()
-  assert_false(base.navigation_open)
-  let expanded = base.update(ToggleNavigation)
-  assert_true(expanded.navigation_open)
-  assert_true(render(expanded).contains("aria-expanded=\"true\""))
-  let selected = expanded.update(Navigate(AccountAccess))
+test "primary routes stay directly reachable even on the account page" {
+  let selected = demo_state().update(Navigate(AccountAccess))
   assert_eq(selected.route, AccountAccess)
-  assert_false(selected.navigation_open)
+  let page = render({ ..selected, locale: ChineseSimplified, })
+  assert_true(page.contains(">算力</button>"))
+  assert_true(page.contains(">模型</button>"))
+  assert_true(page.contains(">应用</button>"))
+  assert_false(page.contains("aria-controls=\"enterprise-navigation\""))
 }
 
 ///|

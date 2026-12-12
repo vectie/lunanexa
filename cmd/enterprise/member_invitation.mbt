@@ -179,7 +179,7 @@ fn copy_member_invitation(
       )
     },
     async fn() noraise {
-      try copy_text_promise(secret).wait() catch {
+      try @browser_transport.copy_text(secret).wait() catch {
         _ => false
       } noraise {
         _ => true

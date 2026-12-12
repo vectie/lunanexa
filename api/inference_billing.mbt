@@ -99,10 +99,20 @@ async fn ApiService::inference_billing_preflight(
 }
 
 ///|
-/// Converts a durable workload receipt into an exactly-once usage observation
-/// and rated ledger charge. The event identifiers and timestamps are derived
-/// only from the durable response so a retry after PostgreSQL recovery is a
-/// true replay rather than a second charge.
+/// Keep the ledger writer and the recent-call lookup on the same identity.
+fn inference_charge_identity(
+  workload_id : String,
+  organization : String,
+  project : String,
+) -> String {
+  digest_hex(
+    "lunanexa.inference-charge.v1|\{workload_id}|\{organization}|\{project}",
+  )
+}
+
+///|
+/// Derive the usage observation and rated ledger charge from a durable
+/// receipt so replay after PostgreSQL recovery cannot charge twice.
 async fn ApiService::record_inference_charge(
   self : ApiService,
   request : @contracts.WorkloadEnvelope,
@@ -148,8 +158,10 @@ async fn ApiService::record_inference_charge(
   let ended = response.timing.completed_unix_ms.max(started + 1L)
   let quantity = (response.usage.accelerator_ms.max(1L) + 999L) / 1000L
   let workload_id = response.workload_id
-  let identity = digest_hex(
-    "lunanexa.inference-charge.v1|\{workload_id}|\{authority.organization_id}|\{authority.project_id}",
+  let identity = inference_charge_identity(
+    workload_id,
+    authority.organization_id,
+    authority.project_id,
   )
   let event_id = "usage-\{identity[:32]}"
   let entry_id = "charge-\{identity[32:]}"

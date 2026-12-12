@@ -215,18 +215,25 @@ test "hosted API handoff offers only the matching paid key and does not run an i
     consumed_requests: 1L,
     expires_unix_ms: 9999999999999L,
   }
-  let html = hosted_api_offers_view(
-    {
-      ..state,
-      api_keys: [
-        key,
-        { ..key, project_id: Some("other"), display_name: "Wrong project", },
-        { ..key, maximum_requests: 0L, display_name: "Unmetered", },
-        { ..key, consumed_requests: 10L, display_name: "Exhausted", },
-      ],
-    },
-    None,
-  ).render_to_string()
+  let connected = {
+    ..state,
+    api_keys: [
+      key,
+      { ..key, project_id: Some("other"), display_name: "Wrong project", },
+      { ..key, maximum_requests: 0L, display_name: "Unmetered", },
+      { ..key, consumed_requests: 10L, display_name: "Exhausted", },
+    ],
+  }
+  let html = render(
+    connected.update(ModelDesk(OpenSection(Vendor("vendor.text")))),
+  )
+  assert_false(
+    hosted_api_offers_view(connected, None)
+    .render_to_string()
+    .contains("Paid research key"),
+  )
+  assert_true(html.contains("CNY 0.005 / successful request"))
+  assert_false(html.contains("Test connection"))
   assert_true(html.contains("Paid research key"))
   assert_true(html.contains("/chat/completions"))
   assert_false(

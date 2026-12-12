@@ -529,20 +529,22 @@ async fn ApiService::handle_enterprise_portal(
           view.membership.organization_id,
         )
         .map(value => value.1.model_alias)
+      let keys = access.views_for_subject(
+        view.membership.tenant_ref,
+        subject_ref,
+        organization_id=view.membership.organization_id,
+        membership_id=view.membership.membership_id,
+        include_unbound~,
+      )
+      let recent = self.recent_key_calls(keys)
+      let rate = metered_rate_hint(self.inference_rate_card, @async.now())
       json_reply(
         200,
-        Json(
+        Json::array(
           [
-            for
-              key in access.views_for_subject(
-                view.membership.tenant_ref,
-                subject_ref,
-                organization_id=view.membership.organization_id,
-                membership_id=view.membership.membership_id,
-                include_unbound~,
-              ) => {
-              let key = self.key_source_view(key)
-              if (
+            for original in keys => {
+              let key = self.key_source_view(original)
+              let visible = if (
                   private_access &&
                   self.private_model_key_scope(
                     view.membership.tenant_ref,
@@ -562,6 +564,7 @@ async fn ApiService::handle_enterprise_portal(
               } else {
                 key
               }
+              with_recent_calls(visible, recent.get(key.key_id), rate~)
             }
           ],
         ),

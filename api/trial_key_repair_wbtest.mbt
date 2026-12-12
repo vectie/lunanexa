@@ -77,7 +77,9 @@ async test "legacy personal trial keys are repaired without reissue renewal or u
     expires_unix_ms: trial.expires_unix_ms + 3600000L,
     maximum_requests: 0L,
   }
-  let issued = access.issue(intent, now + 10L)
+  // The HTTP checks use the system clock. A future issue time can cause a
+  // 401 before either check reaches the trial binding under test.
+  let issued = access.issue(intent, now)
   ignore(accounts.consume_trial_request(trial.trial_id, 6L, now + 11L))
   let old = access.issue({ ..intent, key_id: "revoked-key", }, now + 10L)
   ignore(access.revoke(old.credential.key_id, now + 11L))

@@ -2161,6 +2161,7 @@ test "a merged page-scoped read touches only its own group" {
         timestamp_unix_ms: 1789808400000L,
         action: "workload.invoke",
         duration_ms: None,
+        revision: None,
         model_selector: "text.default",
         result: "accepted",
         receipt: "audit:1",

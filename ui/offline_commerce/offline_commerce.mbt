@@ -998,40 +998,35 @@ fn customer_actions(
     order.state != Cancelled &&
     order.state != Expired {
     actions.push(
-      @html.button(
-        type_="button",
-        class="quiet-button",
-        disabled=state.loading,
-        on_click=command(
-          emit,
-          BeginConfirmation(CancelOrder(order.order_id, order.generation)),
+      @html.details(class="offline-new-order", [
+        @html.summary(copy(state.locale, "Manage order", "管理订单")),
+        @html.button(
+          type_="button",
+          class="quiet-button",
+          disabled=state.loading,
+          on_click=command(
+            emit,
+            BeginConfirmation(CancelOrder(order.order_id, order.generation)),
+          ),
+          if order.state == Fulfilled {
+            copy(state.locale, "End access and cancel", "结束访问并取消")
+          } else {
+            copy(state.locale, "Cancel order", "取消订单")
+          },
         ),
-        if order.state == Fulfilled {
-          copy(state.locale, "End access and cancel", "结束访问并取消")
-        } else {
-          copy(state.locale, "Cancel order", "取消订单")
-        },
-      ),
+      ]),
     )
   }
-  if actions.length() == 0 {
+  if actions.is_empty() &&
+    order.state is (Revoked | Expired | Cancelled | Rejected) {
     actions.push(
       @html.p(
         class="offline-action-note",
-        match order.state {
-          Revoked | Expired | Cancelled | Rejected =>
-            copy(
-              state.locale,
-              "This order has ended. To continue, create a new order or contact your administrator.",
-              "订单已结束。如需继续使用，请重新下单或联系管理员。",
-            )
-          _ =>
-            copy(
-              state.locale,
-              "No action needed. We will notify you when the next step is ready.",
-              "当前阶段无需客户操作。下一步可办理时，我们会通知您。",
-            )
-        },
+        copy(
+          state.locale,
+          "This order has ended. To continue, create a new order or contact your administrator.",
+          "订单已结束。如需继续使用，请重新下单或联系管理员。",
+        ),
       ),
     )
   }
@@ -1525,8 +1520,12 @@ fn order_detail(
   let artifacts = state.artifacts.filter(value => {
     value.order_id == order.order_id
   })
+  let progress = steps(
+    state.locale,
+    order.state,
+    technical=order.technical_acceptance_waiver is Some(_),
+  )
   @html.div(class="offline-detail-stack", [
-    rental_handoff(state, emit, order),
     @html.section(class="offline-order-hero", [
       @html.div([@html.h2(order.order_id)]),
       @html.span(
@@ -1534,11 +1533,12 @@ fn order_detail(
         technical_order_status(state.locale, order),
       ),
     ]),
-    steps(
-      state.locale,
-      order.state,
-      technical=order.technical_acceptance_waiver is Some(_),
-    ),
+    rental_handoff(state, emit, order),
+    if state.audience == OperatorCommerce {
+      progress
+    } else {
+      @html.nothing
+    },
     technical_acceptance_panel(state, emit, order),
     if state.audience == CustomerCommerce {
       customer_actions(state, emit, order)
@@ -1548,6 +1548,11 @@ fn order_detail(
     @html.div(class="offline-two-column", [
       @html.details(class="offline-panel ln-advanced", [
         @html.summary(copy(state.locale, "Order details", "订单详情")),
+        if state.audience == CustomerCommerce {
+          progress
+        } else {
+          @html.nothing
+        },
         @html.dl([
           @html.div([
             @html.dt(copy(state.locale, "Service", "服务")),
@@ -1986,8 +1991,14 @@ fn offline_view(
     Some(id) => state.orders.iter().find_first(order => order.order_id == id)
     None => state.orders.get(0)
   }
+  let single = state.audience == CustomerCommerce &&
+    selected is Some(_) &&
+    state.orders.length() == 1
   @html.section(class="offline-commerce-workspace", [
     @html.style_tag(stylesheet),
+    @html.style_tag(
+      ".offline-order-layout.single-order{grid-template-columns:minmax(0,1fr)}.offline-order-hero h2{overflow-wrap:anywhere}.offline-actions .offline-new-order{margin-left:auto;min-width:0}.offline-actions .offline-new-order summary{cursor:pointer;min-height:44px;padding:.65rem 0}@media(max-width:70rem){.offline-order-layout.customer-orders .offline-order-list{max-height:14rem;overflow:auto;align-content:start}}",
+    ),
     @html.style_tag(@controls.styles()),
     @html.header(class="section-heading", [
       @html.div([
@@ -2069,6 +2080,80 @@ fn offline_view(
     } else {
       @html.nothing
     },
+    @html.div(
+      class=if single {
+        "offline-order-layout single-order"
+      } else if state.audience == CustomerCommerce {
+        "offline-order-layout customer-orders"
+      } else {
+        "offline-order-layout"
+      },
+      [
+        if single {
+          @html.nothing
+        } else {
+          @html.nav(
+            class="offline-order-list",
+            attrs=@html.Attrs::build().aria_label(
+              copy(state.locale, "Commercial orders", "商务订单"),
+            ),
+            [
+              for order in state.orders => {
+                @html.button(
+                  type_="button",
+                  class=if selected.map_or(false, value => {
+                      value.order_id == order.order_id
+                    }) {
+                    "offline-order-item is-active"
+                  } else {
+                    "offline-order-item"
+                  },
+                  on_click=command(emit, SelectOrder(order.order_id)),
+                  [
+                    @html.strong(order.order_id),
+                    @html.span(technical_order_status(state.locale, order)),
+                    @html.small(
+                      "\{order.selected_service_code} · \{order.selected_sla_code}",
+                    ),
+                  ],
+                )
+              }
+            ],
+          )
+        },
+        match selected {
+          Some(order) => order_detail(state, emit, order)
+          None if state.selected_order_id is Some(_) =>
+            @html.div(class="empty-state", [
+              @html.h3(
+                copy(state.locale, "Order unavailable", "订单暂不可用"),
+              ),
+              @html.p(
+                copy(
+                  state.locale,
+                  "Refresh or choose another order.",
+                  "请刷新或选择其他订单。",
+                ),
+              ),
+            ])
+          None =>
+            @html.div(class="empty-state", [
+              @html.h3(
+                copy(
+                  state.locale,
+                  "No commercial orders yet",
+                  "暂无商务订单",
+                ),
+              ),
+              if state.audience == CustomerCommerce {
+                create_order_form(state, emit)
+              } else {
+                @html.span("")
+              },
+            ])
+        },
+      ],
+    ),
     if state.audience == CustomerCommerce && selected is Some(_) {
       @html.details(class="offline-new-order", [
         @html.summary(
@@ -2079,67 +2164,6 @@ fn offline_view(
     } else {
       @html.nothing
     },
-    @html.div(class="offline-order-layout", [
-      @html.nav(
-        class="offline-order-list",
-        attrs=@html.Attrs::build().aria_label(
-          copy(state.locale, "Commercial orders", "商务订单"),
-        ),
-        [
-          for order in state.orders => {
-            @html.button(
-              type_="button",
-              class=if selected.map_or(false, value => {
-                  value.order_id == order.order_id
-                }) {
-                "offline-order-item is-active"
-              } else {
-                "offline-order-item"
-              },
-              on_click=command(emit, SelectOrder(order.order_id)),
-              [
-                @html.strong(order.order_id),
-                @html.span(technical_order_status(state.locale, order)),
-                @html.small(
-                  "\{order.selected_service_code} · \{order.selected_sla_code}",
-                ),
-              ],
-            )
-          }
-        ],
-      ),
-      match selected {
-        Some(order) => order_detail(state, emit, order)
-        None if state.selected_order_id is Some(_) =>
-          @html.div(class="empty-state", [
-            @html.h3(
-              copy(state.locale, "Order unavailable", "订单暂不可用"),
-            ),
-            @html.p(
-              copy(
-                state.locale,
-                "Refresh or choose another order.",
-                "请刷新或选择其他订单。",
-              ),
-            ),
-          ])
-        None =>
-          @html.div(class="empty-state", [
-            @html.h3(
-              copy(
-                state.locale,
-                "No commercial orders yet",
-                "暂无商务订单",
-              ),
-            ),
-            if state.audience == CustomerCommerce {
-              create_order_form(state, emit)
-            } else {
-              @html.span("")
-            },
-          ])
-      },
-    ]),
     commerce_confirmation(state, emit),
   ])
 }

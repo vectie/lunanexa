@@ -285,277 +285,272 @@ fn machine_card(
   let scheduled = state.now_unix_ms > 0L &&
     state.now_unix_ms < machine.starts_unix_ms
   let active_access = machine.state == Active && !expired && !scheduled
-  @html.article(class="machine-access-card", [
-    @html.div(class="machine-heading", [
-      @html.div([
-        @html.p(
-          class="machine-eyebrow",
-          machine_message(state.locale, LabelEXCLUSIVEMACHINE),
-        ),
+  let offered = machine.credential_handoff.state is (Available | Recoverable)
+  let access_until = redeemed
+    .map_or(machine.credential_handoff.valid_until_unix_ms, value => {
+      value.valid_until_unix_ms
+    })
+    .min(machine.expires_unix_ms)
+  let can_retrieve = active_access &&
+    offered &&
+    state.now_unix_ms < access_until &&
+    !machine.credential_handoff.raw_secret_included &&
+    !redeemed.map_or(false, value => value.raw_secret_included)
+  @html.article(
+    class="machine-access-card",
+    attrs=@html.Attrs::build().aria_label(
+      machine_message(state.locale, LabelEXCLUSIVEMACHINE) +
+      " · " +
+      machine.machine_ref,
+    ),
+    [
+      @html.div(class="machine-heading", [
         @html.h3(machine.machine_ref),
-      ]),
-      @html.span(
-        class="machine-state",
-        match machine.state {
-          Active if expired => machine_message(state.locale, LabelExpired)
-          Active if scheduled => machine_message(state.locale, LabelReserved)
-          _ => state_label(state.locale, machine.state)
-        },
-      ),
-    ]),
-    @html.dl(class="machine-facts", [
-      @html.div([
-        @html.dt(machine_message(state.locale, LabelLivestatus)),
-        @html.dd(reachability_label(state.locale, machine.reachability)),
-      ]),
-      @html.div([
-        @html.dt(machine_message(state.locale, LabelUsername)),
-        @html.dd(machine.username),
-      ]),
-      @html.div([
-        @html.dt(machine_message(state.locale, LabelAccessprofile)),
-        @html.dd(machine_message(state.locale, LabelFullmachineSSH)),
-      ]),
-      @html.div([
-        @html.dt(machine_message(state.locale, MachineTime)),
-        @html.dd(
-          class="machine-mono",
-          remaining_label(
-            state.locale,
-            machine.expires_unix_ms,
-            state.now_unix_ms,
-          ),
-        ),
-      ]),
-      @html.div([
-        @html.dt(machine_message(state.locale, LabelCredentialhandoff)),
-        @html.dd(
-          if expired {
-            machine_message(state.locale, LabelExpired)
-          } else if machine.state == Active && scheduled {
-            machine_message(state.locale, CredentialPreparation)
-          } else if active_access &&
-            machine.credential_handoff.confirmed_unix_ms is Some(_) {
-            copy(
-              state.locale,
-              "Connection confirmed by you",
-              "本人已确认连接",
-            )
-          } else {
-            handoff_label(state.locale, machine.credential_handoff)
+        @html.span(
+          class="machine-state",
+          match machine.state {
+            Active if expired => machine_message(state.locale, LabelExpired)
+            Active if scheduled => machine_message(state.locale, LabelReserved)
+            _ => state_label(state.locale, machine.state)
           },
         ),
       ]),
-      if active_access &&
-        (
-          machine.credential_handoff.state == Available ||
-          machine.credential_handoff.state == Recoverable
-        ) {
+      @html.dl(class="machine-facts", [
         @html.div([
-          @html.dt(machine_message(state.locale, HandoffTime)),
+          @html.dt(machine_message(state.locale, LabelLivestatus)),
+          @html.dd(reachability_label(state.locale, machine.reachability)),
+        ]),
+        @html.div([
+          @html.dt(machine_message(state.locale, MachineTime)),
           @html.dd(
+            class="machine-mono",
             remaining_label(
               state.locale,
-              match redeemed {
-                Some(access) => access.valid_until_unix_ms
-                None => machine.credential_handoff.valid_until_unix_ms
-              },
+              machine.expires_unix_ms,
               state.now_unix_ms,
             ),
           ),
-          @html.dd(machine_message(state.locale, HandoffLimit)),
+        ]),
+        @html.div([
+          @html.dt(machine_message(state.locale, LabelCredentialhandoff)),
+          @html.dd(
+            if expired {
+              machine_message(state.locale, LabelExpired)
+            } else if machine.state == Active && scheduled {
+              machine_message(state.locale, CredentialPreparation)
+            } else if active_access && offered && !can_retrieve {
+              machine_message(state.locale, LabelStatuspending)
+            } else if active_access &&
+              machine.credential_handoff.confirmed_unix_ms is Some(_) {
+              copy(
+                state.locale,
+                "Connection confirmed by you",
+                "本人已确认连接",
+              )
+            } else {
+              handoff_label(state.locale, machine.credential_handoff)
+            },
+          ),
+        ]),
+        if active_access && offered {
+          @html.div([
+            @html.dt(machine_message(state.locale, HandoffTime)),
+            @html.dd(
+              remaining_label(state.locale, access_until, state.now_unix_ms),
+            ),
+          ])
+        } else {
+          @html.nothing
+        },
+        if !active_access {
+          @html.div([
+            @html.dt(machine_message(state.locale, LabelCleanupsupport)),
+            @html.dd(cleanup_label(state.locale, machine.state)),
+          ])
+        } else {
+          @html.nothing
+        },
+      ]),
+      if redeemed is Some(access) && can_retrieve {
+        @html.section(class="handoff-panel", [
+          @html.strong(machine_message(state.locale, LabelSSHaccessdetails)),
+          match
+            safe_connection_command(
+              machine.username,
+              access.host_alias,
+              access.ssh_port,
+            ) {
+            Some(connection) =>
+              @html.div([
+                @html.code(connection),
+                copy_detail(
+                  state.locale,
+                  emit,
+                  connection,
+                  machine_message(state.locale, CopyConnection),
+                ),
+              ])
+            None => @html.p(machine_message(state.locale, InvalidConnection))
+          },
+          @html.a(
+            class="issuer-link",
+            href=access.issuer_redirect_url,
+            machine_message(state.locale, ContinueToIssuer),
+          ),
+          @html.div([
+            @html.code(
+              machine_message(state.locale, LabelHostkey) +
+              " · " +
+              access.host_key_fingerprint,
+            ),
+            copy_detail(
+              state.locale,
+              emit,
+              access.host_key_fingerprint,
+              machine_message(state.locale, CopyFingerprint),
+            ),
+          ]),
+          @html.details(class="machine-next-steps", [
+            @html.summary(machine_message(state.locale, LabelAccessprofile)),
+            @html.dl(class="credential-details", [
+              @html.div([
+                @html.dt(machine_message(state.locale, LabelHost)),
+                @html.dd(access.host_alias),
+                @html.dd(
+                  copy_detail(
+                    state.locale,
+                    emit,
+                    access.host_alias,
+                    machine_message(state.locale, CopyHost),
+                  ),
+                ),
+              ]),
+              @html.div([
+                @html.dt(machine_message(state.locale, LabelPort)),
+                @html.dd(access.ssh_port.to_string()),
+                @html.dd(
+                  copy_detail(
+                    state.locale,
+                    emit,
+                    access.ssh_port.to_string(),
+                    machine_message(state.locale, CopyPort),
+                  ),
+                ),
+              ]),
+              @html.div([
+                @html.dt(machine_message(state.locale, LabelUsername)),
+                @html.dd(machine.username),
+                @html.dd(
+                  copy_detail(
+                    state.locale,
+                    emit,
+                    machine.username,
+                    machine_message(state.locale, CopyUsername),
+                  ),
+                ),
+              ]),
+            ]),
+          ]),
+          next_steps(state, emit, machine, access),
+        ])
+      } else if can_retrieve {
+        @html.section(class="handoff-panel", [
+          @html.strong(
+            if machine.credential_handoff.state == Recoverable {
+              machine_message(state.locale, RecoverableDetailsHeading)
+            } else {
+              machine_message(state.locale, LabelAccessisready)
+            },
+          ),
+          @html.p(
+            machine_message(
+              state.locale,
+              if machine.credential_handoff.state == Recoverable {
+                RecoveryExplanation
+              } else {
+                RedemptionExplanation
+              },
+            ),
+          ),
+          @html.button(
+            type_="button",
+            class="redeem-button",
+            disabled=state.loading || state.refreshing,
+            on_click=command(
+              emit,
+              RedeemCredential(machine.lease_ref, machine.generation),
+            ),
+            if machine.credential_handoff.state == Recoverable {
+              machine_message(state.locale, LabelRecoveraccessdetails)
+            } else {
+              machine_message(state.locale, LabelRedeemSSHaccess)
+            },
+          ),
+        ])
+      } else if active_access && offered {
+        @html.p(
+          class="machine-muted",
+          copy(
+            state.locale,
+            "Refresh access to check whether SSH details are available.",
+            "请刷新查看 SSH 凭据是否可领取。",
+          ),
+        )
+      } else if active_access && machine.credential_handoff.state == Closed {
+        @html.p(
+          class="machine-muted",
+          machine_message(state.locale, HandoffUnavailableExplanation),
+        )
+      } else {
+        @html.nothing
+      },
+      if can_retrieve &&
+        machine.credential_handoff.confirmed_unix_ms is None &&
+        (machine.credential_handoff.state == Recoverable || redeemed is Some(_)) {
+        @html.button(
+          type_="button",
+          class="quiet-button",
+          disabled=state.loading || state.refreshing,
+          on_click=command(
+            emit,
+            ConfirmConnection(machine.lease_ref, machine.generation),
+          ),
+          copy(state.locale, "I connected successfully", "我已成功连接"),
+        )
+      } else {
+        @html.nothing
+      },
+      if active_access {
+        @html.details(class="machine-next-steps", [
+          @html.summary(machine_message(state.locale, LeaseHelp)),
+          @html.p(machine_message(state.locale, LabelFullmachineSSH)),
+          @html.p(machine_message(state.locale, HandoffLimit)),
+          @html.p(machine_message(state.locale, ExpiryConsequences)),
+          @html.p(machine_message(state.locale, ContinuedAccess)),
         ])
       } else {
         @html.nothing
       },
-      @html.div([
-        @html.dt(machine_message(state.locale, LabelCleanupsupport)),
-        @html.dd(cleanup_label(state.locale, machine.state)),
-      ]),
-    ]),
-    if active_access {
-      @html.details(class="machine-next-steps", [
-        @html.summary(machine_message(state.locale, LeaseHelp)),
-        @html.p(machine_message(state.locale, ExpiryConsequences)),
-        @html.p(machine_message(state.locale, ContinuedAccess)),
-      ])
-    } else {
-      @html.nothing
-    },
-    if redeemed is Some(access) &&
-      active_access &&
-      access.valid_until_unix_ms > state.now_unix_ms &&
-      !access.raw_secret_included &&
-      (
-        machine.credential_handoff.state == Available ||
-        machine.credential_handoff.state == Recoverable
-      ) {
-      @html.section(class="handoff-panel", [
-        @html.strong(machine_message(state.locale, LabelSSHaccessdetails)),
-        @html.dl(class="credential-details", [
-          @html.div([
-            @html.dt(machine_message(state.locale, LabelHost)),
-            @html.dd(access.host_alias),
-            @html.dd(
-              copy_detail(
-                state.locale,
-                emit,
-                access.host_alias,
-                machine_message(state.locale, CopyHost),
-              ),
-            ),
-          ]),
-          @html.div([
-            @html.dt(machine_message(state.locale, LabelPort)),
-            @html.dd(access.ssh_port.to_string()),
-            @html.dd(
-              copy_detail(
-                state.locale,
-                emit,
-                access.ssh_port.to_string(),
-                machine_message(state.locale, CopyPort),
-              ),
-            ),
-          ]),
-          @html.div([
-            @html.dt(machine_message(state.locale, LabelUsername)),
-            @html.dd(machine.username),
-            @html.dd(
-              copy_detail(
-                state.locale,
-                emit,
-                machine.username,
-                machine_message(state.locale, CopyUsername),
-              ),
-            ),
-          ]),
-          @html.div([
-            @html.dt(machine_message(state.locale, LabelHostkey)),
-            @html.dd(class="machine-mono", access.host_key_fingerprint),
-          ]),
-        ]),
-        copy_detail(
-          state.locale,
-          emit,
-          access.host_key_fingerprint,
-          machine_message(state.locale, CopyFingerprint),
-        ),
-        match
-          safe_connection_command(
-            machine.username,
-            access.host_alias,
-            access.ssh_port,
-          ) {
-          Some(connection) =>
-            @html.div([
-              @html.code(connection),
-              copy_detail(
-                state.locale,
-                emit,
-                connection,
-                machine_message(state.locale, CopyConnection),
-              ),
-            ])
-          None => @html.p(machine_message(state.locale, InvalidConnection))
-        },
-        @html.a(
-          class="issuer-link",
-          href=access.issuer_redirect_url,
-          machine_message(state.locale, ContinueToIssuer),
-        ),
-        next_steps(state, emit, machine, access),
-      ])
-    } else if active_access &&
-      machine.credential_handoff.valid_until_unix_ms > state.now_unix_ms &&
-      (
-        redeemed is None ||
-        (
-          redeemed is Some({ valid_until_unix_ms, .. }) &&
-          valid_until_unix_ms > state.now_unix_ms
-        )
-      ) &&
-      (
-        machine.credential_handoff.state == Available ||
-        machine.credential_handoff.state == Recoverable
-      ) {
-      @html.section(class="handoff-panel", [
-        @html.strong(
-          if machine.credential_handoff.state == Recoverable {
-            machine_message(state.locale, RecoverableDetailsHeading)
-          } else {
-            machine_message(state.locale, LabelAccessisready)
-          },
-        ),
+      if machine.can_terminate && !(machine.state == Active && expired) {
+        if state.confirmation_lease_ref == Some(machine.lease_ref) {
+          termination_panel(state, emit, machine)
+        } else {
+          @html.details(class="machine-next-steps", [
+            @html.summary(copy(state.locale, "Manage access", "管理访问")),
+            termination_panel(state, emit, machine),
+          ])
+        }
+      } else if machine.state
+        is (Expiring | Draining | RevokingAccess | Sanitizing) {
         @html.p(
-          machine_message(
-            state.locale,
-            if machine.credential_handoff.state == Recoverable {
-              RecoveryExplanation
-            } else {
-              RedemptionExplanation
-            },
-          ),
-        ),
-        @html.button(
-          type_="button",
-          class="redeem-button",
-          disabled=state.loading || state.refreshing,
-          on_click=command(
-            emit,
-            RedeemCredential(machine.lease_ref, machine.generation),
-          ),
-          if machine.credential_handoff.state == Recoverable {
-            machine_message(state.locale, LabelRecoveraccessdetails)
-          } else {
-            machine_message(state.locale, LabelRedeemSSHaccess)
-          },
-        ),
-      ])
-    } else if active_access && machine.credential_handoff.state == Closed {
-      @html.p(
-        class="machine-muted",
-        machine_message(state.locale, HandoffUnavailableExplanation),
-      )
-    } else {
-      @html.nothing
-    },
-    if active_access &&
-      machine.credential_handoff.confirmed_unix_ms is None &&
-      machine.credential_handoff.valid_until_unix_ms > state.now_unix_ms &&
-      (
-        machine.credential_handoff.state == Recoverable ||
-        (
-          machine.credential_handoff.state == Available &&
-          redeemed is Some(access) &&
-          access.valid_until_unix_ms > state.now_unix_ms &&
-          !access.raw_secret_included
+          class="machine-muted",
+          machine_message(state.locale, AccessClosingExplanation),
         )
-      ) {
-      @html.button(
-        type_="button",
-        class="quiet-button",
-        disabled=state.loading || state.refreshing,
-        on_click=command(
-          emit,
-          ConfirmConnection(machine.lease_ref, machine.generation),
-        ),
-        copy(state.locale, "I connected successfully", "我已成功连接"),
-      )
-    } else {
-      @html.nothing
-    },
-    if machine.can_terminate && !(machine.state == Active && expired) {
-      termination_panel(state, emit, machine)
-    } else if machine.state
-      is (Expiring | Draining | RevokingAccess | Sanitizing) {
-      @html.p(
-        class="machine-muted",
-        machine_message(state.locale, AccessClosingExplanation),
-      )
-    } else {
-      @html.nothing
-    },
-  ])
+      } else {
+        @html.nothing
+      },
+    ],
+  )
 }
 
 ///|
@@ -568,7 +563,9 @@ fn machine_access_view(
     None => state.machines
   }
   let stylesheet =
-    #|.machine-access-view{display:grid;gap:1rem}.machine-access-intro{display:flex;justify-content:space-between;gap:1rem;align-items:end}.machine-access-intro h2{margin:0}.machine-access-intro p{max-width:48rem;margin:.35rem 0 0;color:var(--muted,#64748b)}.machine-count{padding:.28rem .55rem;border:1px solid var(--line,#d6dde4);border-radius:999px}.machine-access-list{display:grid;gap:.85rem}.machine-access-card{display:grid;gap:1rem;padding:1.15rem;border:1px solid var(--line,#d6dde4);border-radius:.8rem;background:var(--panel,#fff)}.machine-heading{display:flex;justify-content:space-between;gap:1rem;align-items:start}.machine-heading h3{margin:.15rem 0 0}.machine-eyebrow{margin:0;color:var(--mint,#168363);font-size:.68rem;font-weight:850;letter-spacing:.08em}.machine-state{padding:.3rem .55rem;border:1px solid var(--line,#d6dde4);border-radius:999px;color:var(--amber,#9a6700)}.machine-facts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.6rem;margin:0}.machine-facts>div{padding:.75rem;border:1px solid var(--line,#d6dde4);border-radius:.6rem}.machine-facts dt,.credential-details dt{color:var(--muted,#64748b);font-size:.68rem}.machine-facts dd,.credential-details dd{margin:.2rem 0 0;overflow-wrap:anywhere}.machine-mono,.machine-access-card code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}.handoff-panel,.termination-panel{padding:.85rem;border-left:3px solid var(--mint,#168363);background:rgba(22,131,99,.08)}.credential-details{display:grid;grid-template-columns:2fr 1fr 4fr;gap:.6rem}.handoff-panel p,.termination-panel p,.machine-muted{color:var(--muted,#64748b)}.termination-panel{border-left-color:#d85b5b;background:rgba(216,91,91,.08);display:grid;gap:.55rem}.termination-panel p{margin:0}.termination-panel input{min-height:2.75rem;padding:.6rem .7rem;border:1px solid var(--line,#d6dde4);border-radius:.45rem;background:var(--bg,#fff);color:inherit}.termination-actions{display:flex;justify-content:flex-end;gap:.5rem}.danger-button,.quiet-button,.redeem-button{min-height:2.75rem;padding:.6rem .85rem;border:1px solid #d85b5b;border-radius:.5rem;background:#d85b5b;color:#fff;font:inherit;font-weight:800;cursor:pointer}.redeem-button{border-color:var(--mint,#168363);background:var(--mint,#168363)}.danger-button:disabled,.redeem-button:disabled{opacity:.45;cursor:not-allowed}.quiet-button{border-color:var(--line,#d6dde4);background:transparent;color:inherit}.machine-empty{padding:1rem;border:1px dashed var(--line,#d6dde4);border-radius:.7rem;color:var(--muted,#64748b)}@media(max-width:70rem){.machine-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:38rem){.machine-access-intro,.machine-heading{align-items:stretch;flex-direction:column}.machine-facts,.credential-details{grid-template-columns:1fr}.termination-actions{display:grid}}@media(prefers-reduced-motion:reduce){.machine-access-view *{transition:none!important;animation:none!important}}
+    #|.machine-access-view,.machine-access-list,.machine-access-card,.handoff-panel,.termination-panel{display:grid;min-width:0;gap:1rem}.machine-access-intro,.machine-heading,.termination-actions{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}.machine-access-intro h2,.machine-heading h3{margin:0;overflow-wrap:anywhere}.machine-access-intro>div:first-child,.machine-heading h3{margin-right:auto}.machine-access-card{border-top:1px solid var(--line,#d6dde4);padding:1rem 0}.machine-state{font-weight:600}.machine-facts,.credential-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));margin:0;gap:.75rem}.machine-facts dt,.credential-details dt,.machine-access-card p,.machine-muted,.machine-empty{color:var(--muted,#526475)}.machine-facts dt,.credential-details dt{font-size:.875rem}.machine-facts dd,.credential-details dd{font-variant-numeric:tabular-nums;margin:.25rem 0 0;overflow-wrap:anywhere}
+    #|.machine-access-card code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}.machine-access-card :is(summary,button,a){min-height:44px;cursor:pointer}.machine-access-card summary{padding:.65rem 0}.machine-access-card :focus-visible{outline:2px solid var(--mint,#126955);outline-offset:3px}.handoff-panel,.termination-panel{gap:.65rem}.handoff-panel p,.termination-panel p{margin:0}.handoff-panel>div{display:flex;align-items:center;gap:.5rem;justify-content:space-between}.machine-access-card .issuer-link{display:inline-flex;align-items:center;justify-self:start;color:var(--mint,#126955)}.machine-access-card .termination-panel input{min-height:44px;padding:.6rem .7rem;border:1px solid var(--line,#d6dde4);border-radius:.45rem;background:var(--bg,#fff);color:inherit}
+    #|.machine-access-view :is(.danger-button,.quiet-button,.redeem-button){min-height:44px;justify-self:start;padding:.6rem .85rem;border:1px solid var(--line,#d6dde4);border-radius:.5rem;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}.machine-access-view .danger-button{border-color:#d85b5b}.machine-access-view .redeem-button{background:var(--mint,#126955);border-color:transparent;color:var(--bg,#fff)}.machine-access-view button:disabled{opacity:.5;cursor:default}.machine-access-view summary:hover,.machine-access-view button:enabled:hover{text-decoration:underline;text-underline-offset:3px}@media(max-width:38rem){.machine-facts,.credential-details{grid-template-columns:repeat(2,minmax(0,1fr))}.termination-actions{display:grid}.machine-access-card,.machine-access-view{gap:.65rem}}
   @html.section(class="machine-access-view", [
     @html.style_tag(stylesheet),
     @html.style_tag(@controls.styles()),
@@ -609,8 +606,10 @@ fn machine_access_view(
         )
       None => @html.nothing
     },
-    if machines.is_empty() {
-      if state.loading || state.refreshing || state.refresh_error is Some(_) {
+    if state.refresh_error is Some(_) || state.refreshing {
+      @html.nothing
+    } else if machines.is_empty() {
+      if state.loading {
         @html.nothing
       } else {
         @html.p(

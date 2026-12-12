@@ -114,7 +114,10 @@ fn list_label(locale : @i18n.Locale, kind : OperatorList) -> String {
     AccessGrants => localized(locale, "Access grants", "访问授权")
     AccessRecords => localized(locale, "Company access", "企业权限")
     AuditEvents => localized(locale, "Audit events", "审计事件")
-    RequestReceipts => localized(locale, "Request receipts", "请求回执")
+    RequestReceipts =>
+      localized(
+        locale, "Request receipts or issue reference", "请求回执或问题编号",
+      )
     ModelRegistry => localized(locale, "Registered models", "已登记模型")
     ServiceCatalog => localized(locale, "Service templates", "服务模板")
     WorkspaceLeases => localized(locale, "Workspace leases", "工作区租约")

@@ -137,14 +137,16 @@ fn retry_quick_deployment_read(
 ///|
 fn poll_quick_deployment(
   model : AppModel,
-  operation_id : String,
+  timer_id : String,
   credential : String,
   emit : @rabbita.Emit[AppMessage],
 ) -> (AppModel, @rabbita.Cmd) {
   guard model.console.route == Catalog &&
     model.console.operator_authenticated &&
     model.credential == credential &&
-    model.console.quick_deployment_check is QuickDeploymentResolved &&
+    model.console.quick_deployment_check
+    is QuickDeploymentWaiting(operation_id, active_timer) &&
+    timer_id == active_timer &&
     model.console.service_deployments
     .iter()
     .find_first(row => {
@@ -205,17 +207,30 @@ fn apply_quick_deployment_result(
       })
     None => [operation, ..rows]
   }
-  let next = { ..next, console: { ..next.console, service_deployments, }, }
-  let poll = if state.route == Catalog &&
-    operation.state is (Planned | Reconciling) &&
+  // A timer belongs to one observed response. Re-entering the catalog
+  // checks that response immediately and invalidates its older timer.
+  let waiting = operation.state is (Planned | Reconciling) &&
     operation.plan.template.map_or(false, template => {
       current_unix_ms() <
       operation.created_unix_ms + template.rollout.readiness_timeout_ms + 30000L
-    }) {
-    @rabbita.perform(
-      _ => emit(QuickDeploymentPollDue(operation.operation_id, credential)),
-      async fn() noraise { @async.sleep(5000) },
-    )
+    })
+  let check : @ui.QuickDeploymentCheck = if waiting {
+    QuickDeploymentWaiting(operation.operation_id, id)
+  } else {
+    QuickDeploymentResolved
+  }
+  let next = {
+    ..next,
+    console: {
+      ..next.console,
+      service_deployments,
+      quick_deployment_check: check,
+    },
+  }
+  let poll = if waiting && state.route == Catalog {
+    @rabbita.perform(_ => emit(QuickDeploymentPollDue(id, credential)), async fn() noraise {
+      @async.sleep(5000)
+    })
   } else {
     @rabbita.none
   }

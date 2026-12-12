@@ -83,8 +83,8 @@
       "source": "ui/console.mbt",
       "helper": "localized",
       "route": "HostedApis",
-      "en": "Third-party APIs",
-      "zh": "第三方 API"
+      "en": "Providers",
+      "zh": "供应方"
     },
     {
       "page_ids": [
@@ -142,12 +142,34 @@
     },
     {
       "page_ids": [
+        "client-api",
+        "enterprise-portal-day-one"
+      ],
+      "source": "ui/enterprise/enterprise.mbt",
+      "catalog": "ui/enterprise/copy_catalog.mbt",
+      "message": "Models",
+      "renderer": "enterprise_copy",
+      "route": "Models",
+      "en": "Models",
+      "zh": "模型"
+    },
+    {
+      "page_ids": [
         "client-api"
       ],
       "source": "ui/enterprise/key_cards.mbt",
-      "binding": "on_click=command(emit, if shared { OpenSharedTrialApiKey(model) } else { CreateModelApiKey(model) })",
+      "binding": "on_click=command(emit, if hosted { CreateHostedApiKey(model) } else if shared { OpenSharedTrialApiKey(model) } else { CreateModelApiKey(model) })",
       "en": "Create API key",
       "zh": "创建 API 密钥"
+    },
+    {
+      "page_ids": [
+        "client-api"
+      ],
+      "source": "ui/enterprise/key_cards.mbt",
+      "binding": "on_click=command(emit, ModelDesk(ShowQr(model, shared)))",
+      "en": "Connection QR",
+      "zh": "连接二维码"
     },
     {
       "page_ids": [
@@ -156,8 +178,28 @@
       "source": "ui/console.mbt",
       "helper": "localized",
       "route": "Overview",
-      "en": "Overview",
-      "zh": "概览"
+      "en": "Tasks",
+      "zh": "待办"
+    },
+    {
+      "page_ids": [
+        "operator-console"
+      ],
+      "source": "ui/console.mbt",
+      "helper": "localized",
+      "route": "Deployments",
+      "en": "Running services",
+      "zh": "运行服务"
+    },
+    {
+      "page_ids": [
+        "operator-console"
+      ],
+      "source": "ui/console.mbt",
+      "helper": "localized",
+      "route": "Models",
+      "en": "Model library",
+      "zh": "模型库"
     },
     {
       "page_ids": [
@@ -166,8 +208,8 @@
       "source": "ui/console.mbt",
       "helper": "localized",
       "route": "Users",
-      "en": "Users & access",
-      "zh": "用户与访问权限"
+      "en": "Users",
+      "zh": "用户"
     },
     {
       "page_ids": [
@@ -217,7 +259,7 @@
         "operator-console"
       ],
       "source": "ui/enterprise/applications.mbt",
-      "binding": "_ => SelectWebIde(id)",
+      "binding": "_ => (SelectWebIde(id), copy(state.locale, \"View access requirements\", \"查看开通条件\"))",
       "en": "View access requirements",
       "zh": "查看开通条件"
     },
@@ -264,14 +306,14 @@
       "message": "MyMachine",
       "renderer": "enterprise_copy",
       "route": "MachineAccess",
-      "en": "IaaS · Compute",
-      "zh": "IaaS · 算力实例"
+      "en": "Compute",
+      "zh": "算力"
     },
     {
       "page_ids": [
         "daily-operations"
       ],
-      "source": "ui/enterprise/enterprise.mbt",
+      "source": "ui/enterprise/notification_navigation.mbt",
       "catalog": "ui/enterprise/copy_catalog.mbt",
       "message": "MarkAsRead",
       "renderer": "enterprise_copy",

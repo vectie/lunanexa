@@ -330,11 +330,15 @@ pub async fn FileStore::assignments(
 ///|
 pub async fn FileStore::audit_events(
   self : FileStore,
+  limit? : Int32,
 ) -> Array[@contracts.AuditEvent] {
   self.mutex.acquire()
-  let values = self.state.audit_events()
-  self.mutex.release()
-  values
+  defer self.mutex.release()
+  let records = self.state.audits
+  match limit {
+    Some(count) => records[(records.length() - count.max(0)).max(0):].to_owned()
+    None => self.state.audit_events()
+  }
 }
 
 ///|

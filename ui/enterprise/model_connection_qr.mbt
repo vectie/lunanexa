@@ -1,6 +1,7 @@
 ///|
 #derive(Eq)
 pub(all) struct ModelConnectionImport {
+  shared : Bool?
   model : String
   secret : String
   key_id : String?
@@ -139,9 +140,7 @@ fn model_connection_qr_dialog(
   guard state.model_connection_import is Some(value) else {
     return @html.nothing
   }
-  let eligible_keys = state.api_keys.filter(key => {
-    connection_key_eligible(state, value.model, key)
-  })
+  let eligible_keys = state.api_keys.filter(key => value.accepts(state, key))
   let selected_key = eligible_keys
     .iter()
     .find_first(key => value.key_id == Some(key.key_id))
@@ -157,7 +156,7 @@ fn model_connection_qr_dialog(
   }
   @html.div(class="modal-backdrop", [
     @html.section(
-      class="confirmation-dialog account-dialog",
+      class="confirmation-dialog account-dialog desk-qr",
       attrs=@html.Attrs::build()
         .role("dialog")
         .aria_modal("true")
@@ -222,8 +221,14 @@ fn model_connection_qr_dialog(
         } else {
           @html.nothing
         },
-        model_connection_value(state.locale, "API Base URL", base_url, emit),
-        model_connection_value(state.locale, "Model ID", value.model, emit),
+        if value.shared is None {
+          @html.div(class="desk-qr-legacy", [
+            model_connection_value(state.locale, "API Base URL", base_url, emit),
+            model_connection_value(state.locale, "Model ID", value.model, emit),
+          ])
+        } else {
+          @html.nothing
+        },
         if selected_key is Some(_) {
           model_connection_qr(
             state,
@@ -283,6 +288,27 @@ fn connection_key_active(
   key.revoked_unix_ms is None &&
   key.expires_unix_ms > state.machine_access.now_unix_ms &&
   (key.allowed_models.is_empty() || key.allowed_models.contains(model))
+}
+
+///|
+fn ModelConnectionImport::accepts(
+  self : ModelConnectionImport,
+  state : EnterpriseState,
+  key : ApiCredentialView,
+) -> Bool {
+  guard connection_key_eligible(state, self.model, key) else { return false }
+  match self.shared {
+    None => true
+    Some(shared) =>
+      company_key_covers(state, self.model, key) &&
+      key.serves(self.model, shared) &&
+      (!shared || key.maximum_requests == 0L) &&
+      (if shared {
+        shared_text_alias(state, self.model)
+      } else {
+        company_model_alias(state, self.model)
+      })
+  }
 }
 
 ///|

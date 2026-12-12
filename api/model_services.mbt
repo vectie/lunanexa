@@ -938,5 +938,8 @@ async fn ApiService::model_service_operator_view(
 fn company_restore_transition(
   requested : Int64,
 ) -> @deployment.ServiceTransition {
-  { kind: Starting, deadline_unix_ms: requested + 600000L, }
+  {
+    kind: Starting,
+    deadline_unix_ms: requested + model_service_progress_window_ms,
+  }
 }

@@ -66,7 +66,8 @@ fn model_connection_value(
   emit : @rabbita.Emit[EnterpriseMessage]?,
 ) -> @rabbita.Html {
   @html.div(class="connection-value", [
-    @html.p([@html.strong(label + ": "), @html.code(value)]),
+    @html.span(label),
+    @html.code(value),
     @controls.icon_button(
       Copy,
       copy(locale, "Copy ", "复制") + label,
@@ -100,8 +101,137 @@ fn model_connection_example(
 }
 
 ///|
-fn model_connection_guides(
+fn client_picker(
   locale : @i18n.Locale,
+  client : ConnectionClient,
+  emit : @rabbita.Emit[EnterpriseMessage]?,
+) -> @rabbita.Html {
+  @html.label(class="desk-picker", [
+    @html.span(copy(locale, "Client", "客户端")),
+    @html.select(
+      on_change=text_command(emit, value => {
+        ModelDesk(
+          ChooseClient(
+            match value {
+              "workbuddy" => WorkBuddy
+              "trae" => Trae
+              _ => OpenAI
+            },
+          ),
+        )
+      }),
+      [
+        @html.option(value="api", selected=client == OpenAI, "OpenAI API"),
+        @html.option(
+          value="workbuddy",
+          selected=client == WorkBuddy,
+          "WorkBuddy",
+        ),
+        @html.option(value="trae", selected=client == Trae, "TRAE"),
+      ],
+    ),
+  ])
+}
+
+///|
+fn client_settings(
+  locale : @i18n.Locale,
+  client : ConnectionClient,
+  window : Int32?,
+  limits : ClientLimits?,
+  emit : @rabbita.Emit[EnterpriseMessage]?,
+) -> @rabbita.Html {
+  let output = suggested_output(window, limits)
+  let image = limits.map_or(false, profile => profile.image)
+  let endpoint = public_maas_base_url() + "/chat/completions"
+  @html.div(class="desk-fields", [
+    match client {
+      OpenAI =>
+        model_connection_value(locale, "Base URL", public_maas_base_url(), emit)
+      WorkBuddy =>
+        model_connection_value(
+          locale,
+          copy(locale, "Request URL", "请求地址"),
+          endpoint,
+          emit,
+        )
+      Trae =>
+        model_connection_value(
+          locale,
+          copy(locale, "Full request URL", "完整请求地址"),
+          endpoint,
+          emit,
+        )
+    },
+    if client != OpenAI {
+      @html.div(class="desk-client-options", [
+        @html.span("OpenAI Chat Completions"),
+        @html.span(
+          if client == WorkBuddy {
+            copy(locale, "Custom protocol: on", "自定义协议开启")
+          } else {
+            copy(locale, "Full URL: on", "完整 URL 开启")
+          },
+        ),
+        @html.span(
+          if image {
+            if client == Trae {
+              copy(locale, "Multimodal: on", "多模态开启")
+            } else {
+              copy(locale, "Image input on", "图片输入开启")
+            }
+          } else if client == Trae {
+            copy(locale, "Multimodal: off", "多模态关闭")
+          } else {
+            copy(locale, "Image input off", "图片输入关闭")
+          },
+        ),
+        if limits is Some({ tools: Some(enabled), .. }) {
+          @html.span(
+            if enabled {
+              copy(locale, "Tool calling on", "工具调用开启")
+            } else {
+              copy(locale, "Tool calling off", "工具调用关闭")
+            },
+          )
+        } else {
+          @html.nothing
+        },
+      ])
+    } else {
+      @html.nothing
+    },
+    if client == WorkBuddy && input_tokens(window, output) is Some(input) {
+      model_connection_value(
+        locale,
+        copy(locale, "Input tokens", "输入 Token"),
+        input.to_string(),
+        emit,
+      )
+    } else {
+      @html.nothing
+    },
+    if client != OpenAI {
+      model_connection_value(
+        locale,
+        if client == Trae {
+          copy(locale, "Context window · output", "上下文窗口 · 输出")
+        } else {
+          copy(locale, "Output tokens", "输出 Token")
+        },
+        output.to_string(),
+        emit,
+      )
+    } else {
+      @html.nothing
+    },
+  ])
+}
+
+///|
+fn connection_help(
+  locale : @i18n.Locale,
+  client : ConnectionClient,
   model : String,
   window : Int32?,
   limits : ClientLimits?,
@@ -109,109 +239,12 @@ fn model_connection_guides(
 ) -> @rabbita.Html {
   let base = public_maas_base_url()
   let output = suggested_output(window, limits)
-  let image = limits.map_or(false, profile => profile.image)
-  let full_url = base + "/chat/completions"
-  @html.div([
-    @controls.advanced(copy(locale, "WorkBuddy setup", "WorkBuddy 接入"), [
-      @html.p(
-        copy(
-          locale, "OpenAI Chat Completions · custom protocol on", "OpenAI Chat Completions · 开启自定义协议",
-        ),
-      ),
-      model_connection_value(
-        locale,
-        copy(locale, "Request URL", "请求地址"),
-        full_url,
-        emit,
-      ),
-      model_connection_value(locale, "Model ID", model, emit),
-      if input_tokens(window, output) is Some(input) {
-        model_connection_value(
-          locale,
-          copy(
-            locale, "Input tokens including formatting", "输入 Token（含格式开销）",
-          ),
-          input.to_string(),
-          emit,
-        )
-      } else {
-        @html.nothing
-      },
-      model_connection_value(
-        locale,
-        copy(locale, "Output tokens", "输出 Token"),
-        output.to_string(),
-        emit,
-      ),
-      @html.p(
-        if image {
-          copy(locale, "Image input on", "开启图片输入")
-        } else {
-          copy(locale, "Image input off", "关闭图片输入")
-        },
-      ),
-      if limits is Some({ tools: Some(true), .. }) {
-        @html.p(copy(locale, "Tool calling on", "开启工具调用"))
-      } else {
-        @html.nothing
-      },
-    ]),
-    @controls.advanced(
-      copy(
-        locale, "MoonDesk and OpenAI clients", "MoonDesk 与 OpenAI 兼容客户端",
-      ),
-      [
-        @html.p(
-          copy(
-            locale, "MoonDesk · scan your private connection QR.", "MoonDesk · 扫描私密连接二维码。",
-          ),
-        ),
-        model_connection_value(locale, "Base URL", base, emit),
-        model_connection_value(locale, "Model ID", model, emit),
-        @html.p(
-          copy(
-            locale, "DeepSeek Harness · choose OpenAI Chat Completions.", "DeepSeek Harness · 选择 OpenAI Chat Completions。",
-          ),
-        ),
-      ],
-    ),
-    @controls.advanced(copy(locale, "TRAE setup", "TRAE 接入"), [
-      @html.p(
-        copy(
-          locale, "Settings → Models → Add model → Custom model", "设置 → 模型 → 添加模型 → 自定义模型",
-        ),
-      ),
-      @html.p("OpenAI Chat Completions"),
-      @html.p(copy(locale, "Full URL: on", "完整 URL：开启")),
-      model_connection_value(
-        locale,
-        copy(locale, "Full request URL", "完整请求地址"),
-        full_url,
-        emit,
-      ),
-      model_connection_value(locale, "Model ID", model, emit),
-      model_connection_value(
-        locale,
-        copy(
-          locale, "Advanced → Context window → Output", "高级配置 → 上下文窗口 → 输出",
-        ),
-        output.to_string(),
-        emit,
-      ),
-      @html.p(
-        if image {
-          copy(
-            locale, "Multimodal available · save and start a new conversation.",
-            "可开启多模态，保存后新建对话。",
-          )
-        } else {
-          copy(
-            locale, "Turn off Multimodal beside Model ID. Save and start a new conversation.",
-            "关闭模型 ID 旁的多模态，保存后新建对话。",
-          )
-        },
-      ),
-    ]),
+  let anchor = match client {
+    OpenAI => "connection"
+    Trae => "trae"
+    WorkBuddy => "workbuddy"
+  }
+  @html.div(class="desk-help", [
     @controls.advanced(copy(locale, "Call examples", "调用示例"), [
       model_connection_example(
         locale,
@@ -232,53 +265,111 @@ fn model_connection_guides(
         emit,
       ),
     ]),
-    @controls.advanced(
-      copy(locale, "Advanced · limits and errors", "高级 · 限制与排错"),
-      [
-        if limits is Some(profile) {
-          @html.p(
-            copy(
-              locale,
-              "UTF-8 input ≤ \{profile.input_bytes} bytes · output ≤ \{profile.output_tokens} tokens",
-              "UTF-8 输入 ≤ \{profile.input_bytes} 字节 · 输出 ≤ \{profile.output_tokens} Token",
-            ),
-          )
-        } else {
-          @html.nothing
-        },
-        @html.ul([
-          @html.li(
-            copy(
-              locale, "401 Unauthenticated: use the saved lnx_… secret. An api-key-… record ID cannot authenticate requests.",
-              "401 Unauthenticated：使用已保存的 lnx_… 密钥；api-key-… 是记录编号。",
-            ),
+    if limits is Some(profile) {
+      @controls.advanced(copy(locale, "Request limits", "请求限制"), [
+        @html.p(
+          copy(
+            locale,
+            "Input ≤ \{profile.input_bytes} UTF-8 bytes · output ≤ \{profile.output_tokens} tokens",
+            "输入 ≤ \{profile.input_bytes} UTF-8 字节 · 输出 ≤ \{profile.output_tokens} Token",
           ),
-          @html.li(
-            copy(
-              locale,
-              "InvalidRequest · set output to \{output} and leave room for the prompt.",
-              "InvalidRequest · 输出设为 \{output}，为提示词预留空间。",
-            ),
-          ),
-          @html.li(
-            copy(
-              locale, "RequestBudgetExceeded or WorkspaceLimitExceeded: the input budget counts UTF-8 bytes from history, attachments and tools. Leave room for the requested output within the model’s context window.",
-              "RequestBudgetExceeded 或 WorkspaceLimitExceeded：输入预算按 UTF-8 字节计算，包含历史、附件和工具定义。模型上下文还需给生成内容预留 Token。",
-            ),
-          ),
-          @html.li(
-            copy(
-              locale, "RuntimeUnavailable: check service readiness and retry a new conversation. Contact the operator if it persists.",
-              "RuntimeUnavailable：确认服务已就绪后新建对话重试；持续失败请联系管理员。",
-            ),
-          ),
-        ]),
-      ],
-    ),
+        ),
+      ])
+    } else {
+      @html.nothing
+    },
     @html.a(
-      class="quiet-button external-action",
-      href="/docs/?page=client-api",
-      copy(locale, "API guide", "API 接入指南"),
+      class="external-action",
+      href="/docs/?page=client-api#" + anchor,
+      copy(locale, "Setup guide", "接入指南"),
     ),
+  ])
+}
+
+///|
+fn model_connection_panel(
+  state : EnterpriseState,
+  model : String,
+  shared : Bool,
+  ready : Bool,
+  status : String,
+  window : Int32?,
+  limits : ClientLimits?,
+  emit : @rabbita.Emit[EnterpriseMessage]?,
+  elapsed~ : Int64? = None,
+) -> @rabbita.Html {
+  let locale = state.locale
+  let client = state.model_desk.client
+  let keys = reusable_keys(state, model, shared)
+  let blocked = !ready ||
+    state.deliveries.error is Some(_) ||
+    (
+      !shared &&
+      state.deliveries.company_workspace
+      is Some({ status: "NeedsActivation", .. })
+    )
+  @html.section(class="connection-sheet", [
+    @html.div(class="desk-heading", [
+      @html.h2(model),
+      @html.span(source_label(state, if shared { "shared" } else { "company" })),
+      if window is Some(_) {
+        @html.span(
+          copy(locale, "Context: ", "上下文 ") + model_context_label(window),
+        )
+      } else {
+        @html.nothing
+      },
+      if elapsed is Some(seconds) {
+        @html.div(attrs=@html.Attrs::build().role("status"), [
+          @controls.deployment_progress(
+            status + " · " + seconds.to_string() + " s",
+          ),
+        ])
+      } else {
+        @html.span(
+          class=if blocked { "desk-unready" } else { "desk-ready" },
+          attrs=@html.Attrs::build().role("status"),
+          if state.deliveries.error is Some(_) {
+            copy(locale, "Status unknown", "状态待确认")
+          } else if !shared &&
+            state.deliveries.company_workspace
+            is Some({ status: "NeedsActivation", .. }) {
+            copy(locale, "Activation required", "待激活")
+          } else {
+            status
+          },
+        )
+      },
+    ]),
+    if !blocked {
+      @html.div(class="desk-fields", [
+        client_picker(locale, client, emit),
+        client_settings(locale, client, window, limits, emit),
+        model_connection_value(locale, "Model ID", model, emit),
+      ])
+    } else {
+      @html.nothing
+    },
+    if !blocked {
+      connection_key_actions(state, model, shared, keys, emit)
+    } else {
+      @html.nothing
+    },
+    if !blocked {
+      connection_help(locale, client, model, window, limits, emit)
+    } else if keys.any(key => key.source(model) != Some("choose")) {
+      @controls.advanced(copy(locale, "Saved settings", "已保存的配置"), [
+        model_connection_value(locale, "Base URL", public_maas_base_url(), emit),
+        model_connection_value(locale, "Model ID", model, emit),
+        @html.button(
+          type_="button",
+          class="quiet-button",
+          on_click=command(emit, ModelDesk(ShowQr(model, shared))),
+          copy(locale, "Connection QR", "连接二维码"),
+        ),
+      ])
+    } else {
+      @html.nothing
+    },
   ])
 }

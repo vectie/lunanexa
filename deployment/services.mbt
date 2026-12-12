@@ -68,6 +68,10 @@ pub(all) enum ServiceTransitionKind {
 }
 
 ///|
+/// Shared by the controller and both views, measured from adapter acceptance.
+pub const SERVICE_OBSERVATION_MS : Int64 = 600000L
+
+///|
 /// Bounded observation window for an adapter-accepted lifecycle action.
 #derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ServiceTransition {
@@ -81,6 +85,15 @@ pub fn ServiceTransition::is_active(
   now_unix_ms : Int64,
 ) -> Bool {
   now_unix_ms < self.deadline_unix_ms
+}
+
+///|
+pub fn ServiceTransition::elapsed_seconds(
+  self : ServiceTransition,
+  now_unix_ms : Int64,
+) -> Int64 {
+  (now_unix_ms - (self.deadline_unix_ms - SERVICE_OBSERVATION_MS)).max(0L) /
+  1000L
 }
 
 ///|

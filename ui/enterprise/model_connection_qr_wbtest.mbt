@@ -212,6 +212,7 @@ test "stopping an owned service retains saved-key connection settings without cr
   let state = {
     ..base,
     route: Models,
+    api_keys: [{ ..base.api_keys[0], allowed_models: [service.model_alias], }],
     deliveries: {
       ..base.deliveries,
       loaded: true,
@@ -225,9 +226,10 @@ test "stopping an owned service retains saved-key connection settings without cr
   assert_eq(opened.model_connection_import.unwrap().secret, "")
   let html = render(state)
   assert_true(html.contains("Start service"))
-  assert_true(html.contains("<summary>Start another service</summary>"))
+  assert_false(html.contains("Create API key"))
   assert_true(html.contains("Connection QR"))
-  assert_true(html.contains("No active exclusive resource authorization"))
+  assert_false(html.contains("No active exclusive resource authorization"))
+  assert_false(html.contains("Test model.chat"))
   // No new service is created and no key is minted by opening the chooser.
   assert_true(opened.deliveries == state.deliveries)
   assert_true(opened.api_keys == state.api_keys)

@@ -424,6 +424,11 @@ pub(all) enum ConsoleMessage {
   ResourceDelivery(ResourceDeliveryMessage)
   LocaleChanged(@i18n.Locale)
   Navigate(OperatorRoute)
+  IssueLookupChanged(String)
+  FindIssue
+  OpenDeployment(ModelRow?)
+  InspectReceipt(RequestDetail)
+  InspectService(ServiceAllocation)
   ToggleNavigation
   OpenAccessStep(String, String, OperatorRoute)
   ClearAccessContext
@@ -561,6 +566,8 @@ pub fn ConsoleMessage::not_equal(Self, Self) -> Bool
 
 #derive(Eq)
 pub(all) struct ConsoleState {
+  operator_focus : OperatorFocus
+  issue_lookup : String
   remote_list_pages : Map[OperatorList, RemoteListPage]
   account_choices : Array[AccountChoice]?
   locale : @i18n.Locale
@@ -653,9 +660,11 @@ pub(all) struct ConsoleState {
   quick_node_id : String
   quick_lease_days : Int32
 }
+pub fn ConsoleState::begin_deployment(Self, ModelRow?) -> Self?
 pub fn ConsoleState::equal(Self, Self) -> Bool
 pub fn ConsoleState::not_equal(Self, Self) -> Bool
 pub fn ConsoleState::open_access_step(Self, String, String, OperatorRoute) -> Self
+pub fn ConsoleState::template_matches_focus(Self) -> Bool
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct CostCenterRow {
@@ -1185,6 +1194,17 @@ pub fn OperatorCommand::not_equal(Self, Self) -> Bool
 pub fn OperatorCommand::to_json(Self) -> @json.Json
 pub fn OperatorCommand::to_repr(Self) -> @debug.Repr
 
+#derive(Eq)
+pub(all) enum OperatorFocus {
+  Browse
+  DeployFromLibrary(ModelRow)
+  DeployFromServices
+  Incident(ServiceAllocation)
+  RequestCase(RequestDetail)
+}
+pub fn OperatorFocus::equal(Self, Self) -> Bool
+pub fn OperatorFocus::not_equal(Self, Self) -> Bool
+
 #derive(Eq, Hash)
 pub(all) enum OperatorList {
   Accounts
@@ -1332,6 +1352,7 @@ pub(all) enum QuickDeploymentCheck {
   QuickDeploymentMissing(String)
   QuickDeploymentNameTaken(String)
   QuickDeploymentRejected(String, access_denied~ : Bool)
+  QuickDeploymentWaiting(String, String)
   QuickDeploymentResolved
 }
 pub fn QuickDeploymentCheck::locks_form(Self) -> Bool
@@ -1364,6 +1385,7 @@ pub fn RemoteListPage::not_equal(Self, Self) -> Bool
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct RequestDetail {
+  revision : String?
   duration_ms : Int64?
   timestamp_unix_ms : Int64
   action : String
