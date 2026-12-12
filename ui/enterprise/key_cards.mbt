@@ -120,7 +120,7 @@ fn api_key_card(
 }
 
 ///|
-pub fn company_probe_eligible(
+fn company_key_covers(
   state : EnterpriseState,
   model : String,
   key : ApiCredentialView,
@@ -129,7 +129,20 @@ pub fn company_probe_eligible(
   key.allowed_models.contains(model) &&
   key.project_id is Some(_) &&
   key.organization_id is Some(_) &&
-  connection_key_eligible(state, model, key)
+  connection_key_active(state, model, key)
+}
+
+///|
+pub fn company_probe_eligible(
+  state : EnterpriseState,
+  model : String,
+  key : ApiCredentialView,
+) -> Bool {
+  company_key_covers(state, model, key) &&
+  (
+    company_model_alias(state, model) ||
+    (shared_text_alias(state, model) && key.maximum_requests == 0L)
+  )
 }
 
 ///|

@@ -67,4 +67,41 @@ test "company rollout shows progress until the runtime can be verified" {
   })
   assert_true(ready.contains("Test inference"))
   assert_false(ready.contains("class=\"deployment-fill\""))
+  let switched = {
+    ..state,
+    company_rollout: Some({
+      ..panel,
+      switched: true,
+      request: None,
+      status: Some({ ..status, candidate: None, candidate_state: "None", }),
+    }),
+  }
+  let pending = render(switched)
+  assert_true(pending.contains("Refresh connection status"))
+  assert_false(pending.contains("Deploy candidate"))
+  assert_false(pending.contains("Switched. Test"))
+  let serving = render({
+    ..switched,
+    deliveries: {
+      ..state.deliveries,
+      external_model: Some({
+        ..service,
+        model_alias: status.active_model,
+        ready: true,
+        state: "Running",
+      }),
+    },
+  })
+  assert_true(serving.contains("Switched. Test the public connection"))
+  let exhausted = {
+    ..state.api_keys[0],
+    allowed_models: [status.active_model],
+    maximum_requests: 1L,
+    consumed_requests: 1L,
+  }
+  assert_true(
+    render({ ..state, api_keys: [exhausted], }).contains(
+      "You will need a matching key",
+    ),
+  )
 }

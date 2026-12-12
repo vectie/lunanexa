@@ -95,6 +95,7 @@ fn company_rollout_panel(
             @html.strong(status.active_model),
           ]),
           match status.candidate {
+            None if panel.switched => @html.nothing
             None =>
               @html.div([
                 @html.div(class="page-stack", [
@@ -204,10 +205,7 @@ fn company_rollout_panel(
                   @html.span(class="secondary", " · " + candidate.node_id),
                 ]),
                 if !state.api_keys.any(key => {
-                    key.allowed_models.contains(candidate.model_alias) &&
-                    key.scopes.contains(Inference) &&
-                    key.revoked_unix_ms is None &&
-                    key.expires_unix_ms > state.machine_access.now_unix_ms
+                    company_key_covers(state, candidate.model_alias, key)
                   }) {
                   @html.p(
                     copy(
@@ -312,13 +310,27 @@ fn company_rollout_panel(
               )
             Some({ candidate_state: "Verified", .. }) =>
               @html.p(copy(locale, "Inference passed", "推理已通过"))
-            Some(_) if panel.switched =>
-              @html.p(
-                copy(
-                  locale, "Switched. Test the public connection on the model card.",
-                  "已切换，请在模型卡测试公网连接。",
-                ),
-              )
+            Some(status) if panel.switched =>
+              if state.deliveries.external_model is Some(service) &&
+                service.model_alias == status.active_model &&
+                service.ready {
+                @html.p(
+                  copy(
+                    locale, "Switched. Test the public connection on the model card.",
+                    "已切换，请在模型卡测试公网连接。",
+                  ),
+                )
+              } else {
+                @html.button(
+                  type_="button",
+                  class="quiet-button",
+                  disabled=state.deliveries.loading,
+                  on_click=command(emit, Delivery(Refresh)),
+                  copy(
+                    locale, "Refresh connection status", "刷新连接状态",
+                  ),
+                )
+              }
             None if busy =>
               @controls.deployment_progress(
                 copy(locale, "Loading…", "加载中…"),
