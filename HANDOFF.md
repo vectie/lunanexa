@@ -1,5 +1,16 @@
 # Product simplification — 2026-11-04
 
+## 2026-12-12 · Same-name models and releases
+
+Two temporary native white-box checks on `3a3fc1b` reproduced the
+[documented edge cases](docs/SERVICE_CONTINUITY.md#下一轮产品优先级).
+An old restore request accepted a newer assignment with the same alias.
+Adding a shared offering with a reserved model's alias changed workbench
+eligibility and both admission modes returned `SharedTrialPlacementMismatch`
+in the synthetic setup. No inference, production operation or ledger write
+was performed. The fixes remain open. Future regression tests should assert
+the desired outcomes described in the plan.
+
 ## 2026-12-12 · Continuity across a change of model
 
 The [six-stage ledger](docs/SERVICE_CONTINUITY.md) links implementation,

@@ -1,5 +1,23 @@
 # LunaNexa phased implementation plan
 
+## Product review after 3a3fc1b
+
+The [next priorities and reproduction cases](SERVICE_CONTINUITY.md#下一轮产品优先级)
+are pending. First bind restore to the release the administrator reviewed.
+Then make the workbench, admission and billing agree on which service a key
+selects when two pools offer the same model. Check these cases before the live
+pilot. Preserve existing access, prices and resource ownership.
+
+| Phase | Deliverable | Exit check |
+| --- | --- | --- |
+| 1 | Bind restore to the displayed assignment and original model | Stale same-name restore is rejected, duplicate current requests resume one transition |
+| 2 | Resolve the authorized service once, including explicit order bindings | Overlapping public and company aliases agree across discovery, workbench, chat, stream and accounting |
+| 3 | Reuse access evidence and customer configuration | Listing keys reconstructs no secrets. Actionable field and limit errors and client settings match current constraints |
+| 4 | Attribute rejected requests to the step that failed | The same support reference leads to the affected service without raw payload or credentials |
+| 5 | Compare returning members against the pre-switch cohort | Real completions match the release across rotations and restart. Probes and unrelated pools are excluded |
+| 6 | Unify recipe placement and resource feedback | Single-node and paired plans check the complete group before disruption, no partial placement |
+| 7 | Exercise both portal paths, restart, data and build gates | Document verified scope, remaining live evidence and both remote main revisions |
+
 ## Service continuity after 7d345e9
 
 The [continuity ledger](SERVICE_CONTINUITY.md) links each completed phase to
