@@ -10,7 +10,7 @@ fn request_limit_message(
   let reasons = []
   if ceiling.max_input_units > input {
     reasons.push(
-      "input \{ceiling.max_input_units} UTF-8 bytes, input maximum \{input} UTF-8 bytes. Shorten history or reduce attachments",
+      "requested input \{ceiling.max_input_units} UTF-8 bytes, input maximum \{input} UTF-8 bytes. Shorten history or reduce attachments",
     )
   }
   if ceiling.max_output_units > output {

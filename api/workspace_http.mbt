@@ -156,7 +156,7 @@ async fn ApiService::workspace_admit(
     return (
       Some(
         api_error(
-          400, "InvalidRequest", "the canonical workload payload exceeds its declared input ceiling",
+          400, "InvalidRequest", "payload \{actual_input_units} UTF-8 bytes exceeds its declared input ceiling of \{request.resource_ceiling.max_input_units} UTF-8 bytes",
           false,
         ),
       ),
@@ -182,7 +182,7 @@ async fn ApiService::workspace_admit(
             limit.max_output_units_per_request.min(
               budgets.openai_max_output_units,
             ),
-            "Workspace lease",
+            "Request exceeds the active workspace lease",
           ),
           false,
         ),

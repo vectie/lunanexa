@@ -90,8 +90,7 @@ async fn ApiService::key_source_view(
   self : ApiService,
   key : @access.ApiCredentialView,
 ) -> @access.ApiCredentialView {
-  guard key.maximum_requests == 0L &&
-    key.revoked_unix_ms is None &&
+  guard key.revoked_unix_ms is None &&
     key.expires_unix_ms > @async.now() &&
     key.organization_id is Some(organization_id) &&
     key.project_id is Some(project_id) &&

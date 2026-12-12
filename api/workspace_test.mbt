@@ -636,6 +636,9 @@ async test "actual canonical payload bytes cannot bypass declared or lease input
   )
   assert_eq(over_lease_reply.status, 400)
   assert_true(over_lease_reply.body.contains("active workspace lease"))
+  assert_true(over_lease_reply.body.contains("input 512 UTF-8 bytes"))
+  assert_true(over_lease_reply.body.contains("input maximum 64 UTF-8 bytes"))
+  assert_false(over_lease_reply.body.contains("abcdefghijklmnopqrstuvwxyz"))
   @fs.rmdir(temp, recursive=true)
 }
 
