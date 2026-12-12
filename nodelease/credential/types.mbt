@@ -152,6 +152,7 @@ pub(all) struct CredentialHandoffRecord {
   created_unix_ms : Int64
   expires_unix_ms : Int64
   redeemed_unix_ms : Int64?
+  confirmed_unix_ms : Int64?
   revoked_unix_ms : Int64?
 }
 

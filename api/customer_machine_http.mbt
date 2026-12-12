@@ -139,18 +139,18 @@ async fn ApiService::customer_machine_view(
       credential_handoff: { ..base.credential_handoff, state, },
     }
   }
-  let (state, waiting_reason) = match self.credential_handoff_store {
+  let (state, waiting_reason, confirmed_unix_ms) = match self.credential_handoff_store {
     Some(credentials) if credentials.issuer_adapter_ready(now_unix_ms) =>
-      credentials.handoff_progress_for_lease(
+      credentials.handoff_status_for_lease(
         lease,
         now_unix_ms,
         issuer_requests_enabled=self.credential_issuer_adapter_token is Some(_),
       )
-    Some(_) | None => (Pending, Some(IssuerUnavailable))
+    Some(_) | None => (Pending, Some(IssuerUnavailable),None)
   }
   {
     ..base,
-    credential_handoff: { ..base.credential_handoff, state, waiting_reason, },
+    credential_handoff: { ..base.credential_handoff, state, waiting_reason, confirmed_unix_ms, },
   }
 }
 

@@ -20,6 +20,7 @@ fn machine_view(
       waiting_reason: None,
       handoff_ref: None,
       credential_kind: "short-lived-ssh-certificate",
+      confirmed_unix_ms: None,
       valid_until_unix_ms: 10000L,
       raw_secret_included: false,
     },
@@ -122,6 +123,7 @@ test "redeemed access shows safe connection metadata without raw secret" {
   }
   let html = @machine_access.render(state)
   assert_true(html.contains("machine.example"))
+  assert_true(html.contains("I connected successfully"))
   assert_true(html.contains("SHA256:safehostkey"))
   assert_true(html.contains("ssh -p 2222 alice@machine.example"))
   assert_true(html.contains("href=\"https://ssh-ca.example/redeem/safe\""))

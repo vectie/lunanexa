@@ -27,6 +27,7 @@ pub(all) enum MachineAccessMessage {
   ShowAllMachines
   CopyAccessDetail(String)
   RedeemCredential(String, Int64)
+  ConfirmConnection(String, Int64)
   BeginTermination(String)
   ConfirmationChanged(String)
   CancelTermination

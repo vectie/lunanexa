@@ -11,6 +11,7 @@ import {
   "vectie/lunanexa/deployment",
   "vectie/lunanexa/event_trial",
   "vectie/lunanexa/notifications",
+  "vectie/lunanexa/operator_read",
   "vectie/lunanexa/portal",
   "vectie/lunanexa/ui/capacity_planner",
   "vectie/lunanexa/ui/contract_documents",
@@ -571,6 +572,7 @@ pub(all) struct ConsoleState {
   node_ownership : Map[String, String]
   serving : Array[ServiceAllocation]
   workflow_counts : Map[String, Int32]
+  release_timings : Array[@operator_read.ReleaseTiming]
   storage_nodes : Array[StorageNodeRow]
   models : Array[ModelRow]
   deployments : Array[DeploymentRow]

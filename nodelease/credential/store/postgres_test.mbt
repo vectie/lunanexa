@@ -39,6 +39,7 @@ async test "credential PostgreSQL restart preserves single-use redemption" {
     4L,
     now + 1L,
   )
+  assert_eq(store.confirm_connection(lease,"subject-1",4L,now+1L),now+1L)
   let reopened = @store.CredentialHandoffStore::open_postgres(database, secret).with_issuer_readiness(
     evidence,
   )
@@ -46,5 +47,6 @@ async test "credential PostgreSQL restart preserves single-use redemption" {
     reopened.redeem(record.handoff_ref, lease, "subject-1", 4L, now + 2L),
     redeemed,
   )
+  assert_eq(reopened.confirm_connection(lease,"subject-1",4L,now+2L),now+1L)
   database.close()
 }

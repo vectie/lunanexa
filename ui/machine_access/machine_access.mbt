@@ -23,6 +23,7 @@ pub(all) enum MachineAccessMessage {
   ShowAllMachines
   CopyAccessDetail(String)
   RedeemCredential(String, Int64)
+  ConfirmConnection(String,Int64)
   BeginTermination(String)
   ConfirmationChanged(String)
   CancelTermination
@@ -63,7 +64,7 @@ pub fn MachineAccessState::update(
         confirmation_text: "",
       }
     CopyAccessDetail(_) => self
-    RedeemCredential(_, _) => { ..self, loading: true, }
+    RedeemCredential(_, _) | ConfirmConnection(_,_) => { ..self, loading: true, }
     BeginTermination(lease_ref) =>
       {
         ..self,
@@ -332,6 +333,8 @@ fn machine_card(
             machine_message(state.locale, LabelExpired)
           } else if machine.state == Active && scheduled {
             machine_message(state.locale, CredentialPreparation)
+          } else if active_access && machine.credential_handoff.confirmed_unix_ms is Some(_) {
+            copy(state.locale,"Connection confirmed by you","本人已确认连接")
           } else {
             handoff_label(state.locale, machine.credential_handoff)
           },
@@ -510,6 +513,15 @@ fn machine_card(
     } else {
       @html.nothing
     },
+    if active_access && machine.credential_handoff.confirmed_unix_ms is None &&
+      machine.credential_handoff.valid_until_unix_ms > state.now_unix_ms &&
+      (machine.credential_handoff.state == Recoverable ||
+       (machine.credential_handoff.state == Available && redeemed is Some(access) && access.valid_until_unix_ms > state.now_unix_ms && !access.raw_secret_included)) {
+      @html.button(type_="button",class="quiet-button",
+        disabled=state.loading || state.refreshing,
+        on_click=command(emit,ConfirmConnection(machine.lease_ref,machine.generation)),
+        copy(state.locale,"I connected successfully","我已成功连接"))
+    } else { @html.nothing },
     if machine.can_terminate && !(machine.state == Active && expired) {
       termination_panel(state, emit, machine)
     } else if machine.state

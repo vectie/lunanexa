@@ -57,6 +57,7 @@ pub(all) enum CustomerCredentialWaitingReason {
 ///|
 #derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct CustomerCredentialHandoff {
+  confirmed_unix_ms : Int64?
   state : CustomerCredentialHandoffState
   waiting_reason : CustomerCredentialWaitingReason?
   handoff_ref : String?
@@ -215,6 +216,7 @@ pub fn customer_machine_view(
       credential_kind: "short-lived-ssh-certificate",
       valid_until_unix_ms: lease.intent.expires_unix_ms,
       raw_secret_included: false,
+      confirmed_unix_ms: None,
     },
     can_terminate,
     termination_confirmation: if can_terminate {

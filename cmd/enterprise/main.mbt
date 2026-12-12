@@ -399,6 +399,7 @@ priv enum Outcome {
     (@notifications.NotificationTopic, Bool)?,
   )
   MachineTerminated(@nodelease.CustomerExclusiveMachineView)
+  MachineConnected(String,Int64,Int64)
   CredentialRedeemed(@credential.CredentialHandoffRedemption)
   MachineAccessRefreshed(
     Result[Array[@nodelease.CustomerExclusiveMachineView], String],
@@ -5158,6 +5159,8 @@ fn update_message(
         )
       }
     }
+    Portal(MachineAccess(ConfirmConnection(lease_ref, generation))) =>
+      confirm_machine_connection(model, lease_ref, generation, emit)
     Portal(MachineAccess(RedeemCredential(lease_ref, generation))) => {
       if model.portal.machine_access.refreshing {
         return (model, @rabbita.none)
@@ -6649,6 +6652,16 @@ fn update_message(
       )
     Outcome(NotificationRead(_) | NotificationPreferenceUpdated(_)) =>
       (model, @rabbita.none)
+    Outcome(MachineConnected(lease_ref, generation, first)) => {
+      let access = model.portal.machine_access
+      let machines = access.machines.map(m => {
+        if m.lease_ref == lease_ref && m.generation == generation && m.state == Active {
+          {..m,credential_handoff:{..m.credential_handoff,confirmed_unix_ms:Some(first),},}
+        } else { m }
+      })
+      ({..model,portal:{..model.portal,success_message:None,error_message:None,
+        machine_access:{..access,loading:false,machines,},},},@rabbita.none)
+    }
     Outcome(MachineTerminated(machine)) =>
       (
         {

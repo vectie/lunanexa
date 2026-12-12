@@ -5,7 +5,7 @@ fn credential_handoff_path(path : String) -> Bool {
   path == "/internal/v1/credential-issuer/dispatch-receipts" ||
   (
     path.has_prefix("/v1/machine-access/self/") &&
-    (path.has_suffix("/credential") || path.has_suffix("/credential:redeem"))
+    (path.has_suffix("/credential") || path.has_suffix("/credential:redeem") || path.has_suffix("/credential:confirm"))
   )
 }
 
@@ -314,12 +314,23 @@ async fn ApiService::handle_credential_handoff(
   }
   let self_prefix = "/v1/machine-access/self/"
   let is_redeem = path.has_suffix("/credential:redeem")
-  let suffix = if is_redeem { "/credential:redeem" } else { "/credential" }
+  let confirm = path.has_suffix("/credential:confirm")
+  let suffix = if confirm { "/credential:confirm" } else if is_redeem { "/credential:redeem" } else { "/credential" }
   guard credential_lease_id(path, self_prefix, suffix) is Some(lease_id) &&
     leases.lease(lease_id) is Some(lease) &&
     lease.intent.subject_ref == subject_ref &&
     self.customer_lease_handoff_bound(portal_view, lease) else {
     return api_error(404, "NotFound", "credential handoff was not found", false)
+  }
+  if confirm {
+    guard verb == Post else {return api_error(405,"MethodNotAllowed","POST required",false)}
+    guard decode_credential_redemption(body) is Some(request) else {
+      return api_error(400,"InvalidRequest","lease generation is required",false)
+    }
+    let first = credentials.confirm_connection(lease,subject_ref,request.expected_generation,@async.now()) catch {
+      error => return credential_error_reply(error)
+    }
+    return json_reply(200,{"confirmed_unix_ms":Json(first)})
   }
   if is_redeem {
     if verb != Post {

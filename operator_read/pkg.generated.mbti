@@ -40,6 +40,7 @@ pub fn PageQuery::to_json(Self) -> @json.Json
 
 #derive(@json.FromJson, @json.ToJson)
 pub(all) struct ReadPage {
+  release_timings : Array[ReleaseTiming]?
   items : Array[@json.Json]
   total : Int32
   page : Int32
@@ -49,6 +50,13 @@ pub(all) struct ReadPage {
 }
 pub fn ReadPage::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ReadPage::to_json(Self) -> @json.Json
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct ReleaseTiming {
+  model : String
+  revision : String
+  counts : Map[String, Int32]
+}
 
 // Type aliases
 

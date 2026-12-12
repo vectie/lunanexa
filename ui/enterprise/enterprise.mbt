@@ -795,6 +795,7 @@ pub fn demo_state_at(now : Int64) -> EnterpriseState {
             handoff_ref: None,
             credential_kind: "short-lived-ssh-certificate",
             valid_until_unix_ms: now + 86400000L,
+            confirmed_unix_ms: None,
             raw_secret_included: false,
           },
           can_terminate: true,

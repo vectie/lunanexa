@@ -82,6 +82,10 @@ fn CredentialHandoffStore::restore(
       record.redeemed_unix_ms.map_or(false, value => {
         value < record.created_unix_ms || value >= record.expires_unix_ms
       }) ||
+      record.confirmed_unix_ms.map_or(false, at => {
+        record.redeemed_unix_ms is None || at < record.redeemed_unix_ms.unwrap_or(0L) ||
+        at >= record.expires_unix_ms
+      }) ||
       record.revoked_unix_ms.map_or(false, value => {
         value < record.created_unix_ms
       }) ||
@@ -415,6 +419,7 @@ pub async fn CredentialHandoffStore::accept_issuer_dispatch(
     created_unix_ms: receipt.accepted_unix_ms,
     expires_unix_ms: lease.intent.expires_unix_ms,
     redeemed_unix_ms: None,
+    confirmed_unix_ms: None,
     revoked_unix_ms: None,
   }
   let updated = {
@@ -494,6 +499,7 @@ pub async fn CredentialHandoffStore::issue(
     created_unix_ms: now_unix_ms,
     expires_unix_ms: lease.intent.expires_unix_ms,
     redeemed_unix_ms: None,
+    confirmed_unix_ms: None,
     revoked_unix_ms: None,
   }
   self.records[handoff_ref] = record
@@ -528,18 +534,30 @@ pub async fn CredentialHandoffStore::handoff_progress_for_lease(
   @nodelease.CustomerCredentialHandoffState,
   @nodelease.CustomerCredentialWaitingReason?,
 ) {
+  let (state, reason, _) = self.handoff_status_for_lease(lease, now_unix_ms, issuer_requests_enabled~)
+  (state, reason)
+}
+
+///|
+/// Read handoff availability and recipient confirmation under the same lock.
+pub async fn CredentialHandoffStore::handoff_status_for_lease(
+  self : CredentialHandoffStore,
+  lease : @nodelease.ExclusiveNodeLease,
+  now_unix_ms : Int64,
+  issuer_requests_enabled~ : Bool,
+) -> (@nodelease.CustomerCredentialHandoffState,@nodelease.CustomerCredentialWaitingReason?,Int64?) {
   self.mutex.acquire()
   defer self.mutex.release()
   let subject_ref = lease.intent.subject_ref
   if self.record_for_lease_unlocked(lease, subject_ref) is Some(record) {
     let view = @credential.customer_view(record, subject_ref, now_unix_ms)
     if !view.can_redeem && !view.can_recover {
-      return (Closed, None)
+      return (Closed, None,None)
     }
     if !self.issuer_redirect_ready(record.issuer_redirect_url, now_unix_ms) {
-      return (Pending, Some(IssuerUnavailable))
+      return (Pending, Some(IssuerUnavailable),record.confirmed_unix_ms)
     }
-    return (if view.can_redeem { Available } else { Recoverable }, None)
+    return (if view.can_redeem { Available } else { Recoverable }, None,record.confirmed_unix_ms)
   }
   let reason = if !issuer_requests_enabled {
     @nodelease.IssuerUnavailable
@@ -555,7 +573,39 @@ pub async fn CredentialHandoffStore::handoff_progress_for_lease(
   } else {
     AwaitingOperator
   }
-  (Pending, Some(reason))
+  (Pending, Some(reason),None)
+}
+
+///|
+/// The recipient reports their first successful login. No issuer call,
+/// extension of the lease or automatic proof of SSH authentication.
+pub async fn CredentialHandoffStore::confirm_connection(
+  self : CredentialHandoffStore,
+  lease : @nodelease.ExclusiveNodeLease,
+  subject_ref : String,
+  expected_generation : Int64,
+  now : Int64,
+) -> Int64 {
+  self.mutex.acquire()
+  defer self.mutex.release()
+  guard lease.intent.subject_ref == subject_ref &&
+    self.record_for_lease_unlocked(lease,subject_ref) is Some(record) &&
+    record.node_id == lease.intent.node_id else {
+    raise @credential.CredentialHandoffError::NotFound
+  }
+  guard lease.state == Active && lease.generation == expected_generation &&
+    record.redeemed_unix_ms is Some(at) && now >= at && now >= lease.intent.starts_unix_ms else {
+    raise @credential.CredentialHandoffError::StaleGeneration
+  }
+  if record.revoked_unix_ms is Some(_) { raise @credential.CredentialHandoffError::Revoked }
+  if now >= record.expires_unix_ms || now >= lease.intent.expires_unix_ms {
+    raise @credential.CredentialHandoffError::Expired
+  }
+  if record.confirmed_unix_ms is Some(first) {return first}
+  self.records[record.handoff_ref] = {..record,confirmed_unix_ms:Some(now),}
+  errdefer { self.records[record.handoff_ref] = record }
+  self.persist()
+  now
 }
 
 ///|
