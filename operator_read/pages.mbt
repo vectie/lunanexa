@@ -20,11 +20,11 @@ pub extend PageQuery with Eq::{equal, not_equal}
 
 ///|
 /// One approved model release in the controller's bounded timing window.
-#derive(Eq,ToJson,FromJson)
+#derive(Eq, ToJson, FromJson)
 pub(all) struct ReleaseTiming {
   model : String
   revision : String
-  counts : Map[String,Int32]
+  counts : Map[String, Int32]
 }
 
 ///|

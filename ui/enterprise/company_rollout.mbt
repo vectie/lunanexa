@@ -151,22 +151,54 @@ pub fn CompanyRolloutPanel::select_target(
 }
 
 ///|
-fn impact_view(locale : @i18n.Locale, status : CompanyRolloutStatus, target : String) -> @rabbita.Html {
+fn impact_view(
+  locale : @i18n.Locale,
+  status : CompanyRolloutStatus,
+  target : String,
+) -> @rabbita.Html {
   let summary = status.impact.bind(values => values.get(target))
   let counts = (covered : Int32, missing : Int32, unknown : Int32) => {
-    copy(locale, "\{covered} covered · \{missing} need a key · \{unknown} unknown",
-      "密钥覆盖 \{covered} · 需授权 \{missing} · 未确认 \{unknown}")
+    copy(
+      locale,
+      "\{covered} covered · \{missing} need a key · \{unknown} unknown",
+      "密钥覆盖 \{covered} · 需授权 \{missing} · 未确认 \{unknown}",
+    )
   }
   @html.div([
     if status.active_model != target {
-      @html.p(copy(locale,"Update client model ID","客户端需更新模型 ID") + " · " + status.active_model + " → " + target)
-    } else { @html.nothing },
+      @html.p(
+        copy(locale, "Update client model ID", "客户端需更新模型 ID") +
+        " · " +
+        status.active_model +
+        " → " +
+        target,
+      )
+    } else {
+      @html.nothing
+    },
     match summary {
-      None => @html.p(copy(locale,"No recent usage confirmed. Impact unknown.","暂无可核对的近期用量，影响范围未知。"))
-      Some(s) => @controls.advanced(counts(s.covered,s.missing,s.unknown), [
-        @html.small(copy(locale, "Active members per project · 7 days", "近 7 天 · 按项目内活跃成员统计")),
-        ..s.projects.map(p => @html.p(p.project + " · " + counts(p.covered,p.missing,p.unknown))),
-      ])
+      None =>
+        @html.p(
+          copy(
+            locale, "No recent usage confirmed. Impact unknown.", "暂无可核对的近期用量，影响范围未知。",
+          ),
+        )
+      Some(s) =>
+        @controls.advanced(
+          counts(s.covered, s.missing, s.unknown),
+          [
+            @html.small(
+              copy(
+                locale, "Current model · Members per project · 7 days", "近 7 天调用过当前模型的成员，项目内去重",
+              ),
+            ),
+            ..s.projects.map(p => {
+              @html.p(
+                p.project + " · " + counts(p.covered, p.missing, p.unknown),
+              )
+            }),
+          ],
+        )
     },
   ])
 }
@@ -339,8 +371,10 @@ fn company_rollout_panel(
                   },
                   company_placement_view(panel, locale),
                   if panel.choice() is Some(choice) {
-                    impact_view(locale,status,choice.model_alias)
-                  } else { @html.nothing },
+                    impact_view(locale, status, choice.model_alias)
+                  } else {
+                    @html.nothing
+                  },
                 ]),
                 if status.retiring {
                   @html.p(
@@ -385,8 +419,10 @@ fn company_rollout_panel(
                   @html.span(class="secondary", " · " + candidate.node_id),
                 ]),
                 if status.candidate_state == "Verified" {
-                  impact_view(locale,status,candidate.model_alias)
-                } else { @html.nothing },
+                  impact_view(locale, status, candidate.model_alias)
+                } else {
+                  @html.nothing
+                },
                 if !state.api_keys.any(key => {
                     company_key_covers(state, candidate.model_alias, key)
                   }) {

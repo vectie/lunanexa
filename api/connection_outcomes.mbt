@@ -30,6 +30,17 @@ async fn ApiService::connection_usage_snapshot(
 }
 
 ///|
+fn successful_invocation(
+  event : @contracts.AuditEvent,
+  kind : StringView,
+) -> Bool {
+  kind == "workload" &&
+  event.action is ("workload.invoke" | "workload.invoke.stream") &&
+  event.next_state == "succeeded" &&
+  event.result == "accepted"
+}
+
+///|
 /// Audit acceptance alone does not prove completion. A successful invocation
 /// needs its matching usage receipt, including for prepaid and zero-price work.
 fn connection_outcomes(
@@ -80,10 +91,7 @@ fn connection_outcomes(
       }
     }
     history.started = history.started.min(completed)
-    guard kind == "workload" &&
-      event.action is ("workload.invoke" | "workload.invoke.stream") &&
-      event.next_state == "succeeded" &&
-      event.result == "accepted" &&
+    guard successful_invocation(event, kind) &&
       usage.get(id) is Some(item) &&
       item.organization_id == org &&
       item.project_id == project &&

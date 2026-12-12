@@ -15,6 +15,16 @@ async test "external text route requires an approved alias and observed model" {
               Some("Bearer native-backend-secret"),
             )
             let input = @json.parse(payload.read_all().text())
+            if input is { "stream": true, .. } {
+              connection.send_response(200, "OK", extra_headers={
+                "Content-Type": "text/event-stream",
+              })
+              connection.write_string(
+                "data: {\"choices\":[{\"delta\":{\"content\":\"4\"}}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":1}}\n\ndata: [DONE]\n\n",
+              )
+              connection.end_response()
+              return
+            }
             assert_true(
               input
               is {
@@ -76,7 +86,13 @@ async test "external text route requires an approved alias and observed model" {
     let route = service.external_text_route.unwrap()
     assert_eq(route.runtime.native_revision(), Some("1".repeat(40)))
     assert_eq(route.runtime.image_digest(), "")
-    let reply = service.handle(
+    let first = company_release("company-first")
+    let second = company_release("company-replacement")
+    let initial = {
+      ..service,
+      external_text_route: Some({ ..route, revision: Some(first), }),
+    }
+    let reply = initial.handle(
       Post,
       "/v1/chat/completions",
       {
@@ -91,6 +107,37 @@ async test "external text route requires an approved alias and observed model" {
         } : Json).stringify(),
     )
     assert_eq(reply.status, 200)
+    assert_eq(release_fingerprint(@json.parse(reply.body)), Some(first))
+    let next = {
+      ..service,
+      external_text_route: Some({ ..route, revision: Some(second), }),
+    }
+    let server = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
+    group.spawn_bg(no_wait=true, allow_failure=true, () => next.serve_on(server))
+    let client = @http.post_stream(
+      "http://\{server.addr}/v1/chat/completions",
+      headers={
+        "Authorization": "Bearer inference-token",
+        "X-LunaNexa-Tenant": "enterprise-tenant",
+        "Content-Type": "application/json",
+      },
+    )
+    defer client.close()
+    client.write(@json.parse(company_key_probe_body("qwen.default", true)))
+    assert_eq(client.end_request().code, 200)
+    let streamed : DispatchEvidence = { revision: None, }
+    let stream = client.read_all().text()
+    assert_true(
+      company_key_probe_stream_answer(
+        stream,
+        model="qwen.default",
+        evidence=streamed,
+      ),
+    )
+    assert_eq(streamed.revision, Some(second))
+    assert_false(stream.contains("enterprise-node"))
+    assert_false(stream.contains("company-replacement"))
+    assert_false(stream.contains(first))
     assert_true(
       @json.parse(reply.body)
       is { "choices": Array([{ "message": { "content": "323", .. }, .. }]), .. },

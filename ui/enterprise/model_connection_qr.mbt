@@ -18,7 +18,7 @@ fn model_connection_import_json(
   window~ : Int32? = None,
   limits~ : ClientLimits? = None,
 ) -> Json {
-  let fields : Map[String,Json] = {
+  let fields : Map[String, Json] = {
     "version": "openai.connection.v1",
     "api": "chat.completions",
     "base_url": base_url,
@@ -26,13 +26,15 @@ fn model_connection_import_json(
     "model": model,
     "max_output_tokens": max_output_tokens,
   }
-  if input_tokens(window,max_output_tokens) is Some(input) {
+  if input_tokens(window, max_output_tokens) is Some(input) {
     fields["max_input_tokens"] = Json(input)
   }
   if limits is Some(profile) {
     fields["max_input_bytes"] = Json(profile.input_bytes)
     fields["image_input"] = Json(profile.image)
-    if profile.tools is Some(tools) {fields["tool_calling"] = Json(tools)}
+    if profile.tools is Some(tools) {
+      fields["tool_calling"] = Json(tools)
+    }
   }
   Json::object(fields)
 }
@@ -53,9 +55,21 @@ fn model_connection_qr(
 ) -> @rabbita.Html {
   guard valid_connection_secret(secret) else { return @html.nothing }
   let locale = state.locale
-  let base_url = if trial { connection_base_url(state,model) } else { public_maas_base_url() }
-  let (window,limits) = if trial { (None,None) } else { connection_settings(state,model) }
-  let max_output_tokens = if trial { connection_output_budget(state,model) } else { suggested_output(window,limits) }
+  let base_url = if trial {
+    connection_base_url(state, model)
+  } else {
+    public_maas_base_url()
+  }
+  let (window, limits) = if trial {
+    (None, None)
+  } else {
+    connection_settings(state, model)
+  }
+  let max_output_tokens = if trial {
+    connection_output_budget(state, model)
+  } else {
+    suggested_output(window, limits)
+  }
   let payload = model_connection_import_json(
     base_url,
     model,
@@ -205,7 +219,12 @@ fn model_connection_qr_dialog(
         model_connection_value(state.locale, "API Base URL", base_url, emit),
         model_connection_value(state.locale, "Model ID", value.model, emit),
         if selected_key is Some(_) {
-          model_connection_qr(state,value.model,value.secret,trial_connection)
+          model_connection_qr(
+            state,
+            value.model,
+            value.secret,
+            trial_connection,
+          )
         } else {
           @html.nothing
         },

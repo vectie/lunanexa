@@ -166,15 +166,28 @@ async test "handoff is subject node generation bound one time and restart safe" 
   assert_true(redemption.redemption_receipt.has_prefix("lnxr_"))
   assert_false(redemption.raw_secret_included)
   assert_false(redemption.to_json().stringify().contains("private-node-1"))
-  assert_eq(store.confirm_connection(lease,"subject-1",4L,now+1L),now+1L)
+  assert_eq(
+    store.confirm_connection(lease, "subject-1", 4L, now + 1L),
+    now + 1L,
+  )
   let unchecked = @store.CredentialHandoffStore::open(path, secret)
   assert_false(
     unchecked.view_for_lease(lease, "subject-1", now + 2L).unwrap().can_recover,
   )
   let reopened = ready_store(path, secret, now + 2L)
-  assert_eq(reopened.confirm_connection(lease,"subject-1",4L,now+2L),now+1L)
+  assert_eq(
+    reopened.confirm_connection(lease, "subject-1", 4L, now + 2L),
+    now + 1L,
+  )
   try {
-    ignore(reopened.confirm_connection(lease,"subject-1",4L,lease.intent.expires_unix_ms))
+    ignore(
+      reopened.confirm_connection(
+        lease,
+        "subject-1",
+        4L,
+        lease.intent.expires_unix_ms,
+      ),
+    )
     fail("expired confirmation")
   } catch {
     @credential.CredentialHandoffError::Expired => ()

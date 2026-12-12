@@ -2794,7 +2794,13 @@ test "request summary separates a zero return rate from an immature cohort" {
   let base = console_state(Requests)
   let counted = {
     ..base,
-    release_timings: [{model:"sample", revision:"1234566789abcdef",counts:{"latency_short_count":1,"latency_short_rate_tenths":253}}],
+    release_timings: [
+      {
+        model: "sample",
+        revision: "1234566789abcdef",
+        counts: { "latency_short_count": 1, "latency_short_rate_tenths": 253 },
+      },
+    ],
     workflow_counts: {
       "connection_attempts": 5,
       "connection_successes": 3,

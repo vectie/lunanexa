@@ -83,7 +83,8 @@ fn CredentialHandoffStore::restore(
         value < record.created_unix_ms || value >= record.expires_unix_ms
       }) ||
       record.confirmed_unix_ms.map_or(false, at => {
-        record.redeemed_unix_ms is None || at < record.redeemed_unix_ms.unwrap_or(0L) ||
+        record.redeemed_unix_ms is None ||
+        at < record.redeemed_unix_ms.unwrap_or(0L) ||
         at >= record.expires_unix_ms
       }) ||
       record.revoked_unix_ms.map_or(false, value => {
@@ -534,7 +535,11 @@ pub async fn CredentialHandoffStore::handoff_progress_for_lease(
   @nodelease.CustomerCredentialHandoffState,
   @nodelease.CustomerCredentialWaitingReason?,
 ) {
-  let (state, reason, _) = self.handoff_status_for_lease(lease, now_unix_ms, issuer_requests_enabled~)
+  let (state, reason, _) = self.handoff_status_for_lease(
+    lease,
+    now_unix_ms,
+    issuer_requests_enabled~,
+  )
   (state, reason)
 }
 
@@ -545,19 +550,31 @@ pub async fn CredentialHandoffStore::handoff_status_for_lease(
   lease : @nodelease.ExclusiveNodeLease,
   now_unix_ms : Int64,
   issuer_requests_enabled~ : Bool,
-) -> (@nodelease.CustomerCredentialHandoffState,@nodelease.CustomerCredentialWaitingReason?,Int64?) {
+) -> (
+  @nodelease.CustomerCredentialHandoffState,
+  @nodelease.CustomerCredentialWaitingReason?,
+  Int64?,
+) {
   self.mutex.acquire()
   defer self.mutex.release()
   let subject_ref = lease.intent.subject_ref
   if self.record_for_lease_unlocked(lease, subject_ref) is Some(record) {
     let view = @credential.customer_view(record, subject_ref, now_unix_ms)
     if !view.can_redeem && !view.can_recover {
-      return (Closed, None,None)
+      return (Closed, None, None)
     }
     if !self.issuer_redirect_ready(record.issuer_redirect_url, now_unix_ms) {
-      return (Pending, Some(IssuerUnavailable),record.confirmed_unix_ms)
+      return (Pending, Some(IssuerUnavailable), record.confirmed_unix_ms)
     }
-    return (if view.can_redeem { Available } else { Recoverable }, None,record.confirmed_unix_ms)
+    return (
+      if view.can_redeem {
+        Available
+      } else {
+        Recoverable
+      },
+      None,
+      record.confirmed_unix_ms,
+    )
   }
   let reason = if !issuer_requests_enabled {
     @nodelease.IssuerUnavailable
@@ -573,7 +590,7 @@ pub async fn CredentialHandoffStore::handoff_status_for_lease(
   } else {
     AwaitingOperator
   }
-  (Pending, Some(reason),None)
+  (Pending, Some(reason), None)
 }
 
 ///|
@@ -589,21 +606,30 @@ pub async fn CredentialHandoffStore::confirm_connection(
   self.mutex.acquire()
   defer self.mutex.release()
   guard lease.intent.subject_ref == subject_ref &&
-    self.record_for_lease_unlocked(lease,subject_ref) is Some(record) &&
+    self.record_for_lease_unlocked(lease, subject_ref) is Some(record) &&
     record.node_id == lease.intent.node_id else {
     raise @credential.CredentialHandoffError::NotFound
   }
-  guard lease.state == Active && lease.generation == expected_generation &&
-    record.redeemed_unix_ms is Some(at) && now >= at && now >= lease.intent.starts_unix_ms else {
+  guard lease.state == Active &&
+    lease.generation == expected_generation &&
+    record.redeemed_unix_ms is Some(at) &&
+    now >= at &&
+    now >= lease.intent.starts_unix_ms else {
     raise @credential.CredentialHandoffError::StaleGeneration
   }
-  if record.revoked_unix_ms is Some(_) { raise @credential.CredentialHandoffError::Revoked }
+  if record.revoked_unix_ms is Some(_) {
+    raise @credential.CredentialHandoffError::Revoked
+  }
   if now >= record.expires_unix_ms || now >= lease.intent.expires_unix_ms {
     raise @credential.CredentialHandoffError::Expired
   }
-  if record.confirmed_unix_ms is Some(first) {return first}
-  self.records[record.handoff_ref] = {..record,confirmed_unix_ms:Some(now),}
-  errdefer { self.records[record.handoff_ref] = record }
+  if record.confirmed_unix_ms is Some(first) {
+    return first
+  }
+  self.records[record.handoff_ref] = { ..record, confirmed_unix_ms: Some(now), }
+  errdefer {
+    self.records[record.handoff_ref] = record
+  }
   self.persist()
   now
 }

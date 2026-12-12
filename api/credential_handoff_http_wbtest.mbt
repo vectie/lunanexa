@@ -128,8 +128,11 @@ async test "credential API issue and redeem is one-time tenant-safe and secret-f
   assert_eq(view.host_alias, "customer-a.cluster.example")
   assert_false(view_reply.body.contains("customer-node-a"))
   let confirm = "/v1/machine-access/self/lease-customer-a/credential:confirm"
-  let body = ({"expected_generation":lease.generation}:Json).stringify()
-  assert_eq(service.handle(Post,confirm,customer_headers("subject-a"),body).status,409)
+  let body = ({ "expected_generation": lease.generation } : Json).stringify()
+  assert_eq(
+    service.handle(Post, confirm, customer_headers("subject-a"), body).status,
+    409,
+  )
   let redeemed = service.handle(
     Post,
     "/v1/machine-access/self/lease-customer-a/credential:redeem",
@@ -176,13 +179,31 @@ async test "credential API issue and redeem is one-time tenant-safe and secret-f
   )
   assert_eq(recovered_machines[0].credential_handoff.state, Recoverable)
   assert_eq(recovered_machines[0].credential_handoff.waiting_reason, None)
-  assert_eq(recovered_machines[0].credential_handoff.confirmed_unix_ms,None)
-  assert_eq(service.handle(Post,confirm,customer_headers("subject-b"),body).status,404)
-  assert_eq(service.handle(Post,confirm,customer_headers("subject-a"),
-    ({"expected_generation":lease.generation + 1L}:Json).stringify()).status,409)
-  let confirmation = service.handle(Post,confirm,customer_headers("subject-a"),body)
-  assert_eq(confirmation.status,200)
-  assert_eq(service.handle(Post,confirm,customer_headers("subject-a"),body).body,confirmation.body)
+  assert_eq(recovered_machines[0].credential_handoff.confirmed_unix_ms, None)
+  assert_eq(
+    service.handle(Post, confirm, customer_headers("subject-b"), body).status,
+    404,
+  )
+  assert_eq(
+    service.handle(
+      Post,
+      confirm,
+      customer_headers("subject-a"),
+      ({ "expected_generation": lease.generation + 1L } : Json).stringify(),
+    ).status,
+    409,
+  )
+  let confirmation = service.handle(
+    Post,
+    confirm,
+    customer_headers("subject-a"),
+    body,
+  )
+  assert_eq(confirmation.status, 200)
+  assert_eq(
+    service.handle(Post, confirm, customer_headers("subject-a"), body).body,
+    confirmation.body,
+  )
   assert_true(listed_ssh_handoff(service).confirmed_unix_ms is Some(_))
   @fs.rmdir(directory, recursive=true)
 }

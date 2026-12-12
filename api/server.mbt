@@ -160,7 +160,7 @@ pub struct ApiService {
   priv stream_replay_cache : StreamReplayCache
   priv model_observations : Map[String, ModelObservation]
   priv client_window : ClientWindow
-  priv recipe_evidence : Map[(String,String),RecipeEvidence]
+  priv recipe_evidence : Map[(String, String), RecipeEvidence]
   audit_mutex : @async.Mutex
   resource_mutex : @async.Mutex
   reservation_host : @reservation_host.ReservationHost?
@@ -3036,7 +3036,10 @@ async fn ApiService::invoke_workload(
             () => {
               match hosted {
                 Some(execution) => (execution.runtime.invoke(request), "")
-                None => self.invoke_with_bounded_retry(request, routing_nodes, evidence)
+                None =>
+                  self.invoke_with_bounded_retry(
+                    request, routing_nodes, evidence,
+                  )
               }
             },
           )
@@ -3535,24 +3538,27 @@ async fn send_compatible_stream_event(
           }
         None => Json::null()
       }
-      let completed_payload = with_release({
-        "id": context.id,
-        "object": "chat.completion.chunk",
-        "created": Json::number(context.created_unix_seconds.to_double()),
-        "model": context.model,
-        "choices": [
-          {
-            "index": 0,
-            "delta": ({} : Json),
-            "finish_reason": compatible_finish_reason(
-              completed_output,
-              compatible_stream_has_tool_calls(replay_chunks),
-            ),
-          },
-        ],
-        "lunanexa_receipt": receipt,
-        "usage": usage,
-      }, revision)
+      let completed_payload = with_release(
+        {
+          "id": context.id,
+          "object": "chat.completion.chunk",
+          "created": Json::number(context.created_unix_seconds.to_double()),
+          "model": context.model,
+          "choices": [
+            {
+              "index": 0,
+              "delta": ({} : Json),
+              "finish_reason": compatible_finish_reason(
+                completed_output,
+                compatible_stream_has_tool_calls(replay_chunks),
+              ),
+            },
+          ],
+          "lunanexa_receipt": receipt,
+          "usage": usage,
+        },
+        revision,
+      )
       if usage is Object(fields) &&
         completed_output is Some({ "cached_input_tokens": Number(n, ..), .. }) {
         fields["prompt_tokens_details"] = { "cached_tokens": Json(n) }

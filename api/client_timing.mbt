@@ -3,7 +3,7 @@
 /// payload, tenant, key, URL or user. Only identified deployment routes
 /// contribute an approved model label and an opaque release fingerprint.
 priv struct ClientTiming {
-  release : (String,String)?
+  release : (String, String)?
   output : Int32
   category : String
   stream : Bool
@@ -66,7 +66,7 @@ fn ApiService::record_client_timing(
   guard start > 0L && end >= start else { return }
   let first = timing.first_output_unix_ms
   self.client_window.append({
-    release: evidence.revision.map(tag => (request.model_selector,tag)),
+    release: evidence.revision.map(tag => (request.model_selector, tag)),
     output: response.usage.output_units,
     category: client_category(
       request.payload,
@@ -99,22 +99,29 @@ fn ClientWindow::summarize(
 }
 
 ///|
-fn ClientWindow::by_release(self : ClientWindow) -> Array[@operator_read.ReleaseTiming] {
-  let groups : Map[(String,String), Array[ClientTiming]] = Map([])
+fn ClientWindow::by_release(
+  self : ClientWindow,
+) -> Array[@operator_read.ReleaseTiming] {
+  let groups : Map[(String, String), Array[ClientTiming]] = Map([])
   for sample in self.samples {
-    if sample.release is Some(id) { groups.get_or_init(id, () => []).push(sample) }
+    if sample.release is Some(id) {
+      groups.get_or_init(id, () => []).push(sample)
+    }
   }
   let keys = groups.keys().to_array()
   keys.sort()
   keys.map(id => {
     let counts = Map([])
-    summarize_samples(groups[id],counts)
-    @operator_read.ReleaseTiming::{model:id.0, revision:id.1, counts,}
+    summarize_samples(groups[id], counts)
+    { model: id.0, revision: id.1, counts, }
   })
 }
 
 ///|
-fn summarize_samples(samples : Array[ClientTiming], counts : Map[String,Int32]) -> Unit {
+fn summarize_samples(
+  samples : Array[ClientTiming],
+  counts : Map[String, Int32],
+) -> Unit {
   for category in ["short", "long", "image"] {
     let rows = samples.filter(sample => sample.category == category)
     if rows.is_empty() {
@@ -137,7 +144,9 @@ fn summarize_samples(samples : Array[ClientTiming], counts : Map[String,Int32]) 
         }
       }
       if elapsed > 0L {
-        counts[key+"rate_tenths"] = (units * 10000L / elapsed).min(2147483647L).to_int()
+        counts[key + "rate_tenths"] = (units * 10000L / elapsed)
+          .min(2147483647L)
+          .to_int()
       }
       counts[key + "queue"] = timing_p95(completed.map(r => r.queue_ms))
       counts[key + "total"] = timing_p95(completed.map(r => r.total_ms))

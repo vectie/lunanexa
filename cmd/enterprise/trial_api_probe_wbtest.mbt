@@ -32,10 +32,16 @@ test "probe receipts keep partial progress and bind the selected model" {
   // Even if the page returns to A after B, neither observation alone is proof.
   guard inference_only is Object(fields) else { fail("object") }
   fields["stream_revision"] = "B"
-  assert_true(company_probe_summary(inference_only, "selected", English, "A") is Err(_))
-  assert_true(company_probe_summary(inference_only, "selected", English, "B") is Err(_))
+  assert_true(
+    company_probe_summary(inference_only, "selected", English, "A") is Err(_),
+  )
+  assert_true(
+    company_probe_summary(inference_only, "selected", English, "B") is Err(_),
+  )
   fields.remove("stream_revision")
-  assert_true(company_probe_summary(inference_only, "selected", English, "A") is Err(_))
+  assert_true(
+    company_probe_summary(inference_only, "selected", English, "A") is Err(_),
+  )
 }
 
 ///|
@@ -51,7 +57,13 @@ test "retry validates only the stream receipt and never certifies a full check" 
     "status": 200,
   }
   assert_true(company_probe_summary(result, "selected", English, "A") is Err(_))
-  guard company_probe_summary(result, "selected", English, "A", stream_only=true)
+  guard company_probe_summary(
+      result,
+      "selected",
+      English,
+      "A",
+      stream_only=true,
+    )
     is Ok(message) else {
     fail("stream retry")
   }

@@ -176,14 +176,16 @@ fn saved_trial_api_test_command(
       trial.allowed_models is [model_alias] else {
       return (model, @rabbita.none)
     }
-    ([model_alias], @enterprise_ui.TestSavedTrialApiKey(key_id))
+    ([model_alias], TestSavedTrialApiKey(key_id))
   }
   let next = { ..model, portal: model.portal.update(message), }
   let command = @rabbita.perform(
     result => emit(scoped_outcome(model, result)),
     async fn() noraise {
       let mut receipt = Json::null()
-      let expected = selected.map_or("", name => @enterprise_ui.company_probe_revision(model.portal, name))
+      let expected = selected.map_or("", name => {
+        @enterprise_ui.company_probe_revision(model.portal, name)
+      })
       let result = try {
         let path = "/v1/portal/self/api-keys/" + key_id
         let locale = model.portal.locale
@@ -232,7 +234,7 @@ fn saved_trial_api_test_command(
           revision: expected,
           retry_stream: result is Err(_) &&
           expected != "" &&
-          receipt is {"ok":false,"stream_revision": String(actual),..} &&
+          receipt is { "ok": false, "stream_revision": String(actual), .. } &&
           (actual == "" || actual == expected) &&
           (
             stream_only ||
@@ -378,13 +380,32 @@ fn company_probe_summary(
     stage == "complete" &&
     passed.length() == checks.length() &&
     status == 200 {
-    guard expected != "" && receipt is {"stream_revision": String(stream), ..} && stream != "" &&
-      (stream_only || (receipt is {"completion_revision": String(chat), ..} && chat != "")) else {
-      return Err(portal_copy(locale, "Answer received. Release unconfirmed.", "回答正常，版本未确认"))
+    guard expected != "" &&
+      receipt is { "stream_revision": String(stream), .. } &&
+      stream != "" &&
+      (
+        stream_only ||
+        (receipt is { "completion_revision": String(chat), .. } && chat != "")
+      ) else {
+      return Err(
+        portal_copy(
+          locale, "Answer received. Release unconfirmed.", "回答正常，版本未确认",
+        ),
+      )
     }
     guard stream == expected &&
-      (stream_only || (receipt is {"completion_revision": String(chat), ..} && chat == expected)) else {
-      return Err(portal_copy(locale, "Release changed. Refresh before testing again.", "版本已变化，请刷新后重新测试"))
+      (
+        stream_only ||
+        (
+          receipt is { "completion_revision": String(chat), .. } &&
+          chat == expected
+        )
+      ) else {
+      return Err(
+        portal_copy(
+          locale, "Release changed. Refresh before testing again.", "版本已变化，请刷新后重新测试",
+        ),
+      )
     }
     Ok(model + " · " + labels.join(" · "))
   } else {

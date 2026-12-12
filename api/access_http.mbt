@@ -900,28 +900,35 @@ async fn ApiService::invoke_openai_chat(
   if !tool_calls.is_empty() {
     message["tool_calls"] = Json::array(tool_calls)
   }
-  json_reply(200, with_release({
-    "id": "chatcmpl-\{request_digest[:32]}",
-    "object": "chat.completion",
-    "created": Json::number((now / 1000L).to_double()),
-    "model": value.model,
-    "choices": [
+  json_reply(
+    200,
+    with_release(
       {
-        "index": 0,
-        "message": Json::object(message),
-        "finish_reason": compatible_finish_reason(
-          response.output,
-          !tool_calls.is_empty(),
-        ),
+        "id": "chatcmpl-\{request_digest[:32]}",
+        "object": "chat.completion",
+        "created": Json::number((now / 1000L).to_double()),
+        "model": value.model,
+        "choices": [
+          {
+            "index": 0,
+            "message": Json::object(message),
+            "finish_reason": compatible_finish_reason(
+              response.output,
+              !tool_calls.is_empty(),
+            ),
+          },
+        ],
+        "usage": {
+          "prompt_tokens": response.usage.input_units,
+          "completion_tokens": response.usage.output_units,
+          "total_tokens": response.usage.input_units +
+          response.usage.output_units,
+        },
+        "lunanexa_receipt": response.audit_receipt,
       },
-    ],
-    "usage": {
-      "prompt_tokens": response.usage.input_units,
-      "completion_tokens": response.usage.output_units,
-      "total_tokens": response.usage.input_units + response.usage.output_units,
-    },
-    "lunanexa_receipt": response.audit_receipt,
-  }, evidence.revision))
+      evidence.revision,
+    ),
+  )
 }
 
 ///|

@@ -94,6 +94,7 @@ fn apply_machine_access_refresh(
     }
   }
 }
+
 ///|
 #derive(FromJson)
 priv struct ConnectionConfirmation {
@@ -102,21 +103,42 @@ priv struct ConnectionConfirmation {
 
 ///|
 fn confirm_machine_connection(
-  model : AppModel, lease : String, generation : Int64, emit : @rabbita.Emit[AppMessage],
-) -> (AppModel,@rabbita.Cmd) {
+  model : AppModel,
+  lease : String,
+  generation : Int64,
+  emit : @rabbita.Emit[AppMessage],
+) -> (AppModel, @rabbita.Cmd) {
   let access = model.portal.machine_access
-  guard !model.demo_mode && model.token != "" && !access.loading && !access.refreshing &&
-    access.machines.any(m => m.lease_ref == lease && m.generation == generation &&
-      m.state == Active && m.credential_handoff.confirmed_unix_ms is None &&
-      m.expires_unix_ms > current_unix_ms()) else {return (model,@rabbita.none)}
-  let portal = model.portal.update(MachineAccess(ConfirmConnection(lease,generation)))
-  let cmd = @rabbita.perform(result => emit(scoped_outcome(model,result)), async fn() noraise {
+  guard !model.demo_mode &&
+    model.token != "" &&
+    !access.loading &&
+    !access.refreshing &&
+    access.machines.any(m => {
+      m.lease_ref == lease &&
+      m.generation == generation &&
+      m.state == Active &&
+      m.credential_handoff.confirmed_unix_ms is None &&
+      m.expires_unix_ms > current_unix_ms()
+    }) else {
+    return (model, @rabbita.none)
+  }
+  let portal = model.portal.update(
+    MachineAccess(ConfirmConnection(lease, generation)),
+  )
+  let cmd = @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
     try {
-      let response = model.request("POST","/v1/machine-access/self/\{lease}/credential:confirm",
-        body=({"expected_generation":generation}:Json).stringify())
-      let result : ConnectionConfirmation = @json.from_json(@json.parse(response))
-      MachineConnected(lease,generation,result.confirmed_unix_ms)
-    } catch { error => MachineAccessFailed(error.to_string()) }
+      let response = model.request(
+        "POST",
+        "/v1/machine-access/self/\{lease}/credential:confirm",
+        body=({ "expected_generation": generation } : Json).stringify(),
+      )
+      let result : ConnectionConfirmation = @json.from_json(
+        @json.parse(response),
+      )
+      MachineConnected(lease, generation, result.confirmed_unix_ms)
+    } catch {
+      error => MachineAccessFailed(error.to_string())
+    }
   })
-  ({..model,portal,},cmd)
+  ({ ..model, portal, }, cmd)
 }

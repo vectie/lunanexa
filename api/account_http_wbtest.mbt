@@ -930,11 +930,8 @@ async test "bootstrap operator token retires after durable operator creation" {
     }),
   )
   let session = accounts.issue_session(
-    "https://identity.example/realms/lunanexa",
-    "provider-platform-operator",
-    "bootstrap-session-assertion",
-    60000L,
-    now + 1L,
+    "https://identity.example/realms/lunanexa", "provider-platform-operator", "bootstrap-session-assertion",
+    60000L, now,
   )
   let durable = @store.FileStore::open("\{directory}/state.json")
   durable.fence_controller(1L)

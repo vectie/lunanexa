@@ -124,6 +124,25 @@ test "redeemed access shows safe connection metadata without raw secret" {
   let html = @machine_access.render(state)
   assert_true(html.contains("machine.example"))
   assert_true(html.contains("I connected successfully"))
+  let current = state.machines[0]
+  let confirmed = {
+    ..state,
+    machines: [
+      {
+        ..current,
+        credential_handoff: {
+          ..current.credential_handoff,
+          confirmed_unix_ms: Some(4500L),
+        },
+      },
+    ],
+  }
+  let after = @machine_access.render(confirmed)
+  assert_true(after.contains("Connection confirmed by you"))
+  assert_false(after.contains("I connected successfully"))
+  let expired = @machine_access.render({ ..confirmed, now_unix_ms: 10000L, })
+  assert_false(expired.contains("Connection confirmed by you"))
+  assert_false(expired.contains("I connected successfully"))
   assert_true(html.contains("SHA256:safehostkey"))
   assert_true(html.contains("ssh -p 2222 alice@machine.example"))
   assert_true(html.contains("href=\"https://ssh-ca.example/redeem/safe\""))

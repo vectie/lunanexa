@@ -399,7 +399,7 @@ priv enum Outcome {
     (@notifications.NotificationTopic, Bool)?,
   )
   MachineTerminated(@nodelease.CustomerExclusiveMachineView)
-  MachineConnected(String,Int64,Int64)
+  MachineConnected(String, Int64, Int64)
   CredentialRedeemed(@credential.CredentialHandoffRedemption)
   MachineAccessRefreshed(
     Result[Array[@nodelease.CustomerExclusiveMachineView], String],
@@ -6655,12 +6655,32 @@ fn update_message(
     Outcome(MachineConnected(lease_ref, generation, first)) => {
       let access = model.portal.machine_access
       let machines = access.machines.map(m => {
-        if m.lease_ref == lease_ref && m.generation == generation && m.state == Active {
-          {..m,credential_handoff:{..m.credential_handoff,confirmed_unix_ms:Some(first),},}
-        } else { m }
+        if m.lease_ref == lease_ref &&
+          m.generation == generation &&
+          m.state == Active {
+          {
+            ..m,
+            credential_handoff: {
+              ..m.credential_handoff,
+              confirmed_unix_ms: Some(first),
+            },
+          }
+        } else {
+          m
+        }
       })
-      ({..model,portal:{..model.portal,success_message:None,error_message:None,
-        machine_access:{..access,loading:false,machines,},},},@rabbita.none)
+      (
+        {
+          ..model,
+          portal: {
+            ..model.portal,
+            success_message: None,
+            error_message: None,
+            machine_access: { ..access, loading: false, machines, },
+          },
+        },
+        @rabbita.none,
+      )
     }
     Outcome(MachineTerminated(machine)) =>
       (

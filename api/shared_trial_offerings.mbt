@@ -329,7 +329,9 @@ async fn ApiService::shared_trial_offering_view(
         operation.deployment_id,
       )
       context = window
-      if ready { features = verified_features(self.recipe_evidence,template) }
+      if ready {
+        features = verified_features(self.recipe_evidence, template)
+      }
       ready
     } else {
       false

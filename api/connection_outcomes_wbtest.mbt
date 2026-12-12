@@ -50,22 +50,78 @@ test "connection outcomes count metered client completions once across keys and 
     observed_unix_ms: first,
   }
   let rotated = { ..key, key_id: "b", }
-  let recent = recent_integrations([
-    usage, usage, { ..usage, actor_ref: "second", }, { ..usage, actor_ref: "third", },
-    { ..usage, organization_id: "other", actor_ref: "another", },
-    { ..usage, node_id: "public", actor_ref: "shared", },
-    { ..usage, actor_ref: "old", ended_unix_ms: first - 1L, },
-    { ..usage, workload_id: "openai-probe-test", actor_ref: "probe", },
-  ].iter(), "org", ["node"], now)
+  let calls = recent_model_calls(
+    [
+      event,
+      event,
+      {
+        ..event,
+        action: "workload.invoke.stream",
+        correlation_receipt: "workload:openai-client-second:digest",
+      },
+      { ..event, correlation_receipt: "workload:openai-client-third:digest", },
+      {
+        ..event,
+        target: "other",
+        correlation_receipt: "workload:openai-client-previous:digest",
+      },
+      {
+        ..event,
+        next_state: "failed",
+        correlation_receipt: "workload:openai-client-failed:digest",
+      },
+      { ..event, correlation_receipt: "workload:openai-probe-test:digest", },
+      {
+        ..event,
+        timestamp_unix_ms: first - 1L,
+        correlation_receipt: "workload:openai-client-old:digest",
+      },
+    ],
+    "model",
+    now,
+  )
+  assert_eq(calls.length(), 3)
+  let recent = recent_integrations(
+    [
+      usage,
+      usage,
+      { ..usage, actor_ref: "second", workload_id: "openai-client-second", },
+      { ..usage, actor_ref: "third", workload_id: "openai-client-third", },
+      { ..usage, actor_ref: "previous", workload_id: "openai-client-previous", },
+      { ..usage, actor_ref: "failed", workload_id: "openai-client-failed", },
+      { ..usage, organization_id: "other", actor_ref: "another", },
+      { ..usage, node_id: "public", actor_ref: "shared", },
+      { ..usage, actor_ref: "old", ended_unix_ms: first - 1L, },
+      { ..usage, workload_id: "openai-probe-test", actor_ref: "probe", },
+    ].iter(),
+    "org",
+    ["node"],
+    calls,
+    now,
+  )
   assert_eq(recent.length(), 3)
-  let active = recent[("project","user")]
-  assert_true(active.matches(key,now))
-  assert_true(active.matches(rotated,now))
+  let active = recent[("project", "user")]
+  assert_true(active.observe_key(key, now))
+  assert_true(active.observe_key(rotated, now))
   active.grants["new"] = ()
-  let expired = recent[("project","second")]
-  assert_false(expired.matches({..key,subject_ref:"second",expires_unix_ms:now,},now))
-  let impact = impact_summary(recent.values().to_array(),"new")
-  assert_true(impact is {"covered":1,"missing":1,"unknown":1,..})
+  let expired = recent[("project", "second")]
+  assert_false(
+    expired.observe_key(
+      { ..key, subject_ref: "second", expires_unix_ms: now, },
+      now,
+    ),
+  )
+  let impact = impact_summary(recent.values().to_array(), "new")
+  assert_true(impact is { "covered": 1, "missing": 1, "unknown": 1, .. })
+  assert_true(
+    impact
+    is {
+      "projects": Array(
+        [{ "project": "project", "covered": 1, "missing": 1, "unknown": 1, .. }],
+      ),
+      ..
+    },
+  )
   assert_false(impact.stringify().contains("second"))
   let retry = {
     ..event,
@@ -203,7 +259,7 @@ test "client timing separates images and long inputs, drops old samples and excl
   )
   let window = ClientWindow::new()
   let sample : ClientTiming = {
-    release: Some(("approved","A")),
+    release: Some(("approved", "A")),
     output: 10,
     category: "short",
     stream: false,
@@ -225,11 +281,11 @@ test "client timing separates images and long inputs, drops old samples and excl
   assert_true(counts.get("latency_short_first") is None)
   assert_true(counts.get("latency_long_count") is None)
   assert_eq(timing_p95([ for i in 1..<=20 => i.to_int64() ]), 19)
-  window.append({..sample, release: Some(("approved","B")), failed:true,})
+  window.append({ ..sample, release: Some(("approved", "B")), failed: true, })
   let rows = window.by_release()
-  assert_eq(rows.length(),2)
-  assert_eq(rows[0].counts["latency_short_count"],255)
-  assert_eq(rows[0].counts["latency_short_rate_tenths"],2500)
-  assert_eq(rows[1].counts["latency_short_failed"],1)
+  assert_eq(rows.length(), 2)
+  assert_eq(rows[0].counts["latency_short_count"], 255)
+  assert_eq(rows[0].counts["latency_short_rate_tenths"], 2500)
+  assert_eq(rows[1].counts["latency_short_failed"], 1)
   assert_false(rows[1].counts.contains("latency_short_total"))
 }

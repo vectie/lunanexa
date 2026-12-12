@@ -628,8 +628,11 @@ async fn ApiService::handle_model_services(
         404, "NotFound", "company model rollout unavailable", false,
       )
     }
-    if verb == Get && command == "rollout" && customer && can_manage {
-      return json_reply(200, self.company_rollout_view(service, store))
+    if verb == Get && command == "rollout" && can_manage {
+      return json_reply(
+        200,
+        self.company_rollout_view(service, store, include_impact=customer),
+      )
     }
     if !customer || !can_manage {
       return api_error(
@@ -820,7 +823,9 @@ async fn ApiService::model_service_portal_view(
       limits,
       if ready && store.template(revision.template) is Some(template) {
         verified_features(self.recipe_evidence, template)
-      } else { text_features },
+      } else {
+        text_features
+      },
       context,
       revision=Some(company_release(revision.assignment_id)),
     )

@@ -287,7 +287,9 @@ fn merge_operator_page(
           ..next,
           release_timings: if page.page == 0 && read.query.query.trim() == "" {
             page.release_timings.unwrap_or([])
-          } else { current.release_timings },
+          } else {
+            current.release_timings
+          },
           workflow_counts: if page.page == 0 && read.query.query.trim() == "" {
             page.summary
           } else {

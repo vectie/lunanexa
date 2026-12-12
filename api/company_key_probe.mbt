@@ -47,7 +47,11 @@ fn company_key_probe_body(model : String, stream : Bool) -> String {
 ///|
 /// Match the real output instead of treating an HTTP error frame or an empty
 /// stream as a successful inference request.
-fn company_key_probe_stream_answer(raw : String, model~ : String = "", evidence~ : DispatchEvidence = {revision: None,}) -> Bool {
+fn company_key_probe_stream_answer(
+  raw : String,
+  model~ : String = "",
+  evidence~ : DispatchEvidence = { revision: None, },
+) -> Bool {
   let answer = StringBuilder()
   let mut done = false
   let mut stopped = false
@@ -73,7 +77,9 @@ fn company_key_probe_stream_answer(raw : String, model~ : String = "", evidence~
     match event {
       { "error": _, .. } => return false
       { "choices": [{ "finish_reason": "stop", .. }], .. } => {
-        if stopped { return false }
+        if stopped {
+          return false
+        }
         stopped = true
         evidence.revision = release_fingerprint(event)
       }
@@ -183,8 +189,8 @@ async fn ApiService::test_company_api_key(
     "completion"
   }
   let mut status = 0
-  let completion : DispatchEvidence = {revision: None,}
-  let stream_result : DispatchEvidence = {revision: None,}
+  let completion : DispatchEvidence = { revision: None, }
+  let stream_result : DispatchEvidence = { revision: None, }
   let ok = try {
     @async.with_timeout(45000, () => {
       let client = @http.Client(origin)
@@ -248,15 +254,20 @@ async fn ApiService::test_company_api_key(
 
 ///|
 fn release_fingerprint(event : Json) -> String? {
-  guard event is {"system_fingerprint": String(tag), ..} &&
-    tag.length() == 16 && tag.to_array().all(c => c is ('0'..='9' | 'a'..='f')) else {
+  guard event is { "system_fingerprint": String(tag), .. } &&
+    tag.length() == 16 &&
+    tag.to_array().all(c => c is ('0'..<='9' | 'a'..<='f')) else {
     return None
   }
   Some(tag)
 }
 
 ///|
-fn company_key_probe_answer(raw : String, model : String, evidence~ : DispatchEvidence = {revision: None,}) -> Bool {
+fn company_key_probe_answer(
+  raw : String,
+  model : String,
+  evidence~ : DispatchEvidence = { revision: None, },
+) -> Bool {
   let event = @json.parse(raw) catch { _ => return false }
   evidence.revision = release_fingerprint(event)
   event

@@ -112,7 +112,7 @@ fn model_connection_guides(
         emit,
       ),
       model_connection_value(locale, "Model ID", model, emit),
-      if input_tokens(window,output) is Some(input) {
+      if input_tokens(window, output) is Some(input) {
         model_connection_value(
           locale,
           copy(
@@ -137,9 +137,11 @@ fn model_connection_guides(
           copy(locale, "Image input off", "关闭图片输入")
         },
       ),
-      if limits is Some({tools: Some(true), ..}) {
+      if limits is Some({ tools: Some(true), .. }) {
         @html.p(copy(locale, "Tool calling on", "开启工具调用"))
-      } else { @html.nothing },
+      } else {
+        @html.nothing
+      },
     ]),
     @controls.advanced(
       copy(

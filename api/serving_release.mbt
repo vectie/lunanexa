@@ -18,7 +18,9 @@ fn public_release(op : @deployment.DeploymentOperation) -> String {
 
 ///|
 fn binding_release(instance : @deployment.ModelServiceInstance) -> String {
-  digest_hex("binding/" + instance.service_id + "/" + instance.generation.to_string())[:16].to_owned()
+  digest_hex(
+    "binding/" + instance.service_id + "/" + instance.generation.to_string(),
+  )[:16].to_owned()
 }
 
 ///|
@@ -35,7 +37,8 @@ async fn ApiService::dispatch_text_route(
   if self.shared_trial_text_route is Some(route) &&
     request.model_selector == route.model_alias &&
     request.tenant_ref == route.tenant_ref &&
-    routing_nodes is [node] && node == route.node_id {
+    routing_nodes is [node] &&
+    node == route.node_id {
     guard self.external_route_observation(route).0 else {
       fail("shared trial model became unavailable")
     }
@@ -44,14 +47,24 @@ async fn ApiService::dispatch_text_route(
   }
   guard self.external_text_route is Some(route) &&
     request.model_selector == route.model_alias &&
-    request.tenant_ref == route.tenant_ref else { return None }
-  guard self.external_text_ready() else { fail("external model became unavailable") }
+    request.tenant_ref == route.tenant_ref else {
+    return None
+  }
+  guard self.external_text_ready() else {
+    fail("external model became unavailable")
+  }
   evidence.revision = route.revision
   if !route.assignment_backed && self.deployment_store is Some(store) {
     // Legacy host adapters have no assignment. Never guess a version from
     // the alias alone or from an ambiguous deployment.
-    if store.services().filter(s => route.service_scope_matches(s) &&
-      s.observed == Running && s.artifact_digest == route.runtime.artifact_digest()) is [service] {
+    if store
+      .services()
+      .filter(s => {
+        route.service_scope_matches(s) &&
+        s.observed == Running &&
+        s.artifact_digest == route.runtime.artifact_digest()
+      })
+      is [service] {
       evidence.revision = Some(binding_release(service))
     }
   }

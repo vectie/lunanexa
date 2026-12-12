@@ -497,6 +497,7 @@ async fn ApiService::company_rollout_view(
   self : ApiService,
   service : @deployment.ModelServiceInstance,
   store : @deployment_store.FileDeploymentStore,
+  include_impact~ : Bool = true,
 ) -> Json {
   let rollout = store.company_model_rollout(service.service_id)
   let candidate = rollout.bind(value => value.candidate)
@@ -540,11 +541,23 @@ async fn ApiService::company_rollout_view(
       current.holds_resources() && current.node_ids.contains(node)
     })
   })
-  let impact = match candidate {
-    Some(revision) if candidate_state == "Verified" =>
-      self.company_impact(service, [revision.model_alias])
-    Some(_) => ({} : Json)
-    None => self.company_impact(service, templates.map(t => t.model_selector))
+  let active_model = active.map_or(service.model_alias, revision => {
+    revision.model_alias
+  })
+  let impact = if !include_impact {
+    ({} : Json)
+  } else {
+    match candidate {
+      Some(revision) if candidate_state == "Verified" =>
+        self.company_impact(service, active_model, [revision.model_alias])
+      Some(_) => ({} : Json)
+      None =>
+        self.company_impact(
+          service,
+          active_model,
+          templates.map(t => t.model_selector),
+        )
+    }
   }
   {
     "impact": impact,
@@ -558,9 +571,7 @@ async fn ApiService::company_rollout_view(
       }),
     ),
     "can_restore": Json(self.restorable_company_binding(service)),
-    "active_model": Json(
-      active.map_or(service.model_alias, revision => revision.model_alias),
-    ),
+    "active_model": Json(active_model),
     "candidate": candidate.map_or(Json::null(), revision => {
       (
         {

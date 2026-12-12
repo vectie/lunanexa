@@ -2865,7 +2865,12 @@ fn one_time_secret_dialog(
               "客户端连接二维码",
             ),
             [
-              model_connection_qr(state,value.allowed_models[0],value.secret,trial_model),
+              model_connection_qr(
+                state,
+                value.allowed_models[0],
+                value.secret,
+                trial_model,
+              ),
             ],
           )
         } else {

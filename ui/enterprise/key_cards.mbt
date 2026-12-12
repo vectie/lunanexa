@@ -319,8 +319,10 @@ fn company_connection_actions(
   )
   @html.div(class="record-actions", [
     if shared && ready {
-      model_connection_value(locale,"Model ID",model,emit)
-    } else { @html.nothing },
+      model_connection_value(locale, "Model ID", model, emit)
+    } else {
+      @html.nothing
+    },
     if keys.is_empty() {
       create
     } else {

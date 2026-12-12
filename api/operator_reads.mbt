@@ -182,7 +182,9 @@ async fn ApiService::handle_operator_reads(
       current.map(event => Json(event))
     }
     let summary : Map[String, Int32] = Map([])
-    let overview = query.list == "request-receipts" && query.cursor == "" && search == ""
+    let overview = query.list == "request-receipts" &&
+      query.cursor == "" &&
+      search == ""
     if overview {
       self.client_window.summarize(summary)
     }
@@ -213,7 +215,11 @@ async fn ApiService::handle_operator_reads(
       offset,
       fingerprint,
       summary~,
-      release_timings=if overview {Some(self.client_window.by_release())} else {None},
+      release_timings=if overview {
+        Some(self.client_window.by_release())
+      } else {
+        None
+      },
     )
   }
   guard self.account_store is Some(accounts) &&
