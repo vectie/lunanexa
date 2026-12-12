@@ -1155,6 +1155,12 @@ fn delivery_panel_view(
                 @html.nothing
               },
               company_connection_actions(state, service.model_alias, service.ready, emit),
+              if state.can_change_model(service.service_id) && state.company_rollout is None {
+                @html.button(type_="button", class="quiet-button",
+                  on_click=command(emit, CompanyRollout(Open(service.service_id))),
+                  disabled=panel.loading || service.transition.map_or(false, t => t.is_active(now)),
+                  copy(locale, "Change model", "更换模型"))
+              } else { @html.nothing },
               if service.can_stop_runtime(now) {
                 @html.button(
                   type_="button",

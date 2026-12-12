@@ -88,6 +88,11 @@ pub fn icon_button(
 /// Shared interaction treatment; color inherits the consuming surface.
 pub fn styles() -> String {
   let css =
+    #|.deployment-progress { display: grid; gap: .45rem; max-width: 28rem; margin-block: .75rem 0; color: var(--muted-strong,currentColor); }
+    #|.deployment-track { height: .38rem; overflow: hidden; border-radius: 999px; background: var(--line); }
+    #|.deployment-fill { display: block; height: 100%; width: 32%; border-radius: inherit; background: var(--accent,var(--mint,currentColor)); animation: deployment-wait 1.6s ease-in-out infinite; }
+    #|@keyframes deployment-wait { from { transform: translateX(-100%); } to { transform: translateX(320%); } }
+    #|@media (prefers-reduced-motion: reduce) { .deployment-fill { animation: none; } }
     #|.ln-advanced{min-width:0;margin:.65rem 0;border-top:1px solid var(--line,currentColor)}.ln-advanced>summary{min-height:44px;padding:.7rem .2rem;cursor:pointer;font-weight:650;color:inherit}.ln-advanced>summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}.ln-advanced-content{min-width:0;padding:.35rem 0 .8rem}.ln-advanced-content>.field,.ln-advanced-content>.field-group{margin-bottom:.8rem}.form-grid>.ln-advanced,.offline-form-grid>.ln-advanced,.operation-form>.ln-advanced{grid-column:1/-1}
     #|.ln-icon-button{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;min-width:44px;min-height:44px;width:44px;height:44px;padding:0;border:1px solid transparent;border-radius:.5rem;background:transparent;color:inherit;cursor:pointer}
     #|.ln-icon-button:not(:disabled):hover{background:color-mix(in srgb,currentColor 9%,transparent)}
@@ -108,5 +113,16 @@ pub fn advanced(
   @html.details(class="ln-advanced", [
     @html.summary(title),
     @html.div(class="ln-advanced-content", children),
+  ])
+}
+///|
+pub fn deployment_progress(label : String) -> @rabbita.Html {
+  @html.div(class="deployment-progress", [
+    @html.span(label),
+    @html.div(
+      class="deployment-track",
+      attrs=@html.Attrs::build().aria_hidden("true"),
+      [@html.span(class="deployment-fill", "")],
+    ),
   ])
 }

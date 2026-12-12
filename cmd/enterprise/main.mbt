@@ -326,6 +326,7 @@ priv struct DesktopClientHandoffLaunch {
 
 ///|
 priv enum Outcome {
+  CompanyRolloutRead(String, Result[@enterprise_ui.CompanyRolloutStatus, String])
   MemberInvitationFinished(MemberInvitationAttempt, MemberInvitationResult)
   MemberInvitationClipboardFinished(String, Bool)
   OrganizationMembershipDenied(String)
@@ -430,6 +431,7 @@ priv enum KeySecretPurpose {
 
 ///|
 priv enum AppMessage {
+  CompanyRolloutPollDue(String)
   ScopedOutcome(Int64, String?, Outcome)
   DeliveryAccessIssued(
     Int64,
@@ -3983,6 +3985,14 @@ fn update_message(
       }
       ({ ..model, portal: { ..model.portal, deliveries, }, }, @rabbita.none)
     }
+    Portal(CompanyRollout(message)) => update_company_rollout(model, message, emit)
+    Outcome(CompanyRolloutRead(id, result)) => apply_company_rollout(model, id, result, emit)
+    CompanyRolloutPollDue(id) =>
+      if model.portal.company_rollout is Some(panel) &&
+        panel.request_id == id && panel.request is None &&
+        panel.status is Some({ candidate_state: "Starting", .. }) {
+        update_company_rollout(model, Poll, emit)
+      } else { (model, @rabbita.none) }
     Portal(Delivery(message)) => {
       if model.portal.deliveries.loading ||
         (

@@ -1411,7 +1411,6 @@ pub(all) struct DeploymentRow {
   observed : @contracts.DeploymentState
   transition : @deployment.ServiceTransition?
   placement_reason : String
-  company_switch_available : Bool
   rollout_active : Bool
 }
 
@@ -2122,7 +2121,6 @@ pub(all) struct ConsoleState {
   hosted_api_configured_models : Array[String]
   catalog_templates : Array[@deployment.ModelServiceTemplate]
   service_deployments : Array[@deployment.DeploymentOperation]
-  company_rollout : CompanyRolloutPanel?
   requests : RequestMetrics
   request_details : Array[RequestDetail]
   stream_events : Array[StreamEventView]
@@ -2203,7 +2201,6 @@ pub extend ConsoleState with Eq::{not_equal, equal}
 ///|
 #derive(Eq)
 pub(all) enum ConsoleMessage {
-  CompanyRollout(CompanyRolloutMessage)
   ModelPoolSelect(String)
   ModelPoolSpeculativeSelect(String)
   ModelPoolTuningSelect(String, String)
@@ -2384,7 +2381,6 @@ pub fn default_state() -> ConsoleState {
     deployments: [],
     catalog_templates: [],
     service_deployments: [],
-    company_rollout: None,
     requests: { count: 0, p95_ms: 0, throughput_per_second: 0, errors: 0, },
     request_details: [],
     stream_events: [],
@@ -2878,7 +2874,6 @@ pub fn demo_state() -> ConsoleState {
         desired: Ready,
         observed: Ready,
         placement_reason: "warm model · 80 GiB free · policy compatible",
-        company_switch_available: false,
         rollout_active: false,
         transition: None,
         model_digest: "",
@@ -2891,7 +2886,6 @@ pub fn demo_state() -> ConsoleState {
         desired: Ready,
         observed: Degraded,
         placement_reason: "vision runtime · tenant lease · retrying health probe",
-        company_switch_available: false,
         rollout_active: false,
         transition: None,
         model_digest: "",
@@ -9868,7 +9862,6 @@ fn deployments_view(
       } else {
         deployment_family_groups(state, emit, refreshing, now_unix_ms)
       },
-      company_rollout_panel(state, emit),
       @controls.advanced(
         localized(state.locale, "Runtime settings", "运行设置"),
         [model_pool_panel(state, emit)],
@@ -10012,19 +10005,6 @@ fn deployment_item(
       ),
     ]),
     @html.td(class="row-actions", [
-      if deployment.company_switch_available {
-        @html.button(
-          type_="button",
-          class="quiet-button",
-          on_click=command(
-            emit,
-            CompanyRollout(Open(deployment.assignment_id[8:].to_owned())),
-          ),
-          localized(locale, "Switch company model", "切换企业模型"),
-        )
-      } else {
-        @html.nothing
-      },
       if transition_expired || deployment.runtime_status_unknown() {
         @html.button(
           type_="button",
@@ -13066,11 +13046,6 @@ fn console_styles() -> String {
     #|.policy-summary dt { color: var(--muted); font-size: .7rem; }
     #|.policy-summary dd { margin: .2rem 0 0; font-weight: 720; overflow-wrap: anywhere; }
     #|.operation-panel { padding: 1.1rem; }
-    #|.company-rollout-progress { display: grid; gap: .45rem; max-width: 28rem; margin-block: .75rem 0; color: var(--muted-strong); }
-    #|.company-rollout-track { height: .38rem; overflow: hidden; border-radius: 999px; background: var(--line); }
-    #|.company-rollout-fill { display: block; height: 100%; width: 32%; border-radius: inherit; background: var(--accent); animation: company-rollout-wait 1.6s ease-in-out infinite; }
-    #|@keyframes company-rollout-wait { from { transform: translateX(-100%); } to { transform: translateX(320%); } }
-    #|@media (prefers-reduced-motion: reduce) { .company-rollout-fill { animation: none; } }
     #|.operation-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
     #|.operation-heading h3 { margin: 0; font-size: 1.05rem; }
     #|.operation-form { display: grid; grid-template-columns: minmax(13rem, .72fr) minmax(20rem, 1.6fr); gap: 1rem; margin-top: 1rem; }

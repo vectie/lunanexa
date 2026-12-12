@@ -92,7 +92,6 @@ test "accepted startup refresh covers seven minutes without overlap and ends at 
     observed: Degraded,
     transition: Some({ kind: Starting, deadline_unix_ms: 600000L, }),
     placement_reason: "#1",
-    company_switch_available: false,
     rollout_active: false,
     model_digest: "digest",
     node_id: "node-a",

@@ -1479,7 +1479,6 @@ async fn load_console(
     deployments: [],
     catalog_templates,
     service_deployments: [],
-    company_rollout: None,
     requests: {
       count: 0,
       p95_ms: telemetry.benchmark_summaries
@@ -2042,7 +2041,6 @@ async fn load_console_deployment_reads(
             observations,
           ),
           placement_reason: "\{assignment.node_id} · #\{assignment.generation}",
-          company_switch_available: false,
           rollout_active: false,
           transition: None,
           model_digest: assignment.artifact.digest,
@@ -2655,7 +2653,6 @@ fn merge_console_group_read(
 
 ///|
 priv enum LoadOutcome {
-  CompanyRolloutRead(String, Result[@ui.CompanyRolloutStatus, String])
   OperatorPageLoaded(String, OperatorPageRead)
   OperatorPageFailed(String, @ui.OperatorList, Int64, Bool)
   RecordedBenchmarksLoaded(
@@ -2796,7 +2793,6 @@ priv enum AppMessage {
   Console(@ui.ConsoleMessage)
   ContractPreviewDue(Int64, @contract_documents.ContractDocumentsMessage)
   ModelImportPollDue(Int64)
-  CompanyRolloutPollDue(String)
   QuickDeploymentPollDue(String, String)
   ClusterPollDue(Int64)
   Outcome(LoadOutcome)
@@ -2844,7 +2840,6 @@ fn merge_loaded_console(
     model_license_draft: current.model_license_draft,
     model_alias_draft: current.model_alias_draft,
     runtime_draft: current.runtime_draft,
-    company_rollout: current.company_rollout,
     template_draft: current.template_draft,
     operation_name: current.operation_name,
     operation_body: current.operation_body,
@@ -4815,19 +4810,6 @@ fn update_live(
       )
     }
     Console(EventTrial(message)) => update_event_trial(model, message, emit)
-    Console(CompanyRollout(message)) =>
-      update_company_rollout(model, message, emit)
-    Outcome(CompanyRolloutRead(request_id, result)) =>
-      apply_company_rollout(model, request_id, result, emit)
-    CompanyRolloutPollDue(request_id) =>
-      if model.console.company_rollout is Some(panel) &&
-        panel.request_id == request_id &&
-        panel.request is None &&
-        panel.status is Some({ candidate_state: "Starting", .. }) {
-        update_company_rollout(model, Poll, emit)
-      } else {
-        (model, @rabbita.none)
-      }
     Console(ModelPoolSelect(value)) =>
       (
         {
@@ -6606,11 +6588,6 @@ fn update_live(
         console: {
           ..console,
           route,
-          company_rollout: if route == Deployments {
-            console.company_rollout
-          } else {
-            None
-          },
           navigation_open: false,
           confirmation: None,
           contract_documents: documents,

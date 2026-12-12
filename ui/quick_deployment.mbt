@@ -131,7 +131,7 @@ fn quick_deployment_feedback(
     operation.state is (Planned | Reconciling) &&
     !(state.quick_deployment_check is QuickDeploymentUnconfirmed(_)) {
     return @html.div(attrs=@html.Attrs::build().role("status"), [
-      company_rollout_progress(
+      @controls.deployment_progress(
         localized(state.locale, "Starting runtime…", "运行时启动中…"),
       ),
       if operation.message == "node clock ahead of controller" {

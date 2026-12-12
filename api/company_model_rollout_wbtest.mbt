@@ -147,6 +147,9 @@ async test "fixed company candidate stages on the selected node and cannot switc
     service.handle(Post, path + ":prepare", admin, outside.stringify()).status,
     409,
   )
+  assert_eq(service.handle(Get, path, company_headers("company-member"), "").status, 403)
+  assert_eq(service.handle(Get, path, company_headers("other-admin"), "").status, 404)
+  assert_eq(service.handle(Get, path, admin, "").status, 200)
   let prepared = service.handle(
     Post,
     path + ":prepare",
@@ -164,10 +167,16 @@ async test "fixed company candidate stages on the selected node and cannot switc
     } else {
     fail("expected a candidate object in the rollout response")
   }
-  let projected : @deployment.CompanyModelRevision = @json.from_json(
-    projected_candidate,
-  )
-  assert_eq(projected, candidate)
+  guard projected_candidate is { "candidate_ref": String(reference), .. } else {
+    fail("missing candidate reference")
+  }
+  let command = ({ "candidate_ref": reference } : Json).stringify()
+  assert_eq(reference, company_candidate_ref(old.service_id, candidate))
+  for field in ["artifact_digest", "assignment_id", "verified_instance_id", "binding_ref", "signature"] {
+    assert_false(prepared.body.contains(field))
+  }
+  assert_eq(service.handle(Get, path, admin, "").body, prepared.body)
+  assert_eq(service.handle(Post, path + ":discard", admin, "{\"candidate_ref\":\"stale\"}").status, 409)
   assert_eq(staged.active, None)
   assert_eq(candidate.node_id, heartbeat.node_id)
   assert_eq(
@@ -188,14 +197,14 @@ async test "fixed company candidate stages on the selected node and cannot switc
   service.reconcile_company_model_assignment(old, candidate, false)
   assert_eq(state.assignment(candidate.assignment_id).unwrap().generation, 12L)
   assert_eq(deployments.company_model_rollout(old.service_id), Some(staged))
-  assert_eq(service.handle(Post, path + ":verify", admin, "").status, 409)
-  assert_eq(service.handle(Post, path + ":promote", admin, "").status, 409)
+  assert_eq(service.handle(Post, path + ":verify", admin, command).status, 409)
+  assert_eq(service.handle(Post, path + ":promote", admin, command).status, 409)
   let recovered = @deployment_store.FileDeploymentStore::open(
     deployments_path, "fixture",
   )
   assert_eq(recovered.company_model_rollout(old.service_id), Some(staged))
   let recovered_service = { ..service, deployment_store: Some(recovered), }
-  let discarded = recovered_service.handle(Post, path + ":discard", admin, "")
+  let discarded = recovered_service.handle(Post, path + ":discard", admin, command)
   assert_eq(discarded.status, 200)
   assert_true(
     @json.parse(discarded.body)

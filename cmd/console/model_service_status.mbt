@@ -34,7 +34,6 @@ fn deployment_row_for_instance(
     model_digest: service.artifact_digest,
     node_id: service.node_ids.join(" · "),
     resource_owner: service.owner.tenant_ref,
-    company_switch_available: value is { "company_switch_available": True, .. },
     rollout_active: value is { "rollout_active": True, .. },
   }
 }

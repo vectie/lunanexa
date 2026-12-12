@@ -226,6 +226,7 @@ pub(all) struct EnterpriseState {
   api_key_secret_request : String?
   api_key_secret_generation : Int64
   model_connection_import : ModelConnectionImport?
+  company_rollout : CompanyRolloutPanel?
   member_invite_email : String
   member_invite_secret : String?
   member_invite_status : MemberInviteStatus
@@ -269,6 +270,7 @@ pub(all) struct EnterpriseState {
 ///|
 #derive(Eq)
 pub(all) enum EnterpriseMessage {
+  CompanyRollout(CompanyRolloutMessage)
   Navigate(EnterpriseRoute)
   ToggleNavigation
   SelfService(SelfServiceMessage)
@@ -369,6 +371,7 @@ pub fn default_state(now_unix_ms : Int64) -> EnterpriseState {
     api_key_secret_request: None,
     api_key_secret_generation: 0L,
     model_connection_import: None,
+    company_rollout: None,
     member_invite_email: "",
     member_invite_secret: None,
     member_invite_status: MemberInviteIdle,
@@ -994,6 +997,11 @@ pub fn EnterpriseState::update(
   self : EnterpriseState,
   message : EnterpriseMessage,
 ) -> EnterpriseState {
+  if self.company_rollout is Some(_) &&
+    (message is Navigate(_) || message is SelfService(SelectOrganization(_)) ||
+      message is Delivery(SelectSharedModel(_))) {
+    return { ..self, company_rollout: None, }.update(message)
+  }
   if self.hosted_api_key is Some(_) &&
     message
     is (Navigate(_)
@@ -1026,6 +1034,7 @@ pub fn EnterpriseState::update(
     return { ..self, model_connection_import: None, }.update(message)
   }
   match message {
+    CompanyRollout(_) => self
     ToggleNavigation => { ..self, navigation_open: !self.navigation_open, }
     ToggleApiKeySecret(key_id) => {
       let active = self.api_keys.any(key => {
@@ -3765,6 +3774,7 @@ fn models_view(
     } else {
       @html.nothing
     },
+    company_rollout_panel(state, emit),
     hosted_api_offers_view(state, emit),
     if state.deliveries.external_model is Some(_) {
       @controls.advanced(enterprise_copy(state.locale, SharedModelCatalog), [

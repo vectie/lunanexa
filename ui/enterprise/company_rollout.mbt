@@ -8,11 +8,23 @@ pub(all) struct CompanyRolloutTemplate {
 
 ///|
 #derive(Eq, FromJson)
+pub(all) struct CompanyCandidate {
+  candidate_ref : String
+  node_id : String
+  model_alias : String
+  created_unix_ms : Int64
+}
+
+///|
+#derive(Eq, FromJson)
 pub(all) struct CompanyRolloutStatus {
+  occupied : Array[String]
+  can_restore : Bool
+  retiring : Bool
   service_id : String
   node_ids : Array[String]
   active_model : String
-  candidate : @deployment.CompanyModelRevision?
+  candidate : CompanyCandidate?
   candidate_state : String
   templates : Array[CompanyRolloutTemplate]
 }
@@ -53,33 +65,21 @@ pub fn CompanyRolloutTemplate::selection(
 }
 
 ///|
-fn company_rollout_progress(label : String) -> @rabbita.Html {
-  @html.div(class="company-rollout-progress", [
-    @html.span(label),
-    @html.div(
-      class="company-rollout-track",
-      attrs=@html.Attrs::build().aria_hidden("true"),
-      [@html.span(class="company-rollout-fill", "")],
-    ),
-  ])
-}
-
-///|
 fn company_rollout_panel(
-  state : ConsoleState,
-  emit : @rabbita.Emit[ConsoleMessage]?,
+  state : EnterpriseState,
+  emit : @rabbita.Emit[EnterpriseMessage]?,
 ) -> @rabbita.Html {
-  guard state.company_rollout is Some(panel) else { return @html.nothing }
+  guard state.company_rollout is Some(panel) && state.can_change_model(panel.service_id) else { return @html.nothing }
   let locale = state.locale
   let busy = !(panel.request is (None | Some(Poll)))
-  @html.section(class="operation-panel", [
+  @html.section(class="record-card page-stack", [
     @html.div(class="section-heading", [
-      @html.h3(localized(locale, "Switch company model", "切换企业模型")),
+      @html.h3(copy(locale, "Switch company model", "切换企业模型")),
       @html.button(
         type_="button",
         class="quiet-button",
         on_click=command(emit, CompanyRollout(Close)),
-        localized(locale, "Close", "关闭"),
+        copy(locale, "Close", "关闭"),
       ),
     ]),
     match panel.status {
@@ -87,17 +87,17 @@ fn company_rollout_panel(
         @html.div([
           @html.p([
             @html.span(
-              localized(locale, "Current MaaS model ", "当前 MaaS 模型 "),
+              copy(locale, "Current MaaS model ", "当前 MaaS 模型 "),
             ),
             @html.strong(status.active_model),
           ]),
           match status.candidate {
             None =>
               @html.div([
-                @html.div(class="operation-fields", [
+                @html.div(class="page-stack", [
                   @html.label([
                     @html.span(
-                      localized(locale, "Model template", "模型模板"),
+                      copy(locale, "Model template", "模型模板"),
                     ),
                     @html.select(
                       disabled=busy,
@@ -108,7 +108,7 @@ fn company_rollout_panel(
                         @html.option(
                           value="",
                           selected=panel.template == "",
-                          localized(
+                          copy(
                             locale, "Select a template", "选择模型模板",
                           ),
                         ),
@@ -125,7 +125,7 @@ fn company_rollout_panel(
                   ]),
                   @html.label([
                     @html.span(
-                      localized(locale, "Company machine", "企业机器"),
+                      copy(locale, "Company machine", "企业机器"),
                     ),
                     @html.select(
                       disabled=busy,
@@ -136,27 +136,38 @@ fn company_rollout_panel(
                         @html.option(
                           value="",
                           selected=panel.node_id == "",
-                          localized(
+                          copy(
                             locale, "Select a machine", "选择企业机器",
                           ),
                         ),
                         ..status.node_ids.map(id => {
                           @html.option(
                             value=id,
-                            selected=panel.node_id == id,
-                            id,
+                            selected=panel.node_id == id, disabled=status.occupied.contains(id),
+                            if status.occupied.contains(id) { id + copy(locale, " · In use", " · 使用中") } else { id },
                           )
                         }),
                       ],
                     ),
                   ]),
                 ]),
+                if status.retiring {
+                  @html.p(copy(locale, "Waiting for the previous runtime to stop.", "上一版本正在释放资源。"))
+                } else if status.node_ids.all(id => status.occupied.contains(id)) {
+                  @html.p(copy(locale, "No idle machine. Stopping the current service interrupts all company calls. Stop it on the service card, then refresh.", "没有空闲机器。停机会中断企业调用，请先在服务卡确认停机，再刷新。"))
+                } else { @html.nothing },
+                if !status.can_restore {
+                  @html.p(copy(locale, "No automatic restore to the original service.", "原服务没有自动恢复路径。"))
+                } else { @html.nothing },
+                @html.button(type_="button", class="quiet-button", disabled=busy,
+                  on_click=command(emit, CompanyRollout(Refresh)), copy(locale, "Refresh", "刷新")),
                 @html.button(
                   type_="button",
                   class="primary-button",
-                  disabled=busy || panel.template == "" || panel.node_id == "",
+                  disabled=busy || panel.template == "" || panel.node_id == "" ||
+                    status.retiring || status.occupied.contains(panel.node_id),
                   on_click=command(emit, CompanyRollout(Prepare)),
-                  localized(locale, "Deploy candidate", "部署候选"),
+                  copy(locale, "Deploy candidate", "部署候选"),
                 ),
               ])
             Some(candidate) =>
@@ -165,7 +176,12 @@ fn company_rollout_panel(
                   @html.strong(candidate.model_alias),
                   @html.span(class="secondary", " · " + candidate.node_id),
                 ]),
-                @html.div(class="operation-actions", [
+                if !state.api_keys.any(key => key.allowed_models.contains(candidate.model_alias) &&
+                  key.scopes.contains(Inference) && key.revoked_unix_ms is None &&
+                  key.expires_unix_ms > state.machine_access.now_unix_ms) {
+                  @html.p(copy(locale, "You will need a matching key after the switch.", "当前没有匹配的密钥，切换后需创建。"))
+                } else { @html.nothing },
+                @html.div(class="record-actions", [
                   match status.candidate_state {
                     "Verified" =>
                       @html.button(
@@ -173,8 +189,8 @@ fn company_rollout_panel(
                         class="primary-button",
                         disabled=busy,
                         on_click=command(emit, CompanyRollout(Promote)),
-                        localized(
-                          locale, "Switch company MaaS", "切换企业 MaaS",
+                        copy(
+                          locale, "Confirm switch for all members", "确认全企业切换",
                         ),
                       )
                     "ReadyForTest" =>
@@ -183,7 +199,7 @@ fn company_rollout_panel(
                         class="primary-button",
                         disabled=busy,
                         on_click=command(emit, CompanyRollout(Verify)),
-                        localized(locale, "Test inference", "验证推理"),
+                        copy(locale, "Test inference", "验证推理"),
                       )
                     _ =>
                       @html.button(
@@ -191,7 +207,7 @@ fn company_rollout_panel(
                         class="quiet-button",
                         disabled=busy,
                         on_click=command(emit, CompanyRollout(Refresh)),
-                        localized(locale, "Refresh status", "刷新状态"),
+                        copy(locale, "Refresh status", "刷新状态"),
                       )
                   },
                   @html.button(
@@ -199,7 +215,7 @@ fn company_rollout_panel(
                     class="quiet-button",
                     disabled=busy,
                     on_click=command(emit, CompanyRollout(Discard)),
-                    localized(locale, "Stop candidate", "停止候选"),
+                    copy(locale, "Stop candidate", "停止候选"),
                   ),
                 ]),
               ])
@@ -211,7 +227,7 @@ fn company_rollout_panel(
             type_="button",
             class="quiet-button",
             on_click=command(emit, CompanyRollout(Refresh)),
-            localized(locale, "Retry", "重试"),
+            copy(locale, "Retry", "重试"),
           )
         } else {
           @html.nothing
@@ -220,52 +236,54 @@ fn company_rollout_panel(
     @html.div(attrs=@html.Attrs::build().role("status"), [
       match panel.request {
         Some(Prepare) =>
-          company_rollout_progress(
-            localized(locale, "Preparing…", "准备部署…"),
+          @controls.deployment_progress(
+            copy(locale, "Preparing…", "准备部署…"),
           )
         Some(Verify) =>
-          company_rollout_progress(
-            localized(locale, "Testing inference…", "正在验证推理…"),
+          @controls.deployment_progress(
+            copy(locale, "Testing inference…", "正在验证推理…"),
           )
         Some(Promote) =>
-          company_rollout_progress(
-            localized(locale, "Switching MaaS…", "正在切换 MaaS…"),
+          @controls.deployment_progress(
+            copy(locale, "Switching MaaS…", "正在切换 MaaS…"),
           )
         Some(Discard) =>
-          company_rollout_progress(
-            localized(locale, "Stopping candidate…", "正在停止候选…"),
+          @controls.deployment_progress(
+            copy(locale, "Stopping candidate…", "正在停止候选…"),
           )
         _ =>
           match panel.status {
             Some({ candidate_state: "Starting", .. }) if panel.error is None =>
-              company_rollout_progress(
-                localized(
+              @controls.deployment_progress(
+                copy(
                   locale, "Starting runtime…", "运行时启动中…",
                 ),
               )
             Some({ candidate_state: "Starting", .. }) =>
               @html.p(
-                localized(
+                copy(
                   locale, "Startup status unconfirmed", "启动状态待确认",
                 ),
               )
             Some({ candidate_state: "ReadyForTest", .. }) =>
               @html.p(
-                localized(
+                copy(
                   locale, "Ready for inference test", "可以验证推理",
                 ),
               )
+            Some({ candidate_state: "Delayed", .. }) =>
+              @html.p(copy(locale, "Startup unconfirmed. Refresh or stop the candidate.", "启动未确认，可刷新或停止候选。"))
             Some({ candidate_state: "Verified", .. }) =>
-              @html.p(localized(locale, "Inference passed", "推理已通过"))
+              @html.p(copy(locale, "Inference passed", "推理已通过"))
             Some(_) if panel.switched =>
               @html.p(
-                localized(
-                  locale, "Company MaaS switched", "企业 MaaS 已切换",
+                copy(
+                  locale, "Switched. Test the public connection on the model card.", "已切换，请在模型卡测试公网连接。",
                 ),
               )
             None if busy =>
-              company_rollout_progress(
-                localized(locale, "Loading…", "加载中…"),
+              @controls.deployment_progress(
+                copy(locale, "Loading…", "加载中…"),
               )
             _ => @html.nothing
           }
@@ -281,4 +299,13 @@ fn company_rollout_panel(
       None => @html.nothing
     },
   ])
+}
+
+///|
+pub fn EnterpriseState::can_change_model(self : EnterpriseState, service_id : String) -> Bool {
+  self.route == Models && self.membership is Some(membership) && membership.active &&
+  membership.roles.contains(OrganizationAdministrator) &&
+  selected_organization_header(self) == Some(membership.organization_id) &&
+  self.deliveries.external_model is Some(service) && service.service_id == service_id &&
+  service.can_switch
 }

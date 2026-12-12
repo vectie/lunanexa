@@ -620,7 +620,7 @@ async fn ApiService::handle_model_services(
         404, "NotFound", "company model rollout unavailable", false,
       )
     }
-    if verb == Get && command == "rollout" && !customer {
+    if verb == Get && command == "rollout" && can_manage {
       return json_reply(200, self.company_rollout_view(service, store))
     }
     if !customer || !can_manage {
@@ -854,7 +854,6 @@ async fn ApiService::model_service_operator_view(
   guard Json(instance) is Object(fields) else {
     fail("expected service object")
   }
-  fields["company_switch_available"] = false
   if self.deployment_store is Some(store) && store.company_model_rollout(instance.service_id)
     is Some({ restore_requested_unix_ms: Some(requested), .. }) {
     fields["ready"] = false
