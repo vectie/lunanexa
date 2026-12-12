@@ -165,7 +165,10 @@ async test "fixed company candidate stages on the selected node and cannot switc
   let evidence = service.planning_evidence(now)
   let node = management_node(state.heartbeats()[0], now, 60000L)
   let empty = { ..node, memory_free_mib: 0, }
-  assert_eq(company_fit(template, evidence, node, node.memory_free_mib, false), "Incompatible")
+  assert_eq(
+    company_fit(template, evidence, node, node.memory_free_mib, false),
+    "Incompatible",
+  )
   let template = deployments.template(template_ref).unwrap()
   assert_eq(
     company_fit(template, evidence, empty, node.memory_free_mib, true),

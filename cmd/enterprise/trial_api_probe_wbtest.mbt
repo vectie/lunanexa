@@ -31,9 +31,20 @@ test "probe receipts keep partial progress and bind the selected model" {
 
 ///|
 test "retry validates only the stream receipt and never certifies a full check" {
-  let result : Json = {"ok":true,"discovery":false,"passed":["stream"],"model":"selected","stream_only":true,"stage":"complete","status":200}
-  assert_true(company_probe_summary(result,"selected",English) is Err(_))
-  guard company_probe_summary(result,"selected",English,stream_only=true) is Ok(message) else {fail("stream retry")}
+  let result : Json = {
+    "ok": true,
+    "discovery": false,
+    "passed": ["stream"],
+    "model": "selected",
+    "stream_only": true,
+    "stage": "complete",
+    "status": 200,
+  }
+  assert_true(company_probe_summary(result, "selected", English) is Err(_))
+  guard company_probe_summary(result, "selected", English, stream_only=true)
+    is Ok(message) else {
+    fail("stream retry")
+  }
   assert_true(message.contains("Stream ✓"))
   assert_false(message.contains("Chat"))
   assert_false(message.contains("Listing"))

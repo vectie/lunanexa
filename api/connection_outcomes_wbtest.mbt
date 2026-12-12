@@ -175,20 +175,35 @@ test "portal probe tagging is absent from the runtime payload and does not affec
 
 ///|
 test "client timing separates images and long inputs, drops old samples and excludes failures from p95" {
-  assert_eq(client_category({},65535),"short")
-  assert_eq(client_category({},65536),"long")
-  assert_eq(client_category({"messages":[{"content":[{"type":"image_url"}]}]},100000),"image")
+  assert_eq(client_category({}, 65535), "short")
+  assert_eq(client_category({}, 65536), "long")
+  assert_eq(
+    client_category(
+      { "messages": [{ "content": [{ "type": "image_url" }] }] },
+      100000,
+    ),
+    "image",
+  )
   let window = ClientWindow::new()
-  let sample : ClientTiming = {category:"short",stream:false,failed:false,queue_ms:3L,first_ms:None,total_ms:40L,}
-  window.append({..sample,category:"long",})
-  for _ in 0..<255 {window.append(sample)}
-  window.append({..sample,stream:true,failed:true,total_ms:9000L,})
+  let sample : ClientTiming = {
+    category: "short",
+    stream: false,
+    failed: false,
+    queue_ms: 3L,
+    first_ms: None,
+    total_ms: 40L,
+  }
+  window.append({ ..sample, category: "long", })
+  for _ in 0..<255 {
+    window.append(sample)
+  }
+  window.append({ ..sample, stream: true, failed: true, total_ms: 9000L, })
   let counts = Map([])
   window.summarize(counts)
-  assert_eq(counts.get("latency_short_count"),Some(256))
-  assert_eq(counts.get("latency_short_stream_failed"),Some(1))
-  assert_eq(counts.get("latency_short_total"),Some(40))
+  assert_eq(counts.get("latency_short_count"), Some(256))
+  assert_eq(counts.get("latency_short_stream_failed"), Some(1))
+  assert_eq(counts.get("latency_short_total"), Some(40))
   assert_true(counts.get("latency_short_first") is None)
   assert_true(counts.get("latency_long_count") is None)
-  assert_eq(timing_p95([for i in 1..=20 => i.to_int64()]),19)
+  assert_eq(timing_p95([ for i in 1..<=20 => i.to_int64() ]), 19)
 }

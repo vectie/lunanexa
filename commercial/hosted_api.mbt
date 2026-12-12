@@ -154,7 +154,7 @@ pub fn HostedApiCatalog::offer_for_project(
 ///|
 /// Posted charges before adjustments. Group by the terms on the ledger even
 /// when an offer has been repriced or withdrawn from the current catalogue.
-#derive(Eq,ToJson,FromJson)
+#derive(Eq, ToJson, FromJson)
 pub(all) struct HostedCharges {
   offer_id : String
   version : String
@@ -166,26 +166,65 @@ pub(all) struct HostedCharges {
 }
 
 ///|
-pub fn CommercialStore::hosted_charges(self : CommercialStore) -> Array[HostedCharges] raise CommercialError {
-  let groups : Map[(String,String,String,String,String,Int),HostedCharges] = Map([])
+pub fn CommercialStore::hosted_charges(
+  self : CommercialStore,
+) -> Array[HostedCharges] raise CommercialError {
+  let groups : Map[
+    (String, String, String, String, String, Int32),
+    HostedCharges,
+  ] = Map([])
   for entry in self.entries.values() {
-    guard entry.kind == Charge && entry.meter == HOSTED_API_REQUEST_METER else { continue }
-    let key = (entry.rate_card_id,entry.rate_card_version,entry.organization_id,entry.project_id,entry.amount.currency,entry.amount.scale)
+    guard entry.kind == Charge && entry.meter == HOSTED_API_REQUEST_METER else {
+      continue
+    }
+    let key = (
+      entry.rate_card_id,
+      entry.rate_card_version,
+      entry.organization_id,
+      entry.project_id,
+      entry.amount.currency,
+      entry.amount.scale,
+    )
     let row = groups.get_or_init(key, () => {
-      {offer_id:entry.rate_card_id,version:entry.rate_card_version,organization_id:entry.organization_id,
-       project_id:entry.project_id,calls:0L,matched:0L,amount:{..entry.amount,minor_units:0L,},}
+      offer_id: entry.rate_card_id,
+      version: entry.rate_card_version,
+      organization_id: entry.organization_id,
+      project_id: entry.project_id,
+      calls: 0L,
+      matched: 0L,
+      amount: { ..entry.amount, minor_units: 0L, },
     })
     let matched = self.observations.get(entry.source_event_id) is Some(usage) &&
-      usage.organization_id == row.organization_id && usage.project_id == row.project_id &&
-      usage.meter == entry.meter && usage.quantity == 1L && entry.quantity == 1L &&
+      usage.organization_id == row.organization_id &&
+      usage.project_id == row.project_id &&
+      usage.meter == entry.meter &&
+      usage.quantity == 1L &&
+      entry.quantity == 1L &&
       self.rated_events.get(entry.source_event_id) == Some(entry.entry_id)
-    groups[key] = {..row,calls:checked_add_int64(row.calls,entry.quantity),
-      matched:if matched {row.matched+1L} else {row.matched}, amount:row.amount.add(entry.amount),}
+    groups[key] = {
+      ..row,
+      calls: checked_add_int64(row.calls, entry.quantity),
+      matched: if matched {
+        row.matched + 1L
+      } else {
+        row.matched
+      },
+      amount: row.amount.add(entry.amount),
+    }
   }
   let rows = groups.values().to_array()
-  rows.sort_by((a,b) => {
-    for (x,y) in [(a.offer_id,b.offer_id),(a.version,b.version),(a.organization_id,b.organization_id),(a.project_id,b.project_id),(a.amount.currency,b.amount.currency)] {
-      if x != y {return x.compare(y)}
+  rows.sort_by((a, b) => {
+    for
+      (x, y) in [
+        (a.offer_id, b.offer_id),
+        (a.version, b.version),
+        (a.organization_id, b.organization_id),
+        (a.project_id, b.project_id),
+        (a.amount.currency, b.amount.currency),
+      ] {
+      if x != y {
+        return x.compare(y)
+      }
     }
     a.amount.scale.compare(b.amount.scale)
   })

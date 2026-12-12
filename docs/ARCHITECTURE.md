@@ -10,6 +10,26 @@ entries. Instance, revision, route, tenant and artifact changes separate
 observations. Authorization, dispatch and promotion recheck their inputs.
 Portal refreshes perform no test generation.
 
+Company placement reads use the same registry evidence and single-node
+planner as execution. The controller indexes fresh preparation samples and
+previous ready operations once per read. The stop forecast is advisory.
+Only the existing resource-locked execution path creates assignments.
+
+The controller keeps a 256-entry in-memory ring of client attempt timings.
+It records only the request category, streaming and failure flags and durations,
+after a terminal runtime receipt is committed. It excludes probe and replay
+paths. The first unfiltered request page computes nearest-rank P95 over
+successful samples, with first chunk measured from admission for streams only.
+The three categories are images and text below or at least 64 KiB of serialized
+UTF-8 input. A failed stream includes cancellations and runtime timeouts.
+These figures describe work observed by this controller since restart. They
+cannot measure delivery to the client or errors rejected before admission.
+
+The operator offer read aggregates hosted charges from the existing commercial
+ledger in one pass under the commercial mutex. The portal sees grouped totals
+only. Missing commercial persistence omits this projection. A profile or price
+change never re-rates history. No background provider request is needed.
+
 Client adoption is derived on the unfiltered first receipt page from existing
 audit, credential and usage projections. Collecting relevant usage under the
 commercial mutex avoids copying and sorting all business records. Grouping

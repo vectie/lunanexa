@@ -61,6 +61,39 @@ async fn ApiService::company_placement_previews(
     Some(store) => store.operations()
     None => []
   }
+  // Index once per read. Never scan retained telemetry and deployment
+  // history for every combination of template and machine.
+  let prepared : Map[(String, String), Unit] = Map([])
+  for sample in samples {
+    if sample.metric == "artifact_preparation_stage" &&
+      sample.value == 3.0 &&
+      sample.timestamp_unix_ms <= now &&
+      now - sample.timestamp_unix_ms <= ttl {
+      prepared[(sample.node_id, sample.deployment_id)] = ()
+    }
+  }
+  let artifacts : Map[(String, String), Unit] = Map([])
+  for assignment in assignments {
+    if prepared.contains((assignment.node_id, assignment.deployment_id)) {
+      artifacts[(assignment.node_id, assignment.artifact.digest)] = ()
+    }
+  }
+  let recent : Map[(String, String, String), @deployment.DeploymentOperation] = Map([],
+  )
+  for op in operations {
+    guard op.state == Ready &&
+      op.plan.replicas is [replica] &&
+      op.updated_unix_ms > op.created_unix_ms else {
+      continue
+    }
+    let item = op.plan.intent.template
+    let key = (replica.node_id, item.template_id, item.version)
+    if recent
+      .get(key)
+      .map_or(true, old => op.updated_unix_ms > old.updated_unix_ms) {
+      recent[key] = op
+    }
+  }
   for id in service.node_ids {
     let claim = { ..service, node_ids: [id], exclusive: true, }
     let conflict = claims.any(other => {
@@ -105,32 +138,8 @@ async fn ApiService::company_placement_previews(
             service.holds_resources(),
           )
       }
-      let cached = assignments.any(a => {
-        a.node_id == id &&
-        a.artifact.digest == template.artifact.digest &&
-        samples.any(s => {
-          s.node_id == id &&
-          s.deployment_id == a.deployment_id &&
-          s.metric == "artifact_preparation_stage" &&
-          s.value == 3.0 &&
-          s.timestamp_unix_ms <= now &&
-          now - s.timestamp_unix_ms <= ttl
-        })
-      })
-      let mut last : @deployment.DeploymentOperation? = None
-      for operation in operations {
-        if operation.state == Ready &&
-          operation.plan.intent.template.template_id == template.template_id &&
-          operation.plan.intent.template.version == template.version &&
-          operation.plan.replicas is [replica] &&
-          replica.node_id == id &&
-          operation.updated_unix_ms > operation.created_unix_ms &&
-          last.map_or(true, previous => {
-            operation.updated_unix_ms > previous.updated_unix_ms
-          }) {
-          last = Some(operation)
-        }
-      }
+      let cached = artifacts.contains((id, template.artifact.digest))
+      let last = recent.get((id, template.template_id, template.version))
       let targets = results.get_or_init(
         (template.template_id, template.version),
         () => [],

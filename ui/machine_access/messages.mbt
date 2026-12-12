@@ -173,8 +173,11 @@ fn machine_message(locale : @i18n.Locale, message : MachineMessage) -> String {
       )
     LabelMymachineaccess => ("My machine access", "我的机器访问")
     RefreshAccess => ("Refresh machine access", "刷新机器访问")
-    AllMachines => ("All machines","全部机器")
-    OrderMachineUnavailable => ("No machine for this order. Refresh or check its delivery status.","该订单暂无可访问的机器，请刷新或查看交付状态。")
+    AllMachines => ("All machines", "全部机器")
+    OrderMachineUnavailable =>
+      (
+        "No machine for this order. Refresh or check its delivery status.", "该订单暂无可访问的机器，请刷新或查看交付状态。",
+      )
     UpdatingAccess =>
       ("Updating machine access…", "正在更新机器访问…")
     NoAssignedMachine =>

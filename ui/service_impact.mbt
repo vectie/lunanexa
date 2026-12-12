@@ -124,3 +124,62 @@ fn request_outcome_label(locale : @i18n.Locale, code : String) -> String {
     _ => result_label(locale, code)
   }
 }
+
+///|
+fn overview_work(
+  state : ConsoleState,
+  emit : @rabbita.Emit[ConsoleMessage]?,
+) -> @rabbita.Html {
+  let locale = state.locale
+  let actions : Array[@rabbita.Html] = []
+  let add = (route : OperatorRoute, label : String) => {
+    actions.push(
+      @html.button(
+        type_="button",
+        class="quiet-button",
+        on_click=command(emit, Navigate(route)),
+        label,
+      ),
+    )
+  }
+  if !state.cluster_snapshot_stale &&
+    state.overview.active_nodes < state.overview.total_nodes {
+    add(
+      Nodes,
+      localized(locale, "Inspect inactive nodes", "查看非活跃节点"),
+    )
+  }
+  if !state.cluster_snapshot_stale && state.overview.alerts > 0 {
+    add(
+      Alerts,
+      localized(locale, "Review open alerts", "处理未解决告警"),
+    )
+  }
+  if !state.cluster_snapshot_stale && state.overview.queue_depth > 0 {
+    add(Requests, localized(locale, "Inspect requests", "查看请求"))
+  }
+  let pending = state.enterprise_lease_requests.count_if(row => {
+    row.state == "Submitted"
+  })
+  if pending > 0 {
+    add(
+      Leases,
+      localized(locale, "Review leases", "审核租约") +
+      " · " +
+      pending.to_string(),
+    )
+  }
+  if !state.pending_organizations.is_empty() {
+    add(
+      Users,
+      localized(locale, "Review registrations", "审核注册") +
+      " · " +
+      state.pending_organizations.length().to_string(),
+    )
+  }
+  if actions.is_empty() {
+    @html.nothing
+  } else {
+    @html.div(class="record-actions", actions)
+  }
+}

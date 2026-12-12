@@ -253,11 +253,11 @@ async test "hosted API billing pins one successful receipt across price changes 
   let restored = recovered_commercial.snapshot(authority.organization_id)
   assert_eq(restored.ledger_entries.length(), 2)
   let charges = recovered_commercial.hosted_charges()
-  assert_eq(charges.length(),1)
-  assert_eq(charges[0].calls,2L)
-  assert_eq(charges[0].matched,2L)
+  assert_eq(charges.length(), 1)
+  assert_eq(charges[0].calls, 2L)
+  assert_eq(charges[0].matched, 2L)
   assert_true(charges[0].amount == entry.amount.add(entry.amount))
-  assert_eq(charges[0].project_id,entry.project_id)
+  assert_eq(charges[0].project_id, entry.project_id)
   assert_true(
     restored.ledger_entries.all(charge => charge.amount == entry.amount),
   )

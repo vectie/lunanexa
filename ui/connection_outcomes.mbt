@@ -63,34 +63,70 @@ fn client_timing_view(state : ConsoleState) -> @rabbita.Html {
   let counts = state.workflow_counts
   let locale = state.locale
   let rows : Array[@rabbita.Html] = []
-  for (key,label) in [("short",localized(locale,"Text < 64 KiB","文本 < 64 KiB")),("long",localized(locale,"Text ≥ 64 KiB","文本 ≥ 64 KiB")),("image",localized(locale,"Image","图片"))] {
+  for
+    (key, label) in [
+      ("short", localized(locale, "Text < 64 KiB", "文本 < 64 KiB")),
+      ("long", localized(locale, "Text ≥ 64 KiB", "文本 ≥ 64 KiB")),
+      ("image", localized(locale, "Image", "图片")),
+    ] {
     let prefix = "latency_" + key + "_"
-    guard counts.get(prefix + "count") is Some(total) else {continue}
-    let value = (name : String) => counts.get(prefix+name).unwrap_or(0)
-    let duration = (name : String) => match counts.get(prefix+name) {
-      Some(ms) if ms >= 1000 => "\{ms / 1000}.\{ms % 1000 / 100} s"
-      Some(ms) => "\{ms} ms"
-      None => "—"
+    guard counts.get(prefix + "count") is Some(total) else { continue }
+    let value = (name : String) => counts.get(prefix + name).unwrap_or(0)
+    let duration = (name : String) => {
+      match counts.get(prefix + name) {
+        Some(ms) if ms >= 1000 => "\{ms / 1000}.\{ms % 1000 / 100} s"
+        Some(ms) => "\{ms} ms"
+        None => "—"
+      }
     }
-    rows.push(@html.tr([
-      @html.td(label),@html.td("\{value("failed")} / \{total}"),
-      @html.td(if value("streams")==0 {"—"} else {"\{value("stream_failed")} / \{value("streams")}"}),
-      @html.td(duration("queue")),@html.td(duration("first")),@html.td(duration("total")),
-    ]))
+    rows.push(
+      @html.tr([
+        @html.td(label),
+        @html.td("\{value("failed")} / \{total}"),
+        @html.td(
+          if value("streams") == 0 {
+            "—"
+          } else {
+            "\{value("stream_failed")} / \{value("streams")}"
+          },
+        ),
+        @html.td(duration("queue")),
+        @html.td(duration("first")),
+        @html.td(duration("total")),
+      ]),
+    )
   }
-  if rows.is_empty() {return @html.nothing}
-  @controls.advanced(localized(locale,"Client latency · p95","客户端耗时 · P95"),[
-    @html.div(class="table-scroll",[@html.table(class="resource-table",[
-      @html.thead([@html.tr([
-        @html.th(localized(locale,"Input","输入")),
-        @html.th(localized(locale,"Failed / total","失败 / 总数")),
-        @html.th(localized(locale,"Failed streams / streams","流式失败 / 流式")),
-        @html.th(localized(locale,"Queue","排队")),
-        @html.th(localized(locale,"First stream chunk","流式首包")),
-        @html.th(localized(locale,"Total","总耗时")),
-      ])]),
-      @html.tbody(rows),
-    ])]),
-    @html.small(localized(locale,"Last 256 client attempts on this controller. Successful timings start at admission. Excludes portal tests.","本控制器最近 256 次客户端请求。仅统计成功请求从受理起的耗时，排除门户自测。")),
-  ])
+  if rows.is_empty() {
+    return @html.nothing
+  }
+  @controls.advanced(
+    localized(locale, "Client latency · p95", "客户端耗时 · P95"),
+    [
+      @html.div(class="table-scroll", [
+        @html.table(class="resource-table", [
+          @html.thead([
+            @html.tr([
+              @html.th(localized(locale, "Input", "输入")),
+              @html.th(localized(locale, "Failed / total", "失败 / 总数")),
+              @html.th(
+                localized(
+                  locale, "Failed streams / streams", "流式失败 / 流式",
+                ),
+              ),
+              @html.th(localized(locale, "Queue", "排队")),
+              @html.th(localized(locale, "First stream chunk", "流式首包")),
+              @html.th(localized(locale, "Total", "总耗时")),
+            ]),
+          ]),
+          @html.tbody(rows),
+        ]),
+      ]),
+      @html.small(
+        localized(
+          locale, "Last 256 client attempts on this controller. Successful timings start at admission. Excludes portal tests.",
+          "本控制器最近 256 次客户端请求。仅统计成功请求从受理起的耗时，排除门户自测。",
+        ),
+      ),
+    ],
+  )
 }

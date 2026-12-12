@@ -71,11 +71,15 @@ test "promotion proof needs the expected answer and a complete generation" {
 test "image proof is bound to the tested artifact, recipe and runtime" {
   let item = image_evidence[0]
   let base = machine_dedicated_template()
-  let tested = {..base,template_id:item.template_id,version:item.version,
-    runtime:{..base.runtime,image_digest:item.image,},
-    artifact:{..base.artifact,digest:item.artifact,},}
+  let tested = {
+    ..base,
+    template_id: item.template_id,
+    version: item.version,
+    runtime: { ..base.runtime, image_digest: item.image, },
+    artifact: { ..base.artifact, digest: item.artifact, },
+  }
   assert_true(verified_image_input(tested))
-  assert_false(verified_image_input({..tested,artifact:base.artifact,}))
-  assert_false(verified_image_input({..tested,version:"v2",}))
-  assert_false(verified_image_input({..tested,runtime:base.runtime,}))
+  assert_false(verified_image_input({ ..tested, artifact: base.artifact, }))
+  assert_false(verified_image_input({ ..tested, version: "v2", }))
+  assert_false(verified_image_input({ ..tested, runtime: base.runtime, }))
 }

@@ -129,12 +129,19 @@ async fn ApiService::hosted_operator_inventory(self : ApiService) -> Json {
       .to_array()
     None => []
   }
-  let fields : Map[String,Json] = { "offers": Json(offers), "configured_models": Json(configured_models) }
+  let fields : Map[String, Json] = {
+    "offers": Json(offers),
+    "configured_models": Json(configured_models),
+  }
   if self.management_database is Some(_) {
     self.commercial_mutex.acquire()
-    let charges = try Some(self.commercial_store.hosted_charges()) catch { _ => None }
+    let charges = Some(self.commercial_store.hosted_charges()) catch {
+      _ => None
+    }
     self.commercial_mutex.release()
-    if charges is Some(rows) { fields["posted_charges"] = Json(rows) }
+    if charges is Some(rows) {
+      fields["posted_charges"] = Json(rows)
+    }
   }
   Json::object(fields)
 }

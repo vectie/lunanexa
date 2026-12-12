@@ -93,23 +93,44 @@ test "the empty hosted API catalog links to setup only after the read succeeds" 
 
 ///|
 test "supplier totals use exact decimals and reject missing or rounded costs" {
-  let amount : @commercial.FixedMoney = {minor_units:2501L,currency:"USD",scale:3,}
-  assert_eq(hosted_difference(amount,"2.400"),Some("USD 0.101"))
-  assert_eq(hosted_difference(amount,"3"),Some("USD -0.499"))
-  for value in ["","-1","1.2345","1e4","0.01.6","9999999999999999999999"] {
-    assert_true(hosted_difference(amount,value) is None)
+  let amount : @commercial.FixedMoney = {
+    minor_units: 2501L,
+    currency: "USD",
+    scale: 3,
+  }
+  assert_eq(hosted_difference(amount, "2.400"), Some("USD 0.101"))
+  assert_eq(hosted_difference(amount, "3"), Some("USD -0.499"))
+  for value in ["", "-1", "1.2345", "1e4", "0.01.6", "9999999999999999999999"] {
+    assert_true(hosted_difference(amount, value) is None)
   }
 }
 
 ///|
 #warnings("-alert_unstable")
 test "settlement estimates stay on the matching posted version and project" {
-  let row : @commercial.HostedCharges = {offer_id:"archived",version:"v1",organization_id:"example",project_id:"test",calls:2L,matched:2L,amount:{minor_units:800L,currency:"USD",scale:2,},}
+  let row : @commercial.HostedCharges = {
+    offer_id: "archived",
+    version: "v1",
+    organization_id: "example",
+    project_id: "test",
+    calls: 2L,
+    matched: 2L,
+    amount: { minor_units: 800L, currency: "USD", scale: 2, },
+  }
   let base = default_state()
-  let state = {..base,locale:English,hosted_charges:Some([row,{..row,project_id:"other",matched:1L,}]),supplier_cost:Some((row,"5.20")),}
-  let page = hosted_api_offers_view(state,100L).render_to_string()
+  let state = {
+    ..base,
+    locale: English,
+    hosted_charges: Some([row, { ..row, project_id: "other", matched: 1L, }]),
+    supplier_cost: Some((row, "5.20")),
+  }
+  let page = hosted_api_offers_view(state, 100L).render_to_string()
   assert_true(page.contains("archived / v1"))
   assert_true(page.contains("USD 2.80"))
   assert_true(page.contains("Check usage"))
-  assert_false(hosted_api_offers_view({..state,hosted_charges:None,},100L).render_to_string().contains("USD 2.80"))
+  assert_false(
+    hosted_api_offers_view({ ..state, hosted_charges: None, }, 100L)
+    .render_to_string()
+    .contains("USD 2.80"),
+  )
 }

@@ -24,6 +24,7 @@ pub fn view(MachineAccessState) -> @html.Html
 #derive(Eq)
 pub(all) enum MachineAccessMessage {
   RefreshMachines
+  ShowAllMachines
   CopyAccessDetail(String)
   RedeemCredential(String, Int64)
   BeginTermination(String)
@@ -41,6 +42,7 @@ pub(all) struct MachineAccessState {
   redeemed_credentials : Array[@credential.CredentialHandoffRedemption]
   now_unix_ms : Int64
   confirmation_lease_ref : String?
+  focused_lease : String?
   confirmation_text : String
   loading : Bool
   refreshing : Bool

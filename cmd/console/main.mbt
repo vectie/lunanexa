@@ -1571,7 +1571,8 @@ async fn load_console(
     qualified_services: [],
     hosted_api_offers: [],
     hosted_api_configured_models: [],
-    hosted_charges:None,supplier_cost:None,
+    hosted_charges: None,
+    supplier_cost: None,
     offline_commerce: @offline_commerce.default_state(locale, OperatorCommerce),
     contract_documents: @contract_documents.default_state(
       locale,
@@ -2592,7 +2593,8 @@ fn merge_console_group_read(
         ..current,
         hosted_api_offers: reply.offers,
         hosted_api_configured_models: reply.configured_models,
-        hosted_charges:reply.posted_charges,supplier_cost:None,
+        hosted_charges: reply.posted_charges,
+        supplier_cost: None,
       }
     GroupContracts(payload) =>
       {
@@ -2939,7 +2941,8 @@ fn merge_loaded_console(
     },
     hosted_api_offers: current.hosted_api_offers,
     hosted_api_configured_models: current.hosted_api_configured_models,
-    hosted_charges:current.hosted_charges,supplier_cost:current.supplier_cost,
+    hosted_charges: current.hosted_charges,
+    supplier_cost: current.supplier_cost,
     service_deployments: current.service_deployments,
     cost_centers: current.cost_centers,
     agreements: current.agreements,
@@ -7032,9 +7035,18 @@ fn update_live(
       retry_notification_deliveries(model, emit)
     Console(RefreshModelServices) =>
       read_model_service_status(model, emit, clear_error=true)
-    Console(SupplierCostChanged(row,value)) => {
-      guard model.console.route == HostedApis && model.console.hosted_charges.map_or(false,rows => rows.contains(row)) else { return (model,@rabbita.none) }
-      ({..model,console:{..model.console,supplier_cost:Some((row,value)),},},@rabbita.none)
+    Console(SupplierCostChanged(row, value)) => {
+      guard model.console.route == HostedApis &&
+        model.console.hosted_charges.map_or(false, rows => rows.contains(row)) else {
+        return (model, @rabbita.none)
+      }
+      (
+        {
+          ..model,
+          console: { ..model.console, supplier_cost: Some((row, value)), },
+        },
+        @rabbita.none,
+      )
     }
     Console(ChangeHostedApiOfferState(offer)) =>
       change_hosted_api_offer_state(model, offer, emit)

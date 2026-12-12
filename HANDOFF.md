@@ -15,10 +15,22 @@ requires an explicit stop with interruption visible to the administrator.
 Readiness of a new serving revision and a successful public client request
 are separate checkpoints.
 
-At 91573fa the candidate check asks for OK but accepts any nonempty text
-from the expected artifact. The public probe checks the answer and the end
-of the stream. Keep this gap open until a wrong-answer fixture actually
-fails verification. See the [next product priorities](docs/WORKFLOW_REVIEW.md#lunanexa-下一轮产品优先级).
+The [follow-up delivery ledger](docs/WORKFLOW_REVIEW.md#第二轮交付台账)
+tracks the six phases after 91573fa. Candidate and public checks use one
+expected answer and a normal finish. Wrong answers and truncated streams
+have regression tests. A failed stream can be retried separately. Never
+translate a stream-only receipt into a successful full check.
+
+An empty rollout sends `candidate: null`. The typed portal decoder needs to
+normalize that form before opening a first switch. Placement tests must use
+the signed template returned by the store. The unsigned registration input
+correctly fails the planner. A projected fit after stopping the service must
+never enable preparation while the machine is occupied.
+
+A runtime image alone cannot attest image support. Match the verified
+artifact and recipe version as well. Hosted settlement estimates compare
+like-for-like totals, using the original posted charges before adjustments.
+The supplier total stays in the operator form and is cleared on refresh.
 
 Opening the keys page no longer starts issuance for the last rental. Keep
 the selected order ID, project and model bound through submission. An active

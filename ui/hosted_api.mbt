@@ -85,91 +85,95 @@ fn hosted_api_offers_view(
     class="data-table-panel",
     attrs=@html.Attrs::build().aria_label(route_label(locale, HostedApis)),
     [
-    if state.hosted_api_offers.is_empty() {
-      @html.div(class="empty-state empty-state-action", [
-        @html.p(
-          localized(
-            locale, "No third-party APIs configured.", "暂无已配置的第三方 API。",
+      if state.hosted_api_offers.is_empty() {
+        @html.div(class="empty-state empty-state-action", [
+          @html.p(
+            localized(
+              locale, "No third-party APIs configured.", "暂无已配置的第三方 API。",
+            ),
           ),
-        ),
-        @html.a(
-          href=hosted_api_setup_docs,
-          localized(locale, "Provider setup guide", "供应方接入指南"),
-        ),
-      ])
-    } else {
-      @html.div(class="table-scroll", attrs=table_scroll_attrs(locale), [
-        @html.table(class="resource-table", [
-          @html.thead(
-            @html.tr([
-              @html.th(scope=Col, "API"),
-              @html.th(scope=Col, localized(locale, "Status", "状态")),
-              @html.th(
-                scope=Col,
-                localized(
-                  locale, "Per successful request", "每次成功请求价格",
-                ),
-              ),
-              @html.th(scope=Col, localized(locale, "Action", "操作")),
-            ]),
+          @html.a(
+            href=hosted_api_setup_docs,
+            localized(locale, "Provider setup guide", "供应方接入指南"),
           ),
-          @html.tbody(
-            state.hosted_api_offers.map(offer => {
-              let configured = state.hosted_api_configured_models.contains(
-                offer.model_alias,
-              )
+        ])
+      } else {
+        @html.div(class="table-scroll", attrs=table_scroll_attrs(locale), [
+          @html.table(class="resource-table", [
+            @html.thead(
               @html.tr([
-                @html.td([
-                  @html.strong(offer.display_name),
-                  hosted_api_offer_details(locale, offer),
-                ]),
-                @html.td(
-                  hosted_api_offer_status(
-                    locale, offer, now_unix_ms, configured,
+                @html.th(scope=Col, "API"),
+                @html.th(scope=Col, localized(locale, "Status", "状态")),
+                @html.th(
+                  scope=Col,
+                  localized(
+                    locale, "Per successful request", "每次成功请求价格",
                   ),
                 ),
-                @html.td(@html.strong(offer.price_per_request.format())),
-                @html.td([
-                  if !configured && now_unix_ms < offer.effective_until_unix_ms {
-                    @html.div(
-                      @html.a(
-                        href=hosted_api_setup_docs,
-                        localized(
-                          locale, "Upstream setup guide", "上游配置指南",
+                @html.th(scope=Col, localized(locale, "Action", "操作")),
+              ]),
+            ),
+            @html.tbody(
+              state.hosted_api_offers.map(offer => {
+                let configured = state.hosted_api_configured_models.contains(
+                  offer.model_alias,
+                )
+                @html.tr([
+                  @html.td([
+                    @html.strong(offer.display_name),
+                    hosted_api_offer_details(locale, offer),
+                  ]),
+                  @html.td(
+                    hosted_api_offer_status(
+                      locale, offer, now_unix_ms, configured,
+                    ),
+                  ),
+                  @html.td(@html.strong(offer.price_per_request.format())),
+                  @html.td([
+                    if !configured &&
+                      now_unix_ms < offer.effective_until_unix_ms {
+                      @html.div(
+                        @html.a(
+                          href=hosted_api_setup_docs,
+                          localized(
+                            locale, "Upstream setup guide", "上游配置指南",
+                          ),
                         ),
-                      ),
-                    )
-                  } else {
-                    @html.nothing
-                  },
-                  match
-                    hosted_api_offer_action(offer, configured, now_unix_ms) {
-                    Some(target) =>
-                      @html.button(
-                        type_="button",
-                        class=if target is Published {
-                          "primary-button"
-                        } else {
-                          "quiet-button"
-                        },
-                        disabled=busy,
-                        on_click=command(emit, ChangeHostedApiOfferState(offer)),
-                        if target is Published {
-                          localized(locale, "Publish", "发布")
-                        } else {
-                          localized(locale, "Pause", "暂停")
-                        },
                       )
-                    None => @html.nothing
-                  },
-                ]),
-              ])
-            }),
-          ),
-        ]),
-      ])
-    },
-    hosted_settlement_view(state,emit),
+                    } else {
+                      @html.nothing
+                    },
+                    match
+                      hosted_api_offer_action(offer, configured, now_unix_ms) {
+                      Some(target) =>
+                        @html.button(
+                          type_="button",
+                          class=if target is Published {
+                            "primary-button"
+                          } else {
+                            "quiet-button"
+                          },
+                          disabled=busy,
+                          on_click=command(
+                            emit,
+                            ChangeHostedApiOfferState(offer),
+                          ),
+                          if target is Published {
+                            localized(locale, "Publish", "发布")
+                          } else {
+                            localized(locale, "Pause", "暂停")
+                          },
+                        )
+                      None => @html.nothing
+                    },
+                  ]),
+                ])
+              }),
+            ),
+          ]),
+        ])
+      },
+      hosted_settlement_view(state, emit),
     ],
   )
 }
@@ -177,50 +181,129 @@ fn hosted_api_offers_view(
 ///|
 /// Decimal strings only. Do not convert prices to floating point, round
 /// supplier statements or persist local estimates as sales.
-fn hosted_difference(amount : @commercial.FixedMoney, input : String) -> String? {
+fn hosted_difference(
+  amount : @commercial.FixedMoney,
+  input : String,
+) -> String? {
   let parts = input.trim().split(".").map(part => part.to_owned()).to_array()
-  guard parts.length() <= 2 && parts.length() > 0 && parts.all(s => s != "" && s.all(c => c >= '0' && c <= '9')) else {return None}
+  guard parts.length() <= 2 &&
+    parts.length() > 0 &&
+    parts.all(s => s != "" && s.all(c => c >= '0' && c <= '9')) else {
+    return None
+  }
   let fraction = parts.get(1).unwrap_or("")
-  guard fraction.length() <= amount.scale else {return None}
-  let value = parts[0]+fraction+"0".repeat(amount.scale-fraction.length())
+  guard fraction.length() <= amount.scale else { return None }
+  let value = parts[0] + fraction + "0".repeat(amount.scale - fraction.length())
   let units = @string.parse_int64(value) catch { _ => return None }
-  guard units >= 0L else {return None}
-  let result = amount.add({..amount,minor_units: -units,}) catch {_ => return None}
+  guard units >= 0L else { return None }
+  let result = amount.add({ ..amount, minor_units: -units, }) catch {
+    _ => return None
+  }
   Some(result.format())
 }
 
 ///|
-fn hosted_settlement_view(state : ConsoleState, emit : @rabbita.Emit[ConsoleMessage]?) -> @rabbita.Html {
+fn hosted_settlement_view(
+  state : ConsoleState,
+  emit : @rabbita.Emit[ConsoleMessage]?,
+) -> @rabbita.Html {
   let locale = state.locale
-  guard state.hosted_charges is Some(rows) && !rows.is_empty() else {return @html.nothing}
-  @controls.advanced(localized(locale,"Posted charges · compare supplier statement","入账核对 · 供应方结算"),[
-    @html.div(class="table-scroll",attrs=table_scroll_attrs(locale),[
-      @html.table(class="resource-table",[
-        @html.thead(@html.tr([
-          @html.th(scope=Col,localized(locale,"Offer / version","报价 / 版本")),
-          @html.th(scope=Col,localized(locale,"Organization / project","企业 / 项目")),
-          @html.th(scope=Col,localized(locale,"Matched / billed calls","用量匹配 / 计费次数")),
-          @html.th(scope=Col,localized(locale,"Before adjustments","调整前入账")),
-          @html.th(scope=Col,localized(locale,"Supplier total","供应方结算总额")),
-          @html.th(scope=Col,localized(locale,"Estimated difference","预估差额")),
-        ])),
-        @html.tbody(rows.map(row => {
-          let value = match state.supplier_cost {
-            Some((current,input)) if current == row => input
-            _ => ""
-          }
-          let label = localized(locale,"Supplier total","供应方结算总额")+" "+row.offer_id+" "+row.version+" "+row.organization_id+" "+row.project_id+" "+row.amount.currency
-          @html.tr([
-            @html.td(row.offer_id+" / "+row.version),
-            @html.td(row.organization_id+" / "+row.project_id),
-            @html.td("\{row.matched} / \{row.calls}"),
-            @html.td(row.amount.format()),
-            @html.td(if row.calls != row.matched {@html.nothing} else {@html.input(attrs=@html.Attrs::build().aria_label(label),placeholder=row.amount.currency, value~,maxlength=24,auto_complete="off",
-              on_input=text_command(emit, input => SupplierCostChanged(row,input))) }),
-            @html.td(if row.calls != row.matched {localized(locale,"Check usage","需核对用量")} else if value == "" {"—"} else {hosted_difference(row.amount,value).unwrap_or(localized(locale,"Check amount","请核对金额"))}),
-          ])
-        })),
+  guard state.hosted_charges is Some(rows) && !rows.is_empty() else {
+    return @html.nothing
+  }
+  @controls.advanced(
+    localized(
+      locale, "Posted charges · compare supplier statement", "入账核对 · 供应方结算",
+    ),
+    [
+      @html.div(class="table-scroll", attrs=table_scroll_attrs(locale), [
+        @html.table(class="resource-table", [
+          @html.thead(
+            @html.tr([
+              @html.th(
+                scope=Col,
+                localized(locale, "Offer / version", "报价 / 版本"),
+              ),
+              @html.th(
+                scope=Col,
+                localized(locale, "Organization / project", "企业 / 项目"),
+              ),
+              @html.th(
+                scope=Col,
+                localized(
+                  locale, "Matched / billed calls", "用量匹配 / 计费次数",
+                ),
+              ),
+              @html.th(
+                scope=Col,
+                localized(locale, "Before adjustments", "调整前入账"),
+              ),
+              @html.th(
+                scope=Col,
+                localized(locale, "Supplier total", "供应方结算总额"),
+              ),
+              @html.th(
+                scope=Col,
+                localized(locale, "Estimated difference", "预估差额"),
+              ),
+            ]),
+          ),
+          @html.tbody(
+            rows.map(row => {
+              let value = match state.supplier_cost {
+                Some((current, input)) if current == row => input
+                _ => ""
+              }
+              let label = localized(
+                  locale, "Supplier total", "供应方结算总额",
+                ) +
+                " " +
+                row.offer_id +
+                " " +
+                row.version +
+                " " +
+                row.organization_id +
+                " " +
+                row.project_id +
+                " " +
+                row.amount.currency
+              @html.tr([
+                @html.td(row.offer_id + " / " + row.version),
+                @html.td(row.organization_id + " / " + row.project_id),
+                @html.td("\{row.matched} / \{row.calls}"),
+                @html.td(row.amount.format()),
+                @html.td(
+                  if row.calls != row.matched {
+                    @html.nothing
+                  } else {
+                    @html.input(
+                      attrs=@html.Attrs::build().aria_label(label),
+                      placeholder=row.amount.currency,
+                      value~,
+                      maxlength=24,
+                      auto_complete="off",
+                      on_input=text_command(emit, input => {
+                        SupplierCostChanged(row, input)
+                      }),
+                    )
+                  },
+                ),
+                @html.td(
+                  if row.calls != row.matched {
+                    localized(locale, "Check usage", "需核对用量")
+                  } else if value == "" {
+                    "—"
+                  } else {
+                    hosted_difference(row.amount, value).unwrap_or(
+                      localized(locale, "Check amount", "请核对金额"),
+                    )
+                  },
+                ),
+              ])
+            }),
+          ),
+        ]),
       ]),
-    ]),
-  ])
+    ],
+  )
 }

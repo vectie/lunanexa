@@ -2528,7 +2528,9 @@ fn provisioning_step(
                 type_="button",
                 class="primary-button",
                 disabled=if order.kind == BareGpu {
-                  state.loading || order.lease_ref.unwrap_or("") == "" || !order.payment_confirmed
+                  state.loading ||
+                  order.lease_ref.unwrap_or("") == "" ||
+                  !order.payment_confirmed
                 } else {
                   !ready
                 },
@@ -2598,24 +2600,7 @@ fn provisioning_step(
           @html.p(enterprise_copy(state.locale, StartANewServiceOrderOr)),
         ])
     },
-    if state.self_service.orders.length() > 0 {
-      @html.section(class="recent-machine-orders", [
-        @html.h3(enterprise_copy(state.locale, RecentMachineOrders)),
-        @html.ul(
-          [
-            for order in state.self_service.orders => {
-              @html.li([
-                copy_detail(state, emit, order.order_id),
-                @html.span(order_status_label(state.locale, order.status)),
-                @html.span(order.gpu_sku + " · " + order.display_amount),
-              ])
-            }
-          ],
-        ),
-      ])
-    } else {
-      @html.nothing
-    },
+    recent_orders(state, emit),
     @html.div(class="wizard-actions", [
       @html.button(
         type_="button",
@@ -2698,12 +2683,18 @@ fn recent_orders(
       [
         for order in state.self_service.orders => {
           @html.li([
+            copy_detail(state, emit, order.order_id),
             @html.span(order.gpu_sku + " · " + order.display_amount),
             @html.span(order_status_label(state.locale, order.status)),
             @html.button(
               type_="button",
               class="quiet-button",
-              disabled=state.self_service.action_loading,
+              disabled=state.self_service.action_loading ||
+                (
+                  state.self_service.step == Provisioning &&
+                  state.self_service.order.map(o => o.order_id) ==
+                  Some(order.order_id)
+                ),
               on_click=self_service_command(
                 emit,
                 ResumeMachineOrder(order.order_id),
@@ -2725,4 +2716,76 @@ fn self_service_styles() -> String {
     #|.gate-actions{display:flex;align-items:center;gap:.5rem}.gate-actions .action-link{flex:1}.gate-actions button{flex:none}@media(max-width:52rem){.gate-actions{grid-column:1/-1}.gate-actions button{width:44px}}
     #|.organization-control{display:flex;align-items:center;gap:.4rem}.organization-control label{color:var(--muted);font-size:.7rem}.organization-control select,.guided-form .field select{min-height:44px;padding:.5rem 1.8rem .5rem .65rem;border:1px solid #35505f;border-radius:.45rem;background:#09151c;color:var(--ink);font:inherit}.organization-control select{max-width:20rem}@media(max-width:52rem){.organization-control{width:100%;display:grid}.organization-control select{width:100%;max-width:none}}
   styles + controls
+}
+
+///|
+fn overview_actions(
+  state : EnterpriseState,
+  emit : @rabbita.Emit[EnterpriseMessage]?,
+  pending : Int32,
+  open_requests : Int32,
+  order : SelfServiceOrderView?,
+) -> @rabbita.Html {
+  let actions : Array[@rabbita.Html] = []
+  let locale = state.locale
+  if order is Some(item) {
+    actions.push(
+      @html.button(
+        type_="button",
+        class="primary-button",
+        disabled=state.self_service.action_loading,
+        on_click=self_service_command(emit, ResumeMachineOrder(item.order_id)),
+        copy(locale, "Open order", "查看订单") +
+        " · " +
+        item.gpu_sku +
+        " · " +
+        order_status_label(locale, item.status),
+      ),
+    )
+  }
+  if pending > 0 {
+    actions.push(
+      @html.button(
+        type_="button",
+        class="quiet-button",
+        on_click=command(emit, Navigate(Agreements)),
+        enterprise_copy(locale, AgreementsToReview) +
+        " · " +
+        pending.to_string(),
+      ),
+    )
+  }
+  if open_requests > 0 {
+    actions.push(
+      @html.button(
+        type_="button",
+        class="quiet-button",
+        on_click=command(emit, Navigate(LeaseRequests)),
+        enterprise_copy(locale, OpenLeaseRequests) +
+        " · " +
+        open_requests.to_string(),
+      ),
+    )
+  }
+  let access = state.machine_access
+  if access.refresh_error is None &&
+    access.machines.any(machine => {
+      machine.state == Active &&
+      machine.starts_unix_ms <= access.now_unix_ms &&
+      access.now_unix_ms < machine.expires_unix_ms
+    }) {
+    actions.push(
+      @html.button(
+        type_="button",
+        class="quiet-button",
+        on_click=command(emit, Navigate(MachineAccess)),
+        enterprise_copy(locale, OpenMachineAccess),
+      ),
+    )
+  }
+  if actions.is_empty() {
+    @html.nothing
+  } else {
+    @html.div(class="record-actions", actions)
+  }
 }

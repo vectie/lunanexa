@@ -308,9 +308,18 @@ test "machine copy message is side effect only and renewal is honest" {
 ///|
 test "an order never substitutes an unrelated machine while access is missing" {
   let first = machine_view(Active, Available)
-  let state = {..@machine_access.default_state(English),machines:[first],focused_lease:Some("second"),now_unix_ms:5000L,}
+  let state = {
+    ..@machine_access.default_state(English),
+    machines: [first],
+    focused_lease: Some("second"),
+    now_unix_ms: 5000L,
+  }
   let page = @machine_access.render(state)
   assert_true(page.contains("No machine for this order"))
   assert_false(page.contains(first.machine_ref))
-  assert_true(@machine_access.render(state.update(ShowAllMachines)).contains(first.machine_ref))
+  assert_true(
+    @machine_access.render(state.update(ShowAllMachines)).contains(
+      first.machine_ref,
+    ),
+  )
 }

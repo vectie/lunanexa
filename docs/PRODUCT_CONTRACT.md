@@ -130,6 +130,15 @@ Preparation takes one assigned machine and a versioned template. The other
 three actions carry the displayed `candidate_ref`. Changing the running
 instance invalidates its inference proof.
 
+Each approved template can include per-machine fit, fresh artifact preparation
+evidence and the most recent successful deployment duration for that template
+version and machine. An occupied company machine can only show a best-case fit
+after interruption. This read never stops a service or allocates a machine.
+Preparation rechecks the live placement, ownership and capacity. A missing
+candidate can be represented by JSON null. The portal enables preparation only
+for an available machine. A candidate must return the expected numeric answer,
+a normal stop and the expected artifact before it can be promoted.
+
 An explicit `POST /v1/portal/self/api-keys/{key_id}:test` selects one
 authorized company or shared alias in `model`. The public HTTPS check lists
 models only when permitted, then checks an ordinary completion and a completed
@@ -139,11 +148,37 @@ inference calls follow normal charging and quota rules. The optional
 Hosted offers use their own project and price selection and receive no
 automatic calls.
 
+The switched service offers the same test in place once its route is ready.
+If the ordinary call succeeded but the stream failed, the portal can send
+`POST /v1/portal/self/api-keys/{key_id}:test-stream` for one streaming call.
+It reuses the same authorization checks. A stream-only receipt certifies only
+that stage. Receipts include elapsed time and an optional opaque runtime
+reference. The portal displays the latest result only for its matching key,
+model, organization and connection revision. A new test requires a click.
+
+The connection profile separates the request byte ceiling from the shared
+token window. Recommended output reserves at most 16,384 tokens, subject to
+the current limits. Image input is offered only for a ready, tested combination
+of artifact digest, runtime image digest, template ID and version.
+
 Dedicated access opened from an order carries `expected_order_id` on the
 existing self-service key request. A missing, expired or incompatible order
 cannot silently use a different entitlement. The active order must belong
 to the subject and organization and match the project, model and ready
 deployment. Issuance is capped by the remaining rental term.
+
+Opening a paid, active bare GPU order focuses its exact lease. If the current
+machine inventory lacks it, the user can refresh or explicitly show all
+machines. No other machine substitutes for the requested lease. Credential
+availability, redemption and a successful customer login are separate events.
+
+Only the authenticated operator offer inventory can return `posted_charges`.
+Each row represents original hosted request charges for one offer version,
+organization, project, currency and decimal scale. It counts matching usage
+events through their rated ledger entries. Credits, adjustments, collections
+and supplier payments are outside that total. The operator may compare a
+supplier total for the same scope locally. This estimate never changes a
+price, ledger entry or stored supplier record.
 
 The enterprise portal offers **Restore** when a serving revision replaced an
 adopted binding with a configured text route. `POST /{service_id}/rollout:restore`
@@ -277,10 +312,10 @@ with `POST /v1/workspace/leases/{lease_id}:text-input-budget`, supplying
 policy still applies. The operation preserves the lease identity, expiry, rate
 limits, concurrency, output budget and other capabilities. Personal and event
 trial limits follow their existing trial policies.
-The signed-in key test uses the selected key's current membership and performs
-model discovery, a short completion and a complete SSE response against each
-listed model at the configured HTTPS company API. The browser receives check
-results. The credential is sent over the enterprise machine API path.
+The signed-in company key test checks the current membership and one selected
+model at the configured HTTPS company API. Discovery depends on list scope.
+An explicit retry can check only the failed stream. The browser receives the
+receipt while the controller sends the credential to the configured API.
 The issue response includes `trial_id` when the new key is bound to a personal
 trial, so the browser can update that trial's saved key immediately.
 An active paid dedicated order authorizes its bound key for the purchaser,

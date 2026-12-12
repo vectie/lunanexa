@@ -554,6 +554,14 @@ async fn exercise_hosted_supplier(
       } : Json).stringify(),
   )
   assert_eq(pause.status, 200, msg=pause.body)
+  guard @json.parse(pause.body) is { "posted_charges": [row], .. } else {
+    fail("operator settlement missing")
+  }
+  let posted : @commercial.HostedCharges = @json.from_json(row)
+  assert_eq(posted.calls, paid_requests.to_int64())
+  assert_eq(posted.matched, posted.calls)
+  assert_eq(posted.amount, @commercial.money(4L, "CNY", 2))
+  assert_eq(posted.version, offer.version)
   let old_offer_issue = service.handle(
     Post,
     "/v1/portal/self/api-keys",
@@ -570,6 +578,7 @@ async fn exercise_hosted_supplier(
   )
   assert_eq(hidden.status, 200, msg=hidden.body)
   assert_true(@json.parse(hidden.body) is { "offers": [], .. })
+  assert_false(hidden.body.contains("posted_charges"))
   let reopened = service.with_hosted_api(config, provider_credentials)
   assert_eq(
     reopened.hosted_api.unwrap().catalog.offer(offer.model_alias).unwrap().state,

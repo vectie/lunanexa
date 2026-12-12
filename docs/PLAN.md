@@ -4,9 +4,8 @@
 
 Follow the [phased workflow plan and acceptance ledger](WORKFLOW_REVIEW.md).
 Record local regression evidence separately from a live company action or payment.
-The [next product priorities](WORKFLOW_REVIEW.md#lunanexa-下一轮产品优先级)
-start with assessing replacement feasibility before downtime, verifying
-the expected answer and completing the public test on the same service.
+The [second delivery ledger](WORKFLOW_REVIEW.md#第二轮交付台账) maps the
+six phases below to implementation, tests and remaining live observations.
 
 ## Delivery plan after 91573fa
 

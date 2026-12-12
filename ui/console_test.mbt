@@ -311,7 +311,8 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
     portal_node_id: "node-1",
     hosted_api_offers: [],
     hosted_api_configured_models: [],
-    hosted_charges:None,supplier_cost:None,
+    hosted_charges: None,
+    supplier_cost: None,
     qualified_services: [
       {
         provider: "LunaFide",
@@ -2795,7 +2796,12 @@ test "request summary separates a zero return rate from an immature cohort" {
     workflow_counts: {
       "connection_attempts": 5,
       "connection_successes": 3,
-      "latency_long_count": 24, "latency_long_failed": 1, "latency_long_streams": 21, "latency_long_stream_failed": 1, "latency_long_first": 2560, "latency_long_total": 3670,
+      "latency_long_count": 24,
+      "latency_long_failed": 1,
+      "latency_long_streams": 21,
+      "latency_long_stream_failed": 1,
+      "latency_long_first": 2560,
+      "latency_long_total": 3670,
       "mean_first_success_ms": 1350,
       "reused_7d": 0,
       "eligible_7d": 2,
@@ -2810,4 +2816,26 @@ test "request summary separates a zero return rate from an immature cohort" {
   assert_true(html.contains("1.3 s"))
   assert_true(html.contains("0 / 2"))
   assert_false(@ui.render(base).contains("0 / 0"))
+}
+
+///|
+test "overview directs operators only to reported exceptions" {
+  let base = console_state(Overview)
+  let impacted = {
+    ..base,
+    cluster_snapshot_stale: false,
+    overview: {
+      ..base.overview,
+      total_nodes: 3,
+      active_nodes: 2,
+      alerts: 1,
+      queue_depth: 1,
+    },
+  }
+  let html = @ui.render(impacted)
+  assert_true(html.contains("Review open alerts"))
+  assert_true(html.contains("Inspect inactive nodes"))
+  let stale = @ui.render({ ..impacted, cluster_snapshot_stale: true, })
+  assert_false(stale.contains("Inspect inactive nodes"))
+  assert_false(stale.contains("Review open alerts"))
 }

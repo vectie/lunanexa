@@ -2123,7 +2123,7 @@ pub(all) struct ConsoleState {
   hosted_api_offers : Array[@commercial.HostedApiOffer]
   hosted_api_configured_models : Array[String]
   hosted_charges : Array[@commercial.HostedCharges]?
-  supplier_cost : (@commercial.HostedCharges,String)?
+  supplier_cost : (@commercial.HostedCharges, String)?
   catalog_templates : Array[@deployment.ModelServiceTemplate]
   service_deployments : Array[@deployment.DeploymentOperation]
   requests : RequestMetrics
@@ -2246,7 +2246,7 @@ pub(all) enum ConsoleMessage {
   RetryNotificationDeliveries
   RefreshModelServices
   ChangeHostedApiOfferState(@commercial.HostedApiOffer)
-  SupplierCostChanged(@commercial.HostedCharges,String)
+  SupplierCostChanged(@commercial.HostedCharges, String)
   ModelSourceQueryChanged(String)
   SearchModelSource
   DownloadModelSource(String)
@@ -2457,7 +2457,8 @@ pub fn default_state() -> ConsoleState {
     qualified_services: [],
     hosted_api_offers: [],
     hosted_api_configured_models: [],
-    hosted_charges: None, supplier_cost:None,
+    hosted_charges: None,
+    supplier_cost: None,
     offline_commerce: @offline_commerce.default_state(
       @i18n.default_locale(),
       OperatorCommerce,
@@ -3204,7 +3205,8 @@ pub fn demo_state() -> ConsoleState {
     portal_node_id: "dgx-spark-04",
     hosted_api_offers: [],
     hosted_api_configured_models: [],
-    hosted_charges: None, supplier_cost:None,
+    hosted_charges: None,
+    supplier_cost: None,
     qualified_services: [
       {
         provider: "LunaFide",
@@ -3741,40 +3743,19 @@ fn overview_view(
           ]),
           if state.cluster_snapshot_stale {
             node_snapshot_notice(state, emit)
-          } else if state.overview.total_nodes == 0 ||
-            state.overview.active_nodes < state.overview.total_nodes ||
-            state.overview.alerts > 0 {
+          } else if state.overview.total_nodes == 0 {
             @html.p(
               class="health-copy",
-              if state.overview.total_nodes == 0 {
-                localized(
-                  state.locale,
-                  "Connect the controller and enroll a node to establish live cluster posture.",
-                  "连接控制器并注册节点，以建立实时集群状态。",
-                )
-              } else if state.overview.active_nodes < state.overview.total_nodes {
-                localized(
-                  state.locale,
-                  "Some nodes are not active; inspect node heartbeat and maintenance status.",
-                  "部分节点未处于活跃状态，请检查心跳与维护状态。",
-                )
-              } else if state.overview.alerts == 0 {
-                localized(
-                  state.locale,
-                  "Node heartbeat and reported alerts only; this does not verify model inference or service availability.",
-                  "此状态仅代表节点心跳和已上报告警，不代表模型推理与业务服务已验收。",
-                )
-              } else {
-                localized(
-                  state.locale,
-                  "\{state.overview.alerts} alert signals require operator review before the next change window.",
-                  "下一个变更窗口前，需要运维人员检查 \{state.overview.alerts} 个告警信号。",
-                )
-              },
+              localized(
+                state.locale,
+                "Connect the controller and enroll a node.",
+                "请连接控制器并注册节点。",
+              ),
             )
           } else {
             @html.nothing
           },
+          overview_work(state, emit),
         ],
       ),
       @html.aside(class="activity-panel", [

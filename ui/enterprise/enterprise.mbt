@@ -1255,9 +1255,23 @@ pub fn EnterpriseState::update(
       }
     }
     OpenOrderMachine(id) => {
-      guard self.route == SelfService && !self.loading && self.self_service.order is Some(order) && order.order_id == id && order.kind == BareGpu && order.payment_confirmed && !order.closeout_pending && order.status == ActiveOrder && order.lease_ref is Some(lease) && lease != "" else {return self}
+      guard self.route == SelfService &&
+        !self.loading &&
+        self.self_service.order is Some(order) &&
+        order.order_id == id &&
+        order.kind == BareGpu &&
+        order.payment_confirmed &&
+        !order.closeout_pending &&
+        order.status == ActiveOrder &&
+        order.lease_ref is Some(lease) &&
+        lease != "" else {
+        return self
+      }
       let next = self.update(Navigate(MachineAccess))
-      {..next,machine_access:{..next.machine_access,focused_lease:Some(lease),},}
+      {
+        ..next,
+        machine_access: { ..next.machine_access, focused_lease: Some(lease), },
+      }
     }
     OpenDedicatedAccess(id) => {
       guard self.route == SelfService &&
@@ -1304,7 +1318,12 @@ pub fn EnterpriseState::update(
       let offline_commerce = self.offline_commerce.update(ClearNotice)
       {
         ..self,
-        machine_access: {..self.machine_access,focused_lease:None,confirmation_lease_ref:None,confirmation_text:"",},
+        machine_access: {
+          ..self.machine_access,
+          focused_lease: None,
+          confirmation_lease_ref: None,
+          confirmation_text: "",
+        },
         route,
         offline_commerce,
         success_message: None,
@@ -1465,6 +1484,15 @@ pub fn EnterpriseState::update(
           self_service: self.self_service.update(ContinueWithOrganization),
         }
       }
+    }
+    SelfService(ResumeMachineOrder(id)) if self.route == Overview => {
+      guard !self.self_service.action_loading &&
+        self.self_service.orders.any(o => o.order_id == id) else {
+        return self
+      }
+      self
+      .update(Navigate(SelfService))
+      .update(SelfService(ResumeMachineOrder(id)))
     }
     SelfService(message) =>
       { ..self, self_service: self.self_service.update(message), }
@@ -2423,19 +2451,18 @@ fn overview_view(
   state : EnterpriseState,
   emit : @rabbita.Emit[EnterpriseMessage]?,
 ) -> @rabbita.Html {
-  let pending = state.agreements
-    .filter(value => value.state == ReviewRequired)
-    .length()
-  let open_requests = state.lease_requests
-    .filter(value => value.state == Submitted)
-    .length()
+  let pending = state.agreements.count_if(value => value.state == ReviewRequired)
+  let open_requests = state.lease_requests.count_if(value => {
+    value.state == Submitted
+  })
+  let order = state.self_service.orders
+    .iter()
+    .find_first(o => {
+      o.closeout_pending || o.status is (AwaitingPayment | CompensationPending)
+    })
   @html.div(class="page-stack", [
     personal_trial_panel(state, emit),
-    if !state.desktop_clients.is_empty() {
-      application_cards(state, emit)
-    } else {
-      @html.nothing
-    },
+    overview_actions(state, emit, pending, open_requests, order),
     if !state.deliveries.operations.is_empty() ||
       state.deliveries.external_model is Some(_) ||
       state.deliveries.error is Some(_) {
@@ -2448,7 +2475,11 @@ fn overview_view(
       open=state.desktop_clients.is_empty() &&
         state.deliveries.operations.is_empty() &&
         state.deliveries.external_model is None &&
-        state.trial is None,
+        state.trial is None &&
+        order is None &&
+        pending == 0 &&
+        open_requests == 0 &&
+        state.machine_access.machines.is_empty(),
       [
         @html.summary(
           copy(state.locale, "Get a new service", "开通新服务"),
@@ -2462,17 +2493,8 @@ fn overview_view(
         ),
       ],
     ),
-    if pending > 0 || open_requests > 0 {
-      @html.div(class="metric-grid", [
-        @html.div(class="metric", [
-          @html.span(enterprise_copy(state.locale, AgreementsToReview)),
-          @html.strong("\{pending}"),
-        ]),
-        @html.div(class="metric", [
-          @html.span(enterprise_copy(state.locale, OpenLeaseRequests)),
-          @html.strong("\{open_requests}"),
-        ]),
-      ])
+    if !state.desktop_clients.is_empty() {
+      application_cards(state, emit)
     } else {
       @html.nothing
     },

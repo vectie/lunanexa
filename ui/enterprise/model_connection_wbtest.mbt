@@ -239,12 +239,30 @@ test "model card reuses explicit keys of any size and excludes stale grants" {
       allowed_models: names,
     }
     assert_true(company_probe_eligible(state, "chosen", key))
-    let retry = { ..state,api_keys:[{..key,maximum_requests:1L,consumed_requests:0L,}],company_probe:Some({key_id:key.key_id,model:"chosen",revision:"",retry_stream:true,passed:false,summary:"Chat ✓",case_ref:"runtime-1234567890abcdef",}),}
-    assert_true(retry_stream_available(retry,key.key_id,"chosen"))
-    assert_false(retry_stream_available(retry,"another","chosen"))
+    let retry = {
+      ..state,
+      api_keys: [{ ..key, maximum_requests: 1L, consumed_requests: 0L, }],
+      company_probe: Some({
+        key_id: key.key_id,
+        model: "chosen",
+        revision: "",
+        retry_stream: true,
+        passed: false,
+        summary: "Chat ✓",
+        case_ref: "runtime-1234567890abcdef",
+      }),
+    }
+    assert_true(retry_stream_available(retry, key.key_id, "chosen"))
+    assert_false(retry_stream_available(retry, "another", "chosen"))
     assert_true(render(retry).contains("Retry stream"))
     assert_true(render(retry).contains("runtime-1234567890abcdef"))
-    let stale = {..retry,company_probe:Some({..retry.company_probe.unwrap(),revision:"previous",}),}
+    let stale = {
+      ..retry,
+      company_probe: Some({
+        ..retry.company_probe.unwrap(),
+        revision: "previous",
+      }),
+    }
     assert_false(render(stale).contains("Retry stream"))
     assert_false(render(stale).contains("runtime-1234567890abcdef"))
     assert_false(
