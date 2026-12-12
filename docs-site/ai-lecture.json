@@ -113,12 +113,12 @@
                 "en": "A large language model, or LLM, processes and generates language. A translation request takes Chinese and returns English."
               },
               {
-                "zh": "换成会议记录，模型把句子整理成事项、负责人和日期。输入材料与要求一起决定输出内容。",
+                "zh": "换成会议记录，模型将句子整理成事项、负责人和日期。输入材料与要求一起决定输出内容。",
                 "en": "With meeting notes, it organizes sentences into tasks, owners and dates. The material and instructions both shape the output."
               },
               {
                 "zh": "代码是给计算机执行的指令。模型先生成程序，运行后才得到排序数字。",
-                "en": "Code gives a computer instructions. A model generates the program; running it produces the sorted numbers."
+                "en": "Code gives a computer instructions. A model generates the program. Running it produces the sorted numbers."
               }
             ],
             "motion": [
@@ -308,8 +308,8 @@
               }
             ],
             "caption": {
-              "zh": "这里画的是组成关系；后面会展开实际的调用往返。",
-              "en": "These are components; later figures show the request and response paths."
+              "zh": "这里画的是组成关系。后面会展开实际的调用往返。",
+              "en": "These are components. Later figures show the request and response paths."
             },
             "scene": "model-application-compute",
             "beats": [
@@ -322,8 +322,8 @@
                 "en": "The model computes what to write from supplied text and returns it to the app."
               },
               {
-                "zh": "模型需要在真实机器上运行。图里的芯片执行数字运算；应用、模型和机器共同完成一次回答。",
-                "en": "A model runs on a physical machine. Chips perform numerical operations; app, model and machine together deliver a response."
+                "zh": "模型需要在真实机器上运行。图里的芯片执行数字运算。应用、模型和机器共同完成一次回答。",
+                "en": "A model runs on a physical machine. Chips perform numerical operations. App, model and machine together deliver a response."
               }
             ],
             "motion": [
@@ -858,22 +858,22 @@
               }
             ],
             "caption": {
-              "zh": "rain / coat、编号和数值为切分示意；实际切法由具体分词器决定。",
-              "en": "Pieces, IDs and values are illustrative; an actual tokenizer determines the split."
+              "zh": "rain / coat、编号和数值为切分示意。实际切法由具体分词器决定。",
+              "en": "Pieces, IDs and values are illustrative. An actual tokenizer determines the split."
             },
             "scene": "token-pieces",
             "beats": [
               {
-                "zh": "raincoat 是英语里的雨衣。分词器是把文字切成片段的程序；每个片段叫一个 Token。",
-                "en": "Raincoat is one English word. A tokenizer is a program that divides text into pieces; each piece is a token."
+                "zh": "raincoat 是英语里的雨衣。分词器是将文字切成片段的程序。每个片段叫一个 Token。",
+                "en": "Raincoat is one English word. A tokenizer is a program that divides text into pieces. Each piece is a token."
               },
               {
                 "zh": "示例先切出 rain。一个词可以有多个 Token，Token 不固定等于一个单词或汉字。",
-                "en": "Our example first takes rain. A word can contain several tokens; a token is not always one word or Chinese character."
+                "en": "Our example first takes rain. A word can contain several tokens. A token is not always one word or Chinese character."
               },
               {
-                "zh": "再切出 coat。词表给每个片段一个编号；编号像目录号，本身不表示这个词有多大或多重要。",
-                "en": "Next comes coat. A vocabulary gives each piece an ID, like a catalog number; a larger ID does not mean greater importance."
+                "zh": "再切出 coat。词表给每个片段一个编号。编号像目录号，本身不表示这个词有多大或多重要。",
+                "en": "Next comes coat. A vocabulary gives each piece an ID, like a catalog number. A larger ID does not mean greater importance."
               },
               {
                 "zh": "模型按编号查出一串数值，再用这些数参与运算。这串数叫数值表示，也常叫向量。",
@@ -1349,15 +1349,15 @@
                 "en": "The text so far is The sky is. Each step starts with the text already available."
               },
               {
-                "zh": "模型根据这段前文计算下一 Token 的概率；图中的模型重复使用，不需要每写一个词就重新训练。",
+                "zh": "模型根据这段前文计算下一 Token 的概率。图中的模型重复使用，不需要每写一个词就重新训练。",
                 "en": "The model computes next-token probabilities from the prefix. It is reused, without retraining for each new word."
               },
               {
                 "zh": "这次选中 blue，意思是蓝色。它是新增的一小块，还不是整篇回答。",
-                "en": "This draw selects blue, one new piece rather than the whole response."
+                "en": "This draw selects blue, one new piece instead of the whole response."
               },
               {
-                "zh": "把 blue 接到前文后，就得到 The sky is blue。再按同样步骤继续；这个用已有输出接着生成的过程叫自回归。",
+                "zh": "将 blue 接到前文后，就得到 The sky is blue。再按同样步骤继续。这个用已有输出接着生成的过程叫自回归。",
                 "en": "Appending blue gives The sky is blue. Repeat the same steps: generating from previous output is called autoregressive generation."
               }
             ],
@@ -1661,22 +1661,22 @@
               }
             ],
             "caption": {
-              "zh": "自行车/天气、两维数值和 80%/20% 都是教学算例；不是实测注意力。",
+              "zh": "自行车/天气、两维数值和 80%/20% 都是教学算例。不是实测注意力。",
               "en": "Bicycle/weather labels, two-number values and 80%/20% weights are a teaching example, not measured attention."
             },
             "scene": "attention-context",
             "beats": [
               {
-                "zh": "读“我买了自行车，周末下雨，想骑它”时，“它”与自行车有关。模型先把各处信息写成数值列表。",
-                "en": "In 'I bought a bicycle; it may rain; I want to ride it', it refers to the bicycle. The model represents positions as lists of numbers."
+                "zh": "读“我买了自行车，周末下雨，想骑它”时，“它”与自行车有关。模型先将各处信息写成数值列表。",
+                "en": "In 'I bought a bicycle. It may rain. I want to ride it', it refers to the bicycle. The model represents positions as lists of numbers."
               },
               {
                 "zh": "模型比较当前位置与前文的数值表示，算出组合权重。这里给定80%和20%，只演示后面的乘加。",
                 "en": "A model compares position representations to compute mixing weights. Preset 80/20 weights here isolate the following multiplication and addition."
               },
               {
-                "zh": "每组数分别乘自己的权重，再把对应位置相加。交换权重后，哪部分影响更大也跟着变；结果继续参与生成。",
-                "en": "Multiply each value list by its weight, then add matching entries. Swapping weights changes each contribution; the combined result feeds later computation."
+                "zh": "每组数分别乘自己的权重，再将对应位置相加。交换权重后，哪部分影响更大也跟着变。结果继续参与生成。",
+                "en": "Multiply each value list by its weight, then add matching entries. Swapping weights changes each contribution. The combined result feeds later computation."
               }
             ],
             "motion": [
@@ -2341,8 +2341,8 @@
               }
             ],
             "caption": {
-              "zh": "潜空间扩散的过程示意；中间状态不是模型实测结果，解码后才是可显示图像。",
-              "en": "Latent-diffusion process illustration; intermediate states are not measured model output, and decoding produces the visible image."
+              "zh": "潜空间扩散的过程示意。中间状态不是模型实测结果，解码后才是可显示图像。",
+              "en": "Latent-diffusion process illustration. Intermediate states are not measured model output, and decoding produces the visible image."
             },
             "scene": "diffusion-steps",
             "beats": [
@@ -2351,15 +2351,15 @@
                 "en": "Noise is a pattern of random numbers, not a hidden photograph. The text condition describes the requested café with a green awning."
               },
               {
-                "zh": "训练时用加噪图像学习预测噪声或更新。生成时模型读当前状态、文字与步数，给出本轮更新；这里示意为−0.20。",
-                "en": "Training uses noisy images to learn noise or updates. During generation the model reads state, text and timestep; −0.20 illustrates one update."
+                "zh": "训练时用加噪图像学习预测噪声或更新。生成时模型读当前状态、文字与步数，给出本轮更新。这里示意为−0.20。",
+                "en": "Training uses noisy images to learn noise or updates. During generation the model reads state, text and timestep. −0.20 illustrates one update."
               },
               {
-                "zh": "按更新改变当前状态，再送回同一个模型。逐轮得到更符合条件的状态；回箭头表示继续改这份状态。",
-                "en": "Apply the update and feed the new state to the same model. Iteration moves it toward the condition; the return arrow carries the updated state."
+                "zh": "按更新改变当前状态，再送回同一个模型。逐轮得到更符合条件的状态。回箭头表示继续改这份状态。",
+                "en": "Apply the update and feed the new state to the same model. Iteration moves it toward the condition. The return arrow carries the updated state."
               },
               {
-                "zh": "在这类潜空间扩散中，状态是压缩的数值表示。解码器把最终表示转为能显示的像素，才得到画面。",
+                "zh": "在这类潜空间扩散中，状态是压缩的数值表示。解码器将最终表示转为能显示的像素，才得到画面。",
                 "en": "In this latent-diffusion example, states are compressed numerical representations. A decoder converts the final representation into visible pixels."
               }
             ],
@@ -2604,8 +2604,8 @@
               }
             ],
             "caption": {
-              "zh": "有的模型跨多模态；有的应用组合多个专用模型。",
-              "en": "Some models are multimodal; applications can also combine specialized models."
+              "zh": "有的模型跨多模态。有的应用组合多个专用模型。",
+              "en": "Some models are multimodal. Applications can also combine specialized models."
             },
             "scene": "creative-workflow",
             "beats": [
@@ -2618,11 +2618,11 @@
                 "en": "Visuals are ordered at 0, 5 and 10 seconds. Video is an image sequence, with café identity and motion kept continuous."
               },
               {
-                "zh": "声音用时间上的波形表示。把旁白放在合适的位置、调整长度，让声音和画面对齐。",
+                "zh": "声音用时间上的波形表示。将旁白放在合适的位置、调整长度，让声音和画面对齐。",
                 "en": "A waveform represents audio over time. Place and trim narration so its timing aligns with the visuals."
               },
               {
-                "zh": "剪辑把各片段排进同一条时间线，再导出完整短片。多模态指处理文字、图像或声音等不同形式的信息。",
+                "zh": "剪辑将各片段排进同一条时间线，再导出完整短片。多模态指处理文字、图像或声音等不同形式的信息。",
                 "en": "Editing arranges clips on one timeline and exports a film. Multimodal means handling forms such as text, images and audio."
               }
             ],
@@ -3243,16 +3243,16 @@
             ],
             "beats": [
               {
-                "zh": "帮我写文章。；主题、受众与材料？",
-                "en": "Write an article.; Subject, audience, material?"
+                "zh": "帮我写文章。主题、受众与材料？",
+                "en": "Write an article.. Subject, audience, material?"
               },
               {
-                "zh": "面向首次参加者；第一段：活动背景；第二段：时间与参加方式",
-                "en": "For first-time attendees; Paragraph 1: background; Paragraph 2: when/how to join"
+                "zh": "面向首次参加者。第一段：活动背景。第二段：时间与参加方式",
+                "en": "For first-time attendees. Paragraph 1: background. Paragraph 2: when/how to join"
               },
               {
-                "zh": "通知：周四 14:00；地点：报告厅；根据通知整理两段",
-                "en": "Notice: Thursday 14:00; Location: auditorium; Use the notice for two paragraphs"
+                "zh": "通知：周四 14:00。地点：报告厅。根据通知整理两段",
+                "en": "Notice: Thursday 14:00. Location: auditorium. Use the notice for two paragraphs"
               }
             ],
             "motion": [
@@ -3270,8 +3270,8 @@
               }
             ],
             "caption": {
-              "zh": "模板规定结构，实际通知提供事实；下一步把这些材料组织成上下文。",
-              "en": "The template specifies structure; the notice supplies facts. Next assemble the material as context."
+              "zh": "模板规定结构，实际通知给出事实。下一步将这些材料组织成上下文。",
+              "en": "The template specifies structure. The notice supplies facts. Next assemble the material as context."
             },
             "scene": "article-prompt-template"
           },
@@ -3723,19 +3723,19 @@
             "scene": "context-packet",
             "beats": [
               {
-                "zh": "一次调用是把输入送给模型再接收结果。先放入要做什么的任务说明。",
+                "zh": "一次调用是将输入送给模型再接收结果。先放入要做什么的任务说明。",
                 "en": "A call sends input and receives a result. First supply the task instructions."
               },
               {
-                "zh": "再选入相关对话；界面里保存的历史未必都发送。",
-                "en": "Select relevant conversation; stored history need not all be sent."
+                "zh": "再选入相关对话。界面里保存的历史未必都发送。",
+                "en": "Select relevant conversation. Stored history need not all be sent."
               },
               {
                 "zh": "应用读出文件或工具结果，实际放入这次输入。",
                 "en": "The app reads files or tool results and actually supplies their content."
               },
               {
-                "zh": "这些信息组装为一次输入；选择和组织它们就是上下文工程。",
+                "zh": "这些信息组装为一次输入。选择和组织它们就是上下文工程。",
                 "en": "Assemble the input: selecting and organizing its information is context engineering."
               }
             ],
@@ -3996,15 +3996,15 @@
             "scene": "rag-retrieval",
             "beats": [
               {
-                "zh": "用户问报销最晚什么时候交。系统先用这个问题查公司制度；检索就是从资料中找相关内容。",
-                "en": "The user asks for an expense deadline. The system first searches company policy; retrieval finds relevant source material."
+                "zh": "用户问报销最晚什么时候交。系统先用这个问题查公司制度。检索就是从资料中找相关内容。",
+                "en": "The user asks for an expense deadline. The system first searches company policy. Retrieval finds relevant source material."
               },
               {
                 "zh": "检索找到“次月 5 日前提交”这一段。现在得到的是原文片段，还没有生成给用户的回答。",
                 "en": "Retrieval finds 'submit by the fifth of next month'. This is a source passage, not yet the generated user response."
               },
               {
-                "zh": "应用把问题和找到的片段一起送给模型；模型本次因此读到了这条制度。",
+                "zh": "应用将问题和找到的片段一起送给模型。模型本次因此读到了这条制度。",
                 "en": "The app supplies the question and passage together, making this policy available to the model for the call."
               },
               {
@@ -4776,24 +4776,24 @@
             ],
             "caption": {
               "zh": "天气是流程示例，不显示实时预报。",
-              "en": "Weather illustrates the flow; no live forecast is shown."
+              "en": "Weather illustrates the flow. No live forecast is shown."
             },
             "scene": "tool-roundtrip",
             "beats": [
               {
-                "zh": "应用先提供可用工具说明，例如天气工具需要城市和日期。模型才知道怎样提出请求。",
+                "zh": "应用先给出可用工具说明，例如天气工具需要城市和日期。模型才知道怎样提出请求。",
                 "en": "The app describes available tools, including weather's city and day inputs, so the model can request a call."
               },
               {
-                "zh": "模型生成工具名称和所需信息。代码中的 city 是城市、day 是日期；这些叫调用参数，还不是查到的结果。",
-                "en": "The model produces a tool name and inputs. In the code city and day specify the request; these arguments are not the weather result."
+                "zh": "模型生成工具名称和所需信息。代码中的 city 是城市、day 是日期。这些叫调用参数，还不是查到的结果。",
+                "en": "The model produces a tool name and inputs. In the code city and day specify the request. These arguments are not the weather result."
               },
               {
                 "zh": "外围程序读懂这个请求，实际调用天气服务。发起网络查询的是程序，不是屏幕上的文字自己在执行。",
                 "en": "The surrounding program reads the request and calls the weather service. Software performs the query described by the generated text."
               },
               {
-                "zh": "服务返回 rain，意思是下雨。程序把结果再送入模型，模型才可以据此继续安排。",
+                "zh": "服务返回 rain，意思是下雨。程序将结果再送入模型，模型才可以据此继续安排。",
                 "en": "The service returns rain. The program supplies that result to the model, which can then continue planning."
               }
             ],
@@ -5112,8 +5112,8 @@
               }
             ],
             "caption": {
-              "zh": "天气与工具返回均为示例；切换天气结果可查看另一条路径。",
-              "en": "Illustrative weather and tool results; switch the weather to see another path."
+              "zh": "天气与工具返回均为示例。切换天气结果可查看另一条路径。",
+              "en": "Illustrative weather and tool results. Switch the weather to see another path."
             },
             "scene": "agent-loop",
             "beats": [
@@ -5122,15 +5122,15 @@
                 "en": "The goal is a Saturday half-day plan in Hangzhou. Here an agent uses a model to propose actions from current information, then continues after software executes them."
               },
               {
-                "zh": "Harness 是围绕模型运行的程序。它先查天气，把“下雨”这条新结果放进下一次输入。",
+                "zh": "Harness 是围绕模型运行的程序。它先查天气，将“下雨”这条新结果放进下一次输入。",
                 "en": "The harness is the program around the model. It obtains weather and includes the new rain result in the next input."
               },
               {
-                "zh": "模型根据天气提议下一工具：雨天查场馆，晴天查公园。示意分支用于追踪信息流；仅有分支不能判定Agent。",
-                "en": "A model proposes a tool from weather observations. These illustrative paths expose information flow; branching alone does not establish an agent."
+                "zh": "模型根据天气提议下一工具：雨天查场馆，晴天查公园。示意分支用于追踪信息流。仅有分支不能判定Agent。",
+                "en": "A model proposes a tool from weather observations. These illustrative paths expose information flow. Branching alone does not establish an agent."
               },
               {
-                "zh": "程序接着查场馆时间或公园路线，再把结果送回。Harness/Agent 工程就是把输入、动作、结果和下一轮组织成可工作的软件。",
+                "zh": "程序接着查场馆时间或公园路线，再将结果送回。Harness/Agent 工程就是将输入、动作、结果和下一轮组织成可工作的软件。",
                 "en": "Software checks opening hours or a park route and returns the result. Harness/agent engineering connects inputs, actions, results and subsequent calls."
               }
             ],
@@ -6014,8 +6014,8 @@
               }
             ],
             "caption": {
-              "zh": "天气与工具返回均为示例；切换天气结果可查看另一条路径。",
-              "en": "Illustrative weather and tool results; switch the weather to see another path."
+              "zh": "天气与工具返回均为示例。切换天气结果可查看另一条路径。",
+              "en": "Illustrative weather and tool results. Switch the weather to see another path."
             },
             "scene": "agent-loop",
             "beats": [
@@ -6024,15 +6024,15 @@
                 "en": "The goal is a Saturday half-day plan in Hangzhou. Here an agent uses a model to propose actions from current information, then continues after software executes them."
               },
               {
-                "zh": "Harness 是围绕模型运行的程序。它先查天气，把“下雨”这条新结果放进下一次输入。",
+                "zh": "Harness 是围绕模型运行的程序。它先查天气，将“下雨”这条新结果放进下一次输入。",
                 "en": "The harness is the program around the model. It obtains weather and includes the new rain result in the next input."
               },
               {
-                "zh": "模型根据天气提议下一工具：雨天查场馆，晴天查公园。示意分支用于追踪信息流；仅有分支不能判定Agent。",
-                "en": "A model proposes a tool from weather observations. These illustrative paths expose information flow; branching alone does not establish an agent."
+                "zh": "模型根据天气提议下一工具：雨天查场馆，晴天查公园。示意分支用于追踪信息流。仅有分支不能判定Agent。",
+                "en": "A model proposes a tool from weather observations. These illustrative paths expose information flow. Branching alone does not establish an agent."
               },
               {
-                "zh": "程序接着查场馆时间或公园路线，再把结果送回。Harness/Agent 工程就是把输入、动作、结果和下一轮组织成可工作的软件。",
+                "zh": "程序接着查场馆时间或公园路线，再将结果送回。Harness/Agent 工程就是将输入、动作、结果和下一轮组织成可工作的软件。",
                 "en": "Software checks opening hours or a park route and returns the result. Harness/agent engineering connects inputs, actions, results and subsequent calls."
               }
             ],
@@ -7100,16 +7100,16 @@
             ],
             "beats": [
               {
-                "zh": "温度高 + 风扇停；→ 检查散热",
-                "en": "Hot + fan stopped; → inspect cooling"
+                "zh": "温度高 + 风扇停。→ 检查散热",
+                "en": "Hot + fan stopped. → inspect cooling"
               },
               {
-                "zh": "皇帝 → 别称 → 皇上；显式实体与关系",
-                "en": "Emperor → alias → sovereign; Explicit entities and links"
+                "zh": "皇帝 → 别称 → 皇上。显式实体与关系",
+                "en": "Emperor → alias → sovereign. Explicit entities and links"
               },
               {
-                "zh": "(1,5), (2,7), (3,9)；调整 a、b",
-                "en": "(1,5), (2,7), (3,9); Adjust a and b"
+                "zh": "(1,5), (2,7), (3,9)。调整 a、b",
+                "en": "(1,5), (2,7), (3,9). Adjust a and b"
               }
             ],
             "motion": [
@@ -7285,20 +7285,20 @@
             "beats": [
               {
                 "zh": "先固定两个输入和权重。权重控制每个输入怎样影响结果。",
-                "en": "Fix two inputs and weights; each weight determines an input's contribution."
+                "en": "Fix two inputs and weights. Each weight determines an input's contribution."
               },
               {
                 "zh": "2×0.5 与 1×0.2 相加，再加偏置 0，得到 1.2。",
                 "en": "Add 2×0.5 and 1×0.2 plus zero bias to obtain 1.2."
               },
               {
-                "zh": "ReLU 取和与 0 中较大者。把第一个输入改为负数，观察输出怎样改变。",
+                "zh": "ReLU 取和与 0 中较大者。将第一个输入改为负数，观察输出怎样改变。",
                 "en": "ReLU takes the maximum of the sum and zero. Change the first input to a negative value and compare."
               }
             ],
             "caption": {
-              "zh": "两输入、单神经元的教学算例；真实模型由大量算子组合。",
-              "en": "A two-input, one-neuron teaching example; real models compose many operations."
+              "zh": "两输入、单神经元的教学算例。真实模型由大量算子组合。",
+              "en": "A two-input, one-neuron teaching example. Real models compose many operations."
             },
             "motion": [
               {
@@ -7914,22 +7914,22 @@
               }
             ],
             "caption": {
-              "zh": "虚构手机比较：GB 表示存储容量，h 表示小时；多个工作者可使用同一个模型。",
-              "en": "Fictional phone comparison: GB is storage capacity, h is hours; workers can share the same model."
+              "zh": "虚构手机比较：GB 表示存储容量，h 表示小时。多个工作者可使用同一个模型。",
+              "en": "Fictional phone comparison: GB is storage capacity, h is hours. Workers can share the same model."
             },
             "scene": "multi-agent-handoffs",
             "beats": [
               {
-                "zh": "协调者把三个产品分开调查，都问容量、价格、续航。",
+                "zh": "协调者将三个产品分开调查，都问容量、价格、续航。",
                 "en": "The coordinator assigns three product investigations with the same capacity, price and battery questions."
               },
               {
-                "zh": "工作者各有上下文，同一模型可以分别调用三次；不要求三种模型。",
-                "en": "Workers have separate contexts; one model can serve three calls without requiring three different models."
+                "zh": "工作者各有上下文，同一模型可以分别调用三次。不要求三种模型。",
+                "en": "Workers have separate contexts. One model can serve three calls without requiring three different models."
               },
               {
                 "zh": "摘要交回后才能合成总表。Agent swarm常指这样一组协作智能体。",
-                "en": "Returned summaries enable synthesis; agent swarm often describes such a collaborating group."
+                "en": "Returned summaries enable synthesis. Agent swarm often describes such a collaborating group."
               }
             ],
             "motion": [
@@ -8164,7 +8164,7 @@
             ],
             "caption": {
               "zh": "时间为教学示例。横向长度采用同一时间比例。",
-              "en": "Illustrative timings; both rows share the same scale."
+              "en": "Illustrative timings. Both rows share the same scale."
             },
             "scene": "parallel-time",
             "beats": [
@@ -8173,8 +8173,8 @@
                 "en": "Serial: 4+4+4+2=14 minutes."
               },
               {
-                "zh": "资源允许时同时做：等4分钟再汇总2分钟，共6分钟；工作量仍为14分钟。",
-                "en": "With sufficient resources, parallel tasks take four minutes plus two for synthesis; effort remains fourteen worker-minutes."
+                "zh": "资源允许时同时做：等4分钟再汇总2分钟，共6分钟。工作量仍为14分钟。",
+                "en": "With sufficient resources, parallel tasks take four minutes plus two for synthesis. Effort remains fourteen worker-minutes."
               }
             ],
             "motion": [
@@ -8747,12 +8747,12 @@
             ],
             "beats": [
               {
-                "zh": "文本 → Token 序列；前文 → 真实后续；样本用于调整参数",
-                "en": "Text → token sequences; Prefix → observed next; Examples update parameters"
+                "zh": "文本 → Token 序列。前文 → 真实后续。样本用于调整参数",
+                "en": "Text → token sequences. Prefix → observed next. Examples update parameters"
               },
               {
-                "zh": "K = 10³；M = 10⁶；B = 10⁹；T = 10¹²；B 不等于 Byte",
-                "en": "K = 10³; M = 10⁶; B = 10⁹; T = 10¹²; B does not mean byte"
+                "zh": "K = 10³。M = 10⁶。B = 10⁹。T = 10¹²。B 并不等同于 Byte",
+                "en": "K = 10³. M = 10⁶. B = 10⁹. T = 10¹². B does not mean byte"
               }
             ],
             "motion": [
@@ -8969,16 +8969,16 @@
             ],
             "beats": [
               {
-                "zh": "广泛文本与代码；学习一般模式",
-                "en": "Broad text and code; Learn broad patterns"
+                "zh": "广泛文本与代码。学习一般模式",
+                "en": "Broad text and code. Learn broad patterns"
               },
               {
-                "zh": "集中材料或目标；例如长上下文、领域",
-                "en": "Focused data or objectives; E.g. long context or domain"
+                "zh": "集中材料或目标。例如长上下文、领域",
+                "en": "Focused data or objectives. E.g. long context or domain"
               },
               {
-                "zh": "示范、偏好与奖励；塑造任务行为",
-                "en": "Examples, preferences, rewards; Shape task behavior"
+                "zh": "示范、偏好与奖励。塑造任务行为",
+                "en": "Examples, preferences, rewards. Shape task behavior"
               }
             ],
             "motion": [
@@ -8996,8 +8996,8 @@
               }
             ],
             "caption": {
-              "zh": "中训练并非统一必经阶段；RLHF 是后训练方法之一。",
-              "en": "Mid-training is not a universal required phase; RLHF is one post-training method."
+              "zh": "中训练并非统一必经阶段。RLHF 是后训练方法之一。",
+              "en": "Mid-training is not a universal required phase. RLHF is one post-training method."
             },
             "scene": "training-stages"
           },
@@ -9188,8 +9188,8 @@
               }
             ],
             "caption": {
-              "zh": "微调指在已有模型上继续训练；贴入文件是提供上下文。",
-              "en": "Fine-tuning continues training from an existing model; supplying a document provides context."
+              "zh": "微调指在已有模型上继续训练。贴入文件是给出上下文。",
+              "en": "Fine-tuning continues training from an existing model. Supplying a document provides context."
             },
             "scene": "training-vs-inference",
             "beats": [
@@ -9394,11 +9394,11 @@
                 "en": "Define tasks and completion conditions before comparing brands."
               },
               {
-                "zh": "保持任务条件一致，把模型、工具与执行看作一个候选系统。",
+                "zh": "保持任务条件一致，将模型、工具与执行看作一个候选系统。",
                 "en": "Keep task conditions comparable and treat model, tools and execution as one candidate."
               },
               {
-                "zh": "本例三个任务中完成两个，完成率为 2/3；仍保留未完成的那一项和时间、用量。",
+                "zh": "本例三个任务中完成两个，完成率为 2/3。仍保留未完成的那一项和时间、用量。",
                 "en": "The teaching example completes two of three tasks. Keep the failed item, time and usage alongside 2/3 completion."
               }
             ],
@@ -10165,16 +10165,16 @@
                 "en": "Given prefix 离离, the observed next item 原 is candidate three."
               },
               {
-                "zh": "预测是 [0.6,0.1,0.2,0.1]；目标 [0,0,1,0] 标出真正出现的候选。",
-                "en": "The prediction is [0.6,0.1,0.2,0.1]; target [0,0,1,0] marks the observed item."
+                "zh": "预测是 [0.6,0.1,0.2,0.1]。目标 [0,0,1,0] 标出真正出现的候选。",
+                "en": "The prediction is [0.6,0.1,0.2,0.1]. Target [0,0,1,0] marks the observed item."
               },
               {
-                "zh": "本例把“原”的概率从 0.2 调到 0.6，其负对数损失从 1.609 降到 0.511；总概率一直为 1。",
+                "zh": "本例将“原”的概率从 0.2 调到 0.6，其负对数损失从 1.609 降到 0.511。总概率一直为 1。",
                 "en": "The toy update raises 原 from 0.2 to 0.6, lowering negative log loss from 1.609 to 0.511 while probabilities sum to one."
               }
             ],
             "caption": {
-              "zh": "概率与更新为教学设定，不是模型实测；更新展示目标，不模拟完整梯度训练。",
+              "zh": "概率与更新为教学设定，不是模型实测。更新展示目标，不模拟完整梯度训练。",
               "en": "Illustrative probabilities and update, not a model measurement or full gradient training."
             },
             "motion": [
@@ -10374,12 +10374,12 @@
             ],
             "beats": [
               {
-                "zh": "输入：会议原文；目标：事项／人／日期；学习示范输出的概率",
-                "en": "Input: meeting transcript; Target: task / owner / date; Learn demonstrated output"
+                "zh": "输入：会议原文。目标：事项／人／日期。学习示范输出的概率",
+                "en": "Input: meeting transcript. Target: task / owner / date. Learn demonstrated output"
               },
               {
-                "zh": "输入：编程问题；生成程序 → 运行测试；结果评分 → 学习信号",
-                "en": "Input: coding problem; Generate → execute tests; Outcome score → learning"
+                "zh": "输入：编程问题。生成程序 → 运行测试。结果评分 → 学习信号",
+                "en": "Input: coding problem. Generate → execute tests. Outcome score → learning"
               }
             ],
             "motion": [
@@ -10393,8 +10393,8 @@
               }
             ],
             "caption": {
-              "zh": "两种信号都能用于工程与科学；粘贴范例不等于更新参数。",
-              "en": "Both signals serve engineering and science; pasting an example is not a parameter update."
+              "zh": "两种信号都能用于工程与科学。粘贴范例并不等同于更新参数。",
+              "en": "Both signals serve engineering and science. Pasting an example is not a parameter update."
             },
             "scene": "learning-signals"
           },
@@ -10556,7 +10556,7 @@
                 "en": "The task requires a deadline. Compare what each answer retained."
               },
               {
-                "zh": "本例保留日期得 1 分，遗漏日期得 0 分；这是明确规定的教学评分。",
+                "zh": "本例保留日期得 1 分，遗漏日期得 0 分。这是明确规定的教学评分。",
                 "en": "This toy rubric awards 1 for retaining the date and 0 for omitting it."
               },
               {
@@ -10564,13 +10564,13 @@
                 "en": "With mean reward 0.5 as baseline, advantages are +0.5 and −0.5."
               },
               {
-                "zh": "正优势提供鼓励该行为的学习信号，负优势提供相反信号；真正算法还包含其他项。",
-                "en": "Positive advantage supports favoring the behavior; negative advantage provides the opposite signal. Real algorithms add further terms."
+                "zh": "正优势给出鼓励该行为的学习信号，负优势给出相反信号。真正算法还包含其他项。",
+                "en": "Positive advantage supports favoring the behavior. Negative advantage provides the opposite signal. Real algorithms add further terms."
               }
             ],
             "caption": {
-              "zh": "组均值基线是教学例子；奖励、优势与优化损失不是同一个数。",
-              "en": "A group-mean baseline illustrates the idea; reward, advantage and loss are distinct."
+              "zh": "组均值基线是教学例子。奖励、优势与优化损失不是同一个数。",
+              "en": "A group-mean baseline illustrates the idea. Reward, advantage and loss are distinct."
             },
             "motion": [
               {
@@ -11129,8 +11129,8 @@
             ],
             "beats": [
               {
-                "zh": "N 表示相对模型规模，D 表示相对训练数据量；本图固定 N×D=16。",
-                "en": "N is relative model scale and D relative data; this example fixes N×D=16."
+                "zh": "N 表示相对模型规模，D 表示相对训练数据量。本图固定 N×D=16。",
+                "en": "N is relative model scale and D relative data. This example fixes N×D=16."
               },
               {
                 "zh": "选择不同 N，观察 D=16/N 同步变化。模型更大不是免费增加计算。",
@@ -11342,12 +11342,12 @@
             ],
             "beats": [
               {
-                "zh": "问题：17 × 23；教学候选：381；尚未计算核对",
-                "en": "Question: 17 × 23; Toy proposal: 381; No calculation check yet"
+                "zh": "问题：17 × 23。教学候选：381。尚未计算核对",
+                "en": "Question: 17 × 23. Toy proposal: 381. No calculation check yet"
               },
               {
-                "zh": "计算器：17 × 23；得到 391；核对后修正为 391",
-                "en": "Calculator: 17 × 23; Result: 391; Revise the answer to 391"
+                "zh": "计算器：17 × 23。得到 391。核对后修正为 391",
+                "en": "Calculator: 17 × 23. Result: 391. Revise the answer to 391"
               }
             ],
             "motion": [
@@ -11361,7 +11361,7 @@
               }
             ],
             "caption": {
-              "zh": "教学候选不是产品实测；新增步骤提供有效反馈才可能帮助任务。",
+              "zh": "教学候选不是产品实测。新增步骤给出有效反馈才可能帮助任务。",
               "en": "The proposal is synthetic, not measured. Extra work helps when it supplies useful feedback."
             },
             "scene": "test-time-compute"
@@ -11558,12 +11558,12 @@
             ],
             "beats": [
               {
-                "zh": "2.8 T；2.8 × 10¹² 个数",
-                "en": "2.8 T; 2.8 × 10¹² values"
+                "zh": "2.8 T。2.8 × 10¹² 个数",
+                "en": "2.8 T. 2.8 × 10¹² values"
               },
               {
-                "zh": "16 bit = 2 Byte；统一精度粗算",
-                "en": "16 bit = 2 bytes; Uniform-precision estimate"
+                "zh": "16 bit = 2 Byte。统一精度粗算",
+                "en": "16 bit = 2 bytes. Uniform-precision estimate"
               },
               {
                 "zh": "2.8 × 10¹² × 2；≈ 5.6 TB",
@@ -11585,8 +11585,8 @@
               }
             ],
             "caption": {
-              "zh": "十进制单位；未包含缓存、工作区、梯度或优化器。",
-              "en": "Decimal units; excludes caches, workspace, gradients and optimizer state."
+              "zh": "十进制单位。未包含缓存、工作区、梯度或优化器。",
+              "en": "Decimal units. Excludes caches, workspace, gradients and optimizer state."
             },
             "scene": "model-weight-size"
           },
@@ -12200,16 +12200,16 @@
             "scene": "gpu-compute-data",
             "beats": [
               {
-                "zh": "GPU 是擅长大量相似运算的处理器。显存是它旁边用来存数字的空间，放模型参数和运行数据；容量常用 GB 表示。",
-                "en": "A GPU is a processor suited to many similar operations. Device memory holds parameters and working data; capacity is commonly measured in GB."
+                "zh": "GPU 是擅长大量相似运算的处理器。显存是它旁边用来存数字的空间，放模型参数和运行数据。容量常用 GB 表示。",
+                "en": "A GPU is a processor suited to many similar operations. Device memory holds parameters and working data. Capacity is commonly measured in GB."
               },
               {
-                "zh": "计算单元要先拿到数字。带宽是每秒能搬多少数据，常用 GB/s；空间大与搬得快是两个指标。",
-                "en": "Compute units must receive the numbers. Bandwidth measures data moved per second, often GB/s; capacity and movement rate are different."
+                "zh": "计算单元要先拿到数字。带宽是每秒能搬多少数据，常用 GB/s。空间大与搬得快是两个指标。",
+                "en": "Compute units must receive the numbers. Bandwidth measures data moved per second, often GB/s. Capacity and movement rate are different."
               },
               {
                 "zh": "输入[2,3]、[1,4]都与参数[5,4]逐项相乘相加，独立得到22、21。GPU并行做许多这类计算。",
-                "en": "Inputs [2,3] and [1,4] use shared parameters [5,4] to produce independent sums 22 and 21; GPUs parallelize many such operations."
+                "en": "Inputs [2,3] and [1,4] use shared parameters [5,4] to produce independent sums 22 and 21. GPUs parallelize many such operations."
               }
             ],
             "motion": [
@@ -12401,12 +12401,12 @@
                 "en": "This example uses signed 4-bit integer codes −8…7: divide by the step, round and clip to range."
               },
               {
-                "zh": "整数码乘回步长得到近似值。改变步长，比较舍入误差与超范围截断；实际量化还可按组设计。",
-                "en": "Multiply codes by the step to reconstruct approximations. Change the step to compare rounding and clipping; real quantizers can work by groups."
+                "zh": "整数码乘回步长得到近似值。改变步长，比较舍入误差与超范围截断。实际量化还可按组设计。",
+                "en": "Multiply codes by the step to reconstruct approximations. Change the step to compare rounding and clipping. Real quantizers can work by groups."
               }
             ],
             "caption": {
-              "zh": "教学均匀量化器；不是所有 FP8、FP4 或实际模型的量化方法。",
+              "zh": "教学均匀量化器。不是所有 FP8、FP4 或实际模型的量化方法。",
               "en": "A toy uniform quantizer, not the definition of every FP8/FP4 format or model quantizer."
             },
             "motion": [
@@ -12946,7 +12946,7 @@
                 "en": "Place weight shards"
               },
               {
-                "zh": "互联提供数据通路",
+                "zh": "互联建立数据通路",
                 "en": "Provide communication paths"
               },
               {
@@ -12960,8 +12960,8 @@
                 "en": "One model is split over four cards, each holding a weight shard."
               },
               {
-                "zh": "设备之间需要数据通路。NVLink 是 GPU 互联技术之一；跨机器另有网络。",
-                "en": "Devices need paths for data. NVLink is one GPU interconnect; inter-node networking is another layer."
+                "zh": "设备之间需要数据通路。NVLink 是 GPU 互联技术之一。跨机器另有网络。",
+                "en": "Devices need paths for data. NVLink is one GPU interconnect. Inter-node networking is another layer."
               },
               {
                 "zh": "一份请求经过各自负责的计算，中间状态沿连线传递，再得到结果。分片与通信要由引擎实现。",
@@ -12969,8 +12969,8 @@
               }
             ],
             "caption": {
-              "zh": "示意流水式模型分片；真实张量、流水与专家并行的通信模式不同。",
-              "en": "Illustrative pipeline sharding; tensor, pipeline and expert parallelism communicate differently."
+              "zh": "示意流水式模型分片。真实张量、流水与专家并行的通信模式不同。",
+              "en": "Illustrative pipeline sharding. Tensor, pipeline and expert parallelism communicate differently."
             },
             "motion": [
               {
@@ -13265,25 +13265,25 @@
               }
             ],
             "caption": {
-              "zh": "Prefill = 先处理输入；Decode = 逐步生成。KV 缓存保存注意力中的键/值数值，供后续复用。",
-              "en": "Prefill processes input; decode generates step by step. A KV cache retains attention key/value states for reuse."
+              "zh": "Prefill = 先处理输入。Decode = 逐步生成。KV 缓存保存注意力中的键/值数值，供后续复用。",
+              "en": "Prefill processes input. Decode generates step by step. A KV cache retains attention key/value states for reuse."
             },
             "scene": "cluster-engine-path",
             "beats": [
               {
-                "zh": "集群是联网管理的一组机器；其中一台叫节点。Kubernetes，简称 K8s，是安排程序在哪台机器运行的软件。",
-                "en": "A cluster is a managed group of networked machines; each machine is a node. Kubernetes, or K8s, places programs on those machines."
+                "zh": "集群是联网管理的一组机器。其中一台叫节点。Kubernetes，简称 K8s，是安排程序在哪台机器运行的软件。",
+                "en": "A cluster is a managed group of networked machines. Each machine is a node. Kubernetes, or K8s, places programs on those machines."
               },
               {
-                "zh": "这里要一块 GPU，第一台有空位，就把一个模型服务放过去。实例就是正在运行的一份服务；Pod 是 K8s 放置它的运行单元。",
-                "en": "This service needs one GPU and node one has room. An instance is one running copy of a service; a pod is its Kubernetes execution unit."
+                "zh": "这里要一块 GPU，第一台有空位，就将一个模型服务放过去。实例就是正在运行的一份服务。Pod 是 K8s 放置它的运行单元。",
+                "en": "This service needs one GPU and node one has room. An instance is one running copy of a service. A pod is its Kubernetes execution unit."
               },
               {
                 "zh": "推理引擎是在节点上加载参数、执行模型计算的程序，例如 vLLM。K8s 管放哪里，引擎管怎样算。",
-                "en": "An inference engine loads parameters and runs model computation on a node, for example vLLM. K8s places the service; the engine executes it."
+                "en": "An inference engine loads parameters and runs model computation on a node, for example vLLM. K8s places the service. The engine executes it."
               },
               {
-                "zh": "Prefill处理A/B/C生成D并保存旧记录。Decode读取A/B/C缓存，计算并追加D的记录，再生成E；没有丢掉前文。",
+                "zh": "Prefill处理A/B/C生成D并保存旧记录。Decode读取A/B/C缓存，计算并追加D的记录，再生成E。没有丢掉前文。",
                 "en": "Prefill processes A/B/C, caches their states and generates D. Decode reads those states, computes and appends D's states, then generates E."
               }
             ],
@@ -13898,8 +13898,8 @@
               }
             ],
             "caption": {
-              "zh": "教学时间线；点只表示到达过程，不逐个对应全部 Token。",
-              "en": "Illustrative timeline; dots depict arrivals rather than every token."
+              "zh": "教学时间线。点只表示到达过程，不逐个对应全部 Token。",
+              "en": "Illustrative timeline. Dots depict arrivals instead of every token."
             },
             "scene": "latency-timeline",
             "beats": [
@@ -14121,21 +14121,21 @@
               }
             ],
             "caption": {
-              "zh": "简化算例：只看逐步生成，每槽位每轮 1 Token；忽略输入处理与调度开销，不代表真实每轮速度。",
-              "en": "Simplified decode-only example: one token per slot per round, ignoring input processing and scheduling cost; not measured speed."
+              "zh": "简化算例：只看逐步生成，每槽位每轮 1 Token。忽略输入处理与调度开销，并不说明真实每轮速度。",
+              "en": "Simplified decode-only example: one token per slot per round, ignoring input processing and scheduling cost. Not measured speed."
             },
             "scene": "aggregate-throughput-batching",
             "beats": [
               {
-                "zh": "吞吐是系统每秒一共处理多少，这里数输出 Token。四人分别要 2、4、1、3 个，共 10 个；两个槽位表示每轮最多推进两人。",
+                "zh": "吞吐是系统每秒一共处理多少，这里数输出 Token。四人分别要 2、4、1、3 个，共 10 个。两个槽位表示每轮最多推进两人。",
                 "en": "Throughput measures total work per second, here output tokens. Four requests need 2, 4, 1, 3 tokens, ten in total. Two slots advance at most two requests per round."
               },
               {
-                "zh": "每格 A1 表示 A 的第一个 Token。第 3 轮 A 已结束：固定批次空等 B，连续批处理把 C 放进空位；下方一轮一轮比较。",
+                "zh": "每格 A1 表示 A 的第一个 Token。第 3 轮 A 已结束：固定批次空等 B，连续批处理将 C 放进空位。下方一轮一轮比较。",
                 "en": "Cell A1 is A's first token. By round three A has finished: fixed batches wait for B, while continuous batching puts C in the free slot. Compare round by round."
               },
               {
-                "zh": "同样10个Token，固定批次7轮、连续批处理6轮。B两种都第4轮完成：总吞吐提高不等于每个人都更快。",
+                "zh": "同样10个Token，固定批次7轮、连续批处理6轮。B两种都第4轮完成：总吞吐提高并不等同于每个人都更快。",
                 "en": "Ten tokens finish in seven versus six rounds, but B finishes at round four under both: aggregate throughput and individual latency differ."
               }
             ],
@@ -14614,16 +14614,16 @@
             "scene": "factory-input-output",
             "beats": [
               {
-                "zh": "芯片耗电发热，机房提供电力、散热与网络。",
-                "en": "Chips consume power and release heat; facilities supply power, cooling and networking."
+                "zh": "芯片耗电发热，机房供给电力、散热与网络。",
+                "en": "Chips consume power and release heat. Facilities supply power, cooling and networking."
               },
               {
-                "zh": "机架装机器，机器里有处理器与内存；联网组织成集群。",
+                "zh": "机架装机器，机器里有处理器与内存。联网组织成集群。",
                 "en": "Racks hold machines with processors and memory, connected as a cluster."
               },
               {
                 "zh": "引擎加载参数运行，模型服务接收请求、生成结果。",
-                "en": "Engines load parameters and execute; model services receive requests and return results."
+                "en": "Engines load parameters and execute. Model services receive requests and return results."
               },
               {
                 "zh": "“Token工厂”比喻这套持续运行的系统，不是一种新模型。",
@@ -15056,11 +15056,11 @@
                 "en": "Define tasks and completion conditions before comparing brands."
               },
               {
-                "zh": "保持任务条件一致，把模型、工具与执行看作一个候选系统。",
+                "zh": "保持任务条件一致，将模型、工具与执行看作一个候选系统。",
                 "en": "Keep task conditions comparable and treat model, tools and execution as one candidate."
               },
               {
-                "zh": "本例三个任务中完成两个，完成率为 2/3；仍保留未完成的那一项和时间、用量。",
+                "zh": "本例三个任务中完成两个，完成率为 2/3。仍保留未完成的那一项和时间、用量。",
                 "en": "The teaching example completes two of three tasks. Keep the failed item, time and usage alongside 2/3 completion."
               }
             ],
@@ -15247,16 +15247,16 @@
             ],
             "beats": [
               {
-                "zh": "图中四个专家都是参数模块，先看完整存储范围；它们不是四个 Agent。",
+                "zh": "图中四个专家都是参数模块，先看完整存储范围。它们不是四个 Agent。",
                 "en": "The four experts are parameter modules within one model, not four agents."
               },
               {
-                "zh": "当前输入得到四个路由分数；本例取最高的两个，并重新归一化组合权重。",
+                "zh": "当前输入得到四个路由分数。本例取最高的两个，并重新归一化组合权重。",
                 "en": "Score all four routes, select the top two, then normalize their mixing weights in this example."
               },
               {
-                "zh": "本轮只执行选中的专家，再把结果加权组合；未选专家仍保留在模型里。",
-                "en": "Run the selected experts and mix their results; unselected experts remain stored."
+                "zh": "本轮只执行选中的专家，再将结果加权组合。未选专家仍保留在模型里。",
+                "en": "Run the selected experts and mix their results. Unselected experts remain stored."
               },
               {
                 "zh": "切换 Token A／B，观察被选中的专家和组合结果怎样变化。真实 MoE 通常还有共享计算。",
@@ -15264,8 +15264,8 @@
               }
             ],
             "caption": {
-              "zh": "4 专家选 2 的教学算例，不是 Qwen 实际路由配置；专家输出也是示意数值。",
-              "en": "Toy top-2-of-4 routing, not Qwen's actual configuration; expert outputs are illustrative."
+              "zh": "4 专家选 2 的教学算例，不是 Qwen 实际路由配置。专家输出也是示意数值。",
+              "en": "Toy top-2-of-4 routing, not Qwen's actual configuration. Expert outputs are illustrative."
             },
             "motion": [
               {
@@ -15488,16 +15488,16 @@
             ],
             "beats": [
               {
-                "zh": "输入：图片 + 问题；输出：文字描述",
-                "en": "Input: image + question; Output: description"
+                "zh": "输入：图片 + 问题。输出：文字描述",
+                "en": "Input: image + question. Output: description"
               },
               {
-                "zh": "输入：文字或图片；输出：图像",
-                "en": "Input: text or image; Output: image"
+                "zh": "输入：文字或图片。输出：图像",
+                "en": "Input: text or image. Output: image"
               },
               {
-                "zh": "输入：文字／参考素材；输出：视频序列",
-                "en": "Input: text / reference; Output: video"
+                "zh": "输入：文字／参考素材。输出：视频序列",
+                "en": "Input: text / reference. Output: video"
               }
             ],
             "motion": [
@@ -15515,8 +15515,8 @@
               }
             ],
             "caption": {
-              "zh": "先看具体模型的输入输出规格；同一公司可以提供多种模型。",
-              "en": "Read the specific model's input/output specification; a company can offer several model types."
+              "zh": "先看具体模型的输入输出规格。同一公司可以涵盖多种模型。",
+              "en": "Read the specific model's input/output specification. A company can offer several model types."
             },
             "scene": "model-modalities"
           },
@@ -16153,16 +16153,16 @@
                 "en": "Harness A supplies the task to model X, executes proposals and returns observations."
               },
               {
-                "zh": "把 X 换成 Y、保留 A，才是在比较同一框架中的模型差异。",
+                "zh": "将 X 换成 Y、保留 A，才是在比较同一框架中的模型差异。",
                 "en": "Replacing X with Y while keeping A compares models within one harness."
               },
               {
-                "zh": "保留 X、把 A 换成 B，可以研究上下文、工具与反馈组织的影响。图中没有虚构性能分数。",
+                "zh": "保留 X、将 A 换成 B，可以研究上下文、工具与反馈组织的影响。图中没有虚构性能分数。",
                 "en": "Keeping X and replacing A with B studies context, tools and feedback. No invented performance scores are shown."
               }
             ],
             "caption": {
-              "zh": "因素分离的比较设计，不代表具体软件已支持所有组合。",
+              "zh": "因素分离的比较设计，并不说明具体软件已支持所有组合。",
               "en": "A comparison design, not a claim that real products support every pairing."
             },
             "motion": [
@@ -16366,7 +16366,7 @@
                   "en": "Edit and run tools"
                 },
                 "detail": {
-                  "zh": "把程序运行起来",
+                  "zh": "将程序运行起来",
                   "en": "Execute the program"
                 },
                 "step": 3,
@@ -16431,7 +16431,7 @@
               }
             ],
             "caption": {
-              "zh": "同样的组织可用于读代码、定位报错或实现一个小功能。",
+              "zh": "同样的组织可用于读代码、定位报错或完成一个小功能。",
               "en": "The pattern also supports code reading, debugging and small features."
             },
             "scene": "coding-agent-workflow",
@@ -16442,7 +16442,7 @@
               },
               {
                 "zh": "模型提议修改，编辑工具实际写入。",
-                "en": "The model proposes; an editor applies changes."
+                "en": "The model proposes. An editor applies changes."
               },
               {
                 "zh": "运行程序，取得输出或报错。",
@@ -16673,16 +16673,16 @@
                 "en": "Harness A supplies the task to model X, executes proposals and returns observations."
               },
               {
-                "zh": "把 X 换成 Y、保留 A，才是在比较同一框架中的模型差异。",
+                "zh": "将 X 换成 Y、保留 A，才是在比较同一框架中的模型差异。",
                 "en": "Replacing X with Y while keeping A compares models within one harness."
               },
               {
-                "zh": "保留 X、把 A 换成 B，可以研究上下文、工具与反馈组织的影响。图中没有虚构性能分数。",
+                "zh": "保留 X、将 A 换成 B，可以研究上下文、工具与反馈组织的影响。图中没有虚构性能分数。",
                 "en": "Keeping X and replacing A with B studies context, tools and feedback. No invented performance scores are shown."
               }
             ],
             "caption": {
-              "zh": "因素分离的比较设计，不代表具体软件已支持所有组合。",
+              "zh": "因素分离的比较设计，并不说明具体软件已支持所有组合。",
               "en": "A comparison design, not a claim that real products support every pairing."
             },
             "motion": [
@@ -17394,7 +17394,7 @@
               },
               {
                 "zh": "模型生成比较规则，程序运行得到3、20、100。生成和执行各做一步。",
-                "en": "The model generates a numeric comparator; execution returns 3, 20, 100."
+                "en": "The model generates a numeric comparator. Execution returns 3, 20, 100."
               }
             ],
             "motion": [
@@ -17681,16 +17681,16 @@
             "scene": "protein-structure",
             "beats": [
               {
-                "zh": "蛋白质由氨基酸连成链。每个字母代表一种氨基酸，顺序不同就像材料排列不同；这里显示其中一小段。",
-                "en": "A protein is a chain of amino acids. Letters identify amino-acid types in order; only a short segment is shown."
+                "zh": "蛋白质由氨基酸连成链。每个字母代表一种氨基酸，顺序不同就像材料排列不同。这里显示其中一小段。",
+                "en": "A protein is a chain of amino acids. Letters identify amino-acid types in order. Only a short segment is shown."
               },
               {
                 "zh": "AlphaFold 是预测蛋白质结构的模型系统。它利用学习到的规律和相关输入，预测这条链在空间中怎样排列。",
                 "en": "AlphaFold is a model system for protein-structure prediction. It uses learned patterns and related inputs to predict the chain's spatial arrangement."
               },
               {
-                "zh": "右边示意同一条链在三维中的形状。AI4S 是 AI for Science，即 AI 用于科学研究；这里的输出是结构预测。",
-                "en": "The right illustrates the chain's three-dimensional shape. AI4S means AI for Science; the output here is a predicted structure."
+                "zh": "右边示意同一条链在三维中的形状。AI4S 是 AI for Science，即 AI 用于科学研究。这里的输出是结构预测。",
+                "en": "The right illustrates the chain's three-dimensional shape. AI4S means AI for Science. The output here is a predicted structure."
               }
             ],
             "motion": [
@@ -18047,7 +18047,7 @@
               }
             ],
             "caption": {
-              "zh": "用前面的会议例子，把模型与工具重新连起来。",
+              "zh": "用前面的会议例子，将模型与工具重新连起来。",
               "en": "Reconnect models and tools using the earlier meeting example."
             },
             "scene": "meeting-workflow",
@@ -18057,16 +18057,16 @@
                 "en": "The recording contains sound, not yet text."
               },
               {
-                "zh": "语音识别把声音转成三句原文。",
+                "zh": "语音识别将声音转成三句原文。",
                 "en": "Speech recognition produces the three source sentences."
               },
               {
-                "zh": "语言模型提取三列；没提供的负责人留缺失。",
+                "zh": "语言模型提取三列。没给出的负责人留缺失。",
                 "en": "A language model extracts three fields, keeping missing owners absent."
               },
               {
-                "zh": "普通软件再写入任务系统；相对日期须结合会议日期解释，才能定位到日历。",
-                "en": "Software writes tasks; relative dates need a meeting-date reference before calendar placement."
+                "zh": "普通软件再写入任务系统。相对日期须结合会议日期解释，才能定位到日历。",
+                "en": "Software writes tasks. Relative dates need a meeting-date reference before calendar placement."
               }
             ],
             "motion": [
@@ -18619,26 +18619,26 @@
               }
             ],
             "caption": {
-              "zh": "概念性分工图；数据、人才和领域知识贯穿多层。",
-              "en": "A role map; data, people and domain knowledge cross layers."
+              "zh": "概念性分工图。数据、人才和领域知识贯穿多层。",
+              "en": "A role map. Data, people and domain knowledge cross layers."
             },
             "scene": "industry-value-map",
             "beats": [
               {
-                "zh": "硬件与设施提供芯片、网络、电力和散热。",
+                "zh": "硬件与设施供给芯片、网络、电力和散热。",
                 "en": "Hardware and facilities supply chips, networks, power and cooling."
               },
               {
-                "zh": "模型团队训练参数；服务团队把模型运营成可调用的服务。",
-                "en": "Model teams train parameters; serving teams operate callable models."
+                "zh": "模型团队训练参数。服务团队将模型运营成可调用的服务。",
+                "en": "Model teams train parameters. Serving teams operate callable models."
               },
               {
-                "zh": "API是程序调用程序的接口，工具把能力接到应用。",
-                "en": "APIs connect programs; tools connect capabilities to apps."
+                "zh": "API是程序调用程序的接口，工具将能力接到应用。",
+                "en": "APIs connect programs. Tools connect capabilities to apps."
               },
               {
-                "zh": "应用把能力接到具体工作；同一家公司可以跨多层。",
-                "en": "Applications connect capabilities to work; one company can span roles."
+                "zh": "应用将能力接到具体工作。同一家公司可以跨多层。",
+                "en": "Applications connect capabilities to work. One company can span roles."
               }
             ],
             "motion": [
@@ -19216,7 +19216,7 @@
               },
               {
                 "zh": "K8s安排运行位置，引擎在设备上执行。",
-                "en": "Kubernetes places services; engines execute on devices."
+                "en": "Kubernetes places services. Engines execute on devices."
               }
             ],
             "motion": [
@@ -20922,8 +20922,8 @@
             "编号",
             "向量",
             "embedding",
-            "Token 是文字片段；编号查出数值表示参与计算。",
-            "Tokens are text pieces; IDs look up numerical representations."
+            "Token 是文字片段。编号查出数值表示参与计算。",
+            "Tokens are text pieces. IDs look up numerical representations."
           ],
           "start": 4,
           "minutes": 2
@@ -20935,7 +20935,7 @@
           "anchor": "concept-board-ar-transformer",
           "title": {
             "zh": "Transformer 是结构，自回归是生成方式",
-            "en": "Transformer is an architecture; autoregression is a generation scheme"
+            "en": "Transformer is an architecture. Autoregression is a generation scheme"
           },
           "takeaway": {
             "zh": "Token 是分词器定义的片段，不固定等于一个字。",
@@ -20963,7 +20963,7 @@
           },
           "takeaway": {
             "zh": "前文不只是排在一起的数字。",
-            "en": "Earlier tokens are not merely a row of unrelated numbers."
+            "en": "Earlier tokens are not only a row of unrelated numbers."
           },
           "concepts": [
             "注意力",
@@ -20987,7 +20987,7 @@
             "en": "Autoregressive text and diffusion update different objects"
           },
           "takeaway": {
-            "zh": "自回归通常把新的片段追加到序列末尾；扩散生成则从噪声状态开始，在多个时间步用模型预测更新，逐渐形成图像。",
+            "zh": "自回归通常将新的片段追加到序列末尾。扩散生成则从噪声状态开始，在多个时间步用模型预测更新，逐渐形成图像。",
             "en": "Autoregression appends pieces to a sequence."
           },
           "concepts": [
@@ -21019,8 +21019,8 @@
             "视频生成",
             "声音",
             "创作工作流",
-            "多模态生成提供材料，工作流把材料变成作品。",
-            "Multimodal generation supplies material; workflow forms the artifact."
+            "多模态生成给出材料，工作流将材料变成作品。",
+            "Multimodal generation supplies material. Workflow forms the artifact."
           ],
           "start": 14,
           "minutes": 2
@@ -21040,7 +21040,7 @@
           "page_id": "ai-prompts",
           "anchor": "concept-board-prompt-template",
           "title": {
-            "zh": "提示词：把“写文章”拆成可执行的要求",
+            "zh": "提示词：将“写文章”拆成可执行的要求",
             "en": "Prompts: turn “write an article” into explicit conditions"
           },
           "takeaway": {
@@ -21101,7 +21101,7 @@
             "检索",
             "资料问答",
             "检索找材料，模型带着材料生成回答。",
-            "Retrieval finds material; generation answers with it."
+            "Retrieval finds material. Generation answers with it."
           ],
           "start": 22,
           "minutes": 2
@@ -21116,7 +21116,7 @@
             "en": "What does calling Word or a Linux command mean?"
           },
           "takeaway": {
-            "zh": "模型输出“把标题改成会议纪要”只是文字。",
+            "zh": "模型输出“将标题改成会议纪要”只是文字。",
             "en": "The text “change the title” does not edit a file."
           },
           "concepts": [
@@ -21163,11 +21163,11 @@
           "page_id": "ai-harness",
           "anchor": "concept-board-harness-loop-engineering",
           "title": {
-            "zh": "Harness 与 Loop：把一次生成接成连续工作",
+            "zh": "Harness 与 Loop：将一次生成接成连续工作",
             "en": "Harness and loops: connect calls into ongoing work"
           },
           "takeaway": {
-            "zh": "Harness 原意是把力量接到任务上的一套装置；在这里指围绕模型的软件：准备输入，描述工具，执行调用，把结果送回，并保存任务进展。",
+            "zh": "Harness 原意是将力量接到任务上的一套装置。在这里指围绕模型的软件：准备输入，描述工具，执行调用，将结果送回，并保存任务进展。",
             "en": "A harness connects model capability to a task."
           },
           "concepts": [
@@ -21299,7 +21299,7 @@
             "en": "Symbolic rules and connectionist learning"
           },
           "takeaway": {
-            "zh": "LLM 是大语言模型，但理解它可以先看更广的 AI 两条路线：一条由人明确写规则和知识；另一条用带参数的计算网络，从样本中学习输入到输出的关系。",
+            "zh": "LLM 是大语言模型，但理解它可以先看更广的 AI 两条路线：一条由人明确写规则和知识。另一条用带参数的计算网络，从样本中学习输入到输出的关系。",
             "en": "To understand LLMs, compare two broader AI approaches."
           },
           "concepts": [
@@ -21324,7 +21324,7 @@
             "en": "Knowledge graphs, meaning and expert systems"
           },
           "takeaway": {
-            "zh": "知识图谱把实体和关系显式保存成节点与连线，例如“皇帝—别称—皇上”。",
+            "zh": "知识图谱将实体和关系显式保存成节点与连线，例如“皇帝 -> 别称 -> 皇上”。",
             "en": "A knowledge graph explicitly stores entities and relationships, such as emperor → alternative name → sovereign."
           },
           "concepts": [
@@ -21375,7 +21375,7 @@
             "en": "What is stored in a network's connections?"
           },
           "takeaway": {
-            "zh": "一个简化神经元先把输入乘权重，再加偏置，最后做非线性变换。",
+            "zh": "一个简化神经元先将输入乘权重，再加偏置，最后做非线性变换。",
             "en": "A simple neuron multiplies inputs by weights, adds a bias and applies a nonlinearity."
           },
           "concepts": [
@@ -21399,7 +21399,7 @@
             "en": "Multiple agents: separate tasks and contexts, then exchange results"
           },
           "takeaway": {
-            "zh": "多 Agent 系统把工作分给多个有各自任务状态的执行者。",
+            "zh": "多 Agent 系统将工作分给多个有各自任务状态的执行者。",
             "en": "A multi-agent system assigns work to executors with separate task states."
           },
           "concepts": [
@@ -21420,11 +21420,11 @@
           "anchor": "concept-parallel-time",
           "title": {
             "zh": "并行节省等待，整合仍需要时间",
-            "en": "Parallel work saves waiting; integration takes time"
+            "en": "Parallel work saves waiting. Integration takes time"
           },
           "takeaway": {
             "zh": "分工之后只算等待多久，先不讨论模型名字。",
-            "en": "After assigning work, count elapsed waiting rather than model names.."
+            "en": "After assigning work, count elapsed waiting instead of model names.."
           },
           "concepts": [
             "串行",
@@ -21432,7 +21432,7 @@
             "耗时",
             "总工作量",
             "并行重叠独立工作，整合仍要时间。",
-            "Parallel work overlaps independent tasks; synthesis still takes time."
+            "Parallel work overlaps independent tasks. Synthesis still takes time."
           ],
           "start": 48,
           "minutes": 2
@@ -21521,7 +21521,7 @@
           "page_id": "ai-training-inference",
           "anchor": "concept-board-posttraining-rlhf",
           "title": {
-            "zh": "后训练与 RLHF：把会续写接到会完成任务",
+            "zh": "后训练与 RLHF：将会续写接到会完成任务",
             "en": "Post-training and RLHF: move from continuation to task behavior"
           },
           "takeaway": {
@@ -21546,10 +21546,10 @@
           "anchor": "concept-training-vs-inference",
           "title": {
             "zh": "训练改本领，推理用本领",
-            "en": "Training develops the model; inference uses it"
+            "en": "Training develops the model. Inference uses it"
           },
           "takeaway": {
-            "zh": "把学好的 a、b 保存，就能估算新路程的费用。",
+            "zh": "将学好的 a、b 保存，就能估算新路程的费用。",
             "en": "Save learned a and b to estimate a new journey's fare."
           },
           "concepts": [
@@ -21569,11 +21569,11 @@
           "page_id": "ai-training-inference",
           "anchor": "concept-board-training-vs-exam",
           "title": {
-            "zh": "学习与考试：为什么要把题目留出来？",
+            "zh": "学习与考试：为什么要将题目留出来？",
             "en": "Learning and exams: why hold examples out?"
           },
           "takeaway": {
-            "zh": "训练会用样本更新参数；测试用于观察学过以后能否处理未用于这次训练的例子。",
+            "zh": "训练会用样本更新参数。测试用于观察学过以后能否处理未用于这次训练的例子。",
             "en": "Training updates parameters from examples."
           },
           "concepts": [
@@ -21756,7 +21756,7 @@
             "en": "Translate the “brain capacity” analogy into memory"
           },
           "takeaway": {
-            "zh": "“脑容量”只能帮助想象可调整数很多，不能把参数个数换算成人的智力。",
+            "zh": "“脑容量”只能帮助想象可调整数很多，不能将参数个数换算成人的智力。",
             "en": "Brain capacity is only an analogy, not a conversion from parameter count to human intelligence."
           },
           "concepts": [
@@ -21833,7 +21833,7 @@
             "en": "Quantization: what changes when representation shrinks?"
           },
           "takeaway": {
-            "zh": "量化把原来较精细的数映射到有限档位。",
+            "zh": "量化将原来较精细的数映射到有限档位。",
             "en": "Quantization maps fine-grained values onto a finite set."
           },
           "concepts": [
@@ -21880,10 +21880,10 @@
           "anchor": "concept-cluster-engine-path",
           "title": {
             "zh": "Kubernetes 放置服务，引擎运行模型",
-            "en": "Kubernetes places services; engines execute models"
+            "en": "Kubernetes places services. Engines execute models"
           },
           "takeaway": {
-            "zh": "现在把能存会算的设备组织成服务。",
+            "zh": "现在将能存会算的设备组织成服务。",
             "en": "Organize devices into services."
           },
           "concepts": [
@@ -21895,8 +21895,8 @@
             "KV cache",
             "Prefill",
             "Decode",
-            "K8s放服务；引擎读取缓存、计算新位置并生成。",
-            "Kubernetes places services; engines read caches and compute new positions."
+            "K8s放服务。引擎读取缓存、计算新位置并生成。",
+            "Kubernetes places services. Engines read caches and compute new positions."
           ],
           "start": 89,
           "minutes": 3
@@ -21936,7 +21936,7 @@
             "en": "Same requests, different batching"
           },
           "takeaway": {
-            "zh": "上一页只数一人的输出，现在把四名用户合起来。",
+            "zh": "上一页只数一人的输出，现在将四名用户合起来。",
             "en": "Move from one user's output to four requests totaling ten tokens."
           },
           "concepts": [
@@ -21946,8 +21946,8 @@
             "continuous batching",
             "连续批处理",
             "并发",
-            "连续批处理减少空等；总吞吐与个人等待分开统计。",
-            "Continuous batching reduces idle work; throughput and individual wait remain distinct."
+            "连续批处理减少空等。总吞吐与个人等待分开统计。",
+            "Continuous batching reduces idle work. Throughput and individual wait remain distinct."
           ],
           "start": 94,
           "minutes": 2
@@ -21958,12 +21958,12 @@
           "page_id": "ai-token-factory",
           "anchor": "concept-factory-input-output",
           "title": {
-            "zh": "把单卡视角，拉到整个机房",
+            "zh": "将单卡视角，拉到整个机房",
             "en": "Widen the view from a chip to a facility"
           },
           "takeaway": {
             "zh": "引擎组织一批请求，机房让这种计算能持续运行。",
-            "en": "Engines organize requests; facilities support continuous execution."
+            "en": "Engines organize requests. Facilities support continuous execution."
           },
           "concepts": [
             "Token工厂",
@@ -21972,7 +21972,7 @@
             "电力",
             "散热",
             "网络",
-            "Token工厂指持续提供模型计算的整个系统。",
+            "Token工厂指持续承担模型计算的整个系统。",
             "A token factory describes the whole sustained serving system."
           ],
           "start": 96,
@@ -22113,8 +22113,8 @@
             "en": "Images, text and video: identify the modalities first"
           },
           "takeaway": {
-            "zh": "看懂图片并输出文字，叫图像理解；从文字生成图片，叫图像生成；生成视频又是另一种输出任务。",
-            "en": "Image understanding produces an interpretation of an image; image generation creates one; video generation is another output task."
+            "zh": "看懂图片并输出文字，叫图像理解。从文字生成图片，叫图像生成。生成视频又是另一种输出任务。",
+            "en": "Image understanding produces an interpretation of an image. Image generation creates one. Video generation is another output task."
           },
           "concepts": [
             "图像",
@@ -22148,7 +22148,7 @@
             "en": "Codex and GPT/Opus: separate the harness name from the model name"
           },
           "takeaway": {
-            "zh": "这里把 Codex CLI 当作编程 Agent 软件的例子，GPT 和 Opus 是不同模型家族的名称。",
+            "zh": "这里将 Codex CLI 当作编程 Agent 软件的例子，GPT 和 Opus 是不同模型家族的名称。",
             "en": "Here Codex CLI illustrates coding-agent software, while GPT and Opus name different model families."
           },
           "concepts": [
@@ -22197,7 +22197,7 @@
             "en": "Read the Kimi Code, K2.5 and DeepSeek harness examples"
           },
           "takeaway": {
-            "zh": "用“Kimi Code→K2.5”和“DeepSeek harness”这两个例子看系统配合：要把一个模型放回它使用的编程工具链与环境中看。",
+            "zh": "用“Kimi Code→K2.5”和“DeepSeek harness”这两个例子看系统配合：要将一个模型放回它使用的编程工具链与环境中看。",
             "en": "The Kimi Code → K2.5 and DeepSeek harness examples place models back into their working toolchains."
           },
           "concepts": [
@@ -22221,7 +22221,7 @@
             "en": "Harnesses differ in how much work they organize"
           },
           "takeaway": {
-            "zh": "薄封装可能只是把文字送到模型并显示回答。",
+            "zh": "薄封装可能只是将文字送到模型并显示回答。",
             "en": "A thin wrapper may send text and display a response."
           },
           "concepts": [
@@ -22246,7 +22246,7 @@
             "en": "Compare the pair without confusing the cause"
           },
           "takeaway": {
-            "zh": "选一个明确任务，例如把价格排序程序的错误改掉，运行已有测试并说明修改。",
+            "zh": "选一个明确任务，例如将价格排序程序的错误改掉，运行已有测试并说明修改。",
             "en": "Use a specific task, such as fixing a price-sort bug, running tests and explaining the edit."
           },
           "concepts": [
@@ -22268,12 +22268,12 @@
           "page_id": "ai-work-coding",
           "anchor": "concept-coding-example",
           "title": {
-            "zh": "把一句要求，变成可运行的代码",
+            "zh": "将一句要求，变成可运行的代码",
             "en": "Turn a request into runnable code"
           },
           "takeaway": {
-            "zh": "排序本身不需要AI；这里看人提要求、模型写程序、普通计算机执行的分工。",
-            "en": "Sorting itself needs no AI; distinguish the request, generated program and ordinary execution.."
+            "zh": "排序本身不需要AI。这里看人提要求、模型写程序、普通计算机执行的分工。",
+            "en": "Sorting itself needs no AI. Distinguish the request, generated program and ordinary execution.."
           },
           "concepts": [
             "AI编程",
@@ -22297,7 +22297,7 @@
           },
           "takeaway": {
             "zh": "AI不一定输出文章或图片。",
-            "en": "AI can predict scientific objects rather than prose."
+            "en": "AI can predict scientific objects instead of prose."
           },
           "concepts": [
             "AI4S",
@@ -22305,7 +22305,7 @@
             "AlphaFold",
             "蛋白质",
             "结构预测",
-            "AI4S把学习到的关系用于科学预测。",
+            "AI4S将学习到的关系用于科学预测。",
             "AI for Science applies learned relationships to scientific prediction."
           ],
           "start": 110,
@@ -22321,8 +22321,8 @@
             "en": "How should work habits respond to changing capability?"
           },
           "takeaway": {
-            "zh": "如果一直只把 AI 当作续写框，就可能忽略它已经能接工具、执行和整理交付物；反过来，如果把一次成功演示当成普遍能力，也会把不合适的工作交出去。",
-            "en": "Treating AI only as autocomplete can miss tool use and complete artifacts; treating one successful demo as universal capability overstates it."
+            "zh": "如果一直只将 AI 当作续写框，就可能忽略它已经能接工具、执行和整理交付物。反过来，如果将一次成功演示当成普遍能力，也会将不合适的工作交出去。",
+            "en": "Treating AI only as autocomplete can miss tool use and complete artifacts. Treating one successful demo as universal capability overstates it."
           },
           "concepts": [
             "认知",
@@ -22431,16 +22431,16 @@
           "step": 2,
           "label": "总结",
           "action": "下一步，沿原文与事项表逐项对应。",
-          "text": "第二个动作是整理会议记录。小李周四交初稿，对应事项、负责人和日期。模型把散在句子里的信息组织成表格。原文没说的负责人，就应保留为未提及。"
+          "text": "第二个动作是整理会议记录。小李周四交初稿，对应事项、负责人和日期。模型将散在句子里的信息组织成表格。原文没说的负责人，就应保留为未提及。"
         },
         {
           "step": 3,
           "label": "代码",
           "action": "下一步，指出生成程序与运行结果是两件事。",
-          "text": "第三个动作是编程。人用自然语言描述排序要求，模型生成程序；程序真正运行以后，才产生排序结果。会写出一段代码，和代码已经执行，是两件事。"
+          "text": "第三个动作是编程。人用自然语言描述排序要求，模型生成程序。程序真正运行以后，才产生排序结果。会写出一段代码，和代码已经执行，是两件事。"
         }
       ],
-      "closing": "翻译、表格和代码用途不同，却都能经过文字输入、文字输出。接下来把应用、模型和计算机分开，看看这些动作分别由谁完成。",
+      "closing": "翻译、表格和代码用途不同，却都能经过文字输入、文字输出。接下来将应用、模型和计算机分开，看看这些动作分别由谁完成。",
       "guidance": [],
       "spoken_characters": 311,
       "estimated_speech_seconds": 84.81818181818181,
@@ -22474,7 +22474,7 @@
           "text": "最下面是计算基础设施。模型里的数值运算要由机器执行，推理引擎负责加载参数、组织生成。一个应用可以调用远端模型，也可以连接自己运行的模型服务。"
         }
       ],
-      "closing": "模型生成提议，应用组织执行，基础设施提供计算。先看文字怎样变成数值。",
+      "closing": "模型生成提议，应用组织执行，基础设施给出计算。先看文字怎样变成数值。",
       "guidance": [],
       "spoken_characters": 305,
       "estimated_speech_seconds": 83.18181818181819,
@@ -22493,7 +22493,7 @@
           "step": 1,
           "label": "输入一个词",
           "action": "播放第 1 步，只看完整单词。",
-          "text": "先看完整单词 raincoat。我们平常把它读成一个词，分词器却可能把它拆成多个片段。这里把片段称为 Token。"
+          "text": "先看完整单词 raincoat。我们平常将它读成一个词，分词器却可能将它拆成多个片段。这里将片段称为 Token。"
         },
         {
           "step": 2,
@@ -22505,7 +22505,7 @@
           "step": 3,
           "label": "第二个片段",
           "action": "下一步，指向 coat 和编号 B。",
-          "text": "第二个片段是 coat。一个英文单词可能包含多个 Token；一个中文 Token 也不固定等于一个字。具体怎样切，要看所用的分词器。"
+          "text": "第二个片段是 coat。一个英文单词可能包含多个 Token。一个中文 Token 也不固定等于一个字。具体怎样切，要看所用的分词器。"
         },
         {
           "step": 4,
@@ -22527,7 +22527,7 @@
       "page_id": "ai-next-token",
       "start": 6,
       "minutes": 3,
-      "opening": "长回答看起来像一段完整的话，生成时却可以拆成反复进行的步骤。自回归说的就是：用已经有的内容，继续生成后面的内容。",
+      "opening": "长回答看起来像一段完整的话，生成时却可以拆成反复执行的步骤。自回归说的就是：用已经有的内容，继续生成后面的内容。",
       "steps": [
         {
           "step": 1,
@@ -22539,7 +22539,7 @@
           "step": 2,
           "label": "计算",
           "action": "下一步，沿箭头指向模型。",
-          "text": "模型根据这些输入，计算下一个 Token 的候选分布。Transformer 描述的是内部组织计算的结构，注意力是其中的重要机制；自回归描述的是生成如何一轮轮往前走。"
+          "text": "模型根据这些输入，计算下一个 Token 的候选分布。Transformer 描述的是内部组织计算的结构，注意力是其中的重要机制。自回归描述的是生成如何一轮轮往前走。"
         },
         {
           "step": 3,
@@ -22550,7 +22550,7 @@
         {
           "step": 4,
           "label": "回到下一轮",
-          "action": "下一步，沿回路把 blue 接回上方。",
+          "action": "下一步，沿回路将 blue 接回上方。",
           "text": "现在 blue 也进入了前文。下一轮使用 The sky is blue 继续计算。中文也一样，例如假设“吃好了”分成“吃、好、了”，就先由“吃”生成“好”，再用“吃好”生成“了”。分词只是这个例子的假设。"
         }
       ],
@@ -22567,25 +22567,25 @@
       "page_id": "ai-next-token",
       "start": 9,
       "minutes": 3,
-      "opening": "前文是：我买了自行车，周末可能下雨，想骑它。要理解“它”，需要联系前面的自行车；要安排活动，又需要天气信息。我们把这两部分先简化成数值。",
+      "opening": "前文是：我买了自行车，周末可能下雨，想骑它。要理解“它”，需要联系前面的自行车。要安排活动，又需要天气信息。我们将这两部分先简化成数值。",
       "steps": [
         {
           "step": 1,
           "label": "示意数值",
           "action": "播放第 1 步，读两组向量。",
-          "text": "图里把自行车的信息记成 [1,0]，天气的信息记成 [0,1]。这是为算清楚而构造的两组数，不是真实模型里“自行车”这个词的完整表示。"
+          "text": "图里将自行车的信息记成 [1,0]，天气的信息记成 [0,1]。这是为算清楚而构造的两组数，不是真实模型里“自行车”这个词的完整表示。"
         },
         {
           "step": 2,
           "label": "分配权重",
           "action": "下一步，指向 80% 和 20%。",
-          "text": "现在给两组信息分配权重，分别是零点八和零点二。权重决定这一轮组合时，各部分贡献多少。真实注意力的比例由当前输入参与计算，不是人把所有句子都固定成八二开。"
+          "text": "现在给两组信息分配权重，分别是零点八和零点二。权重决定这一轮组合时，各部分贡献多少。真实注意力的比例由当前输入参与计算，不是人将所有句子都固定成八二开。"
         },
         {
           "step": 3,
           "label": "加权相加",
-          "action": "下一步；读完乘法后，操作交换权重。",
-          "text": "先分别相乘：零点八乘 [1,0]，得到 [0.8,0]；零点二乘 [0,1]，得到 [0,0.2]。再逐项相加，得到 [0.8,0.2]。现在交换比例，结果也变成 [0.2,0.8]。改变的是本次信息的组合方式，训练好的参数并没有因此重训。"
+          "action": "下一步。读完乘法后，操作交换权重。",
+          "text": "先分别相乘：零点八乘 [1,0]，得到 [0.8,0]。零点二乘 [0,1]，得到 [0,0.2]。再逐项相加，得到 [0.8,0.2]。现在交换比例，结果也变成 [0.2,0.8]。改变的是本次信息的组合方式，训练好的参数并没有因此重训。"
         }
       ],
       "closing": "注意力通过数值组合，让不同位置的信息参与当前计算。刚才生成的是文字序列，接下来换一种生成过程：从噪声状态逐步得到图像。",
@@ -22601,7 +22601,7 @@
       "page_id": "ai-work-creation",
       "start": 12,
       "minutes": 2,
-      "opening": "自回归追加新片段；扩散生成反复修改当前噪声状态，逐渐得到图像。先盯住被修改的状态。",
+      "opening": "自回归追加新片段。扩散生成反复修改当前噪声状态，逐渐得到图像。先盯住被修改的状态。",
       "steps": [
         {
           "step": 1,
@@ -22619,13 +22619,13 @@
           "step": 3,
           "label": "更新与迭代反馈",
           "action": "下一步，沿反馈箭头看状态改变。",
-          "text": "生成程序据此更新状态，再把新状态交回模型，继续下一步。这里改变的是待生成的内容；模型参数通常保持这个已训练版本。"
+          "text": "生成程序据此更新状态，再将新状态交回模型，继续下一步。这里改变的是待生成的内容。模型参数通常保持这个已训练版本。"
         },
         {
           "step": 4,
           "label": "解码为像素",
           "action": "下一步，指向最后的图像。",
-          "text": "多个步骤以后，得到图像表示；有些系统还需要解码成像素。图里的逐步变清楚是原理示意，不是对某次实际生成逐帧测量。"
+          "text": "多个步骤以后，得到图像表示。有些系统还需要解码成像素。图里的逐步变清楚是原理示意，不是对某次实际生成逐帧测量。"
         }
       ],
       "closing": "自回归增加序列，扩散修改状态。这不是文字和图像的绝对分类。接着看几个模型怎样接成短片工作流。",
@@ -22653,22 +22653,22 @@
           "step": 2,
           "label": "画面",
           "action": "下一步，指向画面。",
-          "text": "再根据分镜生成图片或视频片段。文字生成画面是一种任务，读取已有图片并描述内容是另一种任务，不能只因为都涉及图片就把它们当成相同接口。"
+          "text": "再根据分镜生成图片或视频片段。文字生成画面是一种任务，读取已有图片并描述内容是另一种任务，不能只因为都涉及图片就将它们当成相同接口。"
         },
         {
           "step": 3,
           "label": "声音",
           "action": "下一步，指向声音。",
-          "text": "声音这一部分可以包括配音、音乐或音效。配音模型把文稿转成声音，前面写好的文本在这里成为下一项工作的输入。"
+          "text": "声音这一部分可以包括配音、音乐或音效。配音模型将文稿转成声音，前面写好的文本在这里成为下一项工作的输入。"
         },
         {
           "step": 4,
           "label": "编辑",
           "action": "下一步，沿时间线看编辑与导出。",
-          "text": "编辑工具把画面、声音和字幕放到同一条时间线上，再导出作品。它也可能需要人选择候选、调整节奏。模型提供材料，工作流程把材料组织成完整交付。"
+          "text": "编辑工具将画面、声音和字幕放到同一条时间线上，再导出作品。它也可能需要人选择候选、调整节奏。模型给出材料，工作流程将材料组织成完整交付。"
         }
       ],
-      "closing": "AIGC 也包括怎样把材料接成作品。工作从要求开始，下一页把“帮我写文章”补具体。",
+      "closing": "AIGC 也包括怎样将材料接成作品。工作从要求开始，下一页将“帮我写文章”补具体。",
       "guidance": [],
       "spoken_characters": 312,
       "estimated_speech_seconds": 85.0909090909091,
@@ -22681,7 +22681,7 @@
       "page_id": "ai-prompts",
       "start": 16,
       "minutes": 3,
-      "opening": "提示词就是发给模型的任务说明。提示词工程要解决的，是要求怎样写，才能让模型清楚要完成什么，而不只是把一句话写得更长。",
+      "opening": "提示词就是发给模型的任务说明。提示词工程要解决的，是要求怎样写，才能让模型清楚要完成什么，而不只是将一句话写得更长。",
       "steps": [
         {
           "step": 1,
@@ -22699,10 +22699,10 @@
           "step": 3,
           "label": "填入真实材料",
           "action": "下一步，指向周四 14:00 与报告厅。",
-          "text": "再填入真实通知：周四下午两点，报告厅。模板规定结构，通知提供事实。图里还没给参加方式，就需要补材料或保留未提供，不能因为模板写了这个字段，就把缺失事实编出来。"
+          "text": "再填入真实通知：周四下午两点，报告厅。模板规定结构，通知给出事实。图里还没给参加方式，就需要补材料或保留未提供，不能因为模板写了这个字段，就将缺失事实编出来。"
         }
       ],
-      "closing": "提示词说明要做什么，材料决定这次能依据什么做。下一页把任务说明、对话和资料放到一起，这就是上下文工程。",
+      "closing": "提示词说明要做什么，材料决定这次能依据什么做。下一页将任务说明、对话和资料放到一起，这就是上下文工程。",
       "guidance": [],
       "spoken_characters": 342,
       "estimated_speech_seconds": 93.27272727272727,
@@ -22733,19 +22733,19 @@
           "step": 3,
           "label": "资料",
           "action": "下一步，指向文件与工具结果。",
-          "text": "第三部分是文件、检索片段和工具返回。真实会议记录、公司术语、查到的日期都可以放在这里。材料来自数据库，并不代表模型自动看见了整个数据库。"
+          "text": "第三部分是文件、检索片段和工具返回。真实会议记录、公司术语、查到的日期都可以放在这里。材料来自数据库，并并不表示模型自动看见了整个数据库。"
         },
         {
           "step": 4,
           "label": "组装调用",
           "action": "下一步，沿箭头看一次调用。",
-          "text": "应用把选中的内容组织成这次输入，再交给模型。上下文窗口有限，所以还要选择顺序、压缩旧内容、保存进度，并在需要时读回来。上下文变化会影响回答，但不等于训练参数发生了变化。"
+          "text": "应用将选中的内容组织成这次输入，再交给模型。上下文窗口有限，所以还要选择顺序、压缩旧内容、保存进度，并在需要时读回来。上下文变化会影响回答，但不等同于训练参数发生了变化。"
         }
       ],
       "closing": "现在知道资料必须怎样进入调用。资料很多时，先从外部找到相关段落，再放进上下文，这条路径叫 RAG。",
       "guidance": [],
-      "spoken_characters": 382,
-      "estimated_speech_seconds": 104.18181818181819,
+      "spoken_characters": 384,
+      "estimated_speech_seconds": 104.72727272727272,
       "language": "zh-CN"
     },
     "rag-retrieval": {
@@ -22773,7 +22773,7 @@
           "step": 3,
           "label": "上下文",
           "action": "下一步，指向上下文。",
-          "text": "把问题和相关段落一起放入本次输入。现在这段制度成为模型实际能读到的内容，而不只是数据库里的一份文件。"
+          "text": "将问题和相关段落一起放入本次输入。现在这段制度成为模型实际能读到的内容，而不只是数据库里的一份文件。"
         },
         {
           "step": 4,
@@ -22782,7 +22782,7 @@
           "text": "模型根据问题和材料组织说明，也可以带上引用。先找到资料，再带着资料回答，就是检索与生成的连接。它仍然需要核对引用是否支持结论。"
         }
       ],
-      "closing": "检索只是工具的一种。下一页把读文件、写文档、查询数据库和电脑指令都拆成同一条调用链，看动作怎样真正发生。",
+      "closing": "检索只是工具的一种。下一页将读文件、写文档、查询数据库和电脑指令都拆成同一条调用链，看动作怎样真正发生。",
       "guidance": [],
       "spoken_characters": 315,
       "estimated_speech_seconds": 85.9090909090909,
@@ -22795,13 +22795,13 @@
       "page_id": "ai-harness",
       "start": 24,
       "minutes": 4,
-      "opening": "模型输出一句“我已经改好了”，并不会自动改变电脑上的文件。要理解 Agent 怎么做事，先把模型生成文字和软件执行动作分开。图里用天气查询画一次完整往返。",
+      "opening": "模型输出一句“我已经改好了”，并不会自动改变电脑上的文件。要理解 Agent 怎么做事，先将模型生成文字和软件执行动作分开。图里用天气查询画一次完整往返。",
       "steps": [
         {
           "step": 1,
           "label": "产生需求",
           "action": "播放第 1 步，指向问题与工具说明。",
-          "text": "用户提出需求以后，应用把任务和可用工具的说明送给模型。工具说明包含名称、参数和用途。例如查询天气需要地点；修改 Word 文档，则要有能读写文档的工具。模型只能使用这套软件实际提供的接口。"
+          "text": "用户提出需求以后，应用将任务和可用工具的说明送给模型。工具说明包含名称、参数和用途。例如查询天气需要地点。修改 Word 文档，则要有能读写文档的工具。模型只能使用这套软件实际给出的接口。"
         },
         {
           "step": 2,
@@ -22813,16 +22813,16 @@
           "step": 3,
           "label": "程序调用",
           "action": "下一步，沿调用箭头指向外部程序。",
-          "text": "执行器收到请求，才运行相应程序。它可以读取文件、写入内容、搜索文本，或者查询数据库。在 Linux 里也可以运行命令。Sandbox 指这段工作具体发生的环境，例如一个项目目录或隔离容器；材料和操作都由软件接好。"
+          "text": "执行器收到请求，才运行相应程序。它可以读取文件、写入内容、搜索文本，或者查询数据库。在 Linux 里也可以运行命令。Sandbox 指这段工作具体发生的环境，例如一个项目目录或隔离容器。材料和操作都由软件接好。"
         },
         {
           "step": 4,
           "label": "带回结果",
           "action": "下一步，沿返回箭头回到模型输入。",
-          "text": "程序把成功结果或错误返回应用，应用再把这些观察放进下一次上下文。模型这时才知道发生了什么。因此，read 得到原文，write 改变材料，search 找相关片段，数据库查询返回符合条件的记录。四种操作解决不同问题，不能都笼统叫“联网”。"
+          "text": "程序将成功结果或错误返回应用，应用再将这些观察放进下一次上下文。模型这时才知道发生了什么。因此，read 得到原文，write 改变材料，search 找相关片段，数据库查询返回符合条件的记录。四种操作解决不同问题，不能都笼统叫“联网”。"
         }
       ],
-      "closing": "把往返接起来，模型才能根据实际结果继续工作。接下来关注组织这些调用的软件：它怎样准备上下文、执行工具、保存状态，以及决定是否还要继续一轮。",
+      "closing": "将往返接起来，模型才能根据实际结果继续工作。接下来关注组织这些调用的软件：它怎样准备上下文、执行工具、保存状态，以及决定是否还要继续一轮。",
       "guidance": [],
       "spoken_characters": 544,
       "estimated_speech_seconds": 148.36363636363637,
@@ -22835,31 +22835,31 @@
       "page_id": "ai-harness",
       "start": 28,
       "minutes": 3,
-      "opening": "Harness 是把模型能力接到任务上的外围程序，负责输入、工具、结果和任务进度。",
+      "opening": "Harness 是将模型能力接到任务上的外围程序，负责输入、工具、结果和任务进度。",
       "steps": [
         {
           "step": 1,
           "label": "确定目标",
           "action": "播放第 1 步，读周六半日安排的目标。",
-          "text": "先有一个目标：在杭州安排周六半天活动。这个目标还不能直接变成可靠行程，因为是否下雨会影响选择。应用需要把目标转成可以逐步推进的工作。"
+          "text": "先有一个目标：在杭州安排周六半天活动。这个目标还不能直接变成可靠行程，因为是否下雨会影响选择。应用需要将目标转成可以逐步推进的工作。"
         },
         {
           "step": 2,
           "label": "程序带回天气",
           "action": "下一步，指向 Harness 框和天气观察。",
-          "text": "外围程序准备上下文、执行天气查询，并保留返回值。模型没有自动看见整个外部世界；它看到的是程序交进来的这条观察。保存结果也能避免每轮都从零开始。"
+          "text": "外围程序准备上下文、执行天气查询，并保留返回值。模型没有自动看见整个外部世界。它看到的是程序交进来的这条观察。保存结果也能避免每轮都从零开始。"
         },
         {
           "step": 3,
           "label": "根据结果选下一步",
           "action": "下一步，指向模型的选择。",
-          "text": "模型读到下雨后，提出室内活动。Agent engineering 关注把模型、工具、文件和状态组织成能完成目标的系统。Prompt engineering 是其中的任务说明，context engineering 是其中的信息组织。"
+          "text": "模型读到下雨后，提出室内活动。Agent engineering 关注将模型、工具、文件和状态组织成能完成目标的系统。Prompt engineering 是其中的任务说明，context engineering 是其中的信息组织。"
         },
         {
           "step": 4,
           "label": "执行后继续一轮",
           "action": "下一步，指向下一工具及其返回。",
-          "text": "程序继续查询场馆开放时间，再把结果送回。Loop engineering 关注每轮根据什么继续、怎样使用反馈、什么时候结束。写文章时也可以按取材料、拟结构、写草稿、核对和修订推进，改变的是稿件与任务状态。"
+          "text": "程序继续查询场馆开放时间，再将结果送回。Loop engineering 关注每轮根据什么继续、怎样使用反馈、什么时候结束。写文章时也可以按取材料、拟结构、写草稿、核对和修订推进，改变的是稿件与任务状态。"
         }
       ],
       "closing": "这些名字对应不同工作对象。下面改一下观察，看选择和后续动作怎样一起改变。",
@@ -22886,20 +22886,20 @@
         {
           "step": 2,
           "label": "程序带回天气",
-          "action": "下一步，读下雨这条观察；在此停顿。",
-          "text": "现在查询结果回来了：下雨。这里说系统“感知环境”，指的是拿到了观察信息，不是在讨论意识。它不是直接知道整座城市的状态，而是读取工具返回的这一条结果。上下文有限时，较长工作还要把进度存到外部，再选择性读回。"
+          "action": "下一步，读下雨这条观察。在此停顿。",
+          "text": "现在查询结果回来了：下雨。这里说系统“感知环境”，指的是拿到了观察信息，不是在讨论意识。它不是直接知道整座城市的状态，而是读取工具返回的这一条结果。上下文有限时，较长工作还要将进度存到外部，再选择性读回。"
         },
         {
           "step": 3,
           "label": "根据结果选下一步",
           "action": "下一步，先看室内选择，再切换天气为晴天。",
-          "text": "下雨时选择室内活动；把观察改成晴天，下一步可能变成公园散步。模型相同、目标相同，观察变化就会使动作变化。固定流程也能写条件分支，区别在于具体系统由谁、根据什么决定下一步，不能只凭有没有 if 判断是不是 Agent。"
+          "text": "下雨时选择室内活动。将观察改成晴天，下一步可能变成公园散步。模型相同、目标相同，观察变化就会使动作变化。固定流程也能写条件分支，区别在于具体系统由谁、根据什么决定下一步，不能只凭有没有 if 判断是不是 Agent。"
         },
         {
           "step": 4,
           "label": "执行后继续一轮",
           "action": "下一步，分别核对两种天气下的工具结果。",
-          "text": "室内方案查询开放时间，公园方案查询路线。结果再次进入上下文，系统才继续安排行程。把这个关系放进游戏也一样：NPC 是非玩家角色。角色说“去拿钥匙”以后，游戏程序要实际更新位置、背包和钥匙状态，再把结果送回。自治系统中的自我监测、自我管理、自我优化，也分别对应观察、行动和改进指标。很多局部闭环能由普通程序实现，不能从一个循环就推出系统已经能完全自主管理所有工作。"
+          "text": "室内方案查询开放时间，公园方案查询路线。结果再次进入上下文，系统才继续安排行程。将这个关系放进游戏也一样：NPC 是非玩家角色。角色说“去拿钥匙”以后，游戏程序要实际更新位置、背包和钥匙状态，再将结果送回。自治系统中的自我监测、自我管理、自我优化，也分别对应观察、行动和改进指标。很多局部闭环能由普通程序实现，不能从一个循环就推出系统已经能完全自主管理所有工作。"
         }
       ],
       "closing": "我们已经区分观察、提议、执行和反馈。闭环每轮都可能有变化，但变化的对象并不相同：下一页分开看改任务结果、改助手系统和改模型。",
@@ -22927,7 +22927,7 @@
           "step": 2,
           "label": "助手",
           "action": "下一步，指向助手的组织方式。",
-          "text": "第二类是改助手系统。例如改提示词、增加搜索工具、改善文件选择，或者把进度保存得更清楚。这些变化会影响下一次怎样使用模型，属于改 Harness，不等于把模型重新训练了一遍。"
+          "text": "第二类是改助手系统。例如改提示词、增加搜索工具、改善文件选择，或者将进度保存得更清楚。这些变化会影响下一次怎样使用模型，属于改 Harness，不等同于将模型重新训练了一遍。"
         },
         {
           "step": 3,
@@ -22938,8 +22938,8 @@
       ],
       "closing": "因此先说清改进对象，再判断能力有没有变化。说到改模型，还需要知道这些能力怎样进入系统。下面对照人工规则、显式知识和从样本学习的路线。",
       "guidance": [],
-      "spoken_characters": 418,
-      "estimated_speech_seconds": 114,
+      "spoken_characters": 419,
+      "estimated_speech_seconds": 114.27272727272727,
       "language": "zh-CN"
     },
     "rules-and-learning": {
@@ -22949,7 +22949,7 @@
       "page_id": "ai-rules-learning",
       "start": 39,
       "minutes": 3,
-      "opening": "理解今天的语言模型，可以先比较两种方法：人把规则和知识明确写进去，或者让一个带参数的模型从例子学习关系。现代系统也会把它们组合起来。",
+      "opening": "理解今天的语言模型，可以先比较两种方法：人将规则和知识明确写进去，或者让一个带参数的模型从例子学习关系。现代系统也会将它们组合起来。",
       "steps": [
         {
           "step": 1,
@@ -22983,7 +22983,7 @@
       "page_id": "ai-rules-learning",
       "start": 42,
       "minutes": 3,
-      "opening": "先用 y=ax+b 表示费用。x 是路程，y 是费用，a 是每公里价格，b 是起步费。两公里比一公里多两元，所以 a 可以取二；代回一公里五元，b 就是三。",
+      "opening": "先用 y=ax+b 表示费用。x 是路程，y 是费用，a 是每公里价格，b 是起步费。两公里比一公里多两元，所以 a 可以取二。代回一公里五元，b 就是三。",
       "steps": [
         {
           "step": 1,
@@ -23000,11 +23000,11 @@
         {
           "step": 3,
           "label": "非线性变换得到输出",
-          "action": "下一步；先读 1.2，再把第一个输入改成 −2。",
-          "text": "ReLU 取当前和与零之中较大的那个。原来输出一点二；把第一个输入改成负二，和变成负零点八，输出就是零。这个折点是非线性。只堆叠线性变换仍可能合成一个线性变换，加入非线性后，多层组合才能表达更复杂的关系。"
+          "action": "下一步。先读 1.2，再将第一个输入改成 −2。",
+          "text": "ReLU 取当前和与零之中较大的那个。原来输出一点二。将第一个输入改成负二，和变成负零点八，输出就是零。这个折点是非线性。只堆叠线性变换仍可能合成一个线性变换，加入非线性后，多层组合才能表达更复杂的关系。"
         }
       ],
-      "closing": "这一页改变输入来观察计算，没有执行训练。训练要利用例子调整权重。先把模型内部的模块和完整 Agent 分开，下一页看多个 Agent 怎样协作。",
+      "closing": "这一页改变输入来观察计算，没有执行训练。训练要利用例子调整权重。先将模型内部的模块和完整 Agent 分开，下一页看多个 Agent 怎样协作。",
       "guidance": [],
       "spoken_characters": 410,
       "estimated_speech_seconds": 111.81818181818181,
@@ -23029,7 +23029,7 @@
           "step": 2,
           "label": "并行展开",
           "action": "下一步，沿三条支路分别看上下文。",
-          "text": "每个工作者拿自己的任务和相关材料，不必把所有产品的全部资料都装进同一个上下文。工作者可以使用同一个模型；多个 Agent 并不要求每个都换一家模型。Agent swarm 也是这类协作组织中常见的说法。"
+          "text": "每个工作者拿自己的任务和相关材料，不必将所有产品的全部资料都装进同一个上下文。工作者可以使用同一个模型。多个 Agent 并不要求每个都换一家模型。Agent swarm 也是这类协作组织中常见的说法。"
         },
         {
           "step": 3,
@@ -23051,19 +23051,19 @@
       "page_id": "ai-multi-agent",
       "start": 48,
       "minutes": 2,
-      "opening": "现在把刚才的分工换成时间。同样三项任务，每项四分钟，最后汇总两分钟。图中两条横轴使用相同的时间比例，可以直接比较。",
+      "opening": "现在将刚才的分工换成时间。同样三项任务，每项四分钟，最后汇总两分钟。图中两条横轴使用相同的时间比例，可以直接比较。",
       "steps": [
         {
           "step": 1,
           "label": "串行需 14 分钟",
           "action": "播放第 1 步，沿串行条相加。",
-          "text": "串行是先做 A，再做 B，再做 C：四加四加四，十二分钟。之后再用两分钟汇总，总共十四分钟。这里同时把完成子任务和交付最终比较的时间算了进去。"
+          "text": "串行是先做 A，再做 B，再做 C：四加四加四，十二分钟。之后再用两分钟汇总，总共十四分钟。这里同时将完成子任务和交付最终比较的时间算了进去。"
         },
         {
           "step": 2,
           "label": "并行后共 6 分钟",
           "action": "下一步，指出共同的四分钟和后面的两分钟。",
-          "text": "三项独立工作同时开始，四分钟后都结束，再汇总两分钟，总共六分钟。节省的是用户等待的日历时间；三份工作的总量没有凭空消失。如果后一项依赖前一项的结果，或者整合很慢，就不能照搬这个节省比例。"
+          "text": "三项独立工作同时开始，四分钟后都结束，再汇总两分钟，总共六分钟。节省的是用户等待的日历时间。三份工作的总量没有凭空消失。如果后一项依赖前一项的结果，或者整合很慢，就不能照搬这个节省比例。"
         }
       ],
       "closing": "前半场已经看过模型生成、工具循环和多 Agent。现在到第五十分钟，休息十分钟。回来从训练数据开始，解释这些参数怎样学来。",
@@ -23079,13 +23079,13 @@
       "page_id": "ai-multi-agent",
       "start": 50,
       "minutes": 10,
-      "opening": "现在休息十分钟，到课程第六十分钟继续。前半场讲了模型怎样被组织成一个工作系统；后半场先解释模型怎么训练，再看运行它需要的算力和怎样选型。",
+      "opening": "现在休息十分钟，到课程第六十分钟继续。前半场讲了模型怎样被组织成一个工作系统。后半场先解释模型怎么训练，再看运行它需要的算力和怎样选型。",
       "steps": [],
       "closing": "回来了，我们从一段训练语料开始。先分清数据里的 Token、模型里的参数和存储空间这三种量。",
       "guidance": [
         {
           "action": "说完开场后停止讲述，保持休息画面。",
-          "text": "这十分钟用于休息，不需要把说明反复讲十分钟。按总课时第六十分钟恢复。"
+          "text": "这十分钟用于休息，不需要将说明反复讲十分钟。按总课时第六十分钟恢复。"
         }
       ],
       "spoken_characters": 114,
@@ -23105,7 +23105,7 @@
           "step": 1,
           "label": "训练样本",
           "action": "播放第 1 步，指向前文与真实后续。",
-          "text": "用“离离原上草”举例，某个位置已有“离离”，语料实际接的是“原”。训练利用这样的观察提供目标。这里按字切开只是方便讲解，真实切分由分词器决定。训练不是逐字抄进一个能直接翻页的资料柜，也不是保证每句话都能完整背出来。"
+          "text": "用“离离原上草”举例，某个位置已有“离离”，语料实际接的是“原”。训练利用这样的观察给出目标。这里按字切开只是方便讲解，真实切分由分词器决定。训练不是逐字抄进一个能直接翻页的资料柜，也不是保证每句话都能完整背出来。"
         },
         {
           "step": 2,
@@ -23133,7 +23133,7 @@
           "step": 1,
           "label": "预训练",
           "action": "播放第 1 步，指向广泛文本与代码。",
-          "text": "预训练用较广泛的材料学习模式。把它比作早读，强调反复接触许多例子，预测并调整。语言关系可以在这个学习过程中形成，不必先由人写完一套完整语法。"
+          "text": "预训练用较广泛的材料学习模式。将它比作早读，强调反复接触许多例子，预测并调整。语言关系可以在这个学习过程中形成，不必先由人写完一套完整语法。"
         },
         {
           "step": 2,
@@ -23145,13 +23145,13 @@
           "step": 3,
           "label": "后训练",
           "action": "下一步，指向示范、偏好与奖励。",
-          "text": "后训练进一步塑造任务行为。例如提供怎样整理纪要的示范，或者比较两份回答哪一份更符合要求。RLHF 是从人类反馈中进行强化学习，用反馈形成奖励信号，再调整行为。它不表示每次更新都由人逐字打分。稍后会把示范、奖励和损失分开计算。"
+          "text": "后训练进一步塑造任务行为。例如给出怎样整理纪要的示范，或者比较两份回答哪一份更符合要求。RLHF 是从人类反馈中做强化学习，用反馈形成奖励信号，再调整行为。它不表示每次更新都由人逐字打分。稍后会将示范、奖励和损失分开计算。"
         }
       ],
-      "closing": "这些阶段都涉及学习参数。模型训练好以后，处理本次新输入叫推理。下一页只对比这两个动作，避免把贴资料也误当作重新训练。",
+      "closing": "这些阶段都涉及学习参数。模型训练好以后，处理本次新输入叫推理。下一页只对比这两个动作，避免将贴资料也误当作重新训练。",
       "guidance": [],
-      "spoken_characters": 383,
-      "estimated_speech_seconds": 104.45454545454545,
+      "spoken_characters": 382,
+      "estimated_speech_seconds": 104.18181818181819,
       "language": "zh-CN"
     },
     "training-vs-inference": {
@@ -23176,10 +23176,10 @@
           "text": "推理使用这个版本处理当前输入。贴入新文件后能回答，是因为文件进入上下文，通常没有因此更新参数。"
         }
       ],
-      "closing": "会做训练题，还不等于能处理新问题；接着看为什么要留下考试题。",
+      "closing": "会做训练题，还不等同于能处理新问题。接着看为什么要留下考试题。",
       "guidance": [],
-      "spoken_characters": 135,
-      "estimated_speech_seconds": 36.81818181818182,
+      "spoken_characters": 136,
+      "estimated_speech_seconds": 37.09090909090909,
       "language": "zh-CN"
     },
     "held-out-evaluation": {
@@ -23223,7 +23223,7 @@
       "page_id": "ai-feedback-learning",
       "start": 68,
       "minutes": 3,
-      "opening": "图里有两种数：模型预测的候选概率，以及语料实际出现的后续。把这两者分清楚，才能知道训练在比较什么。",
+      "opening": "图里有两种数：模型预测的候选概率，以及语料实际出现的后续。将这两者分清楚，才能知道训练在比较什么。",
       "steps": [
         {
           "step": 1,
@@ -23234,14 +23234,14 @@
         {
           "step": 2,
           "label": "预测分布与目标对照",
-          "action": "下一步，把第三个候选与 target=1 对齐。",
-          "text": "模型给四个候选的概率分别是零点六、零点一、零点二、零点一，总和为一。真实后续在第三项，所以目标写成 [0,0,1,0]。这个表示叫 one-hot，意思是把观察到的那一项标出来，它不是另一份预测分布。"
+          "action": "下一步，将第三个候选与 target=1 对齐。",
+          "text": "模型给四个候选的概率分别是零点六、零点一、零点二、零点一，总和为一。真实后续在第三项，所以目标写成 [0,0,1,0]。这个表示叫 one-hot，意思是将观察到的那一项标出来，它不是另一份预测分布。"
         },
         {
           "step": 3,
           "label": "目标概率提高，损失降低",
           "action": "下一步，播放概率与损失的同步变化。",
-          "text": "只看目标“原”的概率，它原来是零点二。负对数损失写成 −ln(0.2)，约一点六零九；提高到零点六后，损失约零点五一一。ln 是自然对数，这个函数会给很小的目标概率较大惩罚，概率为一时损失为零。图里其他候选也同步调整，所以概率和始终为一。动画展示优化方向，没有模拟完整梯度训练。"
+          "text": "只看目标“原”的概率，它原来是零点二。负对数损失写成 −ln(0.2)，约一点六零九。提高到零点六后，损失约零点五一一。ln 是自然对数，这个函数会给很小的目标概率较大惩罚，概率为一时损失为零。图里其他候选也同步调整，所以概率和始终为一。动画展示优化方向，没有模拟完整梯度训练。"
         }
       ],
       "closing": "记住关系：模型越不支持真实后续，这里的损失越大。接着区分两类训练信号，一类给示范输出，一类评价尝试的结果。",
@@ -23257,25 +23257,25 @@
       "page_id": "ai-feedback-learning",
       "start": 71,
       "minutes": 3,
-      "opening": "SFT 是 supervised fine-tuning，监督微调；RL 是 reinforcement learning，强化学习。它们可以用于相同类型的任务，区别主要在训练信号怎样组织。",
+      "opening": "SFT 是 supervised fine-tuning，监督微调。RL 是 reinforcement learning，强化学习。它们可以用于相同类型的任务，区别主要在训练信号怎样组织。",
       "steps": [
         {
           "step": 1,
           "label": "SFT：给示范",
           "action": "播放第 1 步，沿会议原文到示范表格。",
-          "text": "SFT 的样本给出输入和希望得到的示范输出。例如会议原文配上一份正确的事项、负责人、日期表，训练增加这种行为在相应输入下的概率。合理示范可以有多种，不要求所有题只有唯一一句答案。在聊天里贴一个范例，只是提供了上下文示范，不等于完成监督微调。"
+          "text": "SFT 的样本给出输入和希望得到的示范输出。例如会议原文配上一份正确的事项、负责人、日期表，训练增加这种行为在相应输入下的概率。合理示范可以有多种，不要求所有题只有唯一一句答案。在聊天里贴一个范例，只是给出了上下文示范，不等同于完成监督微调。"
         },
         {
           "step": 2,
           "label": "RL：看结果",
           "action": "下一步，沿程序到测试结果。",
-          "text": "RL 可以先生成程序，再运行测试，根据结果得到奖励，用反馈改变以后行为的倾向。通过率是奖励的一种可能形式。把 SFT 比作工程中的标答案，把 RL 比作科学探索，是为了说明信号差别；并不意味着 SFT 只做工程，RL 只做科学。实际方法经常组合示范、偏好和可验证结果。"
+          "text": "RL 可以先生成程序，再运行测试，根据结果得到奖励，用反馈改变以后行为的倾向。通过率是奖励的一种可能形式。将 SFT 比作工程中的标答案，将 RL 比作科学探索，是为了说明信号差别。并并不表示 SFT 只做工程，RL 只做科学。实际方法经常组合示范、偏好和可验证结果。"
         }
       ],
-      "closing": "示范说明希望怎样做，奖励评价做出来的结果。下一页继续拆开损失、奖励和优势，避免把所有分数都当成同一个量。",
+      "closing": "示范说明希望怎样做，奖励评价做出来的结果。下一页继续拆开损失、奖励和优势，避免将所有分数都当成同一个量。",
       "guidance": [],
-      "spoken_characters": 401,
-      "estimated_speech_seconds": 109.36363636363636,
+      "spoken_characters": 402,
+      "estimated_speech_seconds": 109.63636363636364,
       "language": "zh-CN"
     },
     "reward-and-advantage": {
@@ -23285,13 +23285,13 @@
       "page_id": "ai-feedback-learning",
       "start": 74,
       "minutes": 3,
-      "opening": "先固定一个要求：回答必须保留“周四交初稿”这个截止日期。我们用两个回答把三个概念放到同一组具体数字上。",
+      "opening": "先固定一个要求：回答必须保留“周四交初稿”这个截止日期。我们用两个回答将三个概念放到同一组具体数字上。",
       "steps": [
         {
           "step": 1,
           "label": "同一任务的两个结果",
           "action": "播放第 1 步，读两个回答。",
-          "text": "回答 A 保留“周四交初稿”，回答 B 只说“交初稿”，把日期漏掉了。先比较它们实际包含什么，暂时不看模型品牌，也不看文字长短。"
+          "text": "回答 A 保留“周四交初稿”，回答 B 只说“交初稿”，将日期漏掉了。先比较它们实际包含什么，暂时不看模型品牌，也不看文字长短。"
         },
         {
           "step": 2,
@@ -23303,16 +23303,16 @@
           "step": 3,
           "label": "减去基线，得到优势",
           "action": "下一步，先口算均值，再读两个减法。",
-          "text": "把两个奖励的均值零点五作为教学基线。A 的 advantage，也就是优势，是一减零点五，得到正零点五；B 是零减零点五，得到负零点五。它表示相对这个基线，这次表现更好还是更差。"
+          "text": "将两个奖励的均值零点五作为教学基线。A 的 advantage，也就是优势，是一减零点五，得到正零点五。B 是零减零点五，得到负零点五。它表示相对这个基线，这次表现更好还是更差。"
         },
         {
           "step": 4,
           "label": "用相对表现影响策略更新",
           "action": "下一步，指向正负学习信号。",
-          "text": "正优势可以提供鼓励该行为的学习信号，负优势提供相反信号。Loss 是优化时要降低的目标，reward 是结果评价，advantage 是相对基线的比较。真实算法还会包含其他项，组均值也不是所有强化学习方法唯一的基线。"
+          "text": "正优势可以给出鼓励该行为的学习信号，负优势给出相反信号。Loss 是优化时要降低的目标，reward 是结果评价，advantage 是相对基线的比较。真实算法还会包含其他项，组均值也不是所有强化学习方法唯一的基线。"
         }
       ],
-      "closing": "到这里，一轮学习信号已经能说清楚。把视角放大，下一页讨论训练数据、参数规模和总计算预算怎样一起分配。",
+      "closing": "到这里，一轮学习信号已经能说清楚。将视角放大，下一页讨论训练数据、参数规模和总计算预算怎样一起分配。",
       "guidance": [],
       "spoken_characters": 423,
       "estimated_speech_seconds": 115.36363636363636,
@@ -23336,14 +23336,14 @@
         {
           "step": 2,
           "label": "增大 N，也要减少 D",
-          "action": "下一步；先选 N=4，再选 N=16。",
-          "text": "N 取四时，D 也是四。把 N 增到十六，D 就降到一。固定预算下，大模型每处理一个 Token 通常更贵，因此不能既无限增加模型，又假定训练数据和其他计算都不受影响。"
+          "action": "下一步。先选 N=4，再选 N=16。",
+          "text": "N 取四时，D 也是四。将 N 增到十六，D 就降到一。固定预算下，大模型每处理一个 Token 通常更贵，因此不能既无限增加模型，又假定训练数据和其他计算都不受影响。"
         },
         {
           "step": 3,
           "label": "比较同预算下的玩具损失",
           "action": "下一步，比较损失曲线上的点。",
-          "text": "图中的玩具损失是 N 的负二分之一次方，加上 D 的负二分之一次方。N=D=4 时，两项各零点五，总和是一；N=16、D=1 时，变成零点二五加一，也就是一点二五。这个例子中平衡分配更好，真实最优点仍要用实际数据和训练实验确定。"
+          "text": "图中的玩具损失是 N 的负二分之一次方，加上 D 的负二分之一次方。N=D=4 时，两项各零点五，总和是一。N=16、D=1 时，变成零点二五加一，也就是一点二五。这个例子中平衡分配更好，真实最优点仍要用实际数据和训练实验确定。"
         }
       ],
       "closing": "参数更多、数据更多、计算更多，是相关但不同的维度。模型完成训练后，还可以在当前问题上多花计算，这又是另一条轴。",
@@ -23374,7 +23374,7 @@
           "text": "多执行一次计算：三百四十加五十一，得到三百九十一。新增步骤带回有效反馈，才帮助修正。多等一会儿本身并不保证更好。"
         }
       ],
-      "closing": "计算还要花时间；接着看参数需要占多少空间。",
+      "closing": "计算还要花时间。接着看参数需要占多少空间。",
       "guidance": [],
       "spoken_characters": 137,
       "estimated_speech_seconds": 37.36363636363636,
@@ -23393,7 +23393,7 @@
           "step": 1,
           "label": "参数数量",
           "action": "播放第 1 步，读 2.8T 的数量级。",
-          "text": "二点八 T 就是二点八乘十的十二次方。作为具体版本例子，Kimi K3 技术报告给出了这个总参数规模；这里先只计算全量权重的表示空间。"
+          "text": "二点八 T 就是二点八乘十的十二次方。作为具体版本例子，Kimi K3 技术报告给出了这个总参数规模。这里先只计算全量权重的表示空间。"
         },
         {
           "step": 2,
@@ -23421,7 +23421,7 @@
       "page_id": "ai-chips",
       "start": 83,
       "minutes": 2,
-      "opening": "GPU 擅长把大量相似运算并行展开。运行模型却不只是在做乘法，还要存住参数，并不断把需要的数送到计算单元。",
+      "opening": "GPU 擅长将大量相似运算并行展开。运行模型却不只是在做乘法，还要存住参数，并不断将需要的数送到计算单元。",
       "steps": [
         {
           "step": 1,
@@ -23461,7 +23461,7 @@
           "step": 1,
           "label": "原始数值",
           "action": "播放第 1 步，读原始三个数。",
-          "text": "先看一点二三、负零点七八、零点四一。量化要把这些数映射到有限档位。图里使用均匀整数编码，不代表所有 FP8、FP4 或 INT4 都按这一种方法实现。"
+          "text": "先看一点二三、负零点七八、零点四一。量化要将这些数映射到有限档位。图里使用均匀整数编码，并不表示所有 FP8、FP4 或 INT4 都按这一种方法实现。"
         },
         {
           "step": 2,
@@ -23472,14 +23472,14 @@
         {
           "step": 3,
           "label": "重建数值，观察误差",
-          "action": "下一步；先读重建值，再把步长改成 0.125。",
-          "text": "把整数乘回步长，得到一点二五、负零点七五、零点五。再改小步长：一点二三会需要整数十，超过上限七，只能重建为零点八七五。档位更细，却可能因为范围不足而产生更大误差。"
+          "action": "下一步。先读重建值，再将步长改成 0.125。",
+          "text": "将整数乘回步长，得到一点二五、负零点七五、零点五。再改小步长：一点二三会需要整数十，超过上限七，只能重建为零点八七五。档位更细，却可能因为范围不足而产生更大误差。"
         }
       ],
       "closing": "量化不是统一少写几位小数，速度与质量要回实际任务比较。接着看多卡通信。",
       "guidance": [],
-      "spoken_characters": 317,
-      "estimated_speech_seconds": 86.45454545454545,
+      "spoken_characters": 318,
+      "estimated_speech_seconds": 86.72727272727273,
       "language": "zh-CN"
     },
     "gpu-interconnect": {
@@ -23499,9 +23499,9 @@
         },
         {
           "step": 2,
-          "label": "互联提供数据通路",
+          "label": "互联建立数据通路",
           "action": "下一步，沿设备间连线指一遍。",
-          "text": "NVLink 是 GPU 互联技术之一，设备借助通路交换数据。跨机器还涉及机间网络。四张二十四 GB 卡连起来，也不代表任意程序自动得到一块无差别的九十六 GB 显存。"
+          "text": "NVLink 是 GPU 互联技术之一，设备借助通路交换数据。跨机器还涉及机间网络。四张二十四 GB 卡连起来，也并不表示任意程序自动得到一块无差别的九十六 GB 显存。"
         },
         {
           "step": 3,
@@ -23512,8 +23512,8 @@
       ],
       "closing": "多卡需要软件配合。接着看集群怎样放服务，引擎怎样生成。",
       "guidance": [],
-      "spoken_characters": 295,
-      "estimated_speech_seconds": 80.45454545454545,
+      "spoken_characters": 296,
+      "estimated_speech_seconds": 80.72727272727273,
       "language": "zh-CN"
     },
     "cluster-engine-path": {
@@ -23523,13 +23523,13 @@
       "page_id": "ai-clusters-engines",
       "start": 89,
       "minutes": 3,
-      "opening": "把计算机联网并统一管理，就形成集群；其中一台机器叫节点。Kubernetes 和推理引擎分别工作在不同层，不能把它们混成同一个动作。",
+      "opening": "将计算机联网并统一管理，就形成集群。其中一台机器叫节点。Kubernetes 和推理引擎分别工作在不同层，不能将它们混成同一个动作。",
       "steps": [
         {
           "step": 1,
           "label": "认识集群与节点",
           "action": "播放第 1 步，指向资源要求和两个节点。",
-          "text": "服务声明需要设备和显存，集群根据可用资源安排运行位置。图里一个节点有可用设备，另一个已有工作。先看资源能不能满足，再决定把服务放在哪里。"
+          "text": "服务声明需要设备和显存，集群根据可用资源安排运行位置。图里一个节点有可用设备，另一个已有工作。先看资源能不能满足，再决定将服务放在哪里。"
         },
         {
           "step": 2,
@@ -23541,13 +23541,13 @@
           "step": 3,
           "label": "引擎加载并计算",
           "action": "下一步，指向节点内部的引擎。",
-          "text": "推理引擎加载模型参数，使用 GPU 执行计算，还会组织请求、缓存和通信。模型定义数值计算，引擎把它变成可以持续执行的服务过程。"
+          "text": "推理引擎加载模型参数，使用 GPU 执行计算，还会组织请求、缓存和通信。模型定义数值计算，引擎将它变成可以持续执行的服务过程。"
         },
         {
           "step": 4,
           "label": "生成时复用前文记录",
           "action": "下一步，先看 A/B/C，再看缓存和新 D。",
-          "text": "先处理输入 A、B、C，这一阶段叫 Prefill；随后逐步生成叫 Decode。已有位置不能回看未来新生成的 D，所以部分旧记录可以保存复用。生成 E 时仍要读取 A、B、C 的缓存，并处理新的 D。缓存节省重复计算，不是把前文丢掉。"
+          "text": "先处理输入 A、B、C，这一阶段叫 Prefill。随后逐步生成叫 Decode。已有位置不能回看未来新生成的 D，所以部分旧记录可以保存复用。生成 E 时仍要读取 A、B、C 的缓存，并处理新的 D。缓存节省重复计算，不是将前文丢掉。"
         }
       ],
       "closing": "放置服务、加载模型、处理输入和逐步生成已经接起来了。服务真正运行后，下一页从一个用户的等待时间开始测量。",
@@ -23563,7 +23563,7 @@
       "page_id": "ai-metrics",
       "start": 92,
       "minutes": 2,
-      "opening": "用户点发送以后有两种等待：多久开始出现第一个 Token，以及多久整段回答完成。先把起止点画在同一条线上。",
+      "opening": "用户点发送以后有两种等待：多久开始出现第一个 Token，以及多久整段回答完成。先将起止点画在同一条线上。",
       "steps": [
         {
           "step": 1,
@@ -23581,7 +23581,7 @@
           "step": 3,
           "label": "继续生成",
           "action": "下一步，沿后续生成区间移动。",
-          "text": "第一个出来后，回答还在继续生成。这里后续部分又用了两秒。开始出字很快，不代表长回答很快就能结束。"
+          "text": "第一个出来后，回答还在继续生成。这里后续部分又用了两秒。开始出字很快，并不表示长回答很快就能结束。"
         },
         {
           "step": 4,
@@ -23592,8 +23592,8 @@
       ],
       "closing": "这条线只看一个请求。系统同时服务很多人时，还要统计所有请求在一段时间内合计产出了多少，这就是吞吐。",
       "guidance": [],
-      "spoken_characters": 319,
-      "estimated_speech_seconds": 87,
+      "spoken_characters": 320,
+      "estimated_speech_seconds": 87.27272727272728,
       "language": "zh-CN"
     },
     "aggregate-throughput-batching": {
@@ -23615,19 +23615,19 @@
           "step": 2,
           "label": "逐轮计算两种调度",
           "action": "下一步，比较第 3 轮的槽位。",
-          "text": "固定批次先一起跑 A 和 B。A 第二轮结束后，空位仍等 B；连续批处理则让 C 第三轮补进来。之后新空位再由 D 使用。减少空等，就有机会更早做完相同工作。"
+          "text": "固定批次先一起跑 A 和 B。A 第二轮结束后，空位仍等 B。连续批处理则让 C 第三轮补进来。之后新空位再由 D 使用。减少空等，就有机会更早做完相同工作。"
         },
         {
           "step": 3,
           "label": "比较完成轮数",
           "action": "下一步，比较总轮数与 B 的结束轮数。",
-          "text": "固定批次要七轮，连续批处理要六轮。但 B 在两边都是第四轮结束，所以总吞吐改善，不等于每位用户都同样变快。真实结果还受输入、请求到达和设备限制影响，需要同时测延迟与吞吐。"
+          "text": "固定批次要七轮，连续批处理要六轮。但 B 在两边都是第四轮结束，所以总吞吐改善，不等同于每位用户都同样变快。真实结果还受输入、请求到达和设备限制影响，需要同时测延迟与吞吐。"
         }
       ],
       "closing": "这只是一个调度例子。持续运行还要有电力、散热、网络和引擎一起支撑。",
       "guidance": [],
-      "spoken_characters": 326,
-      "estimated_speech_seconds": 88.90909090909092,
+      "spoken_characters": 327,
+      "estimated_speech_seconds": 89.18181818181819,
       "language": "zh-CN"
     },
     "factory-input-output": {
@@ -23637,7 +23637,7 @@
       "page_id": "ai-token-factory",
       "start": 96,
       "minutes": 2,
-      "opening": "Token 工厂比喻把资源持续转换成模型服务输出的整条链。",
+      "opening": "Token 工厂比喻将资源持续转换成模型服务输出的整条链。",
       "steps": [
         {
           "step": 1,
@@ -23655,13 +23655,13 @@
           "step": 3,
           "label": "模型服务",
           "action": "下一步，指向模型服务。",
-          "text": "模型参数由推理引擎加载，服务把用户请求组织成实际计算。前面讲过的批处理、缓存和通信，都发生在这一层与硬件的配合中。"
+          "text": "模型参数由推理引擎加载，服务将用户请求组织成实际计算。前面讲过的批处理、缓存和通信，都发生在这一层与硬件的配合中。"
         },
         {
           "step": 4,
           "label": "持续产出",
           "action": "下一步，沿输出箭头看持续产出。",
-          "text": "最后看到的产出可以是 Token、图像或其他结果。讨论效率要说明工作负载和完成质量，再看在时间、设备和能耗条件下产出多少，不能只把所有输出数量混成一个排名。"
+          "text": "最后看到的产出可以是 Token、图像或其他结果。讨论效率要说明工作负载和完成质量，再看在时间、设备和能耗条件下产出多少，不能只将所有输出数量混成一个排名。"
         }
       ],
       "closing": "资源与指标都有了含义。接下来依据实际任务，选择模型和工具链。",
@@ -23689,13 +23689,13 @@
           "step": 2,
           "label": "运行完整候选系统",
           "action": "下一步，指向完整候选系统。",
-          "text": "再运行模型和工具链的完整组合。能装下权重还不够，长上下文、并发、缓存和设备速度都会影响使用。“能跑的最大模型”可以作为筛选思路，却不是最终答案；较小模型也可能更适合某个任务。"
+          "text": "再运行模型和工具链的完整组合。能装下权重还不够，长上下文、并发、缓存和设备速度都会影响使用。“能跑的最大模型”可以作为筛选思路，却不是最终答案。较小模型也可能更适合某个任务。"
         },
         {
           "step": 3,
           "label": "逐项核对，再汇总",
           "action": "下一步，逐项核对结果。",
-          "text": "除了完成率，还记录错误、首个输出等待、总时间、用量和重复运行的稳定性。自动指标适合可精确核对的部分，开放写作或视觉结果还要有明确判断标准。Benchmark 提供参考，自己的任务集说明本地适配。"
+          "text": "除了完成率，还记录错误、首个输出等待、总时间、用量和重复运行的稳定性。自动指标适合可精确核对的部分，开放写作或视觉结果还要有明确判断标准。Benchmark 给出参考，自己的任务集说明本地适配。"
         }
       ],
       "closing": "规模里还有总参数和激活参数两个口径。下一页打开 MoE。",
@@ -23734,8 +23734,8 @@
         {
           "step": 4,
           "label": "下一 Token 可以换路线",
-          "action": "下一步，把 Token 选择切换为 B。",
-          "text": "B 会选另外两位专家，组合结果也变了。以 Qwen3.6-35B-A3B 为例，35B 是总参数，A3B 是激活口径。完整 35B 按统一十六位粗算约七十 GB；八位约三十五 GB，四位约十七点五 GB，运行还需额外空间。不能只用 3B 计算总权重。"
+          "action": "下一步，将 Token 选择切换为 B。",
+          "text": "B 会选另外两位专家，组合结果也变了。以 Qwen3.6-35B-A3B 为例，35B 是总参数，A3B 是激活口径。完整 35B 按统一十六位粗算约七十 GB。八位约三十五 GB，四位约十七点五 GB，运行还需额外空间。不能只用 3B 计算总权重。"
         }
       ],
       "closing": "少激活解决部分计算问题，完整权重仍要考虑存储。选型还需要确认模型接受什么输入、产生什么输出。",
@@ -23772,7 +23772,7 @@
           "text": "视频模型输出视频序列，要检查它支持哪些参考素材。公司可以有多个不同系列。"
         }
       ],
-      "closing": "实际工作还要把模型接进合适的框架。",
+      "closing": "实际工作还要将模型接进合适的框架。",
       "guidance": [],
       "spoken_characters": 125,
       "estimated_speech_seconds": 34.09090909090909,
@@ -23785,19 +23785,19 @@
       "page_id": "ai-agent-systems",
       "start": 104,
       "minutes": 2,
-      "opening": "把框架记成 A、B，模型记成 X、Y，比较完整组合。",
+      "opening": "将框架记成 A、B，模型记成 X、Y，比较完整组合。",
       "steps": [
         {
           "step": 1,
           "label": "先固定一对组合",
           "action": "播放第 1 步，指向 A+X。",
-          "text": "Codex CLI 是编程 Agent 软件，GPT、Opus 是模型家族。框架组织工具和循环，模型生成提议。图是比较设计，不代表产品支持任意互换。"
+          "text": "Codex CLI 是编程 Agent 软件，GPT、Opus 是模型家族。框架组织工具和循环，模型生成提议。图是比较设计，并不表示产品支持任意互换。"
         },
         {
           "step": 2,
           "label": "固定框架，更换模型",
           "action": "下一步，指出只改变 X→Y。",
-          "text": "固定 A 换模型，观察模型差异。训练可能让模型习惯特定工具格式；read_file(path) 和 open_document(file) 是不同接口，需要适配参数与结果。"
+          "text": "固定 A 换模型，观察模型差异。训练可能让模型习惯特定工具格式。read_file(path) 和 open_document(file) 是不同接口，需要适配参数与结果。"
         },
         {
           "step": 3,
@@ -23806,10 +23806,10 @@
           "text": "固定 X 换框架，观察上下文与执行组织。Kimi Code 与 K2.5 分别是应用和模型版本，搭配会变。说 DeepSeek harness，也要继续找实际工具和工作流程。"
         }
       ],
-      "closing": "两个因素同时变化，不能把提升只归给模型。接着看框架具体承担什么工作。",
+      "closing": "两个因素同时变化，不能将提升只归给模型。接着看框架具体承担什么工作。",
       "guidance": [],
-      "spoken_characters": 307,
-      "estimated_speech_seconds": 83.72727272727273,
+      "spoken_characters": 308,
+      "estimated_speech_seconds": 84,
       "language": "zh-CN"
     },
     "harness-responsibilities": {
@@ -23846,10 +23846,10 @@
           "text": "结果进入下一轮，并保存任务进度。简单任务可能只需一次调用，复杂任务才需要更多组织。"
         }
       ],
-      "closing": "厚度不等于质量，接着比较真正完成的交付。",
+      "closing": "厚度不等同于质量，接着比较真正完成的交付。",
       "guidance": [],
-      "spoken_characters": 124,
-      "estimated_speech_seconds": 33.81818181818181,
+      "spoken_characters": 125,
+      "estimated_speech_seconds": 34.09090909090909,
       "language": "zh-CN"
     },
     "pair-comparison": {
@@ -23893,22 +23893,22 @@
       "page_id": "ai-work-coding",
       "start": 108,
       "minutes": 2,
-      "opening": "任务是把价格从小到大排。输入二十、一百、三，正确结果应该是三、二十、一百。我们用一个常见程序细节，看为什么生成以后还要执行。",
+      "opening": "任务是将价格从小到大排。输入二十、一百、三，正确结果应该是三、二十、一百。我们用一个常见程序细节，看为什么生成以后还要执行。",
       "steps": [
         {
           "step": 1,
           "label": "描述任务",
           "action": "播放第 1 步，读目标与输入数组。",
-          "text": "自然语言说明目标，模型把它转成程序。目标听起来很简单，却仍要由具体语言的规则执行，不能只看代码里有没有一个叫 sort 的函数。"
+          "text": "自然语言说明目标，模型将它转成程序。目标听起来很简单，却仍要由具体语言的规则执行，不能只看代码里有没有一个叫 sort 的函数。"
         },
         {
           "step": 2,
           "label": "生成并运行",
-          "action": "下一步；先运行默认排序，再运行数字排序。",
-          "text": "JavaScript 默认排序会按字符串比较，所以结果是一百、二十、三：它先比较开头的字符一、二、三。给出数值比较函数 a−b 后，才按数值关系得到三、二十、一百。这里的关键反馈是实际运行结果。编程助手要读相关文件、修改程序、运行用例，再根据输出继续判断；一段看起来合理的答案，还不能代替这些动作。"
+          "action": "下一步。先运行默认排序，再运行数字排序。",
+          "text": "JavaScript 默认排序会按字符串比较，所以结果是一百、二十、三：它先比较开头的字符一、二、三。给出数值比较函数 a−b 后，才按数值关系得到三、二十、一百。这里的关键反馈是实际运行结果。编程助手要读相关文件、修改程序、运行用例，再根据输出继续判断。一段看起来合理的答案，还不能代替这些动作。"
         }
       ],
-      "closing": "代码任务可以用执行和测试提供反馈。科学任务也能使用模型，但还需要科学计算、实验和测量来检验预测。",
+      "closing": "代码任务可以用执行和测试给出反馈。科学任务也能使用模型，但还需要科学计算、实验和测量来检验预测。",
       "guidance": [],
       "spoken_characters": 323,
       "estimated_speech_seconds": 88.0909090909091,
@@ -23967,7 +23967,7 @@
           "step": 2,
           "label": "转录",
           "action": "下一步，指向转录。",
-          "text": "语音识别把声音变成原文。"
+          "text": "语音识别将声音变成原文。"
         },
         {
           "step": 3,
@@ -23979,7 +23979,7 @@
           "step": 4,
           "label": "接到工作里",
           "action": "下一步，指向任务系统。",
-          "text": "软件再写入任务；相对日期要结合会议日期。人的工作从复制回答，转为核对交付。"
+          "text": "软件再写入任务。相对日期要结合会议日期。人的工作从复制回答，转为核对交付。"
         }
       ],
       "closing": "价值要看总时间、资源和返工，不能只看回答是否惊艳。",
@@ -24001,13 +24001,13 @@
           "step": 1,
           "label": "物理基础",
           "action": "播放第 1 步，指向物理基础。",
-          "text": "芯片、电力、散热和网络提供物理基础。"
+          "text": "芯片、电力、散热和网络给出物理基础。"
         },
         {
           "step": 2,
           "label": "模型与服务",
           "action": "下一步，指向模型与服务。",
-          "text": "Kimi、DeepSeek、智谱等，要区分公司、具体模型和服务；编程能力也要看版本。"
+          "text": "Kimi、DeepSeek、智谱等，要区分公司、具体模型和服务。编程能力也要看版本。"
         },
         {
           "step": 3,
@@ -24035,7 +24035,7 @@
       "page_id": "ai-platform-place",
       "start": 114,
       "minutes": 1,
-      "opening": "最后把 LunaNexa 放回整条链。",
+      "opening": "最后将 LunaNexa 放回整条链。",
       "steps": [
         {
           "step": 1,
@@ -24069,17 +24069,17 @@
       "page_id": "ai-platform-place",
       "start": 115,
       "minutes": 5,
-      "opening": "现在用五分钟处理问题。可以从一个具体例子开始：你想让系统做什么，它看到了什么，哪一步还需要解释？我们把问题放回模型、应用或计算这三层。",
+      "opening": "现在用五分钟处理问题。可以从一个具体例子开始：你想让系统做什么，它看到了什么，哪一步还需要解释？我们将问题放回模型、应用或计算这三层。",
       "steps": [],
-      "closing": "今天先讲到这里。会后可以按课程目录回到对应概念，看同一张图的分步演示和书页里的计算。判断一个新工具时，也可以沿输入、模型、工具、执行和结果把它拆开。",
+      "closing": "今天先讲到这里。会后可以按课程目录回到对应概念，看同一张图的分步演示和书页里的计算。判断一个新工具时，也可以沿输入、模型、工具、执行和结果将它拆开。",
       "guidance": [
         {
-          "action": "先等待听众提问，至少留出 10 秒；问题多时优先澄清概念。",
+          "action": "先等待听众提问，至少留出 10 秒。问题多时优先澄清概念。",
           "text": "我先听一个具体问题。可以直接指出你刚才在哪张图、哪一个箭头上没有跟上。"
         },
         {
           "action": "如果暂时无人提问，用这句话引出训练与上下文的区别。",
-          "text": "比如，把一份新文件放进去以后能回答，为什么不等于重新训练？因为文件成为这次输入，已有参数在使用它；真正继续训练才会更新参数。"
+          "text": "比如，将一份新文件放进去以后能回答，为什么不等同于重新训练？因为文件成为这次输入，已有参数在使用它。真正继续训练才会更新参数。"
         },
         {
           "action": "若有人混淆 Agent 与 MoE，使用这段回答。",
@@ -24090,8 +24090,8 @@
           "text": "先固定任务和完成条件，再比较正确性、时间、用量和工具执行结果。一个榜单分数、一个参数规模，或者一段好看的演示，都不足以替代这次任务的完整比较。"
         },
         {
-          "action": "在总课时第 119 分钟左右收束；更多细节回到目录，不临时开新章节。",
-          "text": "如果还有问题，我们可以先把它对应到课程里的具体章节，保留需要继续核对的材料。这里先把已经讲过的关系连清楚。"
+          "action": "在总课时第 119 分钟左右收束。更多细节回到目录，不临时开新章节。",
+          "text": "如果还有问题，我们可以先将它对应到课程里的具体章节，保留需要继续核对的材料。这里先将已经讲过的关系连清楚。"
         }
       ],
       "spoken_characters": 141,
@@ -24102,7 +24102,7 @@
   "speaking_script": {
     "language": "zh-CN",
     "page_count": 48,
-    "spoken_characters": 15084,
+    "spoken_characters": 15094,
     "animation_steps": 149,
     "html": "./ai-speaker-script.html",
     "markdown": "./ai-speaker-script.md"

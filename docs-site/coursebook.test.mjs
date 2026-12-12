@@ -500,7 +500,7 @@ test("access journeys keep private approval separate from trial and commercial r
   assert.match(english, /Registration creates an identity, not machine access/);
   assert.match(chinese, /注册只建立身份，不自动授予机器访问权/);
   assert.match(english, /do not certify/);
-  assert.match(chinese, /不代表某一安装环境已通过/);
+  assert.match(chinese, /并不说明某一安装环境已通过/);
 });
 
 test("published source digests match the retained review snapshot", async () => {
