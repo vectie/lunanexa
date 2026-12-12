@@ -10,6 +10,7 @@ fn company_model_action_fixture(
     can_stop: true,
     ready: state == "Running",
     context_window_tokens: None,
+    restore_model_alias: None,
     transition: None,
   }
 }
@@ -25,6 +26,7 @@ test "a lost or conflicting model action blocks only its service until a fresh o
     let failure = Some({
       service_id: running.service_id,
       expected_state: "Stopped",
+      expected_model: None,
       kind: company_model_action_failure_kind(error),
     })
     for observed in [false, true] {
@@ -55,6 +57,7 @@ test "a lost or conflicting model action blocks only its service until a fresh o
   let start = Some({
     service_id: running.service_id,
     expected_state: "Running",
+    expected_model: None,
     kind: Unconfirmed,
   })
   let starting = { ..running, ready: false, }
@@ -90,6 +93,7 @@ test "a permission denial keeps freshly observed service status without presenti
   let failure = Some({
     service_id: running.service_id,
     expected_state: "Stopped",
+    expected_model: None,
     kind: company_model_action_failure_kind(
       "HTTP 403 OrganizationAdministratorRequired",
     ),

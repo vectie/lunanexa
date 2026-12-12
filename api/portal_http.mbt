@@ -530,36 +530,37 @@ async fn ApiService::handle_enterprise_portal(
       json_reply(
         200,
         Json(
-          access
-          .views_for_subject(
-            view.membership.tenant_ref,
-            subject_ref,
-            organization_id=view.membership.organization_id,
-            membership_id=view.membership.membership_id,
-            include_unbound~,
-          )
-          .map(key => {
-            if (
-                private_access &&
-                self.private_model_key_scope(
-                  view.membership.tenant_ref,
-                  key.allowed_models,
-                  company_models~,
-                )
-              ) ||
-              (
-                key.maximum_requests == 0L &&
-                self.shared_trial_text_key_scope(
-                  view.membership.organization_id,
-                  view.membership.tenant_ref,
-                  key.allowed_models,
-                )
-              ) {
-              { ..key, maximum_requests: 0L, }
-            } else {
-              key
+          [
+            for
+              key in access.views_for_subject(
+                view.membership.tenant_ref,
+                subject_ref,
+                organization_id=view.membership.organization_id,
+                membership_id=view.membership.membership_id,
+                include_unbound~,
+              ) => {
+              if (
+                  private_access &&
+                  self.private_model_key_scope(
+                    view.membership.tenant_ref,
+                    key.allowed_models,
+                    company_models~,
+                  )
+                ) ||
+                (
+                  key.maximum_requests == 0L &&
+                  self.shared_trial_text_key_scope(
+                    view.membership.organization_id,
+                    view.membership.tenant_ref,
+                    key.allowed_models,
+                  )
+                ) {
+                { ..key, maximum_requests: 0L, }
+              } else {
+                key
+              }
             }
-          }),
+          ],
         ),
       )
     }
@@ -715,20 +716,18 @@ async fn ApiService::handle_enterprise_portal(
           }) => Some(value)
         _ => None
       }
-      let unlimited_requests = (
-          private_access &&
-          self.private_model_key_scope(
-            view.membership.tenant_ref,
-            intent.allowed_models,
-            company_models=self
-              .company_active_models(
-                view.membership.tenant_ref,
-                view.membership.organization_id,
-              )
-              .map(value => value.1.model_alias),
-          )
+      let unlimited_requests = self.unmetered_company_key_scope(
+          view.membership.organization_id,
+          view.membership.tenant_ref,
+          intent.allowed_models,
+          private_access~,
+          company_models=self
+            .company_active_models(
+              view.membership.tenant_ref,
+              view.membership.organization_id,
+            )
+            .map(value => value.1.model_alias),
         ) ||
-        shared_trial_access ||
         trial_authority.map_or(false, value => value.maximum_requests == 0L)
       if intent.maximum_requests == 0L && !unlimited_requests {
         return api_error(
@@ -896,14 +895,16 @@ async fn ApiService::handle_enterprise_portal(
       })
     }
     (Post, _) if path.has_prefix("/v1/portal/self/api-keys/") &&
-      path.has_suffix(":secret") => {
+      (path.has_suffix(":secret") || path.has_suffix(":test")) => {
       guard self.access_store is Some(access) else {
         return api_error(
           503, "AccessStoreUnavailable", "API key state is unavailable", true,
         )
       }
+      let probe = path.has_suffix(":test")
+      let suffix = if probe { ":test" } else { ":secret" }
       let key_id = path["/v1/portal/self/api-keys/".length():path.length() -
-      ":secret".length()].to_owned()
+      suffix.length()].to_owned()
       let view = try
         portal_view_for_request(portal, subject_ref, headers)
       catch {
@@ -937,6 +938,9 @@ async fn ApiService::handle_enterprise_portal(
           credential.membership_id,
         ) {
         return key_secret_unavailable()
+      }
+      if probe {
+        return self.test_company_api_key(secret, credential)
       }
       json_reply(200, { "key_id": key_id, "secret": secret })
     }

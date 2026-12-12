@@ -88,12 +88,7 @@ async test "both portals report only accepted runtime progress and settle on mat
   }
   assert_eq(read(true).get("transition"), None)
   assert_eq(read(false).get("transition"), None)
-  let start = service.handle(
-    Post,
-    operations + "/" + id + ":start",
-    operator,
-    "{}",
-  )
+  let start = service.handle(Post, customer + "/" + id + ":start", admin, "{}")
   assert_eq(start.status, 200, msg=start.body)
   guard @json.parse(start.body) is { "transition": event, "ready": false, .. } &&
     event is { "kind": "Starting", "deadline_unix_ms": String(_), .. } else {
@@ -141,8 +136,8 @@ async test "both portals report only accepted runtime progress and settle on mat
   action_state.val = "Unknown"
   let rejected = service.handle(
     Post,
-    operations + "/" + id + ":start",
-    operator,
+    customer + "/" + id + ":start",
+    admin,
     "{}",
   )
   assert_eq(rejected.status, 409, msg=rejected.body)
@@ -150,13 +145,19 @@ async test "both portals report only accepted runtime progress and settle on mat
   assert_eq(deployments.service(id).unwrap().observed, Unknown)
 
   action_state.val = "Partial"
-  let retry = service.handle(
+  let retry = service.handle(Post, customer + "/" + id + ":start", admin, "{}")
+  assert_eq(retry.status, 200, msg=retry.body)
+  assert_true(read(true).get("transition") is Some({ "kind": "Starting", .. }))
+  observed.val = "Stopped"
+  service.reconcile_model_services()
+  assert_eq(read(true).get("transition"), None)
+  let retry_after_stop = service.handle(
     Post,
-    operations + "/" + id + ":start",
-    operator,
+    customer + "/" + id + ":start",
+    admin,
     "{}",
   )
-  assert_eq(retry.status, 200, msg=retry.body)
+  assert_eq(retry_after_stop.status, 200)
   assert_true(read(true).get("transition") is Some({ "kind": "Starting", .. }))
   observed.val = "Running"
   service.reconcile_model_services()

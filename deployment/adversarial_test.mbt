@@ -72,6 +72,7 @@ fn adversarial_intent() -> @deployment.ModelServiceIntent {
     lease_duration_ms: 60000L,
     promote_when_ready: false,
     topology_profile: None,
+    target_node_id: None,
   }
 }
 

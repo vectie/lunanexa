@@ -789,6 +789,7 @@ async test "exclusive lease also blocks one-click deployment planning" {
     lease_duration_ms: 60000L,
     promote_when_ready: false,
     topology_profile: None,
+    target_node_id: None,
   }
   let plan_reply = service.handle(
     Post,

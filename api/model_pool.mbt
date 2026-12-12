@@ -282,7 +282,17 @@ async fn ApiService::prepare_model_pool(
   }) else {
     raise Failure("selected model is no longer approved")
   }
+  let assignments = self.store.assignments()
   for target in pool.selected_targets() {
+    if assignments.any(assignment => {
+        assignment.node_id == target.node_id &&
+        assignment.resources.accelerator_count > 0 &&
+        assignment.lease_expires_unix_ms > now
+      }) {
+      raise Failure(
+        "stop the managed deployment on the selected node before preparing the legacy pool",
+      )
+    }
     if self.exclusive_lease_store is Some(leases) &&
       leases.node_blocks_managed_placement(target.node_id) {
       raise Failure("a pool node has an active exclusive lease")
@@ -303,7 +313,6 @@ async fn ApiService::prepare_model_pool(
       raise Failure("selected agents must be ready for cache preparation")
     }
   }
-  let assignments = self.store.assignments()
   let mut generation = 1L
   for a in assignments {
     generation = generation.max(a.generation + 1L)
@@ -313,8 +322,15 @@ async fn ApiService::prepare_model_pool(
   }
   for target in pool.selected_targets() {
     let id = "pool-cache-" + target.node_id
+    let epoch = self.store.controller_epoch()
+    let observed_generation = heartbeats
+      .iter()
+      .find_first(beat => beat.node_id == target.node_id)
+      .map_or(0L, beat => beat.observed_generation)
     if assignments.any(a => {
         a.assignment_id == id &&
+        a.controller_epoch == epoch &&
+        a.generation >= observed_generation &&
         a.artifact.digest == selection.artifact.digest &&
         a.lease_expires_unix_ms > now + 43200000L
       }) {
@@ -359,7 +375,7 @@ async fn ApiService::prepare_model_pool(
         allow_training_reuse: false,
       },
       generation,
-      controller_epoch: self.store.controller_epoch(),
+      controller_epoch: epoch,
       lease_expires_unix_ms: now + 86400000L,
       group: None,
       reservation: None,
@@ -557,4 +573,19 @@ async fn ApiService::handle_model_pool(
     "pool:\{pool.generation()}",
   )
   json_reply(200, self.model_pool_view(pool))
+}
+
+///|
+/// A legacy pool prewarm must not outrank a signed GPU runtime on the same
+/// node. Retain its artifact files and controller record for later reuse.
+fn node_assignments_for_reconciliation(
+  assignments : Array[@contracts.DesiredAssignment],
+) -> Array[@contracts.DesiredAssignment] {
+  if assignments.any(assignment => assignment.resources.accelerator_count > 0) {
+    assignments.filter(assignment => {
+      assignment.runtime.name != "lunanexa-artifact-preparation"
+    })
+  } else {
+    assignments
+  }
 }

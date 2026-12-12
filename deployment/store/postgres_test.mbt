@@ -40,6 +40,7 @@ async test "deployment catalog and operations restore from PostgreSQL" {
       verified_instance_id: None,
     }),
     retiring: None,
+    restore_requested_unix_ms: None,
   }
   store.save_company_model_rollout(
     store.company_model_rollout(service.service_id),

@@ -28,7 +28,8 @@ extern "js" fn trial_api_test_promise(
   #|     if (!models.ok) throw new Error('model list rejected');
   #|     const listing = await models.json();
   #|     if (!Array.isArray(listing.data) || !listing.data.some(item => item.id === model)) throw new Error('model not listed');
-  #|     const response = await fetch(new URL('/trial/v1/chat/completions', location.origin), {
+  #|     const chatUrl = new URL('/trial/v1/chat/completions', location.origin);
+  #|     const response = await fetch(chatUrl, {
   #|       method: 'POST', credentials: 'omit', redirect: 'error', cache: 'no-store', signal: controller.signal,
   #|       headers: {'Authorization': 'Bearer ' + secret, 'Content-Type': 'application/json'},
   #|       body: JSON.stringify({model, messages:[{role:'user',content:'请用一句话介绍你能如何帮助创业团队。'}], max_tokens:512, stream:false})
@@ -40,7 +41,7 @@ extern "js" fn trial_api_test_promise(
   #|     const safeCount = x => Number.isSafeInteger(x) && x >= 0 && x <= 100000000 ? x : 0;
   #|     const clean = typeof content === 'string' ? content.split(secret).join('[redacted]').slice(0,2000) : '';
   #|     if (!clean.trim()) throw new Error('empty completion');
-  #|     const streamed = await fetch(new URL('/trial/v1/chat/completions', location.origin), {
+  #|     const streamed = await fetch(chatUrl, {
   #|       method:'POST', credentials:'omit', redirect:'error', cache:'no-store', signal:controller.signal,
   #|       headers:{'Authorization':'Bearer ' + secret, 'Content-Type':'application/json'},
   #|       body:JSON.stringify({model, messages:[{role:'user',content:'请用一句话介绍你能如何帮助创业团队。'}], max_tokens:512, stream:true, stream_options:{include_usage:true}})
@@ -132,42 +133,100 @@ fn saved_trial_api_test_command(
   model : AppModel,
   key_id : String,
   emit : @rabbita.Emit[AppMessage],
+  company~ : Bool = false,
 ) -> (AppModel, @rabbita.Cmd) {
   guard !model.demo_mode &&
     !model.portal.loading &&
-    !@enterprise_ui.api_key_revocation_unverified(model.portal, key_id) &&
-    model.portal.trial is Some(trial) &&
-    trial.api_key_id == Some(key_id) &&
-    trial.revoked_unix_ms is None &&
-    trial.expires_unix_ms > current_unix_ms() &&
-    trial.allowed_models is [model_alias] else {
+    !@enterprise_ui.api_key_revocation_unverified(model.portal, key_id) else {
     return (model, @rabbita.none)
   }
-  let next = {
-    ..model,
-    portal: model.portal.update(TestSavedTrialApiKey(key_id)),
+  let now = current_unix_ms()
+  let (models, message) = if company {
+    guard model.portal.membership is Some(membership) &&
+      model.portal.api_keys
+      .iter()
+      .find_first(key => {
+        key.key_id == key_id &&
+        key.organization_id == Some(membership.organization_id) &&
+        key.tenant_ref == membership.tenant_ref &&
+        key.subject_ref == membership.subject_ref &&
+        key.revoked_unix_ms is None &&
+        key.expires_unix_ms > now &&
+        key.allowed_models.length() == 2 &&
+        key.scopes.contains(ModelList) &&
+        key.scopes.contains(Inference)
+      })
+      is Some(key) else {
+      return (model, @rabbita.none)
+    }
+    (key.allowed_models, @enterprise_ui.TestSavedCompanyApiKey(key_id))
+  } else {
+    guard model.portal.trial is Some(trial) &&
+      trial.api_key_id == Some(key_id) &&
+      trial.revoked_unix_ms is None &&
+      trial.expires_unix_ms > now &&
+      trial.allowed_models is [model_alias] else {
+      return (model, @rabbita.none)
+    }
+    ([model_alias], @enterprise_ui.TestSavedTrialApiKey(key_id))
   }
+  let next = { ..model, portal: model.portal.update(message), }
   let command = @rabbita.perform(
     result => emit(scoped_outcome(model, result)),
     async fn() noraise {
       let result = try {
-        let reply = model.request(
-          "POST",
-          "/v1/portal/self/api-keys/" + key_id + ":secret",
-          body="{}",
-        )
-        let key : SavedApiKeySecret = @json.from_json(@json.parse(reply))
-        guard key.key_id == key_id &&
-          key.secret.has_prefix("lnx_") &&
-          key.secret.length() == 68 else {
-          raise Failure("invalid saved key")
+        let path = "/v1/portal/self/api-keys/" + key_id
+        let locale = model.portal.locale
+        if company {
+          let reply = model.request(
+            "POST",
+            path + ":test",
+            body="{}",
+            timeout_ms=55000,
+          )
+          match @json.parse(reply) {
+            { "ok": true, "models": Array(verified), .. } if verified ==
+              models.map(name => Json(name)) =>
+              Ok(
+                portal_copy(
+                  locale, "Both models passed model listing, chat and streaming.",
+                  "两个模型的列表、普通推理和流式推理均已通过。",
+                ),
+              )
+            {
+              "ok": false,
+              "stage": String(stage),
+              "status": Number(status, ..),
+              "model": String(name),
+              ..
+            } => {
+              let check = match stage {
+                "models" => portal_copy(locale, "Model list", "模型列表")
+                "completion" => portal_copy(locale, "Chat", "普通推理")
+                _ => portal_copy(locale, "Streaming", "流式推理")
+              }
+              let status = status.to_int()
+              let detail = if status > 0 {
+                "HTTP \{status}"
+              } else {
+                trial_api_error_hint(status, locale)
+              }
+              Err("\{name} \{check} · \{detail}")
+            }
+            _ => raise Failure("invalid test receipt")
+          }
+        } else {
+          let reply = model.request("POST", path + ":secret", body="{}")
+          let key : SavedApiKeySecret = @json.from_json(@json.parse(reply))
+          guard key.key_id == key_id &&
+            key.secret.has_prefix("lnx_") &&
+            key.secret.length() == 68 else {
+            raise Failure("invalid saved key")
+          }
+          let value = trial_api_test_promise(key.secret, models[0]).wait()
+          let text : String = value.cast()
+          trial_api_test_summary(@json.from_json(@json.parse(text)), locale)
         }
-        let value = trial_api_test_promise(key.secret, model_alias).wait()
-        let text : String = value.cast()
-        trial_api_test_summary(
-          @json.from_json(@json.parse(text)),
-          model.portal.locale,
-        )
       } catch {
         _ =>
           Err(

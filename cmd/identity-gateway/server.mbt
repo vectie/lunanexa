@@ -579,21 +579,36 @@ fn enterprise_machine_request_allowed(
   path : String,
   headers : @http.Headers,
 ) -> Bool {
-  if audience != Enterprise ||
-    header(headers, "Origin") is Some(_) ||
+  if audience != Enterprise {
+    return false
+  }
+  let public_chat = (method_ == Get && path == "/v1/models") ||
+    (method_ == Post && path == "/v1/chat/completions")
+  let authorization = header(headers, "Authorization")
+  // Desktop HTTP stacks can attach browser metadata. These exact routes
+  // use an explicit scoped key and forward no browser cookie or identity.
+  if public_chat &&
+    header(headers, "Cookie") is None &&
+    authorization is Some(value) &&
+    value.has_prefix("Bearer lnx_") &&
+    value.length() == 75 {
+    return true
+  }
+  if header(headers, "Origin") is Some(_) ||
     header(headers, "Referer") is Some(_) ||
-    header(headers, "Sec-Fetch-Site") is Some(_) ||
     header(headers, "Sec-Fetch-Mode") is Some(_) ||
-    header(headers, "Sec-Fetch-Dest") is Some(_) {
+    header(headers, "Sec-Fetch-Site") is Some(_) ||
+    header(headers, "Sec-Fetch-Dest") is Some(_) ||
+    header(headers, "Sec-Fetch-User") is Some(_) {
     return false
   }
   if method_ == Post && path == "/v1/client-handoffs:redeem" {
     return true
   }
-  guard header(headers, "Authorization") is Some(authorization) &&
-    authorization.has_prefix("Bearer ") &&
-    authorization.length() > "Bearer ".length() &&
-    authorization.length() <= 4103 else {
+  guard authorization is Some(value) &&
+    value.has_prefix("Bearer ") &&
+    value.length() > "Bearer ".length() &&
+    value.length() <= 4103 else {
     return false
   }
   if path.has_prefix("/v1/workloads/") {
@@ -604,12 +619,10 @@ fn enterprise_machine_request_allowed(
       _ => false
     }
   }
-  (method_ == Get && path == "/v1/models") ||
+  public_chat ||
   (
     method_ == Post &&
-    [
-      "/v1/chat/completions", "/v1/responses", "/v1/workloads", "/v1/workloads:stream",
-    ].contains(path)
+    ["/v1/responses", "/v1/workloads", "/v1/workloads:stream"].contains(path)
   )
 }
 

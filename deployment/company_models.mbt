@@ -20,4 +20,5 @@ pub(all) struct CompanyModelRollout {
   active : CompanyModelRevision?
   candidate : CompanyModelRevision?
   retiring : CompanyModelRevision?
+  restore_requested_unix_ms : Int64?
 }

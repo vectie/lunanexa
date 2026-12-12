@@ -53,6 +53,7 @@ pub(all) struct CompanyModelRollout {
   active : CompanyModelRevision?
   candidate : CompanyModelRevision?
   retiring : CompanyModelRevision?
+  restore_requested_unix_ms : Int64?
 }
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
@@ -214,6 +215,7 @@ pub(all) struct ModelServiceIntent {
   lease_duration_ms : Int64
   promote_when_ready : Bool
   topology_profile : String?
+  target_node_id : String?
 }
 pub fn ModelServiceIntent::equal(Self, Self) -> Bool
 pub fn ModelServiceIntent::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError

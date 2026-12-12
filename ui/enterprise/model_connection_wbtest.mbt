@@ -43,6 +43,7 @@ test "private model call example uses chat completion without secrets or infrast
         ready: true,
         service_id: "fixture-model-service",
         context_window_tokens: Some(850000),
+        restore_model_alias: None,
         transition: None,
       }),
     },

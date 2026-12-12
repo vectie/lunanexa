@@ -89,6 +89,8 @@ pub(all) struct ModelServiceIntent {
   /// other value LunaNexa admits is the validated CX7 pair, because that is the
   /// one multi-node shape whose membership rule is verifiable.
   topology_profile : String?
+  /// When set, a single-machine deployment can only use this node.
+  target_node_id : String?
 }
 
 ///|

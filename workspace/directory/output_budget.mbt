@@ -64,3 +64,53 @@ pub async fn FileWorkspaceDirectory::sync_policy_output_budget(
   }
   changed
 }
+
+///|
+/// Adjusts only the input allowance of a current non-trial text lease. The
+/// expected value prevents an operator from overwriting a concurrent edit.
+pub async fn FileWorkspaceDirectory::update_text_input_budget(
+  self : FileWorkspaceDirectory,
+  lease_id : String,
+  expected_input_bytes : Int32,
+  input_bytes : Int32,
+  now : Int64,
+) -> Bool {
+  self.mutex.acquire()
+  defer self.mutex.release()
+  guard self.leases.get(lease_id) is Some(lease) &&
+    lease.state == Active &&
+    now >= lease.starts_unix_ms &&
+    now < lease.expires_unix_ms &&
+    !lease.policy_receipt.has_prefix("trial:") &&
+    user_for_subject(self.users, lease.subject_ref) is Some(user) &&
+    self.has_grant_for_lease_unlocked(user, lease, now) &&
+    @workspace.capability_limit(lease, TextGenerate) is Some(current) else {
+    raise @workspace.WorkspaceDirectoryError::InvalidDirectoryState(
+      "a current non-trial text lease with a live grant is required",
+    )
+  }
+  if current.max_input_units_per_request == input_bytes {
+    return false
+  }
+  if current.max_input_units_per_request != expected_input_bytes {
+    raise @workspace.WorkspaceDirectoryError::InvalidDirectoryState(
+      "the current text input budget changed",
+    )
+  }
+  let revised = { ..current, max_input_units_per_request: input_bytes, }
+  @workspace.validate_capability_limit(revised)
+  let capabilities = lease.limits.capabilities.map(limit => {
+    if limit.capability == TextGenerate {
+      revised
+    } else {
+      limit
+    }
+  })
+  let updated = { ..lease, limits: { ..lease.limits, capabilities, }, }
+  errdefer {
+    self.leases[lease_id] = lease
+  }
+  self.leases[lease_id] = updated
+  self.persist()
+  true
+}

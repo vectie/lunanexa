@@ -242,6 +242,7 @@ async fn ApiService::start_paid_machine_order(
         lease_duration_ms: order.duration_seconds * 1000L,
         promote_when_ready: false,
         topology_profile: None,
+        target_node_id: None,
       }
       let context = try self.deployment_planning_context() catch {
         _ => return

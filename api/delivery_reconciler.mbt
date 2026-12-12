@@ -504,6 +504,7 @@ async fn ApiService::prepare_delivery_assignment(
       lease_duration_ms: operation.intent.expires_at_ms - now,
       promote_when_ready: false,
       topology_profile: None,
+      target_node_id: None,
     },
     context,
   )

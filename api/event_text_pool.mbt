@@ -61,6 +61,43 @@ pub fn ApiService::with_event_text_pool(
 }
 
 ///|
+/// Follow the signed deployment selected by the policy's model and node.
+/// A stopped or unready deployment keeps the managed policy fail-closed.
+async fn ApiService::managed_event_operations(
+  self : ApiService,
+  policy : @event_trial.Policy,
+) -> Array[(String, @deployment.DeploymentOperation)] {
+  guard policy.allowed_models is [model] else { return [] }
+  let operations = []
+  for node_id in policy.node_ids {
+    if self.managed_shared_trial_operation(node_id, model=Some(model))
+      is Some(operation) {
+      operations.push((node_id, operation))
+    }
+  }
+  operations
+}
+
+///|
+async fn ApiService::event_routes_for_policy(
+  self : ApiService,
+  policy : @event_trial.Policy,
+) -> Array[ExternalTextRoute] {
+  let managed = self.managed_event_operations(policy)
+  if managed.is_empty() {
+    return self.active_event_routes()
+  }
+  let routes = []
+  for (node_id, operation) in managed {
+    if self.managed_public_text_route(node_id, "event-pool", operation)
+      is Some(route) {
+      routes.push(route)
+    }
+  }
+  routes
+}
+
+///|
 async fn ApiService::external_event_ready_nodes(
   self : ApiService,
   policy : @event_trial.Policy,
@@ -77,12 +114,11 @@ async fn ApiService::external_event_readiness(
   policy : @event_trial.Policy,
   now : Int64,
 ) -> (Array[String], Array[String]) {
+  let routes = self.event_routes_for_policy(policy)
   guard self.scheduler is Some(scheduler) &&
     self.registry is Some(registry) &&
-    !self.active_event_routes().is_empty() &&
-    self
-    .active_event_routes()
-    .all(route => {
+    !routes.is_empty() &&
+    routes.all(route => {
       route.model_alias == policy.allowed_models[0] &&
       policy.node_ids.contains(route.node_id)
     }) else {
@@ -94,7 +130,7 @@ async fn ApiService::external_event_readiness(
   let ready : Array[String] = []
   let reasons : Map[String, String] = Map([])
   @async.with_task_group <| group => {
-    for route in self.active_event_routes() {
+    for route in routes {
       group.spawn_bg() <| () => {
         guard heartbeats.iter().find_first(h => h.node_id == route.node_id)
           is Some(heartbeat) else {
@@ -205,6 +241,7 @@ async fn ApiService::admit_external_event(
     })
   })
   let eligible : Array[String] = []
+  let managed = !self.managed_event_operations(policy).is_empty()
   for heartbeat in self.store.heartbeats() {
     if nodes.contains(heartbeat.node_id) {
       let node = self.managed_scheduler_node(heartbeat, @async.now())
@@ -247,6 +284,7 @@ async fn ApiService::admit_external_event(
         self.event_trial_router.reserve(
           request.workload_id,
           eligible.filter(id => {
+            managed ||
             self.model_pool.map_or(true, p => {
               p.selected_targets().any(t => t.node_id == id)
             })
@@ -278,9 +316,12 @@ async fn ApiService::external_event_route(
   request : @contracts.WorkloadEnvelope,
   nodes : Array[String],
 ) -> ExternalTextRoute? {
-  guard !self.event_text_routes.is_empty() &&
-    self.account_store is Some(accounts) &&
+  guard self.account_store is Some(accounts) &&
     accounts.event_for_tenant(request.tenant_ref) is Some(policy) else {
+    return None
+  }
+  if self.event_text_routes.is_empty() &&
+    self.managed_event_operations(policy).is_empty() {
     return None
   }
   guard nodes.length() == 1 &&
@@ -288,7 +329,7 @@ async fn ApiService::external_event_route(
     policy.within_window(@async.now()) &&
     self.external_event_ready_nodes(policy, @async.now()).contains(nodes[0]) &&
     self
-    .active_event_routes()
+    .event_routes_for_policy(policy)
     .iter()
     .find_first(r => {
       r.node_id == nodes[0] && r.model_alias == request.model_selector

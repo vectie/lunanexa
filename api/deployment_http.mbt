@@ -566,6 +566,18 @@ async fn ApiService::reconcile_deployment_operation(
       )
     }
   }
+  if current.state == Reconciling {
+    let now = @async.now()
+    let heartbeats = self.store.heartbeats()
+    if current.plan.replicas.any(replica => {
+        heartbeats.any(heartbeat => {
+          heartbeat.node_id == replica.node_id &&
+          heartbeat.timestamp_unix_ms > now + 1000L
+        })
+      }) {
+      return { ..current, message: "node clock ahead of controller", }
+    }
+  }
   current
 }
 
@@ -602,7 +614,34 @@ async fn ApiService::create_service_deployment(
   } noraise {
     value => value
   }
-  let operation = try deployments.create_operation(plan, @async.now()) catch {
+  // The node's generation is shared by all workloads and artifact leases on
+  // that machine. A new service name cannot reset its signed generation.
+  let target_nodes = plan.replicas.map(replica => replica.node_id)
+  let observed = self.store
+    .heartbeats()
+    .fold(init=0L, (floor, heartbeat) => {
+      if target_nodes.contains(heartbeat.node_id) {
+        floor.max(heartbeat.observed_generation)
+      } else {
+        floor
+      }
+    })
+  let published = self.store
+    .assignments()
+    .fold(init=observed, (floor, assignment) => {
+      if target_nodes.contains(assignment.node_id) {
+        floor.max(assignment.generation)
+      } else {
+        floor
+      }
+    })
+  let operation = try
+    deployments.create_operation(
+      plan,
+      @async.now(),
+      minimum_generation=published + 1L,
+    )
+  catch {
     @deployment.DeploymentError::IdempotencyConflict(_) =>
       return api_error(
         409, "IdempotencyConflict", "idempotency key was already used for a different deployment intent",

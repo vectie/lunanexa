@@ -115,8 +115,8 @@ fn model_connection_guides(
           ),
           @html.li(
             copy(
-              locale, "RequestBudgetExceeded: shorten history, attached files or tool definitions. The current request-body limit is 1 MiB of UTF-8 JSON, not a token count.",
-              "RequestBudgetExceeded：减少历史、附件或工具定义。当前请求体上限为 1 MiB UTF-8 JSON，并非 Token 数。",
+              locale, "RequestBudgetExceeded or WorkspaceLimitExceeded: the input budget counts UTF-8 bytes from history, attachments and tools. Leave room for the requested output within the model’s context window.",
+              "RequestBudgetExceeded 或 WorkspaceLimitExceeded：输入预算按 UTF-8 字节计算，包含历史、附件和工具定义。模型上下文还需给生成内容预留 Token。",
             ),
           ),
           @html.li(

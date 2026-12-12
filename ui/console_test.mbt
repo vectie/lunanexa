@@ -362,6 +362,8 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
     quick_deployment_check: QuickDeploymentIdle,
     quick_template: "",
     quick_topology: SingleMachine,
+    quick_node_id: "",
+    quick_lease_days: 1,
   }
 }
 
@@ -1173,6 +1175,7 @@ test "Simplified Chinese localizes catalog status counts and confirmations" {
     lease_duration_ms: 86400000L,
     promote_when_ready: false,
     topology_profile: None,
+    target_node_id: None,
   }
   let operation : @deployment.DeploymentOperation = {
     operation_id: "operation-1",

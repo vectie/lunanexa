@@ -193,6 +193,10 @@ pub fn validate_intent(
     intent.replicas != 1 ||
     intent.lease_duration_ms <= 0L ||
     intent.lease_duration_ms > 2592000000L ||
+    intent.target_node_id.map_or(false, node => {
+      intent.topology_profile is Some(_) ||
+      !@contracts.valid_identifier(node, maximum_length=96)
+    }) ||
     (
       intent.topology_profile is Some(profile) &&
       profile != @contracts.cx7_pair_topology_profile
@@ -432,7 +436,9 @@ pub fn preflight(
       ),
     )
   }
-  let nodes = compatible_nodes(context, template, intent)
+  let nodes = compatible_nodes(context, template, intent).filter(node => {
+    intent.target_node_id.map_or(true, target => node.node_id == target)
+  })
   nodes.sort_by((left, right) => {
     let left_cached = preferred_node_ids.contains(left.node_id)
     let right_cached = preferred_node_ids.contains(right.node_id)

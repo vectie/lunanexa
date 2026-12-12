@@ -290,6 +290,7 @@ pub(all) enum EnterpriseMessage {
   CopyOneTimeApiKeySecret
   TestPersonalTrialApiKey
   TestSavedTrialApiKey(String)
+  TestSavedCompanyApiKey(String)
   ToggleApiKeySecret(String)
   CopySavedApiKey(String)
   UseSavedKeyForConnectionQr(String)
@@ -1495,7 +1496,10 @@ pub fn EnterpriseState::update(
           maximum_requests: value,
         },
       }
-    SubmitApiKeyIssue | TestPersonalTrialApiKey | TestSavedTrialApiKey(_) =>
+    SubmitApiKeyIssue
+    | TestPersonalTrialApiKey
+    | TestSavedTrialApiKey(_)
+    | TestSavedCompanyApiKey(_) =>
       { ..self, loading: true, success_message: None, error_message: None, }
     MemberInviteEmailChanged(value) if !(self.member_invite_status
       is MemberInviteSubmitting(_)) =>
@@ -2017,6 +2021,13 @@ fn navigation(
     ] {
     items.push(enterprise_nav_link(state, emit, route))
   }
+  items.push(
+    @html.a(
+      class="nav-item nav-link",
+      href="/user/services/",
+      copy(state.locale, "My services", "我的服务"),
+    ),
+  )
   for
     (label, routes) in [
       (

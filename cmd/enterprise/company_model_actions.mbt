@@ -10,6 +10,7 @@ priv enum CompanyModelActionFailureKind {
 priv struct CompanyModelActionFailure {
   service_id : String
   expected_state : String
+  expected_model : String?
   kind : CompanyModelActionFailureKind
 }
 
@@ -46,8 +47,7 @@ fn AppModel::company_model_action_allowed(
     membership.roles.contains(OrganizationAdministrator) &&
     @enterprise_ui.selected_organization_header(self.portal) ==
     Some(membership.organization_id) &&
-    panel.external_model is Some(service) &&
-    service.can_stop else {
+    panel.external_model is Some(service) else {
     return false
   }
   let now = current_unix_ms()
@@ -84,14 +84,22 @@ async fn request_company_model_action(
   guard model.portal.deliveries.external_model is Some(service) else {
     raise Failure("company model service not selected")
   }
-  let verb = if start { "start" } else { "stop" }
+  let restore = if start { service.restore_model_alias } else { None }
+  let (verb, body) = if restore is Some(_) {
+    let body : Json = { "expected_model": service.model_alias }
+    ("/rollout:restore", body.stringify())
+  } else if start {
+    (":start", "{}")
+  } else {
+    (":stop", "{}")
+  }
   try {
     let result : @enterprise_ui.ExternalModelServiceView = @json.from_json(
       @json.parse(
         model.request(
           "POST",
-          "/v1/portal/self/model-services/\{service.service_id}:\{verb}",
-          body="{}",
+          "/v1/portal/self/model-services/\{service.service_id}\{verb}",
+          body~,
         ),
       ),
     )
@@ -104,6 +112,7 @@ async fn request_company_model_action(
     error =>
       Err({
         service_id: service.service_id,
+        expected_model: restore,
         expected_state: if start {
           "Running"
         } else {
@@ -216,7 +225,13 @@ async fn observe_company_model_action(
 fn company_model_unavailable(
   service : @enterprise_ui.ExternalModelServiceView,
 ) -> @enterprise_ui.ExternalModelServiceView {
-  { ..service, state: "Unavailable", ready: false, can_stop: false, }
+  {
+    ..service,
+    state: "Unavailable",
+    ready: false,
+    can_stop: false,
+    restore_model_alias: None,
+  }
 }
 
 ///|
@@ -231,6 +246,9 @@ fn company_model_action_observation(
     failure.kind == Unconfirmed &&
     services.any(service => {
       service.service_id == failure.service_id &&
+      failure.expected_model.map_or(true, expected => {
+        service.model_alias == expected
+      }) &&
       (match service.transition {
         Some(transition) =>
           if failure.expected_state == "Running" {
@@ -249,7 +267,7 @@ fn company_model_action_observation(
     } else if !observed || failure.kind == Unconfirmed {
       company_model_unavailable(service)
     } else if failure.kind == Denied {
-      { ..service, can_stop: false, }
+      { ..service, can_stop: false, restore_model_alias: None, }
     } else {
       service
     }

@@ -275,6 +275,12 @@ dot segments, NULs, backslashes, encoded `/` or `\\`, repeated decoding, and
 any path whose canonical form differs from the request target; it never
 normalizes a hostile path into an allowed prefix.
 
+The enterprise `GET /v1/models` and `POST /v1/chat/completions` endpoints accept
+an explicit scoped `lnx_` bearer without cookies, including when a desktop HTTP
+stack adds `Origin`, `Referer`, or Fetch Metadata. The gateway forwards only
+the machine API headers and the controller validates the key and its scope.
+The browser session check and CORS policy are unchanged.
+
 ## Cookies, CSRF, and origins
 
 OIDC gateway cookies are ambient browser authority even though the resulting

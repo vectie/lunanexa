@@ -53,6 +53,7 @@ pub struct OpenAiTextRuntime {
   maximum_response_bytes : Int32
   lunaflux_streaming_responses : Bool
   text_chat_completions : Bool
+  inline_chat_images : Bool
   hosted_chat : Bool
   served_model_name : String?
   disable_thinking : Bool
@@ -154,6 +155,7 @@ fn text_runtime(
     maximum_response_bytes: 16777216,
     lunaflux_streaming_responses: false,
     text_chat_completions: false,
+    inline_chat_images: false,
     hosted_chat: false,
     served_model_name: None,
     disable_thinking: false,
@@ -175,16 +177,17 @@ pub fn OpenAiTextRuntime::attested_chat(
     @contracts.valid_identifier(served_model) else {
     raise InvalidNodeRouting("unverified assignment endpoint")
   }
-  text_runtime(
-    "http://\{observed.address}:\{observed.port}/v1/chat/completions",
-    "",
-    assignment.runtime.version,
-    assignment.runtime.image_digest,
-    assignment.artifact.digest,
-    false,
-  )
-  .with_text_chat_completions()
-  .with_served_model_name(served_model)
+  let runtime = text_runtime(
+      "http://\{observed.address}:\{observed.port}/v1/chat/completions",
+      "",
+      assignment.runtime.version,
+      assignment.runtime.image_digest,
+      assignment.artifact.digest,
+      false,
+    )
+    .with_text_chat_completions()
+    .with_served_model_name(served_model)
+  { ..runtime, inline_chat_images: true, }
 }
 
 ///|

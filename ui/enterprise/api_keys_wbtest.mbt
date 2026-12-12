@@ -42,6 +42,7 @@ test "private model key form and unlimited key card omit quota controls" {
         ready: true,
         service_id: "fixture-model-service",
         context_window_tokens: Some(850000),
+        restore_model_alias: None,
         transition: None,
       }),
     },
@@ -93,6 +94,15 @@ test "private model key form and unlimited key card omit quota controls" {
   assert_eq(shared_trial.api_key_issue_draft.allowed_models, "text.qwen")
   assert_true(api_key_uses_unmetered_model(shared_trial))
   assert_false(render(shared_trial).contains("api-key-maximum-requests"))
+  let mixed = {
+    ..shared_trial,
+    api_key_issue_draft: {
+      ..shared_trial.api_key_issue_draft,
+      allowed_models: "glm-5.3.flash, text.qwen",
+    },
+  }
+  assert_true(api_key_uses_unmetered_model(mixed))
+  assert_false(render(mixed).contains("api-key-maximum-requests"))
   let advanced_start = shared_form
     .find("<details class=\"api-key-advanced\">")
     .unwrap()

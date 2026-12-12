@@ -46,6 +46,37 @@ test "v1 workload round-trips through canonical JSON" {
 }
 
 ///|
+test "long text payloads have a bounded UTF-8 size" {
+  let base = fixture_request()
+  let request : @contracts.WorkloadEnvelope = {
+    ..base,
+    payload: { "input": " neutral".repeat(510000) },
+    resource_ceiling: { ..base.resource_ceiling, max_input_units: 8388608, },
+  }
+  @contracts.validate_workload(request)
+  try
+    @contracts.validate_workload({
+      ..request,
+      payload: { "input": "界".repeat(3333334) },
+      resource_ceiling: { ..base.resource_ceiling, max_input_units: 10000000, },
+    })
+  catch {
+    PayloadTooLarge => ()
+    error => fail("unexpected error: \{Repr(error)}")
+  } noraise {
+    _ => fail("oversized UTF-8 text payload was accepted")
+  }
+  try
+    @contracts.validate_workload({ ..request, capability: ImageGenerate, })
+  catch {
+    PayloadTooLarge => ()
+    error => fail("unexpected error: \{Repr(error)}")
+  } noraise {
+    _ => fail("text limit was applied to another capability")
+  }
+}
+
+///|
 test "training reuse requires explicit evaluation consent" {
   let request = fixture_request()
   let invalid : @contracts.WorkloadEnvelope = {

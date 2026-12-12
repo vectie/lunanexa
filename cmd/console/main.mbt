@@ -1262,9 +1262,14 @@ fn quick_deployment_intent(
     template: { template_id: template.template_id, version: template.version, },
     replicas: 1,
     data_class: template.data_policy.classification,
-    lease_duration_ms: 86400000L,
+    lease_duration_ms: state.quick_lease_days.to_int64() * 86400000L,
     promote_when_ready: false,
     topology_profile: state.quick_topology.topology_profile(),
+    target_node_id: if state.quick_node_id == "" {
+      None
+    } else {
+      Some(state.quick_node_id)
+    },
   }
   try @deployment.validate_intent(intent) catch {
     _ => None
@@ -1606,6 +1611,8 @@ async fn load_console(
     .map(catalog_template_key)
     .unwrap_or(""),
     quick_topology: SingleMachine,
+    quick_node_id: "",
+    quick_lease_days: 1,
   }
 }
 
@@ -2040,9 +2047,18 @@ async fn load_console_deployment_reads(
           transition: None,
           model_digest: assignment.artifact.digest,
           node_id: assignment.node_id,
-          resource_owner: assignment.reservation
-          .map(r => r.tenant_ref)
-          .unwrap_or(""),
+          resource_owner: assignment.reservation.map_or(
+            services
+            .iter()
+            .find_first(service => {
+              service.resource_owner != "" &&
+              service.node_id
+              .split(" · ")
+              .any(node => node == assignment.node_id[:])
+            })
+            .map_or("", service => service.resource_owner),
+            reservation => reservation.tenant_ref,
+          ),
         }
       }
     ],
@@ -2781,6 +2797,7 @@ priv enum AppMessage {
   ContractPreviewDue(Int64, @contract_documents.ContractDocumentsMessage)
   ModelImportPollDue(Int64)
   CompanyRolloutPollDue(String)
+  QuickDeploymentPollDue(String, String)
   ClusterPollDue(Int64)
   Outcome(LoadOutcome)
 }
@@ -2870,6 +2887,8 @@ fn merge_loaded_console(
       current.quick_template
     },
     quick_topology: current.quick_topology,
+    quick_node_id: current.quick_node_id,
+    quick_lease_days: current.quick_lease_days,
     portal_node_id: current.portal_node_id,
     // Deferred, page-scoped reads own these fields. A core reload must not
     // erase a group that was already merged.
@@ -6083,6 +6102,8 @@ fn update_live(
       apply_enterprise_lease_read(model, id, credential, result)
     Outcome(QuickDeploymentChecked(id, credential, result)) =>
       apply_quick_deployment_result(model, id, credential, result, emit)
+    QuickDeploymentPollDue(operation_id, credential) =>
+      poll_quick_deployment(model, operation_id, credential, emit)
     Outcome(AccountChangeChecked(id, result)) =>
       apply_account_change(model, id, result, emit)
     Outcome(HostedApiOfferStateChanged(read_id, result)) =>
@@ -8281,6 +8302,8 @@ fn update_live(
       )
     Console(QuickDeploymentIdChanged(_))
     | Console(QuickTemplateChanged(_))
+    | Console(QuickNodeChanged(_))
+    | Console(QuickLeaseDaysChanged(_))
     | Console(QuickTopologyChanged(_)) if model.console.quick_deployment_check.locks_form() =>
       (model, @rabbita.none)
     Console(QuickDeploymentIdChanged(value)) =>
@@ -8300,8 +8323,19 @@ fn update_live(
           console: {
             ..model.console,
             quick_topology: @ui.parse_quick_topology(value),
+            quick_node_id: "",
           },
         },
+        @rabbita.none,
+      )
+    Console(QuickNodeChanged(value)) =>
+      (
+        { ..model, console: { ..model.console, quick_node_id: value, }, },
+        @rabbita.none,
+      )
+    Console(QuickLeaseDaysChanged(days)) =>
+      (
+        { ..model, console: { ..model.console, quick_lease_days: days, }, },
         @rabbita.none,
       )
     Console(PortalNodeChanged(value)) =>
@@ -9591,6 +9625,7 @@ fn update(
       | Console(QuickDeploymentIdChanged(_))
       | Console(QuickTemplateChanged(_))
       | Console(QuickTopologyChanged(_))
+      | Console(QuickLeaseDaysChanged(_))
       | Console(PortalNodeChanged(_))
       | Console(ModelSourceQueryChanged(_))
       | Console(BeginModelAdoption(_))

@@ -16,6 +16,84 @@ test "mixed-case headers retain machine authority and cookie lookup" {
 }
 
 ///|
+test "scoped model requests accept desktop Fetch metadata without browser session authority" {
+  let headers : @http.Headers = {
+    "Authorization": "Bearer lnx_" + "a".repeat(64),
+    "sec-fetch-mode": "cors",
+  }
+  assert_true(
+    enterprise_machine_request_allowed(Enterprise, Get, "/v1/models", headers),
+  )
+  assert_true(
+    enterprise_machine_request_allowed(
+      Enterprise,
+      Post,
+      "/v1/chat/completions",
+      headers,
+    ),
+  )
+  headers["Origin"] = "null"
+  headers["Referer"] = "https://desktop-client.invalid/"
+  headers["Sec-Fetch-Site"] = "cross-site"
+  headers["Sec-Fetch-Dest"] = "empty"
+  assert_true(
+    enterprise_machine_request_allowed(Enterprise, Get, "/v1/models", headers),
+  )
+  assert_true(
+    enterprise_machine_request_allowed(
+      Enterprise,
+      Post,
+      "/v1/chat/completions",
+      headers,
+    ),
+  )
+  assert_false(
+    enterprise_machine_request_allowed(Operator, Get, "/v1/models", headers),
+  )
+  assert_false(
+    enterprise_machine_request_allowed(
+      Enterprise,
+      Post,
+      "/v1/accounts",
+      headers,
+    ),
+  )
+  assert_false(
+    enterprise_machine_request_allowed(
+      Enterprise,
+      Post,
+      "/v1/workloads",
+      headers,
+    ),
+  )
+  assert_false(
+    enterprise_machine_request_allowed(
+      Enterprise,
+      Post,
+      "/v1/client-handoffs:redeem",
+      headers,
+    ),
+  )
+  headers["Cookie"] = "session=fixture"
+  assert_false(
+    enterprise_machine_request_allowed(Enterprise, Get, "/v1/models", headers),
+  )
+  headers.remove("Cookie")
+  headers["Authorization"] = "Bearer lnx_incomplete"
+  assert_false(
+    enterprise_machine_request_allowed(Enterprise, Get, "/v1/models", headers),
+  )
+  headers["Authorization"] = "Bearer browser-session"
+  assert_false(
+    enterprise_machine_request_allowed(Enterprise, Get, "/v1/models", headers),
+  )
+  headers.remove("Authorization")
+  assert_false(
+    enterprise_machine_request_allowed(Enterprise, Get, "/v1/models", headers),
+  )
+}
+
+///|
 test "proxy forwards only allowed headers independent of input casing" {
   let request : @http.Request = {
     meth: Get,

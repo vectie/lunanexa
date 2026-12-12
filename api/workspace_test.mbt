@@ -109,6 +109,99 @@ fn workspace_api_runtime(
 }
 
 ///|
+async test "operator can enlarge the active regular text lease in place" {
+  let temp = @fs.tmpdir(prefix="lunanexa-workspace-text-budget-")
+  defer @fs.rmdir(temp, recursive=true)
+  let now = @async.now()
+  let path = "\{temp}/workspace.json"
+  let directory = @directory.FileWorkspaceDirectory::open(path, now_unix_ms=now)
+  ignore(directory.create_user(workspace_api_user("subject-workspace", now)))
+  ignore(directory.issue_access_grant(workspace_api_grant(now), now))
+  let text_limit = {
+    ..workspace_api_lease(now).limits.capabilities[0],
+    max_input_units_per_request: 262144,
+  }
+  let video_limit : @workspace.CapabilityLimit = {
+    ..text_limit,
+    capability: VideoGenerate,
+  }
+  let base = workspace_api_lease(now)
+  let regular = {
+    ..base,
+    limits: { ..base.limits, capabilities: [text_limit, video_limit], },
+  }
+  let trial = {
+    ..base,
+    lease_id: "lease-workspace-trial",
+    policy_receipt: "trial:workspace-trial",
+    limits: regular.limits,
+  }
+  ignore(directory.issue_lease(regular, now))
+  ignore(directory.issue_lease(trial, now))
+  let service = @api.ApiService::new(
+    @store.FileStore::open("\{temp}/state.json"),
+    workspace_api_runtime("http://127.0.0.1:9/v1/responses"),
+    "operator-token",
+    "inference-token",
+    "",
+    "0.1.0",
+  ).with_workspace_directory(directory, true)
+  let route = "/v1/workspace/leases/lease-workspace:text-input-budget"
+  let operator = { "Authorization": "Bearer operator-token" }
+  let change : Json = {
+    "expected_input_bytes": 262144,
+    "max_input_bytes": 1048576,
+  }
+  assert_eq(service.handle(Post, route, {}, change.stringify()).status, 401)
+  assert_eq(
+    service.handle(
+      Post,
+      "/v1/workspace/leases/lease-workspace-trial:text-input-budget",
+      operator,
+      change.stringify(),
+    ).status,
+    409,
+  )
+  assert_eq(
+    service.handle(Post, route, operator, change.stringify()).status,
+    200,
+  )
+  assert_eq(
+    service.handle(Post, route, operator, change.stringify()).status,
+    200,
+  )
+  let stale : Json = {
+    "expected_input_bytes": 262144,
+    "max_input_bytes": 524288,
+  }
+  assert_eq(
+    service.handle(Post, route, operator, stale.stringify()).status,
+    409,
+  )
+  let over_global : Json = {
+    "expected_input_bytes": 1048576,
+    "max_input_bytes": 1048577,
+  }
+  assert_eq(
+    service.handle(Post, route, operator, over_global.stringify()).status,
+    400,
+  )
+  let reopened = @directory.FileWorkspaceDirectory::open(path, now_unix_ms=now)
+  let expected = {
+    ..regular,
+    limits: {
+      ..regular.limits,
+      capabilities: [
+        { ..text_limit, max_input_units_per_request: 1048576, },
+        video_limit,
+      ],
+    },
+  }
+  assert_eq(reopened.observe_lease(regular.lease_id), Some(expected))
+  assert_eq(reopened.observe_lease(trial.lease_id), Some(trial))
+}
+
+///|
 async test "workspace API persists authority and enforces it before runtime" {
   let temp = @fs.tmpdir(prefix="lunanexa-workspace-api-")
   let workspace_path = "\{temp}/workspace.json"

@@ -189,7 +189,7 @@ async test "operator and portal share runtime identity and admission before adap
       operator,
       "{}",
     ).status,
-    200,
+    403,
   )
   assert_eq(
     service.handle(

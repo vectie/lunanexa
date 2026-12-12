@@ -86,6 +86,31 @@ fn update_event_trial(
       }
     }
     New => @ui.empty_event_trial_panel().draft
+    FromDeployment(id) => {
+      guard model.console.service_deployments
+        .iter()
+        .find_first(op => op.deployment_id == id && op.state == Ready)
+        is Some(operation) &&
+        operation.plan.intent.target_node_id is Some(node_id) &&
+        operation.plan.replicas is [{ node_id: actual_node, .. }] &&
+        actual_node == node_id &&
+        operation.plan.template
+        is Some({ capability: TextGenerate, model_selector, .. }) &&
+        !model.console.node_ownership.contains(node_id) &&
+        model.console.nodes.any(node => {
+          node.node_id == node_id && node.usage_pool == "trial"
+        }) else {
+        return (model, @rabbita.none)
+      }
+      let empty = @ui.empty_event_trial_panel().draft
+      {
+        ..empty,
+        title: model_selector,
+        model: model_selector,
+        starts: event_local_time(current_unix_ms().to_string()),
+        nodes: [node_id],
+      }
+    }
     Edit(id) => {
       guard panel.events
         .unwrap_or([])
@@ -209,14 +234,16 @@ fn update_event_trial(
       )
     }
   }
-  (
-    {
-      ..model,
-      console: {
-        ..model.console,
-        event_trial: { ..panel, draft: changed, editing: true, },
-      },
+  let next = {
+    ..model,
+    console: {
+      ..model.console,
+      event_trial: { ..panel, draft: changed, editing: true, },
     },
-    @rabbita.none,
-  )
+  }
+  if message is FromDeployment(_) {
+    update(next, Console(Navigate(Users)), emit)
+  } else {
+    (next, @rabbita.none)
+  }
 }

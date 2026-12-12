@@ -77,6 +77,9 @@ pub fn valid_candidate_model(model : ModelRecord) -> Bool {
 }
 
 ///|
+const MaximumWorkloadInputUnits = 10000000
+
+///|
 pub fn validate_workload(
   request : WorkloadEnvelope,
 ) -> Unit raise ContractError {
@@ -112,14 +115,21 @@ pub fn validate_workload(
       "identifier contains unsafe characters or exceeds its limit",
     )
   }
-  if request.payload.stringify().length() > 1048576 {
+  let payload = request.payload.stringify()
+  let oversized = if request.capability == TextGenerate {
+    @utf8.encode(payload).length() > MaximumWorkloadInputUnits
+  } else {
+    payload.length() > 1048576
+  }
+  if oversized {
     raise PayloadTooLarge
   }
   if request.deadline_unix_ms <= 0L {
     raise InvalidDeadline
   }
   let ceiling = request.resource_ceiling
-  if ceiling.max_input_units <= 0 || ceiling.max_input_units > 10000000 {
+  if ceiling.max_input_units <= 0 ||
+    ceiling.max_input_units > MaximumWorkloadInputUnits {
     raise InvalidResourceCeiling("max_input_units")
   }
   if ceiling.max_output_units <= 0 || ceiling.max_output_units > 1000000 {

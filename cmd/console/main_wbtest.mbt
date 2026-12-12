@@ -2484,6 +2484,7 @@ test "the deployment group replaces the deployment rows and their operations" {
     lease_duration_ms: 86400000L,
     promote_when_ready: false,
     topology_profile: None,
+    target_node_id: None,
   }
   let operation : @deployment.DeploymentOperation = {
     operation_id: "operation-1",

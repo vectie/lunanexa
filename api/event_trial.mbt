@@ -22,7 +22,8 @@ async fn ApiService::event_trial_ready_nodes(
   policy : @event_trial.Policy,
   now : Int64,
 ) -> Array[String] {
-  if !self.event_text_routes.is_empty() {
+  if !self.event_text_routes.is_empty() ||
+    !self.managed_event_operations(policy).is_empty() {
     return self.external_event_ready_nodes(policy, now)
   }
   guard self.runtime.uses_direct_node_routing() &&
@@ -86,7 +87,20 @@ async fn ApiService::event_trial_views(
   let snapshot = accounts.snapshot()
   let result : Array[@event_trial.View] = []
   for policy in snapshot.events.unwrap_or([]) {
-    let (ready_nodes, blockers) = if self.event_text_routes.is_empty() {
+    let registered_users = snapshot.trials
+      .unwrap_or([])
+      .count_if(t => t.event_id == Some(policy.event_id))
+    if policy.ended(now) {
+      result.push({
+        policy,
+        ready_nodes: [],
+        blockers: ["Event has ended."],
+        registered_users,
+      })
+      continue
+    }
+    let (ready_nodes, blockers) = if self.event_text_routes.is_empty() &&
+      self.managed_event_operations(policy).is_empty() {
       (self.event_trial_ready_nodes(policy, now), [])
     } else {
       self.external_event_readiness(policy, now)
@@ -103,17 +117,7 @@ async fn ApiService::event_trial_views(
         "Workspace lease and membership authorities must be enabled.",
       )
     }
-    if policy.ended(now) {
-      blockers.push("Event has ended.")
-    }
-    result.push({
-      policy,
-      ready_nodes,
-      blockers,
-      registered_users: snapshot.trials
-      .unwrap_or([])
-      .count_if(t => t.event_id == Some(policy.event_id)),
-    })
+    result.push({ policy, ready_nodes, blockers, registered_users, })
   }
   result
 }

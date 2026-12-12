@@ -223,6 +223,7 @@ async test "deployment plan does not require intermediate model evaluation" {
     lease_duration_ms: 60000L,
     promote_when_ready: false,
     topology_profile: None,
+    target_node_id: None,
   }
   let reply = service.handle(
     Post,
@@ -244,7 +245,7 @@ async test "one request creates durable assignments and converges to ready" {
   let template = management_template()
   let durable = @store.FileStore::open("\{directory}/state.json")
   durable.fence_controller(1L)
-  durable.put_heartbeat(management_heartbeat([]))
+  durable.put_heartbeat(management_heartbeat([], observed_generation=8L))
   let registry = management_registry("\{directory}/registry.json", template)
   let deployments = @deployment_store.FileDeploymentStore::open(
     "\{directory}/deployments.json",
@@ -282,6 +283,7 @@ async test "one request creates durable assignments and converges to ready" {
     lease_duration_ms: 60000L,
     promote_when_ready: false,
     topology_profile: None,
+    target_node_id: None,
   }
   let created = service.handle(
     Post,
@@ -297,7 +299,10 @@ async test "one request creates durable assignments and converges to ready" {
   let assignments = durable.assignments()
   assert_eq(assignments.length(), 1)
   assert_true(assignments[0].signature != "")
-  durable.put_heartbeat(management_heartbeat([intent.deployment_id]))
+  assert_eq(assignments[0].generation, 9L)
+  durable.put_heartbeat(
+    management_heartbeat([intent.deployment_id], observed_generation=9L),
+  )
   let observed = durable.heartbeats()[0]
   assert_eq(observed.state, Active)
   assert_eq(observed.inventory.node_id, assignments[0].node_id)
@@ -338,7 +343,9 @@ async test "one request creates durable assignments and converges to ready" {
     @json.parse(lost.body),
   )
   assert_eq(lost_operations[0].state, Degraded)
-  durable.put_heartbeat(management_heartbeat([intent.deployment_id]))
+  durable.put_heartbeat(
+    management_heartbeat([intent.deployment_id], observed_generation=9L),
+  )
   let recovered = service.handle(
     Get,
     "/v1/operations/\{operation.operation_id}",
@@ -499,6 +506,7 @@ async test "deployment HTTP adversarial corpus fails closed without side effects
     lease_duration_ms: 60000L,
     promote_when_ready: false,
     topology_profile: None,
+    target_node_id: None,
   }
   for
     hostile_intent in [

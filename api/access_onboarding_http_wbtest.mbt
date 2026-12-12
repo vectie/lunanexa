@@ -442,7 +442,108 @@ async test "one access package intent is resumable and enables only after contra
   )
   assert_eq(clock_key.credential.subject_ref, account.subject_ref)
   assert_eq(clock_key.credential.maximum_requests, 0L)
+  let mixed_service = model_service.with_shared_trial_offerings([
+    {
+      organization_id: "org-friendly",
+      tenant_ref: "tenant-friendly",
+      node_id: "shared-node",
+      node_label: "Shared node",
+      model_alias: "shared.model",
+      model_name: "Shared model",
+      kind: "Text",
+      health_url: "http://service.internal/health",
+      public_url: "https://example.test/user/",
+    },
+  ])
   guard clock_intent is Object(clock_fields) else { fail("missing intent") }
+  let mixed_fields = clock_fields.copy()
+  mixed_fields["key_id"] = Json("mixed-annual-key")
+  mixed_fields["allowed_models"] = Json(["private.model", "shared.model"])
+  let mixed_reply = mixed_service.handle(
+    Post,
+    "/v1/portal/self/api-keys",
+    key_headers,
+    Json::object(mixed_fields).stringify(),
+  )
+  assert_eq(mixed_reply.status, 201)
+  let mixed : @access.IssuedApiKeyView = @json.from_json(
+    @json.parse(mixed_reply.body),
+  )
+  assert_eq(mixed.credential.maximum_requests, 0L)
+  assert_eq(
+    mixed.credential.expires_unix_ms - mixed.credential.issued_unix_ms,
+    31536000000L,
+  )
+  let mixed_headers = { "Authorization": "Bearer " + mixed.secret }
+  guard mixed_service.api_key_details(
+      mixed_headers,
+      ModelList,
+      None,
+      None,
+      false,
+    )
+    is KeyAuthorized(
+      { allowed_models: Some(["private.model", "shared.model"]), .. },
+    ) else {
+    fail("mixed key should list exactly its two authorized models")
+  }
+  for model_name in ["private.model", "shared.model"] {
+    guard mixed_service.api_key_check(
+        mixed_headers,
+        Inference,
+        None,
+        Some(model_name),
+        true,
+      )
+      is KeyAuthorized(authority) else {
+      fail("mixed key should authorize " + model_name)
+    }
+    assert_eq(
+      mixed_service.shared_trial_authorized_key(authority, model_name)
+      is Some(_),
+      model_name == "shared.model",
+    )
+  }
+  assert_true(
+    mixed_service.api_key_check(
+      mixed_headers,
+      Inference,
+      None,
+      Some("foreign.model"),
+      false,
+    )
+    is KeyDenied,
+  )
+  assert_true(
+    mixed_service
+    .with_private_cloud_workspace_access(false)
+    .api_key_check(mixed_headers, Inference, None, Some("private.model"), false)
+    is KeyDenied,
+  )
+  let probe_path = "/v1/portal/self/api-keys/" +
+    mixed.credential.key_id +
+    ":test"
+  assert_eq(mixed_service.handle(Post, probe_path, Map([]), "{}").status, 401)
+  let unconfigured_probe = mixed_service.handle(
+    Post,
+    probe_path,
+    key_headers,
+    "{}",
+  )
+  assert_eq(unconfigured_probe.status, 503)
+  assert_true(unconfigured_probe.body.contains("PublicModelProbeUnavailable"))
+  assert_false(unconfigured_probe.body.contains(mixed.secret))
+  mixed_fields["key_id"] = Json("invalid-mixed-annual-key")
+  mixed_fields["allowed_models"] = Json([
+    "private.model", "shared.model", "foreign.model",
+  ])
+  let invalid_mixed_reply = mixed_service.handle(
+    Post,
+    "/v1/portal/self/api-keys",
+    key_headers,
+    Json::object(mixed_fields).stringify(),
+  )
+  assert_eq(invalid_mixed_reply.status, 403)
   let invalid_lifetime_fields = clock_fields.copy()
   invalid_lifetime_fields["lifetime_days"] = Json::number(366.0)
   let invalid_lifetime = model_service.handle(

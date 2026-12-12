@@ -77,6 +77,7 @@ async test "catalog and operation state survive restart" {
     lease_duration_ms: 60000L,
     promote_when_ready: false,
     topology_profile: None,
+    target_node_id: None,
   }
   let plan = @deployment.preflight([template], intent, {
     registry: [],
@@ -140,6 +141,7 @@ async test "concurrent idempotent deployment retries create one operation" {
     lease_duration_ms: 60000L,
     promote_when_ready: false,
     topology_profile: None,
+    target_node_id: None,
   }
   let plan = @deployment.preflight([template], intent, {
     registry: [],

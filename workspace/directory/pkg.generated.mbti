@@ -51,6 +51,7 @@ pub async fn FileWorkspaceDirectory::snapshot(Self, Int64) -> @workspace.Workspa
 pub async fn FileWorkspaceDirectory::suspend_user(Self, String, Int64) -> @workspace.WorkspaceUser
 pub async fn FileWorkspaceDirectory::suspend_user_with_prior(Self, String, Int64) -> (@workspace.WorkspaceUser, @workspace.WorkspaceUser)
 pub async fn FileWorkspaceDirectory::sync_policy_output_budget(Self, String, String, Int32, Int64, input_bytes? : Int32) -> Int32
+pub async fn FileWorkspaceDirectory::update_text_input_budget(Self, String, Int32, Int32, Int64) -> Bool
 pub async fn FileWorkspaceDirectory::workload_owned_by(Self, String, String, String, Int64) -> Bool
 pub async fn FileWorkspaceDirectory::workload_owned_by_subject(Self, String, String, Int64) -> Bool
 

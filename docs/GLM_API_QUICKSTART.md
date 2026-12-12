@@ -84,9 +84,13 @@ return HTTP 200 with an error event, so inspect its events too.
   JSON request-body ceiling** and a separate **10,000,000-byte input budget**.
   These two values were re-read from the deployed settings on 2026-11-10.
   The GLM context configuration is **524,288 tokens**, as recorded in
-  [GLM startup verification](GLM_STARTUP.md); it does not override either byte
-  limit or a narrower workspace budget. Other deployments may set lower limits;
-  read `/v1/settings/effective` through the authorized API for their policy.
+  [GLM startup verification](GLM_STARTUP.md). It covers the prompt and the
+  generated response together. For example, reserving 16,384 output tokens
+  leaves up to 507,904 tokens for the prompt, including chat formatting.
+- **WorkspaceLimitExceeded**: check whether the error names the input size, the
+  requested output, or both. The input allowance counts the serialized UTF-8
+  prompt, history, tool definitions and encoded attachments. An operator can
+  adjust the input allowance for an existing regular workspace lease.
 - **RuntimeUnavailable**: check that MaaS shows the service ready. A stopped
   service requires an authorized start; client retries cannot start it.
   If the problem persists, give the operator the public

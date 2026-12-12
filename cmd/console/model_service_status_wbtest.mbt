@@ -36,7 +36,7 @@ test "runtime process does not become ready before the inference probe" {
 }
 
 ///|
-test "fresh deployment reads keep stopped fixed services startable" {
+test "management reads show fixed company services without lifecycle controls" {
   let platform : @deployment.ModelServiceInstance = {
     service_id: "platform-model",
     model_alias: "platform-model",
@@ -78,7 +78,8 @@ test "fresh deployment reads keep stopped fixed services startable" {
   assert_eq(rows.map(row => row.assignment_id), [
     "service:platform-model", "service:company-model",
   ])
-  assert_true(rows.all(row => row.can_start()))
+  assert_true(rows[0].can_start())
+  assert_false(rows[1].can_start())
 }
 
 ///|

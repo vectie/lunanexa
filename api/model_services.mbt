@@ -191,10 +191,12 @@ pub async fn ApiService::reconcile_model_services(self : ApiService) -> Unit {
             if self.store.assignment(revision.assignment_id) is Some(current) {
               self.remove_deployment_assignments(current.deployment_id)
             }
-            store.save_company_model_rollout(Some(rollout), {
-              ..rollout,
-              retiring: None,
-            })
+            if rollout.restore_requested_unix_ms is None {
+              store.save_company_model_rollout(Some(rollout), {
+                ..rollout,
+                retiring: None,
+              })
+            }
           } catch {
             _ => ()
           }
@@ -312,6 +314,21 @@ pub async fn ApiService::reconcile_model_services(self : ApiService) -> Unit {
       }
     }
   }
+  for rollout in store.company_model_rollouts() {
+    if rollout.restore_requested_unix_ms is Some(requested) &&
+      rollout.retiring is Some(revision) &&
+      store.service(revision.assignment_id) is Some({ observed: Stopped, .. }) {
+      ignore(
+        self.apply_model_service_action(
+          rollout.service_id,
+          "start",
+          restore_request=requested,
+        ),
+      ) catch {
+        _ => ()
+      }
+    }
+  }
 }
 
 ///|
@@ -411,6 +428,7 @@ async fn ApiService::apply_model_service_action(
   id : String,
   action : String,
   control_timeout_ms~ : Int32 = model_service_control_timeout_ms,
+  restore_request? : Int64,
 ) -> @deployment.ModelServiceInstance {
   guard self.deployment_store is Some(store) &&
     store.service(id) is Some(current) else {
@@ -428,8 +446,32 @@ async fn ApiService::apply_model_service_action(
       "use the deployment operation for signed assignment lifecycle",
     )
   }
-  if store.company_model_rollout(id) is Some({ active: Some(_), .. }) {
+  let rollout = store.company_model_rollout(id)
+  if rollout is Some({ active: Some(_), .. }) {
     raise Failure("the company model is managed by its rollout")
+  }
+  if restore_request is Some(requested) {
+    guard action == "start" &&
+      rollout is Some(restore) &&
+      restore.restore_requested_unix_ms == Some(requested) &&
+      restore.retiring is Some(revision) &&
+      self.store.assignment(revision.assignment_id) is None &&
+      store.service(revision.assignment_id)
+      is Some({ desired_running: false, observed: Stopped, .. }) else {
+      fail("the previous workload is still retiring")
+    }
+    if current.desired_running {
+      // A restart may interrupt dispatch after durable intent was written.
+      // Reconciliation observes the result and leaves retry to the owner.
+      store.save_company_model_rollout(rollout, {
+        ..restore,
+        retiring: None,
+        restore_requested_unix_ms: None,
+      })
+      return current
+    }
+  } else if rollout is Some({ restore_requested_unix_ms: Some(_), .. }) {
+    fail("company model restore is in progress")
   }
   let kind : @deployment.ServiceTransitionKind = if action == "start" {
     Starting
@@ -451,6 +493,13 @@ async fn ApiService::apply_model_service_action(
     action == "start",
     @async.now(),
   )
+  if restore_request is Some(_) && rollout is Some(restore) {
+    store.save_company_model_rollout(rollout, {
+      ..restore,
+      retiring: None,
+      restore_requested_unix_ms: None,
+    })
+  }
   errdefer @async.protect_from_cancel(() => {
     store.observe_service(id, desired.generation, Unknown, @async.now())
   })
@@ -558,18 +607,44 @@ async fn ApiService::handle_model_services(
         organization == Some(s.owner.organization_id)
       )
     })
-  if !customer && path.has_prefix(prefix + "/") && path.contains("/rollout") {
+  if path.has_prefix(prefix + "/") && path.contains("/rollout") {
     let target = path[prefix.length() + 1:].to_owned().split("/").to_array()
     guard target is [id, command] &&
       store.service(id.to_owned()) is Some(service) &&
       service.reserves_company_node() &&
+      visible.any(s => s.service_id == service.service_id) &&
       self.company_text_runtime_route is Some(_) else {
       return api_error(
         404, "NotFound", "company model rollout unavailable", false,
       )
     }
-    if verb == Get && command == "rollout" {
+    if verb == Get && command == "rollout" && !customer {
       return json_reply(200, self.company_rollout_view(service, store))
+    }
+    if !customer || !can_manage {
+      return api_error(
+        403, "OrganizationAdministratorRequired", "company administrator permission required",
+        false,
+      )
+    }
+    if verb == Post && command == "rollout:restore" {
+      let payload = @json.parse(body) catch { _ => Json::null() }
+      guard payload is { "expected_model": String(model), .. } else {
+        return api_error(
+          400, "InvalidRequest", "the displayed model is required", false,
+        )
+      }
+      self.request_company_model_restore(service.service_id, model, actor) catch {
+        _ =>
+          return api_error(
+            409, "CompanyRolloutConflict", "公司模型状态已变更，请刷新后重试",
+            true,
+          )
+      }
+      return json_reply(
+        202,
+        self.model_service_portal_view(service, can_manage),
+      )
     }
     let action = match command {
       "rollout:prepare" => "prepare"
@@ -639,6 +714,13 @@ async fn ApiService::handle_model_services(
   guard visible.any(s => s.service_id == id) else {
     return api_error(404, "NotFound", "model service not found", false)
   }
+  if !customer &&
+    visible.any(s => s.service_id == id && s.reserves_company_node()) {
+    return api_error(
+      403, "OrganizationAdministratorRequired", "company administrator permission required",
+      false,
+    )
+  }
   if verb != Post {
     return api_error(
       405, "MethodNotAllowed", "unsupported service action", false,
@@ -681,7 +763,23 @@ async fn ApiService::model_service_portal_view(
 ) -> Json {
   if self.deployment_store is Some(store) &&
     store.company_model_rollout(instance.service_id)
-    is Some({ active: Some(revision), .. }) {
+    is Some({ restore_requested_unix_ms: Some(requested), .. }) {
+    let transition : @deployment.ServiceTransition = {
+      kind: Starting,
+      deadline_unix_ms: requested + 600000L,
+    }
+    return {
+      "service_id": Json(instance.service_id),
+      "model_alias": Json(instance.model_alias),
+      "state": "Stopped",
+      "can_stop": false,
+      "ready": false,
+      "transition": Json(transition),
+    }
+  }
+  if self.deployment_store is Some(store) &&
+    store.company_model_rollout(instance.service_id)
+    is Some({ active: Some(revision), candidate, retiring, .. }) {
     let (ready, context) = match
       self.company_revision_route(instance, revision) {
       Some((route, _)) => self.external_route_observation(route)
@@ -698,6 +796,14 @@ async fn ApiService::model_service_portal_view(
       "can_stop": false,
       "ready": Json(ready),
       "context_window_tokens": Json(context),
+      "restore_model_alias": if can_manage &&
+        candidate is None &&
+        retiring is None &&
+        self.restorable_company_binding(instance) {
+        Json(instance.model_alias)
+      } else {
+        Json::null()
+      },
     }
   }
   let (ready, context) = self.model_service_readiness(instance)
@@ -748,10 +854,7 @@ async fn ApiService::model_service_operator_view(
   guard Json(instance) is Object(fields) else {
     fail("expected service object")
   }
-  fields["company_switch_available"] = Json(
-    instance.reserves_company_node() &&
-    self.company_text_runtime_route is Some(_),
-  )
+  fields["company_switch_available"] = false
   if self.deployment_store is Some(store) &&
     store.company_model_rollout(instance.service_id)
     is Some({ active: Some(revision), .. }) {

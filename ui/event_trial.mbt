@@ -59,6 +59,7 @@ pub(all) enum EventTrialMessage {
   Field(String, String)
   ToggleNode(String)
   New
+  FromDeployment(String)
   Edit(String)
   Save
   SetRegistration(String, Bool)
@@ -101,14 +102,8 @@ fn event_trial_panel(
     !state.operator_authenticated ||
     panel.events is None
   @html.section(class="access-package-panel", [
-    @html.h3(localized(state.locale, "Event trial mode", "活动体验模式")),
-    @html.p(
-      class="section-copy",
-      localized(
-        state.locale,
-        "Registration → private workspace → shared models. One gateway entry, selected independent replicas; saving a draft does not allocate machines.",
-        "注册 → 个人工作空间 → 共享模型。统一网关入口、选定节点独立副本；保存草稿不会分配或抢占机器。",
-      ),
+    @html.h3(
+      localized(state.locale, "Public model trials", "公共模型试用"),
     ),
     event_entry_card(state),
     match panel.events {

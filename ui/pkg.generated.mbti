@@ -550,6 +550,8 @@ pub(all) enum ConsoleMessage {
   QuickDeploymentIdChanged(String)
   QuickTemplateChanged(String)
   QuickTopologyChanged(String)
+  QuickLeaseDaysChanged(Int32)
+  QuickNodeChanged(String)
   SubmitQuickDeployment
   RetryQuickDeploymentRead
   PortalNodeChanged(String)
@@ -687,6 +689,8 @@ pub(all) struct ConsoleState {
   quick_deployment_check : QuickDeploymentCheck
   quick_template : String
   quick_topology : QuickTopology
+  quick_node_id : String
+  quick_lease_days : Int32
 }
 pub fn ConsoleState::equal(Self, Self) -> Bool
 pub fn ConsoleState::not_equal(Self, Self) -> Bool
@@ -805,6 +809,7 @@ pub(all) enum EventTrialMessage {
   Field(String, String)
   ToggleNode(String)
   New
+  FromDeployment(String)
   Edit(String)
   Save
   SetRegistration(String, Bool)

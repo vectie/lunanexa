@@ -44,8 +44,9 @@ async fn ApiService::company_model_prepare(
     active: None,
     candidate: None,
     retiring: None,
+    restore_requested_unix_ms: None,
   })
-  guard rollout.retiring is None else {
+  guard rollout.retiring is None && rollout.restore_requested_unix_ms is None else {
     raise Failure("previous model is stopping")
   }
   let identity = match rollout.candidate {
@@ -74,6 +75,7 @@ async fn ApiService::company_model_prepare(
     lease_duration_ms: 86400000L,
     promote_when_ready: false,
     topology_profile: None,
+    target_node_id: None,
   }
   let context = self.deployment_planning_context()
   guard self.store
@@ -172,6 +174,61 @@ async fn ApiService::company_model_prepare(
 }
 
 ///|
+fn ApiService::restorable_company_binding(
+  self : ApiService,
+  service : @deployment.ModelServiceInstance,
+) -> Bool {
+  service.reserves_company_node() &&
+  self.runtime_controls.contains(service.binding_ref) &&
+  self.external_text_route.map_or(false, route => {
+    route.service_scope_matches(service) &&
+    route.runtime.artifact_digest() == service.artifact_digest
+  })
+}
+
+///|
+async fn ApiService::request_company_model_restore(
+  self : ApiService,
+  service_id : String,
+  expected_model : String,
+  actor : String,
+) -> Unit {
+  self.resource_mutex.acquire()
+  defer self.resource_mutex.release()
+  guard self.deployment_store is Some(store) &&
+    store.service(service_id) is Some(service) &&
+    self.restorable_company_binding(service) &&
+    store.company_model_rollout(service_id) is Some(rollout) else {
+    fail("company binding unavailable")
+  }
+  if rollout.restore_requested_unix_ms is Some(_) &&
+    rollout.retiring.map_or(false, revision => {
+      revision.model_alias == expected_model
+    }) {
+    return
+  }
+  guard rollout.active is Some(active) &&
+    active.model_alias == expected_model &&
+    rollout.candidate is None &&
+    rollout.retiring is None else {
+    fail("the serving revision changed")
+  }
+  let now = @async.now()
+  store.save_company_model_rollout(Some(rollout), {
+    ..rollout,
+    active: None,
+    retiring: Some(active),
+    restore_requested_unix_ms: Some(now),
+  })
+  self.operator_audit_as(
+    actor,
+    "company-model.restore",
+    service_id,
+    "\{active.assignment_id}:restore:\{now}",
+  )
+}
+
+///|
 async fn ApiService::company_revision_route(
   self : ApiService,
   service : @deployment.ModelServiceInstance,
@@ -187,14 +244,34 @@ async fn ApiService::company_revision_route(
     self.store.assignment(revision.assignment_id) is Some(assignment) &&
     assignment.controller_epoch == self.store.controller_epoch() &&
     assignment.node_id == revision.node_id &&
-    assignment.artifact.digest == revision.artifact_digest &&
-    self.registry is Some(registry) &&
+    assignment.artifact.digest == revision.artifact_digest else {
+    return None
+  }
+  self.attested_text_assignment_route(
+    policy,
+    assignment,
+    service.owner.tenant_ref,
+    revision.model_alias,
+    now,
+  )
+}
+
+///|
+async fn ApiService::attested_text_assignment_route(
+  self : ApiService,
+  policy : @contracts.RuntimeRoutePolicy,
+  assignment : @contracts.DesiredAssignment,
+  tenant_ref : String,
+  model : String,
+  now : Int64,
+) -> (ExternalTextRoute, String)? {
+  guard self.registry is Some(registry) &&
     registry.deployment_allowed(assignment.artifact.digest, assignment.runtime) &&
     self.delivery_runtime_observed(assignment, now) &&
     self.store
     .heartbeats()
     .iter()
-    .find_first(beat => beat.node_id == revision.node_id)
+    .find_first(beat => beat.node_id == assignment.node_id)
     is Some(heartbeat) &&
     heartbeat.runtime_endpoints
     .unwrap_or([])
@@ -206,20 +283,16 @@ async fn ApiService::company_revision_route(
     return None
   }
   let adapter = @runtimes.OpenAiTextRuntime::attested_chat(
-    policy,
-    endpoint,
-    assignment,
-    revision.model_alias,
-    now,
+    policy, endpoint, assignment, model, now,
   )
   Some(
     (
       {
-        model_alias: revision.model_alias,
-        tenant_ref: service.owner.tenant_ref,
+        model_alias: model,
+        tenant_ref,
         node_id: assignment.node_id,
         origin: "http://\{endpoint.address}:\{endpoint.port}",
-        served_model: revision.model_alias,
+        served_model: model,
         credential: "",
         runtime: adapter,
         assignment_backed: true,
@@ -523,6 +596,22 @@ async fn ApiService::company_inference_service(
         ),
       )
     }
+  }
+  if self.shared_trial_authorized_key(authority, model) is Some(offering) &&
+    self.managed_shared_trial_operation(offering.node_id, model=Some(model))
+    is Some(operation) {
+    guard self.managed_shared_trial_route(offering, operation) is Some(route) else {
+      return (
+        self,
+        Some(
+          api_error(
+            503, "SharedTrialModelUnavailable", "the shared trial model is not serving",
+            true,
+          ),
+        ),
+      )
+    }
+    return ({ ..self, shared_trial_text_route: Some(route), }, None)
   }
   (self, None)
 }

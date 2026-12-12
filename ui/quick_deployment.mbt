@@ -127,6 +127,26 @@ fn quick_deployment_feedback(
   emit : @rabbita.Emit[ConsoleMessage]?,
 ) -> @rabbita.Html {
   let name = state.quick_deployment_id.trim()
+  if quick_deployment_record(state) is Some(operation) &&
+    operation.state is (Planned | Reconciling) &&
+    !(state.quick_deployment_check is QuickDeploymentUnconfirmed(_)) {
+    return @html.div(attrs=@html.Attrs::build().role("status"), [
+      company_rollout_progress(
+        localized(state.locale, "Starting runtime…", "运行时启动中…"),
+      ),
+      if operation.message == "node clock ahead of controller" {
+        @html.p(
+          localized(
+            state.locale,
+            "The target machine clock is ahead. Waiting for time synchronization.",
+            "目标机器时钟快于控制器，等待时间同步。",
+          ),
+        )
+      } else {
+        @html.nothing
+      },
+    ])
+  }
   match state.quick_deployment_check {
     QuickDeploymentChecking(_, _) =>
       @html.p(
@@ -215,7 +235,8 @@ fn quick_deployment_feedback(
                   "After resolving it, enter a new service name.",
                   "处理后请输入新的服务名称。",
                 )
-              } else if operation.state == Failed {
+              } else if operation.state == Failed ||
+                operation.state == RolledBack {
                 match operation.message {
                   "assignment reconciliation failed" =>
                     localized(
@@ -223,7 +244,8 @@ fn quick_deployment_feedback(
                       "Assignment failed. Check the target machines before creating a replacement.",
                       "下发任务失败。请核对目标机器后再创建替代服务。",
                     )
-                  "readiness timeout expired" =>
+                  "readiness timeout expired"
+                  | "assignments removed after readiness timeout" =>
                     localized(
                       state.locale,
                       "Readiness timed out. Check the service on its target machines.",

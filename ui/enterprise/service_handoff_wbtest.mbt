@@ -9,6 +9,7 @@ test "partial and unavailable model services retain their reference and expose a
       can_stop: true,
       ready: false,
       context_window_tokens: Some(524288),
+      restore_model_alias: None,
       transition: None,
     }
     let state = {

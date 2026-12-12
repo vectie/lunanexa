@@ -26,7 +26,7 @@ fn ApiService::model_service_transition(
     return None
   }
   let settled = match tracked.progress.kind {
-    Starting => ready
+    Starting => ready || instance.observed == Stopped
     Stopping => instance.observed == Stopped
   }
   if settled {

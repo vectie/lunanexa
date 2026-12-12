@@ -26,6 +26,7 @@ pub(all) struct ExternalModelServiceView {
   can_stop : Bool
   ready : Bool
   context_window_tokens : Int32?
+  restore_model_alias : String?
   transition : @deployment.ServiceTransition?
 }
 
@@ -67,6 +68,10 @@ pub impl @json.FromJson for ExternalModelServiceView with fn from_json(
     can_stop: @json.from_json(can_stop, path=path.add_key("can_stop")),
     ready: @json.from_json(ready, path=path.add_key("ready")),
     context_window_tokens,
+    restore_model_alias: match value {
+      { "restore_model_alias": String(model), .. } => Some(model)
+      _ => None
+    },
     transition: match value {
       { "transition": Null, .. } => None
       { "transition": transition, .. } =>
@@ -1179,7 +1184,11 @@ fn delivery_panel_view(
                   class="primary-button",
                   disabled=panel.loading,
                   on_click=command(emit, Delivery(RequestStartExternal)),
-                  copy(locale, "Start service", "启动服务"),
+                  match service.restore_model_alias {
+                    Some(model) =>
+                      copy(locale, "Restore \{model}", "恢复 \{model}")
+                    None => copy(locale, "Start service", "启动服务")
+                  },
                 )
               } else {
                 @html.nothing
@@ -1423,16 +1432,31 @@ fn delivery_panel_view(
     if panel.external_start_confirmation {
       @html.div(class="request-boundary", [
         @html.p(
-          copy(
-            locale, "Start this model service on its allocated resources?", "确认使用已分配资源启动此模型服务？",
-          ),
+          match
+            panel.external_model.bind(service => service.restore_model_alias) {
+            Some(model) =>
+              copy(
+                locale,
+                "Inference pauses while \{model} starts on the reserved machines.",
+                "切换期间推理会暂停，随后在已预留机器上启动 \{model}。",
+              )
+            None =>
+              copy(
+                locale, "Start this model service on its allocated resources?", "确认使用已分配资源启动此模型服务？",
+              )
+          },
         ),
         @html.button(
           type_="button",
           class="primary-button",
           disabled=panel.loading,
           on_click=command(emit, Delivery(ConfirmStartExternal)),
-          copy(locale, "Confirm start", "确认启动"),
+          if panel.external_model.bind(service => service.restore_model_alias)
+            is Some(_) {
+            copy(locale, "Confirm restore", "确认恢复")
+          } else {
+            copy(locale, "Confirm start", "确认启动")
+          },
         ),
         @html.button(
           type_="button",

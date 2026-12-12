@@ -1,5 +1,5 @@
 ///|
-/// Selects the text-only Chat Completions wire contract. Conversations stay
+/// Selects the Chat Completions wire contract. Conversations stay
 /// structured; no model-specific template or prompt flattening lives here.
 pub fn OpenAiTextRuntime::with_text_chat_completions(self : Self) -> Self {
   { ..self, text_chat_completions: true, lunaflux_streaming_responses: false, }
@@ -13,9 +13,49 @@ pub fn OpenAiTextRuntime::with_prefix_cache_isolation(self : Self) -> Self {
 }
 
 ///|
-fn chat_content(value : Json) -> Json raise RemoteRuntimeError {
+fn inline_chat_image(part : Json) -> Json raise RemoteRuntimeError {
+  guard part is { "type": "image_url", "image_url": Object(image), .. } &&
+    image.get("url") is Some(String(url)) &&
+    url.find(",") is Some(separator) &&
+    url[:separator].to_owned()
+    is ("data:image/png;base64"
+    | "data:image/jpeg;base64"
+    | "data:image/webp;base64") else {
+    raise UnsupportedCapability
+  }
+  let encoded = url[separator + 1:]
+  guard encoded.length() >= 4 &&
+    encoded.length() % 4 == 0 &&
+    encoded.all(c => {
+      c is ('A'..<='Z' | 'a'..<='z' | '0'..<='9' | '+' | '/' | '=')
+    }) else {
+    raise UnsupportedCapability
+  }
+  let image_url : Map[String, Json] = { "url": Json::string(url) }
+  if image.get("detail") is Some(String("auto" | "low" | "high") as detail) {
+    image_url["detail"] = detail
+  }
+  { "type": "image_url", "image_url": Json::object(image_url) }
+}
+
+///|
+fn chat_content(
+  value : Json,
+  inline_images~ : Bool = false,
+) -> Json raise RemoteRuntimeError {
   match value {
     String(_) => value
+    Array(parts) if inline_images &&
+      parts.any(part => part is { "type": "image_url", .. }) =>
+      Json::array(
+        parts.map(part => {
+          match part {
+            { "type": String("text" | "input_text"), "text": String(text), .. } =>
+              { "type": "text", "text": text }
+            _ => inline_chat_image(part)
+          }
+        }),
+      )
     Array(parts) => {
       let text : Array[String] = []
       for part in parts {
@@ -32,7 +72,10 @@ fn chat_content(value : Json) -> Json raise RemoteRuntimeError {
 }
 
 ///|
-fn chat_message_from_item(item : Json) -> Json raise RemoteRuntimeError {
+fn chat_message_from_item(
+  item : Json,
+  inline_images~ : Bool,
+) -> Json raise RemoteRuntimeError {
   guard item is Object(fields) && fields.get("role") is Some(String(role)) else {
     raise UnsupportedCapability
   }
@@ -63,31 +106,42 @@ fn chat_message_from_item(item : Json) -> Json raise RemoteRuntimeError {
   match fields.get("content") {
     None | Some(Null) if role == "assistant" && has_tool_calls =>
       out["content"] = Json::null()
-    Some(content) => out["content"] = chat_content(content)
+    Some(content) =>
+      out["content"] = chat_content(
+        content,
+        inline_images=inline_images && role == "user",
+      )
     _ => raise UnsupportedCapability
   }
   Json::object(out)
 }
 
 ///|
-fn text_chat_request(
+fn OpenAiTextRuntime::text_chat_request(
+  self : Self,
   request : @contracts.WorkloadEnvelope,
-  served : String?,
   streaming : Bool,
 ) -> Json raise RemoteRuntimeError {
   guard request.capability == TextGenerate else { raise UnsupportedCapability }
   let messages : Array[Json] = match request.payload {
     { "messages": Array(items), .. } =>
-      items.map(item => chat_message_from_item(item))
+      items.map(item => {
+        chat_message_from_item(item, inline_images=self.inline_chat_images)
+      })
     _ =>
       match responses_input(request.payload) {
         String(text) => [{ "role": "user", "content": text }]
-        Array(items) => items.map(item => chat_message_from_item(item))
+        Array(items) =>
+          items.map(item => {
+            chat_message_from_item(item, inline_images=self.inline_chat_images)
+          })
         _ => raise UnsupportedCapability
       }
   }
   let fields : Map[String, Json] = {
-    "model": Json::string(served.unwrap_or(request.model_selector)),
+    "model": Json::string(
+      self.served_model_name.unwrap_or(request.model_selector),
+    ),
     "messages": Json::array(messages),
     "stream": Json::boolean(streaming),
     "max_tokens": Json::number(
@@ -241,7 +295,7 @@ async fn OpenAiTextRuntime::invoke_text_chat(
     request,
     node_id,
     false,
-    text_chat_request(request, self.served_model_name, false),
+    self.text_chat_request(request, false),
   )
   defer stream.close()
   let response = stream.end_request()
@@ -315,7 +369,7 @@ async fn OpenAiTextRuntime::invoke_text_chat_stream(
   node_id : String,
   on_chunk : async (Json) -> Unit,
 ) -> RuntimeInvocationResult {
-  let upstream = text_chat_request(request, self.served_model_name, true)
+  let upstream = self.text_chat_request(request, true)
   let stream = self.open_text_chat_request(request, node_id, true, upstream)
   defer stream.close()
   let response = stream.end_request()

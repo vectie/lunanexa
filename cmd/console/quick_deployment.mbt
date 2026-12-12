@@ -135,6 +135,30 @@ fn retry_quick_deployment_read(
 }
 
 ///|
+fn poll_quick_deployment(
+  model : AppModel,
+  operation_id : String,
+  credential : String,
+  emit : @rabbita.Emit[AppMessage],
+) -> (AppModel, @rabbita.Cmd) {
+  guard model.console.route == Catalog &&
+    model.console.operator_authenticated &&
+    model.credential == credential &&
+    model.console.quick_deployment_check is QuickDeploymentResolved &&
+    model.console.service_deployments
+    .iter()
+    .find_first(row => {
+      row.operation_id == operation_id &&
+      row.deployment_id == model.console.quick_deployment_id &&
+      row.state is (Planned | Reconciling)
+    })
+    is Some(operation) else {
+    return (model, @rabbita.none)
+  }
+  begin_quick_deployment_check(model, operation.plan.intent, submit=false, emit)
+}
+
+///|
 fn apply_quick_deployment_result(
   model : AppModel,
   id : String,
@@ -182,6 +206,19 @@ fn apply_quick_deployment_result(
     None => [operation, ..rows]
   }
   let next = { ..next, console: { ..next.console, service_deployments, }, }
+  let poll = if state.route == Catalog &&
+    operation.state is (Planned | Reconciling) &&
+    operation.plan.template.map_or(false, template => {
+      current_unix_ms() <
+      operation.created_unix_ms + template.rollout.readiness_timeout_ms + 30000L
+    }) {
+    @rabbita.perform(
+      _ => emit(QuickDeploymentPollDue(operation.operation_id, credential)),
+      async fn() noraise { @async.sleep(5000) },
+    )
+  } else {
+    @rabbita.none
+  }
   // An older catalog response must not overwrite this operation or reopen the
   // form. Only replace a read which was already in flight before the receipt.
   let base = if model.endpoint.has_suffix("/") {
@@ -195,10 +232,13 @@ fn apply_quick_deployment_result(
     groups.remove(DeploymentReads)
     let next = { ..next, console_read_groups: groups, }
     match state.route {
-      Catalog | Deployments => schedule_deferred_reads(next, state.route, emit)
+      Catalog | Deployments => {
+        let (next, reads) = schedule_deferred_reads(next, state.route, emit)
+        (next, @rabbita.batch([reads, poll]))
+      }
       _ => (next, @rabbita.none)
     }
   } else {
-    (next, @rabbita.none)
+    (next, poll)
   }
 }

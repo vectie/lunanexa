@@ -7,7 +7,7 @@ test "event controls disclose draft capacity and no privilege elevation" {
     event_trial: { ..@ui.empty_event_trial_panel(), events: Some([]), },
   }
   let html = @ui.render(state)
-  assert_true(html.contains("Event trial mode"))
+  assert_true(html.contains("Public model trials"))
   assert_true(html.contains("Save draft (registration closed)"))
   assert_true(html.contains("Beijing"))
   assert_true(html.contains("Saving does not change concurrency"))

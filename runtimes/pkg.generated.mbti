@@ -512,6 +512,7 @@ pub struct OpenAiTextRuntime {
   maximum_response_bytes : Int32
   lunaflux_streaming_responses : Bool
   text_chat_completions : Bool
+  inline_chat_images : Bool
   hosted_chat : Bool
   served_model_name : String?
   disable_thinking : Bool

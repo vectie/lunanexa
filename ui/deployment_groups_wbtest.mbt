@@ -21,7 +21,7 @@ test "deployment family comes from artifact identity and preserves company owner
   assert_true(html.contains("Company reservation"))
   assert_true(html.contains("node-owned"))
   assert_true(html.contains(row.assignment_id))
-  assert_true(html.contains("Stop…"))
+  assert_false(html.contains("Stop…"))
   let unknown = { ..row, model_digest: "unmatched", }
   assert_eq(deployment_model_id(state, unknown), "")
   assert_true(

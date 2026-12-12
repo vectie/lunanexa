@@ -2186,7 +2186,11 @@ async fn ApiService::schedule_and_admit(
       [],
     )
   }
-  if event is Some(policy) && !self.event_text_routes.is_empty() {
+  if event is Some(policy) &&
+    (
+      !self.event_text_routes.is_empty() ||
+      !self.managed_event_operations(policy).is_empty()
+    ) {
     return self.admit_external_event(
       request,
       policy,
@@ -2849,6 +2853,15 @@ async fn ApiService::stop_assignment(
   defer self.resource_mutex.release()
   if assignment_id == "" || self.store.assignment(assignment_id) is None {
     return api_error(404, "NotFound", "desired assignment was not found", false)
+  }
+  if self.deployment_store is Some(store) &&
+    store.service(assignment_id) is Some(instance) &&
+    instance.owner.tenant_ref != "" &&
+    instance.owner.reservation_id is None {
+    return api_error(
+      403, "OrganizationAdministratorRequired", "company administrator permission required",
+      false,
+    )
   }
   let receipt = "assignment-stop:\{assignment_id}:\{@async.now()}"
   self.retire_assignment_service(assignment_id)
@@ -4770,6 +4783,16 @@ async fn ApiService::dispatch_with_transport(
       json_reply(200, { "access_grant": persisted, "receipt": receipt })
     }
     (Post, _) if path.has_prefix("/v1/workspace/leases/") &&
+      path.has_suffix(":text-input-budget") => {
+      let prefix = "/v1/workspace/leases/".length()
+      let suffix = ":text-input-budget".length()
+      self.update_workspace_text_input_budget(
+        headers,
+        path[prefix:path.length() - suffix].to_owned(),
+        body,
+      )
+    }
+    (Post, _) if path.has_prefix("/v1/workspace/leases/") &&
       path.has_suffix(":activate") => {
       if !self.operator_authorized(headers) {
         return api_error(
@@ -5299,15 +5322,16 @@ async fn ApiService::dispatch_with_transport(
           401, "Unauthenticated", "valid node authority is required", false,
         )
       }
+      let now = @async.now()
+      let node_assignments = self.store
+        .assignments()
+        .filter(assignment => {
+          assignment.node_id == node_id &&
+          assignment.lease_expires_unix_ms > now
+        })
       json_reply(
         200,
-        Json(
-          [
-            for assignment in self.store.assignments() if assignment.node_id ==
-            node_id &&
-            assignment.lease_expires_unix_ms > @async.now() => assignment
-          ],
-        ),
+        Json(node_assignments_for_reconciliation(node_assignments)),
       )
     }
     (Put, "/v1/assignments") => {
@@ -6337,10 +6361,7 @@ pub async fn ApiService::serve_on(
         }
       }
       guard decode_openai_chat(request_body) is Some(value) &&
-        @contracts.valid_identifier(value.model) &&
-        value.messages.length() > 0 &&
-        value.messages.length() <= 256 &&
-        valid_openai_request_budget(value, self.global_settings.request_budgets) else {
+        valid_openai_chat_request(value, self.global_settings.request_budgets) else {
         send_listener_reply(
           connection,
           api_error(

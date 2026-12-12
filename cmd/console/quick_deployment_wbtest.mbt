@@ -79,6 +79,12 @@ async test "quick deployments match the complete typed receipt and only read aft
   notification_fetch_mutex.acquire()
   defer notification_fetch_mutex.release()
   let (base, intent, blocked) = quick_deployment_fixture()
+  assert_eq(intent.lease_duration_ms, 86400000L)
+  let longer = { ..base.console, quick_lease_days: 30, }
+  assert_eq(
+    quick_deployment_intent(longer, 1L).unwrap().lease_duration_ms,
+    2592000000L,
+  )
   let model = { ..base, endpoint: "https://quick-deployment.fixture.invalid", }
   let accepted = {
     ..blocked,

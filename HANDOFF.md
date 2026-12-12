@@ -1,5 +1,31 @@
 # Product simplification — 2026-11-04
 
+## 2026-12-07 · Identity TLS and node overlay recovery
+
+For browser identity-provider errors, verify both internal TLS hops using
+the live gateway trust bundle. Ready pods and healthy static pages do not
+prove that Keycloak discovery or password exchange works. Renew leaf
+certificates under the existing CA when it remains valid, then check the
+rolled services and a real browser session. After a multi-homed node changes
+addresses, check its Flannel endpoint and the controller's signed heartbeat
+as well as the Kubernetes node address. A Ready kubelet can coexist with a
+stale overlay endpoint.
+
+## 2026-12-05 · Spark memory pressure and inference health
+
+Treat a renewed node lease, working SSH, and ready model inference as
+independent observations. A static EndpointSlice can remain ready when its
+backend refuses connections. When unified memory is exhausted, record system
+OOM victims separately from the workload that owns the allocation. Use the
+process cgroup and runtime metadata to identify that workload. An RSS ranking
+alone misses shared and GPU memory. Capture evidence before restarting the
+affected workload and verify inference before changing the enterprise route.
+On `spark-57f5`, turning off Wi-Fi restored the advertised wired address.
+The Qwen 4 Docker container still exhausted unified memory afterward.
+Verify network health and host memory separately before restoring runtime
+autostart. The incident record has the container policy and the measured
+recovery.
+
 ## 2026-12-03 · Controller-owned node observations
 
 Use the controller's configured heartbeat timeout and clock for nodes, the
@@ -3179,3 +3205,388 @@ discovery, a 49,208-token completion, and streaming. Check the full expiry
 timestamp because the days-remaining label rounds down. Revoke the test key
 from its exact row and prove denial with the same credential. Keep credentials
 out of evidence and command output.
+
+The `.178` Qwen 4 512K profile uses three native MTP draft tokens while
+retaining eager execution and on-disk PLE. For throughput testing, compare
+identical prompts and output lengths, record time to first token separately,
+and discard samples when the vLLM per-request counters cannot be attributed
+to one request. v3 improved decode from roughly 26 to 36–38 tok/s with
+22.69 GiB of KV cache. Use the existing 512K v2 template for rollback.
+
+The v4 pinned host PLE experiment on `.178` used 16 GiB of KV and advertised
+512K. It cut available host memory from roughly 51 to 26 GiB and increased
+end-to-end time on both matched prompts despite slightly faster decode.
+Keep v3 as the serving profile. v4 was discarded and v3 restored through
+the operator UI; see the before/after measurements in the rollout evidence.
+
+## Public and company model switch preflight — 2026-12-08
+
+The requested end state is Qwen 4 512K on public `.177` through `/mana/`,
+and the previous GLM 512K TensorFold pair on reserved `.178/.179` through
+`/user/`. The live public pool targets `.177` and offers only the existing
+Qwen 3.6 profile. Catalog preflight accepts Qwen 4 v3, but the form does not
+pin or display the selected node. `.177` was already serving a shared Qwen
+runtime with 11.8 GiB available. A successful catalog preflight therefore
+does not establish that a deployment can replace that runtime on `.177`.
+
+The enterprise card showed Qwen 4 running at 512K. Once a company rollout
+is active, the owner view has no restore action and the generic adopted
+runtime start is blocked. The fixed-company rollout remains operator-only,
+and the operator console exposes both company switching and assignment stop.
+The public deployment API requires operator authority, but the desired
+company-only lifecycle boundary is not implemented. No runtime was stopped,
+started, or rerouted during preflight. Preserve the existing assignments
+until the two supported portal paths can complete their own changes.
+
+### Published placement and owner restore
+
+The controller, `/mana/`, and `/user/` now support pinned public placement and
+company-admin restoration of the previously adopted runtime. The live operator
+restore endpoint returned 403. Pinned public preflights for both reserved nodes
+returned no eligible replicas. The explicit node option remains part of the
+durable operation intent, and signing starts above the target's observed and
+published assignment generations. A stopped fixed company binding still owns
+its whole node group.
+
+On `.177`, keep the host and agent model cache path identical and include the
+qualified Qwen image repository in node inventory. The first v3 placement
+was blocked with 86 GiB available after stopping the previous shared runtime.
+ComfyUI remained deployed. Restore the prior public service while preparing a
+bounded profile. The signed v5 recipe uses the same FP8 weights and MTP3 with
+a 44% memory target, 80 GiB admission threshold, and 72 GiB container envelope.
+Use `/mana/` to launch it on `.177` and observe actual capacity and inference
+before accepting the shared route. Full native and portal fixtures already pass.
+See [the cutover record](docs/evidence/public-qwen-company-glm-cutover-20261208.md)
+for live status and publication evidence.
+
+On `.177`, a Ready Pod with no ready assignment in signed heartbeats can be
+a host-clock fault. The host was approximately seven seconds ahead of the
+controller, so heartbeats carrying runtime observations failed the future
+timestamp check while ordinary heartbeats still worked. Compare both clocks,
+repair the node's time source and confirm NTP synchronization before replacing
+the runtime. The Qwen v5 retry became Ready after synchronization with the
+controller's existing time source. The original GLM pair needed its startup
+binding moved from an obsolete address to the currently assigned CX7 address.
+Only the enterprise administrator's UI started and stopped the model service.
+
+The annual key combines the organization-authorized shared Qwen deployment and
+the reserved GLM pair. Verify from the key card's advanced controls. The probe
+uses the public machine API from the controller because browser sessions cannot
+forward an API-key bearer. The live test confirmed exact model discovery, two
+completions and two complete SSE replies. If a controller release leaves the
+old deployment visible as Ready but the gateway returns 503, verify via the
+public key probe and reissue the .177 deployment in `/mana/` after the stopped
+instance frees memory. The management UI now shows capacity, lease selection
+and automatic startup progress for that workflow. The public trial draft
+points to the same signed runtime, so it requires no extra GPU instance.
+
+## Model runtime drift — 2026-12-09
+
+The live controller and both portal scripts still match the December 8
+cutover hashes. The managed Qwen 4 512K deployment on `.177` remains Ready
+and its runtime health endpoint returns 200. The Qwen 4 public-trial draft
+still has registration closed.
+
+The company GLM pair still has the same owner and desired running state.
+The `.178` GLM rank stopped at 09:51 CST. After `.178` rebooted at 10:46,
+both GLM unit variants there were masked at 10:47. Both variants on `.179`
+were masked at 10:50. The controller reports the company runtime as Unknown.
+At 12:23 a separate host Docker container, `qwen4-ray`, started serving
+`qwen4-35b-a3b` on `.178:8000` with a 131,072-token context. Check systemd
+unit masks and host GPU workloads when the company runtime is Unknown even
+though both nodes report Ready. Platform audit records did not attribute
+these host changes to a person. This was a read-only production inspection.
+
+### Enterprise GLM recovery
+
+The independent Qwen was a Ray pair, with the head on `.178` and its worker
+on `.179`. Both user services were stopped and disabled. The GLM runtime
+executables on both nodes matched the previously accepted TensorFold digest.
+The rank unit files had become masks and their original local model and
+dependency directory was missing. Recovery uses the approved NVFP4 source
+manifest. Restored 182 GiB per node from the approved source through `.178`
+and the direct CX7 link. All 132 SHA-256 entries matched on both nodes.
+Restored the same pinned TensorFold runtime and NCCL 2.31.2, with the active
+CX7 addresses and the existing backend credential reference.
+
+On Dec 9 at 14:39 CST, an enterprise administrator submitted Start from
+`/user/`. The page showed Starting and then Running with a 512K context.
+TensorFold loaded in 89.7 seconds and reported 524,288 tokens. The existing
+GLM-only enterprise key passed public model listing, JSON inference (`391`),
+and SSE inference (`391`, `stop`, and `[DONE]`) through `/user/v1`. Public
+Qwen on `.177` had the same Ready Pod and zero restarts throughout the check.
+
+### Model transfer bottleneck
+
+The management route to both Spark LAN addresses uses `br-ngfw-in` on `.173`.
+Its physical port `eni3` is an Intel I210 at 1 Gb/s full duplex. The separate
+10 Gb/s ports are outside that transfer path. Two concurrent SSH streams
+with an in-memory source and a discard sink reached 110.7 MB/s combined.
+One disk-to-SSH stream reached 98.8 MB/s. Isolated direct reads of four model
+shards on the Exos 7E10 reached 178–205 MB/s. The `.178` to `.179` CX7 SSH
+path reached 360 MB/s. Check the actual route and bridge member before
+ascribing the copy rate to the source disk or the faster NICs. Current access
+did not support SMART or privileged kernel-log verification.
+
+### Source-bound model transfer — 2026-12-09
+
+The two Intel X540 ports already have source address rules. ModelScope
+HTTPS bound to `.174` exits on `enp1s0f0` via `.1`, and SSH bound to `.175`
+exits on `enp1s0f1` directly to the Spark LAN addresses. `.178` and `.179`
+return to `.175` on their 10GbE LAN ports and learn its verified MAC. Use
+source binding per transfer job. The default management route stays on
+`.173`. The production model-source process runs in a pod with its own IP;
+the host tests do not establish source-bound egress for that pod.
+
+A 64 MiB range from a public ModelScope shard returned HTTP 206 and reached
+durable storage at 14.7 and 21.0 MB/s on `.174`. The paired same-CDN sample
+on `.173` reached 14.1 MB/s. A 384 MiB direct read written to Spark NVMe over
+SSH with `fdatasync` reached 84.2 MB/s via `.173` to `.179`, and 114.6 MB/s
+via `.175` to `.179` or 116.1 MB/s to `.178`. Memory-source SSH via `.175`
+reached 198.2 MB/s single stream and 334.2 MB/s across both nodes. Physical
+interface counters confirmed both paths. Samples were removed. No routes,
+firewall rules, services, or model placements changed during the tests.
+
+Two interleaved 256 MiB samples using the same shard and offsets showed
+`.173` versus `.175` at 98.7 versus 115.8 MB/s with the Spark receiver
+discarding bytes, and 96.1 versus 115.0 MB/s with NVMe writes and fdatasync.
+Local source HDD direct reads were 182–234 MB/s. Direct reads from `.179`
+NVMe to a discard sink on management reached 103.8 versus 184.4 MB/s.
+These samples include SSH setup. They show a larger benefit for NVMe
+readback and little change from removing the forward destination write.
+Compare transfer modes and repeated samples before extrapolating link rates.
+
+### Enterprise key scope — 2026-12-09
+
+An empty model restriction listed 21 catalog aliases and allowed GLM
+inference. The same key received `NoPlacement` for the Ready managed shared
+Qwen model. The shared runtime route requires the model alias in the key's
+explicit scope. Issued a replacement with `glm-5.3.flash` and `qwen4-35b-a3b`.
+The signed-in key card passed public model discovery, ordinary inference,
+and streaming for both. Revoked the empty-scope key through the same portal.
+Treat listed catalog aliases and runnable models as separate observations.
+
+### DeepSeek Harness compatibility — 2026-12-09
+
+The installed Mac Harness profile retained an old `/trial/v1` credential and
+the prior Qwen 3.6 alias. It reproduced HTTP 401 with its saved settings. The
+current enterprise key listed both models and passed GLM via raw HTTPS on
+`/user/v1`. The installed Harness headless runner on the same `/user/v1`
+returned `browser-bearer-rejected` for both models. Node fetch emitted
+`Sec-Fetch-Mode: cors` on a local probe, and the enterprise gateway excludes
+requests carrying that metadata from its machine API branch.
+
+The same installed runner with a temporary custom OpenAI Chat Completions
+profile passed inference for `glm-5.3.flash` and `qwen4-35b-a3b` using the
+existing scoped enterprise key and the published `/trial/v1` gateway. The
+temporary profile was removed. The saved desktop profile and credentials
+were preserved. No secret values belong in troubleshooting records.
+
+The enterprise gateway now accepts a lone `Sec-Fetch-Mode: cors` on model
+listing and chat completions for scoped API keys sent without cookies.
+Origin, referrer, and other browser Fetch Metadata still select the browser
+session boundary. No CORS permission or new route was added. The active Linux
+gateway source was patched in isolation and deployed by rolling both replicas.
+Set host-mounted binary directories to mode 0755 explicitly because the host
+umask can remove traversal permission for the non-root gateway. The existing
+replicas served while that permission was corrected.
+
+The Mac's installed Harness headless runner passed GLM and Qwen inference
+directly through `/user/v1` using the existing company key. Live Node Fetch
+listed both models. Cross-origin, same-origin without a session, and cookie
+fixture requests returned 401 without a CORS allow-origin header. `/user/`
+and `/mana/` returned 200. The warning-denied native check passed, all 2,062
+native tests passed on rerun, and the 30 isolation/response fixtures passed.
+
+### Mac client verification on `.185` — 2026-12-09
+
+The Mac reached the production `/user/v1` endpoint and its scoped key
+listed `glm-5.3.flash` and `qwen4-35b-a3b`. Saved both in the Harness desktop
+profile and WorkBuddy models file. On `.185`, the installed Harness runner
+and the CLI bundled with WorkBuddy each returned `391` from both models.
+The WorkBuddy desktop runtime picked up both model IDs in its logs.
+
+The desktop-distributed Harness CLI disables its file-backed credentials
+plugin in the generated headless profile. For a saved-key verification,
+enable that plugin in a temporary headless overlay and point it at the
+desktop credential file. A default headless invocation can report a
+missing credential even though the saved credential works. Keep desktop
+and headless verification separate in the acceptance record.
+
+TRAE CN reads its custom models through the desktop settings workflow. The
+running `.185` instance had neither LunaNexa alias, and macOS Screen Sharing
+refused the connection. TRAE configuration and inference remain pending
+desktop access.
+
+### Desktop MaaS gateway compatibility — 2026-12-09
+
+A production request with a valid scoped key and a full set of desktop
+Fetch headers reproduced `401 browser-bearer-rejected`. Both enterprise
+model discovery and chat completions now enter the machine API when the
+request carries the scoped `lnx_` bearer and no cookie. The inference API
+still validates the secret, model scope and expiry. Other browser routes
+and the gateway's CORS policy keep their existing behavior.
+
+Rolled both public identity-gateway replicas. The same header fixture listed
+both aliases and returned `391` in ordinary JSON and completed SSE responses
+for GLM and Qwen. Missing and counterfeit keys, the cookie fixture, and the
+operator API fixture were rejected. Both portal entry pages returned 200.
+All 2,062 native tests and the source-only isolation scan passed. The
+production copy needed the current derive syntax and matching test fixtures
+to run its warning-denied gateway tests. TRAE desktop retest is pending.
+
+### OpenAI long chat history — 2026-12-09
+
+TRAE worked in a new chat and failed in the existing chat. A public probe
+with 513 messages reproduced the old 256-message rejection. Both request
+paths now use the same 4,096-message bound with separate 400 diagnostics
+for a missing or non-array field, an empty array, and an over-limit array.
+Body, input, output, and runtime context budgets still apply.
+
+The production controller rolled out successfully. GLM returned `391`
+with 513 messages in JSON and SSE, and the 4,097-message, empty, and null
+fixtures returned their expected errors. Both portal entry pages returned
+200. All 2,063 native tests and the source-only isolation scan passed.
+The Qwen Pod remained Ready on `.177` but public inference returned
+`SharedTrialModelUnavailable` after the controller advanced to epoch 1254.
+The old assignment still carried epoch 1253. With the user's approval,
+rolled back generation 99 through the deployment API and submitted the
+same deployment and template on `.177` using the remaining original lease
+duration. Generation 100 reconciled at epoch 1254. The public company API
+then returned `391` from 513-message JSON and SSE requests for both models.
+The synthetic completions finished in 1.1–2.4 seconds. No other model
+deployment was changed. Managed public assignments still need a safe
+recovery path when the controller epoch advances.
+
+### Exos read size follow-up — 2026-12-09
+
+The source volume is ext4 on the 8 TB Seagate `ST8000NM017B`. Two 512 MiB
+reads from different regions of one shard were repeated at 4 MiB and
+32 MiB per direct read, reversing test order for the second region. The
+smaller reads measured 201 and 206 MB/s. The larger reads measured 227
+and 223 MB/s. The vendor's 255 MB/s rating is the outer-diameter maximum.
+These read-only samples isolate a sensitivity to read size. They do not
+locate the remaining difference by disk zone or explain the single-stream
+SSH overhead. No disk writes, route changes, or model actions were made
+for the storage follow-up.
+
+### `.175` to `.179` SSH stage measurements — 2026-12-09
+
+For the same 256 MiB file slice, direct disk-only read took 1.14 s
+(235 MB/s). Piping direct reads into an existing default SSH connection
+took 1.93 s (139 MB/s) to a discard sink. A new SSH connection took 2.38 s
+(113 MB/s), with a 0.29 s empty-session baseline. The earlier paired Spark
+NVMe comparison measured 115.8 MB/s to discard and 115.0 MB/s with
+`fdatasync`. Compare elapsed time for each cumulative stage.
+
+On the same endpoints, a temporary plain TCP sink counted all 512 MiB in
+0.47 s, about 9.1 Gb/s. Default SSH negotiated ChaCha20-Poly1305 and sent
+512 MiB from memory at 211 MB/s. Its management-side SSH process used
+88% of one core, and explicit ChaCha reproduced the result at 216 MB/s
+and 91% of one core. Per-connection AES-128-GCM reached 559–603 MB/s from
+memory. Both CPUs report AES acceleration support. Compression was off.
+
+Across alternating 512 MiB direct disk-to-SSH samples, default SSH reached
+129–135 MB/s and AES-GCM reached 209–216 MB/s using existing connections.
+Cold 256 MiB sessions reached 118 versus 164 MB/s. These runs used a discard
+sink and one short-lived LAN-only TCP listener. The listener and temporary
+SSH sockets were closed after the measurements.
+
+### Qwen 4 image input and workspace limits — 2026-12-09
+
+Qwen4-35B-A3B supports image input upstream. The active `.177` public
+runtime is launched with `--language-model-only` and a 524,288-token
+context. Through `/user/v1`, a short text request returned 200. A 298-byte
+synthetic PNG request reached the runtime and returned 502. A 105-byte
+text request asking for 32,769 output tokens reproduced the workspace
+limit error that reports 262,144 input bytes and 32,768 output tokens.
+Check the requested output limit and serialized input size independently.
+Vision requires a runtime with image input enabled.
+
+### Public Qwen image deployment — 2026-12-09
+
+The approved FP8 checkpoint already includes the vision encoder. The signed
+vision image uses digest
+`sha256:3d63256f793a48d9145acdf3c8adadbb31dfac0101debc84918d6ed488da9090`
+and reuses all layers of the previous text image. It keeps the 512K window
+and 44% GPU allocation, accepts one inline image, caps image preprocessing
+at 1,048,576 pixels, and disables video. The approved catalog entry is
+`qwen4-35b-a3b-fp8-spark-vision@v1`.
+
+The official management UI submitted the `.177` deployment. The R580 node
+loaded the encoder and reported 1,030,836 KV-cache tokens with the 524,288
+context setting. Direct JSON and SSE tests identified the left and right
+colors of two opposite synthetic images. Public text remained available.
+Public image calls exposed a second gate in the managed chat adapter, which
+had collapsed text parts and rejected `image_url` before reaching vLLM.
+The adapter fix accepts inline PNG, JPEG, and WebP user parts for attested
+runtime endpoints. All 2,065 native tests and the source isolation check
+passed. Controller build
+`2464344094197a294e8326461cced9325bae652ed7d35e344c2cf0a1d1dac197`
+rolled out. The management form uses a 30-day deployment term. After the
+controller epoch advanced to 1255, the same vision deployment reconciled
+as generation 102 on `.177` with the remaining term. The official
+management page showed generation 102 Ready. The runtime reported
+1,022,952 KV-cache tokens and the configured 524,288-token window.
+
+Through the public `/user/v1` API, the original scoped key listed both
+models. Qwen identified the two opposite test images in JSON and SSE
+in 1.79 s and 1.09 s respectively. Qwen and GLM each returned `391` for
+the text smoke test. The original input and output lease limits apply.
+
+### WorkBuddy request budgets — 2026-12-10
+
+The WorkBuddy 5.12.3 custom profiles on Mac `.185` declared 507,904 input
+tokens, 16,384 output tokens, and disabled image attachments for both models.
+Updated the two local profiles to a 49,152-token client context and enabled
+images for Qwen. Keeping the client window smaller allows earlier conversation
+compaction. The lease still measures serialized UTF-8 bytes, including
+conversation history, tool definitions, and base64 image data.
+
+Using the installed WorkBuddy runner with the updated profiles, GLM and Qwen
+both returned `391` and Qwen identified the two colors in an inline PNG.
+The public API also identified the colors in ordinary and streaming replies.
+A 264,083-byte synthetic text request asking for 64 output tokens and a
+99-byte request asking for 32,769 output tokens both returned HTTP 400
+`WorkspaceLimitExceeded`. The same error covers both independent limits.
+The reported WorkBuddy reference did not match logs on `.185`, so the
+original request's exceeded field was unconfirmed. The running desktop GUI
+was left open. A fresh conversation after relaunch uses the updated profiles.
+
+### Full-context MaaS request path — 2026-12-10
+
+Three active company text leases had a 262,144-byte input allowance and a
+32,768-token output allowance. The live gateway read up to 16 MiB and the
+administrator policy allowed up to 10,000,000 canonical input bytes. A
+1,200,241-byte Qwen probe still returned `InvalidRequest` because canonical
+workload validation enforced a separate 1 MiB payload limit. At 160 KiB,
+Qwen and GLM returned the correct start-of-prompt marker at 20,057 and
+20,043 prompt tokens in 5.2 s (JSON) and 13.7 s (SSE), respectively.
+
+Canonical text validation now measures UTF-8 payload bytes against the
+existing 10,000,000-input-unit contract ceiling. The operator can update an
+active non-trial text lease's input allowance in place and must supply the
+expected previous value. The operator path preserves lease IDs, expiry,
+grants, output and concurrency budgets, quota accounting, and other
+capabilities. After explicit rollout approval, the controller build
+`74274fce8fa1a253abcd3b00d940be47e8d30fd5f589d2d520c080ae0ad67f41`
+restarted at epoch 1256. The public Qwen vision recipe reconciled on `.177`
+as generation 103. The operator updated all three existing company leases
+from 256 KiB to 8 MiB and re-read the same 32,768-token output and concurrency
+limits. The full native suite passed 2,067 tests. Restart reconciliation and
+the source-isolation scan passed. The wider secret scan flagged existing
+literals in unrelated deployment manifests outside the scoped build change.
+
+The public Qwen JSON lookup carried 4,080,241 request bytes, used 510,057
+prompt tokens, and returned the exact leading marker in 124.7 s. The public
+GLM SSE lookup carried 4,080,240 request bytes, used 510,044 prompt tokens,
+and returned its exact leading marker and `[DONE]` in 362.6 s. The previous
+256 KiB workspace and 1 MiB canonical caps both prevented these requests.
+
+Both WorkBuddy profiles on `.185` are back to 507,904 input tokens and reserve
+16,384 output tokens. Qwen remains image-enabled. The installed WorkBuddy
+runner returned the leading marker from 520,121-byte prompts in 19.8 s with
+Qwen and 47.5 s with GLM. The GLM WorkBuddy run reported 71,025 input tokens.
+The Qwen WorkBuddy summary omitted usage. The post-rollout public model list,
+both short text calls, and Qwen image calls in JSON and SSE all passed.
+Relaunch an already open desktop session to read the revised profiles.

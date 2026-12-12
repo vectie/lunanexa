@@ -95,21 +95,35 @@ not select an authorization, ownership or conflict-checking path.
 `GET /v1/model-services` lists operator service instances. The tenant-scoped
 `GET /v1/portal/self/model-services` lists company-shared runtime instances with only customer
 metadata: service ID, model alias, runtime state, readiness, context limit and
-available actions. Both expose `POST /{service_id}:start` and `:stop` for adopted
-runtime bindings. Company mutations require an active organization administrator;
-operator permission does not override another company's resource allocation.
+available actions. Operators start and stop platform bindings. An active
+administrator of the owning organization starts and stops fixed company
+bindings through the customer route. Management shows their state and allocation.
 Signed assignment deployments retain their operation/retry/stop API and pass
 through the same resource admission before publication.
 Personal delivery replicas retain their existing project and lease visibility;
 they are not exposed through the company-shared runtime list.
 
-For a fixed company allocation, operators can deploy an approved text model
+For a fixed company allocation, the owning organization's administrator can stage an approved text model
 as a candidate on one of the company's nodes, test generation, and then switch
 the company MaaS route to that candidate. The candidate is separate from the
 serving revision until an explicit switch. The inference proof applies to the
 exact candidate instance. Stopping a candidate or replacing a serving revision
 does not release the company's node allocation. Company-visible models and
 credential issuance use the serving revision under the selected organization.
+
+The enterprise portal offers **Restore** when a serving revision replaced an
+adopted binding with a configured text route. `POST /{service_id}/rollout:restore`
+accepts `expected_model` and records a durable restore request. The controller
+withdraws the replacement and waits for a fresh stop receipt before starting
+the original binding through resource admission. The original node group,
+model alias, weights and allowed models on existing keys remain intact.
+
+For a single-machine platform deployment, an operator can set
+`target_node_id`. The planner evaluates only that machine and checks all of its
+existing approvals, capacities and claims. A ready text deployment pinned to a
+configured shared trial machine is exposed through that node's existing
+organization-scoped trial offering and its signed runtime endpoint. Existing
+trial authorization continues to apply to the exact model on each key.
 
 The action response and both lists may include a `transition` with kind
 `Starting` or `Stopping` and an absolute Unix millisecond deadline. The
@@ -216,6 +230,23 @@ paid-order credentials at the current entitlement expiry. Older clients may
 continue sending only `expires_unix_ms`. Company grants, membership, project
 ownership and model scope remain independent authorization checks. Expired or
 foreign trial records must not shorten a company key's requested lifetime.
+An organization key can cover both company-reserved and organization-authorized
+shared text models through `/user/v1`. Each selected alias must be covered by a
+current grant for an unlimited key. Inference still routes and accounts for
+each model under its own grant. The key expiry is independent of runtime leases.
+The deployed model's context window is the total budget for input and generated
+tokens. Workspace leases separately bound the serialized UTF-8 input and the
+requested output, including when a company key calls a shared model.
+An operator can change the input budget on an existing non-trial text lease
+with `POST /v1/workspace/leases/{lease_id}:text-input-budget`, supplying
+`expected_input_bytes` and `max_input_bytes` as integers. The global request
+policy still applies. The operation preserves the lease identity, expiry, rate
+limits, concurrency, output budget and other capabilities. Personal and event
+trial limits follow their existing trial policies.
+The signed-in key test uses the selected key's current membership and performs
+model discovery, a short completion and a complete SSE response against each
+listed model at the configured HTTPS company API. The browser receives check
+results. The credential is sent over the enterprise machine API path.
 The issue response includes `trial_id` when the new key is bound to a personal
 trial, so the browser can update that trial's saved key immediately.
 An active paid dedicated order authorizes its bound key for the purchaser,
@@ -615,6 +646,15 @@ provider credentials, stack traces or internal topology.
 
 OpenAI-, Anthropic- or other compatibility endpoints are adapters. They do not
 replace the canonical LunaNexa contract.
+
+OpenAI Chat Completions accepts a nonempty `messages` array with up to 4,096
+entries for regular and streaming requests. Request-byte budgets and the
+model's context window also apply. The API preserves the full message order.
+
+For managed runtimes that support image input, user messages can include
+OpenAI `image_url` parts with inline base64 PNG, JPEG, or WebP data. The
+serialized image counts toward the workspace input-byte budget. The
+deployed runtime controls the image count and resolution it accepts.
 
 The OpenAI chat stream adapter replays ordered deltas and the original terminal
 outcome for an identical `Idempotency-Key` within its in-memory reply cache.

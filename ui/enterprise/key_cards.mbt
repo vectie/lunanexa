@@ -32,6 +32,22 @@ fn api_key_card(
       @html.nothing
     },
     @controls.advanced(enterprise_copy(state.locale, AdvancedSettings), [
+      if !checking &&
+        key.revoked_unix_ms is None &&
+        key.expires_unix_ms > state.machine_access.now_unix_ms &&
+        key.allowed_models.length() == 2 &&
+        key.scopes.contains(ModelList) &&
+        key.scopes.contains(Inference) {
+        @html.button(
+          type_="button",
+          class="quiet-button",
+          on_click=command(emit, TestSavedCompanyApiKey(key.key_id)),
+          disabled=state.loading,
+          copy(state.locale, "Test both models", "测试两个模型"),
+        )
+      } else {
+        @html.nothing
+      },
       copy_detail(state, emit, key.key_id),
       @html.dl(class="account-facts", [
         @html.div([

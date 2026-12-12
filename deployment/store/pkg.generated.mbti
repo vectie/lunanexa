@@ -34,7 +34,7 @@ pub struct FileDeploymentStore {
 pub async fn FileDeploymentStore::adopt_service(Self, @deployment.ModelServiceInstance) -> Unit
 pub async fn FileDeploymentStore::company_model_rollout(Self, String) -> @deployment.CompanyModelRollout?
 pub async fn FileDeploymentStore::company_model_rollouts(Self) -> Array[@deployment.CompanyModelRollout]
-pub async fn FileDeploymentStore::create_operation(Self, @deployment.DeploymentPlan, Int64) -> @deployment.DeploymentOperation
+pub async fn FileDeploymentStore::create_operation(Self, @deployment.DeploymentPlan, Int64, minimum_generation? : Int64) -> @deployment.DeploymentOperation
 pub async fn FileDeploymentStore::deployment(Self, String) -> @deployment.DeploymentOperation?
 pub async fn FileDeploymentStore::observe_service(Self, String, Int64, @deployment.ServiceRuntimeState, Int64) -> Unit
 pub async fn FileDeploymentStore::open(String, String) -> Self

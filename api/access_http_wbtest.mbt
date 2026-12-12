@@ -137,8 +137,40 @@ test "OpenAI validation errors identify limits without reflecting payloads" {
     invalid_openai_chat_message(
       "{\"model\":\"glm-5.3.flash\",\"messages\":[]}", budgets,
     ),
-    "messages must be an array containing 1 to 256 messages",
+    "messages must include at least one message",
   )
+  assert_eq(
+    invalid_openai_chat_message(
+      "{\"model\":\"glm-5.3.flash\",\"messages\":null}", budgets,
+    ),
+    "messages must be a JSON array",
+  )
+}
+
+///|
+test "OpenAI long histories use the same message limit for regular and streaming chat" {
+  let budgets = @settings.default_global_admin_settings().request_budgets
+  let message : Json = { "role": "user", "content": "test" }
+  for stream in [false, true] {
+    for count in [257, 4096, 4097] {
+      let body : Json = {
+        "model": "text.fixture",
+        "messages": Json::array(Array::make(count, message)),
+        "stream": stream,
+      }
+      let encoded = body.stringify()
+      guard decode_openai_chat(encoded) is Some(value) else {
+        fail("expected an OpenAI chat request")
+      }
+      assert_eq(valid_openai_chat_request(value, budgets), count <= 4096)
+      if count == 4097 {
+        assert_eq(
+          invalid_openai_chat_message(encoded, budgets),
+          "messages contains 4097 entries. The limit is 4096.",
+        )
+      }
+    }
+  }
 }
 
 ///|

@@ -72,6 +72,7 @@ fn intent() -> @deployment.ModelServiceIntent {
     lease_duration_ms: 60000L,
     promote_when_ready: false,
     topology_profile: None,
+    target_node_id: None,
   }
 }
 
@@ -182,6 +183,17 @@ test "dedicated preflight is pinned to the controller-reserved node" {
     nodes: [node_a, { ..node_a, node_id: "node-b", device_ids: ["gpu-b"], }],
     available_secret_refs: ["runtime-token"],
   }
+  let pinned = { ..intent(), target_node_id: Some("node-b"), }
+  assert_eq(
+    @deployment.preflight([catalog], pinned, context).replicas[0].node_id,
+    "node-b",
+  )
+  let blocked = @deployment.preflight([catalog], pinned, {
+    ..context,
+    nodes: [node_a],
+  })
+  assert_false(blocked.executable)
+  assert_true(blocked.replicas.is_empty())
   assert_eq(
     @deployment.preflight([catalog], intent(), context, preferred_node_ids=[
       "node-b",
@@ -447,7 +459,14 @@ test "an intent document without the geometry field still decodes" {
   }
   assert_true(decoded is Some(_))
   match decoded {
-    Some(value) => assert_eq(value.topology_profile, None)
+    Some(value) => {
+      assert_eq(value.topology_profile, None)
+      assert_eq(value.target_node_id, None)
+      guard Json(value) is Object(fields) else {
+        fail("expected an intent object")
+      }
+      assert_false(fields.contains("target_node_id"))
+    }
     None => ()
   }
 }

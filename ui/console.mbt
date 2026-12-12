@@ -2193,6 +2193,8 @@ pub(all) struct ConsoleState {
   quick_deployment_check : QuickDeploymentCheck
   quick_template : String
   quick_topology : QuickTopology
+  quick_node_id : String
+  quick_lease_days : Int32
 }
 
 ///|
@@ -2295,6 +2297,8 @@ pub(all) enum ConsoleMessage {
   QuickDeploymentIdChanged(String)
   QuickTemplateChanged(String)
   QuickTopologyChanged(String)
+  QuickLeaseDaysChanged(Int32)
+  QuickNodeChanged(String)
   SubmitQuickDeployment
   RetryQuickDeploymentRead
   PortalNodeChanged(String)
@@ -2495,6 +2499,8 @@ pub fn default_state() -> ConsoleState {
     quick_deployment_check: QuickDeploymentIdle,
     quick_template: "",
     quick_topology: SingleMachine,
+    quick_node_id: "",
+    quick_lease_days: 1,
   }
 }
 
@@ -2815,6 +2821,7 @@ pub fn demo_state() -> ConsoleState {
     lease_duration_ms: 86400000L,
     promote_when_ready: false,
     topology_profile: None,
+    target_node_id: None,
   }
   let service_operation : @deployment.DeploymentOperation = {
     operation_id: "operation-text-service-01",
@@ -4768,13 +4775,17 @@ fn users_view(
       ]),
     ]),
     registered_access_records(state, emit, membership_actions),
-    @html.details(class="trial-administration", [
-      @html.summary(
-        localized(state.locale, "Trials and events", "试用与活动管理"),
-      ),
-      trial_summary_view(state),
-      event_trial_panel(state, emit),
-    ]),
+    @html.details(
+      class="trial-administration",
+      open=state.event_trial.editing,
+      [
+        @html.summary(
+          localized(state.locale, "Trials and events", "试用与活动管理"),
+        ),
+        trial_summary_view(state),
+        event_trial_panel(state, emit),
+      ],
+    ),
     @html.section(id="company-review", class="panel", [
       @html.div(class="section-heading", [
         @html.div([
@@ -9498,6 +9509,74 @@ fn catalog_view(
                 ),
               ]),
             ]),
+            if state.quick_topology == SingleMachine {
+              @html.div(class="field-group", [
+                @html.label(
+                  for_="quick-node",
+                  localized(state.locale, "Public machine", "公共机器"),
+                ),
+                @html.select(
+                  id="quick-node",
+                  disabled=form_locked,
+                  on_change=text_command(emit, value => QuickNodeChanged(value)),
+                  [
+                    @html.option(
+                      value="",
+                      selected=state.quick_node_id == "",
+                      localized(state.locale, "Automatic", "自动分配"),
+                    ),
+                    ..state.nodes
+                    .filter(node => !state.node_ownership.contains(node.node_id))
+                    .map(node => {
+                      let label = state.model_pool.view
+                        .bind(pool => {
+                          pool.replicas
+                          .iter()
+                          .find_first(replica => replica.node_id == node.node_id)
+                        })
+                        .bind(replica => replica.display_name)
+                      @html.option(
+                        value=node.node_id,
+                        selected=state.quick_node_id == node.node_id,
+                        label.map_or(node.node_id, name => {
+                          "\{name} · \{node.node_id}"
+                        }),
+                      )
+                    }),
+                  ],
+                ),
+              ])
+            } else {
+              @html.nothing
+            },
+            @html.div(class="field-group", [
+              @html.label(
+                for_="quick-lease-days",
+                localized(state.locale, "Deployment lease", "部署租期"),
+              ),
+              @html.select(
+                id="quick-lease-days",
+                disabled=form_locked,
+                on_change=text_command(emit, value => {
+                  QuickLeaseDaysChanged(
+                    match value {
+                      "30" => 30
+                      "7" => 7
+                      _ => 1
+                    },
+                  )
+                }),
+                [
+                  for days in [1, 7, 30] => {
+                    @html.option(
+                      value=days.to_string(),
+                      selected=state.quick_lease_days == days,
+                      localized(state.locale, "\{days} days", "\{days} 天"),
+                    )
+                  }
+                ],
+              ),
+            ]),
           ],
         ),
       ]),
@@ -9673,6 +9752,29 @@ fn catalog_view(
                   @html.td(class="mono secondary", operation.audit_receipt),
                   @html.td(
                     @html.div(class="row-actions", [
+                      if operation.state == Ready &&
+                        operation.plan.intent.target_node_id is Some(node_id) &&
+                        operation.plan.template
+                        is Some({ capability: TextGenerate, .. }) &&
+                        state.nodes.any(node => {
+                          node.node_id == node_id && node.usage_pool == "trial"
+                        }) &&
+                        !state.node_ownership.contains(node_id) {
+                        @html.button(
+                          type_="button",
+                          on_click=command(
+                            emit,
+                            EventTrial(FromDeployment(operation.deployment_id)),
+                          ),
+                          localized(
+                            state.locale,
+                            "Set up public trial",
+                            "设置公开试用",
+                          ),
+                        )
+                      } else {
+                        @html.nothing
+                      },
                       @html.button(
                         type_="button",
                         disabled=operation.state != Ready,
@@ -9788,6 +9890,7 @@ pub fn DeploymentRow::can_start(
   now_unix_ms~ : Int64 = 0L,
 ) -> Bool {
   !self.rollout_active &&
+  self.resource_owner == "" &&
   self.assignment_id.has_prefix("service:") &&
   self.observed == Stopped &&
   !self.transition.map_or(false, transition => transition.is_active(now_unix_ms))
@@ -9799,6 +9902,7 @@ pub fn DeploymentRow::can_stop(
   now_unix_ms~ : Int64 = 0L,
 ) -> Bool {
   !self.rollout_active &&
+  self.resource_owner == "" &&
   !self.runtime_status_unknown() &&
   self.observed != Draining &&
   self.observed != Stopped &&

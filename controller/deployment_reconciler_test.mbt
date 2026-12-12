@@ -10,6 +10,7 @@ test "deployment readiness requires matching generation and live heartbeat" {
     lease_duration_ms: 60000L,
     promote_when_ready: false,
     topology_profile: None,
+    target_node_id: None,
   }
   let plan : @deployment.DeploymentPlan = {
     plan_id: "plan-1",
@@ -180,6 +181,7 @@ test "a paired placement is ready only when both ranks are live" {
     lease_duration_ms: 60000L,
     promote_when_ready: false,
     topology_profile: Some(@contracts.cx7_pair_topology_profile),
+    target_node_id: None,
   }
   let plan : @deployment.DeploymentPlan = {
     plan_id: "plan-2",

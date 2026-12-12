@@ -59,6 +59,20 @@ fn valid_openai_request_budget(
 }
 
 ///|
+const MaximumOpenAiChatMessages = 4096
+
+///|
+fn valid_openai_chat_request(
+  value : OpenAiChatRequest,
+  budgets : @settings.RequestBudgetSettings,
+) -> Bool {
+  @contracts.valid_identifier(value.model) &&
+  !value.messages.is_empty() &&
+  value.messages.length() <= MaximumOpenAiChatMessages &&
+  valid_openai_request_budget(value, budgets)
+}
+
+///|
 // Public validation errors describe fields and limits, never request contents.
 fn invalid_openai_chat_message(
   body : String,
@@ -74,10 +88,14 @@ fn invalid_openai_chat_message(
     @contracts.valid_identifier(model) else {
     return "model must be a nonempty model ID"
   }
-  guard fields.get("messages") is Some(Array(messages)) &&
-    messages.length() > 0 &&
-    messages.length() <= 256 else {
-    return "messages must be an array containing 1 to 256 messages"
+  guard fields.get("messages") is Some(Array(messages)) else {
+    return "messages must be a JSON array"
+  }
+  if messages.is_empty() {
+    return "messages must include at least one message"
+  }
+  if messages.length() > MaximumOpenAiChatMessages {
+    return "messages contains \{messages.length()} entries. The limit is \{MaximumOpenAiChatMessages}."
   }
   guard decode_openai_chat(body) is Some(value) else {
     return "chat parameter has an invalid JSON type: stream and parallel_tool_calls must be booleans, max_tokens an integer, tools an array, temperature and top_p numbers; optional fields may be null"
@@ -261,22 +279,27 @@ async fn ApiService::api_key_details(
           preview.subject_ref,
           now,
         )
-        let private_model = private_access &&
-          self.private_model_key_scope(
-            preview.tenant_ref,
-            credential.allowed_models,
-            company_models=self
-              .company_active_models(
-                preview.tenant_ref,
-                preview.organization_id,
-              )
-              .map(value => value.1.model_alias),
-          )
         let shared_trial_model = credential.maximum_requests == 0L &&
           self.shared_trial_text_key_scope(
             preview.organization_id,
             preview.tenant_ref,
             credential.allowed_models,
+          )
+        let unmetered = shared_trial_model ||
+          (
+            private_access &&
+            self.unmetered_company_key_scope(
+              preview.organization_id,
+              preview.tenant_ref,
+              credential.allowed_models,
+              private_access~,
+              company_models=self
+                .company_active_models(
+                  preview.tenant_ref,
+                  preview.organization_id,
+                )
+                .map(value => value.1.model_alias),
+            )
           )
         let contract_active = private_access ||
           shared_trial_model ||
@@ -321,10 +344,7 @@ async fn ApiService::api_key_details(
           !hosted_access {
           return KeyDenied
         }
-        if credential.maximum_requests == 0L &&
-          !private_model &&
-          !shared_trial_model &&
-          !trial_active {
+        if credential.maximum_requests == 0L && !unmetered && !trial_active {
           return KeyDenied
         }
         let (dedicated_order, order_denied) = self.dedicated_order_binding(
@@ -390,7 +410,7 @@ async fn ApiService::api_key_details(
                 model=selected_model,
                 now,
                 true,
-                unlimited_requests=private_model || shared_trial_model,
+                unlimited_requests=unmetered,
               )
             (Some(tenant), None) =>
               store.authorize(
@@ -399,7 +419,7 @@ async fn ApiService::api_key_details(
                 tenant_ref=tenant,
                 now,
                 true,
-                unlimited_requests=private_model || shared_trial_model,
+                unlimited_requests=unmetered,
               )
             (None, Some(selected_model)) =>
               store.authorize(
@@ -408,7 +428,7 @@ async fn ApiService::api_key_details(
                 model=selected_model,
                 now,
                 true,
-                unlimited_requests=private_model || shared_trial_model,
+                unlimited_requests=unmetered,
               )
             (None, None) =>
               store.authorize(
@@ -416,7 +436,7 @@ async fn ApiService::api_key_details(
                 scope,
                 now,
                 true,
-                unlimited_requests=private_model || shared_trial_model,
+                unlimited_requests=unmetered,
               )
           }
         } else {
@@ -707,10 +727,7 @@ async fn ApiService::handle_openai_compatibility(
     }
     (Post, "/v1/chat/completions") => {
       guard decode_openai_chat(body) is Some(value) &&
-        @contracts.valid_identifier(value.model) &&
-        value.messages.length() > 0 &&
-        value.messages.length() <= 256 &&
-        valid_openai_request_budget(value, self.global_settings.request_budgets) else {
+        valid_openai_chat_request(value, self.global_settings.request_budgets) else {
         return api_error(
           400,
           "InvalidRequest",

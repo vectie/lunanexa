@@ -176,11 +176,21 @@ async fn ApiService::serving_client_model_aliases(
   let serving = [
     for operation in deployments.operations() if operation.state == Ready &&
     operation.endpoint is Some(_) &&
+    operation.plan.intent.target_node_id is None &&
     operation.plan.template is Some(_) => {
       let template = operation.plan.template.unwrap()
       template.model_selector
     }
   ]
+  for offering in self.shared_trial_offerings {
+    if offering.kind == "Text" &&
+      shared_trial_offering_visible(offering, organization_id, tenant_ref) &&
+      self.managed_shared_trial_operation(offering.node_id) is Some(operation) &&
+      self.managed_shared_trial_route(offering, operation) is Some(route) &&
+      !serving.contains(route.model_alias) {
+      serving.push(route.model_alias)
+    }
+  }
   let company_models = self.company_active_models(tenant_ref, organization_id)
   for (service, revision) in company_models {
     if !serving.contains(revision.model_alias) &&

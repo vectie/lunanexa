@@ -4750,6 +4750,8 @@ fn update_message(
     Portal(TestPersonalTrialApiKey) => trial_api_test_command(model, emit)
     Portal(TestSavedTrialApiKey(key_id)) =>
       saved_trial_api_test_command(model, key_id, emit)
+    Portal(TestSavedCompanyApiKey(key_id)) =>
+      saved_trial_api_test_command(model, key_id, emit, company=true)
     Portal(ToggleApiKeySecret(key_id))
     | Portal(CopySavedApiKey(key_id))
     | Portal(UseSavedKeyForConnectionQr(key_id)) => {

@@ -163,16 +163,22 @@ async fn ApiService::workspace_admit(
       false,
     )
   }
-  if actual_input_units > limit.max_input_units_per_request ||
-    request.resource_ceiling.max_input_units > limit.max_input_units_per_request ||
-    request.resource_ceiling.max_output_units >
-    limit.max_output_units_per_request {
+  let input_exceeded = request.resource_ceiling.max_input_units >
+    limit.max_input_units_per_request
+  let output_exceeded = request.resource_ceiling.max_output_units >
+    limit.max_output_units_per_request
+  if input_exceeded || output_exceeded {
+    let field = match (input_exceeded, output_exceeded) {
+      (true, true) => "input and output exceed"
+      (true, false) => "input exceeds"
+      _ => "requested output exceeds"
+    }
     return (
       Some(
         api_error(
           400,
           "WorkspaceLimitExceeded",
-          "request budget exceeds the active workspace lease: input maximum \{limit.max_input_units_per_request} UTF-8 bytes, output maximum \{limit.max_output_units_per_request} tokens; reduce the request or ask the operator to update trial settings",
+          "\{field} the active workspace lease: input maximum \{limit.max_input_units_per_request} UTF-8 bytes, output maximum \{limit.max_output_units_per_request} tokens",
           false,
         ),
       ),
@@ -280,6 +286,77 @@ async fn ApiService::workspace_admit(
       )
   }
   (None, true)
+}
+
+///|
+#derive(FromJson)
+priv struct TextInputBudgetUpdate {
+  expected_input_bytes : Int32
+  max_input_bytes : Int32
+}
+
+///|
+async fn ApiService::update_workspace_text_input_budget(
+  self : ApiService,
+  headers : Map[String, String],
+  lease_id : String,
+  body : String,
+) -> HttpReply {
+  guard self.operator_identity(headers) is Some(operator) else {
+    return api_error(
+      401, "Unauthenticated", "valid operator authority is required", false,
+    )
+  }
+  guard self.workspace_directory is Some(directory) else {
+    return api_error(
+      503, "WorkspaceUnavailable", "durable workspace state is unavailable", true,
+    )
+  }
+  let proposed : TextInputBudgetUpdate? = try
+    @json.from_json(@json.parse(body))
+  catch {
+    _ => None
+  } noraise {
+    value => Some(value)
+  }
+  let budgets = self.global_settings.request_budgets
+  let maximum = budgets.openai_max_input_units.min(
+    budgets.maximum_request_body_bytes,
+  )
+  guard @workspace.valid_identifier(lease_id) &&
+    proposed
+    is Some({ expected_input_bytes: expected, max_input_bytes: input_bytes, }) &&
+    expected > 0 &&
+    input_bytes > 0 &&
+    input_bytes <= maximum else {
+    return api_error(
+      400,
+      "InvalidRequest",
+      "provide expected_input_bytes and max_input_bytes; the new budget must be between 1 and \{maximum} bytes",
+      false,
+    )
+  }
+  let changed = directory.update_text_input_budget(
+    lease_id,
+    expected,
+    input_bytes,
+    @async.now(),
+  ) catch {
+    _ =>
+      return api_error(
+        409, "WorkspaceRejected", "the current non-trial text lease or its input budget changed",
+        false,
+      )
+  }
+  if changed {
+    self.operator_audit_as(
+      operator,
+      "workspace.lease.text-input-budget",
+      lease_id,
+      "workspace-text-input:\{expected}:\{input_bytes}",
+    )
+  }
+  json_reply(200, { "lease_id": lease_id, "max_input_bytes": input_bytes })
 }
 
 ///|

@@ -336,6 +336,7 @@ pub async fn FileDeploymentStore::create_operation(
   self : FileDeploymentStore,
   plan : @deployment.DeploymentPlan,
   now_unix_ms : Int64,
+  minimum_generation~ : Int64 = 1L,
 ) -> @deployment.DeploymentOperation {
   @deployment.validate_intent(plan.intent)
   self.mutex.acquire()
@@ -349,7 +350,9 @@ pub async fn FileDeploymentStore::create_operation(
       plan.intent.idempotency_key,
     )
   }
-  let generation = next_generation(self.operations, plan.intent.deployment_id)
+  let generation = next_generation(self.operations, plan.intent.deployment_id).max(
+    minimum_generation,
+  )
   let operation_id = "operation:\{plan.intent.deployment_id}:\{generation}"
   let operation : @deployment.DeploymentOperation = {
     operation_id,

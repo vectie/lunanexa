@@ -10,8 +10,31 @@ async test "fixed company candidate stages on the selected node and cannot switc
   ignore(deployments.register_template(template))
   let registry = machine_dedicated_registry(root + "/registry.json", template)
   let state = @store.FileStore::open(root + "/state.json")
+  let portal = @portal_store.FilePortalStore::open(root + "/portal.json")
   state.fence_controller(1L)
   let now = @async.now()
+  for
+    (subject, organization_id, roles) in [
+      (
+        "company-admin",
+        "org-a",
+        [@portal.EnterpriseRole::OrganizationAdministrator],
+      ),
+      ("company-member", "org-a", [Developer]),
+      ("other-admin", "org-b", [OrganizationAdministrator]),
+    ] {
+    ignore(
+      portal.put_membership({
+        membership_id: subject,
+        subject_ref: subject,
+        tenant_ref: "tenant-a",
+        organization_id,
+        roles,
+        active: true,
+        created_unix_ms: now,
+      }),
+    )
+  }
   let heartbeat = customer_machine_test_heartbeat(now)
   state.put_heartbeat({
     ..heartbeat,
@@ -64,13 +87,19 @@ async test "fixed company candidate stages on the selected node and cannot switc
       deployments,
       available_secret_refs=template.secret_refs,
     )
+    .with_portal_store(portal)
     .with_company_text_runtime_route({
       network: "10.42.0.0",
       prefix_length: 16,
       port: 8080,
     })
-  let path = "/v1/model-services/company-text/rollout"
+  let path = "/v1/portal/self/model-services/company-text/rollout"
   let operator : Map[String, String] = { "Authorization": "Bearer operator" }
+  let company_headers = (subject : String) => {
+    "Authorization": "Bearer inference",
+    "X-LunaNexa-Subject": subject,
+  }
+  let admin = company_headers("company-admin")
   let template_ref : @deployment.TemplateRef = {
     template_id: template.template_id,
     version: template.version,
@@ -88,13 +117,40 @@ async test "fixed company candidate stages on the selected node and cannot switc
     401,
   )
   assert_eq(
-    service.handle(Post, path + ":prepare", operator, outside.stringify()).status,
+    service.handle(
+      Post,
+      "/v1/model-services/company-text/rollout:prepare",
+      operator,
+      payload.stringify(),
+    ).status,
+    403,
+  )
+  assert_eq(
+    service.handle(
+      Post,
+      path + ":prepare",
+      company_headers("company-member"),
+      payload.stringify(),
+    ).status,
+    403,
+  )
+  assert_eq(
+    service.handle(
+      Post,
+      path + ":prepare",
+      company_headers("other-admin"),
+      payload.stringify(),
+    ).status,
+    404,
+  )
+  assert_eq(
+    service.handle(Post, path + ":prepare", admin, outside.stringify()).status,
     409,
   )
   let prepared = service.handle(
     Post,
     path + ":prepare",
-    operator,
+    admin,
     payload.stringify(),
   )
   inspect(prepared.status, content="200")
@@ -123,7 +179,7 @@ async test "fixed company candidate stages on the selected node and cannot switc
   )
   assert_eq(state.assignment(candidate.assignment_id).unwrap().generation, 9L)
   assert_eq(
-    service.handle(Post, path + ":prepare", operator, payload.stringify()).status,
+    service.handle(Post, path + ":prepare", admin, payload.stringify()).status,
     200,
   )
   assert_eq(state.assignments().length(), 1)
@@ -132,19 +188,14 @@ async test "fixed company candidate stages on the selected node and cannot switc
   service.reconcile_company_model_assignment(old, candidate, false)
   assert_eq(state.assignment(candidate.assignment_id).unwrap().generation, 12L)
   assert_eq(deployments.company_model_rollout(old.service_id), Some(staged))
-  assert_eq(service.handle(Post, path + ":verify", operator, "").status, 409)
-  assert_eq(service.handle(Post, path + ":promote", operator, "").status, 409)
+  assert_eq(service.handle(Post, path + ":verify", admin, "").status, 409)
+  assert_eq(service.handle(Post, path + ":promote", admin, "").status, 409)
   let recovered = @deployment_store.FileDeploymentStore::open(
     deployments_path, "fixture",
   )
   assert_eq(recovered.company_model_rollout(old.service_id), Some(staged))
   let recovered_service = { ..service, deployment_store: Some(recovered), }
-  let discarded = recovered_service.handle(
-    Post,
-    path + ":discard",
-    operator,
-    "",
-  )
+  let discarded = recovered_service.handle(Post, path + ":discard", admin, "")
   assert_eq(discarded.status, 200)
   assert_true(
     @json.parse(discarded.body)
@@ -154,4 +205,92 @@ async test "fixed company candidate stages on the selected node and cannot switc
   assert_eq(recovered.service(old.service_id), Some(old))
   assert_true(recovered_service.node_has_service_allocation(heartbeat.node_id))
   assert_true(recovered_service.node_has_service_allocation("customer-node-b"))
+  assert_false(Json(staged).stringify().contains("restore_requested_unix_ms"))
+
+  // Reuse the signed candidate as the current serving fixture. First report
+  // that it still occupies the machine, then confirm that it actually exited.
+  let runtime_state = Ref("Stopped")
+  let started = Ref(0)
+  let restore = recovered_service
+    .with_external_text_route(
+      old.model_alias,
+      old.owner.tenant_ref,
+      heartbeat.node_id,
+      "http://127.0.0.1:1",
+      old.model_alias,
+      "v1",
+      template.runtime.image_digest,
+      old.artifact_digest,
+    )
+    .with_runtime_controls({
+      "previous": action => {
+        if action == "start" {
+          started.val += 1
+          runtime_state.val = "Running"
+        }
+        runtime_state.val
+      },
+    })
+  let before_active = recovered.company_model_rollout(old.service_id).unwrap()
+  recovered.save_company_model_rollout(Some(before_active), {
+    ..before_active,
+    active: Some(candidate),
+  })
+  let request = ({ "expected_model": candidate.model_alias } : Json).stringify()
+  assert_eq(
+    restore.handle(
+      Post,
+      path + ":restore",
+      company_headers("company-member"),
+      request,
+    ).status,
+    403,
+  )
+  assert_eq(
+    restore.handle(
+      Post,
+      path + ":restore",
+      company_headers("other-admin"),
+      request,
+    ).status,
+    404,
+  )
+  assert_eq(
+    restore.handle(
+      Post,
+      path + ":restore",
+      admin,
+      "{\"expected_model\":\"outdated\"}",
+    ).status,
+    409,
+  )
+  assert_eq(restore.handle(Post, path + ":restore", admin, request).status, 202)
+  assert_eq(restore.handle(Post, path + ":restore", admin, request).status, 202)
+  let restarted = @deployment_store.FileDeploymentStore::open(
+    deployments_path, "fixture",
+  )
+  let restore = { ..restore, deployment_store: Some(restarted), }
+  let observed = state.heartbeats()[0]
+  let workload = restarted.service(candidate.assignment_id).unwrap().model_alias
+  state.put_heartbeat({
+    ..observed,
+    running_deployments: [workload],
+    timestamp_unix_ms: @async.now(),
+  })
+  restore.reconcile_model_services()
+  assert_eq(started.val, 0)
+  state.put_heartbeat({
+    ..observed,
+    running_deployments: [],
+    timestamp_unix_ms: @async.now(),
+  })
+  restore.reconcile_model_services()
+  assert_eq(started.val, 1)
+  assert_eq(restarted.service(old.service_id).unwrap().node_ids, old.node_ids)
+  assert_eq(
+    restarted.company_model_rollout(old.service_id).unwrap().restore_requested_unix_ms,
+    None,
+  )
+  restore.reconcile_model_services()
+  assert_eq(started.val, 1)
 }
