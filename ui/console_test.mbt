@@ -2794,6 +2794,7 @@ test "request summary separates a zero return rate from an immature cohort" {
     workflow_counts: {
       "connection_attempts": 5,
       "connection_successes": 3,
+      "latency_long_count": 24, "latency_long_failed": 1, "latency_long_streams": 21, "latency_long_stream_failed": 1, "latency_long_first": 2560, "latency_long_total": 3670,
       "mean_first_success_ms": 1350,
       "reused_7d": 0,
       "eligible_7d": 2,
@@ -2801,6 +2802,9 @@ test "request summary separates a zero return rate from an immature cohort" {
   }
   let html = @ui.render(counted)
   assert_true(html.contains("Client connections"))
+  assert_true(html.contains("1 / 21"))
+  assert_true(html.contains("2.5 s"))
+  assert_false(@ui.render(base).contains("Client latency"))
   assert_true(html.contains("3 / 5"))
   assert_true(html.contains("1.3 s"))
   assert_true(html.contains("0 / 2"))

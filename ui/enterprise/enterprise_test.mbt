@@ -1285,6 +1285,11 @@ test "machine lifecycle renders payment recovery compensation failure and termin
     },
   }
   assert_false(@enterprise.render(bare).contains("Access issued"))
+  let paid = {..bare,self_service:{..bare.self_service,order:Some({..bare.self_service.order.unwrap(),payment_confirmed:true,lease_ref:Some("matching"),closeout_pending:false,}),},}
+  let focused = paid.update(OpenOrderMachine(order.order_id))
+  assert_eq(focused.machine_access.focused_lease,Some("matching"))
+  assert_true(paid.update(OpenOrderMachine("different")) == paid)
+  assert_true(focused.update(Navigate(MachineAccess)).machine_access.focused_lease is None)
   assert_true(endpoint_access.api_key_issue_open)
   assert_eq(
     endpoint_access.api_key_issue_draft.allowed_models,

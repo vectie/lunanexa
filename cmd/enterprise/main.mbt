@@ -4122,6 +4122,13 @@ fn update_message(
       guard portal != model.portal else { return (model, @rabbita.none) }
       update({ ..model, portal, }, Portal(Navigate(MachineAccess)), emit)
     }
+    Portal(OpenOrderMachine(id)) => {
+      let selected = model.portal.update(OpenOrderMachine(id))
+      guard selected.route == MachineAccess && selected != model.portal else {return (model,@rabbita.none)}
+      let (next,cmd)=update(model,Portal(Navigate(MachineAccess)),emit)
+      guard next.portal.route == MachineAccess else {return (next,cmd)}
+      ({..next,portal:{..next.portal,machine_access:{..next.portal.machine_access,focused_lease:selected.machine_access.focused_lease,},},},cmd)
+    }
     Portal(Navigate(route)) => {
       // Choosing the remaining company is an explicit step, even when only
       // one company can still be used. A sidebar click must not inherit it.

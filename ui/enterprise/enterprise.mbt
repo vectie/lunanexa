@@ -279,6 +279,7 @@ pub(all) enum EnterpriseMessage {
   LocaleChanged(@i18n.Locale)
   OpenApiKeyIssue
   OpenDedicatedAccess(String)
+  OpenOrderMachine(String)
   OpenSharedTrialApiKey(String)
   CancelApiKeyIssue
   ApiKeyDisplayNameChanged(String)
@@ -1253,6 +1254,11 @@ pub fn EnterpriseState::update(
         None => self
       }
     }
+    OpenOrderMachine(id) => {
+      guard self.route == SelfService && !self.loading && self.self_service.order is Some(order) && order.order_id == id && order.kind == BareGpu && order.payment_confirmed && !order.closeout_pending && order.status == ActiveOrder && order.lease_ref is Some(lease) && lease != "" else {return self}
+      let next = self.update(Navigate(MachineAccess))
+      {..next,machine_access:{..next.machine_access,focused_lease:Some(lease),},}
+    }
     OpenDedicatedAccess(id) => {
       guard self.route == SelfService &&
         !self.loading &&
@@ -1298,6 +1304,7 @@ pub fn EnterpriseState::update(
       let offline_commerce = self.offline_commerce.update(ClearNotice)
       {
         ..self,
+        machine_access: {..self.machine_access,focused_lease:None,confirmation_lease_ref:None,confirmation_text:"",},
         route,
         offline_commerce,
         success_message: None,

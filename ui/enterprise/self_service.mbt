@@ -2528,14 +2528,14 @@ fn provisioning_step(
                 type_="button",
                 class="primary-button",
                 disabled=if order.kind == BareGpu {
-                  order.lease_ref is None || !order.payment_confirmed
+                  state.loading || order.lease_ref.unwrap_or("") == "" || !order.payment_confirmed
                 } else {
                   !ready
                 },
                 on_click=command(
                   emit,
                   if order.kind == BareGpu {
-                    Navigate(MachineAccess)
+                    OpenOrderMachine(order.order_id)
                   } else {
                     OpenDedicatedAccess(order.order_id)
                   },

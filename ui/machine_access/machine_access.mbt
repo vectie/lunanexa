@@ -6,6 +6,7 @@ pub(all) struct MachineAccessState {
   redeemed_credentials : Array[@credential.CredentialHandoffRedemption]
   now_unix_ms : Int64
   confirmation_lease_ref : String?
+  focused_lease : String?
   confirmation_text : String
   loading : Bool
   refreshing : Bool
@@ -19,6 +20,7 @@ pub extend MachineAccessState with Eq::{not_equal, equal}
 #derive(Eq)
 pub(all) enum MachineAccessMessage {
   RefreshMachines
+  ShowAllMachines
   CopyAccessDetail(String)
   RedeemCredential(String, Int64)
   BeginTermination(String)
@@ -38,6 +40,7 @@ pub fn default_state(locale : @i18n.Locale) -> MachineAccessState {
     redeemed_credentials: [],
     now_unix_ms: 0L,
     confirmation_lease_ref: None,
+    focused_lease: None,
     confirmation_text: "",
     loading: false,
     refreshing: false,
@@ -52,6 +55,7 @@ pub fn MachineAccessState::update(
 ) -> MachineAccessState {
   match message {
     RefreshMachines => { ..self, refreshing: true, refresh_error: None, }
+    ShowAllMachines => {..self,focused_lease:None,confirmation_lease_ref:None,confirmation_text:"",}
     CopyAccessDetail(_) => self
     RedeemCredential(_, _) => { ..self, loading: true, }
     BeginTermination(lease_ref) =>
@@ -519,6 +523,7 @@ fn machine_access_view(
   state : MachineAccessState,
   emit : @rabbita.Emit[MachineAccessMessage]?,
 ) -> @rabbita.Html {
+  let machines = match state.focused_lease {Some(id)=> state.machines.filter(m => m.lease_ref == id);None=>state.machines}
   let stylesheet =
     #|.machine-access-view{display:grid;gap:1rem}.machine-access-intro{display:flex;justify-content:space-between;gap:1rem;align-items:end}.machine-access-intro h2{margin:0}.machine-access-intro p{max-width:48rem;margin:.35rem 0 0;color:var(--muted,#64748b)}.machine-count{padding:.28rem .55rem;border:1px solid var(--line,#d6dde4);border-radius:999px}.machine-access-list{display:grid;gap:.85rem}.machine-access-card{display:grid;gap:1rem;padding:1.15rem;border:1px solid var(--line,#d6dde4);border-radius:.8rem;background:var(--panel,#fff)}.machine-heading{display:flex;justify-content:space-between;gap:1rem;align-items:start}.machine-heading h3{margin:.15rem 0 0}.machine-eyebrow{margin:0;color:var(--mint,#168363);font-size:.68rem;font-weight:850;letter-spacing:.08em}.machine-state{padding:.3rem .55rem;border:1px solid var(--line,#d6dde4);border-radius:999px;color:var(--amber,#9a6700)}.machine-facts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.6rem;margin:0}.machine-facts>div{padding:.75rem;border:1px solid var(--line,#d6dde4);border-radius:.6rem}.machine-facts dt,.credential-details dt{color:var(--muted,#64748b);font-size:.68rem}.machine-facts dd,.credential-details dd{margin:.2rem 0 0;overflow-wrap:anywhere}.machine-mono,.machine-access-card code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}.handoff-panel,.termination-panel{padding:.85rem;border-left:3px solid var(--mint,#168363);background:rgba(22,131,99,.08)}.credential-details{display:grid;grid-template-columns:2fr 1fr 4fr;gap:.6rem}.handoff-panel p,.termination-panel p,.machine-muted{color:var(--muted,#64748b)}.termination-panel{border-left-color:#d85b5b;background:rgba(216,91,91,.08);display:grid;gap:.55rem}.termination-panel p{margin:0}.termination-panel input{min-height:2.75rem;padding:.6rem .7rem;border:1px solid var(--line,#d6dde4);border-radius:.45rem;background:var(--bg,#fff);color:inherit}.termination-actions{display:flex;justify-content:flex-end;gap:.5rem}.danger-button,.quiet-button,.redeem-button{min-height:2.75rem;padding:.6rem .85rem;border:1px solid #d85b5b;border-radius:.5rem;background:#d85b5b;color:#fff;font:inherit;font-weight:800;cursor:pointer}.redeem-button{border-color:var(--mint,#168363);background:var(--mint,#168363)}.danger-button:disabled,.redeem-button:disabled{opacity:.45;cursor:not-allowed}.quiet-button{border-color:var(--line,#d6dde4);background:transparent;color:inherit}.machine-empty{padding:1rem;border:1px dashed var(--line,#d6dde4);border-radius:.7rem;color:var(--muted,#64748b)}@media(max-width:70rem){.machine-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:38rem){.machine-access-intro,.machine-heading{align-items:stretch;flex-direction:column}.machine-facts,.credential-details{grid-template-columns:1fr}.termination-actions{display:grid}}@media(prefers-reduced-motion:reduce){.machine-access-view *{transition:none!important;animation:none!important}}
   @html.section(class="machine-access-view", [
@@ -526,6 +531,9 @@ fn machine_access_view(
     @html.style_tag(@controls.styles()),
     @html.header(class="machine-access-intro", [
       @html.div([@html.h2(machine_message(state.locale, LabelMymachineaccess))]),
+      if state.focused_lease is Some(_) {
+        @html.button(type_="button",class="quiet-button",on_click=command(emit,ShowAllMachines),machine_message(state.locale,AllMachines))
+      } else {@html.nothing},
       @controls.icon_button(
         Refresh,
         machine_message(state.locale, RefreshAccess),
@@ -551,20 +559,20 @@ fn machine_access_view(
         )
       None => @html.nothing
     },
-    if state.machines.length() == 0 {
+    if machines.is_empty() {
       if state.loading || state.refreshing || state.refresh_error is Some(_) {
         @html.nothing
       } else {
         @html.p(
           class="machine-empty",
-          machine_message(state.locale, NoAssignedMachine),
+          machine_message(state.locale, if state.focused_lease is Some(_) {OrderMachineUnavailable} else {NoAssignedMachine}),
         )
       }
     } else {
       @html.div(
         class="machine-access-list",
         [
-          for machine in state.machines => machine_card(state, emit, machine)
+          for machine in machines => machine_card(state, emit, machine)
         ],
       )
     },
