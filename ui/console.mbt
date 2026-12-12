@@ -2122,6 +2122,8 @@ pub(all) struct ConsoleState {
   deployments : Array[DeploymentRow]
   hosted_api_offers : Array[@commercial.HostedApiOffer]
   hosted_api_configured_models : Array[String]
+  hosted_charges : Array[@commercial.HostedCharges]?
+  supplier_cost : (@commercial.HostedCharges,String)?
   catalog_templates : Array[@deployment.ModelServiceTemplate]
   service_deployments : Array[@deployment.DeploymentOperation]
   requests : RequestMetrics
@@ -2244,6 +2246,7 @@ pub(all) enum ConsoleMessage {
   RetryNotificationDeliveries
   RefreshModelServices
   ChangeHostedApiOfferState(@commercial.HostedApiOffer)
+  SupplierCostChanged(@commercial.HostedCharges,String)
   ModelSourceQueryChanged(String)
   SearchModelSource
   DownloadModelSource(String)
@@ -2454,6 +2457,7 @@ pub fn default_state() -> ConsoleState {
     qualified_services: [],
     hosted_api_offers: [],
     hosted_api_configured_models: [],
+    hosted_charges: None, supplier_cost:None,
     offline_commerce: @offline_commerce.default_state(
       @i18n.default_locale(),
       OperatorCommerce,
@@ -3200,6 +3204,7 @@ pub fn demo_state() -> ConsoleState {
     portal_node_id: "dgx-spark-04",
     hosted_api_offers: [],
     hosted_api_configured_models: [],
+    hosted_charges: None, supplier_cost:None,
     qualified_services: [
       {
         provider: "LunaFide",

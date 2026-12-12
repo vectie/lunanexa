@@ -117,7 +117,8 @@ pub async fn ApiService::with_hosted_api(
 }
 
 ///|
-fn hosted_operator_inventory(serving : HostedApiServing?) -> Json {
+async fn ApiService::hosted_operator_inventory(self : ApiService) -> Json {
+  let serving = self.hosted_api
   let offers = serving.map(value => value.catalog.offers()).unwrap_or([])
   let configured_models = match serving {
     Some(value) =>
@@ -128,7 +129,14 @@ fn hosted_operator_inventory(serving : HostedApiServing?) -> Json {
       .to_array()
     None => []
   }
-  { "offers": Json(offers), "configured_models": Json(configured_models) }
+  let fields : Map[String,Json] = { "offers": Json(offers), "configured_models": Json(configured_models) }
+  if self.management_database is Some(_) {
+    self.commercial_mutex.acquire()
+    let charges = try Some(self.commercial_store.hosted_charges()) catch { _ => None }
+    self.commercial_mutex.release()
+    if charges is Some(rows) { fields["posted_charges"] = Json(rows) }
+  }
+  Json::object(fields)
 }
 
 ///|
@@ -147,7 +155,7 @@ async fn ApiService::handle_hosted_api_operator_offers(
       405, "MethodNotAllowed", "offer inventory requires GET", false,
     )
   }
-  json_reply(200, hosted_operator_inventory(self.hosted_api))
+  json_reply(200, self.hosted_operator_inventory())
 }
 
 ///|
@@ -213,7 +221,7 @@ async fn ApiService::handle_hosted_api_offer_state(
           )
         })
       }
-      json_reply(200, hosted_operator_inventory(self.hosted_api))
+      json_reply(200, self.hosted_operator_inventory())
     }
   }
 }

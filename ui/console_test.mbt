@@ -311,6 +311,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
     portal_node_id: "node-1",
     hosted_api_offers: [],
     hosted_api_configured_models: [],
+    hosted_charges:None,supplier_cost:None,
     qualified_services: [
       {
         provider: "LunaFide",

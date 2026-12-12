@@ -168,6 +168,7 @@ test "hosted API mutation fences stale actions and reads back a failed update" {
   let reply : HostedApiOffersReply = {
     offers: [{ ..offer, state: Published, }],
     configured_models: [offer.model_alias],
+    posted_charges:None,
   }
   let (published, _) = update_live(
     away,

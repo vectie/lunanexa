@@ -6,6 +6,7 @@ let operator_hosted_api_offers_path : String = "/v1/operator/hosted-api/offers"
 priv struct HostedApiOffersReply {
   offers : Array[@commercial.HostedApiOffer]
   configured_models : Array[String]
+  posted_charges : Array[@commercial.HostedCharges]?
 }
 
 ///|

@@ -84,6 +84,7 @@ fn hosted_api_offers_view(
   @html.section(
     class="data-table-panel",
     attrs=@html.Attrs::build().aria_label(route_label(locale, HostedApis)),
+    [
     if state.hosted_api_offers.is_empty() {
       @html.div(class="empty-state empty-state-action", [
         @html.p(
@@ -168,5 +169,58 @@ fn hosted_api_offers_view(
         ]),
       ])
     },
+    hosted_settlement_view(state,emit),
+    ],
   )
+}
+
+///|
+/// Decimal strings only. Do not convert prices to floating point, round
+/// supplier statements or persist local estimates as sales.
+fn hosted_difference(amount : @commercial.FixedMoney, input : String) -> String? {
+  let parts = input.trim().split(".").map(part => part.to_owned()).to_array()
+  guard parts.length() <= 2 && parts.length() > 0 && parts.all(s => s != "" && s.all(c => c >= '0' && c <= '9')) else {return None}
+  let fraction = parts.get(1).unwrap_or("")
+  guard fraction.length() <= amount.scale else {return None}
+  let value = parts[0]+fraction+"0".repeat(amount.scale-fraction.length())
+  let units = @string.parse_int64(value) catch { _ => return None }
+  guard units >= 0L else {return None}
+  let result = amount.add({..amount,minor_units: -units,}) catch {_ => return None}
+  Some(result.format())
+}
+
+///|
+fn hosted_settlement_view(state : ConsoleState, emit : @rabbita.Emit[ConsoleMessage]?) -> @rabbita.Html {
+  let locale = state.locale
+  guard state.hosted_charges is Some(rows) && !rows.is_empty() else {return @html.nothing}
+  @controls.advanced(localized(locale,"Posted charges · compare supplier statement","入账核对 · 供应方结算"),[
+    @html.div(class="table-scroll",attrs=table_scroll_attrs(locale),[
+      @html.table(class="resource-table",[
+        @html.thead(@html.tr([
+          @html.th(scope=Col,localized(locale,"Offer / version","报价 / 版本")),
+          @html.th(scope=Col,localized(locale,"Organization / project","企业 / 项目")),
+          @html.th(scope=Col,localized(locale,"Matched / billed calls","用量匹配 / 计费次数")),
+          @html.th(scope=Col,localized(locale,"Before adjustments","调整前入账")),
+          @html.th(scope=Col,localized(locale,"Supplier total","供应方结算总额")),
+          @html.th(scope=Col,localized(locale,"Estimated difference","预估差额")),
+        ])),
+        @html.tbody(rows.map(row => {
+          let value = match state.supplier_cost {
+            Some((current,input)) if current == row => input
+            _ => ""
+          }
+          let label = localized(locale,"Supplier total","供应方结算总额")+" "+row.offer_id+" "+row.version+" "+row.organization_id+" "+row.project_id+" "+row.amount.currency
+          @html.tr([
+            @html.td(row.offer_id+" / "+row.version),
+            @html.td(row.organization_id+" / "+row.project_id),
+            @html.td("\{row.matched} / \{row.calls}"),
+            @html.td(row.amount.format()),
+            @html.td(if row.calls != row.matched {@html.nothing} else {@html.input(attrs=@html.Attrs::build().aria_label(label),placeholder=row.amount.currency, value~,maxlength=24,auto_complete="off",
+              on_input=text_command(emit, input => SupplierCostChanged(row,input))) }),
+            @html.td(if row.calls != row.matched {localized(locale,"Check usage","需核对用量")} else if value == "" {"—"} else {hosted_difference(row.amount,value).unwrap_or(localized(locale,"Check amount","请核对金额"))}),
+          ])
+        })),
+      ]),
+    ]),
+  ])
 }
