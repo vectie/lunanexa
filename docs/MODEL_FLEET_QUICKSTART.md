@@ -31,7 +31,7 @@ $EXPLORER matrix registry $FIXTURES/model-fleet-registry.synthetic.json $FIXTURE
 The three invented model versions and three invented nodes produce 12 rows:
 
 - `synthetic-model/v1` declares 7000 MiB plus the query's 1000 MiB reserve.
-  Both architecture-A devices match those declarations; one is explicitly
+  Both architecture-A devices match those declarations. One is explicitly
   recorded unhealthy. The model is still Candidate.
 - `synthetic-model/v2` requires 13000 MiB including reserve. Neither A device
   individually has enough reported free memory, although their sum is larger.
@@ -58,7 +58,7 @@ device then matches. Restore 1000 to reproduce the original comparison.
 3. Supply explicit `now_unix_ms`, `maximum_age_ms` and nonnegative integer
    `memory_reserve_mib`. Times are quoted decimal milliseconds. Nothing uses the
    wall clock or supplies a default memory overhead. `model_id`, `version`, and
-   `node_id` are exact case-sensitive AND filters; empty strings select all.
+   `node_id` are exact case-sensitive AND filters. Empty strings select all.
 4. Inspect JSON or open the matrix CSV in a spreadsheet. Filter or sort the
    exported projection as needed. The tool's ordering is model ID/version,
    node ID, then device ID, not placement priority. Narrow a query and rerun to
@@ -74,20 +74,20 @@ device then matches. Restore 1000 to reproduce the original comparison.
 Architecture matching is exact membership in `compatible_architectures`.
 Required memory is the declared model minimum plus the selected reserve.
 `memory_margin_mib = reported_device_free_mib - required_with_reserve_mib`.
-Zero margin matches; negative margin is the exact shortfall. Arithmetic is Int64
+Zero margin matches. Negative margin is the exact shortfall. Arithmetic is Int64
 and memory is never summed across devices or nodes. The tool does not infer
 sharding, memory sharing or hardware equivalence.
 
 `matches-declarations` means only that these two comparisons passed. Summary
 `devices_matching_declarations` counts exactly those rows, including rows with
-health, state or freshness cautions; it is not available capacity. The report
+health, state or freshness cautions. It is not available capacity. The report
 keeps recorded model/node state and health separate from comparison results.
 Fresh means `0 <= query_now - heartbeat_time <= maximum_age_ms`. Exact age limit
-is fresh; older is stale and later timestamps are future. Saved state may be
+is fresh. Older is stale and later timestamps are future. Saved state may be
 obsolete, incomplete, or operator-declared. Signatures are not authenticated.
 
 The live scheduler additionally evaluates runtime support and readiness, license,
-data class, deadline, admission/quota and reservation authority; multi-node
+data class, deadline, admission/quota and reservation authority. Multi-node
 placement has separately validated topology. This report does not perform those
 checks, score or choose a node. Runtime identity, measured workload memory,
 workload overhead, performance, SLA, entitlement, artifact verification and
@@ -96,7 +96,7 @@ not an estimate. Use the existing benchmark workbench for recorded performance.
 
 Missing required memory, architecture or device-health fields are errors, not
 inferred values. Nonpositive model memory and empty model architecture lists are
-rejected explicitly; an empty list is not a wildcard. An empty accelerator array
+rejected explicitly. An empty list is not a wildcard. An empty accelerator array
 means no supplied device observation, not proof that a node has no hardware.
 Other model metadata is decoded without approving or revalidating licenses,
 provenance or artifact possession. Other registry domains are not inspected.
@@ -108,7 +108,7 @@ checking its byte bound: 16 MiB per model/node source and 16 KiB for the query.
 These are post-read limits, not streaming acquisition caps. Do not supply pipes,
 special files, changing files or untrusted unbounded files. Strict UTF-8 decoding
 then precedes parsing. Stable-file acquisition and private source retention are
-the caller's responsibility; concurrent or same-size replacement is not detected.
+the caller's responsibility. Concurrent or same-size replacement is not detected.
 
 Portable limits: 8 Mi UTF-16 characters per source, 16 Ki per query, 1000 models,
 10000 nodes, 20000 device records, 32 architectures per model, 512 characters per

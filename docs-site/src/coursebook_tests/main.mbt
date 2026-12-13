@@ -2454,7 +2454,7 @@ fn check_access_journeys_keep_private_approval_separate() -> V {
   |> ignore
   @web.call(assertion, "match", [
     chinese,
-    @web.create("RegExp", [v("不代表某一安装环境已通过"), v("")]),
+    @web.create("RegExp", [v("并不说明某一安装环境已通过"), v("")]),
   ])
   |> ignore
   @web.undef()

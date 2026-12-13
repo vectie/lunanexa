@@ -7,8 +7,8 @@ size, and emits the existing Candidate draft. Save it, review it against an
 authorized saved registry, and extract the existing registration-request body.
 
 This is a local file workflow. It does not contact ModelScope, an artifact URI,
-a controller, or a node; upload or move bytes; register or approve a model;
-verify a signature or license; run inference; or accept a purchase or agreement.
+a controller, or a node. Upload or move bytes. Register or approve a model.
+verify a signature or license. Run inference. Or accept a purchase or agreement.
 The artifact can be a single model file or a previously prepared archive. A
 shard, index, directory, or manifest is not automatically expanded into weights.
 The computed digest identifies exactly the one file read, not its dependencies.
@@ -65,12 +65,12 @@ For your own file, copy and edit the metadata fixture. All fields are required:
 - Declarations use existing intake/registration bounds: 1–128-character ASCII
   identifiers, 1–32 distinct architectures, positive Int32 memory MiB, bounded
   URI and signature references, and nonblank provenance up to 4096 characters.
-  Provenance and metadata strings retain their exact contents; architectures
+  Provenance and metadata strings retain their exact contents. Architectures
   are canonically sorted in the draft without modifying the input array.
 
 Keep your source file stable while reading. The command opens it read-only,
 requires an ordinary nonempty file, and reads in 65536-byte chunks. A symlink
-may name a regular file; directories, pipes, devices and sockets are unsupported.
+may name a regular file. Directories, pipes, devices and sockets are unsupported.
 It uses the opened file's exact size, checks for extra bytes, and compares size,
 modification time and change time after reading. Growth, truncation and observed
 metadata changes fail. These checks are not an atomic filesystem snapshot and
@@ -98,7 +98,7 @@ identity. Nothing here validates a runtime, registers a node or grants access.
 ## Bounds, failures and privacy
 
 The metadata file is at most 64 KiB of strict UTF-8 bytes and 16 Ki UTF-16
-characters. The artifact is arbitrary binary; it is not decoded as text, parsed,
+characters. The artifact is arbitrary binary. It is not decoded as text, parsed,
 decompressed or executed. Hashing uses bounded memory but time grows with file
 size. The 1 TiB ceiling is a supported integer bound, not a performance or
 large-model qualification. Focused tests use small synthetic files.
@@ -107,13 +107,13 @@ All checks complete before stdout is written. Missing files, invalid metadata,
 empty/nonregular artifacts, read-limit violations and observed file changes exit
 nonzero with a diagnostic on stderr and empty stdout. Use new output filenames:
 shell redirection can truncate an existing input before the program starts.
-Original files are never written by the executable; ordinary filesystem access
+Original files are never written by the executable. Ordinary filesystem access
 times may change. Metadata paths can appear in error messages from the OS.
 
 Keep artifacts, declarations, drafts and saved registries in approved private
 storage. A digest is content identity, not signature authenticity, provenance,
 model safety, licensing, remote availability or production qualification.
 The pure `import_artifact_metadata` and `artifact_draft` APIs share the same
-metadata validation on JS/native; only the native command actually reads and
+metadata validation on JS/native. Only the native command actually reads and
 hashes the selected file. No browser, database, provider, GPU or paid service is
 qualified by this workflow.

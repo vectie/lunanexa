@@ -26,7 +26,7 @@ company's reserved GLM service. A hosted ComfyUI profile never falls back to a
 reserved GPU delivery, including when a shared provider is unavailable.
 
 Applications run in isolated CPU workspaces on the management workspace host.
-The trial GPU nodes retain their existing opaque model-serving runtimes; no
+The trial GPU nodes retain their existing opaque model-serving runtimes. No
 MoonSuite application or application repository was installed on a managed
 GPU node. Reserved GLM placement and its model-serving workloads were preserved.
 
@@ -40,7 +40,7 @@ GPU reservation or token charge.
 
 Client model policies expose only the approved H3 aliases to ComfyUI and only
 GLM to the text applications. Supplemental video-only workspace authority was
-bounded by the existing company authority; registration does not synthesize
+bounded by the existing company authority. Registration does not synthesize
 trial organizations or machine reservations.
 
 ## Integration repairs
@@ -50,7 +50,7 @@ trial organizations or machine reservations.
 - The native adapter handles both URL-encoded text jobs and binary multipart
   reference jobs. It accepts either valid MIME header order and Python's
   neutral boolean sampler defaults. Unsupported effective overrides still fail.
-- Qualified reference profiles accept bounded embedded PNG and PCM WAV data;
+- Qualified reference profiles accept bounded embedded PNG and PCM WAV data.
   arbitrary URLs, host paths, duplicate fields and unknown overrides fail.
 - The pinned CPU ComfyUI adapter reuses the existing reviewed Ref2VA silent
   audio-condition support. The bounded transport and cleanup logic are retained.
@@ -67,12 +67,12 @@ trial organizations or machine reservations.
 - Full native runner: 1,820 passed, zero failed, including contract fixtures,
   public-response checks and durable restart/reconciliation tests.
 - Customer UI and command packages: 137 JS tests passed with warnings denied.
-- Dependency/public-response scan passed; all 30 isolation scan fixtures passed.
+- Dependency/public-response scan passed. All 30 isolation scan fixtures passed.
 - The live customer JavaScript matches the built artifact:
   `5c2d2c5d6f25fa06427f904a6810910b41ba28f5d251cd25f97df2149e6b07de`.
 - Four card logos were decoded in the live browser. Successful text and reference
-  video outputs were visible in ComfyUI, not merely accepted by HTTP endpoints.
-  Reference validation used a frame from the public synthetic text-video check;
+  video outputs were visible in ComfyUI, not only accepted by HTTP endpoints.
+  Reference validation used a frame from the public synthetic text-video check.
   no private customer image was uploaded. Both browser jobs completed their
   bounded transport cleanup, and the separate diagnostic job was deleted.
 
@@ -98,7 +98,7 @@ The MaaS status, endpoint copy and model copy were checked in the signed-in
 portal. The exact published HTTPS `/user/v1/chat/completions` endpoint returned
 complete answers for arithmetic (`323`), Chinese streaming (`早上好`, including
 the terminal SSE marker) and structured JSON (`{"sum":42,"ok":true}`). Each
-response ended normally with nonempty final content; HTTP 200 alone was not
+response ended normally with nonempty final content. HTTP 200 alone was not
 treated as success. Existing scoped customer authority was reused without
 issuing a key. An unauthenticated request remained HTTP 401.
 
@@ -116,7 +116,7 @@ signed-in handoff applied the intended controller route and launched MoonDesk.
 MoonRobo's inspection request revealed a retired automatic browser-side call to
 an agent gateway on the browser's loopback address. The cockpit now refreshes
 MoonRobo-owned evidence after acceptance and removes the retired routine action.
-Agent work requires the installed MoonRobo adapter through MoonDesk / MoonFlow;
+Agent work requires the installed MoonRobo adapter through MoonDesk / MoonFlow.
 no replacement agent runtime or physical authority was added to LunaNexa.
 The source-aligned native runtime and cockpit were packaged together as
 `sha256:987fe39774e2e1fa1318ed1bd0d418931114aff0c2d2123084f9b85a20e4de0a`.
@@ -124,7 +124,7 @@ The existing RoboBook was archived privately before the upgrade.
 
 MoonRobo verification: 76 cockpit JS tests and 21 native inspection tests pass.
 The native application builds with the current source. Its pre-existing compiler
-migration warnings still prevent a warning-free strict MoonRobo UI gate; this
+migration warnings still prevent a warning-free strict MoonRobo UI gate. This
 is separate from the successful LunaNexa strict native gate above. The robot
 bridge, calibration and named physical-runtime evidence are absent, so physical
 operation and unrestricted robot-agent work are not claimed as verified.

@@ -18,17 +18,17 @@ The running controller's authenticated `/v1/settings/effective` response also
 confirmed generation 5 and both 1,800,000 ms deadlines. The check used the
 existing deployment credential reference in memory without logging its value.
 The identity edge's ordinary inference proxy has buffering disabled and a
-3,600-second read timeout; its separate 180-second offline-transfer location
+3,600-second read timeout. Its separate 180-second offline-transfer location
 does not handle model inference. A synthetic direct GLM Responses request
 completed with nonempty assistant text after rollout. This does not establish
-that TRAE itself permits a 30-minute connection; a client-side timeout can
+that TRAE itself permits a 30-minute connection. A client-side timeout can
 still be shorter than the service deadline.
 
 Both shipped deployment policy documents now carry the 30-minute deadline.
 The native deployment settings fixture validates both documents against the
 typed settings contract and checks their deadline values agree. The in-code
 fallback retains its conservative two-minute limit for installations without
-an explicit administrator policy document; this deployment mounts that
+an explicit administrator policy document. This deployment mounts that
 document and uses its 30-minute values.
 
 No password, API secret, prompt or production state snapshot is included here.

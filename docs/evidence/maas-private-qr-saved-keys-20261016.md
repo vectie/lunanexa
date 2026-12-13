@@ -9,7 +9,7 @@ Verified as guojiaan in the signed-in customer portal. No demo was used.
 - Revealing, hiding, reloading the entire page, and revealing again returned
   the same actual `lnx_…` secret. The secret was withheld from tool output.
 - Copy completed with the success toast. The automation clipboard cannot
-  provide OS clipboard readback; transport and clipboard binding are also
+  provide OS clipboard readback. Transport and clipboard binding are also
   covered by the portal tests.
 - Revoked and expired records have disabled reveal/copy controls. Active keys
   appear first, newest first, ahead of archived records.
@@ -34,13 +34,13 @@ subject and active selected organization. Only a matching owner and tenant can
 retrieve an unexpired, unrevoked credential. Recreated values must match the
 durable digest. Ordinary lists and snapshots contain no raw secret. The HTTP
 transport sends `Cache-Control: no-store`. Stale UI replies are fenced by
-session and request generations; navigation, organization changes and closing
+session and request generations. Navigation, organization changes and closing
 the view clear revealed values. Tests cover restart, wrong tenant/subject,
 expiry, revocation and a changed issuer secret.
 
 ## Validation
 
-- Strict native check passed; complete native runner: **1829/1829**.
+- Strict native check passed. Complete native runner: **1829/1829**.
 - Strict customer portal JS check and tests: **141/141**.
 - Bilingual docs and gateway tests: **52/52**.
 - Release dependency, contract, image, secret and response scans passed.

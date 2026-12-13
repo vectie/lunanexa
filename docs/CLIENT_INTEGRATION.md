@@ -26,9 +26,9 @@ in a request payload, trace token, assignment, or runtime environment.
 
 Use a unique opaque idempotency key and workload ID per logical operation. The
 server scopes idempotency by opaque tenant and credential scope and persists no
-raw output. A same-process replay may return the bounded response cache; after a
+raw output. A same-process replay may return the bounded response cache. After a
 restart, status and replay receipts deliberately contain no retained output.
-An admitted workload remains queryable as `Queued` or `Running`; submitting the
+An admitted workload remains queryable as `Queued` or `Running`. Submitting the
 same workload while it is active returns the typed, retryable
 `WorkloadAlreadyActive` conflict instead of launching it again. The serving
 adapter receives the same tenant/scope/key tuple in its `Idempotency-Key`
@@ -40,7 +40,7 @@ Once admitted, unary and streaming terminal failures use the same canonical
 runtime timeout produces non-retryable `DeadlineExceeded`, and an adapter
 failure produces `RuntimeUnavailable` with retryability derived from the
 underlying failure class. Every terminal outcome is receipt-bearing, audited,
-and idempotently replayable; timeout is never mislabeled as caller cancellation.
+and idempotently replayable. Timeout is never mislabeled as caller cancellation.
 
 The consumer-side provider adapter and external-provider fallback tests belong
 in the consumer repository. LunaNexa publishes the contract and client package

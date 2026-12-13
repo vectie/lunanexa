@@ -8,7 +8,7 @@ credits. The combined report joins them and counts repeated records once.
 This is a union of supplied evidence, not a latest-state reconstruction. Records
 absent from a later capture remain in the union. Use the existing
 [change review](USAGE_CHANGES_QUICKSTART.md) to inspect changed or missing records.
-The commands read local files and write stdout; they never contact a service,
+The commands read local files and write stdout. They never contact a service,
 restore a store, rate usage, issue an invoice, or change payment/access state.
 
 ## Run the complete synthetic example
@@ -63,14 +63,14 @@ Only records in the selected organization are combined. Within that organization
 - Every field of a repeated typed observation or ledger entry must agree,
   including timing, amount, workload, hidden actor/node attribution and links.
 - Repeated project/cost-center identities must also agree in every field. A
-  renamed label or moved project is a conflict; the tool never chooses an older
+  renamed label or moved project is a conflict. The tool never chooses an older
   or newer hierarchy automatically.
 - Organization legal/status records and unrelated snapshot domains are not
   merged or exported. This report cannot be restored as a commercial snapshot.
 
 After deduplication the ordinary usage join runs again. An observation and its
 charge from different captures must agree in project, meter, unit, quantity and
-service interval. Two different charge IDs for the same event fail rather than
+service interval. Two different charge IDs for the same event fail instead of
 double-count. Credits/debits/adjustments keep independent identities and are
 included once. The same observation seen before rating and alongside its later
 charge becomes one charged row, with both sources traceable.
@@ -79,7 +79,7 @@ All selected-organization records participate in conflict checks, including
 records outside the query window or filters. A narrower query cannot hide a
 conflict in the supplied evidence. Select compatible exports, or inspect the
 discrepancy with `changes-json` before combining. Conflicts do not prove a store
-was corrupted; captures can have different scopes, labels or revisions.
+was corrupted. Captures can have different scopes, labels or revisions.
 
 ## Trace the result
 
@@ -93,30 +93,30 @@ JSON schema `lunanexa.usage-consolidation.v1` contains:
 - Unique and duplicate counts for observations and ledger entries across the
   selected organization, before window filtering
 
-The hash identifies all known typed snapshot fields, preserving array order;
+The hash identifies all known typed snapshot fields, preserving array order.
 formatting and unknown JSON fields discarded by the existing importer are not
 part of it. It is content identity, not authentication, capture time or authority.
 Input paths, organization legal profiles and actor/node fields are not exported.
 Keep the original files and their command-line order with the report. Files and
-reports still contain private business identifiers; use approved storage.
+reports still contain private business identifiers. Use approved storage.
 
 `combine-summary` uses the existing allocation CSV columns. `combine-rows` emits
 one row per joined record, exact quantity/money, observation and ledger source
 index arrays, and the complete joined row as quoted JSON. Save JSON alongside
 CSV for the source table and hashes. Empty source arrays mean that component is
-absent; an adjustment does not falsely claim its linked charge's observation.
+absent. An adjustment does not falsely claim its linked charge's observation.
 
 Repeating the same invocation produces identical output. Reordering compatible
 captures changes source positions but leaves allocation and joined rows unchanged.
-Unknown money remains JSON null/blank CSV; actual zero stays numeric zero.
+Unknown money remains JSON null/blank CSV. Actual zero stays numeric zero.
 Currencies, scales, meters and units are never combined or converted. Existing
 signed 64-bit arithmetic rejects overflow. Interval-overlap selection includes
-whole records without proration; boundary-crossing counts remain visible.
+whole records without proration. Boundary-crossing counts remain visible.
 Do not sum overlapping reports again without identity-based deduplication.
 
 ## Limits and failures
 
-Each file retains the existing 16 MiB byte and 8 Mi-character snapshot bounds;
+Each file retains the existing 16 MiB byte and 8 Mi-character snapshot bounds.
 the query is at most 16 KiB. There are at most eight captures and 20000 records
 per usage, ledger, project and cost-center collection, both per capture and after
 the selected-organization union. One capture is supported for a provenance-rich
@@ -124,10 +124,10 @@ report. An empty selected window produces headers and empty row/group arrays.
 
 Invalid UTF-8/JSON, missing files, conflicts, invalid associations and overflow
 exit nonzero with stderr and no partial stdout. Every capture is processed before
-output starts; original files are never modified. Use fresh output filenames:
+output starts. Original files are never modified. Use fresh output filenames:
 shell redirection can truncate an existing file before the executable runs.
 
 This workflow does not establish completeness, deletion, settlement, live provider
 qualification, a paid response or current access. Missing usage and money remain
 unresolved. The portable `commercial.consolidate_usage` function exposes the same
-core to native and JS callers; this round adds the native offline CLI workflow.
+core to native and JS callers. This round adds the native offline CLI workflow.

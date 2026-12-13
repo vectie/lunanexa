@@ -86,12 +86,12 @@ credentials before another tenant can use the node.
 The repository already documents or implements a substantial portion of this
 shape:
 
-- deterministic placement and one-click deployment intents;
-- assignment-scoped artifact materialization with digest/signature checks;
-- OCI runtime confinement and approved adapters;
-- exclusive-node lease epochs, transitions, revocation, and sanitization;
-- health and telemetry reporting;
-- queues, failover, reconciliation, and restart recovery;
+- deterministic placement and one-click deployment intents.
+- assignment-scoped artifact materialization with digest/signature checks.
+- OCI runtime confinement and approved adapters.
+- exclusive-node lease epochs, transitions, revocation, and sanitization.
+- health and telemetry reporting.
+- queues, failover, reconciliation, and restart recovery.
 - a management console plus deployment and lease APIs.
 
 That means Suanli is most useful as a product-feature comparison and operational
@@ -100,7 +100,7 @@ checklist, not as code or a provider contract to copy.
 ## Missing or incomplete production features
 
 The review identifies the following priority gaps. These require implementation
-and real-cluster validation; this research snapshot does not claim they are
+and real-cluster validation. This research snapshot does not claim they are
 production-complete.
 
 1. **Explicit prewarm operations.** Add a separately auditable image/model
@@ -119,7 +119,7 @@ production-complete.
    pull credentials, management API key scopes, expiry, rotation, replay
    protection, and emergency revocation evidence.
 6. **Controlled sidecar profiles.** If multi-container deployment is needed,
-   expose named reviewed profiles rather than raw Kubernetes YAML.
+   expose named reviewed profiles instead of raw Kubernetes YAML.
 7. **Commercial controls if multi-tenant billing is introduced.** Add quotas,
    budget limits, metering reconciliation, evidence retention, and dispute-safe
    audit records. Do not inherit Suanli pricing or account roles.
@@ -129,15 +129,15 @@ production-complete.
 For this architecture, a successful UI click is not sufficient evidence. The
 release gate should prove on real DGX hardware that:
 
-- only the assigned node receives or activates the model;
-- an interrupted transfer resumes without accepting corrupt partial content;
+- only the assigned node receives or activates the model.
+- an interrupted transfer resumes without accepting corrupt partial content.
 - digest, signature, license, path traversal, archive bomb, and disk exhaustion
-  failures remain closed;
-- a stale lease epoch cannot start or keep a runtime;
-- readiness does not pass before model loading and warmup complete;
+  failures remain closed.
+- a stale lease epoch cannot start or keep a runtime.
+- readiness does not pass before model loading and warmup complete.
 - node loss, management restart, credential revocation, and cache eviction
-  reconcile deterministically;
+  reconcile deterministically.
 - GPU telemetry is fresh, correctly attributed, and contains no prompts,
-  responses, secrets, or user passwords;
+  responses, secrets, or user passwords.
 - lease end revokes access, drains workloads, sanitizes tenant material, and
   produces operator-verifiable evidence before the node becomes assignable.

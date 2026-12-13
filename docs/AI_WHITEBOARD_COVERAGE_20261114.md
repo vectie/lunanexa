@@ -14,18 +14,18 @@
 - WB1-8 · Diffusion → [文字续写与扩散去噪，更新的对象不同](/docs/?page=ai-work-creation#concept-board-diffusion-contrast) · [投屏](/docs/?page=ai-work-creation&view=lecture&slide=diffusion-steps)
 - WB1-9 · 视觉生成 → [文字续写与扩散去噪，更新的对象不同](/docs/?page=ai-work-creation#concept-board-diffusion-contrast) · [投屏](/docs/?page=ai-work-creation&view=lecture&slide=diffusion-steps)
 - WB1-10 · 文章由片段接续，图像由状态迭代的对照 → [文字续写与扩散去噪，更新的对象不同](/docs/?page=ai-work-creation#concept-board-diffusion-contrast) · [投屏](/docs/?page=ai-work-creation&view=lecture&slide=diffusion-steps)
-- WB1-11 · Prompt Engineering 提示词工程 → [提示词：把“写文章”拆成可执行的要求](/docs/?page=ai-prompts#concept-board-prompt-template) · [投屏](/docs/?page=ai-prompts&view=lecture&slide=article-prompt-template)
-- WB1-12 · 模板 → [提示词：把“写文章”拆成可执行的要求](/docs/?page=ai-prompts#concept-board-prompt-template) · [投屏](/docs/?page=ai-prompts&view=lecture&slide=article-prompt-template)
-- WB1-13 · 帮我写文章 → [提示词：把“写文章”拆成可执行的要求](/docs/?page=ai-prompts#concept-board-prompt-template) · [投屏](/docs/?page=ai-prompts&view=lecture&slide=article-prompt-template)
-- WB1-14 · 第一段背景 → [提示词：把“写文章”拆成可执行的要求](/docs/?page=ai-prompts#concept-board-prompt-template) · [投屏](/docs/?page=ai-prompts&view=lecture&slide=article-prompt-template)
-- WB1-15 · 第二段介绍 → [提示词：把“写文章”拆成可执行的要求](/docs/?page=ai-prompts#concept-board-prompt-template) · [投屏](/docs/?page=ai-prompts&view=lecture&slide=article-prompt-template)
+- WB1-11 · Prompt Engineering 提示词工程 → [提示词：将“写文章”拆成可执行的要求](/docs/?page=ai-prompts#concept-board-prompt-template) · [投屏](/docs/?page=ai-prompts&view=lecture&slide=article-prompt-template)
+- WB1-12 · 模板 → [提示词：将“写文章”拆成可执行的要求](/docs/?page=ai-prompts#concept-board-prompt-template) · [投屏](/docs/?page=ai-prompts&view=lecture&slide=article-prompt-template)
+- WB1-13 · 帮我写文章 → [提示词：将“写文章”拆成可执行的要求](/docs/?page=ai-prompts#concept-board-prompt-template) · [投屏](/docs/?page=ai-prompts&view=lecture&slide=article-prompt-template)
+- WB1-14 · 第一段背景 → [提示词：将“写文章”拆成可执行的要求](/docs/?page=ai-prompts#concept-board-prompt-template) · [投屏](/docs/?page=ai-prompts&view=lecture&slide=article-prompt-template)
+- WB1-15 · 第二段介绍 → [提示词：将“写文章”拆成可执行的要求](/docs/?page=ai-prompts#concept-board-prompt-template) · [投屏](/docs/?page=ai-prompts&view=lecture&slide=article-prompt-template)
 - WB1-16 · Context Engineering → [上下文：要求之外，还需要哪些信息？](/docs/?page=ai-context#concept-board-context-material) · [投屏](/docs/?page=ai-context&view=lecture&slide=context-packet)
 - WB1-17 · 上下文 → [上下文：要求之外，还需要哪些信息？](/docs/?page=ai-context#concept-board-context-material) · [投屏](/docs/?page=ai-context&view=lecture&slide=context-packet)
 - WB1-18 · 背景知识进入本次调用 → [上下文：要求之外，还需要哪些信息？](/docs/?page=ai-context#concept-board-context-material) · [投屏](/docs/?page=ai-context&view=lecture&slide=context-packet)
-- WB1-19 · Harness Engineering → [Harness 与 Loop：把一次生成接成连续工作](/docs/?page=ai-harness#concept-board-harness-loop-engineering) · [投屏](/docs/?page=ai-harness&view=lecture&slide=harness-structure)
-- WB1-20 · 驾驭／壳的比喻 → [Harness 与 Loop：把一次生成接成连续工作](/docs/?page=ai-harness#concept-board-harness-loop-engineering) · [投屏](/docs/?page=ai-harness&view=lecture&slide=harness-structure)
-- WB1-21 · 围绕模型的程序与环境 → [Harness 与 Loop：把一次生成接成连续工作](/docs/?page=ai-harness#concept-board-harness-loop-engineering) · [投屏](/docs/?page=ai-harness&view=lecture&slide=harness-structure)
-- WB1-22 · Loop Engineering（下一张板书续接） → [Harness 与 Loop：把一次生成接成连续工作](/docs/?page=ai-harness#concept-board-harness-loop-engineering) · [投屏](/docs/?page=ai-harness&view=lecture&slide=harness-structure)
+- WB1-19 · Harness Engineering → [Harness 与 Loop：将一次生成接成连续工作](/docs/?page=ai-harness#concept-board-harness-loop-engineering) · [投屏](/docs/?page=ai-harness&view=lecture&slide=harness-structure)
+- WB1-20 · 驾驭／壳的比喻 → [Harness 与 Loop：将一次生成接成连续工作](/docs/?page=ai-harness#concept-board-harness-loop-engineering) · [投屏](/docs/?page=ai-harness&view=lecture&slide=harness-structure)
+- WB1-21 · 围绕模型的程序与环境 → [Harness 与 Loop：将一次生成接成连续工作](/docs/?page=ai-harness#concept-board-harness-loop-engineering) · [投屏](/docs/?page=ai-harness&view=lecture&slide=harness-structure)
+- WB1-22 · Loop Engineering（下一张板书续接） → [Harness 与 Loop：将一次生成接成连续工作](/docs/?page=ai-harness#concept-board-harness-loop-engineering) · [投屏](/docs/?page=ai-harness&view=lecture&slide=harness-structure)
 ## 原图第 6 张
 
 - WB2-1 · Loop engineering 循环 → [有限上下文，怎样跟上外部环境？](/docs/?page=ai-loops-rsi#concept-board-observation-loop) · [投屏](/docs/?page=ai-loops-rsi&view=lecture&slide=agent-loop)
@@ -36,7 +36,7 @@
 - WB2-6 · 调用 Word → [调用 Word、电脑指令与 Linux，是什么意思？](/docs/?page=ai-harness#concept-board-computer-tools) · [投屏](/docs/?page=ai-harness&view=lecture&slide=tool-roundtrip)
 - WB2-7 · 电脑指令 → [调用 Word、电脑指令与 Linux，是什么意思？](/docs/?page=ai-harness#concept-board-computer-tools) · [投屏](/docs/?page=ai-harness&view=lecture&slide=tool-roundtrip)
 - WB2-8 · Linux → [调用 Word、电脑指令与 Linux，是什么意思？](/docs/?page=ai-harness#concept-board-computer-tools) · [投屏](/docs/?page=ai-harness&view=lecture&slide=tool-roundtrip)
-- WB2-9 · 工具调用把模型接到实际软件 → [调用 Word、电脑指令与 Linux，是什么意思？](/docs/?page=ai-harness#concept-board-computer-tools) · [投屏](/docs/?page=ai-harness&view=lecture&slide=tool-roundtrip)
+- WB2-9 · 工具调用将模型接到实际软件 → [调用 Word、电脑指令与 Linux，是什么意思？](/docs/?page=ai-harness#concept-board-computer-tools) · [投屏](/docs/?page=ai-harness&view=lecture&slide=tool-roundtrip)
 - WB2-10 · 设计围栏 Sandbox → [Sandbox：动作发生在哪里？](/docs/?page=ai-harness#concept-board-sandbox-tools) · [投屏](/docs/?page=ai-harness&view=lecture&slide=tool-roundtrip)
 - WB2-11 · 给指令 → [Sandbox：动作发生在哪里？](/docs/?page=ai-harness#concept-board-sandbox-tools) · [投屏](/docs/?page=ai-harness&view=lecture&slide=tool-roundtrip)
 - WB2-12 · read 读 → [Sandbox：动作发生在哪里？](/docs/?page=ai-harness#concept-board-sandbox-tools) · [投屏](/docs/?page=ai-harness&view=lecture&slide=tool-roundtrip)
@@ -76,7 +76,7 @@
 - WB3-13 · 从线性关系走向复杂关系 → [y = ax + b：最小的学习例子](/docs/?page=ai-rules-learning#concept-board-linear-learning) · [投屏](/docs/?page=ai-rules-learning&view=lecture&slide=neural-computation)
 - WB3-14 · 连接网络示意 → [连接里存的是什么？](/docs/?page=ai-rules-learning#concept-board-neural-network) · [投屏](/docs/?page=ai-rules-learning&view=lecture&slide=neural-computation)
 - WB3-15 · 更多参数形成更复杂的函数 → [连接里存的是什么？](/docs/?page=ai-rules-learning#concept-board-neural-network) · [投屏](/docs/?page=ai-rules-learning&view=lecture&slide=neural-computation)
-- WB3-16 · 学习得到的数值不等于手写知识图谱 → [连接里存的是什么？](/docs/?page=ai-rules-learning#concept-board-neural-network) · [投屏](/docs/?page=ai-rules-learning&view=lecture&slide=neural-computation)
+- WB3-16 · 学习得到的数值不等同于手写知识图谱 → [连接里存的是什么？](/docs/?page=ai-rules-learning#concept-board-neural-network) · [投屏](/docs/?page=ai-rules-learning&view=lecture&slide=neural-computation)
 - WB3-17 · Autonomous system 自治系统 → [自治系统：监测、管理与优化](/docs/?page=ai-loops-rsi#concept-board-autonomic-system) · [投屏](/docs/?page=ai-loops-rsi&view=lecture&slide=agent-loop)
 - WB3-18 · 自己监测系统 → [自治系统：监测、管理与优化](/docs/?page=ai-loops-rsi#concept-board-autonomic-system) · [投屏](/docs/?page=ai-loops-rsi&view=lecture&slide=agent-loop)
 - WB3-19 · 自己管理系统 → [自治系统：监测、管理与优化](/docs/?page=ai-loops-rsi#concept-board-autonomic-system) · [投屏](/docs/?page=ai-loops-rsi&view=lecture&slide=agent-loop)
@@ -96,7 +96,7 @@
 - WB4-4 · 离离原上草 → [互联网数据，不是逐字抄进一个资料柜](/docs/?page=ai-training-inference#concept-board-corpus-tokens) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=training-corpus)
 - WB4-5 · 候选数值 0.6、0.1、0.2、0.1 → [候选概率与正确目标，不是同一列数](/docs/?page=ai-feedback-learning#concept-board-probability-target) · [投屏](/docs/?page=ai-feedback-learning&view=lecture&slide=target-and-loss)
 - WB4-6 · 候选与目标的对照 → [候选概率与正确目标，不是同一列数](/docs/?page=ai-feedback-learning#concept-board-probability-target) · [投屏](/docs/?page=ai-feedback-learning&view=lecture&slide=target-and-loss)
-- WB4-7 · 真实后续提供训练目标 → [候选概率与正确目标，不是同一列数](/docs/?page=ai-feedback-learning#concept-board-probability-target) · [投屏](/docs/?page=ai-feedback-learning&view=lecture&slide=target-and-loss)
+- WB4-7 · 真实后续给出训练目标 → [候选概率与正确目标，不是同一列数](/docs/?page=ai-feedback-learning#concept-board-probability-target) · [投屏](/docs/?page=ai-feedback-learning&view=lecture&slide=target-and-loss)
 - WB4-8 · 网络连接输出候选分数 → [候选概率与正确目标，不是同一列数](/docs/?page=ai-feedback-learning#concept-board-probability-target) · [投屏](/docs/?page=ai-feedback-learning&view=lecture&slide=target-and-loss)
 - WB4-9 · 网络连接与参数 → [参数数量里的 K、M、B、T](/docs/?page=ai-training-inference#concept-board-parameter-units) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=training-corpus)
 - WB4-10 · T / trillion / 万亿 → [参数数量里的 K、M、B、T](/docs/?page=ai-training-inference#concept-board-parameter-units) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=training-corpus)
@@ -106,13 +106,13 @@
 - WB4-14 · 预训练（早读） → [预训练与中训练：广泛阅读，再集中学习](/docs/?page=ai-training-inference#concept-board-pre-mid-training) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=training-stages)
 - WB4-15 · 中训练（精读） → [预训练与中训练：广泛阅读，再集中学习](/docs/?page=ai-training-inference#concept-board-pre-mid-training) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=training-stages)
 - WB4-16 · 广泛数据与集中材料的区别 → [预训练与中训练：广泛阅读，再集中学习](/docs/?page=ai-training-inference#concept-board-pre-mid-training) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=training-stages)
-- WB4-17 · 后训练 → [后训练与 RLHF：把会续写接到会完成任务](/docs/?page=ai-training-inference#concept-board-posttraining-rlhf) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=training-stages)
-- WB4-18 · RLHF → [后训练与 RLHF：把会续写接到会完成任务](/docs/?page=ai-training-inference#concept-board-posttraining-rlhf) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=training-stages)
-- WB4-19 · 从人类反馈中强化学习 → [后训练与 RLHF：把会续写接到会完成任务](/docs/?page=ai-training-inference#concept-board-posttraining-rlhf) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=training-stages)
-- WB4-20 · 学与考的对照 → [学习与考试：为什么要把题目留出来？](/docs/?page=ai-training-inference#concept-board-training-vs-exam) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=held-out-evaluation)
-- WB4-21 · 考试／出题 → [学习与考试：为什么要把题目留出来？](/docs/?page=ai-training-inference#concept-board-training-vs-exam) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=held-out-evaluation)
-- WB4-22 · 大模型也能生成试题 → [学习与考试：为什么要把题目留出来？](/docs/?page=ai-training-inference#concept-board-training-vs-exam) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=held-out-evaluation)
-- WB4-23 · 结果对标准与反例核验 → [学习与考试：为什么要把题目留出来？](/docs/?page=ai-training-inference#concept-board-training-vs-exam) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=held-out-evaluation)
+- WB4-17 · 后训练 → [后训练与 RLHF：将会续写接到会完成任务](/docs/?page=ai-training-inference#concept-board-posttraining-rlhf) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=training-stages)
+- WB4-18 · RLHF → [后训练与 RLHF：将会续写接到会完成任务](/docs/?page=ai-training-inference#concept-board-posttraining-rlhf) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=training-stages)
+- WB4-19 · 从人类反馈中强化学习 → [后训练与 RLHF：将会续写接到会完成任务](/docs/?page=ai-training-inference#concept-board-posttraining-rlhf) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=training-stages)
+- WB4-20 · 学与考的对照 → [学习与考试：为什么要将题目留出来？](/docs/?page=ai-training-inference#concept-board-training-vs-exam) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=held-out-evaluation)
+- WB4-21 · 考试／出题 → [学习与考试：为什么要将题目留出来？](/docs/?page=ai-training-inference#concept-board-training-vs-exam) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=held-out-evaluation)
+- WB4-22 · 大模型也能生成试题 → [学习与考试：为什么要将题目留出来？](/docs/?page=ai-training-inference#concept-board-training-vs-exam) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=held-out-evaluation)
+- WB4-23 · 结果对标准与反例核验 → [学习与考试：为什么要将题目留出来？](/docs/?page=ai-training-inference#concept-board-training-vs-exam) · [投屏](/docs/?page=ai-training-inference&view=lecture&slide=held-out-evaluation)
 ## 原图第 3 张
 
 - WB5-1 · 特性 → [Scaling Law：三种“变大”不能混在一起](/docs/?page=ai-model-scaling#concept-board-scaling-law) · [投屏](/docs/?page=ai-model-scaling&view=lecture&slide=training-budget)
@@ -205,9 +205,9 @@
 
 ## 待核对手写
 
-- Codex + Opus 右侧版本：相关讲解在 [本节](/docs/?page=ai-agent-systems#concept-board-harness-model-pair)；原文仍未确认。
-- 生态好后的括号英文：相关讲解在 [本节](/docs/?page=ai-model-selection#concept-board-ecosystem)；原文仍未确认。
-- 自治系统下括号缩写：相关讲解在 [本节](/docs/?page=ai-loops-rsi#concept-board-game-npc)；原文仍未确认。
-- Kimi 旁 2.8T：相关讲解在 [本节](/docs/?page=ai-model-scaling#concept-board-size-memory)；原文仍未确认。
-- DeepSeek 旁思维／前端／质量评语：相关讲解在 [本节](/docs/?page=ai-industry#concept-board-model-families)；原文仍未确认。
-- Context Engineering 右侧背景知识小字与 Harness 括号小字：相关讲解在 [本节](/docs/?page=ai-context#concept-board-context-material)；原文仍未确认。
+- Codex + Opus 右侧版本：相关讲解在 [本节](/docs/?page=ai-agent-systems#concept-board-harness-model-pair)。原文仍未确认。
+- 生态好后的括号英文：相关讲解在 [本节](/docs/?page=ai-model-selection#concept-board-ecosystem)。原文仍未确认。
+- 自治系统下括号缩写：相关讲解在 [本节](/docs/?page=ai-loops-rsi#concept-board-game-npc)。原文仍未确认。
+- Kimi 旁 2.8T：相关讲解在 [本节](/docs/?page=ai-model-scaling#concept-board-size-memory)。原文仍未确认。
+- DeepSeek 旁思维／前端／质量评语：相关讲解在 [本节](/docs/?page=ai-industry#concept-board-model-families)。原文仍未确认。
+- Context Engineering 右侧背景知识小字与 Harness 括号小字：相关讲解在 [本节](/docs/?page=ai-context#concept-board-context-material)。原文仍未确认。

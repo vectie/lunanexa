@@ -31,7 +31,7 @@ The media SHA256 used for upload/download positive controls was
 `8b4bc945cb35c2dff26e566c525a30fa91649f473aef41a657c9e96bdacb7148`.
 
 NetworkPolicies were inspected live: workspace ingress permits gateway Pods on
-8188; egress permits DNS, controller and model gateway destinations. curl was
+8188. Egress permits DNS, controller and model gateway destinations. curl was
 absent in the workspace image, so attempted curl executions are not counted as
 passes. Installed openssl with a five-second timeout supplied the bounded TCP
 probe: cross-workspace errno 111 versus localhost TLS wrong-version responses
@@ -45,7 +45,7 @@ own claim, no hostPath, and exactly one ComfyUI container without the model
 credential mount or literal credential. Missing containers/mount arrays cannot
 silently make the credential checks pass.
 
-Local temporary download files were removed; bounded handoffs and clearly named
+Local temporary download files were removed. Bounded handoffs and clearly named
 fixtures remain for further UI/cleanup acceptance. No production resources were
 deleted. The scripts and protected acceptance configuration remain outside Git.
 

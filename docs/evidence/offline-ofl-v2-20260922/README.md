@@ -16,11 +16,11 @@ deployment decision.
 
 `probe-summary.json` and `render-test-only.json` came from the real isolated
 Linux run `test-only-1790069913499`. Its controller plan/callback endpoint was
-a test HTTP service; storage, scanner, worker, renderer and rasterizer were real.
-The first callback deliberately returned 503; recovery used the persisted
+a test HTTP service. Storage, scanner, worker, renderer and rasterizer were real.
+The first callback deliberately returned 503. Recovery used the persisted
 artifact and succeeded on the second callback without rerendering. The HMAC
 receipt uses an explicitly test-only authority and is **not** a production key.
-The isolated namespace was subsequently removed; these non-secret receipts and
+The isolated namespace was subsequently removed. These non-secret receipts and
 images are retained here.
 
 ## Exact inputs
@@ -28,7 +28,7 @@ images are retained here.
 - Template `youthpolicy-device-undertaking-ofl-v2`, version `v2`, locale `zh-CN`.
 - Source DOCX SHA256: `bae42968028bc491455dca0463f4ce16018134bb9a06e90b3b05e88fd8aae117`.
 - Fillable DOCX SHA256: `92f0041e2752d684ced68dd09f793ed0aafd795dc92c2f9522ca25c0af4542f7`.
-- Filled sample: organization `示例使用单位`, date `2026-09-22`; not a customer order.
+- Filled sample: organization `示例使用单位`, date `2026-09-22`. Not a customer order.
 - Prepared DOCX SHA256: `bd539681004440f7f1417fcb8781b0a663f56bfce9467bad1bd2818b33e1f5e2`.
 - Four-page PDF SHA256: `7f47f4fec8dba952bc9dc700e7a5bebb7c42946b2780364c26a3529162740b19`, 10,824,742 bytes.
 - Noto Sans SC Regular static TTF SHA256: `c7763f454946833081cc90e73186615f8e1189de9c5e5a5a8752871fd79fddbc`.
@@ -38,24 +38,24 @@ images are retained here.
 Font provenance and deterministic generation are in
 `assets/contracts/youthpolicy/undertaking-ofl-v2/README.md` and
 `scripts/install-open-contract-fonts.mbtx`. The large TTF and PDF are not put in
-Git. The DOCX sources are retained with the template; the visual baselines are
+Git. The DOCX sources are retained with the template. The visual baselines are
 the four small PNGs whose hashes are bound by the retained render receipt.
 
 ## Visual inspection
 
-All four pages were individually inspected: title and clauses readable; Chinese
-glyphs present; no clipping/overlap; rental table includes all five periods and
-prices; filled organization/date and signature label fit. The final v2 signature
+All four pages were individually inspected: title and clauses readable. Chinese
+glyphs present. No clipping/overlap. Rental table includes all five periods and
+prices. Filled organization/date and signature label fit. The final v2 signature
 paragraph is right aligned with zero first-line indent to avoid wrapping the
 last character of the seal label. Independent LibreOffice rendering of the DOCX
 was also inspected on all four pages. Line/page breaks differ because MoonLeaf
-keeps paragraphs together; no pixel equivalence to Word or LibreOffice is claimed.
+keeps paragraphs together. No pixel equivalence to Word or LibreOffice is claimed.
 
 The formula image is deliberately a **separate synthetic fixture**. Its one-page
 grid has Price=49, Days=7, Total=343 after replacing a stale 999 cache. PDF SHA256
 is `6cb4fdf99f6d62f0f40f72ffc84ab04347c41b507afecd0f8b0b7c5be0130090`.
 The engine supports bounded same-sheet arithmetic/references, percentages,
-SUM/MIN/MAX ranges and ROUND; unsupported functions, external/cross-sheet,
+SUM/MIN/MAX ranges and ROUND. Unsupported functions, external/cross-sheet,
 shared/array formulas, cycles and arithmetic errors fail closed. The proof is a
 normalized value grid, not Excel print-layout fidelity.
 
@@ -72,16 +72,16 @@ Runtime image: `moon/offline-runtime@sha256:49e6cadff1be5ed2cac0193f5e275d1ac34c
 from the deployment's private registry. This exact image was read back from the
 production Job specification.
 
-- Chinese OFL v2: `offline-artifact-9e6800d95e087c99e2829a816b5ad3a704b0d4ed`;
+- Chinese OFL v2: `offline-artifact-9e6800d95e087c99e2829a816b5ad3a704b0d4ed`.
   four-page PDF SHA256 `65e70f452ad7dd7029acaf6edde0fad1b4175741209a82c168d3f45d8cf7b543`.
-  All four retained `production-docx-page-*.png` pages were visually inspected;
+  All four retained `production-docx-page-*.png` pages were visually inspected.
   text, all five tariff rows and signature area are readable without clipping.
   The sample explicitly states “技术验收样例（非商业订单，未签署）”.
 - Original quote-v1 XLSX:
-  `offline-artifact-7b836a8609006da2af5b8a7bb68787c49dd13cc6`;
+  `offline-artifact-7b836a8609006da2af5b8a7bb68787c49dd13cc6`.
   output XLSX SHA256 `c044202b042e94ad0ee4cb7b87a1ebedb3ecc9c46e68e70d08bbdf8453f4c6eb`.
   Actual worksheet XML retains B8 `SUM(B6:B7)` with cached value 76320,
-  B6=72000 and B7=4320; the one-page normalized visual proof was inspected.
+  B6=72000 and B7=4320. The one-page normalized visual proof was inspected.
 
 The production receipts and PNGs are retained by
 `scripts/retain-production-document-qualification.mbtx`. These Jobs are
@@ -94,21 +94,21 @@ The earlier isolated probe and its `production_ready=false` remain unchanged.
    supported locale. On 2026-09-22 the platform owner explicitly said that the
    bilingual evidence condition was erroneous and must be removed. This `zh-CN`
    profile does not require an English counterpart. The current conversation's
-   deployment approval may be retained as its actual source; no personal name,
+   deployment approval may be retained as its actual source. No personal name,
    professional qualification or third-party certification may be invented.
 2. Bind production evidence to the actual runtime image digest, read-only font
    and template mounts, authenticated controller callback and retained order.
-3. Run the real quote-v1 XLSX path through that production worker; verify B8
+3. Run the real quote-v1 XLSX path through that production worker. Verify B8
    `SUM(B6:B7)` equals the authoritative integer-money quote total. The existing
-   workbook declares `Noto Sans CJK SC`; the normalized proof uses the explicit
+   workbook declares `Noto Sans CJK SC`. The normalized proof uses the explicit
    runtime default font, and does not attest to workbook-font fidelity.
 4. Require separate evidence before permitting legacy proprietary-font templates
    or additional locales. Technical publication on a PVC is not legal approval.
 
 The evidence-retention helper verifies source/PDF/page digests before copying:
 `scripts/retain-open-font-evidence.mbtx`. The contract-PVC inventory is generated
-by `scripts/contract-asset-manifest.mbtx`; `contract-assets-sha256.txt` covers all
-14 published source/preview/documentation files, not just the new template.
+by `scripts/contract-asset-manifest.mbtx`. `contract-assets-sha256.txt` covers all
+14 published source/preview/documentation files, not only the new template.
 
 ## Real MoonEdit production bridge acceptance
 
@@ -139,6 +139,6 @@ Both actual Kubernetes Jobs completed (`Succeeded=1`), as checked by the
 dispatcher deployment workstream:
 
 - `offline-artifact-e332d55952485c819a00bd57dc3178f2044407a2`, UID
-  `8eef4bbc-f26f-4259-b4a1-e4e0bf095fb2`;
+  `8eef4bbc-f26f-4259-b4a1-e4e0bf095fb2`.
 - `offline-artifact-eaf0799473ba6a47a43752138fdfc8465330d71a`, UID
   `d8c12f35-dc17-4047-bc49-c0757f6df5c2`.

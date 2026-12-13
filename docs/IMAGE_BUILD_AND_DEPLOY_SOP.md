@@ -3,7 +3,7 @@
 这份文档是**照着做就能上线**的操作序列。它记录的是"这个集群上真正有效的做法"，
 不是通用建议：管理节点没有 docker，registry 靠私有 CA，节点镜像必须本地导入或被推送。
 
-写它的原因很直接 —— 这套流程每次都被重新摸索一遍，而摸索的代价是节点掉线几分钟
+写它的原因很直接 ： 这套流程每次都被重新摸索一遍，而摸索的代价是节点掉线几分钟
 （见第 9 节，本会话真实发生过两次）。
 
 ---
@@ -21,7 +21,7 @@
 （`moon run scripts/deploy/build-image.mbtx -- control` 就是），控制台那份见 `moon run scripts/deploy/build-image.mbtx -- web`。
 
 **源码树。** 管理节点上 `~/lunanexa-deploy-src` 是这份仓库的副本（从 GitHub clone 或打包上传）。
-一切都是从它跑；`one-click.sh` 默认却指向 `~/control-build/src`，**所以每次都要显式给
+一切都是从它跑。`one-click.sh` 默认却指向 `~/control-build/src`，**所以每次都要显式给
 `LUNANEXA_SOURCE_TREE`**，否则你会拿旧源码构建而毫无提示（本会话踩过）。
 
 ```sh
@@ -31,7 +31,7 @@ cd "$LUNANEXA_SOURCE_TREE"
 
 **打包源码的坑**：从 macOS 传树过去必须 `COPYFILE_DISABLE=1 tar czf ... --exclude='._*'`。
 否则 AppleDouble 的 `._*.mbt` 会被编译器当二进制读，报
-`Could not read the file because it contains invalid UTF-8 streams` —— 而 `moon check`
+`Could not read the file because it contains invalid UTF-8 streams` ： 而 `moon check`
 最后一行是 `0 warnings, 0 errors`，看起来完全像别的问题。
 
 ---
@@ -109,7 +109,7 @@ MOON_HOME="$T" bash /tmp/moon-install.sh     # 需要 TTY？不需要，这个�
 ### 3.2 更新 aarch64（给 spark 的包）
 
 官方包里**没有 `registry/`**，离线解析依赖图会失败（`module was not found in the registry`，
-或 `no version satisfies requirement vectie/moonleaf`）。必须把管理节点的 `~/.moon` 里的
+或 `no version satisfies requirement vectie/moonleaf`）。必须将管理节点的 `~/.moon` 里的
 `registry/` 和 `credentials.json`（私有模块用）一起打进去。
 
 ```sh
@@ -248,13 +248,13 @@ docker/podman/nerdctl/buildah**（`command -v` 四个全空）。所以那条路
 
 **源码树的两个坑（都实测过）**：
 
-- `~/lunanexa-deploy-src` **不是 git checkout，而且是残缺树** —— 只有 `deploy/ database/
+- `~/lunanexa-deploy-src` **不是 git checkout，而且是残缺树** ： 只有 `deploy/ database/
   deployment/ desktop/ docs/ docs-site/ extensions/ guide_monitor/`，
   **连 `cmd/` 都没有**。想改 `cmd/identity-gateway` 必须换到完整源码树
-  （如 `~/luna-src-next`）或先把修好的文件送过去。
+  （如 `~/luna-src-next`）或先将修好的文件送过去。
 - 节点上 `~/.moon/bin` 为空，linux-amd64 工具链要先铺：
   `sh scripts/deploy/stage-moonbit-linux-amd64.sh`
-  （从 `cli.moonbitlang.com` 下载并校验两个 sha256；**`.cn` 会挂住，用 `.com`**）。
+  （从 `cli.moonbitlang.com` 下载并校验两个 sha256。**`.cn` 会挂住，用 `.com`**）。
 
 **顺序（遵守 §2 铁律，一步一步来）**：
 
@@ -289,25 +289,25 @@ S kubectl -n lunanexa rollout status deploy/lunanexa-identity-gateway --timeout=
 
 **实测踩过的三个坑（都是这一步的，别再重踩）**：
 
-1. **`MOON_HOME` 指错会伪装成依赖问题。** 把 `MOON_HOME` 指向
+1. **`MOON_HOME` 指错会伪装成依赖问题。** 将 `MOON_HOME` 指向
    `~/moon-public/toolchains/moon-linux-amd64` 时，`moon build` 报
    `Failed to resolve registry dependency \`vectie/moonleaf\` … no version satisfies requirement \`0.1.15\``，
    看起来像源码问题，其实是那个工具链目录自带的 registry 索引太旧。
    正解：`MOON_HOME` 留在带 registry 的 `~/.moon`（它里面就有 `vectie/moonleaf/0.1.15`），
-   再把暂存工具链借给它：
+   再将暂存工具链借给它：
    `ln -sfn <toolchain>/bin ~/.moon/bin && ln -sfn <toolchain>/lib ~/.moon/lib`。
 2. **层级清单要用 `isfile()` 取，不要用"去掉斜杠后缀"过滤。**
    某些归档里的目录项名字**不带**结尾斜杠，于是会被当成"非二进制文件"，
    让 `is_binary_layer` 永远返回 False，报
    `could not find a binary layer … is it a LunaNexa identity-gateway image?`。
 3. **manifest 的 `mediaType` 必须一并改成 OCI。** 如果 base 是 Docker schema2 清单
-   （`application/vnd.docker.distribution.manifest.v2+json`），而你把层和 index 条目改成 OCI 了，
+   （`application/vnd.docker.distribution.manifest.v2+json`），而你将层和 index 条目改成 OCI 了，
    注册表会以 **400 `manifest invalid`** 拒收：
    `if present, mediaType in manifest should be 'application/vnd.oci.image.manifest.v1+json'
    not 'application/vnd.docker.distribution.manifest.v2+json'`。
-   **而 `ctr images push` 会照样打印 complete** —— 这是"铁律"必须执行的原因。
+   **而 `ctr images push` 会照样打印 complete** ： 这是"铁律"必须执行的原因。
 4. **找不到可替换层时就追加，不要失败。** 层是 last-wins 叠加的，
-   新二进制放在最后一层即可遮住旧的；"删掉旧层"只是体积优化，
+   新二进制放在最后一层即可遮住旧的。"删掉旧层"只是体积优化，
    而且依赖 base 的层布局（本次 base 只有 1 层且混着目录项）。
 
 **验证镜像里确实是新二进制**（不要只看 `GATEWAY-IMAGE-OK`）：
@@ -320,7 +320,7 @@ sha256sum <built>/identity-gateway.exe            # 与镜像里那层比对
 
 **回滚**：`S kubectl -n lunanexa rollout undo deploy/lunanexa-identity-gateway`。
 
-**当前引用形态**：Deployment 用的是 registry **digest** 而不是 tag ——
+**当前引用形态**：Deployment 用的是 registry **digest** 而不是 tag ：
 `lunanexa-registry.lunanexa-registry.svc.cluster.local:5000/acceptance/identity-gateway@sha256:79b5bce3…`。
 所以"换个 tag"这一步在本例里等于换 digest，改引用前务必先完成 ⑤ 的拉回验证。
 
@@ -367,20 +367,20 @@ sha256sum _build/browser-dist/console/console.js
 **两条不要忘**：
 
 - **免登录（`--operator-open`）需要代理那边同时具备三样东西**，少一样就退回登录页或 401：
-  1. 控制面有一个**非 bootstrap** 的运维令牌 —— `LUNANEXA_OPERATOR_TOKENS=console-proxy=<tok>`。
+  1. 控制面有一个**非 bootstrap** 的运维令牌 ： `LUNANEXA_OPERATOR_TOKENS=console-proxy=<tok>`。
      bootstrap 那个（`LUNANEXA_OPERATOR_TOKEN`）在**存在任何 `PlatformOperator` 账户之后会被作废**
      （`ApiService::operator_identity` 的 `bootstrap_retired` 分支），所以一旦建了运维账户，
-     代理注入它就会 401 —— 这是"免登录突然坏掉"最常见的原因。
-  2. 代理的 `map $http_authorization` 要把**空 header** 和**控制台在 open 模式发的
-     `Bearer deployment-open` 标记**都映射成那个令牌；`default` 必须保留 `$http_authorization`，
+     代理注入它就会 401 ： 这是"免登录突然坏掉"最常见的原因。
+  2. 代理的 `map $http_authorization` 要将**空 header** 和**控制台在 open 模式发的
+     `Bearer deployment-open` 标记**都映射成那个令牌。`default` 必须保留 `$http_authorization`，
      否则真实会话（`lnxs_…`）会被顶掉，而伪造令牌也会被放行。
   3. 控制面 `/v1/audit` 由代理单独注入审计令牌，控制台不需要浏览器持有审计凭据。
 
 - **不要 prune** html 根里 bundle 没有的文件。bundle 由 `build-browser-bundles.sh` 产出，
   但那个目录还装着**私有合同字体**（`assets/fonts/private/`，仓库里没有，是授权字体）和
   **合同预览图**（`console/contract-previews/`）。删掉它们合同渲染就坏了。
-  脚本默认只清 macOS 垃圾并**报出**留下的数量；`--prune` 是破坏性选项。
-- 控制台的 nginx 根就是 html 根：字体在 **`/assets/...`**，不在 `/console/assets/...`；
+  脚本默认只清 macOS 垃圾并**报出**留下的数量。`--prune` 是破坏性选项。
+- 控制台的 nginx 根就是 html 根：字体在 **`/assets/...`**，不在 `/console/assets/...`。
   另注意 4174 代理**没有** `/workbench/` 的 location，所以 `/workbench/workbench.js` 是 404（既有问题）。
 
 ---
@@ -400,8 +400,8 @@ cd /tmp/lunafix3          # 或重新上传 deploy/acceptance/patches + 脚本
 ```
 
 **注意**：`patch-api-server-progress.py` 是**带断言的定位替换**（api_server.py 有 3500 行，
-不适合整文件入仓）。它幂等，重复跑只会把封顶值归一到 `CAP`（当前 80）。
-`--rebuild-node-image` 无关；这两个 deployment 与节点 agent 是分开的。
+不适合整文件入仓）。它幂等，重复跑只会将封顶值归一到 `CAP`（当前 80）。
+`--rebuild-node-image` 无关。这两个 deployment 与节点 agent 是分开的。
 
 验证：
 
@@ -410,7 +410,7 @@ S kubectl -n lunanexa exec <pod> -- grep -c _live_video_progress \
     /usr/local/lib/python3.12/dist-packages/vllm_omni/entrypoints/openai/api_server.py   # 期望 2
 ```
 
-两个容易搞错的点：补丁写出的 `/tmp/vllm_progress.json` 在 **pod 内**，不是宿主的 `/tmp`；
+两个容易搞错的点：补丁写出的 `/tmp/vllm_progress.json` 在 **pod 内**，不是宿主的 `/tmp`。
 而补丁文件在容器里，所以查它要用 `kubectl exec`（没有 docker，也没有 `docker exec` 可用）。
 
 ---
@@ -430,7 +430,7 @@ bash deploy/acceptance/install-comfyui-templates.sh
 ```
 
 模板是**按请求读目录**的，加/改文件**不需要重启 ComfyUI**。
-取正文的路由是 `/api/workflow_templates/<module>/<文件名>.json`（索引里的名字**去掉了 `.json`**；
+取正文的路由是 `/api/workflow_templates/<module>/<文件名>.json`（索引里的名字**去掉了 `.json`**。
 不带后缀会 404）。
 
 ---
@@ -486,10 +486,10 @@ bash deploy/acceptance/install-comfyui-templates.sh
 另外两条与 4174 有关、容易漏的：
 
 - `location /auth/` 在 4174 上原本指向**控制面**（带一个静态 bearer）。统一登录后它必须指向
-  **身份网关**，并把 `Host`/`Origin` 改写成 operator host（`203.0.113.10:5003`）——
-  网关把一个会话绑定在**一个**配置的 host 上，而 4174 不是它。
+  **身份网关**，并将 `Host`/`Origin` 改写成 operator host（`203.0.113.10:5003`）：
+  网关将一个会话绑定在**一个**配置的 host 上，而 4174 不是它。
 - 5002 的 `/` 原本对没有 OIDC cookie 的访客 302 到 `/enterprise/?demo=1`，也就是**默认进演示态**，
-  真实门户的注册/登录表单永远看不到。当时改成直接 302 到 `/enterprise/`；
+  真实门户的注册/登录表单永远看不到。当时改成直接 302 到 `/enterprise/`。
   2026-10-14 起不再支持 `?demo=1` 演示入口。
 
 ---
@@ -512,5 +512,5 @@ bash deploy/acceptance/install-comfyui-templates.sh
    模板能被 `/api/workflow_templates` 列出
 ```
 
-本会话实际就是按 3 → 2 → 5 → 4 → 6 的顺序补完的，其中 3 是最后才发现必须做的那一步 ——
+本会话实际就是按 3 → 2 → 5 → 4 → 6 的顺序补完的，其中 3 是最后才发现必须做的那一步 ：
 **新增一个遥测指标要同时动"发"和"收"两端**，`telemetry/telemetry.mbt` 的白名单在控制面里。

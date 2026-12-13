@@ -4,18 +4,18 @@
 
 The supported public portal currently uses the gateway's contact-registration
 flow: exactly one email address or mainland China mobile number, a display name
-and a password of at least six characters. Phone usernames normalize to `+86`;
+and a password of at least six characters. Phone usernames normalize to `+86`.
 they have no fabricated email and retain `phone_number_verified=false`.
 Registration does not prove email or SMS ownership. The deployed email path
 sets the provider email flag without an SMTP ownership challenge, so that flag
 must not be described as evidence that a verification message was received.
 
 Keycloak remains the password/session provider. The gateway's restricted
-provider-admin integration creates accounts; the platform controller does not
+provider-admin integration creates accounts. The platform controller does not
 store passwords. This deployment does not force TOTP setup during this direct
 registration flow. A new account grants neither company membership nor machine
 access. The portal and approved same-origin business applications share their
-audience session across HTTPS 443 and 8443; operator authority remains separate.
+audience session across HTTPS 443 and 8443. Operator authority remains separate.
 
 Implementation: `cmd/identity-gateway/registration.mbt`,
 `contact_registration_wbtest.mbt`, `shared_session_wbtest.mbt`, and
@@ -49,23 +49,23 @@ session. Enterprise federation remains available as a second issuer profile.
 
 `deploy/platform-identity.yaml` contains:
 
-- a dedicated identity namespace;
+- a dedicated identity namespace.
 - a two-instance Keycloak custom resource backed by an external PostgreSQL
-  database and TLS;
+  database and TLS.
 - a `lunanexa` realm with open registration, email-as-username, verified email,
   password recovery, brute-force protection, a strong password policy and TOTP
-  enrollment for new accounts;
+  enrollment for new accounts.
 - separate confidential OIDC clients for the operator console and enterprise
   portal, each with one exact callback/origin, PKCE `S256`, and an explicit
   self-audience mapper on access tokens and introspection output so strict
   Keycloak 26 audience checks succeed. Lightweight access-token mapping is
-  explicitly disabled;
-- bounded token/session lifetimes and user/admin security event persistence;
+  explicitly disabled.
+- bounded token/session lifetimes and user/admin security event persistence.
 - a two-replica cluster-local HTTPS identity edge, disruption budgets, and
   network policies that prevent the browser gateway from hairpinning through
-  the public issuer;
+  the public issuer.
 - a restricted public TLS edge and LoadBalancer Service whose port is derived
-  from the exact issuer authority;
+  from the exact issuer authority.
 - a separate optional DNS-hosted public Ingress template that exposes only
   `/.well-known`, `/realms` and `/resources`. The no-domain/IP:port profile uses
   the deployment's existing public TLS edge instead. Neither path routes the
@@ -80,9 +80,9 @@ memberships, contracts, budgets and machine access from its own stores.
 1. Install the Keycloak Operator version `26.7.3` and its `v2beta1` CRDs. Keep
    the Operator and server image on the same reviewed release.
 2. Provision a dedicated, backed-up PostgreSQL database. For a production HA
-   claim, it must have synchronous failover and a tested restore path; the
+   claim, it must have synchronous failover and a tested restore path. The
    repository does not create a misleading single-pod identity database.
-3. Provision these deployment-owned TLS objects; do not reuse either private
+3. Provision these deployment-owned TLS objects. Do not reuse either private
    leaf key for the other endpoint:
 
    - `lunanexa-platform-idp-tls`: the existing public issuer certificate. Its
@@ -96,7 +96,7 @@ memberships, contracts, budgets and machine access from its own stores.
    - `lunanexa-oidc-internal-ca` in the identity namespace and
      `lunanexa-oidc-provider-ca` in the management namespace: public CA
      bundles only, each with a `ca.pem` key. The former validates Keycloak from
-     the internal edge; the latter validates the internal edge from the
+     the internal edge. The latter validates the internal edge from the
      identity gateway.
 
    The two internal leaf certificates may be issued by the same reviewed
@@ -189,9 +189,9 @@ the Keycloak Realm Import Operator resolves only those allowlisted values from
 the namespace-local Secret.
 
 Apply the secret manifest first, then the rendered profile. The source template
-contains no Secret object and no credential. A realm import is bootstrap-only;
+contains no Secret object and no credential. A realm import is bootstrap-only.
 after the first successful import, make future realm changes through reviewed,
-versioned administration migrations rather than deleting the realm or database.
+versioned administration migrations instead of deleting the realm or database.
 
 The rendered no-domain profile uses `lunanexa-identity-public`, a LoadBalancer
 Service whose configured port terminates the existing public certificate on a
@@ -200,7 +200,7 @@ For the browser applications, the same render also creates a separate
 two-replica `lunanexa-identity-edge`. It terminates the existing
 `lunanexa-oidc-ingress-tls` certificate and exposes only operator `5003` and
 enterprise `5005` through the repointed `lunanexa-console-public` Service. The
-edge can reach only `lunanexa-identity-gateway`; it never proxies directly to
+edge can reach only `lunanexa-identity-gateway`. It never proxies directly to
 the controller. The render sets both former plaintext public-gateway
 Deployments to zero replicas and removes public ports `4174`, `3000`, and
 `5001`. The enterprise bundle continues to serve `/workbench/` on the protected
@@ -210,17 +210,17 @@ The no-domain profile deliberately omits Kubernetes public Ingress resources
 because Ingress host rules cannot contain an IP literal or port. DNS
 deployments may separately render `deploy/platform-identity-public-ingress.yaml` by adding
 `--identity-ingress-host EXACT_DNS_ISSUER_HOST` to the same renderer call. The
-renderer requires that DNS host to equal `--identity-host`; its public TLS
+renderer requires that DNS host to equal `--identity-host`. Its public TLS
 Secret is never mounted into Keycloak or the internal edge.
 
 ## Password-form deployments
 
 Deployments explicitly enabling the existing password form retain their current
-identity-provider credential policy; upgrading the gateway does not reset user
+identity-provider credential policy. Upgrading the gateway does not reset user
 passwords, rename accounts, change roles, or clear provider lockouts. Public
 self-registration uses the email as the login name and the submitted name only
 as a display name. Both portals explain this distinction. Legacy operator login
-names remain accepted; only surrounding login-name whitespace is trimmed, never
+names remain accepted. Only surrounding login-name whitespace is trimmed, never
 the password.
 
 Keycloak 26 returns the same `invalid_grant` for incorrect credentials and
@@ -230,35 +230,35 @@ server-side registration service account to read the exact user and its
 attack-detection status through the private TLS edge. That account needs user
 view authority (the existing `manage-users` registration authority includes it).
 No new browser authority is granted. The edge allows GET/POST only on the exact
-users collection and GET only on the individual lockout-status route; password
+users collection and GET only on the individual lockout-status route. Password
 reset, role-write and failure-clearing routes remain inaccessible. Public admin
 routes remain closed. The browser receives only stable error codes:
 
-- `invalid-credentials` (401): login name or password not accepted;
-- `account-temporarily-locked` (429): provider reports a lock; wait before retrying;
-- `login-status-unavailable` (503): rejected login, but lockout diagnosis unavailable;
-- `operator-access-denied` (403): identity verified, but no `PlatformOperator` role;
+- `invalid-credentials` (401): login name or password not accepted.
+- `account-temporarily-locked` (429): provider reports a lock. Wait before retrying.
+- `login-status-unavailable` (503): rejected login, but lockout diagnosis unavailable.
+- `operator-access-denied` (403): identity verified, but no `PlatformOperator` role.
 - `identity-provider-unavailable` (503): provider/client configuration or transport failure.
 
 Management login and cookie bootstrap check the live LunaNexa account role.
 Organization administrators do not implicitly become platform operators. A
 denied management entry offers a customer-portal link and preserves the
 independent customer session. Background HTTP 403 responses no longer clear a
-valid operator session as though it expired; HTTP 401 retains expiry recovery.
+valid operator session as though it expired. HTTP 401 retains expiry recovery.
 
 For an existing private edge, run `moon run
 scripts/deploy/enable-login-status.mbtx IDENTITY_NAMESPACE /ABSOLUTE/NEW_BACKUP.json`.
 The script preserves existing host/CA settings, saves a private backup and rolls
 the edge deployment: nginx reload alone cannot update a ConfigMap `subPath`
 mount. Inspect both new ready pods before deploying the gateway. Also verify
-that the deployed process actually uses the binary inside the pinned image;
+that the deployed process actually uses the binary inside the pinned image.
 an old hostPath command override can silently defeat an image upgrade.
 
 ### Login regression verification — 2026-10-20
 
 The native functional suite passed 1856/1856, identity-gateway focused tests
 40/40, and console/enterprise JavaScript tests 144/144. The identity manifest
-tests also passed. `moon info`, formatting and native checking completed;
+tests also passed. `moon info`, formatting and native checking completed.
 the repository's strict `--deny-warn` gate remains blocked by pre-existing
 deprecated `to_json` calls under the October toolchain. The functional suite
 was run with that deprecation warning suppressed, not with assertions disabled.
@@ -266,22 +266,22 @@ was run with that deprecation warning suppressed, not with assertions disabled.
 The deployed HTTPS customer portal was exercised with an existing, operator-
 provided non-operator account and its unchanged password: password login reached
 the authenticated enterprise page. The same account's management login and
-existing-cookie bootstrap displayed explicit permission denial, not expiry;
+existing-cookie bootstrap displayed explicit permission denial, not expiry.
 the customer-portal link returned to the authenticated enterprise page. One
 deliberately incorrect password produced the credential error, then the correct
 password again produced permission denial. This also exercised both private
 user lookup and authoritative lock-status reads. No lockout was deliberately
-induced on an existing user; the locked and unavailable-status branches have
+induced on an existing user. The locked and unavailable-status branches have
 automated regression coverage. The originally reported account was not used
 for password acceptance, at the operator's request. No existing password,
 account role, organization membership or machine entitlement was changed.
 
 The publicly served browser bundles matched the final tested build:
 
-- console SHA-256: `8886fe278904b78bf5b826677a2f7430e046c5f8800c39492e4c411a5876a83e`;
+- console SHA-256: `8886fe278904b78bf5b826677a2f7430e046c5f8800c39492e4c411a5876a83e`.
 - enterprise SHA-256: `83c22f2190f1f75db9d7892268ab8da5226623f55041b7494e32412242d07b75`.
 
-Only the gateway, browser bundles and private identity edge were updated;
+Only the gateway, browser bundles and private identity edge were updated.
 model servers, application workspaces and compute-node allocations were outside
 this release. Previous immutable images were retained for rollback.
 
@@ -290,19 +290,19 @@ this release. Previous immutable images were retained for rollback.
 Before enabling public exposure, prove all of the following with a new email address:
 
 1. registration sends a real verification email and an unverified address
-   cannot complete sign-in;
-2. TOTP enrollment is required and a wrong or replayed code fails;
+   cannot complete sign-in.
+2. TOTP enrollment is required and a wrong or replayed code fails.
 3. operator and enterprise clients reject each other's callbacks, origins,
-   cookies and audiences;
+   cookies and audiences.
 4. implicit flow, password grant, service-account login and wildcard redirects
-   are unavailable;
+   are unavailable.
 5. the public host returns discovery/login/account resources but `/admin`,
-   `/metrics` and `/health` are not routed;
+   `/metrics` and `/health` are not routed.
 6. first verified enterprise login creates only the bounded LunaNexa account
-   and trial, never a company, contract, paid order, node lease or operator role;
-7. account suspension and LunaNexa role removal invalidate effective access;
+   and trial, never a company, contract, paid order, node lease or operator role.
+7. account suspension and LunaNexa role removal invalidate effective access.
 8. Keycloak pod loss, database failover, backup restore, SMTP outage and key
-   rotation behave according to the signed recovery procedure; and
+   rotation behave according to the signed recovery procedure. And
 9. Keycloak, ingress, gateway and LunaNexa logs contain no passwords, OTP seeds,
    client secrets, cookies, provider tokens or LunaNexa session/API secrets.
 

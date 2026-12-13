@@ -3,14 +3,14 @@
 The existing VS Code client now offers **LunaNexa: Cancel Recorded Request**.
 Use it when an interrupted or closed request progress notification no longer
 provides the original cancel button, while the server may still be working.
-This extends the existing request journal and cancellation endpoint; it is not
+This extends the existing request journal and cancellation endpoint. It is not
 an account-wide job manager or a new backend.
 
 1. Restore the request's API base and subject in user/machine configuration.
 2. Run **Cancel Recorded Request** and choose a recent attempt. Only the exact
    canonical API base path and subject are listed. Times use Asia/Shanghai.
 3. The client reads current status once. Missing, unavailable or terminal status
-   cannot authorize cancellation; no cancel request is sent in those cases.
+   cannot authorize cancellation. No cancel request is sent in those cases.
 4. For a known nonterminal state, review the modal's workload ID, API, subject
    and observed state, then explicitly choose **Request cancellation**.
 5. One cancellation POST is sent. The client then makes one status read and
@@ -39,7 +39,7 @@ receipt. No provider/node credentials, prompts or output are added to history.
 
 This closes the developer's interrupted-request control loop in the existing
 provider-neutral client. The actual PRD's lease requester/API developer job and
-LN04 scoped-access boundary apply; `ARCHITECTURE.md` Data plane explicitly owns
+LN04 scoped-access boundary apply. `ARCHITECTURE.md` Data plane explicitly owns
 cancellation, and `PLAN.md` phase 4b owns developer-client inspection. This is
 client support only, not the PRD's actual model-response or physical service
 acceptance gate, and it does not implement commercial cancellation/refunds.
@@ -49,10 +49,10 @@ From the repository root run:
     (cd extensions/vscode && npm test)
 
 Nine new focused tests execute the registered command using the injected VS Code
-contract fixture and mocked HTTP responses; all 58 client tests pass. They cover
+contract fixture and mocked HTTP responses. All 58 client tests pass. They cover
 lost-stream recovery, confirmation, scoped journal selection, accepted versus
 terminal evidence, missing status, changed context, no duplicate submission and
 ordinary cancellation choices. No live workload was cancelled. Actual VS Code
 host, Save As, native controller, provider, browser, physical cluster and GPU
 execution remain unqualified. No dependencies were installed and no Moon command
-was run. R50 remains the last fully verified cumulative result; R51–55 separate.
+was run. R50 remains the last fully verified cumulative result. R51–55 separate.

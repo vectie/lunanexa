@@ -26,7 +26,7 @@ learning and feedback, infrastructure, real work, and industry. **Start presenta
 slides, a break and questions, with a 120-minute speaking plan. It begins
 directly with text inputs and outputs. Each screen separates its animated
 figure and conclusion from expandable speaker notes. Animations support play,
-pause, steps and restart; playback finishes the current step and holds its
+pause, steps and restart. Playback finishes the current step and holds its
 explanation until the learner advances. Future objects stay hidden. Arrow keys navigate, Space
 advances the figure, and Escape returns to the book. A 25-minute route remains
 in technical notes.
@@ -35,19 +35,19 @@ at the user's explicit request.
 The user's seven source photographs now form the main curriculum: all 186
 identifiable entries are integrated as 47 sections within normal chapters and
 linked to the main presentation. Their explanations occupy 78 of 105 content
-minutes; supporting examples occupy 27. No separate board route remains.
+minutes. Supporting examples occupy 27. No separate board route remains.
 Numerical SVG controls include neurons, probability loss, rewards, scaling,
 expert routing and quantization. Model/harness comparison is a regular chapter.
 All 48 presentation screens also have a complete Chinese speaking manuscript,
 including the break and discussion. The **讲稿** panel separates spoken prose
-from directions and provides a button for each of the 149 animation stages;
+from directions and provides a button for each of the 149 animation stages.
 that button restores the example's initial values before showing the stage.
 The **逐页讲稿** link opens `ai-speaker-script.html`, with a 48-item directory,
 print layout and an editable Markdown download. English teaching notes remain
-available; the complete new manuscript is Chinese. Sources live in
-`docs/ai-speaking/`; `scripts/build-ai-speaker.mbtx` runs as the final build
+available. The complete new manuscript is Chinese. Sources live in
+`docs/ai-speaking/`.`scripts/build-ai-speaker.mbtx` runs as the final build
 step. Timing is estimated at 220 Chinese characters/minute, with separate
-allowances for controls, observation and questions, rather than an audience trial.
+allowances for controls, observation and questions, instead of an audience trial.
 Read `docs/AI_WHITEBOARD_COVERAGE_20261114.md` for the point-by-point crosswalk
 and explicitly unresolved handwriting. Build with `moon run
 scripts/build-ai-whiteboard.mbtx`, then run `scripts/sync-ai-coursebook.mbtx`
@@ -58,7 +58,7 @@ contracts referenced by `coursebook-evidence.json` remain authoritative.
 
 The Operations section also publishes a 50-scenario production UI validation
 page. Its atomic source ledger is
-`docs/UI_PRODUCTION_VALIDATION_50_SCENARIOS.md`; demo-scoped checks and blocked
+`docs/UI_PRODUCTION_VALIDATION_50_SCENARIOS.md`. Demo-scoped checks and blocked
 external dependencies remain visibly distinct from real production evidence.
 
 Implementation
@@ -82,7 +82,7 @@ read-only by default, and its prerequisite table keeps external identity,
 delivery, observability, document, finance, SSH, and diagnostics dependencies
 explicit without exposing implementation process or release judgment.
 
-English is the canonical content in `coursebook.json`; the complete Simplified
+English is the canonical content in `coursebook.json`. The complete Simplified
 Chinese overlay lives in `coursebook.zh-CN.json`. The native language selector
 uses the same `lunanexa.locale` browser preference as the console and
 workbench. It translates explanations and labels while preserving commands,
@@ -96,12 +96,12 @@ records the classroom rewrite, narrative examples and primary references.
 The combined coursebook contains 67 pages in both languages: 24 AI chapters,
 a searchable course directory, and 42 platform pages. Open
 `?page=ai-course-map` for all 60 concepts grouped by topic. Each
-entry links to its explanation and exact presentation slide; related concepts
+entry links to its explanation and exact presentation slide. Related concepts
 can share one worked scene. The same directory
 is available inside the classroom. Search matches Chinese and English names
 and related concepts without an external service.
 The exact inspected revision, dirty snapshot, per-page review coverage and
-source digests are in `coursebook-evidence.json`; do not maintain another
+source digests are in `coursebook-evidence.json`. Do not maintain another
 revision or current-health assertion here. See the
 [content audit](../docs/COURSEBOOK_CONTENT_AUDIT_20261110.md) for corrections,
 command prerequisites and the remaining independent acceptance work.
@@ -123,7 +123,7 @@ worked questions and all 46 causal transitions. `scripts/integrate-ai-course.mbt
 combines the seven detailed sources with selected supporting artwork from
 `scripts/build-ai-lecture.mbtx`, `docs/ai-class-storyboard.json` and
 `docs/ai-class-rehearsal.json`. Those older sources and dated walkthroughs
-document the supporting artwork's origin; their 43-page totals are historical.
+document the supporting artwork's origin. Their 43-page totals are historical.
 Speaker notes follow the current diagram stage, with primary explanations
 expanded in the teacher's panel. Each scene includes three answered student
 questions and a budget that includes demonstration and processing time.
@@ -231,7 +231,7 @@ age, and the enabled guide skill names and versions.
 The skill inventory is versioned in the server-only `guide-skills.json`. Every
 entry declares audience, required evidence, allowed tools, allowed data, and a
 published bilingual runbook page. A missing dependency is shown as missing or
-degraded; it is never reconstructed from stale coursebook text. Node IDs,
+degraded. It is never reconstructed from stale coursebook text. Node IDs,
 subjects, lease IDs, credentials, alert parameters, raw logs, prompts, model
 answers, source paths, and chain-of-thought are not fields in the administrator
 response contract.
@@ -242,12 +242,12 @@ is disabled unless all of these are configured:
 | Variable | Purpose |
 | --- | --- |
 | `COURSEBOOK_ENABLE_ADMIN_DIAGNOSTICS=1` | Explicitly enables the read-only adapter |
-| `LUNANEXA_CONTROLLER_URL` | Exact internal HTTPS origin; paths and queries are rejected |
+| `LUNANEXA_CONTROLLER_URL` | Exact internal HTTPS origin. Paths and queries are rejected |
 | `COURSEBOOK_ALLOW_HTTPS_CONTROLLER=1` | Explicit production HTTPS opt-in |
-| `LUNANEXA_GUIDE_DIAGNOSTICS_TOKEN` | Server-side read-only credential scoped to `/v1/guide-diagnostics/aggregate`; never use an operator bearer |
+| `LUNANEXA_GUIDE_DIAGNOSTICS_TOKEN` | Server-side read-only credential scoped to `/v1/guide-diagnostics/aggregate`. Never use an operator bearer |
 | `COURSEBOOK_ADMIN_AUTH_KEY` | At least 32-byte HMAC key shared only with the trusted identity proxy |
-| `COURSEBOOK_ADMIN_AUTH_MAX_SKEW_MS` | Optional signed-header replay window; default 60 seconds |
-| `COURSEBOOK_KNOWLEDGE_MAX_AGE_MS` | Optional stale-index threshold; default seven days |
+| `COURSEBOOK_ADMIN_AUTH_MAX_SKEW_MS` | Optional signed-header replay window. Default 60 seconds |
+| `COURSEBOOK_KNOWLEDGE_MAX_AGE_MS` | Optional stale-index threshold. Default seven days |
 
 The trusted identity proxy removes caller-supplied identity headers and signs
 `METHOD + "\\n" + PATH + "\\n" + ACTOR + "\\n" + ROLE + "\\n" + TIMESTAMP`
@@ -261,7 +261,7 @@ audit event to stdout. It contains a hashed actor reference, role, typed query
 category, knowledge revision when available, outcome, latency and correlation
 receipt. It never logs the user's question because the diagnostics endpoint
 does not accept one. In-memory outcome counters are returned only inside the
-authenticated aggregate projection; deployment log/metric collectors remain
+authenticated aggregate projection. Deployment log/metric collectors remain
 the durable evidence destination.
 
 The public `/health` contract exposes only the optional category-level boolean
@@ -273,7 +273,7 @@ controller origin, failure body, skill details, alert data, or credentials.
 For local contract testing, keep the controller on loopback. A real deployment
 requires the identity proxy, internal HTTPS diagnostics route, secret
 references, and network policy shown in `deploy/docs-site.yaml`. If any of
-those prerequisites is absent, keep administrator diagnostics disabled; the
+those prerequisites is absent, keep administrator diagnostics disabled. The
 public coursebook and bounded public pet continue to work.
 
 ## Production shape
@@ -281,15 +281,15 @@ public coursebook and bounded public pet continue to work.
 For a separate production docs origin:
 
 1. build and sign an immutable image containing only this directory and the
-   reviewed runtime needed for `server.mjs`;
-2. put it behind authenticated HTTPS and set a strict host allowlist;
-3. keep the MoonClaw Gateway on an internal route unavailable to browsers;
-4. pass its credential, if required, from the secret provider;
-5. allow egress only to the selected MoonClaw Gateway and DNS;
-6. expose `/health` for readiness; the endpoint reports the coursebook as the
-   required dependency and the assistant as optional;
+   reviewed runtime needed for `server.mjs`.
+2. put it behind authenticated HTTPS and set a strict host allowlist.
+3. keep the MoonClaw Gateway on an internal route unavailable to browsers.
+4. pass its credential, if required, from the secret provider.
+5. allow egress only to the selected MoonClaw Gateway and DNS.
+6. expose `/health` for readiness. The endpoint reports the coursebook as the
+   required dependency and the assistant as optional.
 7. retain `Content-Security-Policy`, `no-store` agent responses, request limits,
-   timeouts, and concurrency bounds;
+   timeouts, and concurrency bounds.
 8. serve the site even when the optional assistant is unhealthy.
 
 Remote binding is rejected unless `COURSEBOOK_ALLOW_REMOTE_BIND=1` is explicit.
@@ -335,7 +335,7 @@ values are:
 | `MOONCLAW_GATEWAY_SECRET` | Optional secret containing key `token` |
 | `COURSEBOOK_IDENTITY_AUTH_URL` | Trusted ingress auth endpoint that returns freshly signed operator headers |
 | `COURSEBOOK_ADMIN_AUTH_SECRET` | Docs-namespace secret containing key `hmac-key`, shared with the identity proxy |
-| `COURSEBOOK_CONTROLLER_AUTH_SECRET` | Docs-namespace secret containing only the least-privilege `guide-diagnostics-token` key; never mount the controller operator token |
+| `COURSEBOOK_CONTROLLER_AUTH_SECRET` | Docs-namespace secret containing only the least-privilege `guide-diagnostics-token` key. Never mount the controller operator token |
 | `LUNANEXA_DIAGNOSTICS_NAMESPACE` | Namespace of the approved HTTPS diagnostics gateway |
 | `LUNANEXA_DIAGNOSTICS_URL` | Exact internal HTTPS origin for that gateway, with no path or query |
 
@@ -344,13 +344,13 @@ read-only filesystem, denies privilege escalation, uses default-deny networking,
 accepts traffic only from the ingress namespace, and allows egress only to DNS
 and the HTTPS MoonClaw Gateway. Ingress requires TLS plus a verified client
 certificate. If MoonClaw is unavailable, `/health` remains ready as long as the
-coursebook itself is valid; the page shows the guide as offline.
+coursebook itself is valid. The page shows the guide as offline.
 
 The identity auth service must remove browser-supplied `X-LunaNexa-*` headers
 before returning its signed values. The HMAC secret at that service must match
 the docs-namespace `COURSEBOOK_ADMIN_AUTH_SECRET`. The diagnostics gateway may
 expose only controller `/health` and the fixed aggregate diagnostics endpoint
-used by this adapter; it must reject
+used by this adapter. It must reject
 redirects, mutations, arbitrary paths and caller-supplied controller headers.
 
 After rendering, this must print nothing:
@@ -381,7 +381,7 @@ Current reader guides are documented journeys, not live deployment acceptance.
 Every page has an explicit action-bearing, conceptual-only or historical-evidence
 classification in `coursebook-actions.json`. Named buttons and navigation actions
 carry exact English/Chinese labels, owning source, catalog enum and actual event
-or route binding. The Node suite verifies these connections and published prose;
+or route binding. The Node suite verifies these connections and published prose.
 new pages require classification. Keep this manifest synchronized when renaming
 actions. Lifecycle/API verbs are not automatically UI buttons. Historical
 `ui-end-to-end-sop` and `production-ui-validation` remain separately dated evidence
@@ -391,18 +391,18 @@ contract-document renewal into a machine-renewal button.
 After changes, run `node --test docs-site/*.test.mjs`. Source assertions cannot
 prove accessibility: deployed desktop and narrow-screen scrolling, long text,
 keyboard-only operation, modal focus entry/return, and downloads remain manual
-release checks. Record unobserved cases as pending; never mark them passed from
+release checks. Record unobserved cases as pending. Never mark them passed from
 markup or these Node tests alone.
 
 Use the MoonBook skill against the LunaNexa repository:
 
 1. re-read repository instructions and authoritative product/architecture,
-   implementation, operations, security, recovery, and deployment sources;
-2. recompute source digests and record revision plus dirty state;
+   implementation, operations, security, recovery, and deployment sources.
+2. recompute source digests and record revision plus dirty state.
 3. revise claim status without upgrading simulated/documented evidence to
-   implemented or production-ready;
-4. update `coursebook.json` and `coursebook-evidence.json`;
-5. run the test and inspect English/Chinese desktop plus 390 px layouts;
+   implemented or production-ready.
+4. update `coursebook.json` and `coursebook-evidence.json`.
+5. run the test and inspect English/Chinese desktop plus 390 px layouts.
 6. review meaning, commands, warnings, and public information disclosure before
    publishing.
 

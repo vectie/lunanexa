@@ -15,19 +15,19 @@ Exact scope:
 
 This is a technical authorization record, **not** a signature, payment receipt,
 invoice, commercial KYC result or legal opinion. The original 49 CNY draft quote
-is preserved; it must not be represented as funds received. The generated
+is preserved. It must not be represented as funds received. The generated
 undertaking remains unsigned and must not be uploaded as an executed scan.
 
 The extension must bind the entire immutable quote and the chosen entitlement
 kind. A waiver binds one existing administrator-approved resource, cannot be
 moved to another target and lasts at most one hour. A draft's 30-day expiry must
-be shortened rather than used as a resource lifetime. Existing actual account
+be shortened instead of used as a resource lifetime. Existing actual account
 authentication and an attributable operator session remain required. Removal or
 expiry of deployment permission must not prevent resource revocation/cleanup.
 
 ## Status
 
-Implementation phase gate: native check passed; 1149/1149 native tests,
+Implementation phase gate: native check passed. 1149/1149 native tests,
 69/69 console, 21/21 offline-commerce UI and 32/32 enterprise JavaScript
 tests passed. These are automated checks, not live business acceptance.
 
@@ -40,7 +40,7 @@ The workspace is
 `technical-lease-8ed55f17c16a17288af78aa04b56c5d5ba2989d4b709a02a3308df76843da4df`.
 Unsigned/unpaid/non-commercial classification is preserved. No lifetime extension
 was requested or applied. Actual WebIDE launch remains blocked by the deployed
-localhost destination; provisioning success does not prove service usability.
+localhost destination. Provisioning success does not prove service usability.
 All business acceptance actions must be performed through the public browser UI.
 See `undertaking-public-ui-reconciliation-20260922.md` for observed button actions
-and results; test counts alone are not live end-to-end evidence.
+and results. Test counts alone are not live end-to-end evidence.

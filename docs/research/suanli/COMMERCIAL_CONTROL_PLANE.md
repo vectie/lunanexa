@@ -27,15 +27,15 @@ downloadable.
 Related capabilities include:
 
 - [team roles](https://suanli.cn/docs/platform/team-account/bpcxwi8vviqxylk677tcpfwqnkf/)
-  that separate owners, administrators, finance staff, and developers;
+  that separate owners, administrators, finance staff, and developers.
 - [organization and individual verification](https://suanli.cn/docs/platform/team-account/eyobwhae3iwld4kbsvcczqtqndh/)
-  that gates paid resource operations at the tenant-owner level;
+  that gates paid resource operations at the tenant-owner level.
 - [digital invoice management](https://suanli.cn/docs/expense-center/apy4woyrsipziokpec2cmio7nhf/oguowbfw3ibocrk8i5ccbzrfn8d/)
   with invoiceable amounts, tax profiles, request states, electronic artifacts,
-  and correction handling;
+  and correction handling.
 - [reserved resource packages](https://suanli.cn/docs/expense-center/resource-pack-management/qqn3wbknpio3kfkpk1gcgxjmnef/)
   that bind a prepaid entitlement to a cluster, GPU type, quantity, and validity
-  interval;
+  interval.
 - versioned [service](https://suanli.cn/docs/platform/service-agreement/mlhtwuyvlixjfykpr6fcfrexnth/),
   [identity-verification](https://suanli.cn/docs/platform/service-agreement/nvahwv6wai1fvtkg4c1ckgvwn8e/),
   [resource-provider](https://suanli.cn/docs/platform/service-agreement/vbinw7mepifp7dk0vyfcd0bgn2d/),
@@ -53,26 +53,26 @@ prices, tax practices, or signature implementation.
 LunaNexa should own the technical facts and policy decisions that only the
 cluster management plane can authoritatively produce:
 
-- immutable usage observations and their node/deployment/lease attribution;
-- cost-center, project, tenant, user, model, runtime, and workload dimensions;
-- pricing-plan and rate-card snapshots used for each calculation;
+- immutable usage observations and their node/deployment/lease attribution.
+- cost-center, project, tenant, user, model, runtime, and workload dimensions.
+- pricing-plan and rate-card snapshots used for each calculation.
 - estimates, provisional charges, finalized line items, adjustments, credits,
-  quotas, budgets, and commercial entitlements;
+  quotas, budgets, and commercial entitlements.
 - agreement requirements and the evidence that a required agreement version was
-  accepted or externally signed;
+  accepted or externally signed.
 - authorization gates derived from organization status, role, agreement,
-  budget, quota, lease, and entitlement state;
+  budget, quota, lease, and entitlement state.
 - reconciliation and audit trails connecting a bill back to measured workload
   events.
 
-LunaNexa should integrate rather than reimplement:
+LunaNexa should integrate instead of reimplement:
 
-- payment processing and custody of payment-card or bank credentials;
+- payment processing and custody of payment-card or bank credentials.
 - qualified electronic-signature identity, certificates, seals, timestamping,
-  and evidence validation;
-- government or third-party personal and organization identity verification;
-- tax calculation and official electronic-invoice issuance;
-- accounting/general-ledger and enterprise procurement systems;
+  and evidence validation.
+- government or third-party personal and organization identity verification.
+- tax calculation and official electronic-invoice issuance.
+- accounting/general-ledger and enterprise procurement systems.
 - email, SMS, and legally required delivery channels.
 
 The integration stores opaque provider references, normalized state, verified
@@ -147,7 +147,7 @@ For the initial four-node private deployment, lease duration is the clearest
 primary commercial meter. GPU utilization should remain operational evidence,
 not change the price of an exclusive lease unless a contract explicitly says
 otherwise. Internal transfer from `/data/models` to the assigned node should
-normally be included in the lease/deployment price and shown as zero-cost usage;
+normally be included in the lease/deployment price and shown as zero-cost usage.
 charging for every retry or cached replica would create perverse incentives.
 
 Monetary values use fixed-point integers in a declared currency and scale, never
@@ -166,17 +166,17 @@ finalized -> adjustment/credit/debit note (never destructive mutation)
 
 Duplicate observations, late telemetry, node clock skew, reconciliation gaps,
 and disputed events must produce visible exceptions. Finalized periods are
-immutable; corrections use linked reversal and replacement entries.
+immutable. Corrections use linked reversal and replacement entries.
 
 ## Budgets, quotas, and reservations
 
 A budget is not a security boundary and not a guaranteed real-time cutoff.
 Telemetry and rating lag mean the system needs both:
 
-- admission-time quota and entitlement checks before starting work;
-- observed/spent/forecast budget thresholds with notifications;
+- admission-time quota and entitlement checks before starting work.
+- observed/spent/forecast budget thresholds with notifications.
 - an optional hard-stop policy with a clearly documented grace and overshoot
-  bound;
+  bound.
 - emergency operator override with reason, scope, expiry, and audit record.
 
 Suggested threshold actions are 50%, 80%, 90%, 100%, and forecast exhaustion.
@@ -189,12 +189,12 @@ Suanli's prepaid resource package is best adapted into a LunaNexa **capacity
 reservation/commitment**:
 
 - binds organization, cluster or eligible node pool, GPU class/count, effective
-  interval, service mode, and optional time window;
+  interval, service mode, and optional time window.
 - creates an entitlement and scheduler reservation, not a hidden placement
-  override;
-- cannot bypass node health, lease fencing, model policy, or security admission;
-- has deterministic consumption order when multiple commitments match;
-- exposes used, remaining, expired, and unfulfilled capacity;
+  override.
+- cannot bypass node health, lease fencing, model policy, or security admission.
+- has deterministic consumption order when multiple commitments match.
+- exposes used, remaining, expired, and unfulfilled capacity.
 - separates capacity guarantees from discounts and payment terms.
 
 ## Digital agreement model
@@ -228,7 +228,7 @@ draft -> internal_review -> ready_for_signature -> awaiting_signer
       -> declined | expired | voided | superseded
 ```
 
-Editing a template after signature starts creates a new version and envelope; it
+Editing a template after signature starts creates a new version and envelope. It
 must never alter the bytes under review. Revoking a signer's organization role
 before execution pauses or voids the workflow according to policy. A verified
 external callback may advance state only once and only when its envelope,
@@ -237,13 +237,13 @@ tenant, template hash, signer, and expected previous state all match.
 Execution gates should be policy-driven. Examples:
 
 - creating an organization requires verified organization status and current
-  service/privacy acceptance;
+  service/privacy acceptance.
 - starting an exclusive lease may require a framework agreement, acceptable-use
   terms, sanitization acknowledgement, price/order acceptance, and capacity
-  entitlement;
-- deploying a restricted model may require a specific model-license agreement;
+  entitlement.
+- deploying a restricted model may require a specific model-license agreement.
 - enabling retention of prompts or outputs requires a data-processing basis and
-  explicit tenant policy;
+  explicit tenant policy.
 - a new materially changed agreement version may block new work but should not
   silently terminate an existing contracted lease.
 
@@ -286,7 +286,7 @@ Payment webhooks require signature verification, timestamp/replay checks,
 idempotency, exact amount/currency matching, and reconciliation against an
 expected order. A successful provider callback does not authorize resource use
 unless the corresponding entitlement transaction commits. Failed entitlement
-creation must enter a visible reconciliation queue rather than losing money or
+creation must enter a visible reconciliation queue instead of losing money or
 granting capacity twice.
 
 For an internal/private deployment, LunaNexa can stop at showback: immutable
@@ -299,13 +299,13 @@ LunaNexa as a commercial service.
 Suanli's SLA material is useful as a reminder that technical availability and
 commercial remedy need the same evidence. LunaNexa should define:
 
-- service indicators and the exact measurement point;
-- when a lease/deployment becomes billable and available;
-- minimum outage duration, maintenance and tenant-caused exclusions;
+- service indicators and the exact measurement point.
+- when a lease/deployment becomes billable and available.
+- minimum outage duration, maintenance and tenant-caused exclusions.
 - management-plane, artifact-transfer, node, runtime and inference-gateway
-  failure domains;
-- incident correlation and evidence retention;
-- claim window, reviewer, dispute path, credit calculation, and maximum remedy;
+  failure domains.
+- incident correlation and evidence retention.
+- claim window, reviewer, dispute path, credit calculation, and maximum remedy.
 - whether credits affect invoiceable amounts and how they appear in the ledger.
 
 Readiness is especially important: a container process existing is not the same
@@ -336,25 +336,25 @@ to role.
 
 Before commercial release, test at least:
 
-- duplicate, reordered, delayed, truncated, forged, and replayed meter events;
+- duplicate, reordered, delayed, truncated, forged, and replayed meter events.
 - integer overflow, negative quantities, zero-length periods, fractional units,
   currency/scale mismatch, daylight-saving transitions, leap days, and month-end
-  proration;
+  proration.
 - telemetry gaps, clock rollback, node identity swap, stale lease epochs, and
-  usage attributed across tenants;
-- duplicate or out-of-order payment, signature, invoice, and identity callbacks;
-- amount/currency mismatch and paid-order/failed-entitlement race conditions;
-- budget-check races during concurrent one-click deployments or scale-out;
+  usage attributed across tenants.
+- duplicate or out-of-order payment, signature, invoice, and identity callbacks.
+- amount/currency mismatch and paid-order/failed-entitlement race conditions.
+- budget-check races during concurrent one-click deployments or scale-out.
 - signer removed, authority expired, organization renamed, or agreement template
-  superseded while signing;
+  superseded while signing.
 - callback signatures valid for a different tenant, envelope, document hash, or
-  environment;
+  environment.
 - CSV/formula injection, spreadsheet limits, export denial-of-service, and
-  unauthorized cross-cost-center aggregation;
+  unauthorized cross-cost-center aggregation.
 - malicious names, addresses, Unicode confusables, overlong legal names, and
-  markup/script injection in generated agreement and invoice fields;
+  markup/script injection in generated agreement and invoice fields.
 - privacy deletion requests colliding with legal hold, financial retention, or
-  active disputes;
+  active disputes.
 - operator attempts to mutate finalized ledger, agreement, invoice, or audit
   records.
 
@@ -367,28 +367,28 @@ observe another tenant's commercial data.
 
 ### Phase 1: internal showback
 
-- cost-center/project attribution on every lease, deployment and job;
-- append-only usage normalization and fixed-point rating;
-- daily/monthly cost views, budgets, alerts, and CSV export;
-- versioned agreement registry and clickwrap acceptance evidence;
-- organization roles and read-only audit views;
+- cost-center/project attribution on every lease, deployment and job.
+- append-only usage normalization and fixed-point rating.
+- daily/monthly cost views, budgets, alerts, and CSV export.
+- versioned agreement registry and clickwrap acceptance evidence.
+- organization roles and read-only audit views.
 - no payments, tax invoices, or home-grown electronic signatures.
 
 ### Phase 2: organization commerce
 
-- organization verification provider integration;
-- external electronic-signature envelopes and evidence bundles;
-- order approval and capacity commitments;
-- external accounting/invoice integration;
-- payment provider integration only if LunaNexa becomes merchant-facing;
+- organization verification provider integration.
+- external electronic-signature envelopes and evidence bundles.
+- order approval and capacity commitments.
+- external accounting/invoice integration.
+- payment provider integration only if LunaNexa becomes merchant-facing.
 - reconciliation queues and operator runbooks.
 
 ### Phase 3: mature commercial operations
 
-- forecasts, anomaly detection and hard budget policies;
-- negotiated rate cards, commitments and credits;
-- SLA claim workflow and automated evidence assembly;
-- procurement/ERP exports and general-ledger reconciliation;
+- forecasts, anomaly detection and hard budget policies.
+- negotiated rate cards, commitments and credits.
+- SLA claim workflow and automated evidence assembly.
+- procurement/ERP exports and general-ledger reconciliation.
 - jurisdiction-specific retention, privacy, tax, and signature controls.
 
 ## LunaNexa implementation recommendation
@@ -397,7 +397,7 @@ For the current management node and four DGX Spark nodes, implement Phase 1
 first. It adds operational value even if no external money changes hands and
 creates trustworthy input for future contracts and invoices. Treat the
 commercial subsystem as a separate LunaNexa component backed by published
-LunaNexa contracts—not as a new product, not as part of the node daemon, and not
+LunaNexa contracts, not as a new product, not as part of the node daemon, and not
 as provider-specific logic in the scheduler.
 
 The node agent reports signed usage facts only. The controller owns lease and

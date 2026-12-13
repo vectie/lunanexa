@@ -34,7 +34,7 @@ catalog template
 → provider-neutral service endpoint and audit receipt
 ```
 
-If a prerequisite is absent, the operation is durable but `Blocked`; its
+If a prerequisite is absent, the operation is durable but `Blocked`. Its
 preflight findings identify the missing approval, evidence, secret reference,
 or capacity. Re-submitting the same idempotency key returns the same operation.
 
@@ -62,7 +62,7 @@ model bytes.
 - `ServiceEndpoint` exposes only the canonical workload path and model selector.
 
 Public concrete types are owned by the `deployment` package. Native durable
-storage and signing live in `deployment/store`; UI and automation consume the
+storage and signing live in `deployment/store`. UI and automation consume the
 same public types.
 
 ## API
@@ -81,7 +81,7 @@ GET    /v1/operations/{operation_id}
 ```
 
 Template registration is an operator approval action. The controller replaces
-empty approval/signature fields with a receipt and management-plane signature;
+empty approval/signature fields with a receipt and management-plane signature.
 callers cannot mint accepted catalog entries themselves.
 
 ## Reconciliation and recovery
@@ -104,7 +104,7 @@ Follow MoonVis's `docs/ICON_LANGUAGE.md`: remove repeated information before
 replacing labels. Every default screen should expose the current task, its
 inputs, current state, and next action. Architecture explanations, security
 implementation details, audience boundaries, and descriptions that repeat a
-heading belong in product documentation rather than persistent page chrome.
+heading belong in product documentation instead of persistent page chrome.
 
 Login shows the product identity, sign-in or registration title, labeled
 fields, and account actions. Password requirements appear only beside the
@@ -121,7 +121,7 @@ paragraphs with a wall of information icons.
 Apply the same rules to accounts, leases, model onboarding, deployments,
 monitoring, policies, billing, agreements, contract documents, and orders.
 Keep operator measurements, blockers, and audit evidence available. Enterprise
-pages lead with the user's status and next action; omit internal state-machine,
+pages lead with the user's status and next action. Omit internal state-machine,
 adapter, signing-hash, and rendering-engine explanations. Preserve exact
 amounts, ownership, access scope, expiry, and action consequences.
 
@@ -145,7 +145,7 @@ the durable alert center from the wall.
 The enterprise overview reads only the selected organization's delivery
 operations. It shows service readiness, work in progress, failures, and a link
 to the corresponding service details. Customers see the current durable stage,
-measured transfer progress when available, and the next permitted action;
+measured transfer progress when available, and the next permitted action.
 they do not receive node identities, device telemetry, placement choices, or
 operator-only alert details. Both sites project controller-owned state rather
 than synthesizing readiness from a running container or an opened handoff.

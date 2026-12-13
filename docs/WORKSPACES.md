@@ -15,7 +15,7 @@ so a user understands why launch or invocation is unavailable.
 The Project drafts panel supports [creating, duplicating, renaming, exporting
 and reopening browser-local drafts](BROWSER_DRAFTS.md). Start with **New draft**,
 name the empty file and its language, edit it, then duplicate or rename using
-staged Save/Cancel controls. Export a v1 JSON packet; reopen, preview and
+staged Save/Cancel controls. Export a v1 JSON packet. Reopen, preview and
 explicitly replace the draft list to continue later. These operations do not
 upload content, run inference or change the current lease and identity.
 
@@ -25,7 +25,7 @@ permission approval, environment/resource selection, an explicit ready state,
 connect/disconnect actions, visible remaining time, and handoffs to WebIDE,
 VS Code, Trae, and CodeBuddy. LunaNexa intentionally adapts that sequence to its
 narrower model-service boundary. It does not clone repositories, mount user
-storage, start arbitrary shells, or install editor agents on managed DGX nodes;
+storage, start arbitrary shells, or install editor agents on managed DGX nodes.
 those belong in a separate development-environment plane if the platform later
 adds one.
 
@@ -38,13 +38,13 @@ transaction spanning independent authorities. Its `access_onboarding`
 PostgreSQL snapshot (or `0600` development file) is committed before the first
 resource and after every verified step. Startup reconciliation resumes
 non-terminal work. A crash between a resource write and its checkpoint is
-repaired by validating the deterministically named resource; failures and
-conflicts remain visible rather than becoming silent orphan state.
+repaired by validating the deterministically named resource. Failures and
+conflicts remain visible instead of becoming silent orphan state.
 
 ## Trust boundary
 
 A `WorkspaceLease` is an expiring control-plane entitlement. It declares
-session policy and limits generic inference capabilities; it does not grant a
+session policy and limits generic inference capabilities. It does not grant a
 node login, remote shell, repository checkout, filesystem mount or arbitrary
 development container on a DGX node.
 
@@ -67,7 +67,7 @@ When lease enforcement is enabled, a separate `0600` atomic admissions sidecar
 durably reserves each workload before scheduler admission. It enforces the
 capability's held-request concurrency and rolling one-hour request count. The
 actual UTF-8 byte length of canonical payload JSON must fit both the request's
-declared input ceiling and the lease input limit; the declared output ceiling
+declared input ceiling and the lease input limit. The declared output ceiling
 must also fit the lease. Completion and cancellation release held concurrency,
 while the historical reservation remains as subject-and-tenant ownership
 evidence. A controller crash conservatively holds concurrency until the
@@ -102,16 +102,16 @@ The enterprise portal supports a deployment-owned catalog of clients without
 coupling LunaNexa source to a particular WebIDE product. The production flow is:
 
 1. the portal verifies the enterprise subject, Developer role, effective
-   MasterLease, active workspace lease and approved model aliases;
+   MasterLease, active workspace lease and approved model aliases.
 2. `POST /v1/portal/self/client-handoffs` creates a 30–300 second, single-use
    code and a lease-bounded API credential, persisting only their SHA-256
-   digests;
+   digests.
 3. the portal puts only `client_id` and the `lnxc_…` one-time code in the
-   desktop launch URL fragment—never the reusable `lnx_…` API secret;
+   desktop launch URL fragment, never the reusable `lnx_…` API secret.
 4. the local desktop removes the fragment before its first network request and
-   forwards the bounded code over its authenticated loopback control channel;
+   forwards the bounded code over its authenticated loopback control channel.
 5. the desktop runtime redeems the code from its administrator-pinned LunaNexa
-   issuer and installs the returned scoped provider into its local gateway;
+   issuer and installs the returned scoped provider into its local gateway.
 6. MoonCode selects that local gateway provider and sends model traffic to the
    LunaNexa OpenAI-compatible endpoint.
 
@@ -122,12 +122,12 @@ termination immediately blocks model discovery and inference. The credential
 also remains restricted to the aliases selected at issue time, its request
 quota and the lease expiry.
 
-The local receiver must pin the management origin in deployment configuration;
+The local receiver must pin the management origin in deployment configuration.
 it must not accept an issuer URL from the browser fragment or request body. The
 approved MoonDesk/MoonClaw deployment contract uses
 `MOONDESK_LUNANEXA_ISSUER`. MoonGate control authority remains a local secret
 reference and is never returned to the portal. Production readiness requires
-the companion runtime to implement the authenticated redemption/install route;
+the companion runtime to implement the authenticated redemption/install route.
 the LunaNexa controller never imports that product-specific adapter.
 
 This directory is a LunaNexa authorization adapter, not a production identity
@@ -140,7 +140,7 @@ certificate, editor credential or application credential.
 The `moonrobo` catalog entry selects a personal, CPU-only Rabbita cockpit.
 Its approved image runs MoonRobo's native `serve` command with a persistent
 RoboBook root and built UI assets. LunaNexa owns only the handoff, private
-gateway, lease checks, pod placement and storage; the MoonRobo repository owns
+gateway, lease checks, pod placement and storage. The MoonRobo repository owns
 robot routes and their safety rules. The gateway forwards the selected user's
 HTTP routes to that user's private pod and probes `/__moonrobo_health` before
 marking the pod ready. No bridge sidecar or physical SDK is installed in this
@@ -151,7 +151,7 @@ For UI-to-UI acceptance, sign in as two Developer subjects in the same
 organization, select MoonRobo in each portal, and open each cockpit through a
 single-use handoff. Verify each sees only their own RoboBook, the readiness
 page identifies the absent physical runtime, and physical execution remains
-blocked. Stop and reopen one cockpit; its saved work must return without
+blocked. Stop and reopen one cockpit. Its saved work must return without
 changing the other subject's pod or volume. End its lease and verify both HTTP
 and any WebSocket access fail closed, then restart the gateway and verify no
 old browser session is restored. The cluster isolation scan must still show no
@@ -179,13 +179,13 @@ Inference authority:
 - `POST /v1/workloads` and `POST /v1/workloads:stream`, subject to lease
   admission when enforcement is enabled
 - `GET /v1/workloads/{workload_id}` and
-  `POST /v1/workloads/{workload_id}/cancel`; with enforcement enabled these
+  `POST /v1/workloads/{workload_id}/cancel`. With enforcement enabled these
   require the authenticated subject to own the durable admission. The tenant
   scope remains bound to that globally unique workload ID at original
   admission and is not accepted again from a caller-controlled header.
 
 The mutation bodies are the shared typed `WorkspaceUser`,
-`WorkspaceAccessGrant` and `WorkspaceLease` JSON contracts rather than
+`WorkspaceAccessGrant` and `WorkspaceLease` JSON contracts instead of
 UI-specific forms. Responses contain the persisted public record or bounded
 receipt and never return credential or node material.
 
@@ -200,7 +200,7 @@ receipt and never return credential or node material.
 4. Serve both browser components behind the trusted TLS management ingress and
    enable lease enforcement. A verified ingress-nginx client-certificate DN is
    reduced to `mtls:sha256:<sha256(DN)>`. The supplied network listener accepts
-   `X-LunaNexa-Subject` only from a proved loopback TCP peer; remote production
+   `X-LunaNexa-Subject` only from a proved loopback TCP peer. Remote production
    identity must arrive through the verified auth-TLS headers, and direct
    controller access must remain blocked by NetworkPolicy.
 5. Configure the provider-neutral desktop client launch and public API base,

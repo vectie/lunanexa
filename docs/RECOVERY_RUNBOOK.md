@@ -17,10 +17,10 @@
    ```
 
    This calls `GET /v1/recovery/plan` with operator authority. It is a dry,
-   typed reconciliation plan; it does not renew expired leases or mutate node
+   typed reconciliation plan. It does not renew expired leases or mutate node
    state.
 5. Enable mutations only after every connected node reports the new epoch.
-6. Reissue short leases; never extend an assignment signed by a stale epoch.
+6. Reissue short leases. Never extend an assignment signed by a stale epoch.
 
 ## Node-agent or runtime restart
 
@@ -28,7 +28,7 @@ The agent reconnects outbound through the deployment mTLS boundary, proves its
 per-node hashed authority, requires a non-expired rotated certificate, reports
 inventory and observed assignments, and reconciles only HMAC-authenticated
 desired state. Expired assignments are removed. A runtime absent from desired
-state is stopped as an orphan; there is no remote shell recovery path.
+state is stopped as an orphan. There is no remote shell recovery path.
 
 `scripts/process-recovery-test.sh` exercises the locally owned portion of this
 campaign against compiled native binaries: it enrolls a node agent, kills and
@@ -59,7 +59,7 @@ LUNANEXA_COSIGN_PUBLIC_KEY_PATH=/etc/lunanexa/trust/cosign.pub \
 The export recomputes the manifest digest. Restore verifies the external
 signature, recomputes the manifest, validates every schema and the audit chain,
 and refuses to replace any target file. Point a fenced controller at the five
-restored files with `LUNANEXA_RECONCILIATION_ONLY=1`; `/version` reports this
+restored files with `LUNANEXA_RECONCILIATION_ONLY=1`. `/version` reports this
 mode and inference/operator mutations return `ReconciliationOnly`. Raise the
 epoch and set the mode to `0` only after node reconciliation is accepted.
 

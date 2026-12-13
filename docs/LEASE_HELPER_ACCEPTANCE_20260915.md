@@ -15,7 +15,7 @@ Validation:
   cmd/lease-helper-authorize-fixture cmd/sim-node` succeeded.
 - The unmodified cleanup simulation script exited 0 and printed
   `exclusive lease cleanup simulation passed`.
-- The host lacked `rg`; an Ubuntu ripgrep package was extracted into the
+- The host lacked `rg`. An Ubuntu ripgrep package was extracted into the
   acceptance tooling directory and added only to the test process PATH.
   No system installation was changed.
 

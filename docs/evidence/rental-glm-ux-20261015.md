@@ -9,7 +9,7 @@ used.
 - The operator's initially selected rental order adopts the customer's requested
   tier. Refresh preserves an unfinished operator tier and device quantity.
 - Operator identity references are disclosed under operator details.
-- Customers receive the machine-access action after fulfillment; document
+- Customers receive the machine-access action after fulfillment. Document
   approval alone retains the allocation wait and payment-evidence path.
 - The allocation panel can return directly to the selected order at every stage.
 - IaaS distinguishes company reservations from direct machine-login leases and
@@ -29,11 +29,11 @@ used.
 - Portal suite: **380 passed, 0 failed**. This includes rental context, document
   approval versus fulfillment, quote-refresh preservation, private-model examples,
   reservation expiry and overview readiness regressions.
-- Live: initial requested one-day tier; edited week/two-machine draft survives
-  refresh; local draft restored without submitting a quote.
-- Live: allocation-history recovery selects that exact order rather than the
+- Live: initial requested one-day tier. Edited week/two-machine draft survives
+  refresh. Local draft restored without submitting a quote.
+- Live: allocation-history recovery selects that exact order instead of the
   first order in the list.
-- Live: two-machine reservation appears in IaaS; direct navigation reaches GLM.
+- Live: two-machine reservation appears in IaaS. Direct navigation reaches GLM.
 - Live: fresh overview reports GLM API readiness. Endpoint/model/example copy
   values match the displayed values. Advanced catalog and launch settings remain
   closed by default.
@@ -43,11 +43,11 @@ used.
 No contract was signed, payment confirmed, evidence fabricated or machine
 reallocated. The live rental inventory has no allocatable idle pair, and the
 company's GLM workload remains running. Approval, full-prepayment checks and
-allocation rejection paths passed in the native integration suite; a new
+allocation rejection paths passed in the native integration suite. A new
 physical rental is not claimed as live end-to-end acceptance.
 
 The user approved the one-day GLM verification key. The live creation form
-closed on success; secret-copy and first-call-copy values matched their UI
+closed on success. Secret-copy and first-call-copy values matched their UI
 sources. Public model discovery and chat both returned HTTP 200, but the
 128-token example exhausted its output budget before producing final content.
 The example now allows 1,024 tokens. A matching request against the same GLM

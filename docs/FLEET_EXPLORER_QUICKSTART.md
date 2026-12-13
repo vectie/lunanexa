@@ -18,7 +18,7 @@ moon run cmd/fleet-report --target native -- json tests/fixtures/fleet-nodes.syn
 ```
 
 The synthetic input has three nodes and three accelerator records. Node A has
-one healthy and one unhealthy device; its heartbeat is exactly 60 seconds old.
+one healthy and one unhealthy device. Its heartbeat is exactly 60 seconds old.
 Node B is cordoned and 60,001 ms old. The CPU-only node has a future timestamp.
 The summary keeps the three device groups separate. These invented memory values
 are not hardware measurements or delivered-service evidence.
@@ -29,14 +29,14 @@ are not hardware measurements or delivered-service evidence.
    session or client. This tool grants no access and performs no acquisition.
    The expected shape is the existing array of `contracts.NodeHeartbeat`, not a
    durable-store wrapper, inventory-only file, or customer endpoint response.
-   Keep the original in approved private storage; do not copy credentials.
+   Keep the original in approved private storage. Do not copy credentials.
 2. Copy the example query and set `now_unix_ms` to your explicit analysis instant
    and `maximum_age_ms` to your chosen nonnegative age threshold. Both are quoted
    decimal millisecond values, not seconds or a local date. There is no hidden
    wall clock, timezone conversion, freshness default, or current-state claim.
 3. Set exact `node_id`, `state`, `architecture`, or `runtime` filters, or leave
    them empty for all values. States are Enrolling, Active, Cordoned, Draining,
-   Unreachable, and Retired. `freshness` is all/fresh/stale/future; `health` is
+   Unreachable, and Retired. `freshness` is all/fresh/stale/future. `health` is
    all/healthy/unhealthy. Values are case-sensitive.
 4. Run `nodes` to inspect nodes, `devices` for accelerator drill-down, `summary`
    for architecture/state/freshness/health groups, or `json` for all three views
@@ -44,8 +44,8 @@ are not hardware measurements or delivered-service evidence.
    explore another slice without modifying the snapshot.
 
 Fresh means `0 <= now - observed <= maximum_age`. Exactly at the threshold is
-fresh. A later timestamp is separately marked future; its age is absent in JSON
-and blank in CSV. The freshness label only compares supplied times; it does not
+fresh. A later timestamp is separately marked future. Its age is absent in JSON
+and blank in CSV. The freshness label only compares supplied times. It does not
 verify clock synchronization, node reachability, or measurement authenticity.
 
 Architecture and health filters must match the same device. Node rows retain
@@ -53,7 +53,7 @@ both reported and matching device counts. CPU-only nodes remain in unfiltered
 node output, but are excluded by a device architecture/health filter. Runtime
 filtering checks a reported runtime name, not runtime readiness. Empty matches
 produce empty JSON arrays and header-only CSV. Ordering is deterministic using
-the MoonBit key comparator; it does not rank capacity or operational priority.
+the MoonBit key comparator. It does not rank capacity or operational priority.
 
 ## Read the memory and state columns correctly
 
@@ -71,13 +71,13 @@ the MoonBit key comparator; it does not rank capacity or operational priority.
   is inferred. Reported running-deployment count is not readiness evidence.
 - Reports omit signatures, runtime endpoint addresses, arbitrary labels, taints,
   OS release and deployment identifiers. They still contain node/device IDs,
-  runtime names, versions and memory data; treat them as private operator reports.
+  runtime names, versions and memory data. Treat them as private operator reports.
   Export omission does not sanitize the original snapshot.
 
 CSV uses UTF-8, CRLF records and quoted text with doubled quotes. Formula-like
 text gets a leading apostrophe for spreadsheet viewing. JSON preserves exact
 strings and decimal-string 64-bit values. Spreadsheet applications can round
-large integers; use JSON or import numeric columns as text when exactness matters.
+large integers. Use JSON or import numeric columns as text when exactness matters.
 CSV is a report projection, not a source heartbeat or importable saved report.
 Retain the original source and query to reproduce a report. No cryptographic
 verification, source signature validation, or snapshot-completeness certificate
@@ -95,9 +95,9 @@ Int-sized device values. Zero total/free memory is retained, not guessed.
 Duplicate/empty node or device IDs, mismatched inventory identity, empty device
 architecture, invalid time, and memory outside `0 <= free <= total` reject the
 whole report, including invalid rows excluded by filters. Query typos/unknown
-fields are rejected. Existing heartbeat decoding governs snapshot fields;
+fields are rejected. Existing heartbeat decoding governs snapshot fields.
 other domains, labels, signature trust, endpoint validity and deployment state
 are not revalidated. Malformed files and invalid queries exit nonzero with a
 stderr diagnostic and no partial stdout. This is an explorer, not a recovery
-validator. Native and JavaScript callers share the portable `fleet` package;
+validator. Native and JavaScript callers share the portable `fleet` package.
 there is no new browser interface or server endpoint.

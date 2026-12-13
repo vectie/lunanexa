@@ -4,7 +4,7 @@ This records source implementation, not physical delivery acceptance. The live
 inventory is in `exclusive-node-live-inventory-20260923.md`. No new resource
 grant, existing GPU task stop, or live service switch is implied by this file.
 The separately authorized H3/GLM pause is recorded in
-`model-pause-20260923.md`; it does not renew a customer grant.
+`model-pause-20260923.md`. It does not renew a customer grant.
 
 ## Connected source paths
 
@@ -27,16 +27,16 @@ The separately authorized H3/GLM pause is recorded in
 - The Kubernetes reservation host now participates in the controller loop,
   signed model publication and workspace startup. It preserves unrelated taints,
   refuses foreign Pods and observes removal before scheduler release. Model
-  assignments carry signed owner metadata; runtime Pods use the matching label
+  assignments carry signed owner metadata. Runtime Pods use the matching label
   and toleration. Actual cluster configuration/rollout is still required.
 
 ## Deliberately unproven / remaining work
 
 1. Deploy the now-connected reservation host configuration and restricted RBAC,
    projected controller token, explicit namespace/infrastructure allowlists and
-   node mappings; verify physical node fencing in the actual cluster.
+   node mappings. Verify physical node fencing in the actual cluster.
 2. Publish component H3 manifests and approved digest-pinned patched runtime
-   images. The existing whole-model manifest lists about 498 GB; do not silently
+   images. The existing whole-model manifest lists about 498 GB. Do not silently
    replace a 144 GB component transfer with this full bundle.
 3. Configure actual node hostname mapping, gateway observation credential,
    public launch catalog and the exclusive gateway deployment. Test outside the
@@ -49,12 +49,12 @@ The separately authorized H3/GLM pause is recorded in
    and termination evidence. This is not tensor parallelism or a distributed
    model topology. New source gate and live multi-node acceptance remain pending.
 6. Shared-storage profile and single-writer ownership are implemented in the
-   current worktree. The NFS CSI backend is being prepared, not installed;
+   current worktree. The NFS CSI backend is being prepared, not installed.
    cross-node reopen is still unproven. Existing local-path data needs explicit
-   migration; neither local-path nor management-host NFS is HA storage.
+   migration. Neither local-path nor management-host NFS is HA storage.
 7. Physically verify gateway restart and stop recovery. The gateway now persists
    a recovery Secret before claiming startup capacity. Runtime identity includes
-   the delivery and client; retained volume identity includes the client but not
+   the delivery and client. Retained volume identity includes the client but not
    delivery, avoiding ComfyUI/terminal collisions. Cross-node data migration is
    still required for node-local PVCs.
 8. H3 loaded-model health/discovery is readiness evidence, not proof of video
@@ -96,10 +96,10 @@ separate 81-file FL2VA and Ref2VA manifests, each about 144 GB. The script's
 self-test passed. Per-file checksums were retained, not re-certified by rereading
 weights during metadata derivation. Registry/model admission remains required.
 
-GPU container offerings now come from deployment-owned pinned configuration;
+GPU container offerings now come from deployment-owned pinned configuration.
 customers cannot select arbitrary images. Model-free terminal credentials may
 discover the gateway but cannot infer. ModelApi operations now issue their own
-delivery-bound keys rather than sending users to the shared API-key flow.
+delivery-bound keys instead of sending users to the shared API-key flow.
 Enterprise UI includes catalog-driven terminal launch and one-time MaaS key
 display. After the workspace identity/recovery changes, the batch gate passed:
 
@@ -114,7 +114,7 @@ display. After the workspace identity/recovery changes, the batch gate passed:
   persisted recovery marker before startup capacity is claimed.
 
 An initial integration run caught a missing authentication header in the new
-GPU test fixture; the fixture was corrected, its targeted test passed, and the
+GPU test fixture. The fixture was corrected, its targeted test passed, and the
 full native suite was then rerun to the totals above. These tests use fixtures,
 not a newly authorized physical customer lease. No existing GPU workload or
 public frontend Deployment was switched by this batch.
@@ -126,7 +126,7 @@ set, cache-local placement preference, per-replica preparation/readiness/stop
 accounting, and sticky video-job retries. Public delivery responses expose
 aggregate replica progress without physical node/assignment identifiers.
 Shared workspace claims have a configured RWX profile and Kubernetes CAS
-single-writer ownership; existing local-path claims are not silently migrated.
+single-writer ownership. Existing local-path claims are not silently migrated.
 The gateway now has a separate least-privilege storage-read RBAC artifact.
 
 Validation completed on 2026-09-23:
@@ -136,7 +136,7 @@ Validation completed on 2026-09-23:
 - Operator/enterprise UI and browser entry JavaScript suite: **240/240 passed**.
 - Release scans passed, including **27** isolation and **12** secret-scanner
   fixtures.
-- The initial targeted media test used an invalid runtime-instance ID; corrected
+- The initial targeted media test used an invalid runtime-instance ID. Corrected
   to the contract's 64-character hexadecimal representation before the full
   native rerun above. No failing test is waived.
 
@@ -144,9 +144,9 @@ The UI batch removes a commercial-readiness restriction on browsing the catalog,
 not on actual deployment authorization. Global acceptance remains separately
 visible. The overview no longer promises allocation of exactly one node.
 
-Eight pinned CSI image archives have been cached and verified on management;
+Eight pinned CSI image archives have been cached and verified on management.
 see `shared-workspace-storage-prep-20260923.md`. NFS/CSI installation and updated
 application rollout are still pending. Management root SSH and the supplied
-old sudo credential failed authentication; no host protection was bypassed.
+old sudo credential failed authentication. No host protection was bypassed.
 New customer test authorization remains unconfirmed. These source/packaging
 gates therefore do not satisfy the remaining physical/UI acceptance items.

@@ -29,7 +29,7 @@ The console image copies the contents of `browser-dist/console` to its document
 root. The workbench image copies the complete `browser-dist` directory to its
 document root, so `/workbench/index.html` and `/workbench/workbench.js` exist
 without an ingress rewrite. Its readiness probe deliberately checks
-`/workbench/`. Keep this path contract when replacing the static server image;
+`/workbench/`. Keep this path contract when replacing the static server image.
 the release gate verifies the bundle layout, while the deployment pipeline is
 responsible for building and signing the immutable images referenced by the
 templates. Public non-loopback HTTP is display-only acceptance transport: both
@@ -52,7 +52,7 @@ The recommendation input names one benchmark run, its service objective, tested
 concurrency, and measured total/peak memory. The bundle input supplies the
 release version, scenario/isolation results, report references, and optional
 named acceptor. Output is written atomically with mode `0600`. The tool reports
-`release-ready` only when `EvidenceBundle.release_ready()` succeeds; an
+`release-ready` only when `EvidenceBundle.release_ready()` succeeds. An
 incomplete bundle is still exported for review without being presented as an
 accepted release.
 
@@ -120,7 +120,7 @@ forward only `/health` and
 `X-LunaNexa-*` headers, and use the same administrator HMAC key configured as
 `COURSEBOOK_ADMIN_AUTH_KEY`. Its namespace carries
 `lunanexa.io/service: coursebook` so the controller egress policy permits only
-TCP 443. Do not point the monitor at the deployment's plain HTTP ClusterIP;
+TCP 443. Do not point the monitor at the deployment's plain HTTP ClusterIP.
 non-loopback HTTP is rejected by design.
 
 PostgreSQL stores enterprise registrations, portal agreements and lease
@@ -131,13 +131,13 @@ roles, backup and recovery.
 
 The notification surface is intentionally split by authority:
 
-- `GET /v1/notifications/operator` lists platform incidents for an operator;
-- operator actions append `:acknowledge`, `:silence`, `:assign`, or `:resolve`;
+- `GET /v1/notifications/operator` lists platform incidents for an operator.
+- operator actions append `:acknowledge`, `:silence`, `:assign`, or `:resolve`.
 - `GET /v1/notifications/self` lists only the authenticated subject's tenant
-  inbox; `POST /v1/notifications/self/{id}:read` marks a subject-addressed item
-  read with an expected generation;
+  inbox. `POST /v1/notifications/self/{id}:read` marks a subject-addressed item
+  read with an expected generation.
 - `GET`/`PUT /v1/notifications/self/preferences` reads or updates only that
-  subject's opaque preferences. In-app delivery cannot be disabled;
+  subject's opaque preferences. In-app delivery cannot be disabled.
 - `GET /v1/notifications/operator/readiness` exposes adapter/outbox readiness
   without returning adapter credentials.
 - `POST /v1/notifications/operator/deliveries/{id}:redrive` generation-fences
@@ -145,24 +145,24 @@ The notification surface is intentionally split by authority:
 
 The controller reconciles stale-node alerts and customer exclusive-lease
 notices from durable authority. An active lease produces access-ready and the
-current 72/24/1-hour expiry-window notice; draining, revocation, sanitization,
+current 72/24/1-hour expiry-window notice. Draining, revocation, sanitization,
 completion and quarantine produce corresponding lifecycle notices. Repeated
 refresh and controller restart do not duplicate a notice. A bounded controller
 scheduler runs reconciliation without requiring either UI to be open. In-app
 delivery is always available. Email, SMS and webhook deliveries remain pending
-until an explicit deployment adapter claims them; retry exhaustion is retained
-as a dead-letter record rather than silently discarded. Configure the HTTPS
-adapter endpoint and bearer token together or leave both absent; partial
+until an explicit deployment adapter claims them. Retry exhaustion is retained
+as a dead-letter record instead of silently discarded. Configure the HTTPS
+adapter endpoint and bearer token together or leave both absent. Partial
 configuration is a startup error. The adapter resolves the opaque audience to
 the provider destination and returns only a bounded provider receipt.
 The shipped NetworkPolicy permits that connection only to a namespace labeled
-`lunanexa.io/service=notification-adapter` on TCP 443; an Internet provider must
+`lunanexa.io/service=notification-adapter` on TCP 443. An Internet provider must
 remain behind that in-cluster adapter boundary.
 Critical platform incidents also create an operator webhook delivery.
 Resolved, expired or actively silenced records are skipped before claim and
 immediately before transport. Readiness requires a recent durable worker
 heartbeat, a real successful adapter exchange, no failure streak, no dead
-letters, and available bounded history capacity; configuration alone is not
+letters, and available bounded history capacity. Configuration alone is not
 readiness evidence.
 
 With the controller configuration, each ordinary API completion emits one JSON
@@ -172,13 +172,13 @@ class, optional tenant hash, bounded target type, outcome, status and duration.
 It never contains authorization headers, raw identities, request bodies,
 prompts, outputs, callback bodies, document bytes, credential references or
 server paths. Caller request IDs are hashed into a bounded internal receipt
-before persistence; invalid values receive a generated receipt.
+before persistence. Invalid values receive a generated receipt.
 
 `GET /v1/observability/events` requires the monitoring or audit role token.
 `GET /metrics` adds low-cardinality operational counters, explicitly named
 recent latency-window gauges (`+Inf`, sum and count included), plus notification
 outbox/dead-letter/worker-heartbeat gauges. Five authenticated workload admission rejections in
-five minutes create one durable operator alert; delivery dead letters likewise
+five minutes create one durable operator alert. Delivery dead letters likewise
 create an alert and resolve after recovery. Apply `deploy/observability.yaml`
 only after installing and configuring the Prometheus and OpenTelemetry
 operators and replacing the OTLP/trust placeholders.
@@ -193,25 +193,25 @@ exclusive-machine authority/helper verifier, artifact signature verifier and
 guide diagnostics are all configured. Offline readiness additionally verifies
 the actual callback identities and transfer-adapter triple plus durable recent
 artifact/entitlement dispatcher heartbeat and success evidence and a completed
-reconciler pass; signed capability evidence alone is insufficient. It returns
+reconciler pass. Signed capability evidence alone is insufficient. It returns
 HTTP 503 plus stable blocker
 codes otherwise. Set
 `LUNANEXA_EXTERNAL_OBSERVABILITY_COLLECTOR_CONFIGURED=1` only after configuring
 the collector. Central readiness additionally requires a recent authenticated
-collector-to-external-sink proof; the boolean alone is insufficient. Any value
+collector-to-external-sink proof. The boolean alone is insufficient. Any value
 other than exact `0` or `1` fails startup.
 When the flag is `1`, configure a globally distinct, 32-byte-or-longer
 `LUNANEXA_EXTERNAL_EXPORT_PROOF_TOKEN`. Only the sink-verification integration
-receives it; monitoring and audit readers cannot submit readiness proof.
+receives it. Monitoring and audit readers cannot submit readiness proof.
 Run that verifier in a namespace labeled
-`lunanexa.io/service=observability-proof`; the shipped NetworkPolicy grants only
+`lunanexa.io/service=observability-proof`. The shipped NetworkPolicy grants only
 that namespace the proof-submission path to the controller.
 
 Expose the operator console and enterprise portal/WebIDE as separate sites as
-shown in `deploy/ingress.yaml`; both proxy the same `/v1` API. Keep `/metrics`
+shown in `deploy/ingress.yaml`. Both proxy the same `/v1` API. Keep `/metrics`
 management-only. Production ingress or a
 service mesh owns server TLS, client-certificate validation and identity
-translation; the native process accepts traffic only from that trusted
+translation. The native process accepts traffic only from that trusted
 management boundary.
 
 With ingress-nginx client-certificate authentication, the controller accepts
@@ -222,7 +222,7 @@ strip any client-supplied `X-LunaNexa-Subject` and inject its own opaque mapped
 value through an authenticated transport signal understood by the controller.
 The explicit subject header is accepted only when the controller observes an
 actual loopback TCP peer. Native CLI and benchmark acceptance runs may set
-`LUNANEXA_SUBJECT_REF` for that loopback path; remote callers cannot use the
+`LUNANEXA_SUBJECT_REF` for that loopback path. Remote callers cannot use the
 header as a production identity assertion.
 
 When workspace enforcement is enabled, the controller also writes
@@ -233,20 +233,20 @@ subject/tenant ownership for status and cancellation. Admission measures
 `resource_ceiling.max_input_units` and the lease input limit as UTF-8 bytes of
 canonical payload JSON. The current browser-local workbench does not create a
 server-side `WorkspaceSession`, so session-count and session-duration fields
-remain validated policy rather than enforced runtime limits.
+remain validated policy instead of enforced runtime limits.
 
 For the [four-replica LunaFlux event profile](LUNAFLUX_NODE_ROUTE.md#four-independent-event-replicas),
 mount four independent approvals under `LUNANEXA_LUNAFLUX_EVENT_POOL_DIR`.
 An unapproved replica cannot fall back to a generic URL.
 In strict mode, routing begins only after the node heartbeat reports the exact
 deployment ID from a live, non-expired desired assignment whose artifact and
-runtime digests match the approved alias. Inventory labels express eligibility;
+runtime digests match the approved alias. Inventory labels express eligibility.
 they do not substitute for runtime readiness.
 Direct runtime services outside the LunaNexa namespace must live behind a
 namespace labelled `lunanexa.io/service=runtime` and listen on TLS port 443, or
 the controller's default egress policy will reject the connection. Host-level
 endpoints require an equivalent deployment-specific `ipBlock` rule constrained
-to the private runtime addresses; do not add unrestricted controller egress.
+to the private runtime addresses. Do not add unrestricted controller egress.
 
 ## Node configuration
 
@@ -292,7 +292,7 @@ Each node also requires these materialization values:
 
 The model reference in an approved template is an immutable
 `s3://bucket/object` value. Its detached signature may be another object
-reference; an opaque Cosign evidence reference resolves to the sibling
+reference. An opaque Cosign evidence reference resolves to the sibling
 `<model-object>.sig` object. The selected node maps these to the configured
 Moongate S3 origin, signs the GET locally, resumes an incomplete transfer using
 strict `Range`, verifies the declared size, SHA-256 digest and detached Cosign
@@ -334,7 +334,7 @@ lunanexa deployments
 lunanexa deployment text-small-service
 ```
 
-For an exclusive machine lease, submit a credential reference rather than a
+For an exclusive machine lease, submit a credential reference instead of a
 password or private key, then advance only with receipts from the node-side
 provisioning and cleanup workflow:
 
@@ -347,7 +347,7 @@ lunanexa terminate-node-lease lease-id current-generation operator-request
 The first request immediately removes the selected node from managed placement
 and publishes a cordon or drain directive. The controller automatically enters
 `Provisioning` only after desired assignments and observed deployments are
-empty. Direct operator lifecycle transitions are rejected; activation and
+empty. Direct operator lifecycle transitions are rejected. Activation and
 cleanup require verified node-helper evidence. See
 `docs/EXCLUSIVE_NODE_LEASES.md` and `docs/EXCLUSIVE_LEASE_USE_CASES.md`.
 
@@ -385,7 +385,7 @@ Assignment input must contain an empty `signature`. The controller validates
 the registry, epoch, generation, lease, resources, and network policy, then
 signs the accepted desired state with the management-plane authority. Operator
 and CLI hosts must never receive the assignment signing secret. Nodes hold the
-matching host-owned HMAC verifier key; compromise of that key is therefore a
+matching host-owned HMAC verifier key. Compromise of that key is therefore a
 node/assignment trust-root incident and requires cluster-wide rotation.
 
 The console Policies view exposes the same typed operations for enrollment,
@@ -393,7 +393,7 @@ registry, approval, promotion, quota, workspace users/grants/leases,
 controller-signed assignment submission, invocation and benchmark JSON. Its
 Users and Leases routes read the durable workspace snapshot and require
 confirmation before revocation or early termination. Draft bodies and the
-operator, inference, and audit password inputs exist only in browser memory;
+operator, inference, and audit password inputs exist only in browser memory.
 console state deliberately has no JSON/debug serialization. Prefer the
 CLI for repeatable automation and never paste deployment credentials into an
 operation body.
@@ -410,13 +410,13 @@ list of at least two canonical workload files. Cold-start runs require the
 operator to stop and redeploy the assignment before the measured run. Join
 external Prometheus evidence to the generated run ID before acceptance. The
 driver also joins the peak allowlisted node utilization sample observed during
-the run into every submitted benchmark summary; absence of such a sample leaves
+the run into every submitted benchmark summary. Absence of such a sample leaves
 the value at zero and must be called out in the acceptance report.
 
 ## Install
 
 1. Collect the private deployment inventory listed in
-   `IMPLEMENTATION_HANDOFF.md`; do not commit it.
+   `IMPLEMENTATION_HANDOFF.md`. Do not commit it.
 2. Provision the transactional metadata service, OCI registry, S3-compatible
    artifact store, metrics backend, certificate authority, and secret provider.
 3. Build native control, node, and CLI binaries and both JavaScript Rabbita
@@ -435,7 +435,7 @@ endpoints, epochs, host inventory and TLS names. Secret objects are intentionall
 from the repository templates. Provision the `lunanexa-client-ca` Secret in the
 target namespace and substitute `${LUNANEXA_NAMESPACE}` in the NGINX ingress
 annotation. Label the ingress-controller namespace
-`lunanexa.io/ingress=trusted`; no other namespace receives direct controller,
+`lunanexa.io/ingress=trusted`. No other namespace receives direct controller,
 console or workbench ingress through the default network policies.
 
 ## Upgrade
@@ -452,7 +452,7 @@ cordoned. Promote runtime images through canary using immutable digests.
 
 Roll back model aliases with the recorded promotion receipt. Roll back a
 controller only if its schema remains compatible and it can acquire a newer
-epoch; an older epoch must never mutate assignments. Restore a signed backup on
+epoch. An older epoch must never mutate assignments. Restore a signed backup on
 a clean management host when schema rollback is unsafe.
 
 ## Operator handoff

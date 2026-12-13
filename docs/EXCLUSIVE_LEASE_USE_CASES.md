@@ -3,7 +3,7 @@
 This matrix defines the production behavior for one user leasing one DGX. It
 is both an operator runbook and a test inventory. In every case, the selected
 node remains excluded from managed placement from reservation until verified
-sanitization. `Completed` is the only normal release state; uncertainty becomes
+sanitization. `Completed` is the only normal release state. Uncertainty becomes
 `Quarantined`.
 
 ## Normal lifecycle
@@ -58,7 +58,7 @@ sanitization. `Completed` is the only normal release state; uncertainty becomes
 Do not manually edit lease JSON, remove quarantine markers, or make the node
 `Active`. Inspect the helper and node-agent evidence, repair the underlying host
 condition, then invoke **Terminate & clean** again on the quarantined lease. The
-controller moves it to `RevokingAccess`; the agent repeats the idempotent host
+controller moves it to `RevokingAccess`. The agent repeats the idempotent host
 checks and only verified sanitization can return the DGX to managed service.
 
 Physical acceptance must repeat L05–L08 and F01–F11 on every approved DGX host

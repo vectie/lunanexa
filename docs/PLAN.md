@@ -72,7 +72,7 @@ keyboard handling, scrollable tables, and organization-scoped onboarding.
 Native HTTP fixtures exercise registration, review, invitation and multi-company
 isolation without creating production business records. Deployment, external
 asset matching and production-browser acceptance are recorded separately in the
-ledger; inaccessible browser tooling must not be represented as a successful
+ledger. Inaccessible browser tooling must not be represented as a successful
 visual or UI-to-UI acceptance.
 
 ## Unified model-service migration — 2026-11-07
@@ -82,17 +82,17 @@ non-disruptive adoption, one durable service/resource authority, generic runtime
 adapters and both portal projections. Existing GPU specifications/identities,
 keys, aliases, files and records are preserved. Native conflict/restart/privacy
 fixtures and authenticated management-page acceptance pass. Company-member
-browser acceptance remains pending a member session; live GLM inference was not
+browser acceptance remains pending a member session. Live GLM inference was not
 tested in that migration run because its pre-existing stopped state was preserved.
-The deprecated-JSON gate described in that run has since been cleared; the
+The deprecated-JSON gate described in that run has since been cleared. The
 2026-11-08 full native suite passes. See HANDOFF.md
-for evidence and limitations; UI labels alone are not acceptance.
+for evidence and limitations. UI labels alone are not acceptance.
 
 ## Global product simplification — 2026-11-04
 
 Use the current UI/UX Pro Max guidance and the AGENTS.md principle of fewer
-visible decisions. Preserve existing identity and capability; simplify the
-whole product rather than only the latest application screens.
+visible decisions. Preserve existing identity and capability. Simplify the
+whole product instead of only the latest application screens.
 
 | Journey | Default experience | Occasional detail |
 | --- | --- | --- |
@@ -113,11 +113,11 @@ Track release evidence and browser verification gaps in `../HANDOFF.md`.
 
 Implement a UI-started 64-case × 3 quality profile, exact request fingerprint,
 per-case failure-frequency comparison and selected-node coverage. Validate
-ordinary/MTP1 on 176/177 with prefix caching off and basic KV caching retained;
+ordinary/MTP1 on 176/177 with prefix caching off and basic KV caching retained.
 do not alter concurrency or precision. Only retain MTP1 after no regression is
 observed in this bounded repeated suite. Continue separate TTFT/tail profiling
 and measured fixes, preserving durable accounting before stream completion.
-Local implementation is not production acceptance; deployment and UI-run
+Local implementation is not production acceptance. Deployment and UI-run
 evidence belong in `EVENT_TRIAL_REHEARSAL_20261022.md`.
 
 ## Active exclusive-delivery program — 2026-09-23
@@ -148,12 +148,12 @@ The post-audit implementation contract for durable notifications, operational
 events, hybrid offline commerce, customer machine access and role-safe guide
 diagnostics is [Operations, offline commerce, machine access and guide
 diagnostics](OPERATIONS_COMMERCE_ACCESS_AND_GUIDE.md). Those phases are release
-requirements; external providers and physical-DGX checks remain explicit gates.
+requirements. External providers and physical-DGX checks remain explicit gates.
 
 The forward-looking P0/P1/P2 program, code-size model, named physical-pilot gate and
 separate launch criteria for managed inference and dedicated GPU workspaces are
 defined in [the future expansion plan](FUTURE_EXPANSION_PLAN.md). The phases
-below remain the implementation history and repository acceptance contract;
+below remain the implementation history and repository acceptance contract.
 the expansion plan prevents that repository evidence from being mistaken for
 physical or commercial launch readiness.
 
@@ -170,13 +170,13 @@ authenticated pages. Retain the previous immutable images for rollback.
 
 Customer navigation prioritizes the three service entries: IaaS compute,
 MaaS model services and PaaS workspaces. Orders, contracts and administration
-follow these entries. Keep service names visible beside short task labels;
+follow these entries. Keep service names visible beside short task labels.
 icons must not replace these product distinctions. Documentation links point
 to the supported `/docs/` site.
 
 Application journey continuity (2026-10-14): retain resource and service choices
 across IaaS, MaaS and PaaS pages. A model-to-application handoff carries its model
-scope into the selected published client; a missing or incompatible model must
+scope into the selected published client. A missing or incompatible model must
 not silently fall back to shared inference. Ready applications open from their
 own action, while workspace provisioning keeps its separate readiness checks.
 A waiting published application updates in place when its model starts, even
@@ -187,7 +187,7 @@ model deployment and resource allocation, with a direct return to access status.
 Existing services precede new-service controls. Legal approval, resource
 allocation, service startup and application launch remain explicit decisions.
 Validate navigation, multiple choices, stale reads, organization changes and
-unavailable dependencies locally; real application sessions and GPU workloads
+unavailable dependencies locally. Real application sessions and GPU workloads
 remain part of the separately authorized physical campaign.
 
 Rental journey continuity (2026-10-13): company verification preserves the
@@ -195,11 +195,11 @@ current purchase and returns undertaking customers to their rental order.
 Order links retain the tenant, order and template edition through document
 preparation, evidence review and whole-node allocation. Payment review belongs
 beside signed-document approval. Company verification and uploaded-scan checks
-refresh in place with bounded, session-fenced reads; attestation, payment
+refresh in place with bounded, session-fenced reads. Attestation, payment
 verification and allocation remain explicit actions. Regression coverage must
 include multiple orders, late reads, rejected scans, company switching and
 unchanged signing/payment/resource gates. Local browser fixtures and native
-tests establish implementation behavior; physical activation and real payment
+tests establish implementation behavior. Physical activation and real payment
 or rendered-document evidence require a separately authorized live campaign.
 
 The parallel undertaking-letter rental slice is specified in
@@ -222,101 +222,101 @@ one consolidated end-to-end and failure campaign.
 
 Every phase must preserve these invariants:
 
-- no dependency on a MoonSuite repository;
-- no MoonSuite product code or credential on a managed GPU node;
-- typed, versioned northbound and southbound contracts;
-- durable desired state and immutable audit events;
-- first-party MoonBit backend/node code and a Rabbita operator UI;
+- no dependency on a MoonSuite repository.
+- no MoonSuite product code or credential on a managed GPU node.
+- typed, versioned northbound and southbound contracts.
+- durable desired state and immutable audit events.
+- first-party MoonBit backend/node code and a Rabbita operator UI.
 - no silent payload retention or training reuse.
 
 ## Phase 0 — Freeze contracts and skeleton
 
 Deliver:
 
-- MoonBit package skeleton matching `ARCHITECTURE.md`;
-- public v1 workload, response, deployment, node, telemetry and audit types;
-- canonical JSON fixtures and compatibility policy;
-- typed lifecycle states for model, deployment, node and workload;
+- MoonBit package skeleton matching `ARCHITECTURE.md`.
+- public v1 workload, response, deployment, node, telemetry and audit types.
+- canonical JSON fixtures and compatibility policy.
+- typed lifecycle states for model, deployment, node and workload.
 - architecture dependency check that rejects imports from sibling MoonSuite
-  workspaces;
+  workspaces.
 - CLI and API process shells with health/version only.
 
 Gate:
 
-- native MoonBit check/test passes;
-- every contract round-trips against golden fixtures;
-- generated interfaces are reviewed;
+- native MoonBit check/test passes.
+- every contract round-trips against golden fixtures.
+- generated interfaces are reviewed.
 - a dependency and response scan contains no forbidden product-specific terms.
 
 ## Phase 1 — One-node vertical slice
 
 Deliver:
 
-- controller identity, local operator authentication and durable metadata port;
-- node enrollment with short-lived bootstrap token and certificate rotation;
-- heartbeats, inventory, labels, taints, cordon and drain;
-- signed desired-state assignments with generation and lease;
-- one deterministic fake runtime adapter plus one real approved text runtime;
+- controller identity, local operator authentication and durable metadata port.
+- node enrollment with short-lived bootstrap token and certificate rotation.
+- heartbeats, inventory, labels, taints, cordon and drain.
+- signed desired-state assignments with generation and lease.
+- one deterministic fake runtime adapter plus one real approved text runtime.
 - register → deploy → ready → invoke → stop flow on one selected compute node.
 
 Gate:
 
-- UI/API enrolls one node and completes one streamed generic request;
-- no remote arbitrary shell path exists;
+- UI/API enrolls one node and completes one streamed generic request.
+- no remote arbitrary shell path exists.
 - node restart resumes heartbeat and reconciles the assigned deployment.
 
 ## Phase 2 — Registry, evaluation and safe rollout
 
 Deliver:
 
-- model, artifact, runtime and license registry;
-- digest verification, provenance and compatible-hardware declarations;
-- evaluation suite and benchmark profile records;
-- versioned aliases, canary rollout, promotion, rollback and immutable receipts;
+- model, artifact, runtime and license registry.
+- digest verification, provenance and compatible-hardware declarations.
+- evaluation suite and benchmark profile records.
+- versioned aliases, canary rollout, promotion, rollback and immutable receipts.
 - OCI image adapters and direct, resumable, SigV4-authenticated model pull from
-  the Moongate S3-compatible endpoint;
+  the Moongate S3-compatible endpoint.
 - a least-privilege ModelScope adapter and the browse → download → verify →
-  approve workflow defined in `MODELSCOPE_MODEL_ONBOARDING.md`;
+  approve workflow defined in `MODELSCOPE_MODEL_ONBOARDING.md`.
 - explicit payload retention and evaluation-capture consent.
 
 Gate:
 
-- an unlicensed or unverified artifact cannot deploy; evaluation results are
-  optional evidence and must never be fabricated;
-- approved artifact promotes through canary and rolls back deterministically;
+- an unlicensed or unverified artifact cannot deploy. Evaluation results are
+  optional evidence and must never be fabricated.
+- approved artifact promotes through canary and rolls back deterministically.
 - controller restart preserves registry and desired state.
 
 ## Phase 3 — Multi-node scheduler and traffic management
 
 Deliver:
 
-- hard filters for health, architecture, memory, runtime, license and data class;
-- deterministic scoring for warm model, headroom, queue time and reliability;
-- admission control, tenant quotas, priorities, deadlines and cancellation;
-- streaming proxy, backpressure and bounded retry;
-- node drain, failover, placement explanation and capacity forecast;
+- hard filters for health, architecture, memory, runtime, license and data class.
+- deterministic scoring for warm model, headroom, queue time and reliability.
+- admission control, tenant quotas, priorities, deadlines and cancellation.
+- streaming proxy, backpressure and bounded retry.
+- node drain, failover, placement explanation and capacity forecast.
 - topology-aware multi-node adapter interface, disabled until explicitly
   validated for a model/runtime/network profile.
 
 Gate:
 
 - every node in the named acceptance inventory appears with truthful capacity
-  and health;
-- the same snapshot and policy produce the same placement explanation;
-- draining a node stops new assignments and moves eligible subsequent traffic;
+  and health.
+- the same snapshot and policy produce the same placement explanation.
+- draining a node stops new assignments and moves eligible subsequent traffic.
 - impossible workloads are rejected before runtime launch with a typed reason.
 
 ## Phase 4 — Rabbita operations console
 
 Deliver one clean operator flow with these views:
 
-- Overview: capacity, active models, queues, alerts and recent changes;
-- Nodes: inventory, health, labels, workloads, cordon and drain;
-- Models: artifact, license, evaluation, compatibility and aliases;
-- Deployments: desired/observed state, rollout, rollback and placement reason;
-- Requests: aggregate latency, throughput, errors and bounded request detail;
-- Benchmarks: comparable profiles and regression evidence;
-- Policies: quotas, data classes, retention and runtime allowlists;
+- Overview: capacity, active models, queues, alerts and recent changes.
+- Nodes: inventory, health, labels, workloads, cordon and drain.
+- Models: artifact, license, evaluation, compatibility and aliases.
+- Deployments: desired/observed state, rollout, rollback and placement reason.
+- Requests: aggregate latency, throughput, errors and bounded request detail.
+- Benchmarks: comparable profiles and regression evidence.
+- Policies: quotas, data classes, retention and runtime allowlists.
 - Audit: actor, decision, evidence, result and correlation receipt.
 
 The management surface additionally exposes user access and capacity leases.
@@ -329,18 +329,18 @@ scope and require an explicit confirmation receipt.
 Gate:
 
 - UI-to-UI: enroll node → register model → approve → deploy → invoke → inspect
-  receipt → drain → observe rerouting → roll back;
-- keyboard navigation, empty/error states and narrow-screen layout are usable;
+  receipt → drain → observe rerouting → roll back.
+- keyboard navigation, empty/error states and narrow-screen layout are usable.
 - no UI-only state or duplicate hard-coded lifecycle vocabulary exists.
 
 ## Phase 4b — Rabbita developer workbench and editor clients
 
 Deliver a separately deployable individual-user surface:
 
-- lease and quota status, expiration and bounded usage evidence;
-- a browser editing shell with project navigation, tabs and local draft state;
-- provider-neutral model selection, invocation and receipt inspection;
-- scoped handoff metadata for VS Code and approved external developer tools;
+- lease and quota status, expiration and bounded usage evidence.
+- a browser editing shell with project navigation, tabs and local draft state.
+- provider-neutral model selection, invocation and receipt inspection.
+- scoped handoff metadata for VS Code and approved external developer tools.
 - typed integration capability and connection states shared with automation.
 
 The workbench does not expose node addresses, a DGX shell or managed-node
@@ -349,15 +349,15 @@ credentials remain outside the GPU execution trust domain.
 
 Gate:
 
-- management UI grants access and issues a bounded lease; the user workbench
-  reflects that authority without acquiring administrator permissions;
+- management UI grants access and issues a bounded lease. The user workbench
+  reflects that authority without acquiring administrator permissions.
 - a company Developer opens Applications, uses the selected company and billing key,
-  and sees a receipt for the first request; switching to a company that shares
-  the tenant still cannot use the other company's key or replay its request;
-- an expired or revoked lease cannot start a new workload;
-- Web IDE and external editor clients use the same scoped provider contract;
+  and sees a receipt for the first request. Switching to a company that shares
+  the tenant still cannot use the other company's key or replay its request.
+- an expired or revoked lease cannot start a new workload.
+- Web IDE and external editor clients use the same scoped provider contract.
 - keyboard navigation, empty/error/expired states and narrow-screen layout are
-  usable in both browser components;
+  usable in both browser components.
 - node assignments and runtime environments contain no editor or integration
   product identity.
 
@@ -365,18 +365,18 @@ Gate:
 
 Deliver:
 
-- a published LunaNexa client/contract package;
-- a MoonGate-side provider adapter in the MoonGate repository;
-- model capability discovery, streaming, cancellation, usage and typed errors;
-- opaque tenant/workload correlation and explicit data policy translation;
+- a published LunaNexa client/contract package.
+- a MoonGate-side provider adapter in the MoonGate repository.
+- model capability discovery, streaming, cancellation, usage and typed errors.
+- opaque tenant/workload correlation and explicit data policy translation.
 - routing tests covering external-provider fallback and LunaNexa health.
 
 Gate:
 
 - MoonGate can choose LunaNexa or an external provider under the same caller
-  workflow;
-- LunaNexa builds and operates with MoonGate absent;
-- LunaNexa source and deployment images contain no MoonSuite dependency;
+  workflow.
+- LunaNexa builds and operates with MoonGate absent.
+- LunaNexa source and deployment images contain no MoonSuite dependency.
 - a MoonSuite product completes a request without any product identity reaching
   the node assignment or runtime environment.
 
@@ -384,43 +384,43 @@ Gate:
 
 Deliver:
 
-- controller restart reconciliation and leader fencing;
-- expired lease handling, unreachable-node policy and orphan-runtime cleanup;
-- certificate rotation, secret rotation and least-privilege roles;
-- signed runtime/artifact verification and network-policy templates;
-- payload-log redaction, retention expiry and deletion receipts;
-- backup/restore and disaster-recovery runbooks;
+- controller restart reconciliation and leader fencing.
+- expired lease handling, unreachable-node policy and orphan-runtime cleanup.
+- certificate rotation, secret rotation and least-privilege roles.
+- signed runtime/artifact verification and network-policy templates.
+- payload-log redaction, retention expiry and deletion receipts.
+- backup/restore and disaster-recovery runbooks.
 - dependency, image, contract and public-response leak checks.
 
 Gate:
 
 - kill/restart controller, node agent and runtime at defined points and recover
-  to the declared state;
-- stale controller generation cannot mutate current assignments;
+  to the declared state.
+- stale controller generation cannot mutate current assignments.
 - malicious model metadata, malformed payloads and forged node messages remain
-  isolated;
+  isolated.
 - backup restores registry, desired state and audit chain on a clean controller.
 
 ## Phase 7 — Consolidated performance and release validation
 
 Deliver:
 
-- named benchmark profiles for the initial approved models;
-- concurrency, saturation, cold-start, long-stream and mixed-workload runs;
-- p50/p95/p99 latency, throughput, queue, load, utilization and failure data;
-- capacity and service-objective recommendations;
+- named benchmark profiles for the initial approved models.
+- concurrency, saturation, cold-start, long-stream and mixed-workload runs.
+- p50/p95/p99 latency, throughput, queue, load, utilization and failure data.
+- capacity and service-objective recommendations.
 - install, upgrade, rollback and operator handoff documentation.
 
 Final UI-to-UI scenario:
 
 1. Start from a clean controller and every node in the named acceptance
-   inventory; a failover-claiming profile includes at least two eligible nodes.
+   inventory. A failover-claiming profile includes at least two eligible nodes.
 2. Register a digest-pinned, licensed model and its runtime.
 3. Verify the artifact, approve a versioned alias, and optionally record a real evaluation.
 4. Deploy canary, inspect placement, promote and invoke through MoonGate.
 5. Observe streaming output, usage and an audit receipt in the console.
 6. Saturate one node, drain another and verify bounded queueing/failover.
-7. Restart controller and one agent; verify reconciliation without duplicate
+7. Restart controller and one agent. Verify reconciliation without duplicate
    execution or lost desired state.
 8. Roll back the alias and export the evidence bundle.
 9. Scan API responses, assignments, runtime environments and images for
@@ -428,18 +428,18 @@ Final UI-to-UI scenario:
 
 Release gate:
 
-- the complete scenario passes once on the named physical cluster profile;
-- no structural-isolation violation is found;
-- measured service objectives are published as evidence, not promises;
+- the complete scenario passes once on the named physical cluster profile.
+- no structural-isolation violation is found.
+- measured service objectives are published as evidence, not promises.
 - a named human accepts security, operational and model-license reports.
 
 ## Later, only after v1 works
 
-- high-availability controllers;
-- topology-validated distributed inference;
-- fine-tuning and distributed training queues;
-- external customer accounts and billing;
-- additional accelerator types and remote clusters;
+- high-availability controllers.
+- topology-validated distributed inference.
+- fine-tuning and distributed training queues.
+- external customer accounts and billing.
+- additional accelerator types and remote clusters.
 - a separate training product only if it gains an independent customer,
   security boundary and release lifecycle.
 
@@ -447,25 +447,25 @@ Release gate:
 
 Deliver:
 
-- controller-signed, immutable model-service catalog templates;
-- compact idempotent deployment intents and deterministic dry-run plans;
-- restart-safe deployment operations with typed preflight findings;
+- controller-signed, immutable model-service catalog templates.
+- compact idempotent deployment intents and deterministic dry-run plans.
+- restart-safe deployment operations with typed preflight findings.
 - intent-to-assignment reconciliation, readiness observation, fixed
-  single-machine capacity, promotion, rollback and deletion;
-- a Rabbita catalog and deployment workflow using the same public contracts;
+  single-machine capacity, promotion, rollback and deletion.
+- a Rabbita catalog and deployment workflow using the same public contracts.
 - CLI coverage for catalog, plan, deploy, operation and rollback.
 
 Gate:
 
 - an approved template deploys through one API request without hand-authoring a
-  node-specific assignment;
+  node-specific assignment.
 - a missing approval, verification, license, secret reference,
-  data-class capability, or capacity blocks before assignment publication;
-- repeated idempotency keys never create duplicate operations or assignments;
+  data-class capability, or capacity blocks before assignment publication.
+- repeated idempotency keys never create duplicate operations or assignments.
 - controller restart resumes a persisted operation and readiness converges from
-  signed assignments plus live node heartbeats;
+  signed assignments plus live node heartbeats.
 - rollback and deletion remove only the assignment owned by the named model
-  service and emit immutable audit receipts;
+  service and emit immutable audit receipts.
 - public plans, operations and endpoints contain no node credentials, runtime
   credentials, internal runtime URLs, filesystem paths or MoonSuite identity.
 
@@ -473,23 +473,23 @@ Gate:
 
 Deliver:
 
-- selected-node, pull-based management artifact and detached-signature download;
-- resumable partial files and atomic content-addressed cache publication;
-- node-local size, digest and Cosign verification before runtime launch;
-- a fixed read-only model mount with no artifact credential in the runtime;
-- removal of cache entries no longer referenced by any local assignment;
+- selected-node, pull-based management artifact and detached-signature download.
+- resumable partial files and atomic content-addressed cache publication.
+- node-local size, digest and Cosign verification before runtime launch.
+- a fixed read-only model mount with no artifact credential in the runtime.
+- removal of cache entries no longer referenced by any local assignment.
 - node configuration and operator documentation for cache, endpoint and trust.
 
 Gate:
 
 - an assignment to node A downloads only on node A and starts only after local
-  verification succeeds;
-- a second assignment for the same digest reuses the verified local copy;
+  verification succeeds.
+- a second assignment for the same digest reuses the verified local copy.
 - truncated, oversized, digest-mismatched or signature-invalid downloads never
-  reach the runtime supervisor;
+  reach the runtime supervisor.
 - removing the final local assignment prunes that digest without affecting a
-  copy still assigned on another node;
-- node restart reverifies an existing cache entry and resumes a partial transfer;
+  copy still assigned on another node.
+- node restart reverifies an existing cache entry and resumes a partial transfer.
 - runtime arguments contain only a fixed read-only local model mount and never
   the artifact URI or artifact-store credential.
 
@@ -497,26 +497,26 @@ Gate:
 
 Deliver:
 
-- separate typed contracts for workspace capacity and exclusive machine access;
-- durable, idempotent lease authority with one non-terminal lease per node;
-- immediate exclusion of reserved nodes from managed placement and assignment;
-- signed node lease directives, observed generations and a local expiry fence;
-- narrow account and short-lived SSH-certificate provisioning;
-- scoped model/OCI pull grants for the selected node;
-- access revocation, tenant-container drain, sanitization and quarantine;
+- separate typed contracts for workspace capacity and exclusive machine access.
+- durable, idempotent lease authority with one non-terminal lease per node.
+- immediate exclusion of reserved nodes from managed placement and assignment.
+- signed node lease directives, observed generations and a local expiry fence.
+- narrow account and short-lived SSH-certificate provisioning.
+- scoped model/OCI pull grants for the selected node.
+- access revocation, tenant-container drain, sanitization and quarantine.
 - management API, CLI, Rabbita workflows and immutable audit receipts.
 
 Gate:
 
 - assigning subject A to one named compute node neither provisions nor
-  transfers artifacts to any other node;
+  transfers artifacts to any other node.
 - a reserved or active exclusive node cannot receive managed placements even
-  before its next heartbeat;
+  before its next heartbeat.
 - no raw password, private key, node credential, model-store credential or
-  registry token appears in lease state, logs, audit or public responses;
-- local expiry disables access while the management node is unavailable;
-- failed revocation or sanitization quarantines the node;
-- successful sanitization is required before managed assignments resume;
+  registry token appears in lease state, logs, audit or public responses.
+- local expiry disables access while the management node is unavailable.
+- failed revocation or sanitization quarantines the node.
+- successful sanitization is required before managed assignments resume.
 - restart reconciliation preserves the lease generation and never creates a
   second active lease for the same node.
 
@@ -526,19 +526,19 @@ Gate:
 
 The contract-document work is implemented as a dependent slice of this phase:
 
-1. operator token-to-identity attribution and restart-safe expiry closure;
-2. threshold-based four-eyes approval for high-value execute/close actions;
+1. operator token-to-identity attribution and restart-safe expiry closure.
+2. threshold-based four-eyes approval for high-value execute/close actions.
 3. Effective MasterLease admission before API-key issuance, with a shared
-   admission projection for workspace and exclusive-machine consumers;
-4. ledger-digested settlement drafts and violation-to-close proposals;
+   admission projection for workspace and exclusive-machine consumers.
+4. ledger-digested settlement drafts and violation-to-close proposals.
 5. immutable amendment records materialized into a `preceding_packet_ref`
-   version chain;
-6. durable payment/acceptance obligations with overdue reconciliation;
+   version chain.
+6. durable payment/acceptance obligations with overdue reconciliation.
 7. tenant-scoped contract numbering and a deterministic operator business view.
 
-The browser projection for this phase is task-first rather than document-list
+The browser projection for this phase is task-first instead of document-list
 first: one tenant-scoped inbox owns approval recovery, overdue obligations and
-closure proposals; each packet uses the value-free durable event timeline; the
+closure proposals. Each packet uses the value-free durable event timeline. The
 customer sees approval/obligation/expiry progress and may send a deduplicated
 reminder without gaining operator controls. High-value approval decision and
 execution are one atomic store mutation, and governance JSON exports are
@@ -547,41 +547,41 @@ snapshot before another action is offered.
 
 The source DOCX, MoonLeaf preview, offline execution evidence, and all existing
 privacy boundaries remain unchanged by this governance layer. The contract
-store is the durable authority; browser views are projections only.
+store is the durable authority. Browser views are projections only.
 
 Deliver:
 
 - deterministic prewarm, startup/readiness/liveness probe, cache,
-  admission/backpressure, transfer-grant and reviewed-sidecar policy cores;
+  admission/backpressure, transfer-grant and reviewed-sidecar policy cores.
 - operator-authenticated technical decision endpoints with lease-generation
-  fencing and bounded transfer-grant validation;
-- organization, cost-center and project hierarchy; exactly-once usage rating;
-  immutable billing periods and adjustments; budgets, quotas and commitments;
-- RBAC, versioned clickwrap and e-signature agreement state machines;
-- provider-neutral normalized identity, payment, invoice and signature records;
-- Rabbita cost-center, agreement and qualified-service evidence routes;
+  fencing and bounded transfer-grant validation.
+- organization, cost-center and project hierarchy. Exactly-once usage rating.
+  immutable billing periods and adjustments. Budgets, quotas and commitments.
+- RBAC, versioned clickwrap and e-signature agreement state machines.
+- provider-neutral normalized identity, payment, invoice and signature records.
+- Rabbita cost-center, agreement and qualified-service evidence routes.
 - LunaFide, an isolated `TestOnly` deterministic provider simulator.
 
 Repository gate:
 
 - adversarial unit and black-box suites cover money overflow, tenant mismatch,
   idempotency conflicts, replay, stale observations, invalid transitions,
-  transfer expiry and generation fencing;
-- every new API requires operator authority and emits bounded typed responses;
+  transfer expiry and generation fencing.
+- every new API requires operator authority and emits bounded typed responses.
 - browser routes are keyboard reachable, table content scrolls at narrow widths,
-  hostile labels are escaped, and LunaFide is visibly non-production;
+  hostile labels are escaped, and LunaFide is visibly non-production.
 - no raw provider reference, credential, prompt, model payload, filesystem path
   or MoonSuite identity appears in public commercial or technical state.
 
 Production gate still required:
 
 - crash-test the implemented transactional commercial/integration snapshot
-  adapter against the selected production PostgreSQL failover system;
+  adapter against the selected production PostgreSQL failover system.
 - physically validate the implemented prewarm/nonce persistence and
-  one-lease-one-machine behavior against the named acceptance inventory;
-- connect node probe/cache telemetry and approved digest-pinned sidecar catalog;
+  one-lease-one-machine behavior against the named acceptance inventory.
+- connect node probe/cache telemetry and approved digest-pinned sidecar catalog.
 - replace LunaFide with approved production identity, signature, payment and
-  invoice providers and validate their real webhook trust and retention rules;
+  invoice providers and validate their real webhook trust and retention rules.
 - pass real ingress, database, accelerator-fleet, security, finance, legal and
   operations acceptance for the selected deployment profile. Repository tests
   do not waive these external gates.
@@ -589,29 +589,29 @@ Production gate still required:
 ### Implemented self-service organization and machine commerce slice
 
 - public OIDC first sign-in may create a LunaNexa account and bounded shared
-  trial without granting machine access;
+  trial without granting machine access.
 - the optional guest Wi-Fi QR profile starts the same bounded trial only after
-  verified sign-in and a gateway-attested guest-network request; its fixed
+  verified sign-in and a gateway-attested guest-network request. Its fixed
   lifetime is one hour, and automatic registration trials are disabled in this
   profile. Acceptance runs the browser flow from an allowed guest egress and a
   disallowed egress, then checks account, workspace and model-access expiry
-  before and after controller restart;
+  before and after controller restart.
 - authenticated users may create an individual or company customer organization
   with legal profile, default cost center/project and owner roles, or join an
-  existing organization using a one-time email-bound invitation;
-- identity-verification requests are durable provider records when configured;
+  existing organization using a one-time email-bound invitation.
+- identity-verification requests are durable provider records when configured.
   otherwise pending company registrations appear in the operator UI for
-  manual legal-profile review and activation, with an audit reference;
+  manual legal-profile review and activation, with an audit reference.
 - the company creator is an OrganizationAdministrator who can invite Developer
-  members from the enterprise UI; WebIDE work remains personal while machine
-  leases and model inference services are company-owned;
+  members from the enterprise UI. WebIDE work remains personal while machine
+  leases and model inference services are company-owned.
 - the enterprise portal supports explicit multi-organization selection and
-  propagates `X-LunaNexa-Organization` to every organization-scoped request;
+  propagates `X-LunaNexa-Organization` to every organization-scoped request.
 - live regional bare-machine and dedicated-endpoint SKUs support immutable
   quotes, readable clickwrap or negotiated agreements, external checkout,
-  payment-gated provisioning, cancellation/termination and refund compensation;
+  payment-gated provisioning, cancellation/termination and refund compensation.
 - physical node and accelerator identifiers remain absent from customer input
-  and output; placement is internal and based on trusted fresh heartbeat labels;
+  and output. Placement is internal and based on trusted fresh heartbeat labels.
 - prepaid usage is recorded as evidence without creating a second payable
   ledger charge.
 
@@ -625,13 +625,13 @@ draft is not evidence that the weekend event is live.
 The repository includes a LunaNexa-operated Keycloak 26.7.3 public identity
 profile with open registration, verified email, recovery, TOTP, exact PKCE
 clients, external PostgreSQL and restricted ingress. The remaining production
-work is operational rather than hidden product logic: deploy and smoke-test that
+work is operational instead of hidden product logic: deploy and smoke-test that
 profile or an approved enterprise federation, configure
 identity/payment/signature adapters, publish legally approved immutable terms,
 seed approved SKUs, and complete the physical-cluster release evidence gate.
 
 Organization-scoped client publication acceptance: preserve unscoped legacy
-catalog decoding; test allowed, denied and empty organization lists; verify
+catalog decoding. Test allowed, denied and empty organization lists. Verify
 catalog omission, direct handoff denial and stale-code redemption denial.
 For the two imported business applications, publish only to the existing
 能源谷青创街区 organization, verify own-document access and cross-organization

@@ -84,13 +84,13 @@ the lifecycle allows, so the role-by-state matrix is enforced by construction:
 | `RequestRenewal` | yes | yes | `Effective` |
 
 The responsibility split mirrors the offline contract process. The customer
-owns information confirmation and generation requests — their attestation of
+owns information confirmation and generation requests: their attestation of
 the supplied values. The operator owns execution registration, closure, and
-supersession — the facts of the signed paper contract. The renderer worker
+supersession: the facts of the signed paper contract. The renderer worker
 owns generation results and failures. The step bar condenses the machine into
 five customer-visible steps (fill information, review and confirm, generate
 documents, signed and effective, closed and archived) and shows a terminal
-badge for superseded packets; per-state guidance text explains what each state
+badge for superseded packets. Per-state guidance text explains what each state
 means and what happens next.
 
 Two cross-packet rules bind packets together:
@@ -101,12 +101,12 @@ Two cross-packet rules bind packets together:
   packet already in `Effective` state. Initial-stage forms (`MasterLease`,
   `ReservationApplication`) open the relationship and need no predecessor.
 - An `EarlyTermination` closure requires a same-tenant
-  `SettlementConfirmation` packet in `Effective` or `Closed` state; a merely
+  `SettlementConfirmation` packet in `Effective` or `Closed` state. A merely
   generated settlement is unsigned and the store rejects the close. `Expired`
   and `Settled` closures have no settlement precondition. When the
   organization has commercial ledger entries, the close additionally
   reconciles the settlement's `settlement.amount_due` against the ledger's
-  provisional total for the organization; a mismatch is rejected with
+  provisional total for the organization. A mismatch is rejected with
   `SettlementMismatch` (HTTP 409 `ContractSettlementMismatch`). When the
   organization has no ledger entries the comparison is skipped and an audit
   note records that the ledger was not in use.
@@ -114,13 +114,13 @@ Two cross-packet rules bind packets together:
   owning customer, `POST …/operator/packets/{id}:renew` for the operator).
   The renewal is a fresh `InformationDraft` packet that links back through
   `preceding_packet_ref`, carries only the initial-stage forms, and copies
-  the source values as a drafting starting point — except offline-completed
+  the source values as a drafting starting point: except offline-completed
   fields (signatures and seals are redone offline) and platform-derived
   fields (the server re-derives them). A source that is not `Effective`, or
   that has no initial-stage forms, is rejected with `ContractNotRenewable`
   (HTTP 409 `ContractRenewalRejected`).
 
-Every mutation carries an `expected_revision` fence; a stale revision is
+Every mutation carries an `expected_revision` fence. A stale revision is
 rejected with a conflict. Generation requests additionally carry the expected
 values digest, so a packet can only be rendered from exactly the values the
 customer confirmed. Any information change clears the confirmation and its
@@ -146,7 +146,7 @@ between the scan and the close is left for the next pass.
 Business data is tenant scoped. Audit events exclude raw values. Signing and
 sealing remain offline. Passwords and other access credentials never enter the
 contract packet, artifact substitutions, logs, or audit. PostgreSQL stores the
-typed packet snapshot in production; artifacts use the existing opaque
+typed packet snapshot in production. Artifacts use the existing opaque
 transfer/object-storage boundary.
 
 ## Current source collection
@@ -158,11 +158,11 @@ The collection currently contains one DOCX file and seven distinct forms.
 
 Every declared source slot has one authoritative owner:
 
-- `CustomerMessenger` — the authenticated customer or designated messenger;
-- `ManagerOperator` — the authenticated manager/operator console;
-- `PlatformDerived` — a value synchronized from durable LunaNexa order or
-  lifecycle authority and read-only in both browsers;
-- `OfflineParticipant` — signatures, seals, passwords, and other values that
+- `CustomerMessenger`: the authenticated customer or designated messenger.
+- `ManagerOperator`: the authenticated manager/operator console.
+- `PlatformDerived`: a value synchronized from durable LunaNexa order or
+  lifecycle authority and read-only in both browsers.
+- `OfflineParticipant`: signatures, seals, passwords, and other values that
   never enter online packet state.
 
 Both browser surfaces edit the same generation-fenced packet revision. Every
@@ -174,7 +174,7 @@ have completed their fields.
 
 The enterprise portal and operator console show the same authoritative DOCX
 preview beside their respective input form. The customer sees only
-customer/messenger-owned inputs; the operator sees only manager/operator-owned
+customer/messenger-owned inputs. The operator sees only manager/operator-owned
 inputs. Neither browser renders the other party's controls, even as disabled
 fields. Preview requests apply only the current role's draft to a verified copy
 of the fillable DOCX, reopen it with MoonLeaf, and return MoonLeaf's bounded
@@ -187,73 +187,73 @@ second editable contract template.
 The customer portal exposes the collection as **Contract forms / 合同表单**.
 Its subject-scoped native API is:
 
-- `GET /v1/contract-documents/manifest` — the template manifest and slot
-  definitions;
-- `GET /v1/contract-documents/self` — the subject's packets;
-- `GET /v1/contract-documents/self/events` and `GET …/self/governance` —
+- `GET /v1/contract-documents/manifest`: the template manifest and slot
+  definitions.
+- `GET /v1/contract-documents/self`: the subject's packets.
+- `GET /v1/contract-documents/self/events` and `GET …/self/governance`:
   subject-filtered lifecycle events, approvals, amendments, obligations,
-  closure proposals, and contract numbers used by the customer status view;
-- `POST /v1/contract-documents/self/approvals/{approval_id}:nudge` — enqueue
+  closure proposals, and contract numbers used by the customer status view.
+- `POST /v1/contract-documents/self/approvals/{approval_id}:nudge`: enqueue
   one deduplicated operator reminder for an approval belonging to the current
-  subject; it cannot decide or mutate the approval;
-- `POST /v1/contract-documents/self` — create a packet; effective-stage forms
-  require a `preceding_packet_ref` naming a same-tenant `Effective` packet;
-- `PUT /v1/contract-documents/self/{packet_id}:information` — save owned
-  fields; only in `InformationDraft`, `ReadyForConfirmation`, or
-  `InformationConfirmed`;
-- `POST /v1/contract-documents/self/{packet_id}:preview` — role-scoped
-  MoonLeaf preview; any state, revision-fenced;
-- `POST /v1/contract-documents/self/{packet_id}:confirm` — confirm
-  information; only from `ReadyForConfirmation`;
-- `POST /v1/contract-documents/self/{packet_id}:generate` — request or retry
-  generation (202); only from `InformationConfirmed` or `GenerationFailed`,
-  digest-fenced;
-- `POST /v1/contract-documents/self/{packet_id}:renew` — open a renewal draft
+  subject. It cannot decide or mutate the approval.
+- `POST /v1/contract-documents/self`: create a packet. Effective-stage forms
+  require a `preceding_packet_ref` naming a same-tenant `Effective` packet.
+- `PUT /v1/contract-documents/self/{packet_id}:information`: save owned
+  fields. Only in `InformationDraft`, `ReadyForConfirmation`, or
+  `InformationConfirmed`.
+- `POST /v1/contract-documents/self/{packet_id}:preview`: role-scoped
+  MoonLeaf preview. Any state, revision-fenced.
+- `POST /v1/contract-documents/self/{packet_id}:confirm`: confirm
+  information. Only from `ReadyForConfirmation`.
+- `POST /v1/contract-documents/self/{packet_id}:generate`: request or retry
+  generation (202). Only from `InformationConfirmed` or `GenerationFailed`,
+  digest-fenced.
+- `POST /v1/contract-documents/self/{packet_id}:renew`: open a renewal draft
   from an `Effective` packet owned by the subject (201).
 
 The operator side uses the same packets through an operator-token API.
 Operator identity comes from `LUNANEXA_OPERATOR_TOKENS`, a comma-separated
-list of `id=token` pairs (for example `alice=<token1>,bob=<token2>`);
+list of `id=token` pairs (for example `alice=<token1>,bob=<token2>`).
 malformed entries, duplicate identities, and duplicate tokens are rejected
 at startup. When the variable is unset, the legacy `LUNANEXA_OPERATOR_TOKEN`
 authenticates as the single `operator` identity. Every operator-side
-mutation — information updates, execution registration, closure,
-supersession, renewal — records the authenticated operator id as its actor,
+mutation: information updates, execution registration, closure,
+supersession, renewal: records the authenticated operator id as its actor,
 and so do the audit entries those actions emit. The scheduled automatic
 expiry closure is recorded under the `scheduler` identity instead.
 
-- `GET /v1/contract-documents/operator/packets` — all packets;
-- `GET /v1/contract-documents/operator/snapshot` — one coherent durable
-  packet/event/governance snapshot for the task inbox and timeline;
-- `PUT /v1/contract-documents/operator/packets/{packet_id}:information` —
-  save operator-owned fields; editable states only;
-- `POST /v1/contract-documents/operator/packets/{packet_id}:preview` —
-  operator-scoped preview; any state, revision-fenced;
-- `POST /v1/contract-documents/operator/packets/{packet_id}:execute` —
-  register the offline signed evidence; only from `Generated`;
-- `POST /v1/contract-documents/operator/packets/{packet_id}:close` — close
-  with kind `Expired`, `EarlyTermination`, or `Settled`; only from
+- `GET /v1/contract-documents/operator/packets`: all packets.
+- `GET /v1/contract-documents/operator/snapshot`: one coherent durable
+  packet/event/governance snapshot for the task inbox and timeline.
+- `PUT /v1/contract-documents/operator/packets/{packet_id}:information`:
+  save operator-owned fields. Editable states only.
+- `POST /v1/contract-documents/operator/packets/{packet_id}:preview`:
+  operator-scoped preview. Any state, revision-fenced.
+- `POST /v1/contract-documents/operator/packets/{packet_id}:execute`:
+  register the offline signed evidence. Only from `Generated`.
+- `POST /v1/contract-documents/operator/packets/{packet_id}:close`: close
+  with kind `Expired`, `EarlyTermination`, or `Settled`. Only from
   `Effective`, with the settlement and ledger-reconciliation rules for early
   termination. Closing a packet whose forms include `MasterLease` also
   revokes the subject's still-active API credentials and notifies the
-  subject; `Superseded` packets never trigger revocation, because the
-  successor packet continues the relationship;
-- `POST /v1/contract-documents/operator/packets/{packet_id}:renew` — open a
-  renewal draft from an `Effective` packet (201);
-- `POST /v1/contract-documents/operator/packets/{packet_id}:supersede` —
-  supersede by a successor packet; any state except `Effective`, `Closed`,
+  subject. `Superseded` packets never trigger revocation, because the
+  successor packet continues the relationship.
+- `POST /v1/contract-documents/operator/packets/{packet_id}:renew`: open a
+  renewal draft from an `Effective` packet (201).
+- `POST /v1/contract-documents/operator/packets/{packet_id}:supersede`:
+  supersede by a successor packet. Any state except `Effective`, `Closed`,
   or `Superseded`.
 
 The renderer worker authenticates with its own token and drives the
 asynchronous generation leg:
 
-- `GET /v1/contract-documents/worker/pending` — packets in
-  `GenerationRequested`;
-- `POST /v1/contract-documents/worker/results` — complete generation with the
-  DOCX/PDF artifact pair and a worker receipt; only from
-  `GenerationRequested`;
-- `POST /v1/contract-documents/worker/failures` — record a generation failure
-  with a reason and worker receipt; only from `GenerationRequested`.
+- `GET /v1/contract-documents/worker/pending`: packets in
+  `GenerationRequested`.
+- `POST /v1/contract-documents/worker/results`: complete generation with the
+  DOCX/PDF artifact pair and a worker receipt. Only from
+  `GenerationRequested`.
+- `POST /v1/contract-documents/worker/failures`: record a generation failure
+  with a reason and worker receipt. Only from `GenerationRequested`.
 
 The store uses PostgreSQL when management PostgreSQL is configured. Otherwise
 it uses `LUNANEXA_CONTRACT_DOCUMENT_PATH` (default
@@ -279,7 +279,7 @@ Rabbita renderer scales every font, line, indent, cell inset, and paragraph gap
 against the resulting 8305-twip content box. It preserves source-authored ASCII
 spaces with `white-space: pre-wrap`, uses inter-character justification for
 Chinese justified lines, and leaves kerning enabled. The current source has
-`w:kern="2"` throughout but has no explicit run-level `w:spacing` or `w:w`;
+`w:kern="2"` throughout but has no explicit run-level `w:spacing` or `w:w`.
 LunaNexa therefore does not invent global tracking or character scaling.
 
 ### Licensed font installation
@@ -300,52 +300,52 @@ The installer verifies each font's internal family and rejects a restricted
 OS/2 embedding flag. It copies accepted files into the Git-ignored
 `assets/fonts/private/` build input and the current macOS user's
 `~/Library/Fonts/LunaNexa/` directory. The static browser bundle then serves
-them from its own origin through `assets/fonts/contract-fonts.css`; no third
+them from its own origin through `assets/fonts/contract-fonts.css`. No third
 party font CDN receives contract text. Supplying a renamed substitute is an
 error, not a fallback. Production renderer images mount the same approved
-files from a deployment secret or read-only volume rather than baking them
+files from a deployment secret or read-only volume instead of baking them
 into a public image layer.
 
 ## Contract-governance API surface
 
 The operator console uses the same durable store for the long-horizon business
-controls. All routes below require a mapped operator identity; every mutation
+controls. All routes below require a mapped operator identity. Every mutation
 is tenant checked and audit attributed to that identity:
 
-- `POST /v1/contract-governance/operator/dashboard` — return the effective
+- `POST /v1/contract-governance/operator/dashboard`: return the effective
   contract, pending approval, overdue obligation, closure-proposal, ledger
-  amount, and next-expiry read model for one tenant;
-- `POST /v1/contract-governance/operator/export` — return a tenant-scoped,
+  amount, and next-expiry read model for one tenant.
+- `POST /v1/contract-governance/operator/export`: return a tenant-scoped,
   read-only JSON audit report containing governance metrics, approval and
   obligation records, contract numbers, proposals, and value-free lifecycle
-  events;
-- `POST /v1/contract-governance/operator/admission` — evaluate the effective
+  events.
+- `POST /v1/contract-governance/operator/admission`: evaluate the effective
   `MasterLease`, workspace-lease configuration, exclusive-machine presence,
-  and whether API-key issuance is allowed;
+  and whether API-key issuance is allowed.
 - `POST /v1/contract-governance/operator/amendments` plus
-  `…/{amendment_id}:approve` and `…:materialize` — request a manager-owned
+  `…/{amendment_id}:approve` and `…:materialize`: request a manager-owned
   amendment, require a different operator to approve it, then create a fresh
-  renewal draft whose `preceding_packet_ref` is the immutable version link;
+  renewal draft whose `preceding_packet_ref` is the immutable version link.
 - `POST /v1/contract-governance/operator/obligations` and
-  `…/{obligation_id}:complete` / `…:waive` — create, complete, or explicitly
-  waive payment or acceptance obligations; the controller reconciler marks
-  missed open obligations `Overdue`;
-- `POST …/packets/{packet_id}:draft-settlement` — hash the current commercial
-  ledger summary into a pending settlement draft; the explicit
+  `…/{obligation_id}:complete` / `…:waive`: create, complete, or explicitly
+  waive payment or acceptance obligations. The controller reconciler marks
+  missed open obligations `Overdue`.
+- `POST …/packets/{packet_id}:draft-settlement`: hash the current commercial
+  ledger summary into a pending settlement draft. The explicit
   `…/settlement-drafts` route is available for an already verified ledger
   snapshot, with `…/settlement-drafts/{draft_id}:approve` and `:apply`
-  transitions;
-- `POST …/packets/{packet_id}/closure-proposals` — link a same-tenant
+  transitions.
+- `POST …/packets/{packet_id}/closure-proposals`: link a same-tenant
   `ViolationNotice` packet to a pending closure proposal without closing the
-  contract implicitly; `…/closure-proposals/{proposal_id}:approve` and
-  `:apply` provide the explicit review lifecycle;
-- `POST …/packets/{packet_id}:number` — allocate one tenant-scoped immutable
+  contract implicitly. `…/closure-proposals/{proposal_id}:approve` and
+  `:apply` provide the explicit review lifecycle.
+- `POST …/packets/{packet_id}:number`: allocate one tenant-scoped immutable
   contract number (retries return the existing number for that packet).
 
 The amendment and closure paths deliberately enforce ownership boundaries:
 manager/operator routes cannot write customer/messenger fields, and the
 customer portal never receives operator controls. Settlement amounts remain
-ledger-derived or explicitly supplied as a verified digest; the contract
+ledger-derived or explicitly supplied as a verified digest. The contract
 document store does not invent prices, legal terms, signatures, seals, or
 offline evidence.
 
@@ -355,72 +355,72 @@ The contract governance layer now covers the implementation plan in dependency
 order:
 
 - operator identity is resolved from `LUNANEXA_OPERATOR_TOKENS` and written to
-  contract audit records; the contract expiry reconciler uses a configurable
+  contract audit records. The contract expiry reconciler uses a configurable
   interval and grace period and runs the same credential-revocation effects as
-  a manual close;
+  a manual close.
 - high-value execute/close transitions use the durable four-eyes approval
-  queue when `LUNANEXA_CONTRACT_APPROVAL_THRESHOLD_CNY` is configured; the
-  initiator cannot approve their own action;
+  queue when `LUNANEXA_CONTRACT_APPROVAL_THRESHOLD_CNY` is configured. The
+  initiator cannot approve their own action.
 - access-key issuance is gated by an unexpired `Effective` `MasterLease` when
   the contract store is configured. `/v1/contract-governance/operator/admission`
   exposes the effective-contract, workspace, and exclusive-lease admission
-  projection used to converge the three tracks;
+  projection used to converge the three tracks.
 - settlement drafts can be created from the commercial ledger summary with a
   digest of that snapshot, and violation packets can create durable close
-  proposals for approval rather than closing a packet implicitly;
+  proposals for approval instead of closing a packet implicitly.
 - amendments are immutable records attached to an effective packet. An
   approved amendment can be materialized into a new renewal packet whose
   `preceding_packet_ref` forms the version chain. The source remains effective
   while the successor is a draft, then is atomically marked `Superseded` when
-  the successor registers execution;
+  the successor registers execution.
 - payment milestones and acceptance obligations are durable objects with
   owners, creating-operator attribution, due times, evidence, completion,
   overdue reconciliation, and a restart-safe operator dashboard projection.
   Snapshot v6 migrates v5 records with unknown creator/review evidence as
-  explicit `None` rather than inventing attribution;
+  explicit `None` instead of inventing attribution.
 - contract numbers are allocated by a tenant-scoped server sequence. The
   operator browser is driven by one tenant-scoped task inbox, supports tenant
   switching and packet/order/organization/status search, shows the
   value-free packet timeline, and exports a read-only audit report. The
   customer browser shows pending approval progress, payment/acceptance
   obligations, readable amounts/dates, expiry countdown, and a reminder
-  action without exposing operator decision controls;
+  action without exposing operator decision controls.
 - governance creation routes derive stable request fingerprints, so an exact
   retry replays the existing amendment, obligation, settlement draft, or
   closure proposal instead of creating a second record. Materializing an
   approved amendment is likewise replay-safe and rejects a second successor
   for the same version link.
 - dashboard, admission, and export projections are `POST` routes because
-  their inputs are JSON; clients must not send a JSON body with `GET`.
+  their inputs are JSON. Clients must not send a JSON body with `GET`.
   Approval dialogs show the frozen action, initiator, expected revision,
   amount, packet-values digest, evidence digest, signing date, and reason.
   The second-person decision and guarded execute/close transition persist in
-  one store transaction; a stale revision leaves the approval pending, while
+  one store transaction. A stale revision leaves the approval pending, while
   legacy v5 `Approved` records are reconciled to `Applied` only when the packet
   already proves the exact action. Otherwise they become explicit recovery
   tasks. Browser 409 conflicts trigger a truthful refresh instead of leaving a
-  stale form active;
+  stale form active.
 - enabling an approval threshold in a single-operator deployment deliberately
   blocks high-value execute/close actions until a second mapped operator is
   available. Treat that configuration as a rollout check, not as a silent
   fallback to one-person approval.
 
-The following production integrations remain explicit boundaries rather than
+The following production integrations remain explicit boundaries instead of
 silent defaults: a real ledger/provider identity, legal/finance approval of
 settlement and amendment policy, and an external notification/delivery setup.
 Existing API keys issued before contract gating was enabled are not retroactively
-revoked unless their MasterLease is closed or the access store is reconciled;
+revoked unless their MasterLease is closed or the access store is reconciled.
 operators should run the admission projection during rollout.
 
 ## Production blockers
 
 - approved Chinese fonts matching `仿宋_GB2312`, `黑体`, and
-  `方正小标宋简体` must be licensed and installed in the renderer image;
+  `方正小标宋简体` must be licensed and installed in the renderer image.
 - an approved DOCX/PDF rendering image must produce and retain page-level
-  fidelity evidence;
+  fidelity evidence.
 - the rendering image must be MoonLeaf and emit a typed
-  `moonleaf.render-evidence.v1` receipt; LibreOffice, Word, and other office
-  engines are not substitutes;
-- legal/finance owners must approve the exact source digest and slot manifest;
+  `moonleaf.render-evidence.v1` receipt. LibreOffice, Word, and other office
+  engines are not substitutes.
+- legal/finance owners must approve the exact source digest and slot manifest.
 - real contract values must be supplied and confirmed. Test/demo values are
   prohibited for released contracts.

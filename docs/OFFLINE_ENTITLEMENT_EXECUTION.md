@@ -9,7 +9,7 @@ the platform bootstrap operator token do not authorize this machine endpoint.
 The response is either HTTP 200 with the terminal typed activation/reversal,
 or HTTP 202 with `EntitlementExecutionPending`. A dispatcher retains pending work
 locally and retries execution without consuming another claim attempt. Terminal
-results may also be posted to the existing result callback routes; those calls
+results may also be posted to the existing result callback routes. Those calls
 are idempotent after execution has already committed the result.
 
 ## Real authority, not a simulated acknowledgement
@@ -35,8 +35,8 @@ Execution and terminal order updates are serialized against order mutation.
 The target operations are idempotent, enabling recovery when a process stops
 between the authority mutation and the order completion write. Resource terms
 cannot extend past the order term. An activation replay after order expiry is
-rejected rather than reopening expired access. External node provisioning and
-cleanup remain pending until actually observed; the tests' injected node states
+rejected instead of reopening expired access. External node provisioning and
+cleanup remain pending until actually observed. The tests' injected node states
 are not physical-machine acceptance evidence.
 
 ## Frozen document execution inputs
@@ -44,11 +44,11 @@ are not physical-machine acceptance evidence.
 Offline snapshot v6 retains one generation plan per immutable generation request.
 The first actual claimed execution freezes the resolved document markers or quote
 cells. Subsequent packet edits cannot silently change a retried artifact. File
-snapshots migrate from v1–v5; PostgreSQL loading recognizes every corresponding
+snapshots migrate from v1–v5. PostgreSQL loading recognizes every corresponding
 version before saving v6. A new generation request is required for an intentional
 new document revision.
 
-The cache uses detached JSON copies and is omitted from the operator listing;
+The cache uses detached JSON copies and is omitted from the operator listing.
 only the authenticated dispatcher plan endpoint returns the resolved inputs.
 Template-discovery responses do not freeze an empty marker plan.
 

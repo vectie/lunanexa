@@ -3,7 +3,7 @@
 Registration accepts one email or mainland China phone contact and a password
 of at least six characters without required character classes. The identity
 provider owns credentials and throttling. Phone registration does not imply SMS
-ownership verification; the provider records it as unverified. The existing
+ownership verification. The provider records it as unverified. The existing
 signed identity contact slot remains wire compatible for both contact types.
 Optional bounded acquisition source, campaign and entry attributes are private
 administrator marketing records, never inputs to authorization or role grants.
@@ -20,7 +20,7 @@ may already exist.
 `workspace-profiles`, `access-grants`, `access-records`, `audit-events` and
 `request-receipts`. Replies contain at most 25 existing public read projections,
 the filtered total, zero-based page, previous/next cursors and summary counts.
-Search is in the body rather than a URL. It is limited to 256 characters;
+Search is sent in the request body instead of a URL. It is limited to 256 characters,
 cursors are opaque positions, not credentials. Every request rechecks the same
 operator or audit-reader authority as its snapshot predecessor.
 
@@ -32,7 +32,7 @@ per-company readiness histories. Accounts outside the current page remain
 selectable. Existing snapshot endpoints stay compatible.
 
 Audit traversals pin their highest sequence so incoming traffic does not reset
-pagination. Other lists detect changed filtered identities with `409 ListChanged`;
+pagination. Other lists detect changed filtered identities with `409 ListChanged`.
 the client reloads page one while retaining its search. Responses for an older
 search, person or session cannot replace the current page. These POST endpoints
 are reads during reconciliation and do not create operator mutation-audit events.
@@ -69,7 +69,7 @@ An access record includes the public `membership` when available. Its active
 state is independent of WebIDE readiness. The operator console sends the
 reviewed membership as `expected_membership` to
 `POST /v1/portal/operator/memberships:revoke`. A mismatch returns
-`409 MembershipChanged`; the existing ID-only request remains compatible.
+`409 MembershipChanged`. The existing ID-only request remains compatible.
 On a missing response the console reads the same record with
 `GET /v1/portal/operator/memberships/{membership_id}` and avoids resubmission.
 
@@ -91,7 +91,7 @@ from the previous membership. Existing clients may omit the precondition.
 
 `POST /v1/operator/node-ownership` projects the existing service ledger without
 runtime probes. Fixed company claims remain visible when a service is stopped.
-The UI shows actual ownership separately from the node's registered pool label;
+The UI shows actual ownership separately from the node's registered pool label.
 this display never allocates a node or grants access.
 
 The operator alert list includes `assigned_to_me` for the authenticated
@@ -103,7 +103,7 @@ the existing `:assign` action.
 ## Unified model services
 
 GLM, Qwen and other model families use the same deployment resource authority.
-Model family affects catalog grouping and approved runtime profile data; it does
+Model family affects catalog grouping and approved runtime profile data. It does
 not select an authorization, ownership or conflict-checking path.
 
 `GET /v1/model-services` lists operator service instances. The tenant-scoped
@@ -114,7 +114,7 @@ administrator of the owning organization starts and stops fixed company
 bindings through the customer route. Management shows their state and allocation.
 Signed assignment deployments retain their operation/retry/stop API and pass
 through the same resource admission before publication.
-Personal delivery replicas retain their existing project and lease visibility;
+Personal delivery replicas retain their existing project and lease visibility.
 they are not exposed through the company-shared runtime list.
 
 For a fixed company allocation, the owning organization's administrator can stage an approved text model
@@ -279,7 +279,7 @@ reconciliation obtains confirmed stop evidence.
 
 Runtime execution adapters describe Kubernetes deployments, host-configured
 process groups or signed node assignments. A service has one durable owner and
-binding. Adoption only records existing identity; it never recreates a container,
+binding. Adoption only records existing identity. It never recreates a container,
 scales a deployment or starts a process. Pending and unknown outcomes retain
 claims. Confirmed stop releases runtime occupancy while preserving company
 ownership, model files, personal files, API aliases and credentials. Older
@@ -295,18 +295,18 @@ approval. `GET /v1/onboarding/access-packages/options` is operator-only and list
 approved organizations with an unambiguous tenant mapping. The existing package
 POST also accepts `account_id`, `organization_id`, `lifetime_days` and an optional
 `lifetime_minutes` (60 with zero days). Identity, email and tenant come from
-authoritative records; client overrides are ignored. Raw provider subjects and
+authoritative records. Client overrides are ignored. Raw provider subjects and
 identity digests are never returned. The existing manual verified-identity form
 remains available for new personnel.
 
 The approval reuses the durable onboarding journal and existing contract, model,
 workspace and role checks. When all enablement gates pass it enables access in the
-same operation; otherwise it returns the prepared state and remaining action.
+same operation. Otherwise it returns the prepared state and remaining action.
 Retries reuse the prior authorization and expiry. Rebinding an existing operation
 to another organization or extending its duration requires explicit recovery,
 not another identical approval. Inactive accounts and unapproved organizations
 cannot use this registered-account path. Machine lease approval still requires
-an explicit operator decision and current request generation; the UI selects an
+an explicit operator decision and current request generation. The UI selects an
 enrolled machine instead of requiring a typed node ID.
 
 To continue a prepared WebIDE approval, the operator portal sends
@@ -316,12 +316,12 @@ the selected account, subject, organization, tenant and prepared lease together.
 An empty request from an older client continues the account's existing approval
 journal. A request for a different company cannot enable that journal's lease.
 
-## Exclusive delivery revision — 2026-09-23
+## Exclusive delivery revision (2026-09-23)
 
 [`EXCLUSIVE_NODE_DELIVERY.md`](EXCLUSIVE_NODE_DELIVERY.md) supersedes the legacy
 single-node order, immediate cache eviction and management-only workspace
 placement rules below for the new exclusive delivery path. Existing bare-metal
-directives and shared management-host workspaces remain compatibility paths;
+directives and shared management-host workspaces remain compatibility paths.
 they are not evidence that the new path is deployed.
 
 An authorized delivery binds tenant, organization, authorization/order, lease
@@ -329,12 +329,12 @@ and an atomically reserved set of whole nodes. Other tenants and shared platform
 inference cannot occupy that set. The same tenant may run approved application
 and model containers within its allocation and capacity budget. Necessary node
 agents and monitoring remain platform-owned. IaaS grants container access, not
-host root; PaaS grants an application workspace; MaaS grants an API. Legacy
+host root. PaaS grants an application workspace. MaaS grants an API. Legacy
 bare-metal access is a separately selected delivery, not silently replaced.
 
 Customer containers belong to an exclusive customer execution domain, not the
 shared managed-inference domain. Product-specific application behavior stays in
-opaque runtime images and published client contracts; LunaNexa does not acquire
+opaque runtime images and published client contracts. LunaNexa does not acquire
 MoonSuite source dependencies, agent logic or application credentials. User
 volumes are separate from immutable approved public model caches. API-only
 model licenses never authorize mounting weights into customer containers.
@@ -343,7 +343,7 @@ Private-cloud administrator grants, public trial grants and commercial orders
 remain distinct admission authorities. None is synthesized from registration
 or a delivery request. Stopping an instance retains user data according to its
 published policy and does not automatically evict public weights. Node release
-follows confirmed workload termination and cleanup, not merely lease expiry.
+follows confirmed workload termination and cleanup, beyond lease expiry alone.
 
 In the private-cloud profile, active company administrators with Developer
 workspace authority may select the company's current node reservations using
@@ -359,7 +359,7 @@ expiry or revocation. The customer portal masks keys by default, with explicit
 eye and copy controls. `POST /v1/portal/self/api-keys/{key_id}:secret` checks
 the authenticated subject and selected tenant, then verifies the recreated
 secret against its durable digest. A failed match never returns another key.
-Responses are not cached; lists, audit records and snapshots contain no raw
+Responses are not cached. Lists, audit records and snapshots contain no raw
 secret. Closing, navigating or changing organization clears revealed values.
 
 Self-service key creation accepts an optional `lifetime_days` of 1, 7, 30, 90,
@@ -410,7 +410,7 @@ shared-inference trial. The trusted browser gateway checks the ingress-observed
 client IP against configured guest-network egress CIDRs and signs a short-lived,
 session-bound assertion. The controller accepts redemption only with that
 assertion. The existing durable trial store enforces one trial per account,
-expiry, allowed models and request quota; retries do not extend it. No node
+expiry, allowed models and request quota. Retries do not extend it. No node
 lease, model weight, or machine credential is granted. This profile disables
 automatic trial creation at registration. QR possession, query parameters,
 browser headers and a claimed SSID are never admission evidence.
@@ -421,13 +421,13 @@ browser headers and a claimed SSID are never admission evidence.
 
 Operators can save and open a separately bounded event registration policy in
 Users & access. An event fixes its end time, participant/request caps, approved
-text model and one to four selected nodes; it never grants machine or operator authority.
+text model and one to four selected nodes. It never grants machine or operator authority.
 Opening requires observed ready replicas, strict routing and workspace
 enforcement. Existing company and Wi-Fi entitlements are not converted. See
 `docs/EVENT_TRIAL.md` for the registration, expiry and routing contract.
 
 The event UI names input budgets in canonical UTF-8 JSON **bytes**, not model
-tokens. `max_input_bytes` defaults to 8192 for existing events; operators can
+tokens. `max_input_bytes` defaults to 8192 for existing events. Operators can
 set it up to 65536. Input and output ceiling updates also reconcile existing
 active trials without changing their expiry, usage or concurrency. Budget
 refusals use HTTP 400, not an authentication/permission status. The closed model benchmark selects 32768
@@ -439,13 +439,13 @@ On the adopted four-model pool, `runtime_prefix_cache: true` (or
 GPU compute-prefix reuse. Unmarked requests receive request-specific cache
 salts. This is separate from response caching, raw prompt retention and
 training reuse, which remain disabled. The UI's optional cache-affinity router
-stores bounded tenant/model/prefix digests and falls back to least-load routing;
+stores bounded tenant/model/prefix digests and falls back to least-load routing.
 predicted affinity is not proof of an actual runtime cache hit.
 
 The managed pool's configured authority remains the original four adopted
 services. `/mana/` can persist a participating subset and display names. Scope
 application removes excluded nodes from request routing before stopping only
-their adopted model Deployments; active streams must finish before a stop.
+their adopted model Deployments. Active streams must finish before a stop.
 Weights, node agents and unrelated workloads are not deleted or stopped.
 Preparation, tuning, model switching, rollback and UI benchmarks operate only
 on participating nodes. Benchmark exports record the exact node IDs, and a
@@ -453,25 +453,25 @@ different or unknown node set is not a same-capacity performance comparison.
 
 The fixed-quality UI profile uses 64 synthetic cases repeated three times at
 32-user concurrency. Prompt bytes, output budget, temperature zero and top-p
-one stay identical across ordinary/MTP arms; fixed input is not a promise of
+one stay identical across ordinary/MTP arms. Fixed input is not a promise of
 deterministic output. A SHA-256 covers the requests and expected answers, and
 exports record quality-request node coverage. This profile requires explicit
 prefix-cache off, retains basic KV caching, and compares each case's failure
-frequency rather than treating an unchanged total score as equivalence. It
+frequency instead of treating an unchanged total score as equivalence. It
 does not automatically promote a decoding mode or claim full business quality.
 
 Human-facing operator and customer timestamps and alert calendar grouping use
 Asia/Shanghai (UTC+8). Unix timestamps in storage and API contracts remain
-absolute instants; changing the display zone must never shift an expiry instant
+absolute instants. Changing the display zone must never shift an expiry instant
 or a metering event. Date-only contract admission retains its existing UTC
 calendar-day rule for legacy templates. The undertaking-letter path uses
 Asia/Shanghai calendar-day boundaries in both the controller and browser.
-Billing-period timezone remains an explicit commercial setting rather than a
+Billing-period timezone remains an explicit commercial setting instead of a
 browser-local default.
 
 LunaNexa turns an explicitly inventoried accelerator fleet into a governed
 model provider. The first named acceptance profile contains the owner's four
-DGX Spark nodes, but that inventory is test input rather than product topology.
+DGX Spark nodes, but that inventory is test input instead of product topology.
 The architecture must continue to work when node count, placement,
 accelerators, serving runtimes and tenants change.
 
@@ -488,7 +488,7 @@ LunaNexa. LunaNexa admits and schedules that request without knowing which
 MoonSuite product originated it.
 
 LunaNexa owns the northbound contract. A MoonGate adapter may depend on the
-published LunaNexa contract package; LunaNexa has no reverse dependency on
+published LunaNexa contract package. LunaNexa has no reverse dependency on
 MoonGate.
 
 ## 3. One product, multiple components
@@ -524,7 +524,7 @@ license, evaluation, signature and publication authority.
 
 The browser sites have different authorities. The management console is
 for cluster operators and administrators. The enterprise site is for customer
-administrators, legal signers, lease requesters, billing viewers and developers;
+administrators, legal signers, lease requesters, billing viewers and developers.
 it includes the WebIDE. Both sites read one authoritative management API.
 The sites run in the management role. A constrained profile may explicitly
 co-locate that role with compute, but co-location never makes management
@@ -532,7 +532,7 @@ services compute capacity. Enterprise users cannot select or activate a
 hardware node.
 
 Enterprise lease history follows the selected tenant and organization.
-An organization administrator can read that organization's requests; other
+An organization administrator can read that organization's requests. Other
 members can read only their own requests there. Revocation removes current
 customer access and retains historical requests for authorized audit and
 organization review across controller restarts.
@@ -543,18 +543,18 @@ The customer can explicitly choose a company or retry the list read.
 Hosted ComfyUI is a customer WebIDE, not a managed-node runtime or a second
 LunaNexa creative editor. Each tenant/subject/organization/project tuple receives
 its own process and persistent storage. A lease-aware gateway is the only
-browser ingress; the bare ComfyUI port is private. Model credentials stay in
+browser ingress. The bare ComfyUI port is private. Model credentials stay in
 server-side services and model traffic uses the deployment-owned provider
 gateway. Installing custom nodes is an operator-reviewed image change. A browser
-profile has one active WebIDE identity; switching or logging out closes its old
-gateway session. Sessions are ephemeral and fail closed after a gateway restart;
+profile has one active WebIDE identity. Switching or logging out closes its old
+gateway session. Sessions are ephemeral and fail closed after a gateway restart.
 workflows and uploaded/generated files remain in the workspace volume.
 
 The four application cards launch published, authenticated personal workspaces.
-Hosted ComfyUI uses `/comfyui/connect`; its CPU workspace and saved workflows
+Hosted ComfyUI uses `/comfyui/connect`. Its CPU workspace and saved workflows
 do not require stopping a company model or reserving a GPU pair. Legacy direct
 GPU ComfyUI pages remain delivery-bound. A card is ready only with current
-workspace authority and a serving model; unavailable profiles must not be made
+workspace authority and a serving model. Unavailable profiles must not be made
 clickable by inventing a configuration or bypassing their gateway.
 
 ComfyUI's shared media profile has its own model policy and uses the trial
@@ -564,9 +564,9 @@ providers are explicitly registered with an approved artifact, tenant, node,
 generation and server-side credential reference. A healthy endpoint advertising
 the exact provider model is required before a new launch or job is admitted.
 This registration never fabricates a managed deployment or a GPU reservation.
-Retired provider generations may remain configured for durable job cleanup;
+Retired provider generations may remain configured for durable job cleanup.
 they do not accept new jobs. Paid dedicated requests cannot fall back to this
-shared pool. Each user needs an active `VideoGenerate` workspace capability;
+shared pool. Each user needs an active `VideoGenerate` workspace capability.
 text permissions and existing company allocations remain independent.
 
 Reference-image support is explicit in the approved media profile. Only bounded
@@ -581,35 +581,35 @@ Rabbita cockpit and HTTP host in a pinned, CPU-only personal application image
 on the workspace-host role. LunaNexa owns the lease-bound launch gateway,
 isolation, storage and health probe, while MoonRobo owns its robot contract and
 safety decisions. The shared hosted profile has no physical bridge, SDK or
-robot device access; it must not be placed into managed inference node
+robot device access. It must not be placed into managed inference node
 assignments. A physical robot runtime needs separate qualification and
 authority outside this hosted WebIDE profile.
 
 Authorization outages fail closed for HTTP, WebSocket and model access, but
 are not revocation evidence. A transient transport failure, rate limit or
 unexpected controller response must not invalidate a still-unexpired browser
-session or scale down its workspace. Subsequent requests recheck live authority;
+session or scale down its workspace. Subsequent requests recheck live authority.
 no cached allow decision bypasses an outage. Explicit denial and local expiry
 still invalidate access and stop the workspace while retaining its volume.
 
 Video jobs persist their immutable deployment generation and node attribution
 before submission. These placement facts support authorization and settlement
-after controller recovery; they are not cached endpoint addresses. Provider
+after controller recovery. They are not cached endpoint addresses. Provider
 access still requires current evidence for the original runtime incarnation.
 Readiness loss alone must not cancel a job or release its quota. Explicit
 revocation or a durable local deadline records cancellation, and executing
 capacity remains occupied until upstream cancellation is confirmed. An unknown
 submission is never automatically resubmitted. Legacy jobs without placement
-facts are backfilled only from a currently verified matching binding; missing
+facts are backfilled only from a currently verified matching binding. Missing
 evidence remains unavailable, never guessed.
 
 Human identity has two supported deployment shapes. A public platform identity
 provider may allow any eligible person to create an account, while an enterprise
 deployment may federate a customer's existing identity provider. Both terminate
-at the same signed OIDC assertion boundary; LunaNexa does not store passwords.
+at the same signed OIDC assertion boundary. LunaNexa does not store passwords.
 The standard public profile is LunaNexa-operated Keycloak 26.7.3 with verified
 email, recovery, TOTP and exact PKCE clients. Keycloak owns credentials and OIDC
-sessions; it grants no LunaNexa role, organization, contract or machine access.
+sessions. It grants no LunaNexa role, organization, contract or machine access.
 An account is not a customer organization and grants no machine authority by
 itself. After sign-in, a person may create an `Individual` or `Company` legal
 customer record, or join an existing organization with a one-time invitation.
@@ -622,19 +622,19 @@ The retry uses the existing company and verification identity. Refresh only
 reads status and never advances verification.
 If no external organization-verification provider is configured, a pending
 company appears in the operator's Users & Access review queue. A platform
-operator can approve its submitted legal profile in the UI; this activates
+operator can approve its submitted legal profile in the UI. This activates
 the company but does not approve any machine, payment or model. The creator
 has `OrganizationAdministrator` authority and can issue one-time,
 email-bound Developer invitations in the enterprise UI. Pending invitations
 are unique per tenant, company, and recipient email, so the same person can
 receive invitations from multiple companies. A second pending invitation in the
 same company returns HTTP 409 with code `MemberInvitationAlreadyPending`.
-An unavailable invitation returns HTTP 403 `InvitationRejected`; HTTP 401
+An unavailable invitation returns HTTP 403 `InvitationRejected`. HTTP 401
 indicates invalid account or session authority. An existing member can retry
 the same invitation after an incomplete reply. A matching replay returns
 the original membership without creating a second one.
 Each member's WebIDE
-and saved application work is personal; machine leases and model endpoints
+and saved application work is personal. Machine leases and model endpoints
 belong to the selected company and may be shared under its authorization.
 
 Both portals keep primary actions, required customer choices, current status,
@@ -642,7 +642,7 @@ validation errors, prices and consequential confirmations visible. Optional
 technical settings, raw identifiers, manual registration and raw API operations
 use collapsed Advanced disclosures. Collapsing a disclosure preserves draft
 values. Repeated implementation and policy explanations do not belong in the
-default task view; concise help remains where it prevents an input error or
+default task view. Concise help remains where it prevents an input error or
 explains an unavailable next step.
 
 The management node page starts with an always-visible topology, followed by
@@ -661,14 +661,14 @@ machine. For the two machine-backed paths the customer selects an active SKU and
 duration, receives an immutable signed quote, accepts the current readable
 machine terms, and completes an external checkout. Capacity is assigned only
 after an authenticated exact-amount payment callback. `DedicatedEndpoint`
-creates a managed deployment and never an exclusive lease; `BareMachine`
+creates a managed deployment and never an exclusive lease. `BareMachine`
 creates an exclusive-node lease. The purchaser can retrieve the SSH handoff
 when the order is active and its target is that exact lease in the selected
 company and tenant. The existing credential generation, expiry, and issuer
 checks apply. Cancellation, provisioning failure and
 capacity timeout enter durable compensation. Prepaid usage remains evidence and
 is not rated into a second payable ledger. A dedicated API key is durably bound
-to the exact active order and deployment; inference cannot fall back to shared
+to the exact active order and deployment. Inference cannot fall back to shared
 capacity when that order ends or its routing cannot be enforced. See
 `docs/SELF_SERVICE_MACHINE_ORDERING.md`.
 
@@ -679,7 +679,7 @@ retry with the same operation, expected generation and idempotency key.
 
 Keys scoped exclusively to an explicitly registered company-owned private model
 have no request-count cap when the caller has current private-cloud access.
-`maximum_requests: 0` denotes unlimited requests; usage remains counted.
+`maximum_requests: 0` denotes unlimited requests. Usage remains counted.
 The server verifies the tenant and every model alias before applying this policy.
 Shared and trial keys retain finite quotas. Key expiry, revocation, membership,
 model scope and infrastructure admission continue to apply. The customer key
@@ -748,7 +748,7 @@ hostname or another selected role.
   in that request. Detection and convenience defaults never enroll a node.
 
 Commercial control is infrastructure governance, not application billing
-logic. It accepts opaque organization, project, actor and provider references;
+logic. It accepts opaque organization, project, actor and provider references.
 raw prompts, identity documents, payment credentials and provider secrets are
 not commercial state. Qualified-service implementations remain external
 providers behind normalized ports. A test double may exercise the port only
@@ -767,14 +767,14 @@ placement has been disabled.
 The canonical v1 request is a typed, versioned workload envelope. It should
 carry only infrastructure-relevant information:
 
-- contract version, idempotency key and opaque workload identifier;
-- opaque tenant reference and credential scope;
+- contract version, idempotency key and opaque workload identifier.
+- opaque tenant reference and credential scope.
 - capability such as `text.generate`, `embedding.create`, `image.generate`,
-  `video.generate`, `audio.generate`, `model.evaluate` or `model.train`;
-- model alias or policy selector, never a source repository path;
-- payload plus its data classification and retention policy;
-- deadline, priority, latency class and resource ceiling;
-- streaming preference and normalized output requirements;
+  `video.generate`, `audio.generate`, `model.evaluate` or `model.train`.
+- model alias or policy selector, never a source repository path.
+- payload plus its data classification and retention policy.
+- deadline, priority, latency class and resource ceiling.
+- streaming preference and normalized output requirements.
 - trace correlation token that reveals no application identity.
 
 Responses contain a stable status, normalized output, usage, model artifact
@@ -816,18 +816,18 @@ their recorded error and retryability.
 The node agent accepts only signed desired-state assignments from an
 authenticated LunaNexa controller. An assignment identifies:
 
-- deployment and model artifact digests;
-- approved runtime image and immutable runtime configuration;
-- resource limits, device placement and network policy;
-- health, readiness and termination rules;
-- data, cache and retention policy;
+- deployment and model artifact digests.
+- approved runtime image and immutable runtime configuration.
+- resource limits, device placement and network policy.
+- health, readiness and termination rules.
+- data, cache and retention policy.
 - rollout generation and lease expiry.
 
 For every accepted assignment, only the named node downloads the referenced
 model blob and detached signature from deployment-owned S3-compatible storage.
 The node verifies the exact size, SHA-256 digest and signature before atomically
 publishing the blob in its content-addressed local cache. The runtime receives
-a read-only local bind mount; it never receives the artifact-store credential
+a read-only local bind mount. It never receives the artifact-store credential
 or downloads the model itself. Nodes without an assignment do not materialize
 the artifact. Removing the last local assignment for a digest removes that
 node's cached copy.
@@ -883,7 +883,7 @@ approves that exact revision, instead of requiring bilateral execution. This
 does not waive full prepayment, resource availability, tenant isolation or
 lease expiry, and it must not turn a template selection into signature evidence.
 Traditional contracts remain available. Both paths reuse document editing,
-generation, evidence and lifecycle authority; see
+generation, evidence and lifecycle authority. See
 [`UNDERTAKING_RENTAL.md`](UNDERTAKING_RENTAL.md) for the implementation and
 acceptance checklist. Equal admission authority is a product rule, not an
 independent legal-equivalence certification.
@@ -895,7 +895,7 @@ independent legal-equivalence certification.
 - Desired state is signed and generation-numbered. A stale controller cannot
   silently overwrite a newer deployment.
 - Model artifacts and runtime images are pinned by an exact 64-hexadecimal-digit
-  SHA-256 digest and verified before use; prefix-only digest lookalikes are
+  SHA-256 digest and verified before use. Prefix-only digest lookalikes are
   rejected.
 - Raw prompts and outputs are absent from logs by default.
 - Secrets are referenced through deployment-owned secret stores and delivered
@@ -904,7 +904,7 @@ independent legal-equivalence certification.
   policy, target, prior state, next state and result.
 - Administrative and inference credentials are separate.
 - Production enterprise registration and workspace authority are committed to
-  PostgreSQL; authentication passwords remain owned by the external identity
+  PostgreSQL. Authentication passwords remain owned by the external identity
   provider and are never LunaNexa database fields.
 
 ## 6a. Management-plane deployment contract
@@ -913,29 +913,29 @@ The one-click path accepts only a compact, idempotent model-service intent that
 references a controller-signed catalog template. Templates pin model artifacts
 and runtime images, policy, resource and health profiles, secret references,
 and rollout rules. The management plane expands accepted intent into ordinary
-signed node assignments; nodes never receive the catalog, operator identity,
+signed node assignments. Nodes never receive the catalog, operator identity,
 or management credentials.
 
 One-click deployment is fail-closed. Unapproved models, unverified artifacts or
 images, missing license acceptance, missing secret
 references, incompatible data classes, or insufficient capacity create typed
-preflight blockers rather than partially launching a runtime.
-Evaluation is optional evidence, never a prerequisite for approval or placement;
+preflight blockers instead of partially launching a runtime.
+Evaluation is optional evidence, never a prerequisite for approval or placement.
 the system must not describe an unevaluated model as measured or benchmarked.
 
 The v1 one-click materialization contract keeps stable `s3://bucket/object`
 references. Production nodes resolve them directly against the reviewed
 Moongate S3-compatible HTTPS origin and authenticate with node-local,
 least-privilege SigV4 credentials that are never passed to runtimes. A detached
-signature may have its own reference; an opaque Cosign evidence reference
+signature may have its own reference. An opaque Cosign evidence reference
 resolves to the sibling `<model-object>.sig` object. OCI remains the
 digest-pinned runtime-image transport. Signature objects may contain a detached
 signature or a Sigstore JSON bundle. Controller and node select the Cosign
-verification format from content, not the cache filename; malformed bundles
+verification format from content, not the cache filename. Malformed bundles
 are rejected without falling back to bare-signature verification. Public-key,
 transparency-log and artifact-digest checks remain required. Artifact transfer is
 pull-based by the
-selected node and bound to its live signed assignment; the controller never
+selected node and bound to its live signed assignment. The controller never
 opens an SSH, copy or arbitrary shell channel and does not mount model bytes in
 the production HA profile.
 
@@ -973,21 +973,21 @@ accounting use that choice. Workbench lists use access metadata only.
 The first usable release must demonstrate through the operator UI and APIs:
 
 1. enroll every compute node in the named acceptance inventory without
-   installing a MoonSuite application on any node;
-2. register and verify a licensed model artifact;
-3. deploy it to a selected node and obtain a healthy readiness state;
-4. route a generic request through MoonGate to LunaNexa and stream the result;
-5. meter the request and return a replayable receipt;
+   installing a MoonSuite application on any node.
+2. register and verify a licensed model artifact.
+3. deploy it to a selected node and obtain a healthy readiness state.
+4. route a generic request through MoonGate to LunaNexa and stream the result.
+5. meter the request and return a replayable receipt.
 6. for a profile that claims failover, drain or stop one node and route
-   subsequent eligible work to another explicitly eligible node;
-7. restart the controller and reconcile durable desired state;
+   subsequent eligible work to another explicitly eligible node.
+7. restart the controller and reconcile durable desired state.
 8. prove that public responses and node assignments contain no forbidden
    MoonSuite identifiers or internal secrets.
 
 ### Organization-scoped hosted applications
 
 A deployment-owned client catalog entry may declare `allowed_organization_ids`.
-An omitted field preserves existing availability; an empty list publishes to
+An omitted field preserves existing availability. An empty list publishes to
 no organization. The controller filters catalog responses and rejects handoff
 issue/redemption outside that exact organization list. This does not grant a
 membership, project, lease or model permission. Hosted applications must also
@@ -996,6 +996,6 @@ Application code and documents remain on business hosts, outside managed GPU nod
 Hosted `/user/business/` application launches on the portal's hostname retain
 the current HTTPS ingress origin (443 or 8443), so a signed-in portal session
 continues into the application. Both HTTPS ingress ports share the same
-audience session cookie; existing 8443 cookies are migrated on bootstrap, and
+audience session cookie. Existing 8443 cookies are migrated on bootstrap, and
 logout clears both forms. External client origins remain unchanged, and
 operator/enterprise audiences and organization membership remain separate.

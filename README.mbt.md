@@ -1,5 +1,7 @@
 # LunaNexa
 
+[中文文档](README_CN.md)
+
 The controller and production manifest default to [signed LunaFlux Chat](docs/LUNAFLUX_NODE_ROUTE.md).
 Startup requires an approved node, model, listener and independent verification
 inputs. The only other text profile is signed LunaFlux Responses.
@@ -13,9 +15,9 @@ inputs. The only other text profile is signed LunaFlux Responses.
 
 LunaNexa is a MoonBit-native model-as-a-service and hardware-cluster control
 plane. It sits below provider routing and above the GPU machines so the hardware
-cluster remains an independent execution environment rather than becoming
+cluster remains an independent execution environment instead of becoming
 another MoonSuite deployment target. A node may alternatively enter a governed,
-time-bounded exclusive-user mode; that mode is isolated from managed inference
+time-bounded exclusive-user mode. That mode is isolated from managed inference
 and must complete access revocation and sanitization before the node returns.
 
 ```mermaid
@@ -33,37 +35,37 @@ flowchart LR
 The new delivery target is specified in
 [exclusive-node delivery](docs/EXCLUSIVE_NODE_DELIVERY.md). Its minimum resource
 unit is a whole accelerator node, with atomic multi-node reservations. Default
-IaaS means an exclusive GPU container, not host administration; PaaS and MaaS
+IaaS means an exclusive GPU container, not host administration. PaaS and MaaS
 use the same customer resource allocation. The legacy bare-metal path remains
 available separately. This is an implementation target, not a claim that the
 deployed cluster already passes its acceptance scenarios.
 
 LunaNexa owns:
 
-- node inventory, health and capacity;
-- model artifact registration, licensing metadata and provenance;
-- deployment, placement, rollout, rollback and reconciliation;
-- bounded interactive inference admission, load balancing and failover;
-- runtime adapters for approved model servers;
-- evaluation, performance baselines, quotas, metering and audit events;
+- node inventory, health and capacity.
+- model artifact registration, licensing metadata and provenance.
+- deployment, placement, rollout, rollback and reconciliation.
+- bounded interactive inference admission, load balancing and failover.
+- runtime adapters for approved model servers.
+- evaluation, performance baselines, quotas, metering and audit events.
 - deterministic prewarm, probe, cache, backpressure and transfer-grant policy
-  decisions for an explicitly inventoried, operator-managed fleet;
+  decisions for an explicitly inventoried, operator-managed fleet.
 - organizations, cost centers, projects, budgets, quotas, capacity commitments,
-  rated usage, ledger evidence and versioned digital agreements;
+  rated usage, ledger evidence and versioned digital agreements.
 - public account onboarding through a LunaNexa-operated, open-registration
   Keycloak profile or a deployment-approved enterprise identity provider,
-  self-service individual/company customer records, and organization switching;
+  self-service individual/company customer records, and organization switching.
 - prepaid self-service bare-machine and dedicated-endpoint offers with live
-  capacity, signed quotes, payment settlement, provisioning and compensation;
+  capacity, signed quotes, payment settlement, provisioning and compensation.
 - one Rabbita operator console for models, deployments, nodes, commercial
   governance, qualified-service evidence, jobs and alerts.
 
 LunaNexa does **not** own:
 
-- MoonSuite packs, application workflows or domain concepts;
-- MoonClaw agent execution;
-- MoonGate's provider selection, client compatibility or product authority;
-- MoonDesk orchestration or MoonTown scheduling;
+- MoonSuite packs, application workflows or domain concepts.
+- MoonClaw agent execution.
+- MoonGate's provider selection, client compatibility or product authority.
+- MoonDesk orchestration or MoonTown scheduling.
 - a home-grown model server, object store, container engine or metrics database.
 
 The platform identity profile is documented in
@@ -100,10 +102,10 @@ default, and retained only when an explicit policy permits it.
   approved media runtimes.
 - Persistent infrastructure: a deployment-selected model source (the first
   profile uses `/data/models`), standard OCI registry, PostgreSQL and
-  Prometheus-compatible telemetry rather than new Luna products.
+  Prometheus-compatible telemetry instead of new Luna products.
 
 The initial production profile deliberately has no batch-job subsystem and no
-autoscaling. The legacy host-access directive names one subject and one node;
+autoscaling. The legacy host-access directive names one subject and one node.
 it does not limit an order to one node. The new delivery reservation owns the
 whole selected node set. Assigned nodes prepare only the required approved
 models, while verified idle public caches follow a separate retention policy.
@@ -167,18 +169,18 @@ mTLS, container-engine, DGX, thermal and human-approval claims explicitly false.
 Native executables live in `cmd/control`, `cmd/node`, `cmd/lease-helper`,
 `cmd/lease-helper-client`, `cmd/cli`, `cmd/benchmark`, `cmd/evidence`,
 `cmd/recovery`, and `cmd/qr-trial`. The QR generator produces a printable
-guest trial SVG from the public enterprise URL; see the
+guest trial SVG from the public enterprise URL. See the
 [guest Wi-Fi QR trial guide](docs/QR_TRIAL.md). The Rabbita operator site
-lives in `cmd/console`; the enterprise portal lives in `cmd/enterprise`, with
+lives in `cmd/console`. The enterprise portal lives in `cmd/enterprise`, with
 the same-site WebIDE in `cmd/workbench` and a one-click, provider-neutral
 handoff into an administrator-approved desktop WebIDE. All surfaces consume one
 central API and shared contracts. See the
 [enterprise portal guide](docs/ENTERPRISE_PORTAL.md) and
 [workspace guide](docs/WORKSPACES.md). The approved WebIDE catalog can expose
 personal MoonDesk, MoonRobo and MoonTown workspaces alongside delivery-bound
-ComfyUI; each product remains a separate application in its own pinned image. Lepusa
+ComfyUI. Each product remains a separate application in its own pinned image. Lepusa
 packages the same centrally
-hosted interfaces as two downloadable macOS apps—Operator and Enterprise—using
+hosted interfaces as two downloadable macOS apps (Operator and Enterprise) using
 the release workflow in [the macOS desktop guide](docs/MACOS_DESKTOP.md).
 The initial scoped editor client lives in `extensions/vscode`.
 The controller requires deployment-provided secret
@@ -189,7 +191,7 @@ its own hashed-at-rest node credential.
 The repository also includes **LunaFide**, a deterministic, ephemeral
 qualified-service test double under `testsupport/lunafide` with a native JSONL
 scenario runner in `cmd/lunafide`. It is deliberately marked `TestOnly` and
-`production_ready=false`; it is never a substitute for approved identity,
+`production_ready=false`. It is never a substitute for approved identity,
 signature, payment or tax-invoice providers.
 
 ## Documents

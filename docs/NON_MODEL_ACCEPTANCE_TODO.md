@@ -25,31 +25,31 @@ Primary evidence: `PUBLIC_HTTP_TRANSITION.md`,
 `PLATFORM_ACCEPTANCE_FOLLOWUP.md`, `LEASE_HELPER_ACCEPTANCE_20260915.md`,
 `INFERENCE_BILLING_FAILURE_ACCEPTANCE.md`, `REGISTRY_WRITE_FAILURE_ACCEPTANCE.md`.
 Detailed signed-test organization/order receipts are retained in the operator
-workspace `/Users/kq/Workspace/aigc-spark-preflight`; they are not public-provider
+workspace `/Users/kq/Workspace/aigc-spark-preflight`. They are not public-provider
 or physical-hardware evidence.
 
 ## Ordered remaining work
 
 - [ ] Isolate public 5005/5006 reachability without bypassing browser safety.
-  Management LAN returns 200; workstation proxy returns 503; no-proxy traffic
+  Management LAN returns 200. Workstation proxy returns 503. No-proxy traffic
   still routes through utun4 and receives empty replies. Root cause is not yet
   established. No global proxy/VPN mutation is authorized by this checklist.
 - [ ] Verify real self-registration and user-facing identity lifecycle, then
   authenticated organization/resource-grant → launch → reopen/download clicks.
   Preserve MFA, roles, quotas and private/commercial admission distinctions.
   The real self-registration form protocol, MFA and logout replay checks passed
-  through SSH transport on 2026-09-16; rendered/public-network steps remain open.
+  through SSH transport on 2026-09-16. Rendered/public-network steps remain open.
   Live realm inspection found registration enabled but verifyEmail=false,
   resetPasswordAllowed=false and no SMTP host/from/credentials configured.
   This differs from the repository's verified-email profile. SMTP provisioning
-  and a designated test mailbox are required for real email/recovery acceptance;
+  and a designated test mailbox are required for real email/recovery acceptance.
   do not blindly enable mail-dependent gates or claim those paths tested.
-- [x] Test logout bearer revocation against the controller directly, not merely
-  the deleted gateway cookie. Real password/MFA login issued one session;
+- [x] Test logout bearer revocation against the controller directly, not only
+  the deleted gateway cookie. Real password/MFA login issued one session.
   controller-direct `/v1/auth/self` returned 200 before gateway logout and
   401 for the exact same bearer afterwards. See `PUBLIC_HTTP_TRANSITION.md`.
 - [ ] Provide usable TEST ONLY checkout/terms fixtures and exercise the rendered
-  commercial path; preserve the signed-callback amount/replay checks.
+  commercial path. Preserve the signed-callback amount/replay checks.
 - [ ] Reconcile source/deployed versions: registry staged persistence and
   inference rollback changes are locally tested but not yet rolled into the
   isolated controller. Preserve backup/reader compatibility constraints.
@@ -61,7 +61,7 @@ or physical-hardware evidence.
   now pass with warning 73 enabled and no exclusions. Local process kill/restart
   recovery also passed after fixing procfs failure blocking the node heartbeat.
   The complete repository release gate also passed, including four-node local
-  simulation, evidence export and browser bundles; see
+  simulation, evidence export and browser bundles. See
   `NON_MODEL_SOURCE_GATE_20260916.md`. These are not physical-cluster or final
   deployed-journey acceptance. No blanket warning suppression was used.
 - [ ] Complete scoped browser responsive/accessibility/error-state checks and
@@ -75,6 +75,6 @@ or physical-hardware evidence.
 ARM64/CUDA/SM121 ABI, model loading/real generation, quality, performance,
 memory and two-Spark communication remain pending real hardware. x86 compute
 may validate platform workflow but must continue reporting its true inventory.
-Model downloads are separately monitored every 30 minutes; partial files and
+Model downloads are separately monitored every 30 minutes. Partial files and
 cached recipes are not runtime qualification, and their monitoring must not
 restart healthy downloads or interrupt this platform campaign.

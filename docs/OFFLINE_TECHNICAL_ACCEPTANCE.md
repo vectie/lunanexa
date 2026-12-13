@@ -14,7 +14,7 @@ A genuine active PlatformOperator browser session may POST
 `expected_generation`, `waiver_id`, `authority_target_ref`, `grant_id`,
 `expires_unix_ms`, `user_authorization_ref`, and `reason`. Static operator tokens
 are insufficient. The server constructs the immutable waiver and records the
-operator account, subject and non-secret session ID; no bearer token is stored.
+operator account, subject and non-secret session ID. No bearer token is stored.
 
 The order must have a zero-valued immutable quote, the exact service
 `technical-workspace-acceptance`, a `technical-acceptance-` organization and
@@ -36,16 +36,16 @@ Normal dispatcher activation and reversal then operate on the exact lease.
 Activation rechecks scope, identity, grant, binding and expiry. If any technical
 authorization becomes invalid while work is pending, the executor first revokes
 the exact bound lease (including crash-created active access), then persists a
-rejected authority result; the order can be cancelled/expired. Reversal remains
+rejected authority result. The order can be cancelled/expired. Reversal remains
 available after the scope, identity or grant expires. A reserved technical target
-cannot be reused by another commercial order; snapshot restoration checks these
+cannot be reused by another commercial order. Snapshot restoration checks these
 bindings as well.
 
 The one-off `scripts/qualify-offline-technical-waiver.mbtx` driver records actual
 OIDC `false → true → false` access and actual dispatcher activation/reversal.
 It never manufactures payment/signature/invoice artifacts or calls inference.
 Run its phases only for the explicitly named dedicated test identity. Retain
-the order and audit records; revoke its grant, workspace user and platform
+the order and audit records. Revoke its grant, workspace user and platform
 account, delete the exact temporary IdP identity and credentials, and confirm
 the old browser session returns HTTP 401 when finished. The current membership
 API is create-only: retain that inert membership as an audit record rather

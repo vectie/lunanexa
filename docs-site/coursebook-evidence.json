@@ -10,276 +10,276 @@
     {
       "id": "glm-api",
       "path": "docs/GLM_API_QUICKSTART.md",
-      "source_snapshot_commit": "ddb252120067a3547b937e5ca9e3d9ffbe9347f1",
-      "digest": "sha256:07386026ad30197eb950615735a2901d0c63ee8a865d78de9a46ec2e3a13deee",
+      "source_snapshot_commit": "ab3905643f2efd0e426a56659023817af7ecd0f6",
+      "digest": "sha256:377050ec4dc0ce2c6703878ca12cb312ac05656d5649738df6dcf2c7a38bd6c5",
       "kind": "client-guide",
       "public": true
     },
     {
       "id": "readme",
       "path": "README.mbt.md",
-      "digest": "sha256:376defa6ca0545192e12a69298a57aa7f020acf5adb54036c22e8c3925708498",
+      "digest": "sha256:7be30b839f32a9f1376e0bf28e3d02d30383f69d814ae42fcc3ada8e863b93f5",
       "kind": "overview",
       "public": true
     },
     {
       "id": "product-contract",
       "path": "docs/PRODUCT_CONTRACT.md",
-      "digest": "sha256:8e9abf140845e4170c8098146f61400177577ca24b36a8d1b7a12469f9547d4b",
+      "digest": "sha256:f2986d24f3ebe9e501a7a351cea26ef9e34b3f010d5e5df664c907803fab2586",
       "kind": "product-contract",
       "public": true
     },
     {
       "id": "architecture",
       "path": "docs/ARCHITECTURE.md",
-      "digest": "sha256:fadba9f0f05a86198e8ef0ef449bf0fded8932cc0e43b1a36da7319a013abdec",
+      "digest": "sha256:b3d63d62192e933a0dd85da68824e32a1d4f228fcd57fffe0f99a5c018bf83b4",
       "kind": "architecture",
       "public": true
     },
     {
       "id": "implementation-status",
       "path": "docs/IMPLEMENTATION_STATUS.md",
-      "digest": "sha256:021f063d755f11d19c8f2974a9c92e94e9ca5c6b821f6a9a7bd1a66ea1cdc29b",
+      "digest": "sha256:523bcf5903c0e542f2cb05550cd7bd900901594289cc2157bbde122be365f140",
       "kind": "readiness",
       "public": true
     },
     {
       "id": "deployment",
       "path": "docs/DEPLOYMENT.md",
-      "digest": "sha256:946a69f8faac2f76d8e57402d7feb65cb86fe9ce74caa15cb7b85d5ca8bff88e",
+      "digest": "sha256:487ba92d808934e17755d6254619604ceed927287bca3ef632723f7d51cf265b",
       "kind": "deployment",
       "public": true
     },
     {
       "id": "hosted-api-contract",
       "path": "docs/PRODUCT_CONTRACT.md",
-      "source_snapshot_commit": "b08b73c6a780dfbfb085876ec6acad0f53eac077",
-      "digest": "sha256:25c9ff7cc99c920b21bdc39b98a7a3e356b468ccfacf41c123ea4934cda49e01",
+      "source_snapshot_commit": "ab3905643f2efd0e426a56659023817af7ecd0f6",
+      "digest": "sha256:f2986d24f3ebe9e501a7a351cea26ef9e34b3f010d5e5df664c907803fab2586",
       "kind": "product-contract",
       "public": true
     },
     {
       "id": "hosted-api-deployment",
       "path": "docs/DEPLOYMENT.md",
-      "source_snapshot_commit": "b08b73c6a780dfbfb085876ec6acad0f53eac077",
-      "digest": "sha256:2c38b4cd4c976fa54b92b5f5a6fb4561679288ef4af0bf047e2916805011a941",
+      "source_snapshot_commit": "ab3905643f2efd0e426a56659023817af7ecd0f6",
+      "digest": "sha256:487ba92d808934e17755d6254619604ceed927287bca3ef632723f7d51cf265b",
       "kind": "deployment",
       "public": true
     },
     {
       "id": "platform-identity",
       "path": "docs/PLATFORM_IDENTITY.md",
-      "digest": "sha256:9f1ff8aae6ad170698e13076ee9a3dbfa86c65dc458a6510418bd8ddf2c849f2",
+      "digest": "sha256:c0c7569b848bc8df01386405ce24752bb9b8a75859d27b9254fdcfadcda1af49",
       "kind": "identity-deployment",
       "public": true
     },
     {
       "id": "operations",
       "path": "docs/OPERATIONS.md",
-      "digest": "sha256:11fa522d84849679b3670d6649cfcf62df77b10c892fb97e5555dff2f017f92b",
+      "digest": "sha256:03356e3c33fcd35a8547cf2a9e05a04271246e0c7ac8bfa245d548802d909137",
       "kind": "operations",
       "public": true
     },
     {
       "id": "operations-commerce-guide",
       "path": "docs/OPERATIONS_COMMERCE_ACCESS_AND_GUIDE.md",
-      "digest": "sha256:e57d600c72cc34805f9562d235560bcdcb6faf5e74b38fc3c27459edfa4bc2b6",
+      "digest": "sha256:81531ac816876b18901fa666a4b8a6e1a47e19cc78a2feb47b0035262bb3c7f4",
       "kind": "operations-and-guide-contract",
       "public": true
     },
     {
       "id": "recovery",
       "path": "docs/RECOVERY_RUNBOOK.md",
-      "digest": "sha256:0d25533d813fa1b5303e9e500528ecc523e391b83851dae4db1600d8da65d361",
+      "digest": "sha256:4a1dd8c95d9b075eaccdbcd92b3897b1f4ea3e006e6d5aa6929515ccf5bc1ef8",
       "kind": "recovery",
       "public": true
     },
     {
       "id": "security",
       "path": "docs/SECURITY_OPERATIONS.md",
-      "digest": "sha256:6446246bd965f4994adad4c5197813dfe1fc44ee509eaa93db3a8c580b42d73f",
+      "digest": "sha256:884d9eb3eeb0f97393ab8922f1144fcd157699eb432136174f5f209f934e14ce",
       "kind": "security",
       "public": true
     },
     {
       "id": "management-plane",
       "path": "docs/MANAGEMENT_PLANE.md",
-      "digest": "sha256:36758773c79f133159c0f03e7278f4bdbb01ef6db1faf48ba083e11b895bcd02",
+      "digest": "sha256:08fe8a99dc0d2a8f17d0bf7833ae6be5b22fb040a6bace4553aab3955dacb532",
       "kind": "model-service-management",
       "public": true
     },
     {
       "id": "workspaces",
       "path": "docs/WORKSPACES.md",
-      "digest": "sha256:c88addb1c7ce7456519192ec23d621f6df7531fdac04f5ea148707dd81891925",
+      "digest": "sha256:ce4f2f39b847e80268b36111db277957b0b184e3fdbecf480c4f9cb3bcc079bf",
       "kind": "workspace-authority",
       "public": true
     },
     {
       "id": "client-integration",
       "path": "docs/CLIENT_INTEGRATION.md",
-      "digest": "sha256:88fb17fe09de180c3721ebf17038b7293bd46bf1d678ee8491d67edbbb95fc21",
+      "digest": "sha256:abdd720584a268dd4301af413a916c98eb5e1c28f1e21586f3ba383aa2411bf0",
       "kind": "client-contract",
       "public": true
     },
     {
       "id": "database",
       "path": "docs/DATABASE.md",
-      "digest": "sha256:e0efd9f807352cc5ba8ee67762073acff1bdce10c18270329d8e7a76f133bacc",
+      "digest": "sha256:6f3c41492d138f850b2098ec8302a8abb75d9a29bf93db19c6519f590014a6c8",
       "kind": "database",
       "public": true
     },
     {
       "id": "production-readiness",
       "path": "docs/PRODUCTION_READINESS.md",
-      "digest": "sha256:559222db322567ce914e328c78b50a8b58a65952503d4a5a19643e95b448d2d1",
+      "digest": "sha256:f0c6d3f1e21854edd888c39c1a64e8b9f5efe345b5823b7dd098d1976671ad8e",
       "kind": "production-readiness",
       "public": true
     },
     {
       "id": "ui-production-validation",
       "path": "docs/UI_PRODUCTION_VALIDATION_50_SCENARIOS.md",
-      "digest": "sha256:e851b4a5d6ba1abeca90d28a092547c0b9614976dd4856de37e69a324b2c4a8b",
+      "digest": "sha256:edb10b9f1e8b77aad7ff23424457447fceb46ad4955e9d3bbc3834e2e54c7aab",
       "kind": "ui-acceptance-ledger",
       "public": true
     },
     {
       "id": "future-expansion",
       "path": "docs/FUTURE_EXPANSION_PLAN.md",
-      "digest": "sha256:de9e8c4e8f2a0c881c784bf7529dd0b6ade24735acb93b5e2063628d293c9127",
+      "digest": "sha256:6bf6125ec4cd9b59339db10ad3f9c5cf7b21b7b1f8acc6b10b374f8b474ec43e",
       "kind": "product-roadmap",
       "public": true
     },
     {
       "id": "simulation",
       "path": "docs/SIMULATION.md",
-      "digest": "sha256:c3a0f1f6bdc9be1d3c1ee22efffe6d29ab1b14617b990531c35f991b1a83e045",
+      "digest": "sha256:35c76631f8fda7e84d609924a6fba4f628b3fc488fc93885892351a1ffe1ebae",
       "kind": "simulation",
       "public": true
     },
     {
       "id": "workspace-http",
       "path": "api/workspace_http.mbt",
-      "digest": "sha256:2032bba57e2022274f2b128f3396981321dedaf5b329c3cffc0246a7261f3e33",
+      "digest": "sha256:2d11101eb07cacc706994e6179d7da420cabddd70606d500a1157790d17f38b9",
       "kind": "implementation",
       "public": true
     },
     {
       "id": "api-server",
       "path": "api/server.mbt",
-      "digest": "sha256:42f451c406c1d0cc3a91819b654850fbda89f599117bed6e131ab53941ebeb7a",
+      "digest": "sha256:68ad3ece4a5b7e2c2be74b4761995df06d4d2ed5f2dc82b698cf34a38d42e53e",
       "kind": "implementation",
       "public": true
     },
     {
       "id": "release-gate",
       "path": "scripts/release-gate.sh",
-      "digest": "sha256:bdbaedd29b092fd6bc08a1631752135068902f619d2688872d9518d515da8220",
+      "digest": "sha256:c5739ef92ea10d507d8a4cbf4641617464a113f75c7dc9bf9bc5298ae0ff3cb5",
       "kind": "acceptance-script",
       "public": true
     },
     {
       "id": "ascend-temporary-compute",
       "path": "docs/ASCEND_310P3_TEMPORARY_COMPUTE.md",
-      "digest": "sha256:e1cba097d1620b79479d59e290f03b6bf0218f253ccadbab6c85535696ab0e38",
+      "digest": "sha256:929fb85d4a32db323ada9875036e79b9c2f28ae1c319925179c9ba907f00673b",
       "kind": "hardware-qualification",
       "public": true
     },
     {
       "id": "lunaflux-qualification",
       "path": "docs/LUNAFLUX_RUNTIME_QUALIFICATION.md",
-      "digest": "sha256:de88fca9c2fd749b3142da0dc1ab7e94dd50a5da88b44a04423a107c184c9a4b",
+      "digest": "sha256:7af4303492b5a02a9e90d45d24ed973bc4a236d700d7af6b2fcf229bb80752ac",
       "kind": "runtime-qualification",
       "public": true
     },
     {
       "id": "dgx-qualification",
       "path": "deploy/dgx-spark/README.md",
-      "digest": "sha256:1d2c2fc764f88050932b14a9486eca7f48282a304e808d7939d3e98d5a2aa7bc",
+      "digest": "sha256:e355ae4ae91801ba86a09c8275d91eb06b7c5489d267f102d3be005095922a7b",
       "kind": "runtime-qualification",
       "public": true
     },
     {
       "id": "exclusive-node-leases",
       "path": "docs/EXCLUSIVE_NODE_LEASES.md",
-      "digest": "sha256:dde3a3b87ede5e3bbf871fd9e805061c02c057360f16aa6beb9dbb64588ed11f",
+      "digest": "sha256:8e04b7ce6a78d5526c0f684e422f67678f44bcd467e32c8e64593272dec631fd",
       "kind": "exclusive-lease-authority",
       "public": true
     },
     {
       "id": "exclusive-lease-use-cases",
       "path": "docs/EXCLUSIVE_LEASE_USE_CASES.md",
-      "digest": "sha256:a00459aeabc145ff23734acc8c989637b546682cb9ef637e075ef17a6d09f535",
+      "digest": "sha256:9b5dee395141929aca0a84f6e8fc5aee8c2b4d21235c9a1d57d30a2061f91c43",
       "kind": "exclusive-lease-acceptance",
       "public": true
     },
     {
       "id": "portal-plan",
       "path": "docs/PLAN.md",
-      "digest": "sha256:5e350a1c1402b8d34f15db728a5d46ae384003d9a39ee57f935b1021c482b2aa",
+      "digest": "sha256:81bffed574479f8cf7bc5c5bc67a95d9802c5ff5e271ef7aa101e949dfef06f5",
       "kind": "content-review-source",
       "public": true
     },
     {
       "id": "unified-model-services",
       "path": "docs/UNIFIED_MODEL_SERVICES.md",
-      "digest": "sha256:5931ee69528ef4a315404874feb2cbf952b27d94bd9263e69b63e5d941b35d7f",
+      "digest": "sha256:7efbd958a17c96e6b405b51a7a2cfdbcb7d4fe55a6860dd6d2d05575e1492800",
       "kind": "content-review-source",
       "public": true
     },
     {
       "id": "glm-startup",
       "path": "docs/GLM_STARTUP.md",
-      "digest": "sha256:56631dc1a560294fd4afb2a37a684d7e25fc615c8357d7357ed2197d68992430",
+      "digest": "sha256:d34b486e8f9fd0ae18d97e1b7f6a09a784f9f4f8006137655dce3c4c924e92a0",
       "kind": "content-review-source",
       "public": true
     },
     {
       "id": "glm-cutover",
       "path": "docs/GLM_LUNAFLUX_CUTOVER.md",
-      "digest": "sha256:a6bd0a9c4a7091c30baf4bd214fe36d551d2e7e25e65283b56382833ec39b9af",
+      "digest": "sha256:93e33e72f3b5395174cfe5aa4922bdf3a62ea4331224cda9f6c5aa4d43758353",
       "kind": "content-review-source",
       "public": true
     },
     {
       "id": "settings-authority",
       "path": "docs/SETTINGS_AUTHORITY.md",
-      "digest": "sha256:95b2023daefc82dd98ba4ffe938d7f5c7c6c5647f45796ec4705883da1ac1fe5",
+      "digest": "sha256:6ff892c9a0051d7d16e065d836c1a33fd50620c4ba97dcdb38d7a009f508dd4d",
       "kind": "content-review-source",
       "public": true
     },
     {
       "id": "public-native-video",
       "path": "docs/deploy/comfyui-public-h3-demo.md",
-      "digest": "sha256:38e1454f55c836dc8f4b8ee1adede4acf5ce1ff1da57a137546466cf0b87a609",
+      "digest": "sha256:6f6c3fe693de4afda2ce500ea4845d6ae13685a1320ff1125023fa685fcce64c",
       "kind": "content-review-source",
       "public": true
     },
     {
       "id": "personal-video-workflow",
       "path": "docs/deploy/comfyui-h3-workflow.md",
-      "digest": "sha256:4cf0b3e130b79858af033863b21aadbc5f28de8e0d74ca155dc90a624a62b044",
+      "digest": "sha256:8bcbf2d9dbf5f484a2d86994829499ba36ef118faf25a96814b50f8b07577515",
       "kind": "content-review-source",
       "public": true
     },
     {
       "id": "shared-workspace-storage",
       "path": "docs/deploy/shared-workspace-storage.md",
-      "digest": "sha256:52ab99d65057f07857b65b4a6b656d485c94d87f5fa3cf13a978882b4dd5bfde",
+      "digest": "sha256:493b72a938718a634d97c4fb811d47d3463fab8c57e1b3386d659c7477555c7f",
       "kind": "content-review-source",
       "public": true
     },
     {
       "id": "workspace-storage-authority",
       "path": "docs/deploy/workspace-shared-storage.md",
-      "digest": "sha256:b251588c2eab561ea5545a8c99e34624c993335b1e0e0d0452bbc3a0bc4678c4",
+      "digest": "sha256:96beba2358687bf3ef81797aec63373883bc8ac76948df72a5bedb94033e3dc7",
       "kind": "content-review-source",
       "public": true
     },
     {
       "id": "contact-registration",
       "path": "cmd/identity-gateway/registration.mbt",
-      "digest": "sha256:17b68dc18e01d7b5218fba97e4b7065799b6f78d17fb6e8ee96d9d1644f4eadf",
+      "digest": "sha256:07a7b4d752664cd622555c8f9a6e31a0ab36ece367bcfe58d3dbb77a8415a906",
       "kind": "content-review-source",
       "public": true
     },
@@ -307,42 +307,42 @@
     {
       "id": "portal-applications",
       "path": "ui/enterprise/applications.mbt",
-      "digest": "sha256:877cce7d0b2030d388979a0b2b0a3159e159e930ccdcbc64aaac8d47e31bf01a",
+      "digest": "sha256:4495f3ae101857017462a6eff8310368623d93e50019ab29016616ab8a625be1",
       "kind": "content-review-source",
       "public": true
     },
     {
       "id": "portal-navigation",
       "path": "ui/enterprise/enterprise.mbt",
-      "digest": "sha256:cf30eafd9c268cc5ab5b7dede3c61fabb5e0f738e898ab8c084bd5e8a6c61765",
+      "digest": "sha256:c7d85b23568e4722b8cbfaaa79243c5c799d7bf90e96caaf76b98d3f0cbd59eb",
       "kind": "content-review-source",
       "public": true
     },
     {
       "id": "console-ui",
       "path": "ui/console.mbt",
-      "digest": "sha256:8fe786669dfb76bc282e365036fb41e9d1c7edc83e01e9f4076c0ca62d1be95d",
+      "digest": "sha256:8cbd5210fe622ac861784cedf0820c33aed8f0f402cb71d90562e8ffca68ab2b",
       "kind": "content-review-source",
       "public": true
     },
     {
       "id": "model-services-api",
       "path": "api/model_services.mbt",
-      "digest": "sha256:b575926c9d52f5bd46d536b9cb2fbe99f654f9b76ace1cb88a774671be9e7996",
+      "digest": "sha256:5379aa6926ef6fda42d64eb48d60d9b9f7248fc4ac515a1752dd9c9f619d6bf3",
       "kind": "content-review-source",
       "public": true
     },
     {
       "id": "model-service-readiness-tests",
       "path": "api/model_service_readiness_wbtest.mbt",
-      "digest": "sha256:4c2b936c40b3710d3ac0fcd0376f06ef058d5e5c4a020bc34f1dd5179ed2e15a",
+      "digest": "sha256:13f5a5a9ccf7c353b8a029e6f022ce9ef214e1023f635fb7f862b17347767588",
       "kind": "content-review-source",
       "public": true
     },
     {
       "id": "artifact-materializer",
       "path": "node/artifact_materializer.mbt",
-      "digest": "sha256:ac619649808e0dbad07bcaa9a07b918707c7dbc8f8836ac82cd138fbb3cf957b",
+      "digest": "sha256:5ed8cdd5fd53a76fc79c75f742ca73583cfa5bcbd956899776d1ca0f4ab0d104",
       "kind": "content-review-source",
       "public": true
     },
@@ -363,14 +363,14 @@
     {
       "id": "content-audit",
       "path": "docs/COURSEBOOK_CONTENT_AUDIT_20261110.md",
-      "digest": "sha256:71dc142a83d4aacec37c89780d5a24b98bd8fac2ca20e06c51994b23a33213ec",
+      "digest": "sha256:2283863d6d1662d705573fc09f81e1a227c1b5ab9d2ccc8a4f4cd2fc4b4b2371",
       "kind": "content-review-source",
       "public": true
     },
     {
       "id": "ui-action-ledger",
       "path": "docs-site/coursebook-actions.json",
-      "digest": "sha256:a68ca535e290696fedd3699b5756dab3742de9517edad2672a0cf2a6ce0b0133",
+      "digest": "sha256:89517ef194c4b4dc50d471a30e636b1dbd0aadf7706822be0da2ae3c796e69ff",
       "kind": "content-review-source",
       "public": true
     },
@@ -379,7 +379,7 @@
       "path": "docs/AI_FOUNDATIONS.md",
       "kind": "educational-curriculum",
       "public": true,
-      "digest": "sha256:6ec3d007df1af1dc8786248af7faa43075c24a0588e6578f8570fb3668afe110"
+      "digest": "sha256:c31102fa17417293ba979cddb3ae542579ff3c5555117265e73cdb566cb2e40b"
     },
     {
       "id": "lecture-authoring",
@@ -393,7 +393,7 @@
       "path": "docs/AI_TEACHING_DESIGN_REFERENCES_20261110.md",
       "kind": "classroom-design",
       "public": true,
-      "digest": "sha256:14a48c82e1b54444c929ad5ef7e347885cea38e3f7de3b7ab8f8b0d9de6a1486"
+      "digest": "sha256:b63ceeb3cd5f8f97b583edba05ddf35db11ed85246af75b9b1d425975b0abcbe"
     },
     {
       "id": "lecture-studio",
@@ -414,14 +414,14 @@
       "path": "docs-site/lecture.js",
       "kind": "classroom-design",
       "public": true,
-      "digest": "sha256:6515f8f8370b6175d89065ae9e541ba3d1809b940c8a17f168eafc3583c58be4"
+      "digest": "sha256:9bbd6dff052031ab4a961a963de513c42fb82c93da230a8c22fb94438a024d1d"
     },
     {
       "id": "lecture-beginner-review",
       "path": "docs/AI_BEGINNER_WALKTHROUGH_20261111.md",
       "kind": "classroom-design",
       "public": true,
-      "digest": "sha256:a113d5e840755c7625bd69297794383f812eb1152eaddf69d40fd8ef953a37e9"
+      "digest": "sha256:41953195c4b0c9bc0502eab8397e3c01402848fae66219eca9295249c594f8c0"
     },
     {
       "id": "lecture-rehearsal",
@@ -805,7 +805,7 @@
   ],
   "content_review": {
     "reviewed_at": "2026-11-16T11:39:32Z",
-    "source_snapshot_commit": "5317e9cc0300fd558a375094c075b69a782c9212",
+    "source_snapshot_commit": "ab3905643f2efd0e426a56659023817af7ecd0f6",
     "report_source_id": "content-audit",
     "pages": [
       {

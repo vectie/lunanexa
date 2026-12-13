@@ -24,32 +24,32 @@ template version and requires a fresh slot and visual audit.
 ## Page system and typography
 
 - One portrait A4 section: 11905 x 16840 DXA.
-- One column; the source does not explicitly store page-margin elements, so
+- One column. The source does not explicitly store page-margin elements, so
   inherited application behavior is part of the reference-render evidence and
-  is unresolved rather than guessed.
+  is unresolved instead of guessed.
 - Default linked header/footer parts are present but empty.
-- The body is predominantly `仿宋_GB2312` at 16 pt; tables use
+- The body is predominantly `仿宋_GB2312` at 16 pt. Tables use
   `仿宋_GB2312` at 12 pt. Section headings use `黑体` at 16 pt. The title uses
   `方正小标宋简体` at 26 pt.
 - The document uses extensive direct formatting. The generator must preserve
-  it rather than normalizing styles.
+  it instead of normalizing styles.
 
 ## Packet structure
 
 The one source contains seven long-horizon forms:
 
-1. master equipment lease;
-2. compute lease reservation application and operator review;
-3. access opening/closure confirmation;
-4. violation notice;
-5. damage assessment and compensation notice;
-6. lease settlement confirmation;
+1. master equipment lease.
+2. compute lease reservation application and operator review.
+3. access opening/closure confirmation.
+4. violation notice.
+5. damage assessment and compensation notice.
+6. lease settlement confirmation.
 7. early termination application and operator review.
 
 The authoritative typed field inventory and OOXML locators are exported by
 `contractdoc.youthpolicy_remote_lease_manifest()`. A packet activates only the
 forms required for its current lifecycle task. A later form creates a new
-confirmed packet revision; it does not rewrite an earlier generated artifact.
+confirmed packet revision. It does not rewrite an earlier generated artifact.
 
 ## Collection and no-invention rules
 
@@ -58,13 +58,13 @@ confirmed packet revision; it does not rewrite an earlier generated artifact.
   manager/operator, or LunaNexa-linked authority. Offline-only slots never
   enter packet state.
 - Persisted assignments retain field ID, value, owner, actor, source reference,
-  and update time; audit events continue to omit the value itself.
+  and update time. Audit events continue to omit the value itself.
 - Customer and operator UIs edit the same revision and show a MoonLeaf scene
   from the authoritative DOCX side by side with their form. Each UI renders only its
-  own party's inputs; the other participant's controls are not present.
+  own party's inputs. The other participant's controls are not present.
 - Missing required values block confirmation and generation.
 - Choices accept only options printed in the source document.
-- Money-in-words fields are collected explicitly; LunaNexa does not invent or
+- Money-in-words fields are collected explicitly. LunaNexa does not invent or
   calculate their legal wording.
 - Signatures, seals, and the access initial password are completed offline.
   They are never stored in contract packet state.
@@ -99,15 +99,15 @@ SHA-256 exactly:
 
 Before a DOCX/PDF pair is released:
 
-1. verify source digest and all declared locator preconditions;
+1. verify source digest and all declared locator preconditions.
 2. verify the internal marker-copy digest, replace every marker, reject any
-   remaining marker, and preserve all package parts above byte-for-byte;
-3. reopen the result with MoonLeaf and reject active content or structural loss;
+   remaining marker, and preserve all package parts above byte-for-byte.
+3. reopen the result with MoonLeaf and reject active content or structural loss.
 4. use MoonLeaf to render the DOCX to PDF and all 18 page images with the
-   approved production Chinese font set;
-5. compare reference/final page geometry and inspect every final page at 100%;
+   approved production Chinese font set.
+5. compare reference/final page geometry and inspect every final page at 100%.
 6. reject missing glyphs, unexpected page-count change, clipping, overflow,
-   moved tables, modified recurring furniture, or unexplained pixel changes;
+   moved tables, modified recurring furniture, or unexplained pixel changes.
 7. bind DOCX, PDF, page images, source digest, value digest, and renderer
    receipt into one generation result.
 
@@ -119,13 +119,13 @@ pagination oracle and is not permission to release substituted fonts: the
 production DOCX/PDF worker must still use the approved exact font set and pass
 the retained page-image fidelity gate.
 
-The source omits `w:pgMar`; the verified WPS reference applies 1440-twip
+The source omits `w:pgMar`. The verified WPS reference applies 1440-twip
 top/bottom margins and 1800-twip left/right margins. The MoonLeaf preview uses
 that same explicit profile and the resulting 8305-twip content width. Literal
 multi-space runs are preserved, justified Chinese lines use inter-character
 spacing, and source kerning remains enabled. The source contains no explicit
 run-level character-spacing or character-scale override, so none is added.
-The typed renderer evidence must identify MoonLeaf; another office engine is
+The typed renderer evidence must identify MoonLeaf. Another office engine is
 not an allowed compatibility fallback.
 
 For controller-free demos, LunaNexa checks in a field-free MoonLeaf scene built
@@ -136,5 +136,5 @@ are restricted by the same typed role ownership rules as the live API.
 
 The marker copy is never a customer artifact and must never be sent to the
 renderer before every marker has been replaced. Its visible markers expand the
-source to 18 pages; a completed contract that does not return to the source's
+source to 18 pages. A completed contract that does not return to the source's
 18-page count fails the release gate.

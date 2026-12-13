@@ -5172,7 +5172,7 @@ function $_mb_447() {
   $_mb_212($_mb_218, "match", [english, $_mb_215("RegExp", [$_mb_209("Registration creates an identity, not machine access"), $_mb_209("")])]);
   $_mb_212($_mb_218, "match", [chinese, $_mb_215("RegExp", [$_mb_209("注册只建立身份，不自动授予机器访问权"), $_mb_209("")])]);
   $_mb_212($_mb_218, "match", [english, $_mb_215("RegExp", [$_mb_209("do not certify"), $_mb_209("")])]);
-  $_mb_212($_mb_218, "match", [chinese, $_mb_215("RegExp", [$_mb_209("不代表某一安装环境已通过"), $_mb_209("")])]);
+  $_mb_212($_mb_218, "match", [chinese, $_mb_215("RegExp", [$_mb_209("并不说明某一安装环境已通过"), $_mb_209("")])]);
   return $_mb_383();
 }
 function $_mb_448(_cont, _state) {

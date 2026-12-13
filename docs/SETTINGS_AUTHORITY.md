@@ -28,16 +28,16 @@ values, or values beyond hard ceilings.
 
 Settings are startup configuration, not a mutable public API. Roll the
 controller and all four node agents after changing the ConfigMap. Use one
-generation across them; do not run nodes with a different policy document.
+generation across them. Do not run nodes with a different policy document.
 The legacy `LUNANEXA_ADMISSION_CAPACITY` and
 `LUNANEXA_RUNTIME_CONCURRENCY` variables are accepted only when
 `LUNANEXA_ADMIN_SETTINGS_PATH` is absent, for migration of older deployments.
 
 `scheduler.runtime_concurrency: 0` means no extra execution semaphore and is the
-new default; it does not disable durable total-request admission or runtime
+new default. It does not disable durable total-request admission or runtime
 memory protection. Positive values are explicit operator execution caps, not
 hardware-capacity measurements. Legacy node binaries that reject zero may keep
-the execution value equal to `admission_capacity` during a rolling migration;
+the execution value equal to `admission_capacity` during a rolling migration.
 that introduces no ceiling below already-admitted work.
 
 ## Read APIs
@@ -52,22 +52,22 @@ that introduces no ceiling below already-admitted work.
   use reviewed deployment configuration and a controlled rollout.
 
 Clients resolve `UserRequestPreferences` through `resolve_user_request` before
-submission. Values above the global maximum are rejected rather than silently
+submission. Values above the global maximum are rejected instead of silently
 expanded. `UserLocalPreferences` has a separate validator and is never part of
 the controller snapshot, PostgreSQL schema, assignment, heartbeat, or lease.
 
 ## Important ownership examples
 
-- A user may request a shorter deadline; the administrator defines the maximum
+- A user may request a shorter deadline. The administrator defines the maximum
   and default.
-- A user may choose a model alias they are entitled to; the administrator owns
+- A user may choose a model alias they are entitled to. The administrator owns
   catalog approval, node assignment and model transfer policy.
-- A user may change language and output display truncation locally; neither
+- A user may change language and output display truncation locally. Neither
   affects inference output limits or billing records.
 - The administrator may lower request and telemetry bounds but cannot raise
   them above compiled safety ceilings.
 - Lease start/end and early termination cleanup are state-machine decisions,
-  not user-local settings. A user may request termination; the management plane
+  not user-local settings. A user may request termination. The management plane
   and node helper own revocation, sanitization and quarantine evidence.
 
 ## Verification checklist
@@ -78,7 +78,7 @@ the controller snapshot, PostgreSQL schema, assignment, heartbeat, or lease.
    the reviewed deployment artifact.
 3. Call `/v1/settings/effective` as an enterprise user and confirm internal
    node/telemetry policy is absent.
-4. Submit a request at the advertised limit, then one unit above it; the latter
+4. Submit a request at the advertised limit, then one unit above it. The latter
    must be rejected.
-5. Corrupt a copy of the settings document or exceed a hard ceiling; startup
+5. Corrupt a copy of the settings document or exceed a hard ceiling. Startup
    must fail before the listener or reconciliation loop begins.

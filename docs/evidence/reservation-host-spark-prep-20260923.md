@@ -1,6 +1,6 @@
 # Four-Spark reservation host wiring — staged infrastructure
 
-Status: scoped RBAC and ConfigMap **created**; controller patch only passed
+Status: scoped RBAC and ConfigMap **created**. Controller patch only passed
 server dry-run, **not activated**. No host installations, Pod deletion, taint
 changes or credential reads. This config does not imply that NFS, model serving
 or the delivery UI has passed live acceptance.
@@ -16,7 +16,7 @@ All four Kubernetes names match enrolled node IDs:
 | 192.0.2.178 | spark-a003-00000003 |
 | 192.0.2.179 | spark-a004-00000004 |
 
-The live cluster returned 36 nonterminal Pods across these four nodes: nine infrastructure identities, one Pod of each identity per node. No unknown/non-infrastructure nonterminal Kubernetes Pods were found on these nodes in this observation. Terminal debug/transfer Pods are ignored by the adapter's existing phase rule, not by extra exemption rules. This inventory does not enumerate arbitrary host processes; existing host-level audits remain required, and the separate GLM NFS container on .178 is intentionally untouched.
+The live cluster returned 36 nonterminal Pods across these four nodes: nine infrastructure identities, one Pod of each identity per node. No unknown/non-infrastructure nonterminal Kubernetes Pods were found on these nodes in this observation. Terminal debug/transfer Pods are ignored by the adapter's existing phase rule, not by extra exemption rules. This inventory does not enumerate arbitrary host processes. Existing host-level audits remain required, and the separate GLM NFS container on .178 is intentionally untouched.
 
 | Namespace | Service account | Exact label key=value | State |
 | --- | --- | --- | --- |
@@ -32,23 +32,23 @@ The live cluster returned 36 nonterminal Pods across these four nodes: nine infr
 
 DRA's init container has `ImagePullBackOff`: `registry.k8s.io/dra-driver-nvidia/dra-driver-nvidia-gpu:v0.5.0` is being routed to `docker.m.daocloud.io`, whose manifest HEAD returns **403 Forbidden**. It is an identified infrastructure component, but this exemption does not claim that DRA works. Existing legacy NVIDIA device-plugin Pods are Running. No DRA/image-mirror changes were made in this subtask.
 
-The active `lunanexa/lunanexa-control` Deployment uses SA `lunanexa-control`, `automountServiceAccountToken=false`, Pod UID/fsGroup 1000, and containers `identity-relay`, `runtime-loopback-proxy`, `control`, `runtime-loopback-proxy-glm`. The new projection is mounted only in `control`; other containers keep their current mounts and receive no Kubernetes token from this patch.
+The active `lunanexa/lunanexa-control` Deployment uses SA `lunanexa-control`, `automountServiceAccountToken=false`, Pod UID/fsGroup 1000, and containers `identity-relay`, `runtime-loopback-proxy`, `control`, `runtime-loopback-proxy-glm`. The new projection is mounted only in `control`. Other containers keep their current mounts and receive no Kubernetes token from this patch.
 
 ## Prepared artifacts
 
 - `deploy/reservation-host-spark.json`: exact nine infrastructure rules, four node mappings, workload namespaces `lunanexa-managed-runtime` and `lunanexa-acceptance-example`.
-- `deploy/reservation-host-spark-rbac.yaml`: node get/patch restricted by four explicit `resourceNames`; cluster-wide Pod list only, needed to discover occupants outside known namespaces. No node list/update/delete, Pod mutation, Secret access or wildcard resources/verbs.
-- `deploy/reservation-host-spark-control.patch.yaml`: **strategic merge patch**, not a complete Deployment. ConfigMap-backed host JSON and projected one-hour service-account token plus namespace cluster CA, mode 0440, mounted only in `control`. Token audience is omitted so Kubernetes uses its API audience. No static bearer token committed; adapter reads projected token on each request, permitting rotation.
+- `deploy/reservation-host-spark-rbac.yaml`: node get/patch restricted by four explicit `resourceNames`. Cluster-wide Pod list only, needed to discover occupants outside known namespaces. No node list/update/delete, Pod mutation, Secret access or wildcard resources/verbs.
+- `deploy/reservation-host-spark-control.patch.yaml`: **strategic merge patch**, not a complete Deployment. ConfigMap-backed host JSON and projected one-hour service-account token plus namespace cluster CA, mode 0440, mounted only in `control`. Token audience is omitted so Kubernetes uses its API audience. No static bearer token committed. Adapter reads projected token on each request, permitting rotation.
 
-`workload_namespaces` is **not** a namespace exemption: only Pods bearing the matching reservation ownership label in one of those namespaces pass while reserved. During release, even owned nonterminal customer Pods continue to block. `lunanexa` is deliberately not a workload namespace because it contains the exempt node-agent identity; the adapter rejects an infrastructure exemption inside a workload namespace.
+`workload_namespaces` is **not** a namespace exemption: only Pods bearing the matching reservation ownership label in one of those namespaces pass while reserved. During release, even owned nonterminal customer Pods continue to block. `lunanexa` is deliberately not a workload namespace because it contains the exempt node-agent identity. The adapter rejects an infrastructure exemption inside a workload namespace.
 
-The exact svclb `app` values include Service-derived IDs. Recreated Services must be re-inventoried; unknown replacements block reservations instead of receiving a namespace-wide exception. If/when the prepared NFS node DaemonSets are installed, add their then-observed exact namespace/SA/app identities after verifying them. This draft deliberately does not pretend those not-yet-installed Pods were observed.
+The exact svclb `app` values include Service-derived IDs. Recreated Services must be re-inventoried. Unknown replacements block reservations instead of receiving a namespace-wide exception. If/when the prepared NFS node DaemonSets are installed, add their then-observed exact namespace/SA/app identities after verifying them. This draft deliberately does not pretend those not-yet-installed Pods were observed.
 
 ## Validation and coordinated application
 
 - Both RBAC documents passed client dry-run using management's existing kubeconfig.
 - ConfigMap creation from the JSON passed local client dry-run.
-- Deployment patch passed server admission dry-run but has not been applied;
+- Deployment patch passed server admission dry-run but has not been applied.
   reserve/release and token rotation require a coordinated rollout with the
   updated control binary.
 
@@ -63,7 +63,7 @@ checks as `system:serviceaccount:lunanexa:lunanexa-control` returned:
 
 These checks prove effective permission scope for those tested actions, not
 physical reservation enforcement. No Deployment was changed or restarted. The
-new objects had no prior versions to restore; rollback before activation means
+new objects had no prior versions to restore. Rollback before activation means
 removing only the newly created binding/role/ConfigMap after confirming no
 controller references them. Do not remove them after activation without first
 coordinating the controller configuration rollback.
@@ -76,6 +76,6 @@ kubectl --kubeconfig /home/cluster-admin/.kube/lunanexa-management apply -f depl
 kubectl --kubeconfig /home/cluster-admin/.kube/lunanexa-management -n lunanexa patch deployment lunanexa-control --type=strategic --patch-file deploy/reservation-host-spark-control.patch.yaml
 ```
 
-Inspect an existing same-name ConfigMap rather than overwriting it blindly. Ensure any older generic `lunanexa-reservation-host` ClusterRoleBinding is absent or intentionally replaced: adding a narrow role does not remove broader grants from another binding. Confirm `control` can get/patch the four nodes and list Pods, cannot patch management `ubuntu`, and sidecars have no token volume mount. Keep token automount disabled. No `kubectl exec` secret output is needed for these checks.
+Inspect an existing same-name ConfigMap instead of overwriting it blindly. Ensure any older generic `lunanexa-reservation-host` ClusterRoleBinding is absent or intentionally replaced: adding a narrow role does not remove broader grants from another binding. Confirm `control` can get/patch the four nodes and list Pods, cannot patch management `ubuntu`, and sidecars have no token volume mount. Keep token automount disabled. No `kubectl exec` secret output is needed for these checks.
 
-NFS host enablement remains separate and was not attempted; the blocked sudo credentials were not worked around.
+NFS host enablement remains separate and was not attempted. The blocked sudo credentials were not worked around.

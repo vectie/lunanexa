@@ -4,7 +4,7 @@
 
 - 公网入口：`https://suanli.example.com:8443/user/` 与 `/mana/`。
 - 用户端以现有 `CeShi@lunanexa.local` 测试账户登录，所选组织为「企业专属云 WebIDE 验收」（`tenant-example-c`）。管理端以现有 operator 会话登录。
-- 本轮只用浏览器 UI 执行业务操作。新订单 `offline-order-3107c1ec-2e4f-423b-9744-24589e20f044` 是该测试组织的 1 天、1 台、¥49 固定档位；文档包 `contract-17c9fddd-a037-4bc2-ad62-6b9c17e4a40f`。两者均未签署、未付款、未审批通过、未下发节点。后续复测发现错误入队后，订单已由企业端 UI 在履约前取消（状态版本 4）；文档包保留供审计。
+- 本轮只用浏览器 UI 执行业务操作。新订单 `offline-order-3107c1ec-2e4f-423b-9744-24589e20f044` 是该测试组织的 1 天、1 台、¥49 固定档位。文档包 `contract-17c9fddd-a037-4bc2-ad62-6b9c17e4a40f`。两者均未签署、未付款、未审批通过、未下发节点。后续复测发现错误入队后，订单已由企业端 UI 在履约前取消（状态版本 4）。文档包保留供审计。
 
 ## 逐按钮与双端反馈
 
@@ -35,20 +35,20 @@
 
 - **已通过的只是前半段 UI 对账**：新单、固定报价、内部审批中、文档包准备，以及用户端/管理端的同一订单状态反馈。
 - **未通过且未声称通过**：用户填写并签署承诺函、甲方审核、线下足额到账核验、整机下发、用户端 IaaS/PaaS/MaaS 启停、到期/提前释放及隔离清理。法律签署和真实付款不能由测试草稿冒充。
-- 管理端「线下商务生产就绪」显示 `OfflineCommerceAdaptersPending`。两项成功过期码只说明最近 24 小时无派发成功，不是每项新动作的准入闸门；总览的「全部发起类操作都会 503」文案不实。旧 `b0cc` 订单的已撤销文档任务还保留 5 次失败记录，曾错误触发全局 `ReadinessOfflineWorkRetryExhausted`；其 claim 版本 5，而订单已撤销至版本 10。源码已改为仅对仍匹配当前订单版本的未完成任务报该码。新订单错误入队的 claim 同样达到 5 次，随后通过企业 UI 取消订单，使其不再是当前可执行工作。
-- 测试订单已取消，文档包保留为未签署草稿；它们不构成租赁或访问授权。`.178/.179` 已清场并可在管理端选择，但本轮没有将其分配给该测试企业。
+- 管理端「线下商务生产就绪」显示 `OfflineCommerceAdaptersPending`。两项成功过期码只说明最近 24 小时无派发成功，不是每项新动作的准入闸门。总览的「全部发起类操作都会 503」文案不实。旧 `b0cc` 订单的已撤销文档任务还保留 5 次失败记录，曾错误触发全局 `ReadinessOfflineWorkRetryExhausted`。其 claim 版本 5，而订单已撤销至版本 10。源码已改为仅对仍匹配当前订单版本的未完成任务报该码。新订单错误入队的 claim 同样达到 5 次，随后通过企业 UI 取消订单，使其不再是当前可执行工作。
+- 测试订单已取消，文档包保留为未签署草稿。它们不算作租赁或访问授权。`.178/.179` 已清场并可在管理端选择，但本轮没有将其分配给该测试企业。
 
 ## 修复发布与复验
 
-- 2026-09-27 最终发布了按摘要锁定的 Web 镜像 `sha256:e385367ab64383d82726de8ee05342b0c33e4d8be95b31f58b9a68c0ac8ae74e` 至 `lunanexa-console` 与 `lunanexa-enterprise`，控制器镜像 `sha256:72639f80d33bf59404c9e2a03409f4a8418948b885754aeaaf8e8c18fed6ad52` 至 `lunanexa-control`。Web 第二版还保证选中租户没有资料包时不退回显示别的租户。每次切换前保存部署快照并确认 rollout 完成；未改 GPU 工作负载。
-- 本地 JS 测试 650/650；针对合同桥接和线下任务的原生测试 17/17。另修正一条与已统一的 ¥49/天定价不一致的旧测试断言。
-- 公网 `/mana/`、`/user/`、`/docs/` 均返回 200；管理端与企业端浏览器会话和页面重新加载成功。ComfyUI 5005 返回 200，未受本次发布影响。5002/5003 对无会话探针返回 403，符合其访问边界，不能据此判定个人工作台故障。
-- 控制器新 Pod 启动初期曾因 `DatabaseError.ConnectionUnavailable` 重启一次，此后 4/4 容器就绪、控制器读请求及四台节点心跳正常；仍应观察是否复发。
+- 2026-09-27 最终发布了按摘要锁定的 Web 镜像 `sha256:e385367ab64383d82726de8ee05342b0c33e4d8be95b31f58b9a68c0ac8ae74e` 至 `lunanexa-console` 与 `lunanexa-enterprise`，控制器镜像 `sha256:72639f80d33bf59404c9e2a03409f4a8418948b885754aeaaf8e8c18fed6ad52` 至 `lunanexa-control`。Web 第二版还保证选中租户没有资料包时不退回显示别的租户。每次切换前保存部署快照并确认 rollout 完成。未改 GPU 工作负载。
+- 本地 JS 测试 650/650。针对合同桥接和线下任务的原生测试 17/17。另修正一条与已统一的 ¥49/天定价不一致的旧测试断言。
+- 公网 `/mana/`、`/user/`、`/docs/` 均返回 200。管理端与企业端浏览器会话和页面重新加载成功。ComfyUI 5005 返回 200，未受本次发布影响。5002/5003 对无会话探针返回 403，符合其访问边界，不能据此判定个人工作台故障。
+- 控制器新 Pod 启动初期曾因 `DatabaseError.ConnectionUnavailable` 重启一次，此后 4/4 容器就绪、控制器读请求及四台节点心跳正常。仍应观察是否复发。
 - 未签署承诺函、未执行真实付款或甲方最终授权，因此「签署 → 审核 → 整机下发 → 企业自助使用及释放」仍没有真实端到端通过的证据。
 
 ## 19:18—19:30 续测：重新下单与交付闸门
 
-本节是同日第二张测试单，不改变上文已取消订单的历史结论。新单为 `offline-order-0195ba15-185c-47ad-ac5f-54481bb3fb2c`，新资料包为 `contract-003f72c6-c729-43db-934f-f8d7a1e4ffa5`；仍使用同一个 CeShi 测试账户与「企业专属云 WebIDE 验收」组织。所有业务操作均在公网 `/user/`、`/mana/` 界面执行。
+本节是同日第二张测试单，不改变上文已取消订单的历史结论。新单为 `offline-order-0195ba15-185c-47ad-ac5f-54481bb3fb2c`，新资料包为 `contract-003f72c6-c729-43db-934f-f8d7a1e4ffa5`。仍使用同一个 CeShi 测试账户与「企业专属云 WebIDE 验收」组织。所有业务操作均在公网 `/user/`、`/mana/` 界面执行。
 
 | 顺序 | 点击位置与按钮 | 双端可见结果 |
 | --- | --- | --- |
@@ -77,17 +77,17 @@
 | 32 | 用户端刷新后重新打开「合同表单」 | 原来未生效草稿误报“合同到期剩余 1 天”；修复发布后显示「拟定租期结束 · 尚未生效 · 2026-09-28」。MoonLeaf r4 预览自动同步，显示待签单位和日期。 |
 | 33 | 管理端「线下商务 → 选中 fb2c」 | 仍是「内部审批中」；明确提示承诺函资料包须先确认并申请生成。管理端「租约」的整机下发仍禁用。 |
 
-保存与自动预览并发时曾出现一次旧修订号 `StaleContractRevision`，前端现于保存成功后按新修订号重新请求预览。Web 镜像 `sha256:c10e9307255a63c0a50cfee241c13abbec1cfbbda8b9bb4fab91652fbab07d1e` 已部署至管理端和企业端，并复验上述状态与预览；部署快照位于 `/tmp/lunanexa-contract-draft-rollout-yV5bCy`。JS 测试 655/655 和 native `moon check --deny-warn` 通过。
+保存与自动预览并发时曾出现一次旧修订号 `StaleContractRevision`，前端现于保存成功后按新修订号重新请求预览。Web 镜像 `sha256:c10e9307255a63c0a50cfee241c13abbec1cfbbda8b9bb4fab91652fbab07d1e` 已部署至管理端和企业端，并复验上述状态与预览。部署快照位于 `/tmp/lunanexa-contract-draft-rollout-yV5bCy`。JS 测试 655/655 和 native `moon check --deny-warn` 通过。
 
-**签署前必须核对**：草稿乙方现为「企业专属云 WebIDE 验收（测试）」而非经确认的工商登记名称，且拟定租期是当天起算。用户表示愿意亲自完成真实签署和付款，但在取得真实乙方名称、签署日期并生成最终可下载文件前，不应把这份草稿作为有效签约或付款依据。完整下发和启停释放链路仍待这些真实材料和管理审核完成。
+**签署前必须核对**：草稿乙方现为「企业专属云 WebIDE 验收（测试）」而非经确认的工商登记名称，且拟定租期是当天起算。用户表示愿意亲自完成真实签署和付款，但在取得真实乙方名称、签署日期并生成最终可下载文件前，不应将这份草稿作为有效签约或付款依据。完整下发和启停释放链路仍待这些真实材料和管理审核完成。
 
 ## 20:29 起：fb2c 限时技术验收授权与状态
 
-用户另行确认本次仅对 `fb2c` 订单执行技术验收：为现有 CeShi 账户开通最多 2 小时 Developer 权限，将空闲 Spark `.178` 最多 1 小时独占预留给该企业；到期撤销与清理。签章、付款、发票均记录为**未核验／未支付**，不标记商业履约。这项确认不接受合同，不构成付款证明，也不延长订单租期。`user_authorization_ref` 使用本文件路径，仅作为该精确订单、账户与期限的技术授权记录。
+用户另行确认本次仅对 `fb2c` 订单执行技术验收：为现有 CeShi 账户开通最多 2 小时 Developer 权限，将空闲 Spark `.178` 最多 1 小时独占预留给该企业。到期撤销与清理。签章、付款、发票均记录为**未核验／未支付**，不标记商业履约。这项确认不接受合同，不算作付款证明，也不延长订单租期。`user_authorization_ref` 使用本文件路径，仅作为该精确订单、账户与期限的技术授权记录。
 
-管理 UI 已完成 `grant-fb2c-20260927`（Developer，至 2026-09-27 22:29 北京时间）及 `lease-fb2c-20260927`（工作区，原定至 21:29 北京时间）。在「租约 → 整机资源交付」勾选 `.178` 并点击「预留所选整机」后，调度器生成 `reservation-7f7e62df-6ffd-4737-ab23-d7869edff5d8`，但这**不是**承诺函技术豁免要求的独占机器租约。为避免双重占用，已通过管理 UI 结束上述工作区租约；资源预留进入 `Draining`，尚未显示 `Released`。此时节点监控的独占租约仍为「未分配」，企业端也没有机器权限。不能把这些中间状态算作已交付。
+管理 UI 已完成 `grant-fb2c-20260927`（Developer，至 2026-09-27 22:29 北京时间）及 `lease-fb2c-20260927`（工作区，原定至 21:29 北京时间）。在「租约 → 整机资源交付」勾选 `.178` 并点击「预留所选整机」后，调度器生成 `reservation-7f7e62df-6ffd-4737-ab23-d7869edff5d8`，但这**不是**承诺函技术豁免要求的独占机器租约。为避免双重占用，已通过管理 UI 结束上述工作区租约。资源预留进入 `Draining`，尚未显示 `Released`。此时节点监控的独占租约仍为「未分配」，企业端也没有机器权限。不能将这些中间状态算作已交付。
 
-后续查明 `Draining` 的根因：`lunanexa-control` 的 Kubernetes RBAC 已准许对四台 Spark 的节点 get/patch 和 pod list，但 NetworkPolicy 未准许控制器到 `kubernetes.default.svc` API 的出站连接。增补精确指向 `10.43.0.1:443` 与其 k3s NAT 后端 `192.0.2.175:6443` 的出站规则后，原预留自动从 `Draining` 变为 `Released`；管理 UI 已刷新确认。没有触碰 `.176/.177` 的试用负载。
+后续查明 `Draining` 的根因：`lunanexa-control` 的 Kubernetes RBAC 已准许对四台 Spark 的节点 get/patch 和 pod list，但 NetworkPolicy 未准许控制器到 `kubernetes.default.svc` API 的出站连接。增补精确指向 `10.43.0.1:443` 与其 k3s NAT 后端 `192.0.2.175:6443` 的出站规则后，原预留自动从 `Draining` 变为 `Released`。管理 UI 已刷新确认。没有触碰 `.176/.177` 的试用负载。
 
 | 顺序 | 公网 UI 按钮与状态 | 核验结论 |
 | --- | --- | --- |
@@ -97,17 +97,17 @@
 | 37 | 企业端「我的机器」 | 仍显示 0 条访问记录，状态与管理端开通中一致，未错误给出 SSH 入口。 |
 | 38 | 管理端「租约 → 终止并清理… → 确认操作」 | 在发现节点侧能力缺口后提前停止未完成的测试开通；界面显示「故障关闭式清理」，机器保持不可用直至真实清理证据返回。 |
 
-**新发现的硬堵点**：Spark `.178` 的 Kubernetes 节点代理生产配置是 `LUNANEXA_EXCLUSIVE_LEASES_ENABLED=0`；主机没有 `/usr/libexec/lunanexa-lease-helper`、sudoers 规则、`lunanexa` 服务账户或运行中的 host-systemd agent。这与[独占租约设计](/Users/kq/Workspace/lunanexa/docs/EXCLUSIVE_NODE_LEASES.md)中「Kubernetes DaemonSet 故意禁用此工作流，须经主机 systemd 或已验证的特权 adapter」的说明一致。主机上 `ceshi` 账户不存在，也没有该用户进程。控制器能进入 `Provisioning`，但节点无法产生 `Active` 所需的签名 helper 证据；dispatcher 因而保留 `EntitlementActivationRequested`。该缺口属于实际 IaaS 交付基础设施未部署，不是只差一个 UI 按钮。未安装并验证 Kubernetes/containerd 受管特权 adapter 前，不能宣称 fb2c 的 IaaS、PaaS、MaaS 租赁链路通过。
+**新发现的硬堵点**：Spark `.178` 的 Kubernetes 节点代理生产配置是 `LUNANEXA_EXCLUSIVE_LEASES_ENABLED=0`。主机没有 `/usr/libexec/lunanexa-lease-helper`、sudoers 规则、`lunanexa` 服务账户或运行中的 host-systemd agent。这与[独占租约设计](/Users/kq/Workspace/lunanexa/docs/EXCLUSIVE_NODE_LEASES.md)中「Kubernetes DaemonSet 故意禁用此工作流，须经主机 systemd 或已验证的特权 adapter」的说明一致。主机上 `ceshi` 账户不存在，也没有该用户进程。控制器能进入 `Provisioning`，但节点无法产生 `Active` 所需的签名 helper 证据。dispatcher 因而保留 `EntitlementActivationRequested`。该缺口属于实际 IaaS 交付基础设施未部署，不是只差一个 UI 按钮。未安装并验证 Kubernetes/containerd 受管特权 adapter 前，不能宣称 fb2c 的 IaaS、PaaS、MaaS 租赁链路通过。
 
-网站探针：公网 `/mana/`、`/user/`、`/docs/` 与既有 ComfyUI `:5005` 均返回 200；四台 Spark Kubernetes 节点仍为 `Ready`。这只验证入口存活，不等于下发机器或模型调用成功。
+网站探针：公网 `/mana/`、`/user/`、`/docs/` 与既有 ComfyUI `:5005` 均返回 200。四台 Spark Kubernetes 节点仍为 `Ready`。这只验证入口存活，不等同于下发机器或模型调用成功。
 
 ## 22:46 收尾：阻止下一张假交付租约
 
-本次 `.178` 机器授权于 21:29:04、CeShi Developer 授权于 22:29 到期，均未续开。到期后再次读取持久层，`fb2c-exclusive-20260927` 仍为 `Expiring`（generation 3），缺少节点清理回执；`.178` 继续隔离，不可标为已释放或再分配。宿主机未出现 `ceshi` 账户；企业侧没有获得机器访问。
+本次 `.178` 机器授权于 21:29:04、CeShi Developer 授权于 22:29 到期，均未续开。到期后再次读取持久层，`fb2c-exclusive-20260927` 仍为 `Expiring`（generation 3），缺少节点清理回执。`.178` 继续隔离，不可标为已释放或再分配。宿主机未出现 `ceshi` 账户。企业侧没有获得机器访问。
 
-源代码现要求创建独占租约前存在覆盖目标节点且未过期的 helper 实测证据，核验开通、撤销、清理和隔离四项能力。管理端直接创建和企业租约审批在无证据时返回 `MachineHelperUnavailable`；付费裸机调度会暂缓分配。已占用节点仍优先返回原有 `409 NodeUnavailable`，不会被新的 `503` 掩盖。这只阻止未来形成同类卡死租约，不会伪造当前 fb2c 的清理回执。
+源代码现要求创建独占租约前存在覆盖目标节点且未过期的 helper 实测证据，核验开通、撤销、清理和隔离四项能力。管理端直接创建和企业租约审批在无证据时返回 `MachineHelperUnavailable`。付费裸机调度会暂缓分配。已占用节点仍优先返回原有 `409 NodeUnavailable`，不会被新的 `503` 掩盖。这只阻止未来形成同类卡死租约，不会伪造当前 fb2c 的清理回执。
 
-- 两次独立提交 `cff66b5`、`256710a` 已推送 GitHub 与 GitLab `main`；其他工作区改动未纳入。
-- 管理节点 Linux 临时源码树的相关测试 `12/12`、完整 API 测试 `191/191` 通过；本地 `nodelease` 测试 `22/22`，`moon check api --target native --deny-warn` 通过。原生全 API 测试在 macOS 编译过久已中止，不能计作通过；Linux 结果是本轮发布门禁。
-- 新控制器镜像从旧生产摘要 `sha256:72639f80d33bf59404c9e2a03409f4a8418948b885754aeaaf8e8c18fed6ad52` 派生，推送并从内部 registry 重新拉取验证，新摘要为 `sha256:f2bf38e3930dfef1d5c56051ecdec15ee0eeb483ab160901c631ce03b932c189`。仅替换 Deployment 中 `control` 容器，rollout 后 `1/1 Ready`，内部 `/health` 返回 200；`/mana/`、`/user/`、`/docs/`、ComfyUI `:5005` 公网探针均为 200。节点 agent 和 `.176/.177` 试用负载未改。
-- 真实 IaaS 交付、PaaS/MaaS 自助启停以及清理释放**仍未通过**。下一步必须在 Kubernetes/containerd 形态下安装并物理验证特权 helper/凭据签发适配，令节点给出真实 provision/revoke/sanitize 回执，再在新的限时授权下重测；不能只把节点代理开关从 `0` 改成 `1`。
+- 两次独立提交 `cff66b5`、`256710a` 已推送 GitHub 与 GitLab `main`。其他工作区改动未纳入。
+- 管理节点 Linux 临时源码树的相关测试 `12/12`、完整 API 测试 `191/191` 通过。本地 `nodelease` 测试 `22/22`，`moon check api --target native --deny-warn` 通过。原生全 API 测试在 macOS 编译过久已中止，不能计作通过。Linux 结果是本轮发布门禁。
+- 新控制器镜像从旧生产摘要 `sha256:72639f80d33bf59404c9e2a03409f4a8418948b885754aeaaf8e8c18fed6ad52` 派生，推送并从内部 registry 重新拉取验证，新摘要为 `sha256:f2bf38e3930dfef1d5c56051ecdec15ee0eeb483ab160901c631ce03b932c189`。仅替换 Deployment 中 `control` 容器，rollout 后 `1/1 Ready`，内部 `/health` 返回 200。`/mana/`、`/user/`、`/docs/`、ComfyUI `:5005` 公网探针均为 200。节点 agent 和 `.176/.177` 试用负载未改。
+- 真实 IaaS 交付、PaaS/MaaS 自助启停以及清理释放**仍未通过**。下一步必须在 Kubernetes/containerd 形态下安装并物理验证特权 helper/凭据签发适配，令节点给出真实 provision/revoke/sanitize 回执，再在新的限时授权下重测。不能只将节点代理开关从 `0` 改成 `1`。

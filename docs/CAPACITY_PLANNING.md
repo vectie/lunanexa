@@ -9,7 +9,7 @@ provider requests, credentials, deployments, node assignments or GPU work.
 
 1. Open **Benchmarks → Capacity-plan workbench** and choose **Select recorded
    run**. The console keeps the typed raw `benchmark_runs` from the existing
-   operator-authenticated `GET /v1/telemetry`; summary strings are never converted
+   operator-authenticated `GET /v1/telemetry`. Summary strings are never converted
    into observations. Inspect sample counts, concurrency and the collapsed
    model/runtime/hardware identities. **Refresh recorded runs** performs only
    that read and preserves selected evidence, metadata drafts and saved packets.
@@ -24,7 +24,7 @@ provider requests, credentials, deployments, node assignments or GPU work.
    a duplicate. An already completed/reopened run retains its explicit metadata.
    Alternatively, open **Or import a complete producer evidence file** and choose
    the native export described below. A valid file replaces the draft source
-   list; failed imports retain it. Manual JSON is only a collapsed fallback.
+   list. Failed imports retain it. Manual JSON is only a collapsed fallback.
 3. Select the individual runs to compare. Review the profile, exact model and
    runtime digests, hardware/driver/topology profile, benchmark kind, workload
    revision and output unit. Set the minimum tested concurrency and enter the
@@ -35,28 +35,28 @@ provider requests, credentials, deployments, node assignments or GPU work.
    separately shows whether the samples meet the objective and minimum tested
    concurrency. Nothing is pooled or extrapolated across runs.
 5. Download the exact planning JSON or copy the collapsed read-only export. The browser
-   uses an in-memory data URL; no upload or server write occurs. Drafts survive
+   uses an in-memory data URL. No upload or server write occurs. Drafts survive
    console navigation and core refresh in the same tab, but are not persisted
    across reload, logout or tab closure. Save before leaving.
 6. Choose the saved file under **Reopen a saved planning packet**. The shared
    core recomputes the input digest and
    every result before restoring editable fields. Invalid packets leave the
    current draft intact. Editing any authoring field or selected run removes the
-   current export; prepare again to produce the new input-derived packet ID.
+   current export. Prepare again to produce the new input-derived packet ID.
 
 A selected observation carries its canonical raw-run SHA-256 and observed
 benchmark-list SHA-256 in the existing packet `source_ref` as
 `recorded-v1:sha256:<run>:snapshot:<list>:source:<operator-reference>`.
 The packet keeps all selected samples, not the unselected snapshot payload.
-Canonical typed JSON, rather than transport whitespace, defines this identity.
+Canonical typed JSON, instead of transport whitespace, defines this identity.
 Recorded references whose run digest no longer matches the samples are rejected.
 If a run changes or disappears from a refreshed history, the UI flags the
 captured evidence without replacing it. To adopt new samples, explicitly select
 the current run and add it again. Pending metadata cannot be committed against
 a changed/disappeared observation. Duplicate IDs reject the entire refresh and
-retain the prior snapshot. Stale refresh/file-read callbacks are ignored; failed
+retain the prior snapshot. Stale refresh/file-read callbacks are ignored. Failed
 reads preserve the current draft. Core refresh cannot overwrite a newer
-planner-owned snapshot; use **Refresh recorded runs** for fresh observations.
+planner-owned snapshot. Use **Refresh recorded runs** for fresh observations.
 
 The import envelope is limited to 8 runs, 10,000 samples per run and 4 Mi
 characters. Exports are checked against the same reopen bound. Run IDs must be
@@ -96,9 +96,9 @@ concurrency and the untested suggested concurrency have distinct columns.
 
 Both CSVs are UTF-8 with CRLF records and quoted text cells. Formula-like text is
 prefixed with an apostrophe for spreadsheet viewing. Embedded commas, quotes,
-newlines and Unicode are preserved with CSV quoting. CSV is a report projection;
+newlines and Unicode are preserved with CSV quoting. CSV is a report projection.
 use the unchanged JSON packet for exact strings, reopening and recomputation.
-The raw-observation CSV importer below is a separate workflow; summary CSVs are
+The raw-observation CSV importer below is a separate workflow. Summary CSVs are
 not raw observations. Neither workflow authenticates physical measurements.
 
 ## Import ordinary raw benchmark CSV
@@ -107,14 +107,14 @@ Use **Import raw benchmark CSV observations** when a measurement tool produces
 one record per observation but does not emit LunaNexa evidence JSON.
 
 1. Choose a UTF-8 CSV file or paste CSV and choose **Preview CSV columns**.
-   Inspect the record count and first five records. This stages the data locally;
+   Inspect the record count and first five records. This stages the data locally.
    it does not change your current comparison or its exported packet.
 2. Map all eight metric selectors to the CSV header names. Exact standard names
-   are preselected; other headers need an explicit mapping. Each metric must use
+   are preselected. Other headers need an explicit mapping. Each metric must use
    a distinct column. Check units before proceeding: latency, queue, load, first
-   output and duration are integer milliseconds; output units are integer counts;
+   output and duration are integer milliseconds. Output units are integer counts.
    utilization is integer per mille (0–1000). The failure flag accepts
-   `true`/`false`, `TRUE`/`FALSE`, or `1`/`0`; **1 means failed**, not successful.
+   `true`/`false`, `TRUE`/`FALSE`, or `1`/`0`. **1 means failed**, not successful.
    Missing metrics are not filled with zeros. Decimal seconds, percentages,
    scientific notation and status-code conventions need an explicit conversion
    by the producing tool before import. No numeric rounding is performed.
@@ -122,7 +122,7 @@ one record per observation but does not emit LunaNexa evidence JSON.
    topology profile, kind and tested concurrency. Declare the origin, source
    record reference, workload revision, output unit and measured total/peak
    memory from this same run and pool. Provenance starts blank. Use
-   `SyntheticFixture` for invented data; `LocalObservation` is an operator
+   `SyntheticFixture` for invented data. `LocalObservation` is an operator
    declaration, not measurement authentication.
 4. Choose **Add / replace CSV run**. Every record is validated, then the new run
    joins and is selected in the existing comparison. The same ID explicitly
@@ -139,7 +139,7 @@ one record per observation but does not emit LunaNexa evidence JSON.
    for repeatable offline CLI import. This is a mapping file, not a saved packet
    and not a copy of the CSV. Keep the original CSV alongside it. Editing CSV
    staging clears this download until another successful add. **Clear CSV
-   staging** removes only the intake fields; **Clear local draft** resets the
+   staging** removes only the intake fields. **Clear local draft** resets the
    whole workbench. Neither staging nor packet persists across a tab reload.
 
 For the single-run browser form and `import-csv` command, one file is one run:
@@ -149,14 +149,14 @@ from one CSV without splitting it, use the separate offline
 parser accepts comma delimiters, optional UTF-8 BOM, LF/CRLF/CR records, quoted
 commas/newlines and doubled quotes. Header whitespace is trimmed and names must
 be unique and nonempty. Numeric surrounding whitespace is trimmed. A final line
-ending is allowed; blank data records, ragged rows, malformed quotes, duplicate
+ending is allowed. Blank data records, ragged rows, malformed quotes, duplicate
 headers and invalid metrics reject the whole import. Bounds are 4 Mi characters,
 16 MiB file bytes, 128 columns and 1–10000 samples. Existing run arithmetic,
 identity and memory bounds still apply. Only five rows are shown in the preview,
 but all rows must pass import validation.
 
 Unmapped columns are displayed in the preview but do not enter the evidence or
-packet. The source reference is explicitly supplied; the importer does not
+packet. The source reference is explicitly supplied. The importer does not
 invent a telemetry snapshot identity or retain raw CSV bytes/mappings in the v1
 packet. Save the CSV and mapping separately if you need to reconstruct the
 conversion. CSV summary reports and aggregate percentile rows are not a valid
@@ -173,9 +173,9 @@ Open `imported-evidence.json` through **Benchmark evidence file**, then use the
 normal editable objective and packet controls. For batch tooling, the output is
 the existing evidence array accepted in planning-input JSON. The command emits
 no stdout on failure and exits nonzero with a diagnostic on stderr. Mapping JSON
-uses schema version 1 and rejects unknown fields, including nested fields;
+uses schema version 1 and rejects unknown fields, including nested fields.
 its limit is 64 Ki characters. The browser can create this mapping without JSON
-authoring. Reuse requires that the new file represents the declared run context;
+authoring. Reuse requires that the new file represents the declared run context.
 update the run ID and context when those change.
 
 The committed CSV fixture contains 12 explicitly invented observations, including
@@ -216,7 +216,7 @@ configuration differences and lists every changed value.
    direction, including cases where both legacy rounded rates are zero.
 4. Read both outcomes against the **fixed baseline objective and minimum
    concurrency**. A relaxed candidate packet objective never silently improves
-   its outcome. Lower latency may accompany lower throughput or more failures;
+   its outcome. Lower latency may accompany lower throughput or more failures.
    the workbench does not choose an overall winner.
 5. Download the reproducible change-analysis JSON and readable text report.
    The JSON contains both complete selected observations, their source context,
@@ -225,7 +225,7 @@ configuration differences and lists every changed value.
 
 The two runs must share origin, profile, benchmark kind, exact workload/dataset
 revision and output unit. Model/runtime/hardware, tested concurrency and total
-memory may differ; the report names all five changed configuration fields.
+memory may differ. The report names all five changed configuration fields.
 Different sample counts are shown separately. These are independent unpaired
 observations, not a statistical test: no significance, confidence interval,
 causal attribution or output-quality equivalence is established. Throughput
@@ -241,23 +241,23 @@ Selecting another run, replacing/preparing a packet or editing its inputs
 clears the current analysis export. The captured baseline survives those actions,
 ordinary route navigation and telemetry refresh in the same tab. Invalid packet
 imports retain the current inputs and report. **Clear baseline and analysis**
-removes only the comparison; **Clear local draft** removes everything. Neither
+removes only the comparison. **Clear local draft** removes everything. Neither
 draft nor baseline survives reload/logout/tab closure. No extra server write,
 benchmark execution, upload or deployment occurs.
 
-The new analysis has a separate versioned format and 8 Mi-character limit;
+The new analysis has a separate versioned format and 8 Mi-character limit.
 the original planning-packet format and identity are unchanged. It hashes its
 canonical input and revalidates both complete selected runs, but it is still
 operator-declared evidence, not a measurement signature. The readable report
-is a projection; save JSON for exact strings, samples and recomputation.
+is a projection. Save JSON for exact strings, samples and recomputation.
 
 ## Evidence semantics and limits
 
 `SyntheticFixture` means invented deterministic test measurements, never physical
 observations. `LocalObservation` means operator-declared measurements with a
-source reference; import does not independently authenticate them. Neither origin
+source reference. Import does not independently authenticate them. Neither origin
 is a production qualification, deployment approval or SLA. The hardware profile
-should carry its driver and topology revision; a changed serving configuration
+should carry its driver and topology revision. A changed serving configuration
 requires a new benchmark.
 
 The workbench calls the existing pure `summarize`, `build_recommendation` and
@@ -280,7 +280,7 @@ the exact-count comparison failed × 1000 ≤ allowed per mille × total, alongs
 the existing latency/throughput checks. Consequently any observed failure fails
 a declared 0‰ objective, even when the legacy recommendation field is true.
 That distinction preserves historical telemetry semantics without overstating
-the new planner's result. Suggested concurrency is still an untested heuristic;
+the new planner's result. Suggested concurrency is still an untested heuristic.
 tested and suggested concurrency are shown separately. Every objective status
 describes only the original samples. No price, savings, future availability,
 fleet size or guaranteed SLA is inferred.
@@ -298,13 +298,13 @@ part of typed input identity.
 `cmd/benchmark-evidence` exports one exact run from a saved production telemetry
 response or durable telemetry snapshot. It does not execute a benchmark or
 contact a provider. Declare the genuinely missing metadata using normal command
-arguments; no evidence JSON authoring is required:
+arguments. No evidence JSON authoring is required:
 
 ```
 moon run cmd/benchmark-evidence --target native -- telemetry.json RUN_ID SyntheticFixture SOURCE_REF WORKLOAD_REF tokens 16000 12000
 ```
 
-Use `LocalObservation` only for an actual operator-declared local observation;
+Use `LocalObservation` only for an actual operator-declared local observation.
 these example numbers are synthetic. The command reads at most 32 MiB, rejects
 unknown raw-run fields and duplicate IDs, and invokes the same recorded-evidence
 constructor and strict validator as the UI. Save stdout as a JSON file, then
@@ -327,12 +327,12 @@ moon run cmd/capacity-plan --target native -- reopen-analysis change.json > veri
 
 `prepare` and `reopen` print the verified packet to stdout. Save that output as JSON using
 the host's normal output redirection. `tests/fixtures/capacity-evidence.v1.json`
-is a directly importable console example; `capacity-input.v1.json` is its explicit
+is a directly importable console example. `capacity-input.v1.json` is its explicit
 objective/workload input. Both are clearly synthetic, use fictitious fixture
 hardware and pinned fixture digests, and must not be treated as capacity evidence
 for a real cluster.
 
-`summary` and `samples` reopen and recompute the packet before exporting CSV;
+`summary` and `samples` reopen and recompute the packet before exporting CSV.
 they reject altered recommendations. `samples` requires an exact run ID and
 accepts `all` (default) or `failed`, then `recorded` (default), `latency` or
 `queue`. It exports all matching rows, with no CLI pagination. An empty failed
@@ -342,11 +342,11 @@ packet limit. There are no network/client imports or controller writes.
 Invalid commands, missing runs and changed packets exit nonzero with diagnostics
 on stderr, leaving redirected CSV stdout empty.
 
-`analyze` verifies both packets and selects exact run IDs independently; IDs may
+`analyze` verifies both packets and selects exact run IDs independently. IDs may
 be the same across two snapshots. `review` and `reopen-analysis` recompute every
 result and content identity from the analysis JSON before producing output.
 Change-analysis files have a 32 MiB byte / 8 Mi-character limit to accommodate
-two selected runs; original packet limits stay unchanged. Invalid analyses,
+two selected runs. Original packet limits stay unchanged. Invalid analyses,
 missing runs and incompatible workloads leave stdout empty and exit nonzero.
 
 For a complete invented runtime-review example, prepare

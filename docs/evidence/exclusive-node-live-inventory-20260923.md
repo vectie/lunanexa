@@ -4,7 +4,7 @@ Observed 2026-09-22 16:21–16:27 UTC (2026-09-23 00:21–00:27 Asia/Shanghai).
 This is a read-only deployment inventory, not a resource grant or delivery acceptance.
 No process, Pod, Service, storage, or authorization was changed. No generation was
 submitted. Kubernetes observations used the management kubeconfig through the
-existing SSH access; physical GPU/storage observations used existing SSH access
+existing SSH access. Physical GPU/storage observations used existing SSH access
 from management to each Spark. Public HTTP checks originated on the operator's
 external client, not inside the cluster.
 
@@ -26,7 +26,7 @@ These are point-in-time measurements, not guarantees of allocatable space.
 Directory `du` figures must not be summed without checking hard links/shared
 content. GPU utilization was 0% at sampling time: this does **not** mean a loaded
 model's node is free. NVIDIA's whole-device memory used/total fields returned
-N/A on GB10; process accounting did return the figures above. Kubernetes top
+N/A on GB10. Process accounting did return the figures above. Kubernetes top
 reported only 12,766 / 10,365 / 7,855 / 5,747 MiB respectively. Do not use that
 lower pod/node metric alone to decide Spark unified-memory capacity.
 
@@ -44,9 +44,9 @@ Both Deployments are in namespace `lunanexa`, with 1/1 Ready Pods:
 | minimaxh3-fl2va | spark-a001-00000001 | `/var/lib/lunanexa-models/minimaxh3/minimaxh3/FL2VA` | minimaxh3-fl2va:8000 → 10.42.2.224:8000 |
 | minimaxh3-ref2va | spark-a002-00000002 | `/var/lib/lunanexa-models/minimaxh3/minimaxh3/Ref2VA` | minimaxh3-ref2va:8000 → 10.42.3.129:8000 |
 
-Both use tag `lunanexa-cache/vllm-omni-h3:20260914`; the observed running image
+Both use tag `lunanexa-cache/vllm-omni-h3:20260914`. The observed running image
 ID is `sha256:c3cbf972d026ba07223135b1d6b603edb980aa3123c1ead1dc918f057f21f4e3`.
-Requests are 4 CPUs / 96 GiB / one GPU; limits are 16 CPUs / 118 GiB / one GPU.
+Requests are 4 CPUs / 96 GiB / one GPU. Limits are 16 CPUs / 118 GiB / one GPU.
 The runtime has SM121 and serving-video patches, plus an FL2VA progress patch.
 Preserve these functioning runtime compatibility adaptations when constructing
 the unified adapter. Both use an 8 GiB memory-backed `/dev/shm` and ephemeral
@@ -82,17 +82,17 @@ therefore miss these occupied hosts. No inference request was submitted.
   all read-only. Do not carry broad shared host paths into user delivery.
 - Two historical `webide-*` 20 GiB PVCs are also bound to management. Their PV
   reclaim policy is Delete. They survive Pod deletion but must not be deleted
-  during instance stop/retry; they are not cross-node shared storage.
+  during instance stop/retry. They are not cross-node shared storage.
 - `comfyui-minimaxh3-spark-pv` is a 600 GiB Retain PV bound to
   `comfyui-minimaxh3-spark`, fixed to .176 and host directory
   `/var/lib/lunanexa-models/minimaxh3`. It is not a tenant workspace volume.
 - A 40 GiB offline object-store PVC exists on management. Its existence does
   not establish that the data-node model source or model transfer uses it.
-- All four Sparks have one allocatable `nvidia.com/gpu`; no taints were shown.
+- All four Sparks have one allocatable `nvidia.com/gpu`. No taints were shown.
   Explicit exclusive reservation enforcement remains necessary for non-GPU
   Pods and host-native workloads as well as GPU-requesting Pods.
 - Traditional NVIDIA device-plugin Pods are Running on all four hosts. A
-  separate NVIDIA DRA plugin is stuck in Init:ImagePullBackOff on all four;
+  separate NVIDIA DRA plugin is stuck in Init:ImagePullBackOff on all four.
   do not require that unused path for the first existing-runtime delivery.
 
 ## Management ingress and external observations
@@ -107,7 +107,7 @@ therefore miss these occupied hosts. No inference request was submitted.
 
 These HTTP probes are diagnostics, not browser login or final UI acceptance.
 The public 5000 failure is outside the healthy sampled ComfyUI Pod/Service
-path; inspect its public forwarding/edge path before claiming public delivery.
+path. Inspect its public forwarding/edge path before claiming public delivery.
 The observed mapping requirement remains TCP public IP:port → .175:same port
 for the listed user-facing services. Exact external router configuration was
 not inspected and cannot be inferred solely from Kubernetes Services.
@@ -124,17 +124,17 @@ model authorization/routing behavior was not exercised here.
 
 ## Migration order and remaining evidence
 
-1. Classify/adopt or coordinate draining all existing H3 and GLM workloads;
+1. Classify/adopt or coordinate draining all existing H3 and GLM workloads.
    enforce the same whole-node ownership for host-native and Kubernetes tasks.
 2. Register existing H3 cache versions and source manifests without copying
-   weights unnecessarily; connect missing-cache preparation to the data node.
+   weights unnecessarily. Connect missing-cache preparation to the data node.
 3. Provision tenant workspace PVCs on the chosen exclusive node or explicit
-   transferable storage. Preserve old management PVCs; local-path is not HA.
+   transferable storage. Preserve old management PVCs. Local-path is not HA.
 4. Replace broad workspace host paths with selected licensed read-only cache
    mounts or authenticated model API connections.
 5. Publish tenant-bound gateway routing, resolve public port 5000 transport,
    then perform the complete external browser flow.
-6. Obtain the new time-limited resource authorization before real delivery;
+6. Obtain the new time-limited resource authorization before real delivery.
    the previous 45-minute authorization is not renewed by this inventory.
 
 Not tested here: actual H3 output, model transfer/repair, cross-tenant isolation,

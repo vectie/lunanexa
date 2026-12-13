@@ -7,13 +7,13 @@ The operator approved a one-day test for `member-b@example.com` in
 administrator role, contract signature, payment, or exclusive-machine lease
 was issued. The company had already been approved and its founder remains its
 company administrator. This exercise used the existing external GLM route on
-Spark `.178/.179`; the `.176/.177` trial pool was not modified.
+Spark `.178/.179`. The `.176/.177` trial pool was not modified.
 
 ## Cutover and observations
 
 1. The existing account `example-user-696b4fd7861684a4399939b2` received an
    active Developer membership in the company. Its pre-existing workspace
-   user `trial-user-c83af2a3503e34aaae05c511` was reused; no duplicate
+   user `trial-user-c83af2a3503e34aaae05c511` was reused. No duplicate
    identity was created.
 2. Grant `grant-wangzhixiang-enterprise-20260924` and lease
    `lease-wangzhixiang-enterprise-20260924` were issued for the company tenant,
@@ -32,7 +32,7 @@ Spark `.178/.179`; the `.176/.177` trial pool was not modified.
 5. In the public `/user/` UI, the company was selected and WebIDE reported
    Developer membership, active workspace lease, and **one callable model:
    `glm-5.3.flash`**. `打开 MoonDesk / MoonCode` opened the local desktop client
-   through a one-time handoff; Code selected `moongate/glm-5.3.flash`.
+   through a one-time handoff. Code selected `moongate/glm-5.3.flash`.
 6. A new Code conversation returned `WANG_GLM_UI_OK` with state DONE. A second
    turn returned `SECOND_TURN_OK` with state DONE. The composer remained visible
    and editable after both responses.
@@ -52,6 +52,6 @@ Spark `.178/.179`; the `.176/.177` trial pool was not modified.
   retested. Do not delete those pre-existing sessions as a workaround.
 - The operator's `创建 WebIDE 访问` form derived a different subject for this
   already self-registered account. Submitting it would have created duplicate
-  identity state; the existing user was granted access through the supported
+  identity state. The existing user was granted access through the supported
   operator membership and workspace APIs instead. Fix this onboarding form so
   it can select and reuse an existing account before calling it one-click.

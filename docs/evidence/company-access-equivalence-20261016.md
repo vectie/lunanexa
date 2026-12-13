@@ -12,11 +12,11 @@ All three have active company memberships with OrganizationAdministrator,
 LegalSigner, LeaseRequester, BillingViewer and Developer roles, the same
 OrganizationOwner commercial role, and the same company project. Their active
 text and video capability leases have equivalent limits and expiry. Each has
-an individual workspace authority. The external GLM route is tenant scoped;
+an individual workspace authority. The external GLM route is tenant scoped.
 company administrators have equivalent model lifecycle authority.
 
 The reported member already has five active GLM-scoped credentials, all in the
-correct company project; one has a nonzero inference-use counter. This proves
+correct company project. One has a nonzero inference-use counter. This proves
 credential issuance and some inference admission occurred, not that every
 client request completed. The exact original failed key request was not
 captured. No credential was issued, retrieved or revoked for this comparison.
@@ -28,7 +28,7 @@ grants. The historical cancelled order is not effective authority.
 
 ## Corrections
 
-- Key creation sends a supported relative lifetime; the controller uses its
+- Key creation sends a supported relative lifetime. The controller uses its
   clock and preserves trial/order expiry caps and all scope checks.
 - Expired or foreign trial records cannot shorten a company key lifetime or
   overwrite its company project. Refresh repairs blank or foreign trial
@@ -52,7 +52,7 @@ missing sponsor, insufficient role, inactive membership and expiry. Existing
 native contract, response privacy and reconciliation fixtures remain in the
 full suite. No live delivery was created or model runtime restarted.
 
-Live account login was not available for the reported member; verification uses
+Live account login was not available for the reported member. Verification uses
 read-only production metadata and authenticated synthetic HTTP fixtures.
 
 Validation passed: `moon fmt`, `moon info`, strict native check, 1,831/1,831
@@ -69,7 +69,7 @@ guards, with private rollback snapshots):
 
 The first documentation package drew from an outdated browser output folder.
 The public asset comparison caught the mismatch. All three coursebook JSON
-files were repackaged directly from the tested `docs-site` source; the
+files were repackaged directly from the tested `docs-site` source. The
 intermediate image is superseded by the digest above.
 The live English coursebook, Chinese coursebook and evidence JSON now match
 the corresponding tested source files byte for byte.

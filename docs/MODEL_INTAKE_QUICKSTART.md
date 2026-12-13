@@ -58,24 +58,24 @@ CSV and reimported draft with the new model's memory changed to 65536 MiB.
 ## Bring an ordinary CSV
 
 1. Export one model/version per row as UTF-8 comma-delimited CSV. Keep the byte
-   size column as text in spreadsheets when it exceeds their integer precision;
+   size column as text in spreadsheets when it exceeds their integer precision.
    this tool cannot recover digits already rounded by spreadsheet software.
 2. Run `$INTAKE mapping > mapping.json` to get all ten field mappings. Change the
    header names to the exact names in your sheet, or copy the synthetic mapping.
    Every field must map to a distinct existing header. Column order is arbitrary.
 3. Supply all of the following without guessing missing metadata:
-   - model ID and version, matching LunaNexa contract identifiers;
-   - complete `sha256:` artifact digest with 64 hexadecimal digits;
-   - `s3://`, `oci://` or `modelstore://` artifact reference and positive byte size;
-   - detached-signature/evidence reference, license ID and provenance text;
-   - explicit compatible architectures, separated by semicolons;
+   - model ID and version, matching LunaNexa contract identifiers.
+   - complete `sha256:` artifact digest with 64 hexadecimal digits.
+   - `s3://`, `oci://` or `modelstore://` artifact reference and positive byte size.
+   - detached-signature/evidence reference, license ID and provenance text.
+   - explicit compatible architectures, separated by semicolons.
    - positive minimum memory in whole MiB.
 4. Import the CSV using the mapping. All rows must pass before any JSON is
    written. Edit the original CSV and rerun to revise the draft. Preserve the
    original CSV, mapping, saved registry and each desired draft revision.
 5. Use an already-authorized saved JSON body of operator `GET /v1/registry`
    (`schema_version: "lunanexa.registry.v1"`) for review. Acquisition is outside
-   this tool. It reads only `models`; it does not validate other registry domains.
+   this tool. It reads only `models`. It does not validate other registry domains.
    A model list, OpenAI `/v1/models` response and durable-store wrapper are not
    substitutes for this input format.
 6. Inspect `review.json`, then extract the desired exact model ID and version.
@@ -93,10 +93,10 @@ raw credentials or access tokens into these references or files.
 
 An identity is the exact, case-sensitive pair `(model_id, version)`. Different
 versions are distinct. Duplicate pairs reject the entire draft or saved models
-projection rather than overwrite a row. Whitespace around CSV identifiers,
-references and integers is trimmed; provenance is preserved verbatim.
+projection instead of overwrite a row. Whitespace around CSV identifiers,
+references and integers is trimmed. Provenance is preserved verbatim.
 Architecture items are trimmed, checked for duplicates and ordered. Their order
-is ignored when comparing metadata; no architecture is inferred or discarded.
+is ignored when comparing metadata. No architecture is inferred or discarded.
 All other metadata compares exactly, including digest spelling and URI spelling.
 
 - `new`: no matching pair in this saved registry.
@@ -131,12 +131,12 @@ not reserve the identity and is not proof of registration or approval.
 - Mapping: version 1, up to 16 Ki characters / 64 KiB bytes, no unknown fields.
   Header names are 1–256 characters without surrounding whitespace.
 - Draft and saved registry: at most 1000 models, 8 Mi characters / 16 MiB bytes.
-  Draft version and all draft/model fields are strict; unknown model fields fail.
+  Draft version and all draft/model fields are strict. Unknown model fields fail.
   Other saved-registry domains and root fields are intentionally ignored.
-  Empty draft/saved model arrays are supported; empty CSV intake is rejected.
+  Empty draft/saved model arrays are supported. Empty CSV intake is rejected.
 - IDs and architecture names follow the existing 1–128-character ASCII contract
   (`A–Z`, `a–z`, digits, `-`, `_`, `.`, `:`). There must be 1–32 distinct
-  architectures. Bytes are positive exact Int64; memory is positive Int32 MiB.
+  architectures. Bytes are positive exact Int64. Memory is positive Int32 MiB.
   Scientific notation, fractional units, signs and overflow are rejected.
 - Artifact URI and signature reference are at most 2048 characters. URI scheme
   needs a nonempty resource, and ASCII spaces, traversal and ASCII control bytes
@@ -151,7 +151,7 @@ not reserve the identity and is not proof of registration or approval.
   diagnostic on stderr and empty stdout. Shell redirection can still truncate
   the chosen output path before the program starts: always use a new output
   filename, never redirect onto an input. Same-size concurrent file replacement
-  is not detected; keep source files stable during acquisition.
+  is not detected. Keep source files stable during acquisition.
 
 Reports and drafts retain private artifact references and provenance. They are
 not sanitized for public sharing. Neither JSON output nor CSV intake is an

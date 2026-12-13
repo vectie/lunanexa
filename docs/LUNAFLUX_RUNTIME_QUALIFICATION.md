@@ -17,7 +17,7 @@ campaigns added physical AOT execution and one native TCP listener result. They
 still do **not** qualify LunaFlux as a LunaNexa runtime or production model
 service. The later current-source tree also contains loopback observational
 `/healthz` and `/readyz` endpoints plus one inherited Unix-stream drain
-capability; those locally tested contracts do not establish public TLS,
+capability. Those locally tested contracts do not establish public TLS,
 authenticated external control, or a promoted LunaNexa rollout.
 
 ## Observed temporary compute node
@@ -25,21 +25,21 @@ authenticated external control, or a promoted LunaNexa rollout.
 The tested node was `lunanexa-gpu-180` (`192.0.2.180`), Ubuntu 22.04.5,
 kernel 6.8, 20 CPUs and 125 GiB RAM, with:
 
-- NVIDIA RTX 5060 Ti, 16 GiB, compute capability 12.0;
-- NVIDIA RTX 2080, 8 GiB, compute capability 7.5;
-- driver 590.48.01 and CUDA toolkit 13.1;
+- NVIDIA RTX 5060 Ti, 16 GiB, compute capability 12.0.
+- NVIDIA RTX 2080, 8 GiB, compute capability 7.5.
+- driver 590.48.01 and CUDA toolkit 13.1.
 - K3s v1.34.10+k3s1, NVIDIA container toolkit 1.20.0 and RuntimeClass
   `nvidia`.
 
 The worker joined the management K3s server over the LAN. It is labelled
 `lunanexa.io/role=gpu`, tainted `lunanexa.io/role=gpu:NoSchedule`, and reports
 two allocatable `nvidia.com/gpu` resources. All management-plane workloads
-remained on node `ubuntu`; no Netplan, route, bridge, DNS or NAT setting was
+remained on node `ubuntu`. No Netplan, route, bridge, DNS or NAT setting was
 changed.
 
 A later stability check still reported both nodes `Ready`, the worker's K3s
 agent `active`, and direct `192.0.2.180 -> 192.0.2.175` traffic using
-`enp4s0` with zero packet loss. This verifies the current local cluster path;
+`enp4s0` with zero packet loss. This verifies the current local cluster path.
 it does not depend on either public SSH forwarding rule.
 
 The digest-pinned NVIDIA device plugin in `deploy/nvidia-compute` became Ready.
@@ -72,10 +72,10 @@ on the RTX 5060 Ti. Those are real physical CUDA results.
 A later r3 campaign crossed an immutable tiny-BF16 launch, spawned worker and
 bounded native TCP listener on the same `sm120` GPU. One request produced the
 exact ordered result `Accepted`, `Token(1031)`, `Token(2185)`, `Usage`,
-`Completed`; accepts equalled disconnects at one, KV returned to 0 used and 32
+`Completed`. Accepts equalled disconnects at one, KV returned to 0 used and 32
 free pages, listener and child cleanup completed, stderr was empty, and no GPU
 process remained. The evidence archive SHA-256 is
-`c236f1626fc958fe51f1a24eeaff635a1f3bce367999cca2bf330d6f5228da8b`;
+`c236f1626fc958fe51f1a24eeaff635a1f3bce367999cca2bf330d6f5228da8b`.
 the final source archive SHA-256 is
 `08b0139de9d5c2b9e70da27e3f8de2cc4fc2f91571458bdab889b4b824f65a9b`.
 
@@ -122,12 +122,12 @@ The sibling LunaFlux repository provides a typed CUDA execution architecture,
 native/OpenAI service owners, strict deployment-root admission and an OCI
 source contract. Its own current documentation also states that:
 
-- the first useful release targets one CUDA GPU;
-- the macOS development host cannot prove physical CUDA readiness;
+- the first useful release targets one CUDA GPU.
+- the macOS development host cannot prove physical CUDA readiness.
 - no final Linux/CUDA image digest, approved base/builder provenance, final
-  rootfs scan, SBOM or reproducible physical image has been produced;
+  rootfs scan, SBOM or reproducible physical image has been produced.
 - broader physical CUDA correctness, positive I8, target-profile approval and
-  promotion gates remain open despite the narrow BF16 listener pass;
+  promotion gates remain open despite the narrow BF16 listener pass.
 - the production CLI contract is
   `lunaflux run ABSOLUTE_DEPLOYMENT_ROOT#sha256=<64-lowercase-hex>`.
 
@@ -137,7 +137,7 @@ invent a LunaNexa runtime image, port, health path or readiness claim.
 The standard MiniCPM5-1B configuration identifies `LlamaForCausalLM`, which is
 schema-compatible with LunaFlux's Llama direction. This is not execution
 evidence. The 2.16 GB checkpoint also exceeds LunaFlux's current 64 MiB
-whole-file offline reference limit; real use depends on the separately gated
+whole-file offline reference limit. Real use depends on the separately gated
 streaming production loader and physical device execution.
 
 ## Promotion gates
@@ -145,21 +145,21 @@ streaming production loader and physical device execution.
 Do not add LunaFlux to the LunaNexa approved runtime catalog until one rollout
 unit retains all of the following:
 
-1. an approved DGX Spark CUDA driver/runtime profile and physical device report;
-2. externally built Linux ARM64 LunaFlux and device-worker executables;
+1. an approved DGX Spark CUDA driver/runtime profile and physical device report.
+2. externally built Linux ARM64 LunaFlux and device-worker executables.
 3. an approved digest-pinned CUDA base, exact build context, final OCI digest,
-   SBOM, vulnerability scan and forbidden-tool/rootfs scan;
+   SBOM, vulnerability scan and forbidden-tool/rootfs scan.
 4. immutable model, tokenizer, kernel modules, descriptor, instance policy and
-   `lunaflux.launch.json` roots with independent digests;
+   `lunaflux.launch.json` roots with independent digests.
 5. successful LunaFlux `doctor`, `plan` and kernel inspection followed by the
-   one-argument production `run` form reporting live readiness;
+   one-argument production `run` form reporting live readiness.
 6. approval of the exact external HTTPS listener, `/healthz` and `/readyz`
    observation contract, streaming/cancellation behavior, and the
-   authenticated LunaNexa-to-inherited-drain bridge—never guessed defaults or
-   a fabricated LunaFlux HTTP drain route;
+   authenticated LunaNexa-to-inherited-drain bridge, never guessed defaults or
+   a fabricated LunaFlux HTTP drain route.
 7. MiniCPM correctness, long-context bounds, memory headroom, cold start,
-   concurrency, cancellation, restart and 24-hour soak evidence;
-8. a LunaNexa catalog template pinning that final image and model rollout unit;
+   concurrency, cancellation, restart and 24-hour soak evidence.
+8. a LunaNexa catalog template pinning that final image and model rollout unit.
 9. UI-to-UI deploy, invoke, receipt, drain, restart, rollback and delete proof.
 
 ## LunaNexa adapter shape after promotion
@@ -186,7 +186,7 @@ It deliberately contains no endpoint, credential, health path, command, mount
 path or conversion to `RuntimeAdapter`.
 
 `inspect_lunaflux_candidate` and `inspect_lunaflux_promotion` remain untrusted
-structural inspectors and always return `routable=false`; caller-provided
+structural inspectors and always return `routable=false`. Caller-provided
 approval claims still end in `PromotionVerifierUnavailable`. A separate local
 authenticated path now uses an opaque, rollout-scoped
 `LunaFluxPromotionVerifier`. It owns a deployment-injected HMAC-SHA256 key,
@@ -199,7 +199,7 @@ verification. The private fixed-field join requires distinct
 candidate-manifest, OCI image, SBOM, build-provenance, license, kernel,
 physical-serving, comparative-benchmark, control-contract and
 invocation-contract approvals. Deployment still owns key acquisition, key-id
-and authority policy, receipt issuance and rotation; no production secret,
+and authority policy, receipt issuance and rotation. No production secret,
 receipt set or approved catalog entry is committed here.
 
 The verifier recomputes the canonical candidate and control digests, binds
@@ -246,7 +246,7 @@ those pass may LunaNexa approve the runtime template.
 
 The physical campaign retained development source snapshots, Moon/Zig tools
 and build trees under `/home/jiaanguo/lunaflux-validation`. Five campaign
-directories are approximately 1.9--2.0 GiB each; the durable result logs and
+directories are approximately 1.9--2.0 GiB each. The durable result logs and
 small numerical fixtures are only a small fraction of that content. This is a
 deployment-boundary defect: managed compute nodes may retain immutable runtime
 artifacts and evidence, but not repository checkouts or build toolchains.
@@ -270,7 +270,7 @@ directory named `source`, `source-clean`, `moon-home`, `tools` or
 The operator subsequently authorized cleanup. On 2026-08-28 the worker archive
 was rehashed to the same digest and passed a full tar listing before deletion.
 Only `/home/jiaanguo/lunaflux-validation` was targeted. An initial owner-level
-delete stopped on deliberately read-only evidence directories; their owner
+delete stopped on deliberately read-only evidence directories. Their owner
 write bit was restored inside that tree only, then the exact tree was removed.
 `/home/jiaanguo/lunaflux-validation-evidence-20260827.tgz` remains on the
 worker and was rehashed to the same digest after cleanup. No model path,

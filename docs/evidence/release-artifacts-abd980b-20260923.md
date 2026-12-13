@@ -12,9 +12,9 @@ Native service binaries were compiled from clean `git archive`
 `git diff --name-only 22321f2..abd980b` contains only
 `docs/deploy/exclusive-public-route.md`,
 `scripts/prepare-exclusive-comfyui.mbtx`, `ui/console.mbt`, and
-`ui/console_test.mbt`; no native runtime source changed. The browser image
+`ui/console_test.mbt`. No native runtime source changed. The browser image
 uses the final UI copy. Both archives were SHA-checked after transfer to the
-management node; the native archive was also checked on Spark `.176`.
+management node. The native archive was also checked on Spark `.176`.
 
 Registry prefix:
 `lunanexa-registry.lunanexa-registry.svc.cluster.local:5000/`.
@@ -38,7 +38,7 @@ and model proxy `93d6f72ef02997555e70cec4f4994b953a13b3463d43df74c364e9a671567eb
 
 The browser bundle verification passed for console, enterprise, workbench and
 installer. The public HTTP origin was rendered to the exact Operator `:4174`
-and Enterprise `:5002` origins; operator-open was restricted to exact `:4174`.
+and Enterprise `:5002` origins. Operator-open was restricted to exact `:4174`.
 The open Noto Sans SC font SHA-256 matched
 `c7763f454946833081cc90e73186615f8e1189de9c5e5a5a8752871fd79fddbc`.
 
@@ -57,7 +57,7 @@ ComfyUI-vLLM-Omni plugin from clean commit
 `0d339e25755f067d2f6981ffa7ac998127612163`, including the idempotent
 video POST/poll transport. Native ARM import smoke returned
 `VLLMOmniGenerateVideo`, `VLLMOmniDiffusionSampling`, and `SaveVideo` from
-`/object_info`; `MarkdownNote` is supplied by the pinned frontend. No model
+`/object_info`. `MarkdownNote` is supplied by the pinned frontend. No model
 weights are packaged. The loopback smoke process and scoped temporary test
 directories were confirmed gone afterward. The GPU terminal used pinned ttyd
 1.7.7 ARM and passed native `ttyd version` smoke. Neither image's previous

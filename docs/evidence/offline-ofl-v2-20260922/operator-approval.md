@@ -24,7 +24,7 @@ substitute for contractual execution.
 Production approval must match the registered template ID, version, locale and
 fillable/source bytes exactly. Legacy proprietary-font templates are not
 approved by this scope. Historical records remain readable and retain their
-original identity; this approval never rewrites an existing signed artifact.
+original identity. This approval never rewrites an existing signed artifact.
 
 The dedicated `technical-acceptance-ofl-order-20260922` order is an explicitly
 non-commercial technical rehearsal. Its creation is not evidence of a real

@@ -38,7 +38,7 @@ the delivery or its authorization ends.
 The operator Nodes page separately displays the configured model-storage mount
 capacity, available space, inode headroom, and Beijing-time sample timestamp.
 `GET /v1/storage-nodes` requires operator authority. The controller measures its
-read-only mounted host path directly with `statvfs`; it does not count that
+read-only mounted host path directly with `statvfs`. It does not count that
 storage row as a GPU node. A missing mount is shown as an unavailable sample,
 not as zero capacity. Configure `LUNANEXA_STORAGE_MONITOR_PATH` and optionally
 `LUNANEXA_STORAGE_NODE_ID` on the controller.

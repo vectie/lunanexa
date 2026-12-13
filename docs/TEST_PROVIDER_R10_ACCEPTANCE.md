@@ -20,12 +20,12 @@ file was removed.
 A new private scoped handoff advertised the deployment-owned MoonGate API base.
 A fresh per-run idempotency key created job
 `video-1b7d107feb38cf5e0abf343281c0f10f1790b8c1de4aa0a5a545eae55630c5e7`
-through MoonGate; retry through the controller returned the same job. Polling
+through MoonGate. Retry through the controller returned the same job. Polling
 through MoonGate reached completed and content download matched SHA-256
 `100f5f75c28643c855e503d16b0a1b6941fbfceb2d0b0881f16d7a420df54f91`.
 The test cleaned its provider job, temporary download, handoff and login session.
 The bounded managed deployment is intentionally retained for subsequent fault
-tests until lease expiry; it is not a permanently available model endpoint.
+tests until lease expiry. It is not a permanently available model endpoint.
 
 This verifies the API/protocol route, not a new browser generation, provider
 process durability, replacement fencing, actual model quality or Spark hardware.
@@ -37,7 +37,7 @@ The runtime Pod UID/container IDs/restart counts remained identical. The hosted
 workspace also retained its Pod/container identities and restart counts, both
 containers Ready, with no deletion timestamp. This spans the configured
 30-second gateway reconciliation interval but does not instrument the exact
-reconciliation iteration, so it is direct preservation evidence rather than
+reconciliation iteration, so it is direct preservation evidence instead of
 proof of every internal branch.
 
 After controller restoration, the same idempotency key returned job
@@ -47,13 +47,13 @@ hash, and had exactly one `private-workspace-video-job` usage observation with
 quantity one. A separate job
 `video-e067d2b5979fa6f3f36d4b98156782a22de90c2c75d650554c3c141fb2ebd48c`
 was explicitly cancelled with `deleted:true`. Recovery-script temporary output,
-handoff and login were cleaned on exit; the controller was restored. This does
+handoff and login were cleaned on exit. The controller was restored. This does
 not test provider-process loss, automatic controller HA failover or real GPU work.
 
 ## Local replacement and cancellation boundaries
 
 An API binding identity regression confirms that instance replacement changes
-the binding even with an identical address; address, generation, node and
+the binding even with an identical address. Address, generation, node and
 provider-model changes also fence old jobs, while bearer rotation does not.
 This test passed with the repository's existing warning exclusions.
 
@@ -68,7 +68,7 @@ verified termination before old capacity can safely be released.
 
 After the live recovery and cancellation run, the operator pending-job endpoint
 returned `{"data":[],"truncated":false}`. This checks that those acceptance jobs
-left no unresolved execution, cancellation or settlement records; it is not a
+left no unresolved execution, cancellation or settlement records. It is not a
 general proof that a future provider-loss event can always be resolved.
 
 ## Real idle-provider replacement
@@ -78,14 +78,14 @@ deleted normally (no forced node deletion). Old UID
 `de65f2c0-5350-4e54-ae95-12fdc3ded7b3` disappeared. The node agent automatically
 recreated the same assignment/name with UID
 `4cce6332-021c-4525-b227-6eacbb8d673e`, address `10.42.1.35`, Ready and zero
-restarts. This removed only the disposable TEST ONLY provider process; no model
+restarts. This removed only the disposable TEST ONLY provider process. No model
 weights or workspace volumes were removed.
 
 Direct runtime protocol checks passed again. A fresh MoonGate job
 `video-6cff4302e0a313d0233914f47176563a37bcc615e97b5c68dbf6594b5f54a147`
 completed through the discovered replacement route, preserved cross-entry
 idempotency and returned the expected marked-video digest. Probe jobs,
-downloads and scoped credentials were cleaned; the pending-job endpoint again
+downloads and scoped credentials were cleaned. The pending-job endpoint again
 returned an empty, untruncated list.
 
 This proves automatic replacement and routing for new requests after idle

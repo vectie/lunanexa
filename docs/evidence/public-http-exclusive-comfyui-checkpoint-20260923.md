@@ -15,7 +15,7 @@ Spark reservation. No password, session token or model weight is recorded here.
    `2026-09-23 01:49:10.946 UTC` through `02:34:10.946 UTC`.
 2. In the same form, selected **创建工作区租约** and pressed **验证并提交**.
    The page reported `create-compute-lease 已完成`. Opened **租约** and pressed
-   **激活** for `lease-ui-b0cc-exclusive-20260923`; the page reported
+   **激活** for `lease-ui-b0cc-exclusive-20260923`. The page reported
    `工作区租约 ... 已激活`. No administrator role was granted.
 3. In **租约 → 整机资源交付**, selected the b0cc enterprise organization (not the
    same account's trial organization), selected `spark-a001-00000001`, marked
@@ -30,7 +30,7 @@ Spark reservation. No password, session token or model weight is recorded here.
    resource grant, one node, and the `02:34:10 UTC` expiry. A page reload also
    showed **开发者租约已生效** in the access progress list.
 5. Selected **ComfyUI**. The user-facing text correctly said it needs an active
-   GPU delivery and that a workspace lease alone does not reserve a machine;
+   GPU delivery and that a workspace lease alone does not reserve a machine.
    **打开 ComfyUI** remained disabled. The delivery template selector contained
    only GLM/Qwen PaaS/MaaS entries, not a MiniMax-H3/ComfyUI template. No
    service was started, no video was generated, and download/persistence were
@@ -41,7 +41,7 @@ Spark reservation. No password, session token or model weight is recorded here.
 The ModelScope UI shows two MiniMax-H3 component imports at 81/81 verified files
 each. Read-only import inventory identifies `ms-4b61ebb895fe7f9f161ae418` as
 FL2VA, with manifest digest
-`sha256:0964a2d8823de7d0a40d3cfa01acd1aa08c3aec632b9b6c25330a158bbe98e73`;
+`sha256:0964a2d8823de7d0a40d3cfa01acd1aa08c3aec632b9b6c25330a158bbe98e73`.
 `ms-3a45d5defabb0df653382579` is Ref2VA, not the text-to-video target.
 The recorded manifest digest matches the FL2VA source file on management.
 
@@ -49,11 +49,11 @@ After the owner's specific license confirmation, Operator **登记为候选模�
 created `minimax-h3-fl2va / modelscope-57559a67` with `nvidia-sm121` and a
 100,000 MiB placement floor informed by the previous FL2VA Spark memory
 observation. **接受许可证** recorded MiniMax H3 Community License against this
-exact version and the SHA-256 of the source `LICENSE` file; **验证制品** changed
+exact version and the SHA-256 of the source `LICENSE` file. **验证制品** changed
 the row to **已验证** and displayed the exact FL2VA manifest digest. These are
 real registry transitions, not a runtime evaluation or deployment approval.
 The license itself excludes the EU, UK, Republic of Korea and United States
-from its applicable territory and has hosted-service terms; a broad public
+from its applicable territory and has hosted-service terms. A broad public
 launch needs its own distribution/access review.
 
 The reviewed ARM64 code-only H3 runtime image already exists in the internal
@@ -62,7 +62,7 @@ registry at manifest digest
 Operator **注册运行时** recorded it as a video-capable `nvidia-sm121` runtime.
 The UI explicitly says image-digest verification is still needed before any
 deployment. A **记录验证** request for the exact OCI manifest was rejected by the
-typed API; no verification receipt was created. The internal registry has the
+typed API. No verification receipt was created. The internal registry has the
 image, but its manifest presence is not a Cosign signature. No evaluation is
 recorded, no FL2VA alias is promoted, and no H3 delivery template is published.
 The approved whole-H3 alias is distinct from the FL2VA component and cannot
@@ -75,7 +75,7 @@ The live delivery-options API offered every text model template twice: once as
 `ModelApi` and once as `Workspace` with `client_id=comfyui`. Selecting the latter
 would present a text model as a ComfyUI video workspace. The source now lists
 only `VideoGenerate` templates for the current ComfyUI Workspace profile and
-rejects a crafted Workspace start using a text template; text `ModelApi`
+rejects a crafted Workspace start using a text template. Text `ModelApi`
 remains available. This controller change is **not yet rolled out** in this
 checkpoint. The native API suite passed 175/175 and the complete native suite
 passed 1212/1212 with warnings denied. No claim is made that the current public
@@ -88,7 +88,7 @@ which blocked public password login despite the backend's explicit HTTP mode.
 The deployed page was rendered for the exact Enterprise origin and login was
 verified in the public browser. A misleading session-strip label calling that
 plain HTTP session "secure" was corrected to explicitly say "unencrypted".
-The targeted Enterprise JavaScript test suite passed 33/33; the corrected web
+The targeted Enterprise JavaScript test suite passed 33/33. The corrected web
 image digest `sha256:81fcce01a97a1634410a441b681e6ea8db147244f376f97ec6a4e23ff9619247`
 rolled out, and the public UI visibly displayed the corrected label. This
 deployment is an owner-approved test transport, not an encrypted production

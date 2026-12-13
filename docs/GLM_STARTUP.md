@@ -7,12 +7,12 @@ The first Start was blocked because old zero-replica Kubernetes bindings were
 observed as Unknown. The controller's API egress policy still named the previous
 management address .175, while the live Kubernetes API endpoint was .173:6443.
 Updating that single endpoint /32 restored observation and normal ownership
-admission; no resource record was forced clear and no controller restart was
+admission. No resource record was forced clear and no controller restart was
 needed. Reapply/render this policy from the current API endpoint after future
 management-address changes.
 
 The second UI Start loaded the original 512K configuration successfully. The
-runtime reported 81.9 seconds to load; model discovery advertises 524,288 tokens
+runtime reported 81.9 seconds to load. Model discovery advertises 524,288 tokens
 for both aliases. One authenticated native-runtime request returned HTTP200 in
 1.146 seconds, with a normal stop and the correct result:
 `{"product":391,"status":"GLM_OK"}` for 17×23. This is a small functional
@@ -23,25 +23,25 @@ parameters and the other two Spark workloads were preserved.
 ## Active 512K configuration — 2026-11-08
 
 At the user's request, both existing TensorFold rank units now use
-`--context 524288`. Only that argument changed; precision, output allowance,
+`--context 524288`. Only that argument changed. Precision, output allowance,
 reasoning setting, execution-lane configuration, memory reserve, credentials,
 model files and company node ownership were preserved. The host's audio services
 were not restarted or removed. GNOME 46, PipeWire and WirePlumber are installed
-on these Ubuntu 24.04 hosts; WirePlumber is wanted by the PipeWire services and
+on these Ubuntu 24.04 hosts. WirePlumber is wanted by the PipeWire services and
 is not a dependency of LunaNexa or GLM.
 
 The authenticated `/mana/` Start button successfully brought the service online.
 Measured unit start to healthy model discovery: **41.788 seconds**, sampled every
 1.5 seconds. A small JSON arithmetic request returned the correct result in
-324 ms; a separate SSE request returned the expected text and `[DONE]` in 234 ms.
+324 ms. A separate SSE request returned the expected text and `[DONE]` in 234 ms.
 Those are small-request checks, not a 512K-prompt quality/latency benchmark or a
 cold-filesystem/reboot benchmark.
 
 Both `/v1/models` aliases and the tokenizer report 524,288 tokens. Runtime load
 reports eight execution lanes and a shared paged pool of 528,384 tokens: this
 does not promise eight simultaneous full-512K histories. The allocation metadata
-now records the verified context, lanes and 1,032 512-token pages; the old 1M
-KV-byte estimate was removed rather than reused as a new measurement. The prior
+now records the verified context, lanes and 1,032 512-token pages. The old 1M
+KV-byte estimate was removed instead of reused as a new measurement. The prior
 configuration is retained privately for rollback.
 
 The page changed to Ready without a manual refresh. The successful GLM service
@@ -68,7 +68,7 @@ about 41 seconds**, not a successful 41-second startup measurement.
 Both ranks were stopped before the test. Qwen/MiniMax were untouched. Files,
 keys, model precision, context, concurrency, host reserve and resource ownership
 were retained. The startup deficiency was about 0.32 GiB. Context was retained
-during that attempt; the user subsequently authorized 512K, as recorded above.
+during that attempt. The user subsequently authorized 512K, as recorded above.
 
 The two hosts' user-level WirePlumber services hold approximately 580/960 MiB.
 Restarting them could recover sufficient headroom, but is a separate host-service
@@ -88,4 +88,4 @@ when ready or stopped.
 The check is bounded and does not change inference, per-token work or durable
 service snapshots. Native fixtures cover endpoint-not-ready, stopped state,
 response privacy, and refresh termination/overlap prevention. Live snapshots and
-startup logs are private release evidence; they are not committed here.
+startup logs are private release evidence. They are not committed here.

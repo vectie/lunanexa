@@ -10,26 +10,26 @@ to this database.
 Schema version 7 maintains the following normalized, indexed projections and
 leadership state:
 
-- `lunanexa.enterprise_memberships` — enterprise organization membership,
-  opaque identity subject, roles and active state;
-- `lunanexa.portal_agreements` — versioned agreement state and verified signer
-  reference;
-- `lunanexa.portal_lease_requests` — idempotent tenant lease requests and the
-  single operator-selected node; retry keys are unique within the opaque
-  tenant-and-subject scope rather than globally;
-- `lunanexa.workspace_users` — workbench user registration and identity
-  evidence;
-- `lunanexa.workspace_access_grants` — scoped, expiring access authority;
-- `lunanexa.workspace_leases` — time-bounded model/workbench entitlement;
-- `lunanexa.operational_events` — the append-only bounded recent operational
+- `lunanexa.enterprise_memberships`: enterprise organization membership,
+  opaque identity subject, roles and active state.
+- `lunanexa.portal_agreements`: versioned agreement state and verified signer
+  reference.
+- `lunanexa.portal_lease_requests`: idempotent tenant lease requests and the
+  single operator-selected node. Retry keys are unique within the opaque
+  tenant-and-subject scope instead of globally.
+- `lunanexa.workspace_users`: workbench user registration and identity
+  evidence.
+- `lunanexa.workspace_access_grants`: scoped, expiring access authority.
+- `lunanexa.workspace_leases`: time-bounded model/workbench entitlement.
+- `lunanexa.operational_events`: the append-only bounded recent operational
   event window, keyed by event identifier so a retried append cannot duplicate
   an event. Events are appended one row at a time and therefore never rewrite a
-  snapshot;
-- `lunanexa.snapshots` — canonical typed snapshots used for deterministic
+  snapshot.
+- `lunanexa.snapshots`: canonical typed snapshots used for deterministic
   restart recovery, including admission reservations, hashed API credentials,
   the commercial ledger and callback history, technical prewarm/replay state,
   and the durable notification/outbox snapshot.
-- `lunanexa.controller_leadership` — the current controller holder, PostgreSQL
+- `lunanexa.controller_leadership`: the current controller holder, PostgreSQL
   backend and monotonically increasing fencing token.
 
 The snapshot table is also authoritative for `control`, `model_registry`,
@@ -37,12 +37,12 @@ The snapshot table is also authoritative for `control`, `model_registry`,
 replicas never use controller-local files for those domains.
 
 Version 6 selects LZ4 compression for snapshot payloads (PostgreSQL 14+ built
-with LZ4 support; the deployed PostgreSQL 16 image supports it). Existing
+with LZ4 support. The deployed PostgreSQL 16 image supports it). Existing
 values are not forcibly rewritten. Normal updates recompress them, preserving
 the JSON shape, durable acknowledgement, and compatibility with older
 controller readers. `database/migrations/006_snapshot_lz4.sql` is the scoped,
 idempotent upgrade. A large control snapshot previously spent about 158 ms per
-completion rewriting PGLZ-compressed JSON; a same-server temporary-copy test
+completion rewriting PGLZ-compressed JSON. A same-server temporary-copy test
 measured about 39 ms with LZ4. This removes compression overhead, not the
 remaining O(history-size) cost of the snapshot layout.
 
@@ -54,14 +54,14 @@ checkpoints the complete in-memory state and deletes the incorporated journal
 inside the same transaction. The control-store mutex, leadership and epoch
 checks remain. Backups must include both tables. Before a pre-v7 binary
 rollback, quiesce writes and checkpoint via the v7 reader, then verify the
-journal is empty; old readers alone do not overlay it. Migration source:
+journal is empty. Old readers alone do not overlay it. Migration source:
 `database/migrations/007_control_workload_commits.sql`.
 
 The `commercial` and `commercial_integrations` snapshot rows are committed in
 one PostgreSQL transaction. A verified signature/payment/invoice callback and
 its resulting business state therefore cannot survive independently. The
 `technical_operations` row retains prewarm reservations and consumed transfer
-nonces; a controller restart cannot make a transfer grant reusable. The
+nonces. A controller restart cannot make a transfer grant reusable. The
 `access_keys` row stores only SHA-256 secret digests, tenant/subject bindings,
 model allowlists, scopes, expiry, revocation and bounded request counters. The
 one-time API-key secret is never stored.
@@ -70,7 +70,7 @@ lifecycle generations, channel preferences and retry/dead-letter delivery
 records. It stores bounded localization parameters and evidence receipts, not
 message-provider credentials or raw email/SMS content.
 The `observability` row holds only the monotonic low-cardinality counters and
-the external export freshness receipt; the recent operational event window
+the external export freshness receipt. The recent operational event window
 lives in `lunanexa.operational_events`. Together they support restart
 continuity and local alerting, but do not replace the deployment log backend.
 
@@ -81,7 +81,7 @@ MoonBit contracts used by the APIs.
 
 Passwords, private keys, identity documents, model-store credentials, raw
 prompts and model outputs are not database fields. Authentication is owned by
-the external identity provider; LunaNexa stores only an opaque subject and
+the external identity provider. LunaNexa stores only an opaque subject and
 bounded evidence receipt.
 
 ## Controller configuration
@@ -97,7 +97,7 @@ export LUNANEXA_CONTROLLER_INSTANCE_ID='UNIQUE_POD_UID'
 
 Supply the URL through the deployment secret provider. Do not place it in a
 manifest, shell history or repository file. The native controller and migration
-binary require `libpq`; install the PostgreSQL client development package in the
+binary require `libpq`. Install the PostgreSQL client development package in the
 build image and the matching runtime library in the controller image.
 
 The old file adapter remains available only for local development and recovery
@@ -160,7 +160,7 @@ Run migrations with a database owner role. The long-running controller should
 use a narrower role with `CONNECT`, `USAGE` on schema `lunanexa`, and
 `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on its tables. The current controller
 also verifies the idempotent schema at startup, so its initial deployment role
-must have schema creation authority; split migration and runtime roles before
+must have schema creation authority. Split migration and runtime roles before
 external multi-tenant production.
 
 ## Kubernetes deployment
@@ -171,9 +171,9 @@ The production controller deliberately rejects it through the
 digest and storage class, then create the `lunanexa-database` Secret through the
 secret provider with four keys:
 
-- `database`;
-- `username`;
-- `password`;
+- `database`.
+- `username`.
+- `password`.
 - `url`.
 
 The URL should address `lunanexa-postgres:5432` and use the same database and
@@ -186,18 +186,18 @@ encrypted storage, TLS verification, WAL archiving and point-in-time recovery.
 The reference StatefulSet is not high availability.
 
 Label the namespace containing an in-cluster HA PostgreSQL operator with
-`lunanexa.io/service=postgres-ha`; the default NetworkPolicy permits controller
+`lunanexa.io/service=postgres-ha`. The default NetworkPolicy permits controller
 egress only to that labeled namespace (and to the development database pod).
 For an external managed endpoint, add an explicit reviewed egress policy for
 its stable network range. The application cannot infer synchronous replicas,
 WAL archiving, recovery-point objectives, or successful restore exercises from
-a connection URL; those remain deployment acceptance evidence.
+a connection URL. Those remain deployment acceptance evidence.
 
 ## Controller failover
 
 `deploy/controller.yaml` runs three replicas spread across hosts. Replicas
 compete for one PostgreSQL session advisory lock. Only the winner opens the
-authoritative stores and HTTP listener; standby processes retry without serving
+authoritative stores and HTTP listener. Standby processes retry without serving
 traffic. When the leader process or database session ends, PostgreSQL releases
 the lock, one standby increments the durable fencing token, restores every
 control-plane snapshot, and becomes ready. `/ready` continuously verifies the
@@ -212,7 +212,7 @@ PVC. It does not make PostgreSQL itself HA and it has a short failover interval
 Because only the leader is Kubernetes Ready, a default rolling update cannot
 silently evict it while preserving its availability budget. The installer
 checks that all three desired processes are on the reviewed revision and that
-exactly one leader endpoint is available; it fails rather than declaring a
+exactly one leader endpoint is available. It fails instead of declaring a
 partially rolled update successful. Production upgrades need an explicit
 maintenance handoff procedure (or a deployment-owned leader-routing operator),
 not a relaxed `maxUnavailable` value that can drop the sole serving endpoint.
@@ -227,12 +227,12 @@ pg_dump --format=custom --no-owner --file=BACKUP_FILE DATABASE_URL_REFERENCE
 
 Recovery procedure:
 
-1. stop or fence the controller writer;
-2. restore into a clean database with `pg_restore`;
-3. run `cmd/database` to verify the schema;
-4. query `lunanexa.schema_migrations` and projection row counts;
-5. start the controller replicas; the elected PostgreSQL holder atomically
-   increments the fencing token;
+1. stop or fence the controller writer.
+2. restore into a clean database with `pg_restore`.
+3. run `cmd/database` to verify the schema.
+4. query `lunanexa.schema_migrations` and projection row counts.
+5. start the controller replicas. The elected PostgreSQL holder atomically
+   increments the fencing token.
 6. verify enterprise self-view, workspace authority, lease idempotency and
    audit-chain continuity before accepting writes.
 

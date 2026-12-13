@@ -1,13 +1,13 @@
 # Staged release artifacts — 8f19a95
 
-Build/publish evidence only; no live rollout or resource grant was performed.
+Build/publish evidence only. No live rollout or resource grant was performed.
 
 Source is clean `git archive` of
 `8f19a957f0eb1016f082408feb70dfc3a03c4def`, archive SHA-256
 `a0c393194c64c48b45eeb71c8602d93586f5c675b2b6a26e857cea90626ae9ac`.
 MoonLeaf dependency remains clean archive
 `066efc2f4d8f4acdb2e13aec2a7cd9103fb028db` from the previous receipt.
-Existing `.mooncakes` dependency caches were reused; no uncommitted source was
+Existing `.mooncakes` dependency caches were reused. No uncommitted source was
 included. New directories are management `/home/cluster-admin/release-8f19a95`
 and Spark .176 `/home/gpu-node-a/release-8f19a95`.
 
@@ -25,12 +25,12 @@ Registry prefix: `lunanexa-registry.lunanexa-registry.svc.cluster.local:5000/`.
 
 The first three images returned TLS-verified registry HEAD HTTP 200 with matching
 `docker-content-digest`. The controller and ARM model proxy were independently
-read back with `crane digest` over the same verified registry TLS connection;
+read back with `crane digest` over the same verified registry TLS connection.
 the GPU terminal and ARM ComfyUI were verified the same way.
 Their immutable output archives are under
 `/home/cluster-admin/offline-production-build.TT3wLN/`, named
 `web-8f19a95.oci.tar`, `webide-8f19a95.oci.tar`, and
-`node-8f19a95-arm64.oci.tar`; the new controller OCI archive is
+`node-8f19a95-arm64.oci.tar`. The new controller OCI archive is
 `/home/cluster-admin/release-8f19a95/control-image.oci.tar` and the ARM proxy
 layout is `/home/cluster-admin/release-8f19a95/model-proxy-arm64`.
 Previous archives were preserved.
@@ -40,13 +40,13 @@ Native node compilation completed 92 build tasks. Binary SHA-256:
 Gateway amd64 binary SHA-256:
 `d9185912dcd3199013b8984e8b5aff1eca1aa062a8f9720bbe3877f7672356b5`.
 
-Browser build completed 48 tasks; source/bundle/HTML and OFL font checks passed.
+Browser build completed 48 tasks. Source/bundle/HTML and OFL font checks passed.
 An existing installer-ui unused-import warning remains. Dist is
 `/home/cluster-admin/release-8f19a95/browser-dist`. Public origins were rendered
 through the existing committed tool to Operator `http://203.0.113.10:4174`
-and Enterprise `http://203.0.113.10:5002`; operator-open is restricted to the
+and Enterprise `http://203.0.113.10:5002`. Operator-open is restricted to the
 same explicit Operator origin, not a wildcard. The full dist replaces the
-static image directory via the existing opaque-whiteout packager; no stale
+static image directory via the existing opaque-whiteout packager. No stale
 private fonts or old bundles are inherited into that directory.
 
 Controller compilation completed from the staged source. Its binary SHA-256 is
@@ -59,7 +59,7 @@ Its binary SHA-256 is
 `f61c11f91ea09b045ba85153ae0ee5c5132dc532e782220bea310086c2e74244`.
 The image config reports `linux/arm64` and the proxy entrypoint. A native
 initializer smoke test produced nonempty `comfy.settings.json` and
-`LunaNexa Video.json` files in a temporary directory; that directory was
+`LunaNexa Video.json` files in a temporary directory. That directory was
 removed after inspection. This is not yet a workspace or browser acceptance.
 
 The GPU terminal image uses the ARM64 CUDA 13.0.1 base manifest
@@ -84,7 +84,7 @@ No model weight is in the package.
 The pinned Python 3.12 ARM base is
 `sha256:eb5be8e5b4d0a159c237946bbdd06356dda5d19c30fc4f7843e8046d3a590333`.
 USTC returned an empty `comfy-angle` wheel and pip rejected the SHA mismatch.
-Tsinghua supplied the remaining 84 wheels; the compatible PyTorch CPU trio
+Tsinghua supplied the remaining 84 wheels. The compatible PyTorch CPU trio
 `torch 2.11.0+cpu`, `torchvision 0.26.0+cpu`, `torchaudio 2.11.0+cpu` came
 from the official PyTorch CPU index. The 87-wheel set installed into an
 isolated build directory. The frontend 1.51.9 output-list patch verified its
@@ -96,10 +96,10 @@ for native import smoke with its SHA-256 intact. ComfyUI 0.34.0 started on a
 temporary loopback port with CPU PyTorch 2.11.0, PyAV 18.1 and the whitelisted
 plugin. HTTP `/object_info` returned
 `VLLMOmniGenerateVideo`, `VLLMOmniDiffusionSampling`, and core `SaveVideo`.
-`MarkdownNote` is a frontend-only node present in the pinned frontend JS;
+`MarkdownNote` is a frontend-only node present in the pinned frontend JS.
 it does not appear in backend `/object_info`. This was an import/readiness
 smoke, not a model generation or browser persistence acceptance.
 
 The staged 8f19a95 artifacts predate the
-current workspace/model service changes; rebuild all changed components from
+current workspace/model service changes. Rebuild all changed components from
 the next complete commit before live rollout.

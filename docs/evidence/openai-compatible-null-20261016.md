@@ -14,7 +14,7 @@ without claiming that its complete request was reproduced.
 
 After rollout, the customer's Trae retry returned the new output-budget error:
 `max_tokens must be between 1 and 131072`. This confirms that the remaining
-Trae request specifies an invalid output budget; its exact numeric value was
+Trae request specifies an invalid output budget. Its exact numeric value was
 not collected. TRAE documents separate input and output settings under the
 custom model's Advanced configuration → Context window. The customer was
 instructed to set output to 16384 and retry, independently of the model's
@@ -25,7 +25,7 @@ The next Trae retry reached `RequestBudgetExceeded`. The mounted live
 administrator policy still capped canonical input at 65536 bytes, although its
 HTTP body ceiling, the checked-in deployment profile and backend defaults allow
 1048576 bytes. Only that input-policy value was aligned to the existing body
-ceiling; the controller was restarted and its rollout completed. Input here is
+ceiling. The controller was restarted and its rollout completed. Input here is
 serialized UTF-8 payload bytes, not the model's context-token count. A synthetic
 72398-byte canonical tool request then returned HTTP 200 with a valid
 `lookup_status` call. The prior policy and deployment are retained privately in
@@ -38,7 +38,7 @@ runtime adapter had forwarded Chat message shapes directly as Responses input.
 The follow-up conversion maps text parts to `input_text`, assistant tool calls
 to `function_call` items and tool results to `function_call_output` items,
 preserving call IDs, arguments and order. Explicit canonical `input` remains
-unchanged. Unsupported content fails closed rather than being silently dropped.
+unchanged. Unsupported content fails closed instead of being silently dropped.
 Reference: <https://developers.openai.com/api/docs/guides/migrate-to-responses>.
 
 The input-policy rollout was completed as settings generation 4 across the
@@ -61,11 +61,11 @@ invalid fields and token limits. No raw prompts or API secrets are logged.
 - Large synthetic tool request: 72398 canonical input bytes, HTTP 200, 9175
   runtime-reported input tokens, valid function call and receipt.
 - `max_tokens: -1`: HTTP 400 identifying the valid range of 1–131072 and the
-  supported omission/null default; no request content was reflected.
+  supported omission/null default. No request content was reflected.
 - Multipart Chat text stream after conversion: HTTP 200, `MULTIPART_OK`, stop
-  event, receipt and `[DONE]`; no error event.
+  event, receipt and `[DONE]`. No error event.
 - Chat tool-result history stream after conversion: HTTP 200, `TOOL_HISTORY_OK`,
-  stop event, receipt and `[DONE]`; no error event.
+  stop event, receipt and `[DONE]`. No error event.
 - Complete synthetic streamed tool round trip: received `lookup_status` with
   valid JSON arguments and `finish_reason=tool_calls`, submitted a simulated
   result using the returned call ID, then received `TOOL_ROUND_TRIP_OK`, stop,

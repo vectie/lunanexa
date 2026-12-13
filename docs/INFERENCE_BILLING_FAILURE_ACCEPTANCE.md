@@ -16,7 +16,7 @@ persisted bytes.
 The actual test ran against a freshly created database in the isolated
 `lunanexa-acceptance-example/acceptance-postgres` instance through an SSH-only
 loopback forward. The environment-gated database test was enabled and passed
-1/1. The harness dropped that disposable database afterwards; it contained only
+1/1. The harness dropped that disposable database afterwards. It contained only
 generated test state, not platform accounts, workspaces or production billing.
 
 The command used the existing unrelated warning exclusions `-92-20`. A separate
@@ -26,7 +26,7 @@ establishes the full release gate, provider-payment acceptance, or deployment
 of the change to any running controller. No actual inference was executed.
 
 Follow-up API regression passed 129/129 with the same warning exclusions.
-`moon info api` completed without public-interface changes; the touched files
+`moon info api` completed without public-interface changes. The touched files
 were formatted and `git diff --check` passed. The temporary loopback SSH
 database forward was stopped after the real database test completed.
 
@@ -35,6 +35,6 @@ database forward was stopped after the real database test completed.
 After the cancellation/compatibility gate cleanup, the same real PostgreSQL
 fixture passed 1/1 again with `--warn-list +73 --deny-warn`, without warning
 exclusions, as part of the 2026-09-16 isolated database matrix. Its temporary
-database was dropped. The complete repository release gate also passed; see
+database was dropped. The complete repository release gate also passed. See
 `NON_MODEL_SOURCE_GATE_20260916.md`. This still does not mean these changes have
 been deployed to a running controller or that a real provider was billed.

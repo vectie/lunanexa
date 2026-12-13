@@ -8,7 +8,7 @@ This is the dated planning baseline. Its "current status" column and code-size
 estimates describe 2026-08-21, not a live implementation inventory. Later
 physical runtime, unified-service, portal, identity and storage work is recorded
 in `PLAN.md`, `UNIFIED_MODEL_SERVICES.md`, `GLM_STARTUP.md` and the deployment
-runbooks. Preserve independent offering acceptance gates; do not reuse the old
+runbooks. Preserve independent offering acceptance gates. Do not reuse the old
 "not yet deployed" verdict as today's status.
 
 ## Executive decision
@@ -49,16 +49,16 @@ registry and operator/customer interfaces.
 
 Launch still requires:
 
-- four physical nodes enrolled under production mTLS and per-node identity;
-- at least one licensed model and digest-pinned ARM64/NVIDIA runtime image;
+- four physical nodes enrolled under production mTLS and per-node identity.
+- at least one licensed model and digest-pinned ARM64/NVIDIA runtime image.
 - measured concurrency, saturation, cold-start, long-stream, cancellation,
-  drain, failover and restart evidence;
-- production IdP/SSO/MFA, credential revocation and tenant membership mapping;
+  drain, failover and restart evidence.
+- production IdP/SSO/MFA, credential revocation and tenant membership mapping.
 - a highly available or explicitly accepted single-site PostgreSQL authority,
-  encrypted backups and a successful clean restore with measured RPO/RTO;
-- real monitoring, paging and notification delivery with recent-success proof;
+  encrypted backups and a successful clean restore with measured RPO/RTO.
+- real monitoring, paging and notification delivery with recent-success proof.
 - quota, usage, pricing and support ownership appropriate to the customer
-  promise; and
+  promise. And
 - named security, operations, model-license and release acceptance.
 
 ### Offering B — Dedicated GPU workspace
@@ -73,17 +73,17 @@ generation fencing, local expiry guard, credential-handoff metadata, fixed
 helper actions, termination workflow and customer/operator projections. It is
 not launch-ready until the deployment supplies and proves:
 
-- an approved SSH certificate authority or credential broker;
+- an approved SSH certificate authority or credential broker.
 - exact issuer-origin and one-time redemption behavior with recovery after a
-  lost browser response;
+  lost browser response.
 - reviewed Linux accounts, SSH configuration, writable paths, rootless
-  container policy, process ownership and filesystem boundaries;
+  container policy, process ownership and filesystem boundaries.
 - a root-owned helper or protected local IPC path installed on the exact DGX
-  host image;
-- independent session revocation, process termination and network lockout;
-- destructive sanitization tests, generation-bound receipts and quarantine;
+  host image.
+- independent session revocation, process termination and network lockout.
+- destructive sanitization tests, generation-bound receipts and quarantine.
 - a physical reclaim drill proving that no customer credential, process,
-  writable data or container remains before managed scheduling resumes; and
+  writable data or container remains before managed scheduling resumes. And
 - customer support, incident and dispute procedures for failed access or
   cleanup.
 
@@ -102,7 +102,7 @@ generated interfaces.
 
 Lines of code are a planning signal, not an acceptance criterion. A lean
 P0-plus-P1 program should reuse Kubernetes and established identity, network,
-storage, database, secret, telemetry and finance systems rather than rebuilding
+storage, database, secret, telemetry and finance systems instead of rebuilding
 them.
 
 | Scope | Estimated net-new repository lines, including tests | Expected total repository size | Typical delivery shape |
@@ -120,7 +120,7 @@ lease policy while consuming those systems through narrow, verified adapters.
 
 Across P0 and focused P1, approximately 30–40% of net-new code should be tests,
 fault injection, recovery and acceptance evidence. Within production code, the
-largest share belongs to durable resource controllers—not UI ornament.
+largest share belongs to durable resource controllers, not UI ornament.
 
 | Area | Approximate share of net-new work | Likely repository ownership |
 | --- | ---: | --- |
@@ -132,7 +132,7 @@ largest share belongs to durable resource controllers—not UI ornament.
 | Console, enterprise portal, CLI and SDK | 8–12% | Rabbita UI packages, `cmd/console`, `cmd/enterprise`, clients and extensions |
 
 Every public resource should have one backend authority and expose the same
-lifecycle through API, UI and CLI. UI state is a projection; it does not own
+lifecycle through API, UI and CLI. UI state is a projection. It does not own
 quotas, billing, lease transitions or recovery decisions.
 
 ## Phase-by-phase delivery plan
@@ -148,10 +148,10 @@ easier.
 
 Exit evidence:
 
-- strict native and JavaScript checks/tests;
-- restart, stale-epoch, isolation, secret and response scans;
-- four-node functional simulation and exclusive-cleanup simulation;
-- 50-scenario UI ledger with demo and blocked evidence kept distinct; and
+- strict native and JavaScript checks/tests.
+- restart, stale-epoch, isolation, secret and response scans.
+- four-node functional simulation and exclusive-cleanup simulation.
+- 50-scenario UI ledger with demo and blocked evidence kept distinct. And
 - one signed repository release bundle.
 
 Estimated new code: 0–5k, mainly corrections and acceptance tooling.
@@ -182,7 +182,7 @@ Exit decision: internal pilot only. No external customer SLA is implied.
 
 Estimated new code: 10k–25k, mostly site adapters, acceptance automation and
 defects revealed by physical evidence. Much of this phase is infrastructure and
-operational work rather than source code.
+operational work instead of source code.
 
 ### Phase 2 — Complete shared production foundations
 
@@ -190,14 +190,14 @@ Status: required before either offering launches.
 
 Deliver:
 
-- production SSO/MFA and tenant/role mapping with short-lived scoped authority;
-- secret rotation and authority-separation drills;
+- production SSO/MFA and tenant/role mapping with short-lived scoped authority.
+- secret rotation and authority-separation drills.
 - HA PostgreSQL or a formally accepted single-site design, migrations,
-  backups, restore, fencing and RPO/RTO;
+  backups, restore, fencing and RPO/RTO.
 - live notification, paging, metrics/log export and readiness based on recent
-  successful delivery rather than configured booleans;
-- tenant-visible quotas, request/capacity limits and support escalation;
-- stable API/CLI compatibility, deprecation policy and audit export; and
+  successful delivery instead of configured booleans.
+- tenant-visible quotas, request/capacity limits and support escalation.
+- stable API/CLI compatibility, deprecation policy and audit export. And
 - SLOs, error budgets, maintenance windows, incident command, status
   communication and postmortem ownership.
 
@@ -213,19 +213,19 @@ Status: nearer offering, but not currently launch-ready.
 
 Deliver:
 
-- approved model/runtime catalog with measured service profiles;
-- production API credentials, workspace admission, ownership and revocation;
+- approved model/runtime catalog with measured service profiles.
+- production API credentials, workspace admission, ownership and revocation.
 - unary and streaming invocation, cancellation, deadline, rate and concurrency
-  behavior against real runtimes;
-- versioned usage line items, pricing, cost allocation and customer export;
-- canary, promotion, rollback, drain and capacity-reservation operations;
-- customer documentation, SDK/CLI examples, support cases and error guidance;
+  behavior against real runtimes.
+- versioned usage line items, pricing, cost allocation and customer export.
+- canary, promotion, rollback, drain and capacity-reservation operations.
+- customer documentation, SDK/CLI examples, support cases and error guidance.
   and
 - a complete UI-to-runtime-to-audit journey under production identity.
 
 Exit evidence: at least two tenant identities complete the same workload
-lifecycle without cross-tenant visibility; saturation and dependency failures
-stay within the published service objective; usage and receipts reconcile; a
+lifecycle without cross-tenant visibility. Saturation and dependency failures
+stay within the published service objective. Usage and receipts reconcile. A
 named release board accepts the offering.
 
 Estimated new code: 20k–35k.
@@ -237,15 +237,15 @@ missing.
 
 Deliver:
 
-- production credential issuer/SSH CA and recoverable redemption flow;
+- production credential issuer/SSH CA and recoverable redemption flow.
 - reviewed host account, SSH, rootless container, writable-path and process
-  policies;
+  policies.
 - protected root-helper/IPC installation, watchdog and independent network
-  lockout;
+  lockout.
 - exact-generation activate, expire, terminate, revoke, sanitize, quarantine
-  and reclaim operations;
-- live countdown, customer/operator notifications and support receipts;
-- renewal, early termination, contract expiry and dispute handling; and
+  and reclaim operations.
+- live countdown, customer/operator notifications and support receipts.
+- renewal, early termination, contract expiry and dispute handling. And
 - destructive physical cleanup plus node-return-to-service drills.
 
 Exit evidence: a test customer receives access, loses it on expiry while the
@@ -261,19 +261,19 @@ Status: future product expansion.
 
 Deliver only the primitives required by the two offerings:
 
-- organization/project hierarchy, delegated IAM and policy simulation;
+- organization/project hierarchy, delegated IAM and policy simulation.
 - tenant-visible capacity inventory, reservations, waitlists and quota-change
-  workflow;
+  workflow.
 - explicit network profiles, egress policy, private endpoints, DNS and flow
-  evidence through an established Kubernetes networking provider;
+  evidence through an established Kubernetes networking provider.
 - approved persistent-storage profiles, snapshots, restore, encryption, quota
-  and deletion evidence through an established storage provider;
+  and deletion evidence through an established storage provider.
 - runtime/model image lifecycle, vulnerability policy, signing, rollback,
-  deprecation and emergency revocation;
+  deprecation and emergency revocation.
 - immutable usage, pricing versions, invoices, credits, refunds, disputes and
-  finance reconciliation through approved providers;
+  finance reconciliation through approved providers.
 - tags, search, bulk operations, SDKs, support cases, maintenance history and
-  customer audit export; and
+  customer audit export. And
 - capacity and cost forecasts suitable for procurement decisions.
 
 Exit evidence: every customer-visible resource has consistent API/UI/CLI
@@ -288,13 +288,13 @@ Status: defer until P0/P1 evidence is repeatable and demand is proven.
 
 Candidate independent programs:
 
-- multi-site failure domains and disaster-recovery routing;
-- autoscaling and forecast-driven procurement;
-- spot/preemptible capacity;
-- managed training and checkpoint lifecycles;
-- marketplace and publisher entitlement;
-- organization federation and delegated enterprise administration;
-- advanced FinOps, commitments and reservation trading; and
+- multi-site failure domains and disaster-recovery routing.
+- autoscaling and forecast-driven procurement.
+- spot/preemptible capacity.
+- managed training and checkpoint lifecycles.
+- marketplace and publisher entitlement.
+- organization federation and delegated enterprise administration.
+- advanced FinOps, commitments and reservation trading. And
 - additional GPU families and topology-aware distributed workloads.
 
 Each program needs its own product contract, security boundary, service
@@ -324,17 +324,17 @@ implementation, payment gateway, general container engine or metrics database.
 
 The recommended release sequence is:
 
-1. four-node internal pilot;
-2. shared production foundations;
-3. managed inference limited availability;
-4. managed inference general availability for the accepted site and models;
-5. dedicated workspace limited availability;
+1. four-node internal pilot.
+2. shared production foundations.
+3. managed inference limited availability.
+4. managed inference general availability for the accepted site and models.
+5. dedicated workspace limited availability.
 6. dedicated workspace general availability only after repeated physical
-   reclaim evidence; and
+   reclaim evidence. And
 7. focused P1 cloud primitives driven by observed customer needs.
 
 Until Phase 3 is accepted, describe LunaNexa as a deployment candidate and
-internal platform—not an available managed-inference service. Until Phase 4 is
+internal platform, not an available managed-inference service. Until Phase 4 is
 accepted, do not issue customer machine credentials. A contract, invoice or UI
 status cannot override these operational gates.
 

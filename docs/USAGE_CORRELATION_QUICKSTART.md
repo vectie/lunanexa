@@ -39,7 +39,7 @@ authorized private storage. The supplied data is invented, not a customer bill.
 The fixture maps two original events to `invoice:2026-10-research`. That
 reference receives the 12,000 CNY-minor-unit charge and its -2,000 credit under
 project-inference, and a 6,000 charge under project-batch. The query groups by
-project, so those are two groups; use `group_by: "cost-center"` in a copied
+project, so those are two groups. Use `group_by: "cost-center"` in a copied
 query to see their combined 16,000 minor units. Currency and scale remain CNY/2.
 `task:eval-42` has 300 units of unpriced usage, with unknown money.
 `task:eval-43` has an expected event but no selected row, and no numeric total.
@@ -66,7 +66,7 @@ is performed. Copy the manifest fixture and edit only these fields:
 ```
 
 Use exact original usage event IDs, available as `event_id` for a charge or
-unpriced row in the existing explorer; these are `source_event_id` on source
+unpriced row in the existing explorer. These are `source_event_id` on source
 ledger charges. Do not use a workload ID, ledger entry ID or adjustment event.
 The project must exist in the selected organization. An event already found in
 that organization must agree with its recorded project. A future/absent event
@@ -74,8 +74,8 @@ can be listed, but no evidence is synthesized for it.
 
 External references are opaque labels: 1–160 ASCII letters/digits or `- _ : . @`.
 Event IDs use the same bound. Put no credentials, personal details or domain
-payloads in labels. Many distinct events may share a reference; one event may
-have only one reference. Repeating the same exact link is harmless and counted;
+payloads in labels. Many distinct events may share a reference. One event may
+have only one reference. Repeating the same exact link is harmless and counted.
 a conflicting assignment fails the entire command. Other fields are rejected,
 including authority claims. A manifest conveys no permission or placement.
 
@@ -99,7 +99,7 @@ this edit, reopens it twice, and verifies identical output and untouched inputs.
   incomplete, the event may be absent, or query project/meter/time filters may
   exclude it. It does not prove zero cost, non-execution, invalidity or nonpayment.
   Such references have no groups or fabricated amount. A reference can contain
-  both matched and unresolved links; inspect the links as well as the totals.
+  both matched and unresolved links. Inspect the links as well as the totals.
 - `correlate-rows` includes assigned and unassigned rows plus blank evidence
   rows for every unresolved link. Assigned CSV rows include the correlation
   event ID and the original source event ID so linked adjustments are traceable.
@@ -109,7 +109,7 @@ this edit, reopens it twice, and verifies identical output and untouched inputs.
   summary rows: do not sum it across groups. Use JSON links or drilldown CSV for
   the individual missing event identities.
 - Unit, meter, currency, scale and unpriced status remain separate groups. Money
-  uses exact signed 64-bit minor units. Unknown money is JSON null/blank CSV;
+  uses exact signed 64-bit minor units. Unknown money is JSON null/blank CSV.
   a recorded numeric zero stays zero. No conversion, repricing or proration.
 - Service-interval overlap selects complete rows, with crossing-window flags.
   Do not sum overlapping queries without event/entry deduplication. Recorded

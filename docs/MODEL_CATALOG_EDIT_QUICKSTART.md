@@ -26,7 +26,7 @@ $INTAKE review unchanged-draft.json registry.json > unchanged-review.json
 
 `registry.json` is an already-authorized saved `GET /v1/registry` response with
 `schema_version: "lunanexa.registry.v1"`. Only its model records are read and
-validated; other registry domains are ignored. Do not include credentials in
+validated. Other registry domains are ignored. Do not include credentials in
 the snapshot. `mapping` produces the existing version-1 ten-field mapping.
 An existing custom mapping can also be used for both export and reimport.
 
@@ -43,9 +43,9 @@ An existing custom mapping can also be used for both export and reimport.
 3. Edit or copy the intended model row. Supply the actual successor version,
    artifact digest, location, exact size, signature reference, license,
    provenance, architectures and required memory. Nothing is inferred. Update
-   only the fields that genuinely changed; a new version does not imply new
+   only the fields that genuinely changed. A new version does not imply new
    bytes, and reused bytes do not establish license or signature eligibility.
-4. Save the edited CSV as a new file. Unchanged rows can remain; the review
+4. Save the edited CSV as a new file. Unchanged rows can remain. The review
    distinguishes them from the new version. An unchanged exact identity remains
    blocked for request extraction, even if its recorded state was Candidate.
 
@@ -63,7 +63,7 @@ field. Request extraction remains the existing `contracts.ModelRecord` shape.
 
 If a later authorized operator intends to send the request, refresh and review
 against the authoritative registry first. A saved registry is not a lock or a
-completeness guarantee; this workflow does not make the existing registration
+completeness guarantee. This workflow does not make the existing registration
 endpoint conditional. Sending is a separate action with its existing authority,
 artifact-verification and approval requirements.
 
@@ -83,17 +83,17 @@ artifact-verification and approval requirements.
   whole export. Existing intake/profile limits still apply.
 - The output must fit the existing 2 Mi UTF-16-character CSV intake limit and
   contains at most 1000 model rows plus the header. Empty registries produce a
-  header-only CSV; add a complete row before importing it because the importer
+  header-only CSV. Add a complete row before importing it because the importer
   requires at least one model.
 - Common spreadsheet-formula prefixes (`=`, `+`, `-`, `@`, including after
   surrounding whitespace) and an initial tab/CR/LF reject the export. This
   includes mapping headers. The exporter does not silently prefix an apostrophe
   that would change model metadata on reimport. A signature reference with
   surrounding whitespace is also rejected because the existing importer trims
-  that field. Retain and inspect the original JSON for such records; JSON review
+  that field. Retain and inspect the original JSON for such records. JSON review
   behavior is unchanged. These export restrictions do not change registry
   admission or retroactively invalidate records.
-- The registry file is bounded to 16 MiB / 8 Mi characters; mapping to 64 KiB /
+- The registry file is bounded to 16 MiB / 8 Mi characters. Mapping to 64 KiB /
   16 Ki characters. Strict UTF-8 is required. Output or selection failure returns
   nonzero, a diagnostic on stderr and empty stdout. Shell redirection can still
   truncate an output file before the program starts. Always use a new output
@@ -101,7 +101,7 @@ artifact-verification and approval requirements.
 
 The CSV is an editable projection, not a registry backup: it omits unrelated
 domains and cannot restore lifecycle authority. Retain the original snapshot
-and mapping alongside edits. References and provenance can be private; these
+and mapping alongside edits. References and provenance can be private. These
 files are not sanitized for public sharing.
 
 ## Included synthetic workflow
@@ -114,7 +114,7 @@ byte size `9007199254740993` and multiline Unicode provenance remain exact.
 
 The native CLI test edits that record to `v2`, changes its digest, artifact
 reference, signature reference, provenance and memory, then saves and reimports
-the CSV. Review reports one new model/version and one unchanged existing record;
+the CSV. Review reports one new model/version and one unchanged existing record.
 the extracted request remains Candidate and passes the existing shared
 registration predicate. It also checks repeatable export, untouched source
 files, empty catalogs and nonzero/empty-stdout failures. The fixture is not

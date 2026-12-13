@@ -43,7 +43,7 @@ Save the JSON body of a commercial snapshot you are already authorized to read:
 - Operator source: `GET /v1/commercial/organizations/{organization_id}/snapshot`.
 - Billing-viewer source: `GET /v1/portal/self/commercial` with the existing
   authenticated, selected-organization context. This endpoint intentionally
-  removes usage observations; the report can allocate the remaining ledger and
+  removes usage observations. The report can allocate the remaining ledger and
   identifies charges whose observations are absent.
 
 Use the existing authenticated client/session to obtain the file. The offline
@@ -71,7 +71,7 @@ Keep timestamps in quoted decimal strings, as in the existing MoonBit snapshot
 format, so 64-bit values retain exact precision. JSON output uses this same
 string representation for timestamps, quantities and money minor units.
 Use `project`, `cost-center`, or `meter` grouping. Empty `project_id` and `meter`
-mean all values; otherwise each is an exact identifier filter. For example,
+mean all values. Otherwise each is an exact identifier filter. For example,
 `project_id: "project-batch"` selects that project's priced and unpriced rows.
 Run `rows` with the same query to inspect any group back to its source events.
 The portable functions `commercial.import_usage_snapshot`, `import_usage_query`
@@ -81,7 +81,7 @@ and `explore_usage` expose the same workflow to native and JS callers.
 
 - Selection uses service-interval overlap: `start < query_end` and
   `end > query_start`. Intersecting records contribute their entire recorded
-  quantity and amount; there is no inferred prorating. `crosses_window` and
+  quantity and amount. There is no inferred prorating. `crosses_window` and
   `crossing_window_count` identify boundary-spanning records. Adjacent reports
   can therefore both include such a record: do not sum them without deduping
   by entry/event identity or selecting boundaries aligned to your source.
@@ -92,13 +92,13 @@ and `explore_usage` expose the same workflow to native and JS callers.
   Drill-down rows also retain the recorded time, rate-card identity/version and
   entry reason so differently priced usage can be traced to its pricing basis.
 - `unpriced_usage` means no charge appears in this snapshot. It could be
-  prepaid usage or incomplete rating evidence; this tool does not infer which.
+  prepaid usage or incomplete rating evidence. This tool does not infer which.
   Its money is blank in CSV and `null` in JSON, never an invented zero.
 - A real zero-priced ledger entry exports numeric `0`. Recorded amounts use
   exact signed 64-bit minor units and their original currency/scale. No exchange
-  rates or rounding are applied. CSV money and quantity columns are numeric;
+  rates or rounding are applied. CSV money and quantity columns are numeric.
   text fields are quoted and spreadsheet formula prefixes are escaped.
-  Spreadsheet applications may round integers longer than 15 digits; import
+  Spreadsheet applications may round integers longer than 15 digits. Import
   those columns as text or use the JSON output when that precision matters.
 - Groups never combine different meters, units, currencies or scales. Unpriced
   quantities have their own group. `quantity` is a sum of recorded meter units,
@@ -117,4 +117,4 @@ not a durable-snapshot wrapper or ledger CSV. The CLI accepts a 16 MiB snapshot
 entries, projects and cost centers per collection. Duplicate identities,
 ambiguous joins, inconsistent source associations and arithmetic overflow fail
 with a diagnostic, nonzero exit and no partial report on stdout. Other snapshot
-domains are not revalidated; this tool is not a snapshot-recovery validator.
+domains are not revalidated. This tool is not a snapshot-recovery validator.

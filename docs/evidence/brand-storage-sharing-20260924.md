@@ -9,7 +9,7 @@
 - The Operator Nodes page has a separate `management-storage` row for the
   model-data filesystem mounted at `/data/models`. The controller samples
   capacity, used/available bytes, inode headroom, and sample time directly
-  with `statvfs`; this is not counted as a GPU node. On the management host,
+  with `statvfs`. This is not counted as a GPU node. On the management host,
   `/data/models` resolves to `/data` on `/dev/mapper/mecvgdata-data` (ext4),
   not the host's root filesystem.
 - A ready `ModelApi` delivery remains owned by its launcher and existing GPU
@@ -18,11 +18,11 @@
   receiving the launcher's secret. The controller checks each member's own
   Developer membership and capability lease as well as the launcher's live
   authority, reservation, and delivery state. MoonGate, when configured, only
-  forwards the individual bearer; it is not the source of authorization.
+  forwards the individual bearer. It is not the source of authorization.
 
 ## Verification
 
-- Native MoonBit suite: 1225/1225; focused sharing integration: 5/5.
+- Native MoonBit suite: 1225/1225. Focused sharing integration: 5/5.
 - Docs-site Node tests: 35/35. Final brand/UI JavaScript tests: 148/148.
 - Browser checks on the public `:8443` entrance confirmed the `/mana/` Nodes
   storage row and exact brand on `/mana/`, `/user/`, and `/docs/`. At the time of
@@ -53,6 +53,6 @@ and comparing their distinct usage receipts. No GPU service was started merely
 to claim this evidence.
 
 Port `8443` was verified from the external test browser. Local port `443` on
-the management host passed its TLS route check; an external Mac-side request
+the management host passed its TLS route check. An external Mac-side request
 to `443` failed during the TLS handshake in this run, so external `443` reachability
 is not claimed here.
