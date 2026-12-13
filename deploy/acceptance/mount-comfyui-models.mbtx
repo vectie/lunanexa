@@ -1,0 +1,69 @@
+----
+import {
+  "moonbitlang/async@0.22.11",
+  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+/// Transform only the reviewed acceptance workspace. No API calls or storage.
+fn append_unique(
+  spec : Map[String, Json],
+  group : String,
+  key : String,
+  value : String,
+  wanted : Json,
+) -> Unit raise {
+  let entries = match spec.get(group) {
+    Some(Array(existing)) => existing
+    None => []
+    _ => fail("Invalid manifest section " + group)
+  }
+  for entry in entries {
+    guard entry is Object(record) else {
+      fail("Invalid manifest section " + group)
+    }
+    if record.get(key) == Some(Json::string(value)) {
+      if key == "name" {
+        guard entry
+          is { "hostPath": { "path": "/data/models/comfyui", .. }, .. } else {
+          fail("Conflicting model volume")
+        }
+      } else {
+        guard entry is { "name": "comfyui-models", .. } else {
+          fail("Conflicting model mount")
+        }
+      }
+      return
+    }
+  }
+  entries.push(wanted)
+  spec[group] = Json::array(entries)
+}
+
+///|
+async fn main {
+  guard @env.args() is [_] else { fail("Expected deployment JSON on stdin") }
+  let input = @json.parse(@stdio.stdin.read_all().text())
+  guard input is Object(fields) &&
+    input is { "spec": { "template": { "spec": Object(pod), .. }, .. }, .. } &&
+    pod.get("containers") is Some(Array(containers)) else {
+    fail("Invalid deployment")
+  }
+  append_unique(pod, "volumes", "name", "comfyui-models", {
+    "name": "comfyui-models",
+    "hostPath": { "path": "/data/models/comfyui", "type": "Directory" },
+  })
+  guard containers.filter(item => item is { "name": "comfyui", .. })
+    is [Object(container)] else {
+    fail("Expected a single ComfyUI container")
+  }
+  append_unique(container, "volumeMounts", "mountPath", "/opt/ComfyUI/models", {
+    "name": "comfyui-models",
+    "mountPath": "/opt/ComfyUI/models",
+  })
+  fields.remove("status")
+  println(input.stringify())
+}

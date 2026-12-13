@@ -67,28 +67,45 @@ test "notification reads follow the selected company and fail independently" {
 }
 
 ///|
-extern "js" fn install_notification_receipt_fixture(
+fn install_notification_receipt_fixture(
   path : String,
   organization : String,
   read_json : String,
-) -> (Bool) -> String =
-  #| (path, organization, readJson) => {
-  #|   const previous = globalThis.fetch;
-  #|   const calls = [];
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const target = new URL(url).pathname;
-  #|     if (options.headers["X-LunaNexa-Organization"] !== organization || !(target === path || target.startsWith(path + "/"))) {
-  #|       throw new Error("Unexpected notification scope");
-  #|     }
-  #|     calls.push({ method: options.method, path: target, body: options.body ? JSON.parse(options.body) : null });
-  #|     if (options.method !== "GET") throw new Error("Connection closed after sending request");
-  #|     return { ok: true, status: 200, text: async () => readJson };
-  #|   };
-  #|   return restore => {
-  #|     if (restore) globalThis.fetch = previous;
-  #|     return JSON.stringify(calls);
-  #|   };
-  #| }
+) -> (Bool) -> String {
+  let restore = @fixture.save(["fetch"])
+  let calls : Array[@js.Value] = []
+
+  fn fetch(url : String, options : @js.Value) -> @js.Value {
+    let target = @web.url(url)
+    let route = @web.field(target, "pathname")
+    let verb = @web.field(options, "method")
+    let headers = @web.get(options, "headers")
+    let scope = @web.field(headers, "X-LunaNexa-Organization")
+    guard scope == organization &&
+      (route == path || route.has_prefix(path + "/")) else {
+      return @fixture.reject("Unexpected notification scope")
+    }
+    calls.push(
+      @web.obj({
+        "method": @web.value(verb),
+        "path": @web.value(route),
+        "body": @fixture.body(options),
+      }),
+    )
+    if verb != "GET" {
+      return @fixture.reject("Connection closed after sending request")
+    }
+    @fixture.reply(200, read_json)
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  fn read(finished : Bool) -> String {
+    if finished {
+      restore()
+    }
+    @web.stringify(@web.as_array(calls))
+  }
+  read
+}
 
 ///|
 async test "a lost inbox write is checked once against the same company before another write" {

@@ -1,5 +1,39 @@
 # Product simplification — 2026-11-04
 
+## 2026-12-13 · Browser bundles and VS Code
+
+Run `moon run scripts/build-static-ui.mbtx` when editing the desktop startup,
+operator origin, public homepage, lead display or authenticated workspace
+bridge. Append `-- --check` to compare every packaged file with its compiler
+output. The embedded scripts in the native desktop and WebIDE packages are
+generated strings. Only the two explicitly checked JSON string placeholders
+may be substituted by their host. WebIDE reads its CSRF nonce through the
+current script element and clears the handoff fragment before sending.
+
+Run `moon run scripts/check-static-ui.mbtx -- CHROMIUM ABSOLUTE_NEW_DIRECTORY`
+for the local browser fixtures. The portal packages share Rabbita helpers
+under `ui/web_api`. Test fixtures are imported only from test sections.
+The development VS Code extension uses `npm run build`, `npm run check` and
+`npm test` in `extensions/vscode`. Refresh `extension.cjs` from MoonBit before
+packaging. Keep host exceptions private and release generated documents
+when closing their source preview.
+
+## 2026-12-13 · MoonBit deployment utilities
+
+Run `moon run scripts/test-deployment-tools.mbtx` from the repository root.
+The offline fixture suite needs neither cluster credentials nor a model.
+The cluster templates repeat placeholders. Replace every occurrence and
+validate both sides of every fabric pair before selecting individual nodes.
+The shared image builder takes control, gateway or web as its first argument.
+`--base-archive` disables containerd and accepts an exported local OCI image.
+`--library-report` is valid only in this offline mode. Live builders inspect
+the host dependency closure with ldd. Web packaging keeps private fonts and
+previews unless the operator explicitly requests pruning.
+
+Model registry fixtures always produce plans. Live adoption creates only
+candidate records. Onboarding is a separate authority-bearing operation.
+Keep existing licence citations and managed revision verification intact.
+
 ## 2026-12-13 · ComfyUI workspace
 
 The host, acceptance manifests and ARM64 package now disable custom nodes
@@ -188,6 +222,18 @@ a public response. Retained LunaNexa modules under output now receive the same
 private adapter check while all files and public fields stay in the scan.
 This pass used local fixtures and public assets. Live replacement, paid calls
 and a full seven-day customer cohort remain separate release evidence.
+
+## 2026-12-10 · Repair local build cleanup before manual disk recovery
+
+Repeated `ShellError.CommandFailed` failures were caused by the global `/private/tmp` find descending into the unrelated, unreadable `todesk-installer-staging-gWjB6J` directory. The worker now prunes unrelated top-level directories before descent, preserving the same Moon/Luna candidate scope, depth, LunaChip exclusion and deletion guards. The scan uses one find process rather than one per temporary test directory. Command failures now include the executable, arguments, exit status and stderr. Regression coverage includes an unreadable unrelated directory, nested Luna targets and excluded LunaChip targets; maintenance lock/retention/provenance/process tests and standalone deny-warn checking pass.
+
+The first repaired clean removed 2,968,344 KiB of obsolete installed payloads and 10,287,436 KiB of generated caches, then safely deferred additional deletion when a real Cargo compilation started. Its final exit 1 was the below-20-GiB alert, not the former traversal failure. Evidence: `~/Library/Logs/MoonSuite/build-retention/{moonfish-versions-20261210T105449Z-clean,20261210T105458Z-clean}.json`. Current and two complete rollback versions, primary native outputs, models, results, user data and other working changes remain protected. No remote, VM or .191 operation was performed.
+
+Manual follow-up auditing of the December 1 MoonOS task archive is under `output/disk-cleanup-20261210/`: only Rust compiler-marker-backed `release|debug/build` and `incremental` directories are eligible, excluding any referenced/recent task roots and rechecking before removal. Final binaries/images, sources, keys, reports and experiment evidence are retained. Large November 29 mobile SDKs are not disposable compiler output and were left intact. This manual archive audit does not expand scheduled deletion roots.
+
+Completed manual pass removed 6,661,664 KiB of eligible Cargo intermediates. Available space increased from 3,396,256 to 22,304,092 KiB (net 18.03 GiB; 21.27 GiB free). Final normal maintenance exited 0 and correctly deferred further cache deletion when Cargo compilation appeared. Summary: `output/disk-cleanup-20261210/summary.json`; exact per-path records remain in the maintenance and Cargo manifests. No service or compilation was stopped and no protected data, final image, VM or remote system was removed or reconfigured.
+
+Follow-up: `automation-2` was updated through the Codex automation API and its persisted configuration verified ACTIVE, once per 24 hours, with failure-only notifications. It explicitly runs the current fixed absolute-path maintenance entry and worker, never historical copies; retains all existing safety rules and reports concrete command diagnostics or free space below 20 GiB. The one-off Cargo archive worker remains outside the schedule. The absolute-path maintenance self-test passed again after the scheduling check. Codex must be running on this Mac for this existing heartbeat schedule to execute.
 
 ## 2026-12-07 · Identity TLS and node overlay recovery
 

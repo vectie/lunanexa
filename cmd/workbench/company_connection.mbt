@@ -141,8 +141,9 @@ fn company_key_label(key : CompanyKey) -> String {
 }
 
 ///|
-extern "js" fn company_maas_url(organization_id : String) -> String =
-  #| organizationId => "/user/?view=maas&organization=" + encodeURIComponent(organizationId)
+fn company_maas_url(organization_id : String) -> String {
+  "/user/?view=maas&organization=" + @web.encode(organization_id)
+}
 
 ///|
 fn company_connection_view(

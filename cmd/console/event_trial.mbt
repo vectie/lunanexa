@@ -1,14 +1,31 @@
 ///|
-extern "js" fn event_time_ms(value : String) -> String =
-  #| value => {
-  #|   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return "";
-  #|   const date = Date.parse(value + ":00+08:00");
-  #|   return Number.isFinite(date) ? String(date) : "";
-  #| }
+fn event_time_ms(value : String) -> String {
+  guard @web.matches(value, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$") else {
+    return ""
+  }
+  let time = @web.call(@web.global("Date"), "parse", [
+    @web.value(value + ":00+08:00"),
+  ])
+  if @web.truth(@web.call(@web.global("Number"), "isFinite", [time])) {
+    time.to_string()
+  } else {
+    ""
+  }
+}
 
 ///|
-extern "js" fn event_local_time(value : String) -> String =
-  #| value => new Date(Number(value) + 8 * 60 * 60 * 1000).toISOString().slice(0, 16)
+fn event_local_time(value : String) -> String {
+  let raw : Double = @web.global("Number").apply([value])
+  let date = @web.create("Date", [@web.value(raw + 28800000)])
+  let iso = @web.string_or(
+    @web.attempt(() => @web.call(date, "toISOString", [])),
+  )
+  if iso.length() >= 16 {
+    iso[:16].to_owned()
+  } else {
+    ""
+  }
+}
 
 ///|
 fn event_draft_policy(draft : @ui.EventTrialDraft) -> @event_trial.Policy raise {

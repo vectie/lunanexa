@@ -152,28 +152,52 @@ test "provider refresh arms the billing link expiry and exposes renewal once exp
 }
 
 ///|
-extern "js" fn install_checkout_period_fixture(
+fn install_checkout_period_fixture(
   company : String,
   post_status : Int32,
   post_body : String,
   get_body : String,
-) -> (Bool) -> String =
-  #| (company, postStatus, postBody, getBody) => {
-  #|   const original = globalThis.fetch;
-  #|   const seen = [];
-  #|   globalThis.fetch = async (url, request) => {
-  #|     const path = new URL(url).pathname;
-  #|     if (request.headers["X-LunaNexa-Organization"] !== company || !request.signal) throw new Error("checkout fixture scope or timeout missing");
-  #|     seen.push({ method: request.method, path, body: request.body ? JSON.parse(request.body) : null });
-  #|     if (!postStatus && request.method === "POST") throw new Error("checkout response lost");
-  #|     const status = request.method === "POST" ? postStatus : 200;
-  #|     return { status, ok: status < 300, text: async () => request.method === "POST" ? postBody : getBody };
-  #|   };
-  #|   return restore => {
-  #|     if (restore) globalThis.fetch = original;
-  #|     return JSON.stringify(seen);
-  #|   };
-  #| }
+) -> (Bool) -> String {
+  let restore = @fixture.save(["fetch"])
+  let calls : Array[@js.Value] = []
+
+  fn fetch(url : String, options : @js.Value) -> @js.Value {
+    let target = @web.url(url)
+    let route = @web.field(target, "pathname")
+    let verb = @web.field(options, "method")
+    let headers = @web.get(options, "headers")
+    let signal = @web.opt(options, "signal")
+    let scope = @web.field(headers, "X-LunaNexa-Organization")
+    let post = verb == "POST"
+    let bounded = @web.exists(signal)
+    guard scope == company && bounded else {
+      return @fixture.reject("checkout scope or timeout missing")
+    }
+    calls.push(
+      @web.obj({
+        "method": @web.value(verb),
+        "path": @web.value(route),
+        "body": @fixture.body(options),
+      }),
+    )
+    if post && post_status == 0 {
+      return @fixture.reject("checkout response lost")
+    }
+    if post {
+      @fixture.reply(post_status, post_body)
+    } else {
+      @fixture.reply(200, get_body)
+    }
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  fn read(finished : Bool) -> String {
+    if finished {
+      restore()
+    }
+    @web.stringify(@web.as_array(calls))
+  }
+  read
+}
 
 ///|
 async test "checkout transport verifies or reconciles the selected company's exact period" {

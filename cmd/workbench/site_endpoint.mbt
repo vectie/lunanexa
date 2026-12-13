@@ -4,30 +4,29 @@ fn site_api_endpoint(origin : String, path : String) -> String {
 }
 
 ///|
-extern "js" fn browser_origin() -> String =
-  #| () => globalThis.location?.origin || ""
+fn browser_origin() -> String {
+  @web.location("origin")
+}
 
 ///|
-extern "js" fn browser_path() -> String =
-  #| () => globalThis.location?.pathname || ""
+fn browser_path() -> String {
+  @web.location("pathname")
+}
 
 ///|
-extern "js" fn browser_trial_requested() -> Bool =
-  #| () => {
-  #|   try { return new URL(globalThis.location.href).searchParams.get("trial") === "1"; }
-  #|   catch (_) { return false; }
-  #| }
+fn browser_trial_requested() -> Bool {
+  @web.param(@web.url(@web.location("href")), "trial") == "1"
+}
 
 ///|
-extern "js" fn browser_company_parameter() -> String =
-  #| () => {
-  #|   try {
-  #|     const url = new URL(globalThis.location.href);
-  #|     if (url.pathname !== "/user/workbench/") return "";
-  #|     const choices = url.searchParams.getAll("organization");
-  #|     return choices.length === 1 ? choices[0] : "";
-  #|   } catch (_) { return ""; }
-  #| }
+fn browser_company_parameter() -> String {
+  let url = @web.url(@web.location("href"))
+  if @web.field(url, "pathname") == "/user/workbench/" {
+    @web.param(url, "organization", unique=true)
+  } else {
+    ""
+  }
+}
 
 ///|
 fn browser_company_organization() -> String? {
@@ -40,5 +39,6 @@ fn browser_company_organization() -> String? {
 }
 
 ///|
-extern "js" fn configured_api_override() -> String =
-  #| () => globalThis.LUNANEXA_API_ENDPOINT || ""
+fn configured_api_override() -> String {
+  @web.string_or(@web.global("LUNANEXA_API_ENDPOINT"))
+}

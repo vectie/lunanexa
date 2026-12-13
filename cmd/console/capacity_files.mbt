@@ -1,17 +1,7 @@
 ///|
-extern "js" fn capacity_named_file_text(id : String) -> @js.Promise[@js.Value] =
-  #|(id) => {
-  #|  const input = document.getElementById(id);
-  #|  const file = input && input.files && input.files[0];
-  #|  if (!file) return Promise.reject(new Error('Choose a file first'));
-  #|  input.value = ''; // The same file can be chosen again after an error/edit.
-  #|  if (file.size > 16777216) return Promise.reject(new Error('File exceeds the 16 MiB byte limit'));
-  #|  return file.arrayBuffer().then(bytes => {
-  #|    const text = new TextDecoder('utf-8', {fatal:true}).decode(bytes);
-  #|    if (text.length > 4194304) throw new Error('File exceeds the 4 Mi-character limit');
-  #|    return text;
-  #|  });
-  #|}
+fn capacity_named_file_text(id : String) -> @js.Promise[@js.Value] {
+  @web.read_file(id)
+}
 
 ///|
 fn capacity_file_text(reopen : Bool) -> @js.Promise[@js.Value] {

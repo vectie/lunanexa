@@ -1,55 +1,79 @@
 ///|
-extern "js" fn install_company_workbench_fetch(
+fn install_company_workbench_fetch(
   workspace : String,
   reply : String,
   status : Int32,
-) -> (Bool) -> String =
-  #| (workspace, reply, status) => {
-  #|   const origin = "https://company-workbench.invalid";
-  #|   const path = "/user/workbench/";
-  #|   const location = Object.getOwnPropertyDescriptor(globalThis, "location");
-  #|   const fetch = globalThis.fetch;
-  #|   const calls = [];
-  #|   let auth = 0;
-  #|   Object.defineProperty(globalThis, "location", {
-  #|     configurable: true, value: {origin, pathname: path, href: origin + path + "?organization=company%3Ab&trial=1"}
-  #|   });
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const target = new URL(url);
-  #|     if (target.origin !== origin || options.credentials !== "same-origin" || options.redirect !== "error") {
-  #|       throw new Error("unexpected browser scope");
-  #|     }
-  #|     calls.push(options.method + " " + target.pathname);
-  #|     if (target.pathname === "/user/auth/session") {
-  #|       auth++;
-  #|       return {ok: true, status: 200, text: async () => JSON.stringify({
-  #|         session_token: "lnxs_fixture_" + auth, csrf_token: "fixture", expires_unix_ms: String(Date.now() + 60000)
-  #|       })};
-  #|     }
-  #|     if (options.headers.Authorization !== "Bearer lnxs_fixture_" + auth ||
-  #|         options.headers["X-LunaNexa-Organization"] !== "company:b" ||
-  #|         options.headers["X-LunaNexa-Subject"]) throw new Error("unexpected scope headers");
-  #|     if (target.pathname === "/user/v1/portal/self/workbench") {
-  #|       return {ok: true, status: 200, text: async () => workspace};
-  #|     }
-  #|     if (target.pathname === "/user/v1/portal/self/workbench/workloads") {
-  #|       const data = JSON.parse(options.body);
-  #|       if (data.key_id !== "key-b" || data.workload.model_selector !== "model.b" ||
-  #|           data.workload.resource_ceiling.max_accelerator_memory_mib !== 1024 ||
-  #|           data.workload.data_policy.classification !== "Confidential" || data.workload.stream !== false) throw new Error("unexpected workload");
-  #|       return {ok: status < 300, status, text: async () => reply};
-  #|     }
-  #|     throw new Error("unexpected path");
-  #|   };
-  #|   return restore => {
-  #|     if (restore) {
-  #|       globalThis.fetch = fetch;
-  #|       if (location) Object.defineProperty(globalThis, "location", location);
-  #|       else delete globalThis.location;
-  #|     }
-  #|     return JSON.stringify(calls);
-  #|   };
-  #| }
+) -> (Bool) -> String {
+  let origin = "https://company-workbench.invalid"
+  let restore = @fixture.save(["location", "fetch"])
+  let calls : Array[@js.Value] = []
+  let mut auth = 0
+  @fixture.set(
+    "location",
+    @web.obj({
+      "origin": @web.value(origin),
+      "pathname": @web.value("/user/workbench/"),
+      "href": @web.value(
+        origin + "/user/workbench/?organization=company%3Ab&trial=1",
+      ),
+    }),
+  )
+  fn fetch(url : String, options : @js.Value) -> @js.Value {
+    let target = @web.url(url)
+    guard @web.field(target, "origin") == origin &&
+      @web.field(options, "credentials") == "same-origin" &&
+      @web.field(options, "redirect") == "error" else {
+      return @fixture.reject("unexpected browser scope")
+    }
+    let path = @web.field(target, "pathname")
+    calls.push(@web.value(@web.field(options, "method") + " " + path))
+    if path == "/user/auth/session" {
+      auth += 1
+      return @fixture.reply(
+        200,
+        @fixture.session("lnxs_fixture_" + auth.to_string()),
+      )
+    }
+    let headers = @web.get(options, "headers")
+    guard @web.field(headers, "Authorization") ==
+      "Bearer lnxs_fixture_" + auth.to_string() &&
+      @web.field(headers, "X-LunaNexa-Organization") == "company:b" &&
+      !@web.truth(@web.opt(headers, "X-LunaNexa-Subject")) else {
+      return @fixture.reject("unexpected scope headers")
+    }
+    if path == "/user/v1/portal/self/workbench" {
+      return @fixture.reply(200, workspace)
+    }
+    if path == "/user/v1/portal/self/workbench/workloads" {
+      let data = @fixture.body(options)
+      let work = @web.opt(data, "workload")
+      guard @web.field(data, "key_id") == "key-b" &&
+        @web.field(work, "model_selector") == "model.b" &&
+        @web.number(
+          @web.opt(
+            @web.opt(work, "resource_ceiling"),
+            "max_accelerator_memory_mib",
+          ),
+        ) ==
+        1024 &&
+        @web.field(@web.opt(work, "data_policy"), "classification") ==
+        "Confidential" &&
+        @web.same(@web.opt(work, "stream"), @web.value(false)) else {
+        return @fixture.reject("unexpected workload")
+      }
+      return @fixture.reply(status, reply)
+    }
+    @fixture.reject("unexpected path")
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  fn read(done : Bool) -> String {
+    if done {
+      restore()
+    }
+    @web.stringify(@web.as_array(calls))
+  }
+  read
+}
 
 ///|
 async test "company workbench uses the selected organization and key through first inference" {

@@ -3,6 +3,10 @@
 /tmp/
 **/__pycache__/
 /scripts/_build/
+/public-site/_build/
+/scripts/deploy/_build/
+/deploy/cluster/_build/
+/deploy/acceptance/_build/
 /.mooncakes/
 /.repos/
 /submissions/

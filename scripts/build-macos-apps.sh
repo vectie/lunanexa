@@ -167,10 +167,9 @@ make_startup() {
 
   rm -rf "$target"
   mkdir -p "$target"
-  cp "$repo_root/desktop/startup/index.html" "$target/index.html"
   cp "$repo_root/desktop/startup/startup.css" "$target/startup.css"
   cp "$repo_root/desktop/startup/startup.js" "$target/startup.js"
-  config_json=$(jq -cn \
+  config_json=$(jq -acn \
     --arg productName "$product_name" \
     --arg edition "$edition" \
     --arg managementOrigin "$base_url" \
@@ -178,8 +177,9 @@ make_startup() {
     --arg applicationRoute "$application_route" \
     --argjson probeTimeoutMs "$probe_timeout_ms" \
     '{productName: $productName, edition: $edition, managementOrigin: $managementOrigin, targetUrl: $targetUrl, applicationRoute: $applicationRoute, probeTimeoutMs: $probeTimeoutMs}')
-  printf '%s\n' "globalThis.LUNANEXA_DESKTOP_CONFIG = $config_json;" >"$target/config.js"
-  test -s "$target/config.js" || fail "failed to create startup configuration for $product_name"
+  config_data=$(printf %s "$config_json" | base64 | tr -d '\r\n')
+  sed "s|__DESKTOP_CONFIG__|$config_data|g" "$repo_root/desktop/startup/index.html" >"$target/index.html"
+  grep -Fq "content=\"$config_data\"" "$target/index.html" || fail "failed to create startup configuration for $product_name"
 }
 
 make_icon \

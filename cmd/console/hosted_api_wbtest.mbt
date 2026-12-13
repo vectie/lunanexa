@@ -260,39 +260,16 @@ test "hosted API mutation fences stale actions and reads back a failed update" {
 }
 
 ///|
-extern "js" fn mock_hosted_api_update(
+fn mock_hosted_api_update(
   post_status : Int32,
   post_body : String,
   get_status : Int32,
   get_body : String,
-) -> (Bool) -> String =
-  #| (postStatus, postBody, getStatus, getBody) => {
-  #|   const previousFetch = globalThis.fetch;
-  #|   const previousCache = globalThis.__lunanexaGetCache;
-  #|   const url = "https://hosted-api-fixture.invalid/v1/operator/hosted-api/offers";
-  #|   globalThis.__lunanexaGetCache = {[url]: Promise.resolve('{"offers":[],"configured_models":[]}')};
-  #|   const calls = [];
-  #|   globalThis.fetch = async (target, options) => {
-  #|     if (target !== url && target !== url + ":state") return previousFetch(target, options);
-  #|     const post = options.method === "POST";
-  #|     calls.push({
-  #|       method: options.method,
-  #|       path: new URL(target).pathname,
-  #|       bounded: options.signal !== undefined,
-  #|       body: post ? JSON.parse(options.body) : null
-  #|     });
-  #|     const [status, body] = post ? [postStatus, postBody] : [getStatus, getBody];
-  #|     if (status === 0) throw new Error("reply lost");
-  #|     return {ok: status === 200, status, text: async () => body};
-  #|   };
-  #|   return (restore) => {
-  #|     if (restore) {
-  #|       globalThis.fetch = previousFetch;
-  #|       globalThis.__lunanexaGetCache = previousCache;
-  #|     }
-  #|     return JSON.stringify(calls);
-  #|   };
-  #| }
+) -> (Bool) -> String {
+  @fixture.requests(
+    "hosted-api-fixture.invalid", post_status, post_body, get_status, get_body,
+  )
+}
 
 ///|
 async test "hosted API edits confirm exact offer terms and reconcile through a fresh bounded read" {

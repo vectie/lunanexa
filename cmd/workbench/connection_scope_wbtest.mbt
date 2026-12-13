@@ -129,23 +129,27 @@ test "refreshing the workspace releases stale authority even after a temporary f
 }
 
 ///|
-extern "js" fn install_workbench_connection_fetch(
-  body : String,
-) -> (Bool) -> String =
-  #| body => {
-  #|   const original = globalThis.fetch;
-  #|   const calls = [];
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const path = new URL(url).pathname;
-  #|     calls.push(options.method + ' ' + path);
-  #|     if (path === '/v1/workspace/self') return {ok: true, text: async () => body};
-  #|     return {ok: false, status: 503, text: async () => '{}' };
-  #|   };
-  #|   return restore => {
-  #|     if (restore) globalThis.fetch = original;
-  #|     return calls.join('\n');
-  #|   };
-  #| }
+fn install_workbench_connection_fetch(body : String) -> (Bool) -> String {
+  let restore = @fixture.save(["fetch"])
+  let calls : Array[String] = []
+  fn fetch(url : String, options : @js.Value) -> @js.Value {
+    let path = @web.field(@web.url(url), "pathname")
+    calls.push(@web.field(options, "method") + " " + path)
+    if path == "/v1/workspace/self" {
+      @fixture.reply(200, body)
+    } else {
+      @fixture.reply(503, "{}")
+    }
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  fn read(done : Bool) -> String {
+    if done {
+      restore()
+    }
+    calls.join("\n")
+  }
+  read
+}
 
 ///|
 async test "workspace refresh reads only the authorization that controls the send action" {

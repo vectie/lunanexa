@@ -27,39 +27,51 @@ fn linked_destination(name : String) -> @enterprise_ui.EnterpriseRoute? {
 }
 
 ///|
-extern "js" fn portal_parameter(name : String) -> String =
-  #| name => {
-  #|   try {
-  #|     const url = new URL(globalThis.location.href);
-  #|     if (url.pathname !== "/user/" || url.searchParams.getAll("view").length !== 1) return "";
-  #|     const items = url.searchParams.getAll(name);
-  #|     return items.length === 1 ? items[0] : "";
-  #|   } catch (_) { return ""; }
-  #| }
+fn portal_parameter(name : String) -> String {
+  let url = @web.url(@web.location("href"))
+  if @web.field(url, "pathname") == "/user/" &&
+    @web.exists(url) &&
+    @web.call(@web.get(url, "searchParams"), "getAll", [@web.value("view")]).get_with_string(
+      "length",
+    ) ==
+    1 {
+    @web.param(url, name, unique=true)
+  } else {
+    ""
+  }
+}
 
 ///|
-extern "js" fn clear_task_link() -> Unit =
-  #| () => {
-  #|   try {
-  #|     const url = new URL(globalThis.location.href);
-  #|     if (url.pathname !== "/user/" || !url.searchParams.has("view")) return;
-  #|     for (const key of ["view","organization","order","app"]) url.searchParams.delete(key);
-  #|     globalThis.history.replaceState(globalThis.history.state, "", url);
-  #|   } catch (_) {}
-  #| }
+fn clear_task_link() -> Unit {
+  let url = @web.url(@web.location("href"))
+  guard @web.field(url, "pathname") == "/user/" else { return }
+  let params = @web.get(url, "searchParams")
+  guard @web.truth(@web.call(params, "has", [@web.value("view")])) else {
+    return
+  }
+  for key in ["view", "organization", "order", "app"] {
+    @web.invoke(params, "delete", [@web.value(key)])
+  }
+  let history = @web.global("history")
+  @web.attempt(() => {
+    @web.call(history, "replaceState", [
+      @web.get(history, "state"),
+      @web.value(""),
+      url,
+    ])
+  })
+  |> ignore
+}
 
 ///|
-extern "js" fn read_destination(key : String) -> String =
-  #| key => {
-  #|   try { return globalThis.localStorage?.getItem(key) || ""; }
-  #|   catch (_) { return ""; }
-  #| }
+fn read_destination(key : String) -> String {
+  @web.preference(key)
+}
 
 ///|
-extern "js" fn remember_destination(key : String, value : String) -> Unit =
-  #| (key, value) => {
-  #|   try { globalThis.localStorage?.setItem(key, value); } catch (_) {}
-  #| }
+fn remember_destination(key : String, value : String) -> Unit {
+  @web.persist(key, value)
+}
 
 ///|
 fn company_preference(subject : String) -> String {

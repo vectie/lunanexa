@@ -86,8 +86,8 @@ included as `check_failed`, so the other selected statuses remain useful.
 From the repository root, without dependency installation:
 
 ```sh
-node --test extensions/vscode/*.test.mjs
-for file in extensions/vscode/*.mjs; do node --check "$file"; done
+(cd extensions/vscode && npm test)
+(cd extensions/vscode && npm run check)
 ```
 
 Ten new focused workflow tests run the shipped report and registered command

@@ -1,21 +1,21 @@
 ///|
-extern "js" fn mock_notification_reads(
+fn mock_notification_reads(
   outbox_status : Int32,
   alerts_json : String,
-) -> () -> Unit =
-  #| (outboxStatus, alertsJson) => {
-  #|   const fetch = globalThis.fetch;
-  #|   globalThis.fetch = async (url, options) => {
-  #|     if (url === "https://notification-fixture.invalid/v1/notifications/operator") {
-  #|       return { ok: true, status: 200, text: async () => alertsJson };
-  #|     }
-  #|     if (url === "https://notification-fixture.invalid/v1/notifications/operator/deliveries") {
-  #|       return { ok: outboxStatus === 200, status: outboxStatus, text: async () => "[]" };
-  #|     }
-  #|     return fetch(url, options);
-  #|   };
-  #|   return () => { globalThis.fetch = fetch; };
-  #| }
+) -> () -> Unit {
+  let restore = @fixture.save(["fetch"])
+  fn fetch(path : String) -> @js.Value {
+    match path {
+      "https://notification-fixture.invalid/v1/notifications/operator" =>
+        @fixture.reply(200, alerts_json)
+      "https://notification-fixture.invalid/v1/notifications/operator/deliveries" =>
+        @fixture.reply(outbox_status, "[]")
+      _ => @fixture.reject("unexpected notification path")
+    }
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  restore
+}
 
 ///|
 fn notification_contract_fixture() -> @notifications.NotificationRecord {

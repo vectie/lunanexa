@@ -1,9 +1,11 @@
 import {
+  "vectie/lunanexa/ui/web_api" @web,
   "moonbit-community/rabbita/js",
 }
 
 import {
   "moonbitlang/async",
+  "vectie/lunanexa/ui/web_fixture" @fixture,
 } for "test"
 
 supported_targets = "js"

@@ -1,58 +1,111 @@
 ///|
 /// A synthetic host around the compiled production bridges. No physical
 /// browser or download directory is claimed by these tests.
-extern "js" fn install_draft_host(text : String, mode : String) -> Unit =
-  #| (text, mode) => {
-  #|   const prior = {document:globalThis.document, fetch:globalThis.fetch, create:URL.createObjectURL, revoke:URL.revokeObjectURL, timeout:globalThis.setTimeout};
-  #|   const fixture = {prior, reads:0, downloads:0, uploads:0, removed:0, revoked:0, type:"", filename:"", blob:null, complete:null};
-  #|   const bytes = mode === "utf8" ? new Uint8Array([255]) : new TextEncoder().encode(text);
-  #|   const file = new File([bytes], "../../never-a-filesystem-path.json", {type:"application/json"});
-  #|   if (mode === "oversized") Object.defineProperty(file, "size", {value:16777217});
-  #|   file.arrayBuffer = () => {
-  #|     fixture.reads++;
-  #|     if (mode === "reject") return Promise.reject(new Error("private raw error must not escape"));
-  #|     if (mode === "late") return new Promise(resolve => fixture.complete = () => resolve(bytes.buffer));
-  #|     return Promise.resolve(bytes.buffer);
-  #|   };
-  #|   fixture.input = {value:"selected", files:mode === "cancel" ? [] : [file]};
-  #|   globalThis.__lunaDraftReopenFixture = fixture;
-  #|   globalThis.document = {
-  #|     getElementById:id => id === "workbench-draft-file" ? fixture.input : null,
-  #|     createElement:tag => { if (tag !== "a") throw new Error("unexpected element"); return {click() { fixture.downloads++; fixture.filename=this.download; }, remove() { fixture.removed++; }}; },
-  #|     body:{appendChild:() => {}}
-  #|   };
-  #|   URL.createObjectURL = blob => { fixture.blob=blob; fixture.type=blob.type; return "blob:synthetic-draft"; };
-  #|   URL.revokeObjectURL = () => fixture.revoked++;
-  #|   globalThis.setTimeout = callback => { callback(); return 0; };
-  #|   globalThis.fetch = () => { fixture.uploads++; throw new Error("unexpected network"); };
-  #| }
+fn install_draft_host(text : String, mode : String) -> Unit {
+  let restore = @fixture.save([
+    "document", "fetch", "setTimeout", "__lunaDraftReopenFixture",
+  ])
+  let url = @web.global("URL")
+  let create = @web.get(url, "createObjectURL")
+  let revoke = @web.get(url, "revokeObjectURL")
+  let data = @web.obj({
+    "reads": @web.value(0),
+    "downloads": @web.value(0),
+    "uploads": @web.value(0),
+    "removed": @web.value(0),
+    "revoked": @web.value(0),
+    "type": @web.value(""),
+    "filename": @web.value(""),
+  })
+  let files = if mode == "cancel" {
+    @web.as_array([])
+  } else {
+    @web.as_array([@fixture.draft_file(data, text, mode)])
+  }
+  let input = @web.obj({ "value": @web.value("selected"), "files": files })
+  data.set_with_string("input", input)
+  data.set_with_string("restore", () => {
+    url.set_with_string("createObjectURL", create)
+    url.set_with_string("revokeObjectURL", revoke)
+    restore()
+  })
+  @fixture.set("__lunaDraftReopenFixture", data)
+  fn link(tag : String) -> @js.Value {
+    guard tag == "a" else { return @web.undef() }
+    let anchor = @js.Object::new().to_value()
+    anchor.set_with_string("click", () => {
+      @fixture.increment(data, "downloads")
+      data.set_with_string("filename", @web.field(anchor, "download"))
+    })
+    anchor.set_with_string("remove", () => @fixture.increment(data, "removed"))
+    anchor
+  }
+  @fixture.set(
+    "document",
+    @web.obj({
+      "getElementById": @web.value((id : String) => {
+        if id == "workbench-draft-file" {
+          input
+        } else {
+          @web.undef()
+        }
+      }),
+      "createElement": @web.value(link),
+      "body": @web.obj({ "appendChild": @web.value(() => ()) }),
+    }),
+  )
+  url.set_with_string("createObjectURL", (blob : @js.Value) => {
+    data.set_with_string("blob", blob)
+    data.set_with_string("type", @web.get(blob, "type"))
+    "blob:synthetic-draft"
+  })
+  url.set_with_string("revokeObjectURL", () => {
+    @fixture.increment(data, "revoked")
+  })
+  @fixture.set(
+    "setTimeout",
+    @web.value((callback : () -> Unit) => {
+      callback()
+      0
+    }),
+  )
+  @fixture.set(
+    "fetch",
+    @web.value(() => {
+      @fixture.increment(data, "uploads")
+      @fixture.reject("unexpected network")
+    }),
+  )
+}
 
 ///|
-extern "js" fn restore_draft_host() -> Unit =
-  #| () => {
-  #|   const fixture = globalThis.__lunaDraftReopenFixture;
-  #|   globalThis.document=fixture.prior.document;
-  #|   globalThis.fetch=fixture.prior.fetch;
-  #|   URL.createObjectURL=fixture.prior.create;
-  #|   URL.revokeObjectURL=fixture.prior.revoke;
-  #|   globalThis.setTimeout=fixture.prior.timeout;
-  #|   delete globalThis.__lunaDraftReopenFixture;
-  #| }
+fn restore_draft_host() -> Unit {
+  @web.invoke(@web.global("__lunaDraftReopenFixture"), "restore", [])
+}
 
 ///|
-extern "js" fn draft_host_json() -> String =
-  #| () => {
-  #|   const f=globalThis.__lunaDraftReopenFixture;
-  #|   return JSON.stringify({reads:f.reads,downloads:f.downloads,uploads:f.uploads,removed:f.removed,revoked:f.revoked,type:f.type,filename:f.filename,value:f.input.value});
-  #| }
+fn draft_host_json() -> String {
+  let data = @web.global("__lunaDraftReopenFixture")
+  let result = @js.Object::new().to_value()
+  for
+    name in [
+      "reads", "downloads", "uploads", "removed", "revoked", "type", "filename",
+    ] {
+    result.set_with_string(name, @web.get(data, name))
+  }
+  result.set_with_string("value", @web.get(@web.get(data, "input"), "value"))
+  @web.stringify(result)
+}
 
 ///|
-extern "js" fn downloaded_draft_text() -> @js.Promise[@js.Value] =
-  #| () => globalThis.__lunaDraftReopenFixture.blob.text()
+fn downloaded_draft_text() -> @js.Promise[@js.Value] {
+  @web.call(@web.get(@web.global("__lunaDraftReopenFixture"), "blob"), "text", []).cast()
+}
 
 ///|
-extern "js" fn finish_draft_read() -> Unit =
-  #| () => globalThis.__lunaDraftReopenFixture.complete()
+fn finish_draft_read() -> Unit {
+  @web.invoke(@web.global("__lunaDraftReopenFixture"), "complete", [])
+}
 
 ///|
 fn draft_test_model() -> AppModel {

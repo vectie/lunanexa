@@ -1,24 +1,29 @@
 ///|
-extern "js" fn contract_poll_fetch(
+fn contract_poll_fetch(
   endpoint : String,
   token : String,
   subject : String,
   organization : String,
-) -> @js.Promise[@js.Value] =
-  #| async (endpoint, token, subject, organization) => {
-  #|   const controller = new AbortController();
-  #|   const timer = setTimeout(() => controller.abort(), 10000);
-  #|   try {
-  #|     const headers = {Accept: "application/json", Authorization: `Bearer ${token}`};
-  #|     if (subject) headers["X-LunaNexa-Subject"] = subject;
-  #|     if (organization) headers["X-LunaNexa-Organization"] = organization;
-  #|     const response = await fetch(endpoint.replace(/\/$/, "") + "/v1/contract-documents/self", {
-  #|       headers, signal: controller.signal, credentials: "same-origin", cache: "no-store", redirect: "error"
-  #|     });
-  #|     if (!response.ok) throw new Error("contract refresh failed");
-  #|     return await response.text();
-  #|   } finally { clearTimeout(timer); }
-  #| }
+) -> @js.Promise[@js.Value] {
+  @web.promise(() => {
+    let controller = @web.controller()
+    let timer = @web.deadline(controller, 10000)
+    defer @web.clear(Some(timer))
+    let options = @web.request_options(
+      "GET",
+      @web.headers(token, subject~, organization~),
+      controller~,
+    )
+    let base = if endpoint.has_suffix("/") {
+      endpoint[:-1].to_owned()
+    } else {
+      endpoint
+    }
+    let response = @web.fetch(base + "/v1/contract-documents/self", options)
+    guard @web.flag(response, "ok") else { fail("contract refresh failed") }
+    @web.value(@web.read_text(response))
+  })
+}
 
 ///|
 fn schedule_contract_preview(

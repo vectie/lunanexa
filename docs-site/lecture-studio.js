@@ -1,321 +1,1931 @@
-/* Original classroom artwork; references and design rationale are recorded in docs. */
+// Generated from docs-site/src/studio by moon run docs-site/build.mbtx
 (() => {
-  "use strict";
-  const palette = { ink: "#172945", muted: "#64748b", line: "#cbd5e1", paper: "#fff", model: "#7965c7", data: "#dda846", compute: "#338ea7", output: "#26947e", red: "#c86b67", dark: "#18263f" };
-  const probabilities = (temperature = 1) => { const values = [.6, .3, .1].map(p => Math.pow(p, 1 / temperature)); const sum = values.reduce((a, b) => a + b, 0); return values.map(p => p / sum); };
-  const choose = (values, random) => { let total = 0; for (let i = 0; i < values.length; i++) { total += values[i]; if (random < total) return i; } return values.length - 1; };
-  const trainingStep = (weight, rate = .05) => { const xs = [1, 2, 3]; const loss = xs.reduce((sum, x) => sum + (weight * x - 2 * x) ** 2, 0) / 3; const gradient = xs.reduce((sum, x) => sum + 2 * (weight * x - 2 * x) * x, 0) / 3; return { weight, loss, next: weight - rate * gradient }; };
-  const sortExample = () => ({ input: [20, 100, 3], ordinary: [20, 100, 3].sort(), numeric: [20, 100, 3].sort((a, b) => a - b) });
-  // A deliberately small decode-only scheduler: two slots, all requests ready.
-  function scheduling(mode) {
-    const waiting = [2, 4, 1, 3].map((length, i) => ({ id: "ABCD"[i], length, count: 0 }));
-    const slots = [null, null], rounds = [];
-    while (waiting.length || slots.some(Boolean)) {
-      if (mode === "continuous" || slots.every(s => !s || s.count === s.length)) {
-        for (let i = 0; i < 2; i++) if (!slots[i] || slots[i].count === slots[i].length) slots[i] = waiting.shift() || null;
+function $_mb_0(param0, param1) {
+  this.buf = param0;
+  this.len = param1;
+}
+var $_mb_1 = (a, b) => (a % b);
+var $_mb_2 = () => globalThis;
+var $_mb_3 = (obj, key) => obj[key];
+var $_mb_4 = (obj, key, value) => { obj[key] = value };
+var $_mb_5 = (self, args) => self(...args);
+var $_mb_6 = (self, key, args) => self[key](...args);
+var $_mb_7 = () => new Object();
+var $_mb_8 = () => null;
+var $_mb_9 = (n) => Object.is(n, null);
+var $_mb_10 = (n) => Object.is(n, undefined);
+var $_mb_11 = (n) => Object.is(typeof n, "number");
+var $_mb_12 = (n) => Object.is(typeof n, "string");
+function $_mb_13(param0) {
+  this.val = param0;
+}
+var $_mb_14 = $_mb_2();
+const _p = $_mb_15();
+var $_mb_16 = _p;
+var $_mb_17 = $_mb_18(new $_mb_0([{ _0: "ink", _1: $_mb_19("#172945") }, { _0: "muted", _1: $_mb_19("#64748b") }, { _0: "line", _1: $_mb_19("#cbd5e1") }, { _0: "paper", _1: $_mb_19("#fff") }, { _0: "model", _1: $_mb_19("#7965c7") }, { _0: "data", _1: $_mb_19("#dda846") }, { _0: "compute", _1: $_mb_19("#338ea7") }, { _0: "output", _1: $_mb_19("#26947e") }, { _0: "red", _1: $_mb_19("#c86b67") }, { _0: "dark", _1: $_mb_19("#18263f") }], 10));
+var $_mb_20 = $_mb_19((weight, arg_1) => {
+  const rate = $_mb_21(arg_1, () => $_mb_22(0.05));
+  const xs = $_mb_23([$_mb_24(1), $_mb_24(2), $_mb_24(3)]);
+  const loss = $_mb_22($_mb_25($_mb_26(xs, "reduce", [$_mb_19((sum, x) => $_mb_27(sum, $_mb_26($_mb_28("Math"), "pow", [$_mb_22($_mb_25($_mb_22($_mb_25(weight) * $_mb_25(x))) - $_mb_25($_mb_22($_mb_25($_mb_24(2)) * $_mb_25(x)))), $_mb_24(2)]))), $_mb_24(0)])) / $_mb_25($_mb_24(3)));
+  const gradient = $_mb_22($_mb_25($_mb_26(xs, "reduce", [$_mb_19((sum, x) => $_mb_27(sum, $_mb_22($_mb_25($_mb_22($_mb_25($_mb_24(2)) * $_mb_25($_mb_22($_mb_25($_mb_22($_mb_25(weight) * $_mb_25(x))) - $_mb_25($_mb_22($_mb_25($_mb_24(2)) * $_mb_25(x))))))) * $_mb_25(x)))), $_mb_24(0)])) / $_mb_25($_mb_24(3)));
+  return $_mb_18(new $_mb_0([{ _0: "weight", _1: weight }, { _0: "loss", _1: loss }, { _0: "next", _1: $_mb_22($_mb_25(weight) - $_mb_25($_mb_22($_mb_25(rate) * $_mb_25(gradient)))) }], 3));
+});
+var $_mb_29 = $_mb_19((values, random) => {
+  let total = $_mb_24(0);
+  let _tmp = $_mb_24(0);
+  while (true) {
+    const i = _tmp;
+    if ($_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_32(values, "length"))))) {
+      total = $_mb_27(total, $_mb_33(values, i));
+      total;
+      if ($_mb_30($_mb_31($_mb_25(random) < $_mb_25(total)))) {
+        return i;
       }
-      const cells = slots.map(s => s && s.count < s.length ? { id: s.id, token: ++s.count, length: s.length } : null);
-      if (!cells.some(Boolean)) break;
-      rounds.push(cells);
-      if (mode === "continuous") for (let i = 0; i < 2; i++) if (slots[i]?.count === slots[i]?.length) slots[i] = null;
+      _tmp = $_mb_22($_mb_25(i) + 1);
+      continue;
+    } else {
+      break;
     }
-    return rounds;
   }
-  const weekendChoice = rain => rain ? { place: "museum", tool: "museum_hours", result: "09:00–17:00" } : { place: "park", tool: "park_route", result: "2 km" };
-  const weightedMix=(weights,values)=>values[0].map((_,j)=>values.reduce((sum,v,i)=>sum+weights[i]*v[j],0));
-
-  function render(root, visual, locale, h) {
-    const { svg, svgText, stage, arrow, pick } = h;
-    const en = locale === "en", c = palette, scene = visual.scene;
-    const say = (zh, english) => en ? english : zh;
-    const diagramLabels={"INPUT → OUTPUT":"输入 → 输出","MODEL INPUT":"送给模型的输入","CONTEXT / HARNESS":"上下文 / 外围程序","RESULT":"返回结果","TOOL CALL":"工具调用请求","TOOL RESULT":"工具返回结果","NEXT TOOL":"下一项工具","TOOL":"工具","HARNESS":"外围程序（Harness）","PRETRAIN":"预训练","POST-TRAIN":"后训练","INFERENCE":"推理","MODEL v1":"模型版本 1","MODEL v2":"模型版本 2","MODEL":"模型","ENGINES / TOOLS":"引擎 / 开发工具","DOMAIN WORK":"具体工作","APPLICATION":"应用","WEIGHTS + GPU":"参数 + GPU","Engine + weights":"引擎 + 参数","Model API":"模型 API"};
-    const value = v => pick(v, locale);
-    const rect = (p, x, y, w, ht, fill = "#fff", stroke = "none", radius = 7, extra = {}) => { const r = svg("rect", { x, y, width: w, height: ht, rx: radius, fill, stroke, ...extra }); p.append(r); return r; };
-    const path = (p, d, stroke = c.line, width = 2, fill = "none", extra = {}) => { const n = svg("path", { d, stroke, "stroke-width": width, fill, ...extra }); p.append(n); return n; };
-    const text = (p, x, y, content, size = 23, fill = c.ink, anchor = "start", weight = 400) => { const t = svgText(p, x, y, en?content:(diagramLabels[content]||content), size, anchor); t.setAttribute("fill", fill); t.setAttribute("font-weight", weight); return t; };
-    const circle = (p, x, y, r, fill, stroke = "none") => { const n = svg("circle", { cx: x, cy: y, r, fill, stroke }); p.append(n); return n; };
-    const head = (p, x, y, num, content, color = c.model) => { text(p, x, y, String(num).padStart(2, "0"), 16, color, "start", 700); text(p, x + 35, y, content, 24, c.ink, "start", 650); };
-    function chip(p, x, y, w = 210, ht = 160) {
-      rect(p, x, y, w, ht, "#234961", "#4f7b8e", 9);
-      for (let i = 0; i < 12; i++) { rect(p, x + 15 + i * (w - 30) / 12, y - 8, 5, 10, "#88a4b4", "none", 1); rect(p, x + 15 + i * (w - 30) / 12, y + ht - 2, 5, 10, "#88a4b4", "none", 1); }
-      const die = Math.min(w * .43, ht * .6), dx = x + (w - die) / 2, dy = y + (ht - die) / 2;
-      rect(p, dx - 6, dy - 6, die + 12, die + 12, "#101f35", "#8cd0d4", 4);
-      for (let r = 0; r < 6; r++) for (let k = 0; k < 6; k++) rect(p, dx + k * die / 6 + 1, dy + r * die / 6 + 1, die / 6 - 3, die / 6 - 3, (k + r) % 3 ? "#559aa9" : "#a4ded1", "none", 1);
-      for (let i = 0; i < 4; i++) { const mx = i < 2 ? x + 12 : x + w - 39, my = y + 22 + (i % 2) * (ht - 70); rect(p, mx, my, 27, 43, "#7290a3", "#a4bbc6", 3); }
+  return $_mb_22($_mb_25($_mb_32(values, "length")) - $_mb_25($_mb_24(1)));
+});
+var $_mb_34 = $_mb_19((rain) => $_mb_30(rain) ? $_mb_18(new $_mb_0([{ _0: "place", _1: $_mb_19("museum") }, { _0: "tool", _1: $_mb_19("museum_hours") }, { _0: "result", _1: $_mb_19("09:00–17:00") }], 3)) : $_mb_18(new $_mb_0([{ _0: "place", _1: $_mb_19("park") }, { _0: "tool", _1: $_mb_19("park_route") }, { _0: "result", _1: $_mb_19("2 km") }], 3)));
+var $_mb_35 = $_mb_19(() => $_mb_18(new $_mb_0([{ _0: "input", _1: $_mb_23([$_mb_24(20), $_mb_24(100), $_mb_24(3)]) }, { _0: "ordinary", _1: $_mb_26($_mb_23([$_mb_24(20), $_mb_24(100), $_mb_24(3)]), "sort", []) }, { _0: "numeric", _1: $_mb_26($_mb_23([$_mb_24(20), $_mb_24(100), $_mb_24(3)]), "sort", [$_mb_19((a, b) => $_mb_22($_mb_25(a) - $_mb_25(b)))]) }], 3)));
+var $_mb_36 = $_mb_19((arg_0) => {
+  const temperature = $_mb_21(arg_0, () => $_mb_24(1));
+  const values = $_mb_26($_mb_23([$_mb_22(0.6), $_mb_22(0.3), $_mb_22(0.1)]), "map", [$_mb_19((p) => $_mb_26($_mb_28("Math"), "pow", [p, $_mb_22($_mb_25($_mb_24(1)) / $_mb_25(temperature))]))]);
+  const sum = $_mb_26(values, "reduce", [$_mb_19((a, b) => $_mb_27(a, b)), $_mb_24(0)]);
+  return $_mb_26(values, "map", [$_mb_19((p) => $_mb_22($_mb_25(p) / $_mb_25(sum)))]);
+});
+var $_mb_37 = $_mb_19((weights, values) => $_mb_26($_mb_33(values, $_mb_24(0)), "map", [$_mb_19((__value, j) => $_mb_26(values, "reduce", [$_mb_19((sum, v_value, i) => $_mb_27(sum, $_mb_22($_mb_25($_mb_33(weights, i)) * $_mb_25($_mb_33(v_value, j))))), $_mb_24(0)]))]));
+function $_mb_38(self, other) {
+  return $_mb_1(self, other);
+}
+function $_mb_39(self, key) {
+  return $_mb_3(self, key);
+}
+function $_mb_40(self, key, value) {
+  $_mb_4(self, key, value);
+}
+function $_mb_41(self, args) {
+  return $_mb_5(self, args);
+}
+function $_mb_42(self, args) {
+  return $_mb_5(self, args);
+}
+function $_mb_43(self, args) {
+  return $_mb_5(self, args);
+}
+function $_mb_44(self, args) {
+  return $_mb_5(self, args);
+}
+function $_mb_45(self, key, args) {
+  return $_mb_6(self, key, args);
+}
+function $_mb_46(self, key, args) {
+  return $_mb_6(self, key, args);
+}
+function $_mb_47(self, key, value) {
+  $_mb_4(self, key, value);
+}
+function $_mb_15() {
+  return $_mb_8();
+}
+function $_mb_48(target, key) {
+  return $_mb_39(target, key);
+}
+function $_mb_49(v) {
+  return !$_mb_9(v) && !$_mb_10(v);
+}
+function $_mb_26(target, name, args) {
+  return $_mb_45(target, name, args);
+}
+function $_mb_28(name) {
+  return $_mb_48($_mb_14, name);
+}
+function $_mb_50() {
+  return $_mb_28("undefined");
+}
+function $_mb_32(target, key) {
+  return $_mb_49(target) ? $_mb_48(target, key) : $_mb_50();
+}
+function $_mb_19(item) {
+  return item;
+}
+function $_mb_24(item) {
+  return item;
+}
+function $_mb_22(item) {
+  return item;
+}
+function $_mb_31(item) {
+  return item;
+}
+function $_mb_51(item) {
+  return item;
+}
+function $_mb_18(fields) {
+  const result = $_mb_7();
+  const _bind = fields.len;
+  const _bind$2 = fields.buf;
+  let _tmp = 0;
+  while (true) {
+    const _ = _tmp;
+    if (_ < _bind) {
+      const _foreach_element = _bind$2[_];
+      const _key = _foreach_element._0;
+      const _value = _foreach_element._1;
+      $_mb_47(result, _key, _value);
+      _tmp = _ + 1 | 0;
+      continue;
+    } else {
+      break;
     }
-    function model(p, x, y, w = 205, ht = 135, name = say("语言模型", "LLM")) {
-      for (let i = 5; i >= 0; i--) { const off = i * 9; path(p, `M${x + off} ${y - off} h${w} l18 15 v${ht} h-${w} l-18 -15 Z`, i ? "#a497d0" : "#7260b0", 1, i ? "#e9e5f5" : "#d9d1ef"); }
-      rect(p, x + 15, y + 15, w - 12, ht - 14, "#493d77", "none", 3);
-      for (let i = 0; i < 7; i++) for (let j = 0; j < 3; j++) rect(p, x + 28 + i * (w - 40) / 7, y + 31 + j * 21, 12, 12, (i + j) % 3 ? "#8477b6" : "#b8acd9", "none", 1);
-      text(p, x + w / 2 + 10, y + ht - 10, name, 21, "#fff", "middle", 650);
-    }
-    function rack(p, x, y, w = 150, ht = 235, label = "GPU NODE") {
-      path(p, `M${x} ${y} l15 -12 h${w} v${ht} l-15 12 Z`, "#4b5e76", 1, "#26374d"); rect(p, x, y, w, ht, "#17253b", "#6e829a", 5);
-      for (let i = 0; i < Math.min(6,Math.max(2,Math.floor((ht-15)/34))); i++) { rect(p, x + 10, y + 14 + i * 34, w - 20, 27, "#3c5069", "#708399", 3); for (let k = 0; k < 4; k++) rect(p, x + 19 + k * 19, y + 22 + i * 34, 12, 11, k % 2 ? "#728999" : "#746799", "none", 1); circle(p, x + w - 22, y + 27 + i * 34, 3, "#8dd1b4"); }
-      text(p, x + w / 2, y + ht + 27, label, 16, c.muted, "middle", 600);
-    }
-    function browser(p, x, y, w, ht, title, dark = false) {
-      rect(p, x, y, w, ht, dark ? c.dark : "#fff", "#c5d1dd", 9); rect(p, x, y, w, 34, dark ? "#2a3b56" : "#edf1f6", "none", 9); rect(p, x, y + 23, w, 11, dark ? "#2a3b56" : "#edf1f6", "none", 0);
-      ["#d78680", "#dfbd74", "#83b7a0"].forEach((col, i) => circle(p, x + 16 + i * 14, y + 16, 4, col)); text(p, x + 66, y + 23, title, 15, dark ? "#d6e2f1" : c.muted);
-    }
-    function doc(p, x, y, w, ht, title, lines = [], highlight = -1) {
-      path(p, `M${x} ${y} h${w - 22} l22 22 v${ht - 22} h-${w} Z`, "#c7d2df", 1.3, "#fff"); path(p, `M${x + w - 22} ${y} v22 h22`, "#c7d2df", 1.3, "#edf2f8");
-      text(p, x + 18, y + 36, title, 19, c.ink, "start", 650);
-      lines.forEach((line, i) => { if (i === highlight) rect(p, x + 10, y + 52 + i * 32, w - 20, 29, "#fff1cc", "none", 3); text(p, x + 18, y + 74 + i * 32, line, 17, i === highlight ? "#8a6115" : c.muted); });
-    }
-    function waveform(p, x, y, width, height, color = c.compute) { for (let i = 0; i < 66; i++) { const amp = (Math.sin(i * 1.7) ** 2 * .65 + Math.cos(i * .31) ** 2 * .35) * height; rect(p, x + i * width / 66, y - amp / 2, 3, amp, color, "none", 1); } }
-    function cafe(p,x,y,w,ht) {
-      const view=svg("svg",{x,y,width:w,height:ht,viewBox:"0 0 240 210"});p.append(view);rect(view,0,0,240,210,"#d7e8ed");circle(view,188,37,21,"#efd099");path(view,"M0 175 L240 169 V210 H0 Z","none",0,"#c7d8cb");
-      rect(view,43,57,151,127,"#e9d6b7","none",1);path(view,"M34 60 L118 24 L203 60 Z","#8c7767",1,"#9a7160");rect(view,60,94,53,65,"#537b80","#b0997f",3);rect(view,131,94,45,90,"#486e71","#ae9479",3);path(view,"M86 95 V158 M61 125 H112 M152 95 V182", "#d7d9bc",2);rect(view,40,74,157,24,"#578778","none",1);for(let i=0;i<8;i++)rect(view,44+i*19,74,9,24,"#d2d9bf","none",0);text(view,116,69,"CAFÉ",12,"#4c6054","middle",650);rect(view,41,184,156,10,"#bdb497","none",1);
-      rect(view,17,146,10,43,"#8b7562","none",1);circle(view,23,126,26,"#82a98d");circle(view,11,140,20,"#779d80");circle(view,37,141,20,"#93b39a");rect(view,206,164,13,23,"#ad8267","none",2);path(view,"M211 165 Q188 141 205 135 Q221 142 211 165 M212 165 Q227 140 232 146 Q235 161 212 165", "none",0,"#709c83");return view;
-    }
-    function table(p, x, y, width, rows) {
-      rect(p, x, y, width, 36 + rows.length * 42, "#fff", c.line, 5); rect(p, x, y, width, 36, "#e9eef6", "none", 4);
-      const widths = [.45, .27, .28]; const heads = say(["事项", "负责人", "日期"], ["Task", "Owner", "Date"]); let dx = x;
-      heads.forEach((label, i) => { text(p, dx + 12, y + 25, label, 16, c.muted, "start", 650); dx += width * widths[i]; });
-      rows.forEach((row, i) => { path(p, `M${x} ${y + 36 + i * 42} h${width}`, "#e3e9f0", 1); let dx = x; row.forEach((cell, j) => { text(p, dx + 12, y + 65 + i * 42, cell, 18, j === 1 ? c.model : c.ink); dx += width * widths[j]; }); });
-    }
-    const cardLabel = (p, x, y, heading, detail) => { text(p, x, y, heading, 24, c.ink, "middle", 650); if (detail) text(p, x, y + 31, detail, 18, c.muted, "middle"); };
-    const is = (...ids) => ids.includes(scene);
-    root.classList.add("studio-svg");
-
-    if(is("pre-post-test-time")){
-      [["PRETRAIN",say("前文 → 真实下一 Token","PREFIX → ACTUAL NEXT TOKEN"),"MODEL v1",say("比较目标概率 → 更新参数","Target probability → update")],["POST-TRAIN",say("任务 → 好回答的示范","TASK → DEMONSTRATION"),"MODEL v2",say("从已有参数继续调整","Continue from learned parameters")],["INFERENCE",say("这一次的任务与上下文","This task and its context"),say("生成 / 搜索 / 比较","Generate / search / compare"),say("本次使用的计算","Computation for this task")]].forEach((row,i)=>{const g=stage(root,i+1),x=20+i*365;head(g,x,28,i+1,row[0]);doc(g,x+10,66,310,125,row[1],i===0?["The sky is → blue",say("目标 blue 的概率：20% → 60%","Target blue probability: 20% → 60%")]:i===1?[say("提取待办 → 事项表","Extract tasks → a task table"),say("比较两个回答 → 偏好反馈","Compare answers → preferences")]:[say("问题 + 资料 → 本次回答","Question + material → response")]);arrow(g,x+160,203,x+160,244);rect(g,x+10,260,310,75,i<2?"#e5ddf3":"#d9eced","none",4);text(g,x+165,307,row[2],25,i<2?c.model:c.compute,"middle",650);text(g,x+165,389,row[3],19,c.muted,"middle");});return true;
-    }
-    if(is("prompt-before-after")){
-      [[say("整理这份记录。","Organize these notes."),say("可以是摘要、改写或待办清单。","Could mean a summary, rewrite or task list.")],[say("提取事项、负责人、日期。","Extract task, owner and date."),say("用表格；没提及的信息留空。","Use a table; keep missing fields absent.")]].forEach((row,i)=>{const g=stage(root,i+1),x=25+i*555;browser(g,x,38,500,315,say(i?"明确的任务说明":"宽泛的任务说明",i?"SPECIFIC TASK":"BROAD TASK"));text(g,x+23,122,row[0],27,c.ink,"start",650);text(g,x+23,173,row[1],21,c.muted);if(i){table(g,x+23,211,452,[[say("初稿","Draft"),say("小李","Li"),say("周四","Thu")]]);}else{[say("摘要","Summary"),say("改写","Rewrite"),say("待办","Tasks")].forEach((v,k)=>{rect(g,x+25+k*155,238,135,60,"#edf1f7","none",3);text(g,x+92+k*155,277,v,23,c.muted,"middle");});}text(g,x+250,404,say(i?"输出结构成为生成条件。":"任务中仍有许多未确定的选择。",i?"Output structure becomes a condition.":"The task leaves many choices open."),23,i?c.output:c.muted,"middle");});return true;
-    }
-    if(is("different-ai-tasks")){
-      const a=stage(root,1);head(a,20,28,1,say("分类","Classification"));rect(a,35,72,285,180,"#f1e9da","none",5);path(a,"M104 136 L106 93 L144 117 Q175 103 204 120 L238 91 L234 142 Q259 217 170 231 Q78 217 104 136","#a0805a",2,"#d5b78d");circle(a,144,164,6,c.ink);circle(a,203,164,6,c.ink);path(a,"M165 188 L180 188 L173 197 Z",c.ink,1,c.ink);text(a,40,304,say("图像 → 类别：猫","Image → category: cat"),25,c.ink);text(a,40,370,say("输出一个类别。","Output a category."),22,c.muted);
-      const b=stage(root,2);head(b,390,28,2,say("数值预测","Value prediction"));path(b,"M420 72 V252 H690",c.line,2);path(b,"M430 221 L480 196 L530 207 L580 155 L630 132",c.compute,4);path(b,"M630 132 L680 106",c.model,4,"none",{"stroke-dasharray":"7 5"});circle(b,680,106,7,c.model);text(b,420,63,say("需求量","Demand"),17,c.muted);text(b,660,280,say("时间","Time"),17,c.muted);text(b,410,319,say("历史需求 → 下周估计","History → demand estimate"),24,c.ink);text(b,410,370,say("输出数值或分布。","Output a value or distribution."),22,c.muted);
-      const d=stage(root,3);head(d,760,28,3,say("规划与行动","Planning and action"));for(let i=0;i<5;i++)for(let j=0;j<4;j++)rect(d,785+i*55,78+j*43,51,39,(i===2&&j<3)?"#62768b":"#edf1f6","#d5dfeb",2);path(d,"M812 98 V229 H1032 V98",c.output,5);circle(d,812,98,9,c.data);circle(d,1032,98,9,c.output);text(d,812,65,say("起点","Start"),17,c.data,"middle");text(d,1032,65,say("终点","Goal"),17,c.output,"middle");text(d,778,304,say("位置与障碍 → 路线","Position + obstacles → route"),23,c.ink);text(d,778,370,say("输出动作顺序。","Output an action sequence."),22,c.muted);return true;
-    }
-    if(is("cluster-engine-path")){
-      const a=stage(root,1);text(a,20,30,say("Kubernetes：安排运行位置","Kubernetes: service placement"),23,c.compute,"start",650);doc(a,20,70,175,170,say("服务资源要求","SERVICE REQUEST"),[say("1 块 GPU","One GPU"),say("需要设备与显存","Device + memory")]);[0,1].forEach(i=>{rect(a,245,78+i*153,185,125,"#e8eef6","#9eb0c4",5);text(a,337,115+i*153,say(`节点 ${i+1}`,`NODE ${i+1}`),21,c.compute,"middle",650);text(a,337,162+i*153,say(i?"已有工作":"可用设备",i?"Occupied":"Available"),19,c.muted,"middle");});
-      const b=stage(root,2);arrow(b,200,150,237,140);rect(b,258,130,159,56,"#d7eade","#8dbda4",4);text(b,337,165,say("模型服务实例","SERVICE INSTANCE"),18,c.output,"middle",650);text(b,215,406,say("放置一份服务，不是每个 Token 都重新放置。","Place a service, not each individual token."),19,c.ink,"middle");
-      const d=stage(root,3);path(d,"M462 38 V401",c.line,1);text(d,498,30,say("节点内：推理引擎","ON THE NODE: INFERENCE ENGINE"),23,c.model,"start",650);browser(d,498,63,570,110,"WEIGHTS + GPU",true);text(d,520,135,say("加载参数，执行模型计算。","Load weights; execute model computation."),25,"#c8d8ec");
-      const out=stage(root,4);const initial=text(out,500,215,say("先处理输入 Prefill：A B C → D","Prefill input: A B C → D"),23,c.compute);const next=text(out,500,308,say("再生成：读 A/B/C 缓存 + D → E","Decode: read A/B/C cache + D → E"),22,c.output);const cache=[];for(let r=0;r<2;r++){text(out,500,255+r*92,say("记录","Cache"),17,c.muted);for(let i=0;i<4;i++){const box=rect(out,560+i*99,230+r*92,85,38,i===3?"#b5dcc7":"#d9d1ed","none",3);const t=text(out,602+i*99,256+r*92,"ABCD"[i],20,c.ink,"middle");cache.push({box,t,r,i});}}text(out,795,397,say("读旧记录，算新位置；省重复计算，不丢前文。","Read old states, compute the new position; keep the context."),20,c.output,"middle");
-      root.studio={progress(step,p){if(step!==4)return;initial.setAttribute("opacity",p<.12?.15:1);next.setAttribute("opacity",p<.5?.15:1);cache.forEach(({box,t,r,i})=>{const active=r===0?i<3&&p>.12:(i<3&&p>.5)||(i===3&&p>.8);box.setAttribute("opacity",active?1:.05);t.setAttribute("opacity",active?1:.05);});}};root.studio.progress(4,1);return true;
-    }
-
-    if (is("agent-loop")) {
-      const a=stage(root,1);doc(a,20,64,245,258,say("周六半日安排","SATURDAY PLAN"),[say("地点：杭州","City: Hangzhou"),say("先查天气","Check the weather"),say("再决定去哪里","Choose where to go")]);
-      const harness=stage(root,2);rect(harness,310,17,760,363,"#f3f0f9","#c5b8df",5);text(harness,330,49,"HARNESS",16,c.model,"start",700);text(harness,1045,49,say("准备上下文 · 执行工具 · 保留结果","Context · tools · results"),17,c.muted,"end");
-      browser(harness,340,75,320,110,say("天气返回 → 放入输入","Weather result → input"),true);const weather=text(harness,360,148,say("工具返回：下雨","Tool result: rain"),25,"#f3d28e");arrow(harness,275,185,323,132);
-      const b=stage(root,3);model(b,768,100,175,113);const decision=text(b,860,264,say("选择室内活动","Choose an indoor activity"),23,c.model,"middle",650);arrow(b,678,132,746,160);
-      const d=stage(root,4);browser(d,340,225,320,124,"NEXT TOOL",true);const call=text(d,359,292,say("查询场馆开放时间","museum_hours()"),24,"#b9e1d3");const result=text(d,359,326,'→ 09:00–17:00',21,"#afc5d9");path(d,"M857 284 V336 H678",c.output,2);arrow(d,735,336,678,336);
-      const foot=text(d,695,410,say("结果重新进入上下文，再继续安排。","Return the result to context; continue planning."),23,c.output,"middle");
-      root.studio={kind:"weather",set(rain){const choice=weekendChoice(rain);weather.textContent=say(`工具返回：${rain?"下雨":"晴天"}`,`Tool result: ${rain?"rain":"clear"}`);decision.textContent=say(rain?"选择室内活动":"选择公园散步",rain?"Choose an indoor activity":"Choose a park walk");call.textContent=say(rain?"查询场馆开放时间":"查询公园步行路线",choice.tool+'()');result.textContent='→ '+choice.result;foot.setAttribute('data-choice',choice.place);},reset(){this.set(true);}};return true;
-    }
-    if (is("workflow-vs-agent")) {
-      const a=stage(root,1);head(a,25,30,1,say("会议处理：程序排好顺序","Meeting: a fixed sequence"));
-      [say("音频","Audio"),say("转录","Transcript"),say("摘要","Summary")].forEach((label,i)=>{browser(a,30+i*172,112,147,130,label);text(a,103+i*172,193,["wave →","Aa →","• • •"][i],28,c.compute,"middle");if(i<2)arrow(a,181+i*172,177,195+i*172,177);});text(a,266,320,say("程序预先排好路径，也可以写分支。","Code predefines paths, including branches."),22,c.ink,"middle");
-      const b=stage(root,2);path(b,"M550 15 V395",c.line,1);head(b,585,30,2,say("研究任务：读结果再选路","Research: choose after reading"));rect(b,740,80,200,60,"#eee7f8","#c5b5de",4);text(b,840,119,say("还缺什么？","What is missing?"),24,c.model,"middle");
-      [[625,say("缺来源","Need a source"),say("搜索资料","Search")],[860,say("缺数值","Need a value"),say("运行计算","Compute")]].forEach(([x,label,tool],i)=>{arrow(b,840,150,x+90,226);text(b,i?1010:665,188,label,19,c.muted,"middle");browser(b,x,240,180,83,"TOOL");text(b,x+90,301,tool,22,c.compute,"middle");});text(b,835,377,say("模型提出下一步，程序负责执行。","Model proposes; software executes."),22,c.ink,"middle");return true;
-    }
-    if (is("three-improvement-loops")) {
-      const columns=[{title:say("改这次结果","Revise this result"),file:"sort-prices.js",old:"prices.sort()",next:"sort((a,b)=>a-b)",detail:say("同一个模型，代码候选变了。","Same model, different code.")},{title:say("改助手的工作方式","Improve the assistant"),file:"harness",old:"read_file()",next:"read_file() + run()",detail:say("以后每次都能读到运行结果。","Later calls can see run results.")},{title:say("改模型参数","Train the model"),file:"weights",old:"w = 0.50",next:"w = 1.20",detail:say("训练算法更新参数。","Training updates parameters.")}];
-      columns.forEach((col,i)=>{const g=stage(root,i+1),x=18+i*368;head(g,x,30,i+1,col.title);browser(g,x,72,330,261,col.file,true);text(g,x+18,150,col.old,i===0?23:25,"#d9bc85");arrow(g,x+165,174,x+165,225);rect(g,x+13,244,303,55,"#28524d","none",4);text(g,x+24,279,col.next,i===0?23:25,"#b7e2cd");text(g,x+165,385,col.detail,20,c.muted,"middle");});return true;
-    }
-    if (is("rsi-feedback")) {
-      const rows=[{v:"v1",x:30,top:say("研究助手提出改法","Assistant proposes a change"),body:say("给搜索工具增加批量查询","Add batch search to its tools")},{v:"v2",x:395,top:say("改进后的助手","The improved assistant"),body:say("并行收集资料，提出下一次改法","Collect sources for the next change")},{v:"v3",x:760,top:say("继续改进方法","Improve the method again"),body:say("新方法再次用于改进过程","Use the new method to improve again")}];
-      rows.forEach((row,i)=>{const g=stage(root,i+1);browser(g,row.x,70,310,220,say(`助手版本 ${row.v}`,`ASSISTANT VERSION ${row.v}`),true);text(g,row.x+155,156,row.v,52,"#c8b9eb","middle",700);text(g,row.x+155,218,row.top,20,"#d9e4ef","middle");text(g,row.x+155,331,row.body,19,c.muted,"middle");if(i)arrow(g,row.x-45,180,row.x-8,180);});
-      const d=stage(root,4);path(d,"M1060 345 V390 H185 V345",c.output,3);text(d,625,383,say("反馈改变了“怎样做下一轮改进”。","Feedback changes how the next improvement is produced."),23,c.output,"middle");return true;
-    }
-    if (is("coding-agent-workflow")) {
-      const xs=[155,550,960],names=say(["项目与要求","模型调用","编辑器 / 终端"],["Project / request","Model call","Editor / terminal"]);xs.forEach((x,i)=>{text(root,x,28,names[i],23,[c.data,c.model,c.compute][i],"middle",650);path(root,`M${x} 48 V402`,c.line,1);});
-      const messages=[{step:1,y:87,a:0,b:1,line:say("需求 + sort-prices.js","Request + sort-prices.js")},{step:2,y:146,a:1,b:2,line:"edit → prices.sort()"},{step:3,y:205,a:2,b:1,line:"run → [100,20,3]"},{step:4,y:264,a:1,b:2,line:"edit → sort((a,b)=>a-b)"},{step:4,y:323,a:2,b:1,line:"run → [3,20,100]"}];
-      messages.forEach(m=>{const g=stage(root,m.step),left=Math.min(xs[m.a],xs[m.b]),right=Math.max(xs[m.a],xs[m.b]),start=xs[m.a]+(m.a<m.b?10:-10),end=xs[m.b]+(m.a<m.b?-10:10);text(g,(left+right)/2,m.y-13,m.line,21,m.a===2?c.output:c.ink,"middle");arrow(g,start,m.y,end,m.y);path(g,`M${start} ${m.y} H${end}`,m.a===2?c.output:c.model,5,"none",{class:"lv-signal",pathLength:100});});const d=stage(root,4);rect(d,325,358,460,43,"#e4f2eb","none",4);text(d,555,387,say("返回结果，进入下一次模型调用。","Return results into the next model call."),22,c.output,"middle");return true;
-    }
-    if (is("multi-agent-handoffs")) {
-      const a=stage(root,1);doc(a,15,95,225,235,say("对比三款产品","COMPARE 3 PRODUCTS"),[say("相同问题","Same questions"),say("容量、价格、续航","Capacity, price, battery")]);text(a,125,377,say("协调者分配任务","Coordinator assigns work"),20,c.model,"middle");
-      const b=stage(root,2);const entries=[["A","128 GB","¥2,000","10 h"],["B","256 GB","¥2,500","8 h"],["C","256 GB","¥2,200","9 h"]];entries.forEach((row,i)=>{const y=14+i*136;browser(b,330,y,380,114,say(`工作者 ${row[0]} · 独立上下文`,`WORKER ${row[0]} · OWN CONTEXT`));text(b,347,y+66,say(`只看产品 ${row[0]} 的资料`,`Only product ${row[0]} sources`),19,c.muted);text(b,347,y+99,row.slice(1).join(" · "),23,c.compute);arrow(b,253,210,313,y+59);});
-      const d=stage(root,3);browser(d,800,72,282,280,say("比较表","COMPARISON"));entries.forEach((row,i)=>{text(d,820,145+i*61,row[0],25,c.model,"start",700);text(d,855,145+i*61,row[1]+' · '+row[3],19);text(d,855,169+i*61,row[2],18,c.muted);});[0,1,2].forEach(i=>arrow(d,725,73+i*136,787,210));text(d,940,393,say("交换摘要，再整合。","Exchange summaries, then combine."),20,c.output,"middle");return true;
-    }
-    if (is("aggregate-throughput-batching")) {
-      const a=stage(root,1);text(a,20,27,say("相同输入：A 2、B 4、C 1、D 3 个输出 Token；同时到达；2 个槽位。","Same work: A 2, B 4, C 1, D 3 output tokens; all ready; two slots."),23,c.ink,"start",600);
-      const chart=stage(root,2),cells=[],cursors=[],counters=[];const schedules=[scheduling("fixed"),scheduling("continuous")];const colors={A:"#d2c4ec",B:"#badce7",C:"#f2d799",D:"#add8c4"};
-      schedules.forEach((rounds,lane)=>{const y=75+lane*160;text(chart,20,y+30,say(lane?"连续批处理":"固定批次",lane?"Continuous":"Fixed batches"),24,c.ink,"start",650);text(chart,20,y+63,say(lane?"空位立即补入":"等整批结束",lane?"Refill free slots":"Wait for the whole batch"),18,c.muted);for(let i=0;i<7;i++){text(chart,245+i*88,y-9,String(i+1),17,c.muted,"middle");for(let slot=0;slot<2;slot++){const cell=rounds[i]?.[slot],x=209+i*88,cy=y+slot*48;const g=svg("g");chart.append(g);rect(g,x,cy,77,39,cell?colors[cell.id]:"#eef1f5",cell?"none":"#d7dfe8",3);text(g,x+38,cy+26,cell?`${cell.id}${cell.token}`:"—",23,cell?c.ink:"#b6c2d0","middle",600);cells.push({g,tick:i+1});}}cursors.push(rect(chart,204,y-4,87,91,"none",c.model,3,{"stroke-width":3,opacity:0}));counters.push(text(chart,898,y+38,"0 / 10",32,c.output,"start",650));text(chart,898,y+72,say("累计 Token","tokens so far"),18,c.muted);});
-      const d=stage(root,3);text(d,20,414,say("同样 10 个 Token：固定批次 7 轮；连续批处理 6 轮。","Same ten tokens: fixed batches take seven rounds; continuous takes six."),24,c.output,"start",600);
-      let tick=0;const paint=()=>{cells.forEach(({g,tick:t})=>g.setAttribute("opacity",t<=tick?1:.13));schedules.forEach((rounds,i)=>{cursors[i].setAttribute("x",204+(Math.max(1,Math.min(tick,rounds.length))-1)*88);cursors[i].setAttribute("opacity",tick?1:0);const count=rounds.slice(0,tick).flat().filter(Boolean).length;counters[i].textContent=`${count} / 10`;});root.studio?.onRound?.(tick);};
-      root.studio={kind:"batching",next(){tick=Math.min(7,tick+1);paint();return tick;},stage(current){if(current===3)tick=7;paint();},progress(step,p){if(step===2){tick=Math.floor(7*p);paint();}},reset(){tick=0;paint();}};return true;
-    }
-    if (is("scientific-search-loop")) {
-      const a=stage(root,1);text(a,20,28,say("候选材料：成分比例 × 预测性质","Candidate materials: composition × predicted property"),24,c.ink,"start",650);path(a,"M70 65 V330 H475",c.line,2);text(a,260,376,say("成分比例","Composition fraction"),22,c.muted,"middle");text(a,64,357,"0",17,c.muted);text(a,463,357,"1",17,c.muted);const points=[[.08,.25],[.15,.37],[.25,.32],[.35,.62],[.47,.54],[.56,.79],[.65,.71],[.74,.61],[.85,.36],[.94,.23]];points.forEach(([x,y],i)=>{circle(a,80+x*370,320-y*260,7,c.compute);text(a,80+x*370,301-y*260,String.fromCharCode(65+i),16,c.muted,"middle");});
-      const b=stage(root,2);[5,6].forEach(i=>circle(b,80+points[i][0]*370,320-points[i][1]*260,17,"none",c.data));text(b,265,407,say("先研究 F、G","Investigate F and G first"),22,"#aa7f2a","middle");arrow(b,490,190,587,190);
-      const d=stage(root,3);browser(d,610,80,455,226,say("计算 / 实验记录","COMPUTATION / EXPERIMENT"));[say("候选","Candidate"),say("预测","Predicted"),say("观察","Observed")].forEach((label,i)=>text(d,[631,785,945][i],155,label,20,[c.muted,c.compute,c.output][i]));[["F","0.79","0.58"],["G","0.71","0.76"]].forEach((row,j)=>row.forEach((cell,i)=>text(d,[631,785,945][i],210+j*52,cell,24,i===2?c.output:c.ink)));
-      [0,.5,1].forEach(v=>text(a,58,326-v*260,String(v),16,c.muted,"end"));text(a,92,62,say("预测","Predicted"),17,c.compute);const out=stage(root,4);[.58,.76].forEach((observed,j)=>{const i=j+5,x=80+points[i][0]*370;path(out,`M${x} ${320-points[i][1]*260} V${320-observed*260}`,c.output,2);circle(out,x,320-observed*260,8,c.output);});text(out,310,62,say("观察","Observed"),17,c.output);path(out,"M830 322 V360 H510",c.output,3);text(out,800,405,say("新观察，改变下一轮选点。","New observations guide the next selection."),22,c.output,"middle");return true;
-    }
-
-    if (is("text-in-text-out")) {
-      const examples = [
-        { title: say("翻译", "Translate"), input: "会议改到周三。", output: "The meeting is moved\nto Wednesday." },
-        { title: say("总结", "Summarize"), input: say("小李周四交稿，\n小王周五补图。", "Li: draft Thursday.\nWang: figures Friday."), output: say("初稿：小李 · 周四\n补图：小王 · 周五", "Draft: Li · Thursday\nFigures: Wang · Friday") },
-        { title: say("编程", "Code"), input: say("价格从小到大\n[20, 100, 3]", "Sort prices\n[20, 100, 3]"), output: say("生成程序 → 运行\n[3, 20, 100]","Generate code → run\n[3, 20, 100]") },
-      ];
-      examples.forEach((example, i) => { const g = stage(root, i + 1), x = 20 + i * 365; head(g, x + 4, 28, i + 1, example.title); browser(g, x, 58, 340, 300, "INPUT → OUTPUT"); rect(g, x + 18, 112, 304, 92, "#fff4d9", "none", 5); text(g, x + 33, 143, example.input, 23); arrow(g, x + 170, 210, x + 170, 239); rect(g, x + 18, 248, 304, 88, "#e8f4ef", "none", 5); text(g, x + 33, 280, example.output, 21, c.output); }); return true;
-    }
-    if (is("complete-request-map")) {
-      const a=stage(root,1);doc(a,15,30,215,175,say("任务","TASK"),[say("总结、编程、创作","Summarize, code, create")]);
-      const b=stage(root,2);browser(b,325,32,330,175,"CONTEXT / HARNESS");text(b,345,107,say("资料 + 工具 + 循环","Material + tools + loop"),22);path(b,"M345 135 H604 M345 159 H575",c.line,4);arrow(b,245,115,309,115);
-      const d=stage(root,3);model(d,820,55,195,120);arrow(d,670,115,799,115);
-      const hw=stage(root,4);chip(hw,815,262,210,135);path(hw,"M929 207 V245",c.compute,2,"none",{"stroke-dasharray":"5 5"});text(hw,775,285,say("引擎与硬件","Engine / hardware"),18,c.compute,"end");text(hw,775,320,say("执行上方的计算","Execute the model above"),18,c.muted,"end");
-      const out=stage(root,5);browser(out,28,265,570,130,"RESULT");text(out,50,340,say("初稿｜小李｜周四；补图｜小王｜周五","Draft | Li | Thu; figures | Wang | Fri"),25,c.output);arrow(out,799,175,670,175);text(out,733,211,say("返回表格","Return table"),18,c.output,"middle");arrow(out,490,218,490,250);return true;
-    }
-    if (is("model-application-compute", "request-through-factory", "platform-location")) {
-      const early=is("model-application-compute");const a = stage(root, 1); browser(a, 35, 105, 270, 195, say("应用工作区", "APPLICATION")); rect(a, 55, 158, 230, 43, "#fff1d2"); text(a, 67, 185, say("任务与资料", "Task and material"), 21); text(a, 59, 235, say(early?"收集要求 · 显示结果":"编辑器 · 文档 · 工具", early?"Gather input · display output":"Editor · documents · tools"), 19, c.muted); path(a, "M58 252 h190 M58 269 h145", "#cbd5e1", 4); cardLabel(a, 170, 354, say(early?"你操作的应用":"应用 / Harness", early?"The app you use":"Application / harness"));
-      if (is("platform-location")) {
-        const b = stage(root, 2); rect(b, 400, 115, 300, 190, "#e3f2eb", "#62aa8e", 6); text(b, 550, 168, "LunaNexa", 36, c.output, "middle", 750); text(b, 550, 218, say("模型访问 · 服务路由", "Model access · routing"), 21, c.ink, "middle"); text(b, 550, 250, say("计算资源管理", "Compute resources"), 21, c.ink, "middle"); arrow(b, 320, 200, 382, 200);
-        const d = stage(root, 3); rack(d, 830, 84, 135, 220, "GPU / KUBERNETES"); arrow(d, 718, 200, 807, 200); return true;
+  }
+  return result;
+}
+function $_mb_30(item) {
+  return $_mb_44($_mb_28("Boolean"), [item]);
+}
+function $_mb_52(item) {
+  return $_mb_42($_mb_28("String"), [item]);
+}
+function $_mb_25(item) {
+  return $_mb_43($_mb_28("Number"), [item]);
+}
+function $_mb_53(left, right) {
+  if ($_mb_11(left) && $_mb_11(right)) {
+    return $_mb_25(left) === $_mb_25(right);
+  }
+  return $_mb_46($_mb_28("Object"), "is", [left, right]);
+}
+function $_mb_27(left, right) {
+  return $_mb_12(left) || $_mb_12(right) ? $_mb_19(`${$_mb_52(left)}${$_mb_52(right)}`) : $_mb_22($_mb_25(left) + $_mb_25(right));
+}
+function $_mb_23(items) {
+  return $_mb_19(items);
+}
+function $_mb_54(items) {
+  return $_mb_26($_mb_28("Object"), "assign", items);
+}
+function $_mb_33(source, key) {
+  return $_mb_49(source) ? $_mb_39(source, $_mb_52(key)) : $_mb_50();
+}
+function $_mb_55(target, key, value) {
+  $_mb_40(target, key, value);
+  return value;
+}
+function $_mb_56(item, other) {
+  return $_mb_30(item) ? item : other();
+}
+function $_mb_57(item, next) {
+  return $_mb_30(item) ? next() : item;
+}
+function $_mb_21(item, other) {
+  return $_mb_10(item) ? other() : item;
+}
+function $_mb_58(callable, args) {
+  return $_mb_41(callable, args);
+}
+function $_mb_59(target, key, args) {
+  return $_mb_49($_mb_32(target, key)) ? $_mb_26(target, key, args) : $_mb_50();
+}
+function $_mb_60(mode) {
+  const waiting = $_mb_26($_mb_23([$_mb_24(2), $_mb_24(4), $_mb_24(1), $_mb_24(3)]), "map", [$_mb_19((length, i) => $_mb_18(new $_mb_0([{ _0: "id", _1: $_mb_33($_mb_19("ABCD"), i) }, { _0: "length", _1: length }, { _0: "count", _1: $_mb_24(0) }], 3)))]);
+  const slots = $_mb_23([$_mb_16, $_mb_16]);
+  const rounds = $_mb_23([]);
+  while (true) {
+    if ($_mb_30($_mb_56($_mb_32(waiting, "length"), () => $_mb_26(slots, "some", [$_mb_28("Boolean")])))) {
+      if ($_mb_30($_mb_56($_mb_31($_mb_53(mode, $_mb_19("continuous"))), () => $_mb_26(slots, "every", [$_mb_19((s) => $_mb_56($_mb_31(!$_mb_30(s)), () => $_mb_31($_mb_53($_mb_32(s, "count"), $_mb_32(s, "length")))))])))) {
+        let _tmp = $_mb_24(0);
+        while (true) {
+          const i = _tmp;
+          if ($_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_24(2))))) {
+            if ($_mb_30($_mb_56($_mb_31(!$_mb_30($_mb_33(slots, i))), () => $_mb_31($_mb_53($_mb_32($_mb_33(slots, i), "count"), $_mb_32($_mb_33(slots, i), "length")))))) {
+              $_mb_55(slots, $_mb_52(i), $_mb_56($_mb_26(waiting, "shift", []), () => $_mb_16));
+            }
+            _tmp = $_mb_22($_mb_25(i) + 1);
+            continue;
+          } else {
+            break;
+          }
+        }
       }
-      const b = stage(root, 2); model(b, 430, 124, 205, 140); cardLabel(b, 550, 354, say("模型", "Model"), say(early?"收到文字，生成后续":"参数 + 本次上下文",early?"Receive text, generate continuation":"Parameters + context")); arrow(b, 322, 200, 415, 200);
-      const d = stage(root, 3); rack(d, 845, 78, 145, 238, say(early?"运行模型的机器":"推理引擎 / GPU",early?"Machine running the model":"ENGINE / GPU")); arrow(d, 704, 200, 823, 200); cardLabel(d, 920, 385, say("执行数字运算", "Execute arithmetic"));
-      if (is("request-through-factory")) { const out = stage(root,4);path(out,"M920 326 V400 H170 V335",c.output,2);arrow(out,170,335,170,310); }
-      return true;
+      const cells = $_mb_26(slots, "map", [$_mb_19((s) => $_mb_30($_mb_57(s, () => $_mb_31($_mb_25($_mb_32(s, "count")) < $_mb_25($_mb_32(s, "length"))))) ? $_mb_18(new $_mb_0([{ _0: "id", _1: $_mb_32(s, "id") }, { _0: "token", _1: $_mb_55(s, "count", $_mb_27($_mb_32(s, "count"), $_mb_24(1))) }, { _0: "length", _1: $_mb_32(s, "length") }], 3)) : $_mb_16)]);
+      if ($_mb_30($_mb_31(!$_mb_30($_mb_26(cells, "some", [$_mb_28("Boolean")]))))) {
+        break;
+      }
+      $_mb_26(rounds, "push", [cells]);
+      if ($_mb_30($_mb_31($_mb_53(mode, $_mb_19("continuous"))))) {
+        let _tmp = $_mb_24(0);
+        while (true) {
+          const i = _tmp;
+          if ($_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_24(2))))) {
+            if ($_mb_30($_mb_31($_mb_53($_mb_32($_mb_33(slots, i), "count"), $_mb_32($_mb_33(slots, i), "length"))))) {
+              $_mb_55(slots, $_mb_52(i), $_mb_16);
+            }
+            _tmp = $_mb_22($_mb_25(i) + 1);
+            continue;
+          } else {
+            break;
+          }
+        }
+      }
+      continue;
+    } else {
+      break;
     }
-    if (is("token-pieces")) {
-      const a = stage(root, 1); text(a, 50, 46, say("原始文字", "SOURCE TEXT"), 16, c.muted, "start", 650); text(a, 50, 118, "raincoat", 62, c.ink, "start", 600); path(a, "M52 142 H358", c.line, 2);
-      ["rain", "coat"].forEach((part, i) => { const g = stage(root, i + 2), x = 460 + i * 285; rect(g, x, 68, 220, 80, i ? "#ece5f7" : "#fff0ce", "none", 6); text(g, x + 110, 120, part, 39, i ? c.model : "#996a15", "middle", 600); text(g, x + 110, 193, say("编号 ","ID ")+(i?"B":"A"), 22, c.muted, "middle"); });
-      const d = stage(root, 4); [[-.2,.5,.1,-.4],[.7,-.1,.3,.2]].forEach((values,row) => { const x = 460 + row * 285;arrow(d,x+110,210,x+110,257);values.forEach((v,k)=>{rect(d,x+k*55,279,49,62,v<0?"#e5d2df":"#c8dde8","none",2);text(d,x+k*55+24,317,v.toFixed(1),18,c.ink,"middle");});});text(d, 720, 391, say("一串数值（向量）参与模型运算。", "A list of numbers (a vector) enters computation."), 23, c.model, "middle"); return true;
-    }
-    if (is("next-token-probabilities")) {
-      const a = stage(root, 1); text(a, 34, 53, say("当前序列", "CURRENT SEQUENCE"), 16, c.muted, "start", 650); text(a, 34, 120, "The sky is", 44, c.ink, "start", 600); model(a, 80, 230, 200, 115); arrow(a, 190, 140, 190, 197);
-      const b = stage(root, 2); head(b, 450, 45, 2, say("下一 Token 的分布", "Next-token distribution")); const bars=[], labels=[];
-      ["blue", "gray", "dark"].forEach((name, i) => { const y = 85 + i * 77; text(b, 450, y + 29, say(name+["（蓝）","（灰）","（暗）"][i],name),23); rect(b, 585, y, 400, 42, "#edf0f7", "none", 3); bars.push(rect(b, 585, y, [.6, .3, .1][i] * 400, 42, [c.compute, c.model, c.data][i], "none", 3, { class: "lv-bar" })); labels.push(text(b, 1008, y + 29, ["60%", "30%", "10%"][i], 24)); }); arrow(b, 330, 260, 429, 187);
-      const d = stage(root, 3); rect(d, 455, 331, 580, 65, "#e6f4ed", "none", 5); const selected=text(d, 478, 374, say("本次追加：blue", "Append this time: blue"), 28, c.output, "start", 650); let values=probabilities(1),sampled=null;
-      root.studio={kind:"sampling", temperature(t){values=probabilities(t);sampled=null;bars.forEach((bar,i)=>bar.setAttribute("width",String(values[i]*400)));labels.forEach((label,i)=>{label.textContent=(values[i]*100).toFixed(1)+"%";});selected.textContent=say("待抽样：按当前概率选择","Ready: sample from current probabilities");}, sample(){const result=["blue","gray","dark"][choose(values,Math.random())];sampled=result;selected.textContent=say("本次追加：","Append this time: ")+result;return result;},stage(step){if(step===3&&!sampled)this.sample();},explain(step){if(step===2)return say(`当前候选被选中的比例：blue ${(values[0]*100).toFixed(1)}%、gray ${(values[1]*100).toFixed(1)}%、dark ${(values[2]*100).toFixed(1)}%；合计 100%（显示值经过四舍五入）。`,`Current selection probabilities: blue ${(values[0]*100).toFixed(1)}%, gray ${(values[1]*100).toFixed(1)}%, dark ${(values[2]*100).toFixed(1)}%; total 100% before rounding.`);if(step===3&&sampled)return say(`这次抽到 ${sampled}。抽样按当前概率进行；再抽一次可能不同。温度越低越集中，越高越分散。`,`This draw selected ${sampled}. Sampling uses the current probabilities; another draw can differ. Lower temperature concentrates them, higher temperature flattens them.`);return null;}}; return true;
-    }
-    if (is("autoregressive-feedback")) {
-      const a=stage(root,1);text(a,50,48,say("已经生成的序列","SEQUENCE SO FAR"),16,c.muted,"start",650);["The","sky","is"].forEach((word,i)=>{rect(a,50+i*135,83,120,65,"#edf1f6");text(a,110+i*135,126,word,29,c.ink,"middle");});
-      const b=stage(root,2);model(b,470,212,190,120);arrow(b,245,165,453,255);text(b,550,380,say("计算下一步","Compute the next step"),21,c.model,"middle");
-      const d=stage(root,3);rect(d,850,230,160,70,"#e6f3ed");text(d,930,277,"blue",37,c.output,"middle",650);arrow(d,735,267,828,267);
-      const e=stage(root,4);rect(e,455,83,150,65,"#dceee8");text(e,530,126,"blue",29,c.output,"middle");path(e,"M930 217 V45 H530 V72",c.output,3);path(e,"M930 217 V45 H530 V72",c.output,5,"none",{pathLength:100,class:"lv-signal"});text(e,785,28,say("追加，再算下一步","Append, then compute again"),21,c.output,"middle");return true;
-    }
-    if (is("attention-context")) {
-      const a=stage(root,1);text(a,20,28,say("前文：我买了自行车。周末下雨，想骑它。","Context: I bought a bicycle. It may rain; I want to ride it."),23,c.ink,"start",600);text(a,20,64,say("模型把位置的信息写成数值列表；下面只取两组示意。","Positions have numerical representations; two toy value lists are shown."),20,c.muted);
-      [[say("自行车的信息","Bicycle value"),"[1, 0]"],[say("天气的信息","Weather value"),"[0, 1]"]].forEach((row,i)=>{doc(a,25,100+i*150,280,123,row[0],[row[1]]);});
-      const b=stage(root,2),weights=[.8,.2],weightLabels=[],bars=[];weights.forEach((w,i)=>{arrow(b,318,165+i*150,478,165+i*150);weightLabels.push(text(b,405,131+i*150,`${w*100}%`,32,c.model,"middle",700));rect(b,350,197+i*150,115,13,"#ede7f5","none",2);bars.push(rect(b,350,197+i*150,115*w,13,c.model,"none",2));});
-      const d=stage(root,3);browser(d,505,100,570,270,say("先分别乘，再逐项相加","MULTIPLY EACH, THEN ADD ENTRIES"));const products=[text(d,525,176,"",25,c.model),text(d,525,228,"",25,c.compute)];path(d,"M525 249 H1053",c.line,1);const result=text(d,525,291,"",31,c.output,"start",650);text(d,525,337,say("加权后的信息 → 继续计算下一 Token","Combined values → next-token computation"),21,c.muted);
-      const paint=p=>{const v=weightedMix(weights,[[1,0],[0,1]]);products[0].textContent=`${weights[0].toFixed(1)} × [1, 0] = [${weights[0].toFixed(1)}, 0]`;products[1].textContent=`${weights[1].toFixed(1)} × [0, 1] = [0, ${weights[1].toFixed(1)}]`;products[0].setAttribute("opacity",p<.12?.15:1);products[1].setAttribute("opacity",p<.4?.15:1);result.textContent=`[${v[0].toFixed(2)}, ${v[1].toFixed(2)}]`;result.setAttribute("opacity",p<.75?.15:1);weightLabels.forEach((t,i)=>{t.textContent=`${Math.round(weights[i]*100)}%`;bars[i].setAttribute("width",115*weights[i]);});};
-      root.studio={kind:"attention",toggle(){weights.reverse();paint(1);},progress(step,p){if(step===3)paint(p);},reset(){weights[0]=.8;weights[1]=.2;paint(1);}};paint(1);return true;
-    }
-    if (is("training-update")) {
-      const a=stage(root,1), left=72, top=60, width=530, height=285;path(a,`M${left} ${top} V${top+height} H${left+width}`,c.line,2);[1,2,3].forEach(x=>{text(a,left+x*145,top+height+31,String(x),18,c.muted,"middle");circle(a,left+x*145,top+height-2*x*40,7,c.data);text(a,left+x*145+12,top+height-2*x*40-12,`${x*2}`,20,c.data);});[0,2,4,6].forEach(y=>text(a,58,top+height-y*40+5,String(y),17,c.muted,"end"));text(a,72,29,say("总价 y（元）；黄点 = 已知目标","Total y; gold points = known targets"),21);text(a,450,409,say("件数 x","Quantity x"),22,c.muted);const fitted=path(a,"",c.model,5,"none",{class:"st-fit-line",pathLength:100});
-      const b=stage(root,2);const residuals=[1,2,3].map(x=>path(b,`M${left+x*145} ${top+height-.5*x*40} V${top+height-2*x*40}`,c.red,2,"none",{"stroke-dasharray":"5 5","data-draw":"true"}));text(b,675,213,say("红线 = 预测与目标的差距","Red lines = prediction errors"),22,c.red);text(b,675,249,say("误差平方后取平均","Average the squared errors"),22,c.ink);const errorFormula=text(b,675,284,"(1.5² + 3² + 4.5²) ÷ 3",22,c.muted);const loss=text(b,675,324,say("平均平方误差 = ","MSE = ")+"10.50",26,c.ink);
-      const weight=text(a,675,79,say("单价 w = ","Unit price w = ")+"0.50",35,c.model,"start",700);text(a,675,123,say("总价 = 件数 × 单价","Total = quantity × unit price"),24,c.muted);const predictions=text(a,675,165,"",22,c.model);let w=.5;
-      const updateGroup=stage(root,3),updateText=text(updateGroup,675,382,"",24,c.model);let from=.5,updates=0;const paint=current=>{weight.textContent=say("单价 w = ","Unit price w = ")+current.toFixed(2);loss.textContent=say("平均平方误差 = ","MSE = ")+trainingStep(current).loss.toFixed(2);errorFormula.textContent="("+[1,2,3].map(x=>(2*x-current*x).toFixed(2)+"²").join(" + ")+") ÷ 3";predictions.textContent=say("预测：","Predictions: ")+[1,2,3].map(x=>(current*x).toFixed(2)).join(" / ");updateText.textContent=`${from.toFixed(2)} + ${(current-from).toFixed(2)} = ${current.toFixed(2)}`;fitted.setAttribute("d",`M${left} ${top+height} L${left+435} ${top+height-current*3*40}`);residuals.forEach((r,i)=>r.setAttribute("d",`M${left+(i+1)*145} ${top+height-current*(i+1)*40} V${top+height-2*(i+1)*40}`));};
-      root.studio={kind:"training",train(){from=w;w=trainingStep(w).next;updates++;paint(w);},reset(){from=.5;w=.5;updates=0;paint(w);},stage(step){if(step===3&&w===.5)this.train();},progress(step,p){if(step===3)paint(from+(w-from)*p);},explain(step){return step===3&&updates>1?say(`继续调整单价：w = ${w.toFixed(2)}，平均平方误差约 ${trainingStep(w).loss.toFixed(2)}。`,`Continue adjusting unit price: w = ${w.toFixed(2)}, mean squared error ≈ ${trainingStep(w).loss.toFixed(2)}.`):null;}};root.studio.reset();return true;
-    }
-    if (is("training-vs-inference")) {
-      [0,1].forEach(i=>{const g=stage(root,i+1),x=35+i*555;head(g,x,25,i+1,say(i?"推理：用学到的参数":"训练：参数会变化",i?"Inference: use learned weights":"Training: change weights"));doc(g,x+5,87,130,170,say("数据","DATA"),[say(i?"当前问题":"许多例子",i?"New input":"Examples")]);model(g,x+210,122,170,120);arrow(g,x+145,172,x+196,172);if(!i){path(g,`M${x+390} 260 V335 H${x+280} V282`,c.model,3);text(g,x+260,375,say("比较后回传，更新参数","Compare, feed back, update"),21,c.model,"middle");}else{arrow(g,x+414,180,x+470,180);text(g,x+465,245,say("结果","Output"),24,c.output,"middle");text(g,x+260,375,say("输入变，参数保持这一版本","New input, same model version"),21,c.output,"middle");}});return true;
-    }
-    if(is("meeting-workflow")){
-      const a=stage(root,1);browser(a,20,72,245,237,say("会议录音","MEETING AUDIO"));waveform(a,40,185,205,80);text(a,40,275,"00:00 — 01:24",18,c.muted);
-      const b=stage(root,2);doc(b,340,72,280,237,say("转录文字","TRANSCRIPT"),[say("小李周四交初稿。","Li: draft Thursday."),say("小王周五补图。","Wang: figures Friday."),say("下周一评审。","Review on Monday.")]);arrow(b,280,190,323,190);text(b,300,350,say("语音识别","Speech recognition"),20,c.compute,"middle");
-      const d=stage(root,3);table(d,700,90,380,[[say("初稿","Draft"),say("小李","Li"),say("周四","Thu")],[say("补图","Figures"),say("小王","Wang"),say("周五","Fri")],[say("评审","Review"),say("未提及","Absent"),say("下周一","Mon")]]);arrow(d,635,190,683,190);text(d,852,291,say("语言模型提取字段","Language model extracts fields"),20,c.model,"middle");
-      const out=stage(root,4);rect(out,700,331,380,58,"#e0efe8","none",4);text(out,890,367,say("日历 / 任务系统","Calendar / task system"),24,c.output,"middle",600);arrow(out,890,301,890,323);return true;
-    }
-    if (is("prompt-worked-output")) {
-      const a=stage(root,1);if(is("meeting-workflow")){browser(a,25,86,290,220,say("会议录音","MEETING AUDIO"));waveform(a,45,195,250,88);text(a,45,276,"00:00 — 01:24",17,c.muted);}else doc(a,25,68,335,270,say("原始会议记录","MEETING NOTES"),[say("小李周四交初稿。","Li: draft Thursday."),say("小王周五补图。","Wang: figures Friday."),say("下周一评审。","Review on Monday.")],0);
-      const b=stage(root,2);arrow(b,380,199,565,199);text(b,470,158,say(is("meeting-workflow")?"转录与整理":"提取字段",is("meeting-workflow")?"Transcribe + organize":"Extract fields"),21,c.model,"middle");table(b,590,93,480,[[say("初稿","Draft"),say("小李","Li"),say("周四","Thu")],[say("补图","Figures"),say("小王","Wang"),say("周五","Fri")],[say("评审","Review"),say("未提及","Unspecified"),say("下周一","Mon")]]);
-      if(is("meeting-workflow")){const d=stage(root,3);text(d,618,328,say("决定与待办","Decisions and tasks"),25,c.output);const e=stage(root,4);rect(e,600,352,420,45,"#e6f3ed");text(e,620,382,say("日历 / 任务系统","Calendar / task system"),21,c.output);}return true;
-    }
-    if (is("context-tokens")) {
-      const a=stage(root,1);head(a,25,30,1,say("输入 Token","Input tokens"));doc(a,25,78,225,235,say("应用指令","INSTRUCTIONS"),[say("总结这份材料","Summarize the text")]);doc(a,280,78,275,235,say("对话与附带文章","CONVERSATION + TEXT"),[say("之前的消息","Earlier messages"),say("附带的整篇文章","The attached article"),say("工具找到的段落","Retrieved passages")],1);
-      const b=stage(root,2);head(b,765,30,2,say("输出 Token","Output tokens"));doc(b,765,78,300,235,say("生成的摘要","GENERATED SUMMARY"),[say("模型逐步写出","Generated step by step"),say("摘要、代码或回答","Summary, code or reply")]);arrow(b,579,191,742,191);text(b,545,381,say("当前输入 + 后续生成，使用上下文空间","Current input and generated continuation use context space"),25,c.ink,"middle");return true;
-    }
-    if (is("context-packet")) {
-      const labels=[[say("任务说明","INSTRUCTIONS"),say("提取决定和待办","Extract decisions and tasks")],[say("相关对话","CONVERSATION"),say("使用姓名与明确日期","Use names and dates")],[say("文件与工具结果","FILES + TOOL RESULTS"),say("会议记录、术语表","Transcript and glossary")]];
-      labels.forEach((row,i)=>{const g=stage(root,i+1);doc(g,25,15+i*133,400,115,row[0],[row[1]]);});
-      const d=stage(root,4);[0,1,2].forEach(i=>arrow(d,444,72+i*133,625,205));browser(d,650,70,420,290,"MODEL INPUT");["#f8e7ba","#d5c9ed","#c8e1e7"].forEach((color,i)=>{rect(d,672,123+i*66,372,49,color,"none",4);text(d,690,155+i*66,labels[i][1],21);});text(d,860,390,say("为这一次调用组装","Assembled for this call"),25,c.model,"middle");return true;
-    }
-    if (is("rag-retrieval")) {
-      const a=stage(root,1);doc(a,27,72,250,275,say("问题","QUESTION"),[say("报销最晚什么时候交？","Expense deadline?"),say("相关对话","Conversation")]);
-      const b=stage(root,2);[2,1,0].forEach(i=>doc(b,368+i*9,64+i*9,270,270,say(is("rag-retrieval")?"公司文档":"相关资料",is("rag-retrieval")?"DOCUMENTS":"MATERIAL"),[say("报销制度 · 示例","Example expense policy"),say("次月 5 日前提交。","Submit by the 5th."),say("附带票据与说明。","Attach receipts." )],1));arrow(b,291,205,353,205);
-      const d=stage(root,is("context-tokens")?2:3);rect(d,762,82,300,220,"#f0ecf9","#c2b4e2",6);text(d,780,120,say("本次上下文","CURRENT CONTEXT"),20,c.model,"start",650);text(d,780,164,say("任务说明","Instructions"),22);text(d,780,207,say("问题 + 相关片段","Question + passages"),22);text(d,780,250,say("送入模型","Sent to the model"),22,c.model);arrow(d,665,205,744,205);
-      if(!is("context-tokens")){const out=stage(root,4);rect(out,365,365,690,43,"#e6f3ed");text(out,382,394,say("根据制度：请在次月 5 日前提交。","From the policy: submit by the fifth of next month."),22,c.output);}return true;
-    }
-    if (is("task-revision-loop","coding-example")) {
-      browser(root,25,30,625,355,"sort-prices.js",true);const a=stage(root,1);text(a,47,109,"const prices = [20, 100, 3];",25,"#e2d6f4");text(a,47,164,"prices.sort();",25,"#f2d18b");text(a,47,203,say("// 默认按字符串顺序","// default: string order"),19,"#9cb0c8");
-      const b=stage(root,2);rect(b,40,245,590,87,"#264b48","none",4);text(b,56,280,"prices.sort((a, b) => a - b);",24,"#a6e1c6");text(b,56,312,say("// 数值升序","// ascending numeric order"),18,"#9bc2b3");
-      const result=sortExample();head(a,715,60,1,say("默认输出","Default result"));const ordinary=text(a,715,125,JSON.stringify(result.ordinary),31,c.red,"start",650);head(b,715,245,2,say("数值输出","Numeric result"));const numeric=text(b,715,310,JSON.stringify(result.numeric),31,c.output,"start",650);arrow(b,658,278,697,278);
-      root.studio={kind:"code",run(){const r=sortExample();ordinary.textContent=JSON.stringify(r.ordinary);numeric.textContent=JSON.stringify(r.numeric);}};return true;
-    }
-    if (is("tool-roundtrip")) {
-      const a=stage(root,1);text(a,25,29,say("应用提供的工具说明","APP-SUPPLIED TOOL DESCRIPTION"),19,c.muted);text(a,25,67,"weather(city, day)",22,c.model);arrow(a,145,78,145,98);model(a,30,145,200,130);cardLabel(a,150,353,say("模型","Model"));
-      const b=stage(root,2);browser(b,350,38,385,160,"TOOL CALL",true);text(b,368,106,'weather({',24,"#d7c9f3");text(b,393,141,'city: "Hangzhou", day: "Sat"',20,"#f2d18f");text(b,368,175,'})',24,"#d7c9f3");arrow(b,250,200,335,130);
-      const d=stage(root,3);rect(d,855,127,195,130,"#e9f2f7","#8db9c9",5);circle(d,918,178,22,"#bed7e0");circle(d,943,165,30,"#bed7e0");circle(d,969,180,21,"#bed7e0");path(d,"M915 216 l-7 14 M943 216 l-7 14 M971 216 l-7 14",c.compute,3);text(d,950,297,say("天气工具","Weather tool"),24,c.compute,"middle");arrow(d,751,131,839,185);
-      const out=stage(root,4);browser(out,350,252,385,135,"TOOL RESULT",true);text(out,371,323,'{ "condition": "rain" }',23,"#a3dbc6");path(out,"M850 270 L755 313",c.output,2);arrow(out,333,315,250,256);return true;
-    }
-    if (is("gpu-compute-data")) {
-      chip(root,360,95,380,245);const a=stage(root,1);text(a,55,75,say("显存：存放数字","DEVICE MEMORY"),22,c.compute,"start",650);path(a,"M210 85 H310 V145 H365",c.compute,2);text(a,55,120,say("模型权重与工作数据","Weights and working data"),20,c.muted);text(a,55,170,say("参数：[5, 4]","Weights: [5, 4]"),23,c.model);text(a,55,214,say("输入1：[2, 3]","Input 1: [2, 3]"),23,c.data);text(a,55,254,say("输入2：[1, 4]","Input 2: [1, 4]"),23,c.data);
-      const b=stage(root,2);path(b,"M410 155 H485 M410 255 H485 M615 155 H690 M615 255 H690",c.data,5,"none",{class:"st-data-bus"});text(b,55,335,say("带宽：数据搬运速度","Bandwidth: moving data"),23,"#a8781c");path(b,"M280 327 H330 V255 H405",c.data,2);
-      const d=stage(root,3);rect(d,492,169,116,99,"none","#c9f4e4",3,{"stroke-width":3});text(d,810,104,say("计算单元","COMPUTE UNITS"),22,c.model,"start",650);path(d,"M800 114 H770 V219 H620",c.model,2);text(d,810,149,say("大量相似运算同时进行","Many similar operations at once"),20,c.muted);const rowA=text(d,810,233,"2×5 + 3×4 = 22",23,c.model);const rowB=text(d,810,285,"1×5 + 4×4 = 21",23,c.compute);text(d,810,335,say("两行互不依赖，可以同时算。","Independent rows can run together."),17,c.muted);text(d,550,402,say("CPU：程序控制　GPU / TPU：加速大量计算","CPU: program control; GPU / TPU: accelerate many computations"),22,c.ink,"middle",650);root.studio={progress(step,p){if(step!==3)return;rowA.textContent="2×5 + 3×4 = "+(p>.65?String(2*5+3*4):"?");rowB.textContent="1×5 + 4×4 = "+(p>.65?String(1*5+4*4):"?");}};return true;
-    }
-    if (is("weight-memory-arithmetic")) {
-      const a=stage(root,1);head(a,30,36,1,say("FP16：每个数 16 bit = 2 字节","FP16: 16 bits = 2 bytes per value"));text(a,30,112,"16",76,c.model,"start",750);text(a,135,110,"GB",30,c.muted);rect(a,30,145,650,65,c.model,"none",4,{class:"st-quantity"});text(a,35,249,say("80 亿个数 × 2 字节 = 160 亿字节","8 billion values × 2 bytes = 16 billion bytes"),24);
-      const b=stage(root,2);head(b,30,300,2,"4 bit");rect(b,30,324,162.5,50,c.compute,"none",4,{class:"st-quantity"});text(b,220,362,"4 GB",40,c.compute,"start",700);
-      const d=stage(root,3);path(d,"M745 30 V384",c.line,1);text(d,790,76,say("运行时还会使用","ALSO AT RUNTIME"),22,c.muted,"start",650);[say("KV 缓存","KV cache"),say("临时计算数据","Intermediate data"),say("运行时工作区","Runtime workspace")].forEach((label,i)=>{rect(d,790,120+i*77,248,50,["#e6eef7","#eee8f8","#e6f3ec"][i],"none",4);text(d,810,153+i*77,label,23);});return true;
-    }
-    if (is("factory-input-output")) {
-      const a=stage(root,1);text(a,40,40,say(is("cluster-engine-path")?"Kubernetes：安排运行位置":"电力、散热、网络",is("cluster-engine-path")?"Kubernetes: place service instances":"Power, cooling, networking"),26,c.ink,"start",650);path(a,"M70 66 H1020",c.line,2);
-      const b=stage(root,2);[0,1,2,3].forEach(i=>{rack(b,70+i*250,120,140,215,`NODE ${i+1}`);path(b,`M${140+i*250} 71 V105`,c.compute,2);});
-      const d=stage(root,3);[0,1,2,3].forEach(i=>{rect(d,89+i*250,135,102,31,"#9584c9","none",2);text(d,140+i*250,157,is("factory-input-output")?"MODEL":"ENGINE",15,"#fff","middle",650);});
-      const out=stage(root,4);path(out,"M140 367 V396 H890 V367",c.output,3);text(out,515,390,say("请求与生成结果，在服务之间流动","Requests and generated results flow through services"),23,c.output,"middle");return true;
-    }
-    if (is("parallel-vs-replicas")) {
-      [0,1].forEach(i=>{const g=stage(root,i+1),x=35+i*555;head(g,x,28,i+1,say(i?"多副本":"模型并行",i?"Replicas":"Model parallelism"));chip(g,x+15,155,185,145);chip(g,x+300,155,185,145);if(!i){rect(g,x+45,113,125,35,"#b8a7dc");text(g,x+108,137,say("半份模型","½ MODEL"),17,c.model,"middle",650);rect(g,x+330,113,125,35,"#8f7dbb");text(g,x+393,137,say("半份模型","½ MODEL"),17,"#fff","middle",650);arrow(g,x+213,227,x+285,227);text(g,x+250,367,say("一个模型，设备间交换数据","One model, devices exchange data"),22,c.ink,"middle");}else{[0,1].forEach(k=>{text(g,x+105+k*285,71,say(`请求 ${"AB"[k]}`,`Request ${"AB"[k]}`),21,c.compute,"middle");arrow(g,x+105+k*285,80,x+105+k*285,101);rect(g,x+35+k*285,108,140,40,"#b7a7d9");text(g,x+105+k*285,136,say("完整模型","FULL MODEL"),19,c.model,"middle",650);});text(g,x+250,367,say("两份实例，各接一个请求","Two instances, separate requests"),22,c.ink,"middle");}});return true;
-    }
-    if (is("token-interval-arithmetic")) {
-      const a=stage(root,1);text(a,28,28,say("先数 3 个 Token：只有 2 个间隔","First count three tokens: only two gaps"),24,c.ink,"start",650);[0,1,2].forEach(i=>{circle(a,90+i*220,81,17,i?c.compute:c.data);text(a,90+i*220,123,String(i+1),20,c.ink,"middle");if(i<2){path(a,`M${116+i*220} 81 h168`,c.line,2);text(a,200+i*220,65,"20 ms",21,c.muted,"middle");}});text(a,680,85,"20 ms = 0.020 s",28,c.model);
-      for(let i=0;i<101;i++){rect(a,35+i*9.8,164,4,35,i?"#7faec0":c.data,"none",1);if(i<100)path(a,`M${40+i*9.8} 209 h4.8`,c.line,1);}text(a,40,252,say("101 个 Token → 100 个间隔","101 tokens → 100 gaps"),31,c.ink,"start",650);text(a,620,252,"100 × 0.020 s = 2 s",28,c.model);
-      const b=stage(root,2);path(b,"M40 281 H1060",c.line,1);text(b,40,321,say("只算首个之后","After the first token only"),22,c.compute);text(b,40,377,"100 ÷ 2 = 50 Token/s",34,c.compute,"start",700);text(b,570,321,say("全程包括首个之前的 0.8 秒","Whole request, including 0.8 s initial wait"),21,c.output);text(b,570,377,"101 ÷ 2.8 ≈ 36 Token/s",32,c.output,"start",650);return true;
-    }
-    if (is("diffusion-steps")) {
-      const a=stage(root,1);text(a,20,27,say("文字条件：街边咖啡店，绿色遮阳篷。","Text condition: a street-side café with a green awning."),23,c.model,"start",600);
-      rect(a,20,90,210,210,"#dfe7eb","#c5d1df",4);for(let r=0;r<6;r++)for(let k=0;k<6;k++){const v=r===2&&k===2?153:((r*73+k*137+19)*41)%251;rect(a,23+k*34,93+r*34,32,32,`rgb(${v},${v},${v})`,r===2&&k===2?c.data:"none",1,{"stroke-width":3});}text(a,125,335,say("当前噪声状态","Current noisy state"),22,c.ink,"middle",600);
-      text(a,125,365,say("黄框一格：0.60","Gold-outlined cell: 0.60"),19,c.muted,"middle");const b=stage(root,2);rect(b,350,117,210,151,"#e6dff3","#b9a8d9",5);text(b,455,153,say("训练好的模型","Trained model"),24,c.model,"middle",650);text(b,455,195,say("预测当前更新","Predict an update"),22,c.ink,"middle");text(b,455,238,say("示例：调整 −0.20","Toy update: −0.20"),20,c.model,"middle");text(b,455,306,say("训练：图像加噪 → 学更新","Train: add noise → learn updates"),18,c.muted,"middle");arrow(b,245,190,335,190);path(b,"M455 44 V100",c.model,2);text(b,585,75,say("当前第几步","Current step"),20,c.muted,"middle");path(b,"M585 82 L535 110",c.line,2);
-      const d=stage(root,3);rect(d,650,106,170,170,"#dfe7eb","#c5d1df",4);let tracked;for(let r=0;r<6;r++)for(let k=0;k<6;k++){const square=rect(d,656+k*27,112+r*27,24,24,["#b2c9cf","#94b4bf","#dac7a8","#9ebdaa"][(r*3+k*5)%4],r===2&&k===2?c.data:"none",1,{"stroke-width":3});if(r===2&&k===2)tracked=square;}arrow(d,575,190,635,190);text(d,735,310,say("更新后的数值状态","Updated numerical state"),21,c.ink,"middle",600);const cell=text(d,735,345,"0.60 − 0.20 = 0.40",22,c.output,"middle");path(d,"M735 358 V397 H125 V378",c.output,2);text(d,420,389,say("新状态送回同一个模型，再做一步。","Feed the new state into the same model again."),21,c.output,"middle");
-      const out=stage(root,4);arrow(out,835,190,895,190);text(out,865,140,say("解码","Decode"),20,c.compute,"middle");cafe(out,910,106,170,170);text(out,995,310,say("可显示的像素图像","Visible pixel image"),20,c.ink,"middle",600);text(out,995,345,say("多轮后再转换","Convert after iterations"),18,c.muted,"middle");root.studio={progress(step,p){if(step===3){cell.textContent=`0.60 − ${(p*.2).toFixed(2)} = ${(.6-p*.2).toFixed(2)}`;const v=Math.round((.6-p*.2)*255);tracked.setAttribute("fill",`rgb(${v},${v},${v})`);}}};root.studio.progress(3,1);return true;
-    }
-    if (is("creative-workflow")) {
-      const a=stage(root,1);doc(a,20,65,220,270,say("15 秒文稿","15-SECOND SCRIPT"),[say("街边的咖啡店","A street-side café"),say("镜头慢慢推进","A slow camera move"),say("一句简短旁白","A short narration")]);
-      const b=stage(root,2);[0,1,2].forEach(i=>{const x=290+i*200,picture=cafe(b,x,68,180,166);picture.setAttribute("viewBox",`${i*9} ${i*6} ${240-i*18} ${210-i*16}`);text(b,x+90,251,`00:${String(i*5).padStart(2,"0")}`,18,c.muted,"middle");});
-      const d=stage(root,3);waveform(d,300,314,570,50,c.model);text(d,910,324,say("旁白","Narration"),22,c.model);
-      const out=stage(root,4);rect(out,290,365,705,30,"#cadce6");path(out,"M305 355 V405 M620 355 V405 M985 355 V405",c.ink,2);text(out,1020,391,say("导出","Export"),21,c.output);return true;
-    }
-    if (is("industry-value-map")) {
-      const a=stage(root,1);head(a,20,30,1,say("硬件与设施","Hardware / facilities"));chip(a,45,95,200,145);rack(a,62,282,135,95,"COMPUTE");
-      const b=stage(root,2);head(b,420,30,2,say("模型与服务","Models / services"));model(b,455,90,200,120);arrow(b,260,165,428,165);
-      const d=stage(root,3);browser(d,420,282,315,103,"ENGINES / TOOLS",true);text(d,440,351,"engine · API · harness",22,"#cbbde5");
-      const out=stage(root,4);head(out,855,30,4,say("应用","Applications"));browser(out,825,128,255,194,"DOMAIN WORK");text(out,847,201,say("代码 · 内容 · 科研","Code · content · science"),18);text(out,847,250,say("连接到实际工作","Connect to real work"),20,c.output);arrow(out,738,169,810,169);arrow(out,752,330,812,291);return true;
-    }
-    if (is("api-vs-selfhosting")) {
-      [0,1].forEach(i=>{const g=stage(root,i+1),y=35+i*200;head(g,25,y+22,i+1,say(i?"自行运行":"调用模型 API",i?"Operate the model":"Call a model API"));browser(g,30,y+48,210,115,"APPLICATION");text(g,46,y+119,say("发送请求","Send request"),22);arrow(g,256,y+105,403,y+105);if(i){rect(g,425,y+53,300,103,"#e5edf6","#9aafc4",4);text(g,448,y+93,"Engine + weights",25,c.compute);text(g,448,y+127,say("自己的服务","Your model service"),20,c.muted);}else{rect(g,425,y+53,300,103,"#ece6f7","#bdafdc",4);text(g,448,y+93,"Model API",27,c.model);text(g,448,y+127,say("服务方运行模型","Provider operates the model"),20,c.muted);}arrow(g,742,y+105,864,y+105);chip(g,890,y+48,170,115);});return true;
-    }
-    if (is("protein-structure")) {
-      const a=stage(root,1);text(a,25,50,say("氨基酸序列","AMINO-ACID SEQUENCE"),18,c.muted,"start",650);["M","A","K","L","V","F"].forEach((letter,i)=>{rect(a,25+i*61,94,49,62,["#e5d9f5","#f4e4be","#d7e9e5"][i%3],"none",5);text(a,49+i*61,136,letter,29,c.ink,"middle",650);});
-      const b=stage(root,2);text(b,210,266,"AlphaFold",35,c.model,"middle",650);arrow(b,400,215,523,215);
-      const d=stage(root,3),points=[];for(let i=0;i<180;i++){const t=i/179*Math.PI*5;const x=785+Math.cos(t)*(132-45*Math.sin(t*.4))+Math.sin(t*.5)*45;const y=202+Math.sin(t)*96+Math.cos(t*.5)*38;points.push(`${i?'L':'M'}${x.toFixed(1)} ${y.toFixed(1)}`);}path(d,points.join(' '),c.model,8,"none",{class:"st-protein",pathLength:100});text(d,790,358,say("同一条链，在空间中排列","The same chain, arranged in space"),24,c.ink,"middle",600);text(d,790,396,say("曲线示意形状；不是折叠过程动画。","A shape illustration, not a folding simulation."),20,c.muted,"middle");return true;
-    }
-    // The remaining comparison, interval and flow diagrams use the shared renderer.
-    root.classList.remove("studio-svg"); return false;
   }
-
-  function controls(diagram, locale, advance, before=()=>{}) {
-    const study=diagram.studio;if(!study?.kind)return null;const en=locale==="en",root=document.createElement("span");root.className="studio-controls";
-    const button=(label,run)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",()=>{before();run();});root.append(b);};
-    if(study.kind==="sampling"){
-      const label=document.createElement("label");label.textContent=en?"Temperature ":"温度 ";const input=document.createElement("input");input.type="range";input.min="0.5";input.max="2";input.step="0.1";input.value="1";input.setAttribute("aria-label",en?"Temperature":"温度");const number=document.createElement("output");number.textContent="1.0";input.addEventListener("input",()=>{before();number.textContent=Number(input.value).toFixed(1);study.temperature(Number(input.value));advance(2);});label.append(input,number);root.append(label);button(en?"Sample a token":"抽样一个 Token",()=>{study.sample();advance(3);});root.reset=()=>{input.value="1";number.textContent="1.0";study.temperature(1);};
-    }else if(study.kind==="training"){button(en?"Train one more step":"再训练一步",()=>{study.train();advance(3);});root.reset=()=>study.reset();}
-    else if(study.kind==="code"){button(en?"Run the example":"运行这段示例",()=>{study.run();advance(2);});}
-    else if(study.kind==="attention"){button(en?"Swap the weights":"交换权重",()=>{study.toggle();advance(3);});root.reset=()=>study.reset();}
-    else if(study.kind==="weather"){
-      const label=document.createElement("label");label.textContent=en?"Tool result ":"工具结果 ";const select=document.createElement("select");select.setAttribute("aria-label",en?"Weather result":"天气结果");[["rain",en?"Rain":"下雨"],["clear",en?"Clear":"晴天"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;select.append(o);});select.addEventListener("change",()=>{before();study.set(select.value==="rain");advance(4);});label.append(select);root.append(label);root.reset=()=>{select.value="rain";study.reset();};
-    }else if(study.kind==="batching"){
-      const count=document.createElement("output");count.setAttribute("aria-live","polite");study.onRound=tick=>{count.textContent=en?`Round ${tick} / 7`:`第 ${tick} / 7 轮`;};study.onRound(0);button(en?"Compute one round":"计算一轮",()=>{const tick=study.next();advance(tick>=7?3:2);});root.append(count);root.reset=()=>study.reset();
+  return rounds;
+}
+function $_mb_61(rect, p, x, y, arg_3, arg_4) {
+  const w = $_mb_21(arg_3, () => $_mb_24(210));
+  const ht = $_mb_21(arg_4, () => $_mb_24(160));
+  $_mb_58(rect, [p, x, y, w, ht, $_mb_19("#234961"), $_mb_19("#4f7b8e"), $_mb_24(9)]);
+  let _tmp = $_mb_24(0);
+  while (true) {
+    const i = _tmp;
+    if ($_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_24(12))))) {
+      $_mb_58(rect, [p, $_mb_27($_mb_27(x, $_mb_24(15)), $_mb_22($_mb_25($_mb_22($_mb_25(i) * $_mb_25($_mb_22($_mb_25(w) - $_mb_25($_mb_24(30)))))) / $_mb_25($_mb_24(12)))), $_mb_22($_mb_25(y) - $_mb_25($_mb_24(8))), $_mb_24(5), $_mb_24(10), $_mb_19("#88a4b4"), $_mb_19("none"), $_mb_24(1)]);
+      $_mb_58(rect, [p, $_mb_27($_mb_27(x, $_mb_24(15)), $_mb_22($_mb_25($_mb_22($_mb_25(i) * $_mb_25($_mb_22($_mb_25(w) - $_mb_25($_mb_24(30)))))) / $_mb_25($_mb_24(12)))), $_mb_22($_mb_25($_mb_27(y, ht)) - $_mb_25($_mb_24(2))), $_mb_24(5), $_mb_24(10), $_mb_19("#88a4b4"), $_mb_19("none"), $_mb_24(1)]);
+      _tmp = $_mb_22($_mb_25(i) + 1);
+      continue;
+    } else {
+      break;
     }
-    return root;
   }
-  const api={render,controls,probabilities,choose,trainingStep,sortExample,scheduling,weekendChoice,weightedMix};if(typeof module!=="undefined"&&module.exports)module.exports=api;else window.LunaStudio=api;
+  const die = $_mb_26($_mb_28("Math"), "min", [$_mb_22($_mb_25(w) * $_mb_25($_mb_22(0.43))), $_mb_22($_mb_25(ht) * $_mb_25($_mb_22(0.6)))]);
+  const dx = $_mb_27(x, $_mb_22($_mb_25($_mb_22($_mb_25(w) - $_mb_25(die))) / $_mb_25($_mb_24(2))));
+  const dy = $_mb_27(y, $_mb_22($_mb_25($_mb_22($_mb_25(ht) - $_mb_25(die))) / $_mb_25($_mb_24(2))));
+  $_mb_58(rect, [p, $_mb_22($_mb_25(dx) - $_mb_25($_mb_24(6))), $_mb_22($_mb_25(dy) - $_mb_25($_mb_24(6))), $_mb_27(die, $_mb_24(12)), $_mb_27(die, $_mb_24(12)), $_mb_19("#101f35"), $_mb_19("#8cd0d4"), $_mb_24(4)]);
+  let _tmp$2 = $_mb_24(0);
+  while (true) {
+    const r = _tmp$2;
+    if ($_mb_30($_mb_31($_mb_25(r) < $_mb_25($_mb_24(6))))) {
+      let _tmp$3 = $_mb_24(0);
+      while (true) {
+        const k = _tmp$3;
+        if ($_mb_30($_mb_31($_mb_25(k) < $_mb_25($_mb_24(6))))) {
+          $_mb_58(rect, [p, $_mb_27($_mb_27(dx, $_mb_22($_mb_25($_mb_22($_mb_25(k) * $_mb_25(die))) / $_mb_25($_mb_24(6)))), $_mb_24(1)), $_mb_27($_mb_27(dy, $_mb_22($_mb_25($_mb_22($_mb_25(r) * $_mb_25(die))) / $_mb_25($_mb_24(6)))), $_mb_24(1)), $_mb_22($_mb_25($_mb_22($_mb_25(die) / $_mb_25($_mb_24(6)))) - $_mb_25($_mb_24(3))), $_mb_22($_mb_25($_mb_22($_mb_25(die) / $_mb_25($_mb_24(6)))) - $_mb_25($_mb_24(3))), $_mb_30($_mb_22($_mb_38($_mb_25($_mb_27(k, r)), $_mb_25($_mb_24(3))))) ? $_mb_19("#559aa9") : $_mb_19("#a4ded1"), $_mb_19("none"), $_mb_24(1)]);
+          _tmp$3 = $_mb_22($_mb_25(k) + 1);
+          continue;
+        } else {
+          break;
+        }
+      }
+      _tmp$2 = $_mb_22($_mb_25(r) + 1);
+      continue;
+    } else {
+      break;
+    }
+  }
+  let _tmp$3 = $_mb_24(0);
+  while (true) {
+    const i = _tmp$3;
+    if ($_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_24(4))))) {
+      const mx = $_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_24(2)))) ? $_mb_27(x, $_mb_24(12)) : $_mb_22($_mb_25($_mb_27(x, w)) - $_mb_25($_mb_24(39)));
+      const my = $_mb_27($_mb_27(y, $_mb_24(22)), $_mb_22($_mb_25($_mb_22($_mb_38($_mb_25(i), $_mb_25($_mb_24(2))))) * $_mb_25($_mb_22($_mb_25(ht) - $_mb_25($_mb_24(70))))));
+      $_mb_58(rect, [p, mx, my, $_mb_24(27), $_mb_24(43), $_mb_19("#7290a3"), $_mb_19("#a4bbc6"), $_mb_24(3)]);
+      _tmp$3 = $_mb_22($_mb_25(i) + 1);
+      continue;
+    } else {
+      break;
+    }
+  }
+  return $_mb_50();
+}
+function $_mb_62(_env, p, x, y, arg_3, arg_4, arg_5) {
+  const text = _env._3;
+  const say = _env._2;
+  const path = _env._1;
+  const rect = _env._0;
+  const w = $_mb_21(arg_3, () => $_mb_24(205));
+  const ht = $_mb_21(arg_4, () => $_mb_24(135));
+  const name = $_mb_21(arg_5, () => $_mb_58(say, [$_mb_19("语言模型"), $_mb_19("LLM")]));
+  let _tmp = $_mb_24(5);
+  while (true) {
+    const i = _tmp;
+    if ($_mb_30($_mb_31($_mb_25(i) >= $_mb_25($_mb_24(0))))) {
+      const off = $_mb_22($_mb_25(i) * $_mb_25($_mb_24(9)));
+      $_mb_58(path, [p, $_mb_19(`M${$_mb_52($_mb_27(x, off))} ${$_mb_52($_mb_22($_mb_25(y) - $_mb_25(off)))} h${$_mb_52(w)} l18 15 v${$_mb_52(ht)} h-${$_mb_52(w)} l-18 -15 Z`), $_mb_30(i) ? $_mb_19("#a497d0") : $_mb_19("#7260b0"), $_mb_24(1), $_mb_30(i) ? $_mb_19("#e9e5f5") : $_mb_19("#d9d1ef")]);
+      _tmp = $_mb_22($_mb_25(i) - 1);
+      continue;
+    } else {
+      break;
+    }
+  }
+  $_mb_58(rect, [p, $_mb_27(x, $_mb_24(15)), $_mb_27(y, $_mb_24(15)), $_mb_22($_mb_25(w) - $_mb_25($_mb_24(12))), $_mb_22($_mb_25(ht) - $_mb_25($_mb_24(14))), $_mb_19("#493d77"), $_mb_19("none"), $_mb_24(3)]);
+  let _tmp$2 = $_mb_24(0);
+  while (true) {
+    const i = _tmp$2;
+    if ($_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_24(7))))) {
+      let _tmp$3 = $_mb_24(0);
+      while (true) {
+        const j = _tmp$3;
+        if ($_mb_30($_mb_31($_mb_25(j) < $_mb_25($_mb_24(3))))) {
+          $_mb_58(rect, [p, $_mb_27($_mb_27(x, $_mb_24(28)), $_mb_22($_mb_25($_mb_22($_mb_25(i) * $_mb_25($_mb_22($_mb_25(w) - $_mb_25($_mb_24(40)))))) / $_mb_25($_mb_24(7)))), $_mb_27($_mb_27(y, $_mb_24(31)), $_mb_22($_mb_25(j) * $_mb_25($_mb_24(21)))), $_mb_24(12), $_mb_24(12), $_mb_30($_mb_22($_mb_38($_mb_25($_mb_27(i, j)), $_mb_25($_mb_24(3))))) ? $_mb_19("#8477b6") : $_mb_19("#b8acd9"), $_mb_19("none"), $_mb_24(1)]);
+          _tmp$3 = $_mb_22($_mb_25(j) + 1);
+          continue;
+        } else {
+          break;
+        }
+      }
+      _tmp$2 = $_mb_22($_mb_25(i) + 1);
+      continue;
+    } else {
+      break;
+    }
+  }
+  $_mb_58(text, [p, $_mb_27($_mb_27(x, $_mb_22($_mb_25(w) / $_mb_25($_mb_24(2)))), $_mb_24(10)), $_mb_22($_mb_25($_mb_27(y, ht)) - $_mb_25($_mb_24(10))), name, $_mb_24(21), $_mb_19("#fff"), $_mb_19("middle"), $_mb_24(650)]);
+  return $_mb_50();
+}
+function $_mb_63(_env, p, x, y, arg_3, arg_4, arg_5) {
+  const text = _env._3;
+  const path = _env._2;
+  const circle = _env._1;
+  const rect = _env._0;
+  const w = $_mb_21(arg_3, () => $_mb_24(150));
+  const ht = $_mb_21(arg_4, () => $_mb_24(235));
+  const label = $_mb_21(arg_5, () => $_mb_19("GPU NODE"));
+  $_mb_58(path, [p, $_mb_19(`M${$_mb_52(x)} ${$_mb_52(y)} l15 -12 h${$_mb_52(w)} v${$_mb_52(ht)} l-15 12 Z`), $_mb_19("#4b5e76"), $_mb_24(1), $_mb_19("#26374d")]);
+  $_mb_58(rect, [p, x, y, w, ht, $_mb_19("#17253b"), $_mb_19("#6e829a"), $_mb_24(5)]);
+  let _tmp = $_mb_24(0);
+  while (true) {
+    const i = _tmp;
+    if ($_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_26($_mb_28("Math"), "min", [$_mb_24(6), $_mb_26($_mb_28("Math"), "max", [$_mb_24(2), $_mb_26($_mb_28("Math"), "floor", [$_mb_22($_mb_25($_mb_22($_mb_25(ht) - $_mb_25($_mb_24(15)))) / $_mb_25($_mb_24(34)))])])]))))) {
+      $_mb_58(rect, [p, $_mb_27(x, $_mb_24(10)), $_mb_27($_mb_27(y, $_mb_24(14)), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(34)))), $_mb_22($_mb_25(w) - $_mb_25($_mb_24(20))), $_mb_24(27), $_mb_19("#3c5069"), $_mb_19("#708399"), $_mb_24(3)]);
+      let _tmp$2 = $_mb_24(0);
+      while (true) {
+        const k = _tmp$2;
+        if ($_mb_30($_mb_31($_mb_25(k) < $_mb_25($_mb_24(4))))) {
+          $_mb_58(rect, [p, $_mb_27($_mb_27(x, $_mb_24(19)), $_mb_22($_mb_25(k) * $_mb_25($_mb_24(19)))), $_mb_27($_mb_27(y, $_mb_24(22)), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(34)))), $_mb_24(12), $_mb_24(11), $_mb_30($_mb_22($_mb_38($_mb_25(k), $_mb_25($_mb_24(2))))) ? $_mb_19("#728999") : $_mb_19("#746799"), $_mb_19("none"), $_mb_24(1)]);
+          _tmp$2 = $_mb_22($_mb_25(k) + 1);
+          continue;
+        } else {
+          break;
+        }
+      }
+      $_mb_58(circle, [p, $_mb_22($_mb_25($_mb_27(x, w)) - $_mb_25($_mb_24(22))), $_mb_27($_mb_27(y, $_mb_24(27)), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(34)))), $_mb_24(3), $_mb_19("#8dd1b4")]);
+      _tmp = $_mb_22($_mb_25(i) + 1);
+      continue;
+    } else {
+      break;
+    }
+  }
+  $_mb_58(text, [p, $_mb_27(x, $_mb_22($_mb_25(w) / $_mb_25($_mb_24(2)))), $_mb_27($_mb_27(y, ht), $_mb_24(27)), label, $_mb_24(16), $_mb_32($_mb_17, "muted"), $_mb_19("middle"), $_mb_24(600)]);
+  return $_mb_50();
+}
+function $_mb_64(_env, p, x, y, w, ht, title, arg_6) {
+  const text = _env._2;
+  const circle = _env._1;
+  const rect = _env._0;
+  const dark = $_mb_21(arg_6, () => $_mb_31(false));
+  $_mb_58(rect, [p, x, y, w, ht, $_mb_30(dark) ? $_mb_32($_mb_17, "dark") : $_mb_19("#fff"), $_mb_19("#c5d1dd"), $_mb_24(9)]);
+  $_mb_58(rect, [p, x, y, w, $_mb_24(34), $_mb_30(dark) ? $_mb_19("#2a3b56") : $_mb_19("#edf1f6"), $_mb_19("none"), $_mb_24(9)]);
+  $_mb_58(rect, [p, x, $_mb_27(y, $_mb_24(23)), w, $_mb_24(11), $_mb_30(dark) ? $_mb_19("#2a3b56") : $_mb_19("#edf1f6"), $_mb_19("none"), $_mb_24(0)]);
+  $_mb_26($_mb_23([$_mb_19("#d78680"), $_mb_19("#dfbd74"), $_mb_19("#83b7a0")]), "forEach", [$_mb_19((col, i) => $_mb_58(circle, [p, $_mb_27($_mb_27(x, $_mb_24(16)), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(14)))), $_mb_27(y, $_mb_24(16)), $_mb_24(4), col]))]);
+  $_mb_58(text, [p, $_mb_27(x, $_mb_24(66)), $_mb_27(y, $_mb_24(23)), title, $_mb_24(15), $_mb_30(dark) ? $_mb_19("#d6e2f1") : $_mb_32($_mb_17, "muted")]);
+  return $_mb_50();
+}
+function $_mb_65(_env, p, x, y, w, ht, title, arg_6, arg_7) {
+  const text = _env._2;
+  const path = _env._1;
+  const rect = _env._0;
+  const lines = $_mb_21(arg_6, () => $_mb_23([]));
+  const highlight = $_mb_21(arg_7, () => $_mb_22(-$_mb_25($_mb_24(1))));
+  $_mb_58(path, [p, $_mb_19(`M${$_mb_52(x)} ${$_mb_52(y)} h${$_mb_52($_mb_22($_mb_25(w) - $_mb_25($_mb_24(22))))} l22 22 v${$_mb_52($_mb_22($_mb_25(ht) - $_mb_25($_mb_24(22))))} h-${$_mb_52(w)} Z`), $_mb_19("#c7d2df"), $_mb_22(1.3), $_mb_19("#fff")]);
+  $_mb_58(path, [p, $_mb_19(`M${$_mb_52($_mb_22($_mb_25($_mb_27(x, w)) - $_mb_25($_mb_24(22))))} ${$_mb_52(y)} v22 h22`), $_mb_19("#c7d2df"), $_mb_22(1.3), $_mb_19("#edf2f8")]);
+  $_mb_58(text, [p, $_mb_27(x, $_mb_24(18)), $_mb_27(y, $_mb_24(36)), title, $_mb_24(19), $_mb_32($_mb_17, "ink"), $_mb_19("start"), $_mb_24(650)]);
+  $_mb_26(lines, "forEach", [$_mb_19((line, i) => {
+    if ($_mb_30($_mb_31($_mb_53(i, highlight)))) {
+      $_mb_58(rect, [p, $_mb_27(x, $_mb_24(10)), $_mb_27($_mb_27(y, $_mb_24(52)), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(32)))), $_mb_22($_mb_25(w) - $_mb_25($_mb_24(20))), $_mb_24(29), $_mb_19("#fff1cc"), $_mb_19("none"), $_mb_24(3)]);
+    }
+    $_mb_58(text, [p, $_mb_27(x, $_mb_24(18)), $_mb_27($_mb_27(y, $_mb_24(74)), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(32)))), line, $_mb_24(17), $_mb_30($_mb_31($_mb_53(i, highlight))) ? $_mb_19("#8a6115") : $_mb_32($_mb_17, "muted")]);
+    return $_mb_50();
+  })]);
+  return $_mb_50();
+}
+function $_mb_66(rect, p, x, y, width, height, arg_5) {
+  const color = $_mb_21(arg_5, () => $_mb_32($_mb_17, "compute"));
+  let _tmp = $_mb_24(0);
+  while (true) {
+    const i = _tmp;
+    if ($_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_24(66))))) {
+      const amp = $_mb_22($_mb_25($_mb_27($_mb_22($_mb_25($_mb_26($_mb_28("Math"), "pow", [$_mb_26($_mb_28("Math"), "sin", [$_mb_22($_mb_25(i) * $_mb_25($_mb_22(1.7)))]), $_mb_24(2)])) * $_mb_25($_mb_22(0.65))), $_mb_22($_mb_25($_mb_26($_mb_28("Math"), "pow", [$_mb_26($_mb_28("Math"), "cos", [$_mb_22($_mb_25(i) * $_mb_25($_mb_22(0.31)))]), $_mb_24(2)])) * $_mb_25($_mb_22(0.35))))) * $_mb_25(height));
+      $_mb_58(rect, [p, $_mb_27(x, $_mb_22($_mb_25($_mb_22($_mb_25(i) * $_mb_25(width))) / $_mb_25($_mb_24(66)))), $_mb_22($_mb_25(y) - $_mb_25($_mb_22($_mb_25(amp) / $_mb_25($_mb_24(2))))), $_mb_24(3), amp, color, $_mb_19("none"), $_mb_24(1)]);
+      _tmp = $_mb_22($_mb_25(i) + 1);
+      continue;
+    } else {
+      break;
+    }
+  }
+  return $_mb_50();
+}
+function $_mb_67(_env, p, x, y, w, ht) {
+  const text = _env._4;
+  const path = _env._3;
+  const circle = _env._2;
+  const rect = _env._1;
+  const svg = _env._0;
+  const view = $_mb_58(svg, [$_mb_19("svg"), $_mb_18(new $_mb_0([{ _0: "x", _1: x }, { _0: "y", _1: y }, { _0: "width", _1: w }, { _0: "height", _1: ht }, { _0: "viewBox", _1: $_mb_19("0 0 240 210") }], 5))]);
+  $_mb_26(p, "append", [view]);
+  $_mb_58(rect, [view, $_mb_24(0), $_mb_24(0), $_mb_24(240), $_mb_24(210), $_mb_19("#d7e8ed")]);
+  $_mb_58(circle, [view, $_mb_24(188), $_mb_24(37), $_mb_24(21), $_mb_19("#efd099")]);
+  $_mb_58(path, [view, $_mb_19("M0 175 L240 169 V210 H0 Z"), $_mb_19("none"), $_mb_24(0), $_mb_19("#c7d8cb")]);
+  $_mb_58(rect, [view, $_mb_24(43), $_mb_24(57), $_mb_24(151), $_mb_24(127), $_mb_19("#e9d6b7"), $_mb_19("none"), $_mb_24(1)]);
+  $_mb_58(path, [view, $_mb_19("M34 60 L118 24 L203 60 Z"), $_mb_19("#8c7767"), $_mb_24(1), $_mb_19("#9a7160")]);
+  $_mb_58(rect, [view, $_mb_24(60), $_mb_24(94), $_mb_24(53), $_mb_24(65), $_mb_19("#537b80"), $_mb_19("#b0997f"), $_mb_24(3)]);
+  $_mb_58(rect, [view, $_mb_24(131), $_mb_24(94), $_mb_24(45), $_mb_24(90), $_mb_19("#486e71"), $_mb_19("#ae9479"), $_mb_24(3)]);
+  $_mb_58(path, [view, $_mb_19("M86 95 V158 M61 125 H112 M152 95 V182"), $_mb_19("#d7d9bc"), $_mb_24(2)]);
+  $_mb_58(rect, [view, $_mb_24(40), $_mb_24(74), $_mb_24(157), $_mb_24(24), $_mb_19("#578778"), $_mb_19("none"), $_mb_24(1)]);
+  let _tmp = $_mb_24(0);
+  while (true) {
+    const i = _tmp;
+    if ($_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_24(8))))) {
+      $_mb_58(rect, [view, $_mb_27($_mb_24(44), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(19)))), $_mb_24(74), $_mb_24(9), $_mb_24(24), $_mb_19("#d2d9bf"), $_mb_19("none"), $_mb_24(0)]);
+      _tmp = $_mb_22($_mb_25(i) + 1);
+      continue;
+    } else {
+      break;
+    }
+  }
+  $_mb_58(text, [view, $_mb_24(116), $_mb_24(69), $_mb_19("CAFÉ"), $_mb_24(12), $_mb_19("#4c6054"), $_mb_19("middle"), $_mb_24(650)]);
+  $_mb_58(rect, [view, $_mb_24(41), $_mb_24(184), $_mb_24(156), $_mb_24(10), $_mb_19("#bdb497"), $_mb_19("none"), $_mb_24(1)]);
+  $_mb_58(rect, [view, $_mb_24(17), $_mb_24(146), $_mb_24(10), $_mb_24(43), $_mb_19("#8b7562"), $_mb_19("none"), $_mb_24(1)]);
+  $_mb_58(circle, [view, $_mb_24(23), $_mb_24(126), $_mb_24(26), $_mb_19("#82a98d")]);
+  $_mb_58(circle, [view, $_mb_24(11), $_mb_24(140), $_mb_24(20), $_mb_19("#779d80")]);
+  $_mb_58(circle, [view, $_mb_24(37), $_mb_24(141), $_mb_24(20), $_mb_19("#93b39a")]);
+  $_mb_58(rect, [view, $_mb_24(206), $_mb_24(164), $_mb_24(13), $_mb_24(23), $_mb_19("#ad8267"), $_mb_19("none"), $_mb_24(2)]);
+  $_mb_58(path, [view, $_mb_19("M211 165 Q188 141 205 135 Q221 142 211 165 M212 165 Q227 140 232 146 Q235 161 212 165"), $_mb_19("none"), $_mb_24(0), $_mb_19("#709c83")]);
+  return view;
+}
+function $_mb_68(_env, p, x, y, width, rows) {
+  const text = _env._3;
+  const say = _env._2;
+  const path = _env._1;
+  const rect = _env._0;
+  $_mb_58(rect, [p, x, y, width, $_mb_27($_mb_24(36), $_mb_22($_mb_25($_mb_32(rows, "length")) * $_mb_25($_mb_24(42)))), $_mb_19("#fff"), $_mb_32($_mb_17, "line"), $_mb_24(5)]);
+  $_mb_58(rect, [p, x, y, width, $_mb_24(36), $_mb_19("#e9eef6"), $_mb_19("none"), $_mb_24(4)]);
+  const widths = $_mb_23([$_mb_22(0.45), $_mb_22(0.27), $_mb_22(0.28)]);
+  const heads = $_mb_58(say, [$_mb_23([$_mb_19("事项"), $_mb_19("负责人"), $_mb_19("日期")]), $_mb_23([$_mb_19("Task"), $_mb_19("Owner"), $_mb_19("Date")])]);
+  const dx = new $_mb_13(x);
+  $_mb_26(heads, "forEach", [$_mb_19((label, i) => {
+    $_mb_58(text, [p, $_mb_27(dx.val, $_mb_24(12)), $_mb_27(y, $_mb_24(25)), label, $_mb_24(16), $_mb_32($_mb_17, "muted"), $_mb_19("start"), $_mb_24(650)]);
+    dx.val = $_mb_27(dx.val, $_mb_22($_mb_25(width) * $_mb_25($_mb_33(widths, i))));
+    dx.val;
+    return $_mb_50();
+  })]);
+  $_mb_26(rows, "forEach", [$_mb_19((row, i) => {
+    $_mb_58(path, [p, $_mb_19(`M${$_mb_52(x)} ${$_mb_52($_mb_27($_mb_27(y, $_mb_24(36)), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(42)))))} h${$_mb_52(width)}`), $_mb_19("#e3e9f0"), $_mb_24(1)]);
+    const dx$2 = new $_mb_13(x);
+    $_mb_26(row, "forEach", [$_mb_19((cell, j) => {
+      $_mb_58(text, [p, $_mb_27(dx$2.val, $_mb_24(12)), $_mb_27($_mb_27(y, $_mb_24(65)), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(42)))), cell, $_mb_24(18), $_mb_30($_mb_31($_mb_53(j, $_mb_24(1)))) ? $_mb_32($_mb_17, "model") : $_mb_32($_mb_17, "ink")]);
+      dx$2.val = $_mb_27(dx$2.val, $_mb_22($_mb_25(width) * $_mb_25($_mb_33(widths, j))));
+      dx$2.val;
+      return $_mb_50();
+    })]);
+    return $_mb_50();
+  })]);
+  return $_mb_50();
+}
+function $_mb_69(root, visual, locale, h) {
+  const svg = $_mb_32(h, "svg");
+  const svg_text = $_mb_32(h, "svgText");
+  const stage = $_mb_32(h, "stage");
+  const arrow = $_mb_32(h, "arrow");
+  const en = $_mb_31($_mb_53(locale, $_mb_19("en")));
+  const scene = $_mb_32(visual, "scene");
+  const say = $_mb_19((zh, english) => $_mb_30(en) ? english : zh);
+  const diagram_labels = $_mb_18(new $_mb_0([{ _0: "INPUT → OUTPUT", _1: $_mb_19("输入 → 输出") }, { _0: "MODEL INPUT", _1: $_mb_19("送给模型的输入") }, { _0: "CONTEXT / HARNESS", _1: $_mb_19("上下文 / 外围程序") }, { _0: "RESULT", _1: $_mb_19("返回结果") }, { _0: "TOOL CALL", _1: $_mb_19("工具调用请求") }, { _0: "TOOL RESULT", _1: $_mb_19("工具返回结果") }, { _0: "NEXT TOOL", _1: $_mb_19("下一项工具") }, { _0: "TOOL", _1: $_mb_19("工具") }, { _0: "HARNESS", _1: $_mb_19("外围程序（Harness）") }, { _0: "PRETRAIN", _1: $_mb_19("预训练") }, { _0: "POST-TRAIN", _1: $_mb_19("后训练") }, { _0: "INFERENCE", _1: $_mb_19("推理") }, { _0: "MODEL v1", _1: $_mb_19("模型版本 1") }, { _0: "MODEL v2", _1: $_mb_19("模型版本 2") }, { _0: "MODEL", _1: $_mb_19("模型") }, { _0: "ENGINES / TOOLS", _1: $_mb_19("引擎 / 开发工具") }, { _0: "DOMAIN WORK", _1: $_mb_19("具体工作") }, { _0: "APPLICATION", _1: $_mb_19("应用") }, { _0: "WEIGHTS + GPU", _1: $_mb_19("参数 + GPU") }, { _0: "Engine + weights", _1: $_mb_19("引擎 + 参数") }, { _0: "Model API", _1: $_mb_19("模型 API") }], 21));
+  const rect = $_mb_19((p, x, y, w, ht, arg_5, arg_6, arg_7, arg_8) => {
+    const fill = $_mb_21(arg_5, () => $_mb_19("#fff"));
+    const stroke = $_mb_21(arg_6, () => $_mb_19("none"));
+    const radius = $_mb_21(arg_7, () => $_mb_24(7));
+    const extra = $_mb_21(arg_8, () => $_mb_18(new $_mb_0([], 0)));
+    const r = $_mb_58(svg, [$_mb_19("rect"), $_mb_54([$_mb_18(new $_mb_0([{ _0: "x", _1: x }, { _0: "y", _1: y }, { _0: "width", _1: w }, { _0: "height", _1: ht }, { _0: "rx", _1: radius }, { _0: "fill", _1: fill }, { _0: "stroke", _1: stroke }], 7)), extra, $_mb_18(new $_mb_0([], 0))])]);
+    $_mb_26(p, "append", [r]);
+    return r;
+  });
+  const path = $_mb_19((p, d, arg_2, arg_3, arg_4, arg_5) => {
+    const stroke = $_mb_21(arg_2, () => $_mb_32($_mb_17, "line"));
+    const width = $_mb_21(arg_3, () => $_mb_24(2));
+    const fill = $_mb_21(arg_4, () => $_mb_19("none"));
+    const extra = $_mb_21(arg_5, () => $_mb_18(new $_mb_0([], 0)));
+    const n = $_mb_58(svg, [$_mb_19("path"), $_mb_54([$_mb_18(new $_mb_0([{ _0: "d", _1: d }, { _0: "stroke", _1: stroke }, { _0: "stroke-width", _1: width }, { _0: "fill", _1: fill }], 4)), extra, $_mb_18(new $_mb_0([], 0))])]);
+    $_mb_26(p, "append", [n]);
+    return n;
+  });
+  const text = $_mb_19((p, x, y, content, arg_4, arg_5, arg_6, arg_7) => {
+    const size = $_mb_21(arg_4, () => $_mb_24(23));
+    const fill = $_mb_21(arg_5, () => $_mb_32($_mb_17, "ink"));
+    const anchor = $_mb_21(arg_6, () => $_mb_19("start"));
+    const weight = $_mb_21(arg_7, () => $_mb_24(400));
+    const t = $_mb_58(svg_text, [p, x, y, $_mb_30(en) ? content : $_mb_56($_mb_33(diagram_labels, content), () => content), size, anchor]);
+    $_mb_26(t, "setAttribute", [$_mb_19("fill"), fill]);
+    $_mb_26(t, "setAttribute", [$_mb_19("font-weight"), weight]);
+    return t;
+  });
+  const circle = $_mb_19((p, x, y, r, fill, arg_5) => {
+    const stroke = $_mb_21(arg_5, () => $_mb_19("none"));
+    const n = $_mb_58(svg, [$_mb_19("circle"), $_mb_18(new $_mb_0([{ _0: "cx", _1: x }, { _0: "cy", _1: y }, { _0: "r", _1: r }, { _0: "fill", _1: fill }, { _0: "stroke", _1: stroke }], 5))]);
+    $_mb_26(p, "append", [n]);
+    return n;
+  });
+  const head = $_mb_19((p, x, y, num_value, content, arg_5) => {
+    const color = $_mb_21(arg_5, () => $_mb_32($_mb_17, "model"));
+    $_mb_58(text, [p, x, y, $_mb_26($_mb_58($_mb_28("String"), [num_value]), "padStart", [$_mb_24(2), $_mb_19("0")]), $_mb_24(16), color, $_mb_19("start"), $_mb_24(700)]);
+    $_mb_58(text, [p, $_mb_27(x, $_mb_24(35)), y, content, $_mb_24(24), $_mb_32($_mb_17, "ink"), $_mb_19("start"), $_mb_24(650)]);
+    return $_mb_50();
+  });
+  const _env = { _0: rect, _1: path, _2: say, _3: text };
+  const _env$2 = { _0: rect, _1: circle, _2: path, _3: text };
+  const _env$3 = { _0: rect, _1: circle, _2: text };
+  const _env$4 = { _0: rect, _1: path, _2: text };
+  const _env$5 = { _0: svg, _1: rect, _2: circle, _3: path, _4: text };
+  const _env$6 = { _0: rect, _1: path, _2: say, _3: text };
+  const card_label = $_mb_19((p, x, y, heading, detail) => {
+    $_mb_58(text, [p, x, y, heading, $_mb_24(24), $_mb_32($_mb_17, "ink"), $_mb_19("middle"), $_mb_24(650)]);
+    if ($_mb_30(detail)) {
+      $_mb_58(text, [p, x, $_mb_27(y, $_mb_24(31)), detail, $_mb_24(18), $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+    }
+    return $_mb_50();
+  });
+  $_mb_26($_mb_32(root, "classList"), "add", [$_mb_19("studio-svg")]);
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("pre-post-test-time")]), "includes", [scene])))) {
+    $_mb_26($_mb_23([$_mb_23([$_mb_19("PRETRAIN"), $_mb_58(say, [$_mb_19("前文 → 真实下一 Token"), $_mb_19("PREFIX → ACTUAL NEXT TOKEN")]), $_mb_19("MODEL v1"), $_mb_58(say, [$_mb_19("比较目标概率 → 更新参数"), $_mb_19("Target probability → update")])]), $_mb_23([$_mb_19("POST-TRAIN"), $_mb_58(say, [$_mb_19("任务 → 好回答的示范"), $_mb_19("TASK → DEMONSTRATION")]), $_mb_19("MODEL v2"), $_mb_58(say, [$_mb_19("从已有参数继续调整"), $_mb_19("Continue from learned parameters")])]), $_mb_23([$_mb_19("INFERENCE"), $_mb_58(say, [$_mb_19("这一次的任务与上下文"), $_mb_19("This task and its context")]), $_mb_58(say, [$_mb_19("生成 / 搜索 / 比较"), $_mb_19("Generate / search / compare")]), $_mb_58(say, [$_mb_19("本次使用的计算"), $_mb_19("Computation for this task")])])]), "forEach", [$_mb_19((row, i) => {
+      const g = $_mb_58(stage, [root, $_mb_27(i, $_mb_24(1))]);
+      const x = $_mb_27($_mb_24(20), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(365))));
+      $_mb_58(head, [g, x, $_mb_24(28), $_mb_27(i, $_mb_24(1)), $_mb_33(row, $_mb_24(0))]);
+      $_mb_65(_env$4, g, $_mb_27(x, $_mb_24(10)), $_mb_24(66), $_mb_24(310), $_mb_24(125), $_mb_33(row, $_mb_24(1)), $_mb_30($_mb_31($_mb_53(i, $_mb_24(0)))) ? $_mb_23([$_mb_19("The sky is → blue"), $_mb_58(say, [$_mb_19("目标 blue 的概率：20% → 60%"), $_mb_19("Target blue probability: 20% → 60%")])]) : $_mb_30($_mb_31($_mb_53(i, $_mb_24(1)))) ? $_mb_23([$_mb_58(say, [$_mb_19("提取待办 → 事项表"), $_mb_19("Extract tasks → a task table")]), $_mb_58(say, [$_mb_19("比较两个回答 → 偏好反馈"), $_mb_19("Compare answers → preferences")])]) : $_mb_23([$_mb_58(say, [$_mb_19("问题 + 资料 → 本次回答"), $_mb_19("Question + material → response")])]), $_mb_50());
+      $_mb_58(arrow, [g, $_mb_27(x, $_mb_24(160)), $_mb_24(203), $_mb_27(x, $_mb_24(160)), $_mb_24(244)]);
+      $_mb_58(rect, [g, $_mb_27(x, $_mb_24(10)), $_mb_24(260), $_mb_24(310), $_mb_24(75), $_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_24(2)))) ? $_mb_19("#e5ddf3") : $_mb_19("#d9eced"), $_mb_19("none"), $_mb_24(4)]);
+      $_mb_58(text, [g, $_mb_27(x, $_mb_24(165)), $_mb_24(307), $_mb_33(row, $_mb_24(2)), $_mb_24(25), $_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_24(2)))) ? $_mb_32($_mb_17, "model") : $_mb_32($_mb_17, "compute"), $_mb_19("middle"), $_mb_24(650)]);
+      $_mb_58(text, [g, $_mb_27(x, $_mb_24(165)), $_mb_24(389), $_mb_33(row, $_mb_24(3)), $_mb_24(19), $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+      return $_mb_50();
+    })]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("prompt-before-after")]), "includes", [scene])))) {
+    $_mb_26($_mb_23([$_mb_23([$_mb_58(say, [$_mb_19("整理这份记录。"), $_mb_19("Organize these notes.")]), $_mb_58(say, [$_mb_19("可以是摘要、改写或待办清单。"), $_mb_19("Could mean a summary, rewrite or task list.")])]), $_mb_23([$_mb_58(say, [$_mb_19("提取事项、负责人、日期。"), $_mb_19("Extract task, owner and date.")]), $_mb_58(say, [$_mb_19("用表格；没提及的信息留空。"), $_mb_19("Use a table; keep missing fields absent.")])])]), "forEach", [$_mb_19((row, i) => {
+      const g = $_mb_58(stage, [root, $_mb_27(i, $_mb_24(1))]);
+      const x = $_mb_27($_mb_24(25), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(555))));
+      $_mb_64(_env$3, g, x, $_mb_24(38), $_mb_24(500), $_mb_24(315), $_mb_58(say, [$_mb_30(i) ? $_mb_19("明确的任务说明") : $_mb_19("宽泛的任务说明"), $_mb_30(i) ? $_mb_19("SPECIFIC TASK") : $_mb_19("BROAD TASK")]), $_mb_50());
+      $_mb_58(text, [g, $_mb_27(x, $_mb_24(23)), $_mb_24(122), $_mb_33(row, $_mb_24(0)), $_mb_24(27), $_mb_32($_mb_17, "ink"), $_mb_19("start"), $_mb_24(650)]);
+      $_mb_58(text, [g, $_mb_27(x, $_mb_24(23)), $_mb_24(173), $_mb_33(row, $_mb_24(1)), $_mb_24(21), $_mb_32($_mb_17, "muted")]);
+      if ($_mb_30(i)) {
+        $_mb_68(_env$6, g, $_mb_27(x, $_mb_24(23)), $_mb_24(211), $_mb_24(452), $_mb_23([$_mb_23([$_mb_58(say, [$_mb_19("初稿"), $_mb_19("Draft")]), $_mb_58(say, [$_mb_19("小李"), $_mb_19("Li")]), $_mb_58(say, [$_mb_19("周四"), $_mb_19("Thu")])])]));
+      } else {
+        $_mb_26($_mb_23([$_mb_58(say, [$_mb_19("摘要"), $_mb_19("Summary")]), $_mb_58(say, [$_mb_19("改写"), $_mb_19("Rewrite")]), $_mb_58(say, [$_mb_19("待办"), $_mb_19("Tasks")])]), "forEach", [$_mb_19((v_value, k) => {
+          $_mb_58(rect, [g, $_mb_27($_mb_27(x, $_mb_24(25)), $_mb_22($_mb_25(k) * $_mb_25($_mb_24(155)))), $_mb_24(238), $_mb_24(135), $_mb_24(60), $_mb_19("#edf1f7"), $_mb_19("none"), $_mb_24(3)]);
+          $_mb_58(text, [g, $_mb_27($_mb_27(x, $_mb_24(92)), $_mb_22($_mb_25(k) * $_mb_25($_mb_24(155)))), $_mb_24(277), v_value, $_mb_24(23), $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+          return $_mb_50();
+        })]);
+      }
+      $_mb_58(text, [g, $_mb_27(x, $_mb_24(250)), $_mb_24(404), $_mb_58(say, [$_mb_30(i) ? $_mb_19("输出结构成为生成条件。") : $_mb_19("任务中仍有许多未确定的选择。"), $_mb_30(i) ? $_mb_19("Output structure becomes a condition.") : $_mb_19("The task leaves many choices open.")]), $_mb_24(23), $_mb_30(i) ? $_mb_32($_mb_17, "output") : $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+      return $_mb_50();
+    })]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("different-ai-tasks")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_58(head, [a, $_mb_24(20), $_mb_24(28), $_mb_24(1), $_mb_58(say, [$_mb_19("分类"), $_mb_19("Classification")])]);
+    $_mb_58(rect, [a, $_mb_24(35), $_mb_24(72), $_mb_24(285), $_mb_24(180), $_mb_19("#f1e9da"), $_mb_19("none"), $_mb_24(5)]);
+    $_mb_58(path, [a, $_mb_19("M104 136 L106 93 L144 117 Q175 103 204 120 L238 91 L234 142 Q259 217 170 231 Q78 217 104 136"), $_mb_19("#a0805a"), $_mb_24(2), $_mb_19("#d5b78d")]);
+    $_mb_58(circle, [a, $_mb_24(144), $_mb_24(164), $_mb_24(6), $_mb_32($_mb_17, "ink")]);
+    $_mb_58(circle, [a, $_mb_24(203), $_mb_24(164), $_mb_24(6), $_mb_32($_mb_17, "ink")]);
+    $_mb_58(path, [a, $_mb_19("M165 188 L180 188 L173 197 Z"), $_mb_32($_mb_17, "ink"), $_mb_24(1), $_mb_32($_mb_17, "ink")]);
+    $_mb_58(text, [a, $_mb_24(40), $_mb_24(304), $_mb_58(say, [$_mb_19("图像 → 类别：猫"), $_mb_19("Image → category: cat")]), $_mb_24(25), $_mb_32($_mb_17, "ink")]);
+    $_mb_58(text, [a, $_mb_24(40), $_mb_24(370), $_mb_58(say, [$_mb_19("输出一个类别。"), $_mb_19("Output a category.")]), $_mb_24(22), $_mb_32($_mb_17, "muted")]);
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_58(head, [b, $_mb_24(390), $_mb_24(28), $_mb_24(2), $_mb_58(say, [$_mb_19("数值预测"), $_mb_19("Value prediction")])]);
+    $_mb_58(path, [b, $_mb_19("M420 72 V252 H690"), $_mb_32($_mb_17, "line"), $_mb_24(2)]);
+    $_mb_58(path, [b, $_mb_19("M430 221 L480 196 L530 207 L580 155 L630 132"), $_mb_32($_mb_17, "compute"), $_mb_24(4)]);
+    $_mb_58(path, [b, $_mb_19("M630 132 L680 106"), $_mb_32($_mb_17, "model"), $_mb_24(4), $_mb_19("none"), $_mb_18(new $_mb_0([{ _0: "stroke-dasharray", _1: $_mb_19("7 5") }], 1))]);
+    $_mb_58(circle, [b, $_mb_24(680), $_mb_24(106), $_mb_24(7), $_mb_32($_mb_17, "model")]);
+    $_mb_58(text, [b, $_mb_24(420), $_mb_24(63), $_mb_58(say, [$_mb_19("需求量"), $_mb_19("Demand")]), $_mb_24(17), $_mb_32($_mb_17, "muted")]);
+    $_mb_58(text, [b, $_mb_24(660), $_mb_24(280), $_mb_58(say, [$_mb_19("时间"), $_mb_19("Time")]), $_mb_24(17), $_mb_32($_mb_17, "muted")]);
+    $_mb_58(text, [b, $_mb_24(410), $_mb_24(319), $_mb_58(say, [$_mb_19("历史需求 → 下周估计"), $_mb_19("History → demand estimate")]), $_mb_24(24), $_mb_32($_mb_17, "ink")]);
+    $_mb_58(text, [b, $_mb_24(410), $_mb_24(370), $_mb_58(say, [$_mb_19("输出数值或分布。"), $_mb_19("Output a value or distribution.")]), $_mb_24(22), $_mb_32($_mb_17, "muted")]);
+    const d = $_mb_58(stage, [root, $_mb_24(3)]);
+    $_mb_58(head, [d, $_mb_24(760), $_mb_24(28), $_mb_24(3), $_mb_58(say, [$_mb_19("规划与行动"), $_mb_19("Planning and action")])]);
+    let _tmp = $_mb_24(0);
+    while (true) {
+      const i = _tmp;
+      if ($_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_24(5))))) {
+        let _tmp$2 = $_mb_24(0);
+        while (true) {
+          const j = _tmp$2;
+          if ($_mb_30($_mb_31($_mb_25(j) < $_mb_25($_mb_24(4))))) {
+            $_mb_58(rect, [d, $_mb_27($_mb_24(785), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(55)))), $_mb_27($_mb_24(78), $_mb_22($_mb_25(j) * $_mb_25($_mb_24(43)))), $_mb_24(51), $_mb_24(39), $_mb_30($_mb_57($_mb_31($_mb_53(i, $_mb_24(2))), () => $_mb_31($_mb_25(j) < $_mb_25($_mb_24(3))))) ? $_mb_19("#62768b") : $_mb_19("#edf1f6"), $_mb_19("#d5dfeb"), $_mb_24(2)]);
+            _tmp$2 = $_mb_22($_mb_25(j) + 1);
+            continue;
+          } else {
+            break;
+          }
+        }
+        _tmp = $_mb_22($_mb_25(i) + 1);
+        continue;
+      } else {
+        break;
+      }
+    }
+    $_mb_58(path, [d, $_mb_19("M812 98 V229 H1032 V98"), $_mb_32($_mb_17, "output"), $_mb_24(5)]);
+    $_mb_58(circle, [d, $_mb_24(812), $_mb_24(98), $_mb_24(9), $_mb_32($_mb_17, "data")]);
+    $_mb_58(circle, [d, $_mb_24(1032), $_mb_24(98), $_mb_24(9), $_mb_32($_mb_17, "output")]);
+    $_mb_58(text, [d, $_mb_24(812), $_mb_24(65), $_mb_58(say, [$_mb_19("起点"), $_mb_19("Start")]), $_mb_24(17), $_mb_32($_mb_17, "data"), $_mb_19("middle")]);
+    $_mb_58(text, [d, $_mb_24(1032), $_mb_24(65), $_mb_58(say, [$_mb_19("终点"), $_mb_19("Goal")]), $_mb_24(17), $_mb_32($_mb_17, "output"), $_mb_19("middle")]);
+    $_mb_58(text, [d, $_mb_24(778), $_mb_24(304), $_mb_58(say, [$_mb_19("位置与障碍 → 路线"), $_mb_19("Position + obstacles → route")]), $_mb_24(23), $_mb_32($_mb_17, "ink")]);
+    $_mb_58(text, [d, $_mb_24(778), $_mb_24(370), $_mb_58(say, [$_mb_19("输出动作顺序。"), $_mb_19("Output an action sequence.")]), $_mb_24(22), $_mb_32($_mb_17, "muted")]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("cluster-engine-path")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_58(text, [a, $_mb_24(20), $_mb_24(30), $_mb_58(say, [$_mb_19("Kubernetes：安排运行位置"), $_mb_19("Kubernetes: service placement")]), $_mb_24(23), $_mb_32($_mb_17, "compute"), $_mb_19("start"), $_mb_24(650)]);
+    $_mb_65(_env$4, a, $_mb_24(20), $_mb_24(70), $_mb_24(175), $_mb_24(170), $_mb_58(say, [$_mb_19("服务资源要求"), $_mb_19("SERVICE REQUEST")]), $_mb_23([$_mb_58(say, [$_mb_19("1 块 GPU"), $_mb_19("One GPU")]), $_mb_58(say, [$_mb_19("需要设备与显存"), $_mb_19("Device + memory")])]), $_mb_50());
+    $_mb_26($_mb_23([$_mb_24(0), $_mb_24(1)]), "forEach", [$_mb_19((i) => {
+      $_mb_58(rect, [a, $_mb_24(245), $_mb_27($_mb_24(78), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(153)))), $_mb_24(185), $_mb_24(125), $_mb_19("#e8eef6"), $_mb_19("#9eb0c4"), $_mb_24(5)]);
+      $_mb_58(text, [a, $_mb_24(337), $_mb_27($_mb_24(115), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(153)))), $_mb_58(say, [$_mb_19(`节点 ${$_mb_52($_mb_27(i, $_mb_24(1)))}`), $_mb_19(`NODE ${$_mb_52($_mb_27(i, $_mb_24(1)))}`)]), $_mb_24(21), $_mb_32($_mb_17, "compute"), $_mb_19("middle"), $_mb_24(650)]);
+      $_mb_58(text, [a, $_mb_24(337), $_mb_27($_mb_24(162), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(153)))), $_mb_58(say, [$_mb_30(i) ? $_mb_19("已有工作") : $_mb_19("可用设备"), $_mb_30(i) ? $_mb_19("Occupied") : $_mb_19("Available")]), $_mb_24(19), $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+      return $_mb_50();
+    })]);
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_58(arrow, [b, $_mb_24(200), $_mb_24(150), $_mb_24(237), $_mb_24(140)]);
+    $_mb_58(rect, [b, $_mb_24(258), $_mb_24(130), $_mb_24(159), $_mb_24(56), $_mb_19("#d7eade"), $_mb_19("#8dbda4"), $_mb_24(4)]);
+    $_mb_58(text, [b, $_mb_24(337), $_mb_24(165), $_mb_58(say, [$_mb_19("模型服务实例"), $_mb_19("SERVICE INSTANCE")]), $_mb_24(18), $_mb_32($_mb_17, "output"), $_mb_19("middle"), $_mb_24(650)]);
+    $_mb_58(text, [b, $_mb_24(215), $_mb_24(406), $_mb_58(say, [$_mb_19("放置一份服务，不是每个 Token 都重新放置。"), $_mb_19("Place a service, not each individual token.")]), $_mb_24(19), $_mb_32($_mb_17, "ink"), $_mb_19("middle")]);
+    const d = $_mb_58(stage, [root, $_mb_24(3)]);
+    $_mb_58(path, [d, $_mb_19("M462 38 V401"), $_mb_32($_mb_17, "line"), $_mb_24(1)]);
+    $_mb_58(text, [d, $_mb_24(498), $_mb_24(30), $_mb_58(say, [$_mb_19("节点内：推理引擎"), $_mb_19("ON THE NODE: INFERENCE ENGINE")]), $_mb_24(23), $_mb_32($_mb_17, "model"), $_mb_19("start"), $_mb_24(650)]);
+    $_mb_64(_env$3, d, $_mb_24(498), $_mb_24(63), $_mb_24(570), $_mb_24(110), $_mb_19("WEIGHTS + GPU"), $_mb_31(true));
+    $_mb_58(text, [d, $_mb_24(520), $_mb_24(135), $_mb_58(say, [$_mb_19("加载参数，执行模型计算。"), $_mb_19("Load weights; execute model computation.")]), $_mb_24(25), $_mb_19("#c8d8ec")]);
+    const out = $_mb_58(stage, [root, $_mb_24(4)]);
+    const initial = $_mb_58(text, [out, $_mb_24(500), $_mb_24(215), $_mb_58(say, [$_mb_19("先处理输入 Prefill：A B C → D"), $_mb_19("Prefill input: A B C → D")]), $_mb_24(23), $_mb_32($_mb_17, "compute")]);
+    const next = $_mb_58(text, [out, $_mb_24(500), $_mb_24(308), $_mb_58(say, [$_mb_19("再生成：读 A/B/C 缓存 + D → E"), $_mb_19("Decode: read A/B/C cache + D → E")]), $_mb_24(22), $_mb_32($_mb_17, "output")]);
+    const cache = $_mb_23([]);
+    let _tmp = $_mb_24(0);
+    while (true) {
+      const r = _tmp;
+      if ($_mb_30($_mb_31($_mb_25(r) < $_mb_25($_mb_24(2))))) {
+        $_mb_58(text, [out, $_mb_24(500), $_mb_27($_mb_24(255), $_mb_22($_mb_25(r) * $_mb_25($_mb_24(92)))), $_mb_58(say, [$_mb_19("记录"), $_mb_19("Cache")]), $_mb_24(17), $_mb_32($_mb_17, "muted")]);
+        let _tmp$2 = $_mb_24(0);
+        while (true) {
+          const i = _tmp$2;
+          if ($_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_24(4))))) {
+            const box = $_mb_58(rect, [out, $_mb_27($_mb_24(560), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(99)))), $_mb_27($_mb_24(230), $_mb_22($_mb_25(r) * $_mb_25($_mb_24(92)))), $_mb_24(85), $_mb_24(38), $_mb_30($_mb_31($_mb_53(i, $_mb_24(3)))) ? $_mb_19("#b5dcc7") : $_mb_19("#d9d1ed"), $_mb_19("none"), $_mb_24(3)]);
+            const t = $_mb_58(text, [out, $_mb_27($_mb_24(602), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(99)))), $_mb_27($_mb_24(256), $_mb_22($_mb_25(r) * $_mb_25($_mb_24(92)))), $_mb_33($_mb_19("ABCD"), i), $_mb_24(20), $_mb_32($_mb_17, "ink"), $_mb_19("middle")]);
+            $_mb_26(cache, "push", [$_mb_18(new $_mb_0([{ _0: "box", _1: box }, { _0: "t", _1: t }, { _0: "r", _1: r }, { _0: "i", _1: i }], 4))]);
+            _tmp$2 = $_mb_22($_mb_25(i) + 1);
+            continue;
+          } else {
+            break;
+          }
+        }
+        _tmp = $_mb_22($_mb_25(r) + 1);
+        continue;
+      } else {
+        break;
+      }
+    }
+    $_mb_58(text, [out, $_mb_24(795), $_mb_24(397), $_mb_58(say, [$_mb_19("读旧记录，算新位置；省重复计算，不丢前文。"), $_mb_19("Read old states, compute the new position; keep the context.")]), $_mb_24(20), $_mb_32($_mb_17, "output"), $_mb_19("middle")]);
+    $_mb_55(root, "studio", $_mb_18(new $_mb_0([{ _0: "progress", _1: $_mb_19((step, p) => {
+      if ($_mb_30($_mb_31(!$_mb_53(step, $_mb_24(4))))) {
+        return $_mb_50();
+      }
+      $_mb_26(initial, "setAttribute", [$_mb_19("opacity"), $_mb_30($_mb_31($_mb_25(p) < $_mb_25($_mb_22(0.12)))) ? $_mb_22(0.15) : $_mb_24(1)]);
+      $_mb_26(next, "setAttribute", [$_mb_19("opacity"), $_mb_30($_mb_31($_mb_25(p) < $_mb_25($_mb_22(0.5)))) ? $_mb_22(0.15) : $_mb_24(1)]);
+      $_mb_26(cache, "forEach", [$_mb_19((arg_0) => {
+        const box = $_mb_32(arg_0, "box");
+        const t = $_mb_32(arg_0, "t");
+        const r = $_mb_32(arg_0, "r");
+        const i = $_mb_32(arg_0, "i");
+        const active = $_mb_30($_mb_31($_mb_53(r, $_mb_24(0)))) ? $_mb_57($_mb_31($_mb_25(i) < $_mb_25($_mb_24(3))), () => $_mb_31($_mb_25(p) > $_mb_25($_mb_22(0.12)))) : $_mb_56($_mb_57($_mb_31($_mb_25(i) < $_mb_25($_mb_24(3))), () => $_mb_31($_mb_25(p) > $_mb_25($_mb_22(0.5)))), () => $_mb_57($_mb_31($_mb_53(i, $_mb_24(3))), () => $_mb_31($_mb_25(p) > $_mb_25($_mb_22(0.8)))));
+        $_mb_26(box, "setAttribute", [$_mb_19("opacity"), $_mb_30(active) ? $_mb_24(1) : $_mb_22(0.05)]);
+        $_mb_26(t, "setAttribute", [$_mb_19("opacity"), $_mb_30(active) ? $_mb_24(1) : $_mb_22(0.05)]);
+        return $_mb_50();
+      })]);
+      return $_mb_50();
+    }) }], 1)));
+    $_mb_26($_mb_32(root, "studio"), "progress", [$_mb_24(4), $_mb_24(1)]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("agent-loop")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_65(_env$4, a, $_mb_24(20), $_mb_24(64), $_mb_24(245), $_mb_24(258), $_mb_58(say, [$_mb_19("周六半日安排"), $_mb_19("SATURDAY PLAN")]), $_mb_23([$_mb_58(say, [$_mb_19("地点：杭州"), $_mb_19("City: Hangzhou")]), $_mb_58(say, [$_mb_19("先查天气"), $_mb_19("Check the weather")]), $_mb_58(say, [$_mb_19("再决定去哪里"), $_mb_19("Choose where to go")])]), $_mb_50());
+    const harness = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_58(rect, [harness, $_mb_24(310), $_mb_24(17), $_mb_24(760), $_mb_24(363), $_mb_19("#f3f0f9"), $_mb_19("#c5b8df"), $_mb_24(5)]);
+    $_mb_58(text, [harness, $_mb_24(330), $_mb_24(49), $_mb_19("HARNESS"), $_mb_24(16), $_mb_32($_mb_17, "model"), $_mb_19("start"), $_mb_24(700)]);
+    $_mb_58(text, [harness, $_mb_24(1045), $_mb_24(49), $_mb_58(say, [$_mb_19("准备上下文 · 执行工具 · 保留结果"), $_mb_19("Context · tools · results")]), $_mb_24(17), $_mb_32($_mb_17, "muted"), $_mb_19("end")]);
+    $_mb_64(_env$3, harness, $_mb_24(340), $_mb_24(75), $_mb_24(320), $_mb_24(110), $_mb_58(say, [$_mb_19("天气返回 → 放入输入"), $_mb_19("Weather result → input")]), $_mb_31(true));
+    const weather = $_mb_58(text, [harness, $_mb_24(360), $_mb_24(148), $_mb_58(say, [$_mb_19("工具返回：下雨"), $_mb_19("Tool result: rain")]), $_mb_24(25), $_mb_19("#f3d28e")]);
+    $_mb_58(arrow, [harness, $_mb_24(275), $_mb_24(185), $_mb_24(323), $_mb_24(132)]);
+    const b = $_mb_58(stage, [root, $_mb_24(3)]);
+    $_mb_62(_env, b, $_mb_24(768), $_mb_24(100), $_mb_24(175), $_mb_24(113), $_mb_50());
+    const decision = $_mb_58(text, [b, $_mb_24(860), $_mb_24(264), $_mb_58(say, [$_mb_19("选择室内活动"), $_mb_19("Choose an indoor activity")]), $_mb_24(23), $_mb_32($_mb_17, "model"), $_mb_19("middle"), $_mb_24(650)]);
+    $_mb_58(arrow, [b, $_mb_24(678), $_mb_24(132), $_mb_24(746), $_mb_24(160)]);
+    const d = $_mb_58(stage, [root, $_mb_24(4)]);
+    $_mb_64(_env$3, d, $_mb_24(340), $_mb_24(225), $_mb_24(320), $_mb_24(124), $_mb_19("NEXT TOOL"), $_mb_31(true));
+    const call = $_mb_58(text, [d, $_mb_24(359), $_mb_24(292), $_mb_58(say, [$_mb_19("查询场馆开放时间"), $_mb_19("museum_hours()")]), $_mb_24(24), $_mb_19("#b9e1d3")]);
+    const result = $_mb_58(text, [d, $_mb_24(359), $_mb_24(326), $_mb_19("→ 09:00–17:00"), $_mb_24(21), $_mb_19("#afc5d9")]);
+    $_mb_58(path, [d, $_mb_19("M857 284 V336 H678"), $_mb_32($_mb_17, "output"), $_mb_24(2)]);
+    $_mb_58(arrow, [d, $_mb_24(735), $_mb_24(336), $_mb_24(678), $_mb_24(336)]);
+    const foot = $_mb_58(text, [d, $_mb_24(695), $_mb_24(410), $_mb_58(say, [$_mb_19("结果重新进入上下文，再继续安排。"), $_mb_19("Return the result to context; continue planning.")]), $_mb_24(23), $_mb_32($_mb_17, "output"), $_mb_19("middle")]);
+    $_mb_55(root, "studio", $_mb_18(new $_mb_0([{ _0: "kind", _1: $_mb_19("weather") }, { _0: "set", _1: $_mb_19((rain) => {
+      const choice = $_mb_58($_mb_34, [rain]);
+      $_mb_55(weather, "textContent", $_mb_58(say, [$_mb_19(`工具返回：${$_mb_52($_mb_30(rain) ? $_mb_19("下雨") : $_mb_19("晴天"))}`), $_mb_19(`Tool result: ${$_mb_52($_mb_30(rain) ? $_mb_19("rain") : $_mb_19("clear"))}`)]));
+      $_mb_55(decision, "textContent", $_mb_58(say, [$_mb_30(rain) ? $_mb_19("选择室内活动") : $_mb_19("选择公园散步"), $_mb_30(rain) ? $_mb_19("Choose an indoor activity") : $_mb_19("Choose a park walk")]));
+      $_mb_55(call, "textContent", $_mb_58(say, [$_mb_30(rain) ? $_mb_19("查询场馆开放时间") : $_mb_19("查询公园步行路线"), $_mb_27($_mb_32(choice, "tool"), $_mb_19("()"))]));
+      $_mb_55(result, "textContent", $_mb_27($_mb_19("→ "), $_mb_32(choice, "result")));
+      $_mb_26(foot, "setAttribute", [$_mb_19("data-choice"), $_mb_32(choice, "place")]);
+      return $_mb_50();
+    }) }, { _0: "reset", _1: $_mb_19(() => {
+      $_mb_26($_mb_48(root, "studio"), "set", [$_mb_31(true)]);
+      return $_mb_50();
+    }) }], 3)));
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("workflow-vs-agent")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_58(head, [a, $_mb_24(25), $_mb_24(30), $_mb_24(1), $_mb_58(say, [$_mb_19("会议处理：程序排好顺序"), $_mb_19("Meeting: a fixed sequence")])]);
+    $_mb_26($_mb_23([$_mb_58(say, [$_mb_19("音频"), $_mb_19("Audio")]), $_mb_58(say, [$_mb_19("转录"), $_mb_19("Transcript")]), $_mb_58(say, [$_mb_19("摘要"), $_mb_19("Summary")])]), "forEach", [$_mb_19((label, i) => {
+      $_mb_64(_env$3, a, $_mb_27($_mb_24(30), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(172)))), $_mb_24(112), $_mb_24(147), $_mb_24(130), label, $_mb_50());
+      $_mb_58(text, [a, $_mb_27($_mb_24(103), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(172)))), $_mb_24(193), $_mb_33($_mb_23([$_mb_19("wave →"), $_mb_19("Aa →"), $_mb_19("• • •")]), i), $_mb_24(28), $_mb_32($_mb_17, "compute"), $_mb_19("middle")]);
+      if ($_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_24(2))))) {
+        $_mb_58(arrow, [a, $_mb_27($_mb_24(181), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(172)))), $_mb_24(177), $_mb_27($_mb_24(195), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(172)))), $_mb_24(177)]);
+      }
+      return $_mb_50();
+    })]);
+    $_mb_58(text, [a, $_mb_24(266), $_mb_24(320), $_mb_58(say, [$_mb_19("程序预先排好路径，也可以写分支。"), $_mb_19("Code predefines paths, including branches.")]), $_mb_24(22), $_mb_32($_mb_17, "ink"), $_mb_19("middle")]);
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_58(path, [b, $_mb_19("M550 15 V395"), $_mb_32($_mb_17, "line"), $_mb_24(1)]);
+    $_mb_58(head, [b, $_mb_24(585), $_mb_24(30), $_mb_24(2), $_mb_58(say, [$_mb_19("研究任务：读结果再选路"), $_mb_19("Research: choose after reading")])]);
+    $_mb_58(rect, [b, $_mb_24(740), $_mb_24(80), $_mb_24(200), $_mb_24(60), $_mb_19("#eee7f8"), $_mb_19("#c5b5de"), $_mb_24(4)]);
+    $_mb_58(text, [b, $_mb_24(840), $_mb_24(119), $_mb_58(say, [$_mb_19("还缺什么？"), $_mb_19("What is missing?")]), $_mb_24(24), $_mb_32($_mb_17, "model"), $_mb_19("middle")]);
+    $_mb_26($_mb_23([$_mb_23([$_mb_24(625), $_mb_58(say, [$_mb_19("缺来源"), $_mb_19("Need a source")]), $_mb_58(say, [$_mb_19("搜索资料"), $_mb_19("Search")])]), $_mb_23([$_mb_24(860), $_mb_58(say, [$_mb_19("缺数值"), $_mb_19("Need a value")]), $_mb_58(say, [$_mb_19("运行计算"), $_mb_19("Compute")])])]), "forEach", [$_mb_19((arg_0, i) => {
+      const x = $_mb_32(arg_0, "0");
+      const label = $_mb_32(arg_0, "1");
+      const tool = $_mb_32(arg_0, "2");
+      $_mb_58(arrow, [b, $_mb_24(840), $_mb_24(150), $_mb_27(x, $_mb_24(90)), $_mb_24(226)]);
+      $_mb_58(text, [b, $_mb_30(i) ? $_mb_24(1010) : $_mb_24(665), $_mb_24(188), label, $_mb_24(19), $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+      $_mb_64(_env$3, b, x, $_mb_24(240), $_mb_24(180), $_mb_24(83), $_mb_19("TOOL"), $_mb_50());
+      $_mb_58(text, [b, $_mb_27(x, $_mb_24(90)), $_mb_24(301), tool, $_mb_24(22), $_mb_32($_mb_17, "compute"), $_mb_19("middle")]);
+      return $_mb_50();
+    })]);
+    $_mb_58(text, [b, $_mb_24(835), $_mb_24(377), $_mb_58(say, [$_mb_19("模型提出下一步，程序负责执行。"), $_mb_19("Model proposes; software executes.")]), $_mb_24(22), $_mb_32($_mb_17, "ink"), $_mb_19("middle")]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("three-improvement-loops")]), "includes", [scene])))) {
+    const columns = $_mb_23([$_mb_18(new $_mb_0([{ _0: "title", _1: $_mb_58(say, [$_mb_19("改这次结果"), $_mb_19("Revise this result")]) }, { _0: "file", _1: $_mb_19("sort-prices.js") }, { _0: "old", _1: $_mb_19("prices.sort()") }, { _0: "next", _1: $_mb_19("sort((a,b)=>a-b)") }, { _0: "detail", _1: $_mb_58(say, [$_mb_19("同一个模型，代码候选变了。"), $_mb_19("Same model, different code.")]) }], 5)), $_mb_18(new $_mb_0([{ _0: "title", _1: $_mb_58(say, [$_mb_19("改助手的工作方式"), $_mb_19("Improve the assistant")]) }, { _0: "file", _1: $_mb_19("harness") }, { _0: "old", _1: $_mb_19("read_file()") }, { _0: "next", _1: $_mb_19("read_file() + run()") }, { _0: "detail", _1: $_mb_58(say, [$_mb_19("以后每次都能读到运行结果。"), $_mb_19("Later calls can see run results.")]) }], 5)), $_mb_18(new $_mb_0([{ _0: "title", _1: $_mb_58(say, [$_mb_19("改模型参数"), $_mb_19("Train the model")]) }, { _0: "file", _1: $_mb_19("weights") }, { _0: "old", _1: $_mb_19("w = 0.50") }, { _0: "next", _1: $_mb_19("w = 1.20") }, { _0: "detail", _1: $_mb_58(say, [$_mb_19("训练算法更新参数。"), $_mb_19("Training updates parameters.")]) }], 5))]);
+    $_mb_26(columns, "forEach", [$_mb_19((col, i) => {
+      const g = $_mb_58(stage, [root, $_mb_27(i, $_mb_24(1))]);
+      const x = $_mb_27($_mb_24(18), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(368))));
+      $_mb_58(head, [g, x, $_mb_24(30), $_mb_27(i, $_mb_24(1)), $_mb_32(col, "title")]);
+      $_mb_64(_env$3, g, x, $_mb_24(72), $_mb_24(330), $_mb_24(261), $_mb_32(col, "file"), $_mb_31(true));
+      $_mb_58(text, [g, $_mb_27(x, $_mb_24(18)), $_mb_24(150), $_mb_32(col, "old"), $_mb_30($_mb_31($_mb_53(i, $_mb_24(0)))) ? $_mb_24(23) : $_mb_24(25), $_mb_19("#d9bc85")]);
+      $_mb_58(arrow, [g, $_mb_27(x, $_mb_24(165)), $_mb_24(174), $_mb_27(x, $_mb_24(165)), $_mb_24(225)]);
+      $_mb_58(rect, [g, $_mb_27(x, $_mb_24(13)), $_mb_24(244), $_mb_24(303), $_mb_24(55), $_mb_19("#28524d"), $_mb_19("none"), $_mb_24(4)]);
+      $_mb_58(text, [g, $_mb_27(x, $_mb_24(24)), $_mb_24(279), $_mb_32(col, "next"), $_mb_30($_mb_31($_mb_53(i, $_mb_24(0)))) ? $_mb_24(23) : $_mb_24(25), $_mb_19("#b7e2cd")]);
+      $_mb_58(text, [g, $_mb_27(x, $_mb_24(165)), $_mb_24(385), $_mb_32(col, "detail"), $_mb_24(20), $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+      return $_mb_50();
+    })]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("rsi-feedback")]), "includes", [scene])))) {
+    const rows = $_mb_23([$_mb_18(new $_mb_0([{ _0: "v", _1: $_mb_19("v1") }, { _0: "x", _1: $_mb_24(30) }, { _0: "top", _1: $_mb_58(say, [$_mb_19("研究助手提出改法"), $_mb_19("Assistant proposes a change")]) }, { _0: "body", _1: $_mb_58(say, [$_mb_19("给搜索工具增加批量查询"), $_mb_19("Add batch search to its tools")]) }], 4)), $_mb_18(new $_mb_0([{ _0: "v", _1: $_mb_19("v2") }, { _0: "x", _1: $_mb_24(395) }, { _0: "top", _1: $_mb_58(say, [$_mb_19("改进后的助手"), $_mb_19("The improved assistant")]) }, { _0: "body", _1: $_mb_58(say, [$_mb_19("并行收集资料，提出下一次改法"), $_mb_19("Collect sources for the next change")]) }], 4)), $_mb_18(new $_mb_0([{ _0: "v", _1: $_mb_19("v3") }, { _0: "x", _1: $_mb_24(760) }, { _0: "top", _1: $_mb_58(say, [$_mb_19("继续改进方法"), $_mb_19("Improve the method again")]) }, { _0: "body", _1: $_mb_58(say, [$_mb_19("新方法再次用于改进过程"), $_mb_19("Use the new method to improve again")]) }], 4))]);
+    $_mb_26(rows, "forEach", [$_mb_19((row, i) => {
+      const g = $_mb_58(stage, [root, $_mb_27(i, $_mb_24(1))]);
+      $_mb_64(_env$3, g, $_mb_32(row, "x"), $_mb_24(70), $_mb_24(310), $_mb_24(220), $_mb_58(say, [$_mb_19(`助手版本 ${$_mb_52($_mb_32(row, "v"))}`), $_mb_19(`ASSISTANT VERSION ${$_mb_52($_mb_32(row, "v"))}`)]), $_mb_31(true));
+      $_mb_58(text, [g, $_mb_27($_mb_32(row, "x"), $_mb_24(155)), $_mb_24(156), $_mb_32(row, "v"), $_mb_24(52), $_mb_19("#c8b9eb"), $_mb_19("middle"), $_mb_24(700)]);
+      $_mb_58(text, [g, $_mb_27($_mb_32(row, "x"), $_mb_24(155)), $_mb_24(218), $_mb_32(row, "top"), $_mb_24(20), $_mb_19("#d9e4ef"), $_mb_19("middle")]);
+      $_mb_58(text, [g, $_mb_27($_mb_32(row, "x"), $_mb_24(155)), $_mb_24(331), $_mb_32(row, "body"), $_mb_24(19), $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+      if ($_mb_30(i)) {
+        $_mb_58(arrow, [g, $_mb_22($_mb_25($_mb_32(row, "x")) - $_mb_25($_mb_24(45))), $_mb_24(180), $_mb_22($_mb_25($_mb_32(row, "x")) - $_mb_25($_mb_24(8))), $_mb_24(180)]);
+      }
+      return $_mb_50();
+    })]);
+    const d = $_mb_58(stage, [root, $_mb_24(4)]);
+    $_mb_58(path, [d, $_mb_19("M1060 345 V390 H185 V345"), $_mb_32($_mb_17, "output"), $_mb_24(3)]);
+    $_mb_58(text, [d, $_mb_24(625), $_mb_24(383), $_mb_58(say, [$_mb_19("反馈改变了“怎样做下一轮改进”。"), $_mb_19("Feedback changes how the next improvement is produced.")]), $_mb_24(23), $_mb_32($_mb_17, "output"), $_mb_19("middle")]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("coding-agent-workflow")]), "includes", [scene])))) {
+    const xs = $_mb_23([$_mb_24(155), $_mb_24(550), $_mb_24(960)]);
+    const names = $_mb_58(say, [$_mb_23([$_mb_19("项目与要求"), $_mb_19("模型调用"), $_mb_19("编辑器 / 终端")]), $_mb_23([$_mb_19("Project / request"), $_mb_19("Model call"), $_mb_19("Editor / terminal")])]);
+    $_mb_26(xs, "forEach", [$_mb_19((x, i) => {
+      $_mb_58(text, [root, x, $_mb_24(28), $_mb_33(names, i), $_mb_24(23), $_mb_33($_mb_23([$_mb_32($_mb_17, "data"), $_mb_32($_mb_17, "model"), $_mb_32($_mb_17, "compute")]), i), $_mb_19("middle"), $_mb_24(650)]);
+      $_mb_58(path, [root, $_mb_19(`M${$_mb_52(x)} 48 V402`), $_mb_32($_mb_17, "line"), $_mb_24(1)]);
+      return $_mb_50();
+    })]);
+    const messages = $_mb_23([$_mb_18(new $_mb_0([{ _0: "step", _1: $_mb_24(1) }, { _0: "y", _1: $_mb_24(87) }, { _0: "a", _1: $_mb_24(0) }, { _0: "b", _1: $_mb_24(1) }, { _0: "line", _1: $_mb_58(say, [$_mb_19("需求 + sort-prices.js"), $_mb_19("Request + sort-prices.js")]) }], 5)), $_mb_18(new $_mb_0([{ _0: "step", _1: $_mb_24(2) }, { _0: "y", _1: $_mb_24(146) }, { _0: "a", _1: $_mb_24(1) }, { _0: "b", _1: $_mb_24(2) }, { _0: "line", _1: $_mb_19("edit → prices.sort()") }], 5)), $_mb_18(new $_mb_0([{ _0: "step", _1: $_mb_24(3) }, { _0: "y", _1: $_mb_24(205) }, { _0: "a", _1: $_mb_24(2) }, { _0: "b", _1: $_mb_24(1) }, { _0: "line", _1: $_mb_19("run → [100,20,3]") }], 5)), $_mb_18(new $_mb_0([{ _0: "step", _1: $_mb_24(4) }, { _0: "y", _1: $_mb_24(264) }, { _0: "a", _1: $_mb_24(1) }, { _0: "b", _1: $_mb_24(2) }, { _0: "line", _1: $_mb_19("edit → sort((a,b)=>a-b)") }], 5)), $_mb_18(new $_mb_0([{ _0: "step", _1: $_mb_24(4) }, { _0: "y", _1: $_mb_24(323) }, { _0: "a", _1: $_mb_24(2) }, { _0: "b", _1: $_mb_24(1) }, { _0: "line", _1: $_mb_19("run → [3,20,100]") }], 5))]);
+    $_mb_26(messages, "forEach", [$_mb_19((m) => {
+      const g = $_mb_58(stage, [root, $_mb_32(m, "step")]);
+      const left = $_mb_26($_mb_28("Math"), "min", [$_mb_33(xs, $_mb_32(m, "a")), $_mb_33(xs, $_mb_32(m, "b"))]);
+      const right = $_mb_26($_mb_28("Math"), "max", [$_mb_33(xs, $_mb_32(m, "a")), $_mb_33(xs, $_mb_32(m, "b"))]);
+      const start = $_mb_27($_mb_33(xs, $_mb_32(m, "a")), $_mb_30($_mb_31($_mb_25($_mb_32(m, "a")) < $_mb_25($_mb_32(m, "b")))) ? $_mb_24(10) : $_mb_22(-$_mb_25($_mb_24(10))));
+      const end = $_mb_27($_mb_33(xs, $_mb_32(m, "b")), $_mb_30($_mb_31($_mb_25($_mb_32(m, "a")) < $_mb_25($_mb_32(m, "b")))) ? $_mb_22(-$_mb_25($_mb_24(10))) : $_mb_24(10));
+      $_mb_58(text, [g, $_mb_22($_mb_25($_mb_27(left, right)) / $_mb_25($_mb_24(2))), $_mb_22($_mb_25($_mb_32(m, "y")) - $_mb_25($_mb_24(13))), $_mb_32(m, "line"), $_mb_24(21), $_mb_30($_mb_31($_mb_53($_mb_32(m, "a"), $_mb_24(2)))) ? $_mb_32($_mb_17, "output") : $_mb_32($_mb_17, "ink"), $_mb_19("middle")]);
+      $_mb_58(arrow, [g, start, $_mb_32(m, "y"), end, $_mb_32(m, "y")]);
+      $_mb_58(path, [g, $_mb_19(`M${$_mb_52(start)} ${$_mb_52($_mb_32(m, "y"))} H${$_mb_52(end)}`), $_mb_30($_mb_31($_mb_53($_mb_32(m, "a"), $_mb_24(2)))) ? $_mb_32($_mb_17, "output") : $_mb_32($_mb_17, "model"), $_mb_24(5), $_mb_19("none"), $_mb_18(new $_mb_0([{ _0: "class", _1: $_mb_19("lv-signal") }, { _0: "pathLength", _1: $_mb_24(100) }], 2))]);
+      return $_mb_50();
+    })]);
+    const d = $_mb_58(stage, [root, $_mb_24(4)]);
+    $_mb_58(rect, [d, $_mb_24(325), $_mb_24(358), $_mb_24(460), $_mb_24(43), $_mb_19("#e4f2eb"), $_mb_19("none"), $_mb_24(4)]);
+    $_mb_58(text, [d, $_mb_24(555), $_mb_24(387), $_mb_58(say, [$_mb_19("返回结果，进入下一次模型调用。"), $_mb_19("Return results into the next model call.")]), $_mb_24(22), $_mb_32($_mb_17, "output"), $_mb_19("middle")]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("multi-agent-handoffs")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_65(_env$4, a, $_mb_24(15), $_mb_24(95), $_mb_24(225), $_mb_24(235), $_mb_58(say, [$_mb_19("对比三款产品"), $_mb_19("COMPARE 3 PRODUCTS")]), $_mb_23([$_mb_58(say, [$_mb_19("相同问题"), $_mb_19("Same questions")]), $_mb_58(say, [$_mb_19("容量、价格、续航"), $_mb_19("Capacity, price, battery")])]), $_mb_50());
+    $_mb_58(text, [a, $_mb_24(125), $_mb_24(377), $_mb_58(say, [$_mb_19("协调者分配任务"), $_mb_19("Coordinator assigns work")]), $_mb_24(20), $_mb_32($_mb_17, "model"), $_mb_19("middle")]);
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    const entries = $_mb_23([$_mb_23([$_mb_19("A"), $_mb_19("128 GB"), $_mb_19("¥2,000"), $_mb_19("10 h")]), $_mb_23([$_mb_19("B"), $_mb_19("256 GB"), $_mb_19("¥2,500"), $_mb_19("8 h")]), $_mb_23([$_mb_19("C"), $_mb_19("256 GB"), $_mb_19("¥2,200"), $_mb_19("9 h")])]);
+    $_mb_26(entries, "forEach", [$_mb_19((row, i) => {
+      const y = $_mb_27($_mb_24(14), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(136))));
+      $_mb_64(_env$3, b, $_mb_24(330), y, $_mb_24(380), $_mb_24(114), $_mb_58(say, [$_mb_19(`工作者 ${$_mb_52($_mb_33(row, $_mb_24(0)))} · 独立上下文`), $_mb_19(`WORKER ${$_mb_52($_mb_33(row, $_mb_24(0)))} · OWN CONTEXT`)]), $_mb_50());
+      $_mb_58(text, [b, $_mb_24(347), $_mb_27(y, $_mb_24(66)), $_mb_58(say, [$_mb_19(`只看产品 ${$_mb_52($_mb_33(row, $_mb_24(0)))} 的资料`), $_mb_19(`Only product ${$_mb_52($_mb_33(row, $_mb_24(0)))} sources`)]), $_mb_24(19), $_mb_32($_mb_17, "muted")]);
+      $_mb_58(text, [b, $_mb_24(347), $_mb_27(y, $_mb_24(99)), $_mb_26($_mb_26(row, "slice", [$_mb_24(1)]), "join", [$_mb_19(" · ")]), $_mb_24(23), $_mb_32($_mb_17, "compute")]);
+      $_mb_58(arrow, [b, $_mb_24(253), $_mb_24(210), $_mb_24(313), $_mb_27(y, $_mb_24(59))]);
+      return $_mb_50();
+    })]);
+    const d = $_mb_58(stage, [root, $_mb_24(3)]);
+    $_mb_64(_env$3, d, $_mb_24(800), $_mb_24(72), $_mb_24(282), $_mb_24(280), $_mb_58(say, [$_mb_19("比较表"), $_mb_19("COMPARISON")]), $_mb_50());
+    $_mb_26(entries, "forEach", [$_mb_19((row, i) => {
+      $_mb_58(text, [d, $_mb_24(820), $_mb_27($_mb_24(145), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(61)))), $_mb_33(row, $_mb_24(0)), $_mb_24(25), $_mb_32($_mb_17, "model"), $_mb_19("start"), $_mb_24(700)]);
+      $_mb_58(text, [d, $_mb_24(855), $_mb_27($_mb_24(145), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(61)))), $_mb_27($_mb_27($_mb_33(row, $_mb_24(1)), $_mb_19(" · ")), $_mb_33(row, $_mb_24(3))), $_mb_24(19)]);
+      $_mb_58(text, [d, $_mb_24(855), $_mb_27($_mb_24(169), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(61)))), $_mb_33(row, $_mb_24(2)), $_mb_24(18), $_mb_32($_mb_17, "muted")]);
+      return $_mb_50();
+    })]);
+    $_mb_26($_mb_23([$_mb_24(0), $_mb_24(1), $_mb_24(2)]), "forEach", [$_mb_19((i) => $_mb_58(arrow, [d, $_mb_24(725), $_mb_27($_mb_24(73), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(136)))), $_mb_24(787), $_mb_24(210)]))]);
+    $_mb_58(text, [d, $_mb_24(940), $_mb_24(393), $_mb_58(say, [$_mb_19("交换摘要，再整合。"), $_mb_19("Exchange summaries, then combine.")]), $_mb_24(20), $_mb_32($_mb_17, "output"), $_mb_19("middle")]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("aggregate-throughput-batching")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_58(text, [a, $_mb_24(20), $_mb_24(27), $_mb_58(say, [$_mb_19("相同输入：A 2、B 4、C 1、D 3 个输出 Token；同时到达；2 个槽位。"), $_mb_19("Same work: A 2, B 4, C 1, D 3 output tokens; all ready; two slots.")]), $_mb_24(23), $_mb_32($_mb_17, "ink"), $_mb_19("start"), $_mb_24(600)]);
+    const chart = $_mb_58(stage, [root, $_mb_24(2)]);
+    const cells = $_mb_23([]);
+    const cursors = $_mb_23([]);
+    const counters = $_mb_23([]);
+    const schedules = $_mb_23([$_mb_60($_mb_19("fixed")), $_mb_60($_mb_19("continuous"))]);
+    const colors = $_mb_18(new $_mb_0([{ _0: "A", _1: $_mb_19("#d2c4ec") }, { _0: "B", _1: $_mb_19("#badce7") }, { _0: "C", _1: $_mb_19("#f2d799") }, { _0: "D", _1: $_mb_19("#add8c4") }], 4));
+    $_mb_26(schedules, "forEach", [$_mb_19((rounds, lane) => {
+      const y = $_mb_27($_mb_24(75), $_mb_22($_mb_25(lane) * $_mb_25($_mb_24(160))));
+      $_mb_58(text, [chart, $_mb_24(20), $_mb_27(y, $_mb_24(30)), $_mb_58(say, [$_mb_30(lane) ? $_mb_19("连续批处理") : $_mb_19("固定批次"), $_mb_30(lane) ? $_mb_19("Continuous") : $_mb_19("Fixed batches")]), $_mb_24(24), $_mb_32($_mb_17, "ink"), $_mb_19("start"), $_mb_24(650)]);
+      $_mb_58(text, [chart, $_mb_24(20), $_mb_27(y, $_mb_24(63)), $_mb_58(say, [$_mb_30(lane) ? $_mb_19("空位立即补入") : $_mb_19("等整批结束"), $_mb_30(lane) ? $_mb_19("Refill free slots") : $_mb_19("Wait for the whole batch")]), $_mb_24(18), $_mb_32($_mb_17, "muted")]);
+      let _tmp = $_mb_24(0);
+      while (true) {
+        const i = _tmp;
+        if ($_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_24(7))))) {
+          $_mb_58(text, [chart, $_mb_27($_mb_24(245), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(88)))), $_mb_22($_mb_25(y) - $_mb_25($_mb_24(9))), $_mb_58($_mb_28("String"), [$_mb_27(i, $_mb_24(1))]), $_mb_24(17), $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+          let _tmp$2 = $_mb_24(0);
+          while (true) {
+            const slot = _tmp$2;
+            if ($_mb_30($_mb_31($_mb_25(slot) < $_mb_25($_mb_24(2))))) {
+              const cell = $_mb_33($_mb_33(rounds, i), slot);
+              const x = $_mb_27($_mb_24(209), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(88))));
+              const cy = $_mb_27(y, $_mb_22($_mb_25(slot) * $_mb_25($_mb_24(48))));
+              const g = $_mb_58(svg, [$_mb_19("g")]);
+              $_mb_26(chart, "append", [g]);
+              $_mb_58(rect, [g, x, cy, $_mb_24(77), $_mb_24(39), $_mb_30(cell) ? $_mb_33(colors, $_mb_32(cell, "id")) : $_mb_19("#eef1f5"), $_mb_30(cell) ? $_mb_19("none") : $_mb_19("#d7dfe8"), $_mb_24(3)]);
+              $_mb_58(text, [g, $_mb_27(x, $_mb_24(38)), $_mb_27(cy, $_mb_24(26)), $_mb_30(cell) ? $_mb_19(`${$_mb_52($_mb_32(cell, "id"))}${$_mb_52($_mb_32(cell, "token"))}`) : $_mb_19("—"), $_mb_24(23), $_mb_30(cell) ? $_mb_32($_mb_17, "ink") : $_mb_19("#b6c2d0"), $_mb_19("middle"), $_mb_24(600)]);
+              $_mb_26(cells, "push", [$_mb_18(new $_mb_0([{ _0: "g", _1: g }, { _0: "tick", _1: $_mb_27(i, $_mb_24(1)) }], 2))]);
+              _tmp$2 = $_mb_22($_mb_25(slot) + 1);
+              continue;
+            } else {
+              break;
+            }
+          }
+          _tmp = $_mb_22($_mb_25(i) + 1);
+          continue;
+        } else {
+          break;
+        }
+      }
+      $_mb_26(cursors, "push", [$_mb_58(rect, [chart, $_mb_24(204), $_mb_22($_mb_25(y) - $_mb_25($_mb_24(4))), $_mb_24(87), $_mb_24(91), $_mb_19("none"), $_mb_32($_mb_17, "model"), $_mb_24(3), $_mb_18(new $_mb_0([{ _0: "stroke-width", _1: $_mb_24(3) }, { _0: "opacity", _1: $_mb_24(0) }], 2))])]);
+      $_mb_26(counters, "push", [$_mb_58(text, [chart, $_mb_24(898), $_mb_27(y, $_mb_24(38)), $_mb_19("0 / 10"), $_mb_24(32), $_mb_32($_mb_17, "output"), $_mb_19("start"), $_mb_24(650)])]);
+      $_mb_58(text, [chart, $_mb_24(898), $_mb_27(y, $_mb_24(72)), $_mb_58(say, [$_mb_19("累计 Token"), $_mb_19("tokens so far")]), $_mb_24(18), $_mb_32($_mb_17, "muted")]);
+      return $_mb_50();
+    })]);
+    const d = $_mb_58(stage, [root, $_mb_24(3)]);
+    $_mb_58(text, [d, $_mb_24(20), $_mb_24(414), $_mb_58(say, [$_mb_19("同样 10 个 Token：固定批次 7 轮；连续批处理 6 轮。"), $_mb_19("Same ten tokens: fixed batches take seven rounds; continuous takes six.")]), $_mb_24(24), $_mb_32($_mb_17, "output"), $_mb_19("start"), $_mb_24(600)]);
+    const tick = new $_mb_13($_mb_24(0));
+    const paint = $_mb_19(() => {
+      $_mb_26(cells, "forEach", [$_mb_19((arg_0) => {
+        const g = $_mb_32(arg_0, "g");
+        const t = $_mb_32(arg_0, "tick");
+        return $_mb_26(g, "setAttribute", [$_mb_19("opacity"), $_mb_30($_mb_31($_mb_25(t) <= $_mb_25(tick.val))) ? $_mb_24(1) : $_mb_22(0.13)]);
+      })]);
+      $_mb_26(schedules, "forEach", [$_mb_19((rounds, i) => {
+        $_mb_26($_mb_33(cursors, i), "setAttribute", [$_mb_19("x"), $_mb_27($_mb_24(204), $_mb_22($_mb_25($_mb_22($_mb_25($_mb_26($_mb_28("Math"), "max", [$_mb_24(1), $_mb_26($_mb_28("Math"), "min", [tick.val, $_mb_32(rounds, "length")])])) - $_mb_25($_mb_24(1)))) * $_mb_25($_mb_24(88))))]);
+        $_mb_26($_mb_33(cursors, i), "setAttribute", [$_mb_19("opacity"), $_mb_30(tick.val) ? $_mb_24(1) : $_mb_24(0)]);
+        const count = $_mb_32($_mb_26($_mb_26($_mb_26(rounds, "slice", [$_mb_24(0), tick.val]), "flat", []), "filter", [$_mb_28("Boolean")]), "length");
+        $_mb_55($_mb_33(counters, i), "textContent", $_mb_19(`${$_mb_52(count)} / 10`));
+        return $_mb_50();
+      })]);
+      $_mb_59($_mb_32(root, "studio"), "onRound", [tick.val]);
+      return $_mb_50();
+    });
+    $_mb_55(root, "studio", $_mb_18(new $_mb_0([{ _0: "kind", _1: $_mb_19("batching") }, { _0: "next", _1: $_mb_19(() => {
+      tick.val = $_mb_26($_mb_28("Math"), "min", [$_mb_24(7), $_mb_27(tick.val, $_mb_24(1))]);
+      tick.val;
+      $_mb_58(paint, []);
+      return tick.val;
+    }) }, { _0: "stage", _1: $_mb_19((current) => {
+      if ($_mb_30($_mb_31($_mb_53(current, $_mb_24(3))))) {
+        tick.val = $_mb_24(7);
+        tick.val;
+      }
+      $_mb_58(paint, []);
+      return $_mb_50();
+    }) }, { _0: "progress", _1: $_mb_19((step, p) => {
+      if ($_mb_30($_mb_31($_mb_53(step, $_mb_24(2))))) {
+        tick.val = $_mb_26($_mb_28("Math"), "floor", [$_mb_22($_mb_25($_mb_24(7)) * $_mb_25(p))]);
+        tick.val;
+        $_mb_58(paint, []);
+      }
+      return $_mb_50();
+    }) }, { _0: "reset", _1: $_mb_19(() => {
+      tick.val = $_mb_24(0);
+      tick.val;
+      $_mb_58(paint, []);
+      return $_mb_50();
+    }) }], 5)));
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("scientific-search-loop")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_58(text, [a, $_mb_24(20), $_mb_24(28), $_mb_58(say, [$_mb_19("候选材料：成分比例 × 预测性质"), $_mb_19("Candidate materials: composition × predicted property")]), $_mb_24(24), $_mb_32($_mb_17, "ink"), $_mb_19("start"), $_mb_24(650)]);
+    $_mb_58(path, [a, $_mb_19("M70 65 V330 H475"), $_mb_32($_mb_17, "line"), $_mb_24(2)]);
+    $_mb_58(text, [a, $_mb_24(260), $_mb_24(376), $_mb_58(say, [$_mb_19("成分比例"), $_mb_19("Composition fraction")]), $_mb_24(22), $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+    $_mb_58(text, [a, $_mb_24(64), $_mb_24(357), $_mb_19("0"), $_mb_24(17), $_mb_32($_mb_17, "muted")]);
+    $_mb_58(text, [a, $_mb_24(463), $_mb_24(357), $_mb_19("1"), $_mb_24(17), $_mb_32($_mb_17, "muted")]);
+    const points = $_mb_23([$_mb_23([$_mb_22(0.08), $_mb_22(0.25)]), $_mb_23([$_mb_22(0.15), $_mb_22(0.37)]), $_mb_23([$_mb_22(0.25), $_mb_22(0.32)]), $_mb_23([$_mb_22(0.35), $_mb_22(0.62)]), $_mb_23([$_mb_22(0.47), $_mb_22(0.54)]), $_mb_23([$_mb_22(0.56), $_mb_22(0.79)]), $_mb_23([$_mb_22(0.65), $_mb_22(0.71)]), $_mb_23([$_mb_22(0.74), $_mb_22(0.61)]), $_mb_23([$_mb_22(0.85), $_mb_22(0.36)]), $_mb_23([$_mb_22(0.94), $_mb_22(0.23)])]);
+    $_mb_26(points, "forEach", [$_mb_19((arg_0, i) => {
+      const x = $_mb_32(arg_0, "0");
+      const y = $_mb_32(arg_0, "1");
+      $_mb_58(circle, [a, $_mb_27($_mb_24(80), $_mb_22($_mb_25(x) * $_mb_25($_mb_24(370)))), $_mb_22($_mb_25($_mb_24(320)) - $_mb_25($_mb_22($_mb_25(y) * $_mb_25($_mb_24(260))))), $_mb_24(7), $_mb_32($_mb_17, "compute")]);
+      $_mb_58(text, [a, $_mb_27($_mb_24(80), $_mb_22($_mb_25(x) * $_mb_25($_mb_24(370)))), $_mb_22($_mb_25($_mb_24(301)) - $_mb_25($_mb_22($_mb_25(y) * $_mb_25($_mb_24(260))))), $_mb_26($_mb_28("String"), "fromCharCode", [$_mb_27($_mb_24(65), i)]), $_mb_24(16), $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+      return $_mb_50();
+    })]);
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_26($_mb_23([$_mb_24(5), $_mb_24(6)]), "forEach", [$_mb_19((i) => $_mb_58(circle, [b, $_mb_27($_mb_24(80), $_mb_22($_mb_25($_mb_33($_mb_33(points, i), $_mb_24(0))) * $_mb_25($_mb_24(370)))), $_mb_22($_mb_25($_mb_24(320)) - $_mb_25($_mb_22($_mb_25($_mb_33($_mb_33(points, i), $_mb_24(1))) * $_mb_25($_mb_24(260))))), $_mb_24(17), $_mb_19("none"), $_mb_32($_mb_17, "data")]))]);
+    $_mb_58(text, [b, $_mb_24(265), $_mb_24(407), $_mb_58(say, [$_mb_19("先研究 F、G"), $_mb_19("Investigate F and G first")]), $_mb_24(22), $_mb_19("#aa7f2a"), $_mb_19("middle")]);
+    $_mb_58(arrow, [b, $_mb_24(490), $_mb_24(190), $_mb_24(587), $_mb_24(190)]);
+    const d = $_mb_58(stage, [root, $_mb_24(3)]);
+    $_mb_64(_env$3, d, $_mb_24(610), $_mb_24(80), $_mb_24(455), $_mb_24(226), $_mb_58(say, [$_mb_19("计算 / 实验记录"), $_mb_19("COMPUTATION / EXPERIMENT")]), $_mb_50());
+    $_mb_26($_mb_23([$_mb_58(say, [$_mb_19("候选"), $_mb_19("Candidate")]), $_mb_58(say, [$_mb_19("预测"), $_mb_19("Predicted")]), $_mb_58(say, [$_mb_19("观察"), $_mb_19("Observed")])]), "forEach", [$_mb_19((label, i) => $_mb_58(text, [d, $_mb_33($_mb_23([$_mb_24(631), $_mb_24(785), $_mb_24(945)]), i), $_mb_24(155), label, $_mb_24(20), $_mb_33($_mb_23([$_mb_32($_mb_17, "muted"), $_mb_32($_mb_17, "compute"), $_mb_32($_mb_17, "output")]), i)]))]);
+    $_mb_26($_mb_23([$_mb_23([$_mb_19("F"), $_mb_19("0.79"), $_mb_19("0.58")]), $_mb_23([$_mb_19("G"), $_mb_19("0.71"), $_mb_19("0.76")])]), "forEach", [$_mb_19((row, j) => $_mb_26(row, "forEach", [$_mb_19((cell, i) => $_mb_58(text, [d, $_mb_33($_mb_23([$_mb_24(631), $_mb_24(785), $_mb_24(945)]), i), $_mb_27($_mb_24(210), $_mb_22($_mb_25(j) * $_mb_25($_mb_24(52)))), cell, $_mb_24(24), $_mb_30($_mb_31($_mb_53(i, $_mb_24(2)))) ? $_mb_32($_mb_17, "output") : $_mb_32($_mb_17, "ink")]))]))]);
+    $_mb_26($_mb_23([$_mb_24(0), $_mb_22(0.5), $_mb_24(1)]), "forEach", [$_mb_19((v_value) => $_mb_58(text, [a, $_mb_24(58), $_mb_22($_mb_25($_mb_24(326)) - $_mb_25($_mb_22($_mb_25(v_value) * $_mb_25($_mb_24(260))))), $_mb_58($_mb_28("String"), [v_value]), $_mb_24(16), $_mb_32($_mb_17, "muted"), $_mb_19("end")]))]);
+    $_mb_58(text, [a, $_mb_24(92), $_mb_24(62), $_mb_58(say, [$_mb_19("预测"), $_mb_19("Predicted")]), $_mb_24(17), $_mb_32($_mb_17, "compute")]);
+    const out = $_mb_58(stage, [root, $_mb_24(4)]);
+    $_mb_26($_mb_23([$_mb_22(0.58), $_mb_22(0.76)]), "forEach", [$_mb_19((observed, j) => {
+      const i = $_mb_27(j, $_mb_24(5));
+      const x = $_mb_27($_mb_24(80), $_mb_22($_mb_25($_mb_33($_mb_33(points, i), $_mb_24(0))) * $_mb_25($_mb_24(370))));
+      $_mb_58(path, [out, $_mb_19(`M${$_mb_52(x)} ${$_mb_52($_mb_22($_mb_25($_mb_24(320)) - $_mb_25($_mb_22($_mb_25($_mb_33($_mb_33(points, i), $_mb_24(1))) * $_mb_25($_mb_24(260))))))} V${$_mb_52($_mb_22($_mb_25($_mb_24(320)) - $_mb_25($_mb_22($_mb_25(observed) * $_mb_25($_mb_24(260))))))}`), $_mb_32($_mb_17, "output"), $_mb_24(2)]);
+      $_mb_58(circle, [out, x, $_mb_22($_mb_25($_mb_24(320)) - $_mb_25($_mb_22($_mb_25(observed) * $_mb_25($_mb_24(260))))), $_mb_24(8), $_mb_32($_mb_17, "output")]);
+      return $_mb_50();
+    })]);
+    $_mb_58(text, [out, $_mb_24(310), $_mb_24(62), $_mb_58(say, [$_mb_19("观察"), $_mb_19("Observed")]), $_mb_24(17), $_mb_32($_mb_17, "output")]);
+    $_mb_58(path, [out, $_mb_19("M830 322 V360 H510"), $_mb_32($_mb_17, "output"), $_mb_24(3)]);
+    $_mb_58(text, [out, $_mb_24(800), $_mb_24(405), $_mb_58(say, [$_mb_19("新观察，改变下一轮选点。"), $_mb_19("New observations guide the next selection.")]), $_mb_24(22), $_mb_32($_mb_17, "output"), $_mb_19("middle")]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("text-in-text-out")]), "includes", [scene])))) {
+    const examples = $_mb_23([$_mb_18(new $_mb_0([{ _0: "title", _1: $_mb_58(say, [$_mb_19("翻译"), $_mb_19("Translate")]) }, { _0: "input", _1: $_mb_19("会议改到周三。") }, { _0: "output", _1: $_mb_19("The meeting is moved\nto Wednesday.") }], 3)), $_mb_18(new $_mb_0([{ _0: "title", _1: $_mb_58(say, [$_mb_19("总结"), $_mb_19("Summarize")]) }, { _0: "input", _1: $_mb_58(say, [$_mb_19("小李周四交稿，\n小王周五补图。"), $_mb_19("Li: draft Thursday.\nWang: figures Friday.")]) }, { _0: "output", _1: $_mb_58(say, [$_mb_19("初稿：小李 · 周四\n补图：小王 · 周五"), $_mb_19("Draft: Li · Thursday\nFigures: Wang · Friday")]) }], 3)), $_mb_18(new $_mb_0([{ _0: "title", _1: $_mb_58(say, [$_mb_19("编程"), $_mb_19("Code")]) }, { _0: "input", _1: $_mb_58(say, [$_mb_19("价格从小到大\n[20, 100, 3]"), $_mb_19("Sort prices\n[20, 100, 3]")]) }, { _0: "output", _1: $_mb_58(say, [$_mb_19("生成程序 → 运行\n[3, 20, 100]"), $_mb_19("Generate code → run\n[3, 20, 100]")]) }], 3))]);
+    $_mb_26(examples, "forEach", [$_mb_19((example, i) => {
+      const g = $_mb_58(stage, [root, $_mb_27(i, $_mb_24(1))]);
+      const x = $_mb_27($_mb_24(20), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(365))));
+      $_mb_58(head, [g, $_mb_27(x, $_mb_24(4)), $_mb_24(28), $_mb_27(i, $_mb_24(1)), $_mb_32(example, "title")]);
+      $_mb_64(_env$3, g, x, $_mb_24(58), $_mb_24(340), $_mb_24(300), $_mb_19("INPUT → OUTPUT"), $_mb_50());
+      $_mb_58(rect, [g, $_mb_27(x, $_mb_24(18)), $_mb_24(112), $_mb_24(304), $_mb_24(92), $_mb_19("#fff4d9"), $_mb_19("none"), $_mb_24(5)]);
+      $_mb_58(text, [g, $_mb_27(x, $_mb_24(33)), $_mb_24(143), $_mb_32(example, "input"), $_mb_24(23)]);
+      $_mb_58(arrow, [g, $_mb_27(x, $_mb_24(170)), $_mb_24(210), $_mb_27(x, $_mb_24(170)), $_mb_24(239)]);
+      $_mb_58(rect, [g, $_mb_27(x, $_mb_24(18)), $_mb_24(248), $_mb_24(304), $_mb_24(88), $_mb_19("#e8f4ef"), $_mb_19("none"), $_mb_24(5)]);
+      $_mb_58(text, [g, $_mb_27(x, $_mb_24(33)), $_mb_24(280), $_mb_32(example, "output"), $_mb_24(21), $_mb_32($_mb_17, "output")]);
+      return $_mb_50();
+    })]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("complete-request-map")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_65(_env$4, a, $_mb_24(15), $_mb_24(30), $_mb_24(215), $_mb_24(175), $_mb_58(say, [$_mb_19("任务"), $_mb_19("TASK")]), $_mb_23([$_mb_58(say, [$_mb_19("总结、编程、创作"), $_mb_19("Summarize, code, create")])]), $_mb_50());
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_64(_env$3, b, $_mb_24(325), $_mb_24(32), $_mb_24(330), $_mb_24(175), $_mb_19("CONTEXT / HARNESS"), $_mb_50());
+    $_mb_58(text, [b, $_mb_24(345), $_mb_24(107), $_mb_58(say, [$_mb_19("资料 + 工具 + 循环"), $_mb_19("Material + tools + loop")]), $_mb_24(22)]);
+    $_mb_58(path, [b, $_mb_19("M345 135 H604 M345 159 H575"), $_mb_32($_mb_17, "line"), $_mb_24(4)]);
+    $_mb_58(arrow, [b, $_mb_24(245), $_mb_24(115), $_mb_24(309), $_mb_24(115)]);
+    const d = $_mb_58(stage, [root, $_mb_24(3)]);
+    $_mb_62(_env, d, $_mb_24(820), $_mb_24(55), $_mb_24(195), $_mb_24(120), $_mb_50());
+    $_mb_58(arrow, [d, $_mb_24(670), $_mb_24(115), $_mb_24(799), $_mb_24(115)]);
+    const hw = $_mb_58(stage, [root, $_mb_24(4)]);
+    $_mb_61(rect, hw, $_mb_24(815), $_mb_24(262), $_mb_24(210), $_mb_24(135));
+    $_mb_58(path, [hw, $_mb_19("M929 207 V245"), $_mb_32($_mb_17, "compute"), $_mb_24(2), $_mb_19("none"), $_mb_18(new $_mb_0([{ _0: "stroke-dasharray", _1: $_mb_19("5 5") }], 1))]);
+    $_mb_58(text, [hw, $_mb_24(775), $_mb_24(285), $_mb_58(say, [$_mb_19("引擎与硬件"), $_mb_19("Engine / hardware")]), $_mb_24(18), $_mb_32($_mb_17, "compute"), $_mb_19("end")]);
+    $_mb_58(text, [hw, $_mb_24(775), $_mb_24(320), $_mb_58(say, [$_mb_19("执行上方的计算"), $_mb_19("Execute the model above")]), $_mb_24(18), $_mb_32($_mb_17, "muted"), $_mb_19("end")]);
+    const out = $_mb_58(stage, [root, $_mb_24(5)]);
+    $_mb_64(_env$3, out, $_mb_24(28), $_mb_24(265), $_mb_24(570), $_mb_24(130), $_mb_19("RESULT"), $_mb_50());
+    $_mb_58(text, [out, $_mb_24(50), $_mb_24(340), $_mb_58(say, [$_mb_19("初稿｜小李｜周四；补图｜小王｜周五"), $_mb_19("Draft | Li | Thu; figures | Wang | Fri")]), $_mb_24(25), $_mb_32($_mb_17, "output")]);
+    $_mb_58(arrow, [out, $_mb_24(799), $_mb_24(175), $_mb_24(670), $_mb_24(175)]);
+    $_mb_58(text, [out, $_mb_24(733), $_mb_24(211), $_mb_58(say, [$_mb_19("返回表格"), $_mb_19("Return table")]), $_mb_24(18), $_mb_32($_mb_17, "output"), $_mb_19("middle")]);
+    $_mb_58(arrow, [out, $_mb_24(490), $_mb_24(218), $_mb_24(490), $_mb_24(250)]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("model-application-compute"), $_mb_19("request-through-factory"), $_mb_19("platform-location")]), "includes", [scene])))) {
+    const early = $_mb_51($_mb_26($_mb_23([$_mb_19("model-application-compute")]), "includes", [scene]));
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_64(_env$3, a, $_mb_24(35), $_mb_24(105), $_mb_24(270), $_mb_24(195), $_mb_58(say, [$_mb_19("应用工作区"), $_mb_19("APPLICATION")]), $_mb_50());
+    $_mb_58(rect, [a, $_mb_24(55), $_mb_24(158), $_mb_24(230), $_mb_24(43), $_mb_19("#fff1d2")]);
+    $_mb_58(text, [a, $_mb_24(67), $_mb_24(185), $_mb_58(say, [$_mb_19("任务与资料"), $_mb_19("Task and material")]), $_mb_24(21)]);
+    $_mb_58(text, [a, $_mb_24(59), $_mb_24(235), $_mb_58(say, [$_mb_30(early) ? $_mb_19("收集要求 · 显示结果") : $_mb_19("编辑器 · 文档 · 工具"), $_mb_30(early) ? $_mb_19("Gather input · display output") : $_mb_19("Editor · documents · tools")]), $_mb_24(19), $_mb_32($_mb_17, "muted")]);
+    $_mb_58(path, [a, $_mb_19("M58 252 h190 M58 269 h145"), $_mb_19("#cbd5e1"), $_mb_24(4)]);
+    $_mb_58(card_label, [a, $_mb_24(170), $_mb_24(354), $_mb_58(say, [$_mb_30(early) ? $_mb_19("你操作的应用") : $_mb_19("应用 / Harness"), $_mb_30(early) ? $_mb_19("The app you use") : $_mb_19("Application / harness")])]);
+    if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("platform-location")]), "includes", [scene])))) {
+      const b = $_mb_58(stage, [root, $_mb_24(2)]);
+      $_mb_58(rect, [b, $_mb_24(400), $_mb_24(115), $_mb_24(300), $_mb_24(190), $_mb_19("#e3f2eb"), $_mb_19("#62aa8e"), $_mb_24(6)]);
+      $_mb_58(text, [b, $_mb_24(550), $_mb_24(168), $_mb_19("LunaNexa"), $_mb_24(36), $_mb_32($_mb_17, "output"), $_mb_19("middle"), $_mb_24(750)]);
+      $_mb_58(text, [b, $_mb_24(550), $_mb_24(218), $_mb_58(say, [$_mb_19("模型访问 · 服务路由"), $_mb_19("Model access · routing")]), $_mb_24(21), $_mb_32($_mb_17, "ink"), $_mb_19("middle")]);
+      $_mb_58(text, [b, $_mb_24(550), $_mb_24(250), $_mb_58(say, [$_mb_19("计算资源管理"), $_mb_19("Compute resources")]), $_mb_24(21), $_mb_32($_mb_17, "ink"), $_mb_19("middle")]);
+      $_mb_58(arrow, [b, $_mb_24(320), $_mb_24(200), $_mb_24(382), $_mb_24(200)]);
+      const d = $_mb_58(stage, [root, $_mb_24(3)]);
+      $_mb_63(_env$2, d, $_mb_24(830), $_mb_24(84), $_mb_24(135), $_mb_24(220), $_mb_19("GPU / KUBERNETES"));
+      $_mb_58(arrow, [d, $_mb_24(718), $_mb_24(200), $_mb_24(807), $_mb_24(200)]);
+      return $_mb_31(true);
+    }
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_62(_env, b, $_mb_24(430), $_mb_24(124), $_mb_24(205), $_mb_24(140), $_mb_50());
+    $_mb_58(card_label, [b, $_mb_24(550), $_mb_24(354), $_mb_58(say, [$_mb_19("模型"), $_mb_19("Model")]), $_mb_58(say, [$_mb_30(early) ? $_mb_19("收到文字，生成后续") : $_mb_19("参数 + 本次上下文"), $_mb_30(early) ? $_mb_19("Receive text, generate continuation") : $_mb_19("Parameters + context")])]);
+    $_mb_58(arrow, [b, $_mb_24(322), $_mb_24(200), $_mb_24(415), $_mb_24(200)]);
+    const d = $_mb_58(stage, [root, $_mb_24(3)]);
+    $_mb_63(_env$2, d, $_mb_24(845), $_mb_24(78), $_mb_24(145), $_mb_24(238), $_mb_58(say, [$_mb_30(early) ? $_mb_19("运行模型的机器") : $_mb_19("推理引擎 / GPU"), $_mb_30(early) ? $_mb_19("Machine running the model") : $_mb_19("ENGINE / GPU")]));
+    $_mb_58(arrow, [d, $_mb_24(704), $_mb_24(200), $_mb_24(823), $_mb_24(200)]);
+    $_mb_58(card_label, [d, $_mb_24(920), $_mb_24(385), $_mb_58(say, [$_mb_19("执行数字运算"), $_mb_19("Execute arithmetic")])]);
+    if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("request-through-factory")]), "includes", [scene])))) {
+      const out = $_mb_58(stage, [root, $_mb_24(4)]);
+      $_mb_58(path, [out, $_mb_19("M920 326 V400 H170 V335"), $_mb_32($_mb_17, "output"), $_mb_24(2)]);
+      $_mb_58(arrow, [out, $_mb_24(170), $_mb_24(335), $_mb_24(170), $_mb_24(310)]);
+    }
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("token-pieces")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_58(text, [a, $_mb_24(50), $_mb_24(46), $_mb_58(say, [$_mb_19("原始文字"), $_mb_19("SOURCE TEXT")]), $_mb_24(16), $_mb_32($_mb_17, "muted"), $_mb_19("start"), $_mb_24(650)]);
+    $_mb_58(text, [a, $_mb_24(50), $_mb_24(118), $_mb_19("raincoat"), $_mb_24(62), $_mb_32($_mb_17, "ink"), $_mb_19("start"), $_mb_24(600)]);
+    $_mb_58(path, [a, $_mb_19("M52 142 H358"), $_mb_32($_mb_17, "line"), $_mb_24(2)]);
+    $_mb_26($_mb_23([$_mb_19("rain"), $_mb_19("coat")]), "forEach", [$_mb_19((part, i) => {
+      const g = $_mb_58(stage, [root, $_mb_27(i, $_mb_24(2))]);
+      const x = $_mb_27($_mb_24(460), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(285))));
+      $_mb_58(rect, [g, x, $_mb_24(68), $_mb_24(220), $_mb_24(80), $_mb_30(i) ? $_mb_19("#ece5f7") : $_mb_19("#fff0ce"), $_mb_19("none"), $_mb_24(6)]);
+      $_mb_58(text, [g, $_mb_27(x, $_mb_24(110)), $_mb_24(120), part, $_mb_24(39), $_mb_30(i) ? $_mb_32($_mb_17, "model") : $_mb_19("#996a15"), $_mb_19("middle"), $_mb_24(600)]);
+      $_mb_58(text, [g, $_mb_27(x, $_mb_24(110)), $_mb_24(193), $_mb_27($_mb_58(say, [$_mb_19("编号 "), $_mb_19("ID ")]), $_mb_30(i) ? $_mb_19("B") : $_mb_19("A")), $_mb_24(22), $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+      return $_mb_50();
+    })]);
+    const d = $_mb_58(stage, [root, $_mb_24(4)]);
+    $_mb_26($_mb_23([$_mb_23([$_mb_22(-$_mb_25($_mb_22(0.2))), $_mb_22(0.5), $_mb_22(0.1), $_mb_22(-$_mb_25($_mb_22(0.4)))]), $_mb_23([$_mb_22(0.7), $_mb_22(-$_mb_25($_mb_22(0.1))), $_mb_22(0.3), $_mb_22(0.2)])]), "forEach", [$_mb_19((values, row) => {
+      const x = $_mb_27($_mb_24(460), $_mb_22($_mb_25(row) * $_mb_25($_mb_24(285))));
+      $_mb_58(arrow, [d, $_mb_27(x, $_mb_24(110)), $_mb_24(210), $_mb_27(x, $_mb_24(110)), $_mb_24(257)]);
+      $_mb_26(values, "forEach", [$_mb_19((v_value, k) => {
+        $_mb_58(rect, [d, $_mb_27(x, $_mb_22($_mb_25(k) * $_mb_25($_mb_24(55)))), $_mb_24(279), $_mb_24(49), $_mb_24(62), $_mb_30($_mb_31($_mb_25(v_value) < $_mb_25($_mb_24(0)))) ? $_mb_19("#e5d2df") : $_mb_19("#c8dde8"), $_mb_19("none"), $_mb_24(2)]);
+        $_mb_58(text, [d, $_mb_27($_mb_27(x, $_mb_22($_mb_25(k) * $_mb_25($_mb_24(55)))), $_mb_24(24)), $_mb_24(317), $_mb_26(v_value, "toFixed", [$_mb_24(1)]), $_mb_24(18), $_mb_32($_mb_17, "ink"), $_mb_19("middle")]);
+        return $_mb_50();
+      })]);
+      return $_mb_50();
+    })]);
+    $_mb_58(text, [d, $_mb_24(720), $_mb_24(391), $_mb_58(say, [$_mb_19("一串数值（向量）参与模型运算。"), $_mb_19("A list of numbers (a vector) enters computation.")]), $_mb_24(23), $_mb_32($_mb_17, "model"), $_mb_19("middle")]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("next-token-probabilities")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_58(text, [a, $_mb_24(34), $_mb_24(53), $_mb_58(say, [$_mb_19("当前序列"), $_mb_19("CURRENT SEQUENCE")]), $_mb_24(16), $_mb_32($_mb_17, "muted"), $_mb_19("start"), $_mb_24(650)]);
+    $_mb_58(text, [a, $_mb_24(34), $_mb_24(120), $_mb_19("The sky is"), $_mb_24(44), $_mb_32($_mb_17, "ink"), $_mb_19("start"), $_mb_24(600)]);
+    $_mb_62(_env, a, $_mb_24(80), $_mb_24(230), $_mb_24(200), $_mb_24(115), $_mb_50());
+    $_mb_58(arrow, [a, $_mb_24(190), $_mb_24(140), $_mb_24(190), $_mb_24(197)]);
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_58(head, [b, $_mb_24(450), $_mb_24(45), $_mb_24(2), $_mb_58(say, [$_mb_19("下一 Token 的分布"), $_mb_19("Next-token distribution")])]);
+    const bars = $_mb_23([]);
+    const labels = $_mb_23([]);
+    $_mb_26($_mb_23([$_mb_19("blue"), $_mb_19("gray"), $_mb_19("dark")]), "forEach", [$_mb_19((name, i) => {
+      const y = $_mb_27($_mb_24(85), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(77))));
+      $_mb_58(text, [b, $_mb_24(450), $_mb_27(y, $_mb_24(29)), $_mb_58(say, [$_mb_27(name, $_mb_33($_mb_23([$_mb_19("（蓝）"), $_mb_19("（灰）"), $_mb_19("（暗）")]), i)), name]), $_mb_24(23)]);
+      $_mb_58(rect, [b, $_mb_24(585), y, $_mb_24(400), $_mb_24(42), $_mb_19("#edf0f7"), $_mb_19("none"), $_mb_24(3)]);
+      $_mb_26(bars, "push", [$_mb_58(rect, [b, $_mb_24(585), y, $_mb_22($_mb_25($_mb_33($_mb_23([$_mb_22(0.6), $_mb_22(0.3), $_mb_22(0.1)]), i)) * $_mb_25($_mb_24(400))), $_mb_24(42), $_mb_33($_mb_23([$_mb_32($_mb_17, "compute"), $_mb_32($_mb_17, "model"), $_mb_32($_mb_17, "data")]), i), $_mb_19("none"), $_mb_24(3), $_mb_18(new $_mb_0([{ _0: "class", _1: $_mb_19("lv-bar") }], 1))])]);
+      $_mb_26(labels, "push", [$_mb_58(text, [b, $_mb_24(1008), $_mb_27(y, $_mb_24(29)), $_mb_33($_mb_23([$_mb_19("60%"), $_mb_19("30%"), $_mb_19("10%")]), i), $_mb_24(24)])]);
+      return $_mb_50();
+    })]);
+    $_mb_58(arrow, [b, $_mb_24(330), $_mb_24(260), $_mb_24(429), $_mb_24(187)]);
+    const d = $_mb_58(stage, [root, $_mb_24(3)]);
+    $_mb_58(rect, [d, $_mb_24(455), $_mb_24(331), $_mb_24(580), $_mb_24(65), $_mb_19("#e6f4ed"), $_mb_19("none"), $_mb_24(5)]);
+    const selected = $_mb_58(text, [d, $_mb_24(478), $_mb_24(374), $_mb_58(say, [$_mb_19("本次追加：blue"), $_mb_19("Append this time: blue")]), $_mb_24(28), $_mb_32($_mb_17, "output"), $_mb_19("start"), $_mb_24(650)]);
+    const values = new $_mb_13($_mb_58($_mb_36, [$_mb_24(1)]));
+    const sampled = new $_mb_13($_mb_16);
+    $_mb_55(root, "studio", $_mb_18(new $_mb_0([{ _0: "kind", _1: $_mb_19("sampling") }, { _0: "temperature", _1: $_mb_19((t) => {
+      values.val = $_mb_58($_mb_36, [t]);
+      values.val;
+      sampled.val = $_mb_16;
+      sampled.val;
+      $_mb_26(bars, "forEach", [$_mb_19((bar, i) => $_mb_26(bar, "setAttribute", [$_mb_19("width"), $_mb_58($_mb_28("String"), [$_mb_22($_mb_25($_mb_33(values.val, i)) * $_mb_25($_mb_24(400)))])]))]);
+      $_mb_26(labels, "forEach", [$_mb_19((label, i) => {
+        $_mb_55(label, "textContent", $_mb_27($_mb_26($_mb_22($_mb_25($_mb_33(values.val, i)) * $_mb_25($_mb_24(100))), "toFixed", [$_mb_24(1)]), $_mb_19("%")));
+        return $_mb_50();
+      })]);
+      $_mb_55(selected, "textContent", $_mb_58(say, [$_mb_19("待抽样：按当前概率选择"), $_mb_19("Ready: sample from current probabilities")]));
+      return $_mb_50();
+    }) }, { _0: "sample", _1: $_mb_19(() => {
+      const result = $_mb_33($_mb_23([$_mb_19("blue"), $_mb_19("gray"), $_mb_19("dark")]), $_mb_58($_mb_29, [values.val, $_mb_26($_mb_28("Math"), "random", [])]));
+      sampled.val = result;
+      sampled.val;
+      $_mb_55(selected, "textContent", $_mb_27($_mb_58(say, [$_mb_19("本次追加："), $_mb_19("Append this time: ")]), result));
+      return result;
+    }) }, { _0: "stage", _1: $_mb_19((step) => {
+      if ($_mb_30($_mb_57($_mb_31($_mb_53(step, $_mb_24(3))), () => $_mb_31(!$_mb_30(sampled.val))))) {
+        $_mb_26($_mb_48(root, "studio"), "sample", []);
+      }
+      return $_mb_50();
+    }) }, { _0: "explain", _1: $_mb_19((step) => {
+      if ($_mb_30($_mb_31($_mb_53(step, $_mb_24(2))))) {
+        return $_mb_58(say, [$_mb_19(`当前候选被选中的比例：blue ${$_mb_52($_mb_26($_mb_22($_mb_25($_mb_33(values.val, $_mb_24(0))) * $_mb_25($_mb_24(100))), "toFixed", [$_mb_24(1)]))}%、gray ${$_mb_52($_mb_26($_mb_22($_mb_25($_mb_33(values.val, $_mb_24(1))) * $_mb_25($_mb_24(100))), "toFixed", [$_mb_24(1)]))}%、dark ${$_mb_52($_mb_26($_mb_22($_mb_25($_mb_33(values.val, $_mb_24(2))) * $_mb_25($_mb_24(100))), "toFixed", [$_mb_24(1)]))}%；合计 100%（显示值经过四舍五入）。`), $_mb_19(`Current selection probabilities: blue ${$_mb_52($_mb_26($_mb_22($_mb_25($_mb_33(values.val, $_mb_24(0))) * $_mb_25($_mb_24(100))), "toFixed", [$_mb_24(1)]))}%, gray ${$_mb_52($_mb_26($_mb_22($_mb_25($_mb_33(values.val, $_mb_24(1))) * $_mb_25($_mb_24(100))), "toFixed", [$_mb_24(1)]))}%, dark ${$_mb_52($_mb_26($_mb_22($_mb_25($_mb_33(values.val, $_mb_24(2))) * $_mb_25($_mb_24(100))), "toFixed", [$_mb_24(1)]))}%; total 100% before rounding.`)]);
+      }
+      if ($_mb_30($_mb_57($_mb_31($_mb_53(step, $_mb_24(3))), () => sampled.val))) {
+        return $_mb_58(say, [$_mb_19(`这次抽到 ${$_mb_52(sampled.val)}。抽样按当前概率进行；再抽一次可能不同。温度越低越集中，越高越分散。`), $_mb_19(`This draw selected ${$_mb_52(sampled.val)}. Sampling uses the current probabilities; another draw can differ. Lower temperature concentrates them, higher temperature flattens them.`)]);
+      }
+      return $_mb_16;
+    }) }], 5)));
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("autoregressive-feedback")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_58(text, [a, $_mb_24(50), $_mb_24(48), $_mb_58(say, [$_mb_19("已经生成的序列"), $_mb_19("SEQUENCE SO FAR")]), $_mb_24(16), $_mb_32($_mb_17, "muted"), $_mb_19("start"), $_mb_24(650)]);
+    $_mb_26($_mb_23([$_mb_19("The"), $_mb_19("sky"), $_mb_19("is")]), "forEach", [$_mb_19((word, i) => {
+      $_mb_58(rect, [a, $_mb_27($_mb_24(50), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(135)))), $_mb_24(83), $_mb_24(120), $_mb_24(65), $_mb_19("#edf1f6")]);
+      $_mb_58(text, [a, $_mb_27($_mb_24(110), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(135)))), $_mb_24(126), word, $_mb_24(29), $_mb_32($_mb_17, "ink"), $_mb_19("middle")]);
+      return $_mb_50();
+    })]);
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_62(_env, b, $_mb_24(470), $_mb_24(212), $_mb_24(190), $_mb_24(120), $_mb_50());
+    $_mb_58(arrow, [b, $_mb_24(245), $_mb_24(165), $_mb_24(453), $_mb_24(255)]);
+    $_mb_58(text, [b, $_mb_24(550), $_mb_24(380), $_mb_58(say, [$_mb_19("计算下一步"), $_mb_19("Compute the next step")]), $_mb_24(21), $_mb_32($_mb_17, "model"), $_mb_19("middle")]);
+    const d = $_mb_58(stage, [root, $_mb_24(3)]);
+    $_mb_58(rect, [d, $_mb_24(850), $_mb_24(230), $_mb_24(160), $_mb_24(70), $_mb_19("#e6f3ed")]);
+    $_mb_58(text, [d, $_mb_24(930), $_mb_24(277), $_mb_19("blue"), $_mb_24(37), $_mb_32($_mb_17, "output"), $_mb_19("middle"), $_mb_24(650)]);
+    $_mb_58(arrow, [d, $_mb_24(735), $_mb_24(267), $_mb_24(828), $_mb_24(267)]);
+    const e = $_mb_58(stage, [root, $_mb_24(4)]);
+    $_mb_58(rect, [e, $_mb_24(455), $_mb_24(83), $_mb_24(150), $_mb_24(65), $_mb_19("#dceee8")]);
+    $_mb_58(text, [e, $_mb_24(530), $_mb_24(126), $_mb_19("blue"), $_mb_24(29), $_mb_32($_mb_17, "output"), $_mb_19("middle")]);
+    $_mb_58(path, [e, $_mb_19("M930 217 V45 H530 V72"), $_mb_32($_mb_17, "output"), $_mb_24(3)]);
+    $_mb_58(path, [e, $_mb_19("M930 217 V45 H530 V72"), $_mb_32($_mb_17, "output"), $_mb_24(5), $_mb_19("none"), $_mb_18(new $_mb_0([{ _0: "pathLength", _1: $_mb_24(100) }, { _0: "class", _1: $_mb_19("lv-signal") }], 2))]);
+    $_mb_58(text, [e, $_mb_24(785), $_mb_24(28), $_mb_58(say, [$_mb_19("追加，再算下一步"), $_mb_19("Append, then compute again")]), $_mb_24(21), $_mb_32($_mb_17, "output"), $_mb_19("middle")]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("attention-context")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_58(text, [a, $_mb_24(20), $_mb_24(28), $_mb_58(say, [$_mb_19("前文：我买了自行车。周末下雨，想骑它。"), $_mb_19("Context: I bought a bicycle. It may rain; I want to ride it.")]), $_mb_24(23), $_mb_32($_mb_17, "ink"), $_mb_19("start"), $_mb_24(600)]);
+    $_mb_58(text, [a, $_mb_24(20), $_mb_24(64), $_mb_58(say, [$_mb_19("模型把位置的信息写成数值列表；下面只取两组示意。"), $_mb_19("Positions have numerical representations; two toy value lists are shown.")]), $_mb_24(20), $_mb_32($_mb_17, "muted")]);
+    $_mb_26($_mb_23([$_mb_23([$_mb_58(say, [$_mb_19("自行车的信息"), $_mb_19("Bicycle value")]), $_mb_19("[1, 0]")]), $_mb_23([$_mb_58(say, [$_mb_19("天气的信息"), $_mb_19("Weather value")]), $_mb_19("[0, 1]")])]), "forEach", [$_mb_19((row, i) => {
+      $_mb_65(_env$4, a, $_mb_24(25), $_mb_27($_mb_24(100), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(150)))), $_mb_24(280), $_mb_24(123), $_mb_33(row, $_mb_24(0)), $_mb_23([$_mb_33(row, $_mb_24(1))]), $_mb_50());
+      return $_mb_50();
+    })]);
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    const weights = $_mb_23([$_mb_22(0.8), $_mb_22(0.2)]);
+    const weight_labels = $_mb_23([]);
+    const bars = $_mb_23([]);
+    $_mb_26(weights, "forEach", [$_mb_19((w, i) => {
+      $_mb_58(arrow, [b, $_mb_24(318), $_mb_27($_mb_24(165), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(150)))), $_mb_24(478), $_mb_27($_mb_24(165), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(150))))]);
+      $_mb_26(weight_labels, "push", [$_mb_58(text, [b, $_mb_24(405), $_mb_27($_mb_24(131), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(150)))), $_mb_19(`${$_mb_52($_mb_22($_mb_25(w) * $_mb_25($_mb_24(100))))}%`), $_mb_24(32), $_mb_32($_mb_17, "model"), $_mb_19("middle"), $_mb_24(700)])]);
+      $_mb_58(rect, [b, $_mb_24(350), $_mb_27($_mb_24(197), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(150)))), $_mb_24(115), $_mb_24(13), $_mb_19("#ede7f5"), $_mb_19("none"), $_mb_24(2)]);
+      $_mb_26(bars, "push", [$_mb_58(rect, [b, $_mb_24(350), $_mb_27($_mb_24(197), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(150)))), $_mb_22($_mb_25($_mb_24(115)) * $_mb_25(w)), $_mb_24(13), $_mb_32($_mb_17, "model"), $_mb_19("none"), $_mb_24(2)])]);
+      return $_mb_50();
+    })]);
+    const d = $_mb_58(stage, [root, $_mb_24(3)]);
+    $_mb_64(_env$3, d, $_mb_24(505), $_mb_24(100), $_mb_24(570), $_mb_24(270), $_mb_58(say, [$_mb_19("先分别乘，再逐项相加"), $_mb_19("MULTIPLY EACH, THEN ADD ENTRIES")]), $_mb_50());
+    const products = $_mb_23([$_mb_58(text, [d, $_mb_24(525), $_mb_24(176), $_mb_19(""), $_mb_24(25), $_mb_32($_mb_17, "model")]), $_mb_58(text, [d, $_mb_24(525), $_mb_24(228), $_mb_19(""), $_mb_24(25), $_mb_32($_mb_17, "compute")])]);
+    $_mb_58(path, [d, $_mb_19("M525 249 H1053"), $_mb_32($_mb_17, "line"), $_mb_24(1)]);
+    const result = $_mb_58(text, [d, $_mb_24(525), $_mb_24(291), $_mb_19(""), $_mb_24(31), $_mb_32($_mb_17, "output"), $_mb_19("start"), $_mb_24(650)]);
+    $_mb_58(text, [d, $_mb_24(525), $_mb_24(337), $_mb_58(say, [$_mb_19("加权后的信息 → 继续计算下一 Token"), $_mb_19("Combined values → next-token computation")]), $_mb_24(21), $_mb_32($_mb_17, "muted")]);
+    const paint = $_mb_19((p) => {
+      const v_value = $_mb_58($_mb_37, [weights, $_mb_23([$_mb_23([$_mb_24(1), $_mb_24(0)]), $_mb_23([$_mb_24(0), $_mb_24(1)])])]);
+      $_mb_55($_mb_33(products, $_mb_24(0)), "textContent", $_mb_19(`${$_mb_52($_mb_26($_mb_33(weights, $_mb_24(0)), "toFixed", [$_mb_24(1)]))} × [1, 0] = [${$_mb_52($_mb_26($_mb_33(weights, $_mb_24(0)), "toFixed", [$_mb_24(1)]))}, 0]`));
+      $_mb_55($_mb_33(products, $_mb_24(1)), "textContent", $_mb_19(`${$_mb_52($_mb_26($_mb_33(weights, $_mb_24(1)), "toFixed", [$_mb_24(1)]))} × [0, 1] = [0, ${$_mb_52($_mb_26($_mb_33(weights, $_mb_24(1)), "toFixed", [$_mb_24(1)]))}]`));
+      $_mb_26($_mb_33(products, $_mb_24(0)), "setAttribute", [$_mb_19("opacity"), $_mb_30($_mb_31($_mb_25(p) < $_mb_25($_mb_22(0.12)))) ? $_mb_22(0.15) : $_mb_24(1)]);
+      $_mb_26($_mb_33(products, $_mb_24(1)), "setAttribute", [$_mb_19("opacity"), $_mb_30($_mb_31($_mb_25(p) < $_mb_25($_mb_22(0.4)))) ? $_mb_22(0.15) : $_mb_24(1)]);
+      $_mb_55(result, "textContent", $_mb_19(`[${$_mb_52($_mb_26($_mb_33(v_value, $_mb_24(0)), "toFixed", [$_mb_24(2)]))}, ${$_mb_52($_mb_26($_mb_33(v_value, $_mb_24(1)), "toFixed", [$_mb_24(2)]))}]`));
+      $_mb_26(result, "setAttribute", [$_mb_19("opacity"), $_mb_30($_mb_31($_mb_25(p) < $_mb_25($_mb_22(0.75)))) ? $_mb_22(0.15) : $_mb_24(1)]);
+      $_mb_26(weight_labels, "forEach", [$_mb_19((t, i) => {
+        $_mb_55(t, "textContent", $_mb_19(`${$_mb_52($_mb_26($_mb_28("Math"), "round", [$_mb_22($_mb_25($_mb_33(weights, i)) * $_mb_25($_mb_24(100)))]))}%`));
+        $_mb_26($_mb_33(bars, i), "setAttribute", [$_mb_19("width"), $_mb_22($_mb_25($_mb_24(115)) * $_mb_25($_mb_33(weights, i)))]);
+        return $_mb_50();
+      })]);
+      return $_mb_50();
+    });
+    $_mb_55(root, "studio", $_mb_18(new $_mb_0([{ _0: "kind", _1: $_mb_19("attention") }, { _0: "toggle", _1: $_mb_19(() => {
+      $_mb_26(weights, "reverse", []);
+      $_mb_58(paint, [$_mb_24(1)]);
+      return $_mb_50();
+    }) }, { _0: "progress", _1: $_mb_19((step, p) => {
+      if ($_mb_30($_mb_31($_mb_53(step, $_mb_24(3))))) {
+        $_mb_58(paint, [p]);
+      }
+      return $_mb_50();
+    }) }, { _0: "reset", _1: $_mb_19(() => {
+      $_mb_55(weights, $_mb_52($_mb_24(0)), $_mb_22(0.8));
+      $_mb_55(weights, $_mb_52($_mb_24(1)), $_mb_22(0.2));
+      $_mb_58(paint, [$_mb_24(1)]);
+      return $_mb_50();
+    }) }], 4)));
+    $_mb_58(paint, [$_mb_24(1)]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("training-update")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    const left = $_mb_24(72);
+    const top = $_mb_24(60);
+    const width = $_mb_24(530);
+    const height = $_mb_24(285);
+    $_mb_58(path, [a, $_mb_19(`M${$_mb_52(left)} ${$_mb_52(top)} V${$_mb_52($_mb_27(top, height))} H${$_mb_52($_mb_27(left, width))}`), $_mb_32($_mb_17, "line"), $_mb_24(2)]);
+    $_mb_26($_mb_23([$_mb_24(1), $_mb_24(2), $_mb_24(3)]), "forEach", [$_mb_19((x) => {
+      $_mb_58(text, [a, $_mb_27(left, $_mb_22($_mb_25(x) * $_mb_25($_mb_24(145)))), $_mb_27($_mb_27(top, height), $_mb_24(31)), $_mb_58($_mb_28("String"), [x]), $_mb_24(18), $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+      $_mb_58(circle, [a, $_mb_27(left, $_mb_22($_mb_25(x) * $_mb_25($_mb_24(145)))), $_mb_22($_mb_25($_mb_27(top, height)) - $_mb_25($_mb_22($_mb_25($_mb_22($_mb_25($_mb_24(2)) * $_mb_25(x))) * $_mb_25($_mb_24(40))))), $_mb_24(7), $_mb_32($_mb_17, "data")]);
+      $_mb_58(text, [a, $_mb_27($_mb_27(left, $_mb_22($_mb_25(x) * $_mb_25($_mb_24(145)))), $_mb_24(12)), $_mb_22($_mb_25($_mb_22($_mb_25($_mb_27(top, height)) - $_mb_25($_mb_22($_mb_25($_mb_22($_mb_25($_mb_24(2)) * $_mb_25(x))) * $_mb_25($_mb_24(40)))))) - $_mb_25($_mb_24(12))), $_mb_19($_mb_52($_mb_22($_mb_25(x) * $_mb_25($_mb_24(2))))), $_mb_24(20), $_mb_32($_mb_17, "data")]);
+      return $_mb_50();
+    })]);
+    $_mb_26($_mb_23([$_mb_24(0), $_mb_24(2), $_mb_24(4), $_mb_24(6)]), "forEach", [$_mb_19((y) => $_mb_58(text, [a, $_mb_24(58), $_mb_27($_mb_22($_mb_25($_mb_27(top, height)) - $_mb_25($_mb_22($_mb_25(y) * $_mb_25($_mb_24(40))))), $_mb_24(5)), $_mb_58($_mb_28("String"), [y]), $_mb_24(17), $_mb_32($_mb_17, "muted"), $_mb_19("end")]))]);
+    $_mb_58(text, [a, $_mb_24(72), $_mb_24(29), $_mb_58(say, [$_mb_19("总价 y（元）；黄点 = 已知目标"), $_mb_19("Total y; gold points = known targets")]), $_mb_24(21)]);
+    $_mb_58(text, [a, $_mb_24(450), $_mb_24(409), $_mb_58(say, [$_mb_19("件数 x"), $_mb_19("Quantity x")]), $_mb_24(22), $_mb_32($_mb_17, "muted")]);
+    const fitted = $_mb_58(path, [a, $_mb_19(""), $_mb_32($_mb_17, "model"), $_mb_24(5), $_mb_19("none"), $_mb_18(new $_mb_0([{ _0: "class", _1: $_mb_19("st-fit-line") }, { _0: "pathLength", _1: $_mb_24(100) }], 2))]);
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    const residuals = $_mb_26($_mb_23([$_mb_24(1), $_mb_24(2), $_mb_24(3)]), "map", [$_mb_19((x) => $_mb_58(path, [b, $_mb_19(`M${$_mb_52($_mb_27(left, $_mb_22($_mb_25(x) * $_mb_25($_mb_24(145)))))} ${$_mb_52($_mb_22($_mb_25($_mb_27(top, height)) - $_mb_25($_mb_22($_mb_25($_mb_22($_mb_25($_mb_22(0.5)) * $_mb_25(x))) * $_mb_25($_mb_24(40))))))} V${$_mb_52($_mb_22($_mb_25($_mb_27(top, height)) - $_mb_25($_mb_22($_mb_25($_mb_22($_mb_25($_mb_24(2)) * $_mb_25(x))) * $_mb_25($_mb_24(40))))))}`), $_mb_32($_mb_17, "red"), $_mb_24(2), $_mb_19("none"), $_mb_18(new $_mb_0([{ _0: "stroke-dasharray", _1: $_mb_19("5 5") }, { _0: "data-draw", _1: $_mb_19("true") }], 2))]))]);
+    $_mb_58(text, [b, $_mb_24(675), $_mb_24(213), $_mb_58(say, [$_mb_19("红线 = 预测与目标的差距"), $_mb_19("Red lines = prediction errors")]), $_mb_24(22), $_mb_32($_mb_17, "red")]);
+    $_mb_58(text, [b, $_mb_24(675), $_mb_24(249), $_mb_58(say, [$_mb_19("误差平方后取平均"), $_mb_19("Average the squared errors")]), $_mb_24(22), $_mb_32($_mb_17, "ink")]);
+    const error_formula = $_mb_58(text, [b, $_mb_24(675), $_mb_24(284), $_mb_19("(1.5² + 3² + 4.5²) ÷ 3"), $_mb_24(22), $_mb_32($_mb_17, "muted")]);
+    const loss = $_mb_58(text, [b, $_mb_24(675), $_mb_24(324), $_mb_27($_mb_58(say, [$_mb_19("平均平方误差 = "), $_mb_19("MSE = ")]), $_mb_19("10.50")), $_mb_24(26), $_mb_32($_mb_17, "ink")]);
+    const weight = $_mb_58(text, [a, $_mb_24(675), $_mb_24(79), $_mb_27($_mb_58(say, [$_mb_19("单价 w = "), $_mb_19("Unit price w = ")]), $_mb_19("0.50")), $_mb_24(35), $_mb_32($_mb_17, "model"), $_mb_19("start"), $_mb_24(700)]);
+    $_mb_58(text, [a, $_mb_24(675), $_mb_24(123), $_mb_58(say, [$_mb_19("总价 = 件数 × 单价"), $_mb_19("Total = quantity × unit price")]), $_mb_24(24), $_mb_32($_mb_17, "muted")]);
+    const predictions = $_mb_58(text, [a, $_mb_24(675), $_mb_24(165), $_mb_19(""), $_mb_24(22), $_mb_32($_mb_17, "model")]);
+    const w = new $_mb_13($_mb_22(0.5));
+    const update_group = $_mb_58(stage, [root, $_mb_24(3)]);
+    const update_text = $_mb_58(text, [update_group, $_mb_24(675), $_mb_24(382), $_mb_19(""), $_mb_24(24), $_mb_32($_mb_17, "model")]);
+    const from_value = new $_mb_13($_mb_22(0.5));
+    const updates = new $_mb_13($_mb_24(0));
+    const paint = $_mb_19((current) => {
+      $_mb_55(weight, "textContent", $_mb_27($_mb_58(say, [$_mb_19("单价 w = "), $_mb_19("Unit price w = ")]), $_mb_26(current, "toFixed", [$_mb_24(2)])));
+      $_mb_55(loss, "textContent", $_mb_27($_mb_58(say, [$_mb_19("平均平方误差 = "), $_mb_19("MSE = ")]), $_mb_26($_mb_32($_mb_58($_mb_20, [current]), "loss"), "toFixed", [$_mb_24(2)])));
+      $_mb_55(error_formula, "textContent", $_mb_27($_mb_27($_mb_19("("), $_mb_26($_mb_26($_mb_23([$_mb_24(1), $_mb_24(2), $_mb_24(3)]), "map", [$_mb_19((x) => $_mb_27($_mb_26($_mb_22($_mb_25($_mb_22($_mb_25($_mb_24(2)) * $_mb_25(x))) - $_mb_25($_mb_22($_mb_25(current) * $_mb_25(x)))), "toFixed", [$_mb_24(2)]), $_mb_19("²")))]), "join", [$_mb_19(" + ")])), $_mb_19(") ÷ 3")));
+      $_mb_55(predictions, "textContent", $_mb_27($_mb_58(say, [$_mb_19("预测："), $_mb_19("Predictions: ")]), $_mb_26($_mb_26($_mb_23([$_mb_24(1), $_mb_24(2), $_mb_24(3)]), "map", [$_mb_19((x) => $_mb_26($_mb_22($_mb_25(current) * $_mb_25(x)), "toFixed", [$_mb_24(2)]))]), "join", [$_mb_19(" / ")])));
+      $_mb_55(update_text, "textContent", $_mb_19(`${$_mb_52($_mb_26(from_value.val, "toFixed", [$_mb_24(2)]))} + ${$_mb_52($_mb_26($_mb_22($_mb_25(current) - $_mb_25(from_value.val)), "toFixed", [$_mb_24(2)]))} = ${$_mb_52($_mb_26(current, "toFixed", [$_mb_24(2)]))}`));
+      $_mb_26(fitted, "setAttribute", [$_mb_19("d"), $_mb_19(`M${$_mb_52(left)} ${$_mb_52($_mb_27(top, height))} L${$_mb_52($_mb_27(left, $_mb_24(435)))} ${$_mb_52($_mb_22($_mb_25($_mb_27(top, height)) - $_mb_25($_mb_22($_mb_25($_mb_22($_mb_25(current) * $_mb_25($_mb_24(3)))) * $_mb_25($_mb_24(40))))))}`)]);
+      $_mb_26(residuals, "forEach", [$_mb_19((r, i) => $_mb_26(r, "setAttribute", [$_mb_19("d"), $_mb_19(`M${$_mb_52($_mb_27(left, $_mb_22($_mb_25($_mb_27(i, $_mb_24(1))) * $_mb_25($_mb_24(145)))))} ${$_mb_52($_mb_22($_mb_25($_mb_27(top, height)) - $_mb_25($_mb_22($_mb_25($_mb_22($_mb_25(current) * $_mb_25($_mb_27(i, $_mb_24(1))))) * $_mb_25($_mb_24(40))))))} V${$_mb_52($_mb_22($_mb_25($_mb_27(top, height)) - $_mb_25($_mb_22($_mb_25($_mb_22($_mb_25($_mb_24(2)) * $_mb_25($_mb_27(i, $_mb_24(1))))) * $_mb_25($_mb_24(40))))))}`)]))]);
+      return $_mb_50();
+    });
+    $_mb_55(root, "studio", $_mb_18(new $_mb_0([{ _0: "kind", _1: $_mb_19("training") }, { _0: "train", _1: $_mb_19(() => {
+      from_value.val = w.val;
+      from_value.val;
+      w.val = $_mb_32($_mb_58($_mb_20, [w.val]), "next");
+      w.val;
+      updates.val = $_mb_27(updates.val, $_mb_24(1));
+      updates.val;
+      $_mb_58(paint, [w.val]);
+      return $_mb_50();
+    }) }, { _0: "reset", _1: $_mb_19(() => {
+      from_value.val = $_mb_22(0.5);
+      from_value.val;
+      w.val = $_mb_22(0.5);
+      w.val;
+      updates.val = $_mb_24(0);
+      updates.val;
+      $_mb_58(paint, [w.val]);
+      return $_mb_50();
+    }) }, { _0: "stage", _1: $_mb_19((step) => {
+      if ($_mb_30($_mb_57($_mb_31($_mb_53(step, $_mb_24(3))), () => $_mb_31($_mb_53(w.val, $_mb_22(0.5)))))) {
+        $_mb_26($_mb_48(root, "studio"), "train", []);
+      }
+      return $_mb_50();
+    }) }, { _0: "progress", _1: $_mb_19((step, p) => {
+      if ($_mb_30($_mb_31($_mb_53(step, $_mb_24(3))))) {
+        $_mb_58(paint, [$_mb_27(from_value.val, $_mb_22($_mb_25($_mb_22($_mb_25(w.val) - $_mb_25(from_value.val))) * $_mb_25(p)))]);
+      }
+      return $_mb_50();
+    }) }, { _0: "explain", _1: $_mb_19((step) => $_mb_30($_mb_57($_mb_31($_mb_53(step, $_mb_24(3))), () => $_mb_31($_mb_25(updates.val) > $_mb_25($_mb_24(1))))) ? $_mb_58(say, [$_mb_19(`继续调整单价：w = ${$_mb_52($_mb_26(w.val, "toFixed", [$_mb_24(2)]))}，平均平方误差约 ${$_mb_52($_mb_26($_mb_32($_mb_58($_mb_20, [w.val]), "loss"), "toFixed", [$_mb_24(2)]))}。`), $_mb_19(`Continue adjusting unit price: w = ${$_mb_52($_mb_26(w.val, "toFixed", [$_mb_24(2)]))}, mean squared error ≈ ${$_mb_52($_mb_26($_mb_32($_mb_58($_mb_20, [w.val]), "loss"), "toFixed", [$_mb_24(2)]))}.`)]) : $_mb_16) }], 6)));
+    $_mb_26($_mb_32(root, "studio"), "reset", []);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("training-vs-inference")]), "includes", [scene])))) {
+    $_mb_26($_mb_23([$_mb_24(0), $_mb_24(1)]), "forEach", [$_mb_19((i) => {
+      const g = $_mb_58(stage, [root, $_mb_27(i, $_mb_24(1))]);
+      const x = $_mb_27($_mb_24(35), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(555))));
+      $_mb_58(head, [g, x, $_mb_24(25), $_mb_27(i, $_mb_24(1)), $_mb_58(say, [$_mb_30(i) ? $_mb_19("推理：用学到的参数") : $_mb_19("训练：参数会变化"), $_mb_30(i) ? $_mb_19("Inference: use learned weights") : $_mb_19("Training: change weights")])]);
+      $_mb_65(_env$4, g, $_mb_27(x, $_mb_24(5)), $_mb_24(87), $_mb_24(130), $_mb_24(170), $_mb_58(say, [$_mb_19("数据"), $_mb_19("DATA")]), $_mb_23([$_mb_58(say, [$_mb_30(i) ? $_mb_19("当前问题") : $_mb_19("许多例子"), $_mb_30(i) ? $_mb_19("New input") : $_mb_19("Examples")])]), $_mb_50());
+      $_mb_62(_env, g, $_mb_27(x, $_mb_24(210)), $_mb_24(122), $_mb_24(170), $_mb_24(120), $_mb_50());
+      $_mb_58(arrow, [g, $_mb_27(x, $_mb_24(145)), $_mb_24(172), $_mb_27(x, $_mb_24(196)), $_mb_24(172)]);
+      if ($_mb_30($_mb_31(!$_mb_30(i)))) {
+        $_mb_58(path, [g, $_mb_19(`M${$_mb_52($_mb_27(x, $_mb_24(390)))} 260 V335 H${$_mb_52($_mb_27(x, $_mb_24(280)))} V282`), $_mb_32($_mb_17, "model"), $_mb_24(3)]);
+        $_mb_58(text, [g, $_mb_27(x, $_mb_24(260)), $_mb_24(375), $_mb_58(say, [$_mb_19("比较后回传，更新参数"), $_mb_19("Compare, feed back, update")]), $_mb_24(21), $_mb_32($_mb_17, "model"), $_mb_19("middle")]);
+      } else {
+        $_mb_58(arrow, [g, $_mb_27(x, $_mb_24(414)), $_mb_24(180), $_mb_27(x, $_mb_24(470)), $_mb_24(180)]);
+        $_mb_58(text, [g, $_mb_27(x, $_mb_24(465)), $_mb_24(245), $_mb_58(say, [$_mb_19("结果"), $_mb_19("Output")]), $_mb_24(24), $_mb_32($_mb_17, "output"), $_mb_19("middle")]);
+        $_mb_58(text, [g, $_mb_27(x, $_mb_24(260)), $_mb_24(375), $_mb_58(say, [$_mb_19("输入变，参数保持这一版本"), $_mb_19("New input, same model version")]), $_mb_24(21), $_mb_32($_mb_17, "output"), $_mb_19("middle")]);
+      }
+      return $_mb_50();
+    })]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("meeting-workflow")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_64(_env$3, a, $_mb_24(20), $_mb_24(72), $_mb_24(245), $_mb_24(237), $_mb_58(say, [$_mb_19("会议录音"), $_mb_19("MEETING AUDIO")]), $_mb_50());
+    $_mb_66(rect, a, $_mb_24(40), $_mb_24(185), $_mb_24(205), $_mb_24(80), $_mb_50());
+    $_mb_58(text, [a, $_mb_24(40), $_mb_24(275), $_mb_19("00:00 — 01:24"), $_mb_24(18), $_mb_32($_mb_17, "muted")]);
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_65(_env$4, b, $_mb_24(340), $_mb_24(72), $_mb_24(280), $_mb_24(237), $_mb_58(say, [$_mb_19("转录文字"), $_mb_19("TRANSCRIPT")]), $_mb_23([$_mb_58(say, [$_mb_19("小李周四交初稿。"), $_mb_19("Li: draft Thursday.")]), $_mb_58(say, [$_mb_19("小王周五补图。"), $_mb_19("Wang: figures Friday.")]), $_mb_58(say, [$_mb_19("下周一评审。"), $_mb_19("Review on Monday.")])]), $_mb_50());
+    $_mb_58(arrow, [b, $_mb_24(280), $_mb_24(190), $_mb_24(323), $_mb_24(190)]);
+    $_mb_58(text, [b, $_mb_24(300), $_mb_24(350), $_mb_58(say, [$_mb_19("语音识别"), $_mb_19("Speech recognition")]), $_mb_24(20), $_mb_32($_mb_17, "compute"), $_mb_19("middle")]);
+    const d = $_mb_58(stage, [root, $_mb_24(3)]);
+    $_mb_68(_env$6, d, $_mb_24(700), $_mb_24(90), $_mb_24(380), $_mb_23([$_mb_23([$_mb_58(say, [$_mb_19("初稿"), $_mb_19("Draft")]), $_mb_58(say, [$_mb_19("小李"), $_mb_19("Li")]), $_mb_58(say, [$_mb_19("周四"), $_mb_19("Thu")])]), $_mb_23([$_mb_58(say, [$_mb_19("补图"), $_mb_19("Figures")]), $_mb_58(say, [$_mb_19("小王"), $_mb_19("Wang")]), $_mb_58(say, [$_mb_19("周五"), $_mb_19("Fri")])]), $_mb_23([$_mb_58(say, [$_mb_19("评审"), $_mb_19("Review")]), $_mb_58(say, [$_mb_19("未提及"), $_mb_19("Absent")]), $_mb_58(say, [$_mb_19("下周一"), $_mb_19("Mon")])])]));
+    $_mb_58(arrow, [d, $_mb_24(635), $_mb_24(190), $_mb_24(683), $_mb_24(190)]);
+    $_mb_58(text, [d, $_mb_24(852), $_mb_24(291), $_mb_58(say, [$_mb_19("语言模型提取字段"), $_mb_19("Language model extracts fields")]), $_mb_24(20), $_mb_32($_mb_17, "model"), $_mb_19("middle")]);
+    const out = $_mb_58(stage, [root, $_mb_24(4)]);
+    $_mb_58(rect, [out, $_mb_24(700), $_mb_24(331), $_mb_24(380), $_mb_24(58), $_mb_19("#e0efe8"), $_mb_19("none"), $_mb_24(4)]);
+    $_mb_58(text, [out, $_mb_24(890), $_mb_24(367), $_mb_58(say, [$_mb_19("日历 / 任务系统"), $_mb_19("Calendar / task system")]), $_mb_24(24), $_mb_32($_mb_17, "output"), $_mb_19("middle"), $_mb_24(600)]);
+    $_mb_58(arrow, [out, $_mb_24(890), $_mb_24(301), $_mb_24(890), $_mb_24(323)]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("prompt-worked-output")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("meeting-workflow")]), "includes", [scene])))) {
+      $_mb_64(_env$3, a, $_mb_24(25), $_mb_24(86), $_mb_24(290), $_mb_24(220), $_mb_58(say, [$_mb_19("会议录音"), $_mb_19("MEETING AUDIO")]), $_mb_50());
+      $_mb_66(rect, a, $_mb_24(45), $_mb_24(195), $_mb_24(250), $_mb_24(88), $_mb_50());
+      $_mb_58(text, [a, $_mb_24(45), $_mb_24(276), $_mb_19("00:00 — 01:24"), $_mb_24(17), $_mb_32($_mb_17, "muted")]);
+    } else {
+      $_mb_65(_env$4, a, $_mb_24(25), $_mb_24(68), $_mb_24(335), $_mb_24(270), $_mb_58(say, [$_mb_19("原始会议记录"), $_mb_19("MEETING NOTES")]), $_mb_23([$_mb_58(say, [$_mb_19("小李周四交初稿。"), $_mb_19("Li: draft Thursday.")]), $_mb_58(say, [$_mb_19("小王周五补图。"), $_mb_19("Wang: figures Friday.")]), $_mb_58(say, [$_mb_19("下周一评审。"), $_mb_19("Review on Monday.")])]), $_mb_24(0));
+    }
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_58(arrow, [b, $_mb_24(380), $_mb_24(199), $_mb_24(565), $_mb_24(199)]);
+    $_mb_58(text, [b, $_mb_24(470), $_mb_24(158), $_mb_58(say, [$_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("meeting-workflow")]), "includes", [scene]))) ? $_mb_19("转录与整理") : $_mb_19("提取字段"), $_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("meeting-workflow")]), "includes", [scene]))) ? $_mb_19("Transcribe + organize") : $_mb_19("Extract fields")]), $_mb_24(21), $_mb_32($_mb_17, "model"), $_mb_19("middle")]);
+    $_mb_68(_env$6, b, $_mb_24(590), $_mb_24(93), $_mb_24(480), $_mb_23([$_mb_23([$_mb_58(say, [$_mb_19("初稿"), $_mb_19("Draft")]), $_mb_58(say, [$_mb_19("小李"), $_mb_19("Li")]), $_mb_58(say, [$_mb_19("周四"), $_mb_19("Thu")])]), $_mb_23([$_mb_58(say, [$_mb_19("补图"), $_mb_19("Figures")]), $_mb_58(say, [$_mb_19("小王"), $_mb_19("Wang")]), $_mb_58(say, [$_mb_19("周五"), $_mb_19("Fri")])]), $_mb_23([$_mb_58(say, [$_mb_19("评审"), $_mb_19("Review")]), $_mb_58(say, [$_mb_19("未提及"), $_mb_19("Unspecified")]), $_mb_58(say, [$_mb_19("下周一"), $_mb_19("Mon")])])]));
+    if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("meeting-workflow")]), "includes", [scene])))) {
+      const d = $_mb_58(stage, [root, $_mb_24(3)]);
+      $_mb_58(text, [d, $_mb_24(618), $_mb_24(328), $_mb_58(say, [$_mb_19("决定与待办"), $_mb_19("Decisions and tasks")]), $_mb_24(25), $_mb_32($_mb_17, "output")]);
+      const e = $_mb_58(stage, [root, $_mb_24(4)]);
+      $_mb_58(rect, [e, $_mb_24(600), $_mb_24(352), $_mb_24(420), $_mb_24(45), $_mb_19("#e6f3ed")]);
+      $_mb_58(text, [e, $_mb_24(620), $_mb_24(382), $_mb_58(say, [$_mb_19("日历 / 任务系统"), $_mb_19("Calendar / task system")]), $_mb_24(21), $_mb_32($_mb_17, "output")]);
+    }
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("context-tokens")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_58(head, [a, $_mb_24(25), $_mb_24(30), $_mb_24(1), $_mb_58(say, [$_mb_19("输入 Token"), $_mb_19("Input tokens")])]);
+    $_mb_65(_env$4, a, $_mb_24(25), $_mb_24(78), $_mb_24(225), $_mb_24(235), $_mb_58(say, [$_mb_19("应用指令"), $_mb_19("INSTRUCTIONS")]), $_mb_23([$_mb_58(say, [$_mb_19("总结这份材料"), $_mb_19("Summarize the text")])]), $_mb_50());
+    $_mb_65(_env$4, a, $_mb_24(280), $_mb_24(78), $_mb_24(275), $_mb_24(235), $_mb_58(say, [$_mb_19("对话与附带文章"), $_mb_19("CONVERSATION + TEXT")]), $_mb_23([$_mb_58(say, [$_mb_19("之前的消息"), $_mb_19("Earlier messages")]), $_mb_58(say, [$_mb_19("附带的整篇文章"), $_mb_19("The attached article")]), $_mb_58(say, [$_mb_19("工具找到的段落"), $_mb_19("Retrieved passages")])]), $_mb_24(1));
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_58(head, [b, $_mb_24(765), $_mb_24(30), $_mb_24(2), $_mb_58(say, [$_mb_19("输出 Token"), $_mb_19("Output tokens")])]);
+    $_mb_65(_env$4, b, $_mb_24(765), $_mb_24(78), $_mb_24(300), $_mb_24(235), $_mb_58(say, [$_mb_19("生成的摘要"), $_mb_19("GENERATED SUMMARY")]), $_mb_23([$_mb_58(say, [$_mb_19("模型逐步写出"), $_mb_19("Generated step by step")]), $_mb_58(say, [$_mb_19("摘要、代码或回答"), $_mb_19("Summary, code or reply")])]), $_mb_50());
+    $_mb_58(arrow, [b, $_mb_24(579), $_mb_24(191), $_mb_24(742), $_mb_24(191)]);
+    $_mb_58(text, [b, $_mb_24(545), $_mb_24(381), $_mb_58(say, [$_mb_19("当前输入 + 后续生成，使用上下文空间"), $_mb_19("Current input and generated continuation use context space")]), $_mb_24(25), $_mb_32($_mb_17, "ink"), $_mb_19("middle")]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("context-packet")]), "includes", [scene])))) {
+    const labels = $_mb_23([$_mb_23([$_mb_58(say, [$_mb_19("任务说明"), $_mb_19("INSTRUCTIONS")]), $_mb_58(say, [$_mb_19("提取决定和待办"), $_mb_19("Extract decisions and tasks")])]), $_mb_23([$_mb_58(say, [$_mb_19("相关对话"), $_mb_19("CONVERSATION")]), $_mb_58(say, [$_mb_19("使用姓名与明确日期"), $_mb_19("Use names and dates")])]), $_mb_23([$_mb_58(say, [$_mb_19("文件与工具结果"), $_mb_19("FILES + TOOL RESULTS")]), $_mb_58(say, [$_mb_19("会议记录、术语表"), $_mb_19("Transcript and glossary")])])]);
+    $_mb_26(labels, "forEach", [$_mb_19((row, i) => {
+      const g = $_mb_58(stage, [root, $_mb_27(i, $_mb_24(1))]);
+      $_mb_65(_env$4, g, $_mb_24(25), $_mb_27($_mb_24(15), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(133)))), $_mb_24(400), $_mb_24(115), $_mb_33(row, $_mb_24(0)), $_mb_23([$_mb_33(row, $_mb_24(1))]), $_mb_50());
+      return $_mb_50();
+    })]);
+    const d = $_mb_58(stage, [root, $_mb_24(4)]);
+    $_mb_26($_mb_23([$_mb_24(0), $_mb_24(1), $_mb_24(2)]), "forEach", [$_mb_19((i) => $_mb_58(arrow, [d, $_mb_24(444), $_mb_27($_mb_24(72), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(133)))), $_mb_24(625), $_mb_24(205)]))]);
+    $_mb_64(_env$3, d, $_mb_24(650), $_mb_24(70), $_mb_24(420), $_mb_24(290), $_mb_19("MODEL INPUT"), $_mb_50());
+    $_mb_26($_mb_23([$_mb_19("#f8e7ba"), $_mb_19("#d5c9ed"), $_mb_19("#c8e1e7")]), "forEach", [$_mb_19((color, i) => {
+      $_mb_58(rect, [d, $_mb_24(672), $_mb_27($_mb_24(123), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(66)))), $_mb_24(372), $_mb_24(49), color, $_mb_19("none"), $_mb_24(4)]);
+      $_mb_58(text, [d, $_mb_24(690), $_mb_27($_mb_24(155), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(66)))), $_mb_33($_mb_33(labels, i), $_mb_24(1)), $_mb_24(21)]);
+      return $_mb_50();
+    })]);
+    $_mb_58(text, [d, $_mb_24(860), $_mb_24(390), $_mb_58(say, [$_mb_19("为这一次调用组装"), $_mb_19("Assembled for this call")]), $_mb_24(25), $_mb_32($_mb_17, "model"), $_mb_19("middle")]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("rag-retrieval")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_65(_env$4, a, $_mb_24(27), $_mb_24(72), $_mb_24(250), $_mb_24(275), $_mb_58(say, [$_mb_19("问题"), $_mb_19("QUESTION")]), $_mb_23([$_mb_58(say, [$_mb_19("报销最晚什么时候交？"), $_mb_19("Expense deadline?")]), $_mb_58(say, [$_mb_19("相关对话"), $_mb_19("Conversation")])]), $_mb_50());
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_26($_mb_23([$_mb_24(2), $_mb_24(1), $_mb_24(0)]), "forEach", [$_mb_19((i) => $_mb_65(_env$4, b, $_mb_27($_mb_24(368), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(9)))), $_mb_27($_mb_24(64), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(9)))), $_mb_24(270), $_mb_24(270), $_mb_58(say, [$_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("rag-retrieval")]), "includes", [scene]))) ? $_mb_19("公司文档") : $_mb_19("相关资料"), $_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("rag-retrieval")]), "includes", [scene]))) ? $_mb_19("DOCUMENTS") : $_mb_19("MATERIAL")]), $_mb_23([$_mb_58(say, [$_mb_19("报销制度 · 示例"), $_mb_19("Example expense policy")]), $_mb_58(say, [$_mb_19("次月 5 日前提交。"), $_mb_19("Submit by the 5th.")]), $_mb_58(say, [$_mb_19("附带票据与说明。"), $_mb_19("Attach receipts.")])]), $_mb_24(1)))]);
+    $_mb_58(arrow, [b, $_mb_24(291), $_mb_24(205), $_mb_24(353), $_mb_24(205)]);
+    const d = $_mb_58(stage, [root, $_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("context-tokens")]), "includes", [scene]))) ? $_mb_24(2) : $_mb_24(3)]);
+    $_mb_58(rect, [d, $_mb_24(762), $_mb_24(82), $_mb_24(300), $_mb_24(220), $_mb_19("#f0ecf9"), $_mb_19("#c2b4e2"), $_mb_24(6)]);
+    $_mb_58(text, [d, $_mb_24(780), $_mb_24(120), $_mb_58(say, [$_mb_19("本次上下文"), $_mb_19("CURRENT CONTEXT")]), $_mb_24(20), $_mb_32($_mb_17, "model"), $_mb_19("start"), $_mb_24(650)]);
+    $_mb_58(text, [d, $_mb_24(780), $_mb_24(164), $_mb_58(say, [$_mb_19("任务说明"), $_mb_19("Instructions")]), $_mb_24(22)]);
+    $_mb_58(text, [d, $_mb_24(780), $_mb_24(207), $_mb_58(say, [$_mb_19("问题 + 相关片段"), $_mb_19("Question + passages")]), $_mb_24(22)]);
+    $_mb_58(text, [d, $_mb_24(780), $_mb_24(250), $_mb_58(say, [$_mb_19("送入模型"), $_mb_19("Sent to the model")]), $_mb_24(22), $_mb_32($_mb_17, "model")]);
+    $_mb_58(arrow, [d, $_mb_24(665), $_mb_24(205), $_mb_24(744), $_mb_24(205)]);
+    if ($_mb_30($_mb_31(!$_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("context-tokens")]), "includes", [scene])))))) {
+      const out = $_mb_58(stage, [root, $_mb_24(4)]);
+      $_mb_58(rect, [out, $_mb_24(365), $_mb_24(365), $_mb_24(690), $_mb_24(43), $_mb_19("#e6f3ed")]);
+      $_mb_58(text, [out, $_mb_24(382), $_mb_24(394), $_mb_58(say, [$_mb_19("根据制度：请在次月 5 日前提交。"), $_mb_19("From the policy: submit by the fifth of next month.")]), $_mb_24(22), $_mb_32($_mb_17, "output")]);
+    }
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("task-revision-loop"), $_mb_19("coding-example")]), "includes", [scene])))) {
+    $_mb_64(_env$3, root, $_mb_24(25), $_mb_24(30), $_mb_24(625), $_mb_24(355), $_mb_19("sort-prices.js"), $_mb_31(true));
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_58(text, [a, $_mb_24(47), $_mb_24(109), $_mb_19("const prices = [20, 100, 3];"), $_mb_24(25), $_mb_19("#e2d6f4")]);
+    $_mb_58(text, [a, $_mb_24(47), $_mb_24(164), $_mb_19("prices.sort();"), $_mb_24(25), $_mb_19("#f2d18b")]);
+    $_mb_58(text, [a, $_mb_24(47), $_mb_24(203), $_mb_58(say, [$_mb_19("// 默认按字符串顺序"), $_mb_19("// default: string order")]), $_mb_24(19), $_mb_19("#9cb0c8")]);
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_58(rect, [b, $_mb_24(40), $_mb_24(245), $_mb_24(590), $_mb_24(87), $_mb_19("#264b48"), $_mb_19("none"), $_mb_24(4)]);
+    $_mb_58(text, [b, $_mb_24(56), $_mb_24(280), $_mb_19("prices.sort((a, b) => a - b);"), $_mb_24(24), $_mb_19("#a6e1c6")]);
+    $_mb_58(text, [b, $_mb_24(56), $_mb_24(312), $_mb_58(say, [$_mb_19("// 数值升序"), $_mb_19("// ascending numeric order")]), $_mb_24(18), $_mb_19("#9bc2b3")]);
+    const result = $_mb_58($_mb_35, []);
+    $_mb_58(head, [a, $_mb_24(715), $_mb_24(60), $_mb_24(1), $_mb_58(say, [$_mb_19("默认输出"), $_mb_19("Default result")])]);
+    const ordinary = $_mb_58(text, [a, $_mb_24(715), $_mb_24(125), $_mb_26($_mb_28("JSON"), "stringify", [$_mb_32(result, "ordinary")]), $_mb_24(31), $_mb_32($_mb_17, "red"), $_mb_19("start"), $_mb_24(650)]);
+    $_mb_58(head, [b, $_mb_24(715), $_mb_24(245), $_mb_24(2), $_mb_58(say, [$_mb_19("数值输出"), $_mb_19("Numeric result")])]);
+    const numeric = $_mb_58(text, [b, $_mb_24(715), $_mb_24(310), $_mb_26($_mb_28("JSON"), "stringify", [$_mb_32(result, "numeric")]), $_mb_24(31), $_mb_32($_mb_17, "output"), $_mb_19("start"), $_mb_24(650)]);
+    $_mb_58(arrow, [b, $_mb_24(658), $_mb_24(278), $_mb_24(697), $_mb_24(278)]);
+    $_mb_55(root, "studio", $_mb_18(new $_mb_0([{ _0: "kind", _1: $_mb_19("code") }, { _0: "run", _1: $_mb_19(() => {
+      const r = $_mb_58($_mb_35, []);
+      $_mb_55(ordinary, "textContent", $_mb_26($_mb_28("JSON"), "stringify", [$_mb_32(r, "ordinary")]));
+      $_mb_55(numeric, "textContent", $_mb_26($_mb_28("JSON"), "stringify", [$_mb_32(r, "numeric")]));
+      return $_mb_50();
+    }) }], 2)));
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("tool-roundtrip")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_58(text, [a, $_mb_24(25), $_mb_24(29), $_mb_58(say, [$_mb_19("应用提供的工具说明"), $_mb_19("APP-SUPPLIED TOOL DESCRIPTION")]), $_mb_24(19), $_mb_32($_mb_17, "muted")]);
+    $_mb_58(text, [a, $_mb_24(25), $_mb_24(67), $_mb_19("weather(city, day)"), $_mb_24(22), $_mb_32($_mb_17, "model")]);
+    $_mb_58(arrow, [a, $_mb_24(145), $_mb_24(78), $_mb_24(145), $_mb_24(98)]);
+    $_mb_62(_env, a, $_mb_24(30), $_mb_24(145), $_mb_24(200), $_mb_24(130), $_mb_50());
+    $_mb_58(card_label, [a, $_mb_24(150), $_mb_24(353), $_mb_58(say, [$_mb_19("模型"), $_mb_19("Model")])]);
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_64(_env$3, b, $_mb_24(350), $_mb_24(38), $_mb_24(385), $_mb_24(160), $_mb_19("TOOL CALL"), $_mb_31(true));
+    $_mb_58(text, [b, $_mb_24(368), $_mb_24(106), $_mb_19("weather({"), $_mb_24(24), $_mb_19("#d7c9f3")]);
+    $_mb_58(text, [b, $_mb_24(393), $_mb_24(141), $_mb_19("city: \"Hangzhou\", day: \"Sat\""), $_mb_24(20), $_mb_19("#f2d18f")]);
+    $_mb_58(text, [b, $_mb_24(368), $_mb_24(175), $_mb_19("})"), $_mb_24(24), $_mb_19("#d7c9f3")]);
+    $_mb_58(arrow, [b, $_mb_24(250), $_mb_24(200), $_mb_24(335), $_mb_24(130)]);
+    const d = $_mb_58(stage, [root, $_mb_24(3)]);
+    $_mb_58(rect, [d, $_mb_24(855), $_mb_24(127), $_mb_24(195), $_mb_24(130), $_mb_19("#e9f2f7"), $_mb_19("#8db9c9"), $_mb_24(5)]);
+    $_mb_58(circle, [d, $_mb_24(918), $_mb_24(178), $_mb_24(22), $_mb_19("#bed7e0")]);
+    $_mb_58(circle, [d, $_mb_24(943), $_mb_24(165), $_mb_24(30), $_mb_19("#bed7e0")]);
+    $_mb_58(circle, [d, $_mb_24(969), $_mb_24(180), $_mb_24(21), $_mb_19("#bed7e0")]);
+    $_mb_58(path, [d, $_mb_19("M915 216 l-7 14 M943 216 l-7 14 M971 216 l-7 14"), $_mb_32($_mb_17, "compute"), $_mb_24(3)]);
+    $_mb_58(text, [d, $_mb_24(950), $_mb_24(297), $_mb_58(say, [$_mb_19("天气工具"), $_mb_19("Weather tool")]), $_mb_24(24), $_mb_32($_mb_17, "compute"), $_mb_19("middle")]);
+    $_mb_58(arrow, [d, $_mb_24(751), $_mb_24(131), $_mb_24(839), $_mb_24(185)]);
+    const out = $_mb_58(stage, [root, $_mb_24(4)]);
+    $_mb_64(_env$3, out, $_mb_24(350), $_mb_24(252), $_mb_24(385), $_mb_24(135), $_mb_19("TOOL RESULT"), $_mb_31(true));
+    $_mb_58(text, [out, $_mb_24(371), $_mb_24(323), $_mb_19("{ \"condition\": \"rain\" }"), $_mb_24(23), $_mb_19("#a3dbc6")]);
+    $_mb_58(path, [out, $_mb_19("M850 270 L755 313"), $_mb_32($_mb_17, "output"), $_mb_24(2)]);
+    $_mb_58(arrow, [out, $_mb_24(333), $_mb_24(315), $_mb_24(250), $_mb_24(256)]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("gpu-compute-data")]), "includes", [scene])))) {
+    $_mb_61(rect, root, $_mb_24(360), $_mb_24(95), $_mb_24(380), $_mb_24(245));
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_58(text, [a, $_mb_24(55), $_mb_24(75), $_mb_58(say, [$_mb_19("显存：存放数字"), $_mb_19("DEVICE MEMORY")]), $_mb_24(22), $_mb_32($_mb_17, "compute"), $_mb_19("start"), $_mb_24(650)]);
+    $_mb_58(path, [a, $_mb_19("M210 85 H310 V145 H365"), $_mb_32($_mb_17, "compute"), $_mb_24(2)]);
+    $_mb_58(text, [a, $_mb_24(55), $_mb_24(120), $_mb_58(say, [$_mb_19("模型权重与工作数据"), $_mb_19("Weights and working data")]), $_mb_24(20), $_mb_32($_mb_17, "muted")]);
+    $_mb_58(text, [a, $_mb_24(55), $_mb_24(170), $_mb_58(say, [$_mb_19("参数：[5, 4]"), $_mb_19("Weights: [5, 4]")]), $_mb_24(23), $_mb_32($_mb_17, "model")]);
+    $_mb_58(text, [a, $_mb_24(55), $_mb_24(214), $_mb_58(say, [$_mb_19("输入1：[2, 3]"), $_mb_19("Input 1: [2, 3]")]), $_mb_24(23), $_mb_32($_mb_17, "data")]);
+    $_mb_58(text, [a, $_mb_24(55), $_mb_24(254), $_mb_58(say, [$_mb_19("输入2：[1, 4]"), $_mb_19("Input 2: [1, 4]")]), $_mb_24(23), $_mb_32($_mb_17, "data")]);
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_58(path, [b, $_mb_19("M410 155 H485 M410 255 H485 M615 155 H690 M615 255 H690"), $_mb_32($_mb_17, "data"), $_mb_24(5), $_mb_19("none"), $_mb_18(new $_mb_0([{ _0: "class", _1: $_mb_19("st-data-bus") }], 1))]);
+    $_mb_58(text, [b, $_mb_24(55), $_mb_24(335), $_mb_58(say, [$_mb_19("带宽：数据搬运速度"), $_mb_19("Bandwidth: moving data")]), $_mb_24(23), $_mb_19("#a8781c")]);
+    $_mb_58(path, [b, $_mb_19("M280 327 H330 V255 H405"), $_mb_32($_mb_17, "data"), $_mb_24(2)]);
+    const d = $_mb_58(stage, [root, $_mb_24(3)]);
+    $_mb_58(rect, [d, $_mb_24(492), $_mb_24(169), $_mb_24(116), $_mb_24(99), $_mb_19("none"), $_mb_19("#c9f4e4"), $_mb_24(3), $_mb_18(new $_mb_0([{ _0: "stroke-width", _1: $_mb_24(3) }], 1))]);
+    $_mb_58(text, [d, $_mb_24(810), $_mb_24(104), $_mb_58(say, [$_mb_19("计算单元"), $_mb_19("COMPUTE UNITS")]), $_mb_24(22), $_mb_32($_mb_17, "model"), $_mb_19("start"), $_mb_24(650)]);
+    $_mb_58(path, [d, $_mb_19("M800 114 H770 V219 H620"), $_mb_32($_mb_17, "model"), $_mb_24(2)]);
+    $_mb_58(text, [d, $_mb_24(810), $_mb_24(149), $_mb_58(say, [$_mb_19("大量相似运算同时进行"), $_mb_19("Many similar operations at once")]), $_mb_24(20), $_mb_32($_mb_17, "muted")]);
+    const row_a = $_mb_58(text, [d, $_mb_24(810), $_mb_24(233), $_mb_19("2×5 + 3×4 = 22"), $_mb_24(23), $_mb_32($_mb_17, "model")]);
+    const row_b = $_mb_58(text, [d, $_mb_24(810), $_mb_24(285), $_mb_19("1×5 + 4×4 = 21"), $_mb_24(23), $_mb_32($_mb_17, "compute")]);
+    $_mb_58(text, [d, $_mb_24(810), $_mb_24(335), $_mb_58(say, [$_mb_19("两行互不依赖，可以同时算。"), $_mb_19("Independent rows can run together.")]), $_mb_24(17), $_mb_32($_mb_17, "muted")]);
+    $_mb_58(text, [d, $_mb_24(550), $_mb_24(402), $_mb_58(say, [$_mb_19("CPU：程序控制　GPU / TPU：加速大量计算"), $_mb_19("CPU: program control; GPU / TPU: accelerate many computations")]), $_mb_24(22), $_mb_32($_mb_17, "ink"), $_mb_19("middle"), $_mb_24(650)]);
+    $_mb_55(root, "studio", $_mb_18(new $_mb_0([{ _0: "progress", _1: $_mb_19((step, p) => {
+      if ($_mb_30($_mb_31(!$_mb_53(step, $_mb_24(3))))) {
+        return $_mb_50();
+      }
+      $_mb_55(row_a, "textContent", $_mb_27($_mb_19("2×5 + 3×4 = "), $_mb_30($_mb_31($_mb_25(p) > $_mb_25($_mb_22(0.65)))) ? $_mb_58($_mb_28("String"), [$_mb_27($_mb_22($_mb_25($_mb_24(2)) * $_mb_25($_mb_24(5))), $_mb_22($_mb_25($_mb_24(3)) * $_mb_25($_mb_24(4))))]) : $_mb_19("?")));
+      $_mb_55(row_b, "textContent", $_mb_27($_mb_19("1×5 + 4×4 = "), $_mb_30($_mb_31($_mb_25(p) > $_mb_25($_mb_22(0.65)))) ? $_mb_58($_mb_28("String"), [$_mb_27($_mb_22($_mb_25($_mb_24(1)) * $_mb_25($_mb_24(5))), $_mb_22($_mb_25($_mb_24(4)) * $_mb_25($_mb_24(4))))]) : $_mb_19("?")));
+      return $_mb_50();
+    }) }], 1)));
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("weight-memory-arithmetic")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_58(head, [a, $_mb_24(30), $_mb_24(36), $_mb_24(1), $_mb_58(say, [$_mb_19("FP16：每个数 16 bit = 2 字节"), $_mb_19("FP16: 16 bits = 2 bytes per value")])]);
+    $_mb_58(text, [a, $_mb_24(30), $_mb_24(112), $_mb_19("16"), $_mb_24(76), $_mb_32($_mb_17, "model"), $_mb_19("start"), $_mb_24(750)]);
+    $_mb_58(text, [a, $_mb_24(135), $_mb_24(110), $_mb_19("GB"), $_mb_24(30), $_mb_32($_mb_17, "muted")]);
+    $_mb_58(rect, [a, $_mb_24(30), $_mb_24(145), $_mb_24(650), $_mb_24(65), $_mb_32($_mb_17, "model"), $_mb_19("none"), $_mb_24(4), $_mb_18(new $_mb_0([{ _0: "class", _1: $_mb_19("st-quantity") }], 1))]);
+    $_mb_58(text, [a, $_mb_24(35), $_mb_24(249), $_mb_58(say, [$_mb_19("80 亿个数 × 2 字节 = 160 亿字节"), $_mb_19("8 billion values × 2 bytes = 16 billion bytes")]), $_mb_24(24)]);
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_58(head, [b, $_mb_24(30), $_mb_24(300), $_mb_24(2), $_mb_19("4 bit")]);
+    $_mb_58(rect, [b, $_mb_24(30), $_mb_24(324), $_mb_22(162.5), $_mb_24(50), $_mb_32($_mb_17, "compute"), $_mb_19("none"), $_mb_24(4), $_mb_18(new $_mb_0([{ _0: "class", _1: $_mb_19("st-quantity") }], 1))]);
+    $_mb_58(text, [b, $_mb_24(220), $_mb_24(362), $_mb_19("4 GB"), $_mb_24(40), $_mb_32($_mb_17, "compute"), $_mb_19("start"), $_mb_24(700)]);
+    const d = $_mb_58(stage, [root, $_mb_24(3)]);
+    $_mb_58(path, [d, $_mb_19("M745 30 V384"), $_mb_32($_mb_17, "line"), $_mb_24(1)]);
+    $_mb_58(text, [d, $_mb_24(790), $_mb_24(76), $_mb_58(say, [$_mb_19("运行时还会使用"), $_mb_19("ALSO AT RUNTIME")]), $_mb_24(22), $_mb_32($_mb_17, "muted"), $_mb_19("start"), $_mb_24(650)]);
+    $_mb_26($_mb_23([$_mb_58(say, [$_mb_19("KV 缓存"), $_mb_19("KV cache")]), $_mb_58(say, [$_mb_19("临时计算数据"), $_mb_19("Intermediate data")]), $_mb_58(say, [$_mb_19("运行时工作区"), $_mb_19("Runtime workspace")])]), "forEach", [$_mb_19((label, i) => {
+      $_mb_58(rect, [d, $_mb_24(790), $_mb_27($_mb_24(120), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(77)))), $_mb_24(248), $_mb_24(50), $_mb_33($_mb_23([$_mb_19("#e6eef7"), $_mb_19("#eee8f8"), $_mb_19("#e6f3ec")]), i), $_mb_19("none"), $_mb_24(4)]);
+      $_mb_58(text, [d, $_mb_24(810), $_mb_27($_mb_24(153), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(77)))), label, $_mb_24(23)]);
+      return $_mb_50();
+    })]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("factory-input-output")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_58(text, [a, $_mb_24(40), $_mb_24(40), $_mb_58(say, [$_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("cluster-engine-path")]), "includes", [scene]))) ? $_mb_19("Kubernetes：安排运行位置") : $_mb_19("电力、散热、网络"), $_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("cluster-engine-path")]), "includes", [scene]))) ? $_mb_19("Kubernetes: place service instances") : $_mb_19("Power, cooling, networking")]), $_mb_24(26), $_mb_32($_mb_17, "ink"), $_mb_19("start"), $_mb_24(650)]);
+    $_mb_58(path, [a, $_mb_19("M70 66 H1020"), $_mb_32($_mb_17, "line"), $_mb_24(2)]);
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_26($_mb_23([$_mb_24(0), $_mb_24(1), $_mb_24(2), $_mb_24(3)]), "forEach", [$_mb_19((i) => {
+      $_mb_63(_env$2, b, $_mb_27($_mb_24(70), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(250)))), $_mb_24(120), $_mb_24(140), $_mb_24(215), $_mb_19(`NODE ${$_mb_52($_mb_27(i, $_mb_24(1)))}`));
+      $_mb_58(path, [b, $_mb_19(`M${$_mb_52($_mb_27($_mb_24(140), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(250)))))} 71 V105`), $_mb_32($_mb_17, "compute"), $_mb_24(2)]);
+      return $_mb_50();
+    })]);
+    const d = $_mb_58(stage, [root, $_mb_24(3)]);
+    $_mb_26($_mb_23([$_mb_24(0), $_mb_24(1), $_mb_24(2), $_mb_24(3)]), "forEach", [$_mb_19((i) => {
+      $_mb_58(rect, [d, $_mb_27($_mb_24(89), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(250)))), $_mb_24(135), $_mb_24(102), $_mb_24(31), $_mb_19("#9584c9"), $_mb_19("none"), $_mb_24(2)]);
+      $_mb_58(text, [d, $_mb_27($_mb_24(140), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(250)))), $_mb_24(157), $_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("factory-input-output")]), "includes", [scene]))) ? $_mb_19("MODEL") : $_mb_19("ENGINE"), $_mb_24(15), $_mb_19("#fff"), $_mb_19("middle"), $_mb_24(650)]);
+      return $_mb_50();
+    })]);
+    const out = $_mb_58(stage, [root, $_mb_24(4)]);
+    $_mb_58(path, [out, $_mb_19("M140 367 V396 H890 V367"), $_mb_32($_mb_17, "output"), $_mb_24(3)]);
+    $_mb_58(text, [out, $_mb_24(515), $_mb_24(390), $_mb_58(say, [$_mb_19("请求与生成结果，在服务之间流动"), $_mb_19("Requests and generated results flow through services")]), $_mb_24(23), $_mb_32($_mb_17, "output"), $_mb_19("middle")]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("parallel-vs-replicas")]), "includes", [scene])))) {
+    $_mb_26($_mb_23([$_mb_24(0), $_mb_24(1)]), "forEach", [$_mb_19((i) => {
+      const g = $_mb_58(stage, [root, $_mb_27(i, $_mb_24(1))]);
+      const x = $_mb_27($_mb_24(35), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(555))));
+      $_mb_58(head, [g, x, $_mb_24(28), $_mb_27(i, $_mb_24(1)), $_mb_58(say, [$_mb_30(i) ? $_mb_19("多副本") : $_mb_19("模型并行"), $_mb_30(i) ? $_mb_19("Replicas") : $_mb_19("Model parallelism")])]);
+      $_mb_61(rect, g, $_mb_27(x, $_mb_24(15)), $_mb_24(155), $_mb_24(185), $_mb_24(145));
+      $_mb_61(rect, g, $_mb_27(x, $_mb_24(300)), $_mb_24(155), $_mb_24(185), $_mb_24(145));
+      if ($_mb_30($_mb_31(!$_mb_30(i)))) {
+        $_mb_58(rect, [g, $_mb_27(x, $_mb_24(45)), $_mb_24(113), $_mb_24(125), $_mb_24(35), $_mb_19("#b8a7dc")]);
+        $_mb_58(text, [g, $_mb_27(x, $_mb_24(108)), $_mb_24(137), $_mb_58(say, [$_mb_19("半份模型"), $_mb_19("½ MODEL")]), $_mb_24(17), $_mb_32($_mb_17, "model"), $_mb_19("middle"), $_mb_24(650)]);
+        $_mb_58(rect, [g, $_mb_27(x, $_mb_24(330)), $_mb_24(113), $_mb_24(125), $_mb_24(35), $_mb_19("#8f7dbb")]);
+        $_mb_58(text, [g, $_mb_27(x, $_mb_24(393)), $_mb_24(137), $_mb_58(say, [$_mb_19("半份模型"), $_mb_19("½ MODEL")]), $_mb_24(17), $_mb_19("#fff"), $_mb_19("middle"), $_mb_24(650)]);
+        $_mb_58(arrow, [g, $_mb_27(x, $_mb_24(213)), $_mb_24(227), $_mb_27(x, $_mb_24(285)), $_mb_24(227)]);
+        $_mb_58(text, [g, $_mb_27(x, $_mb_24(250)), $_mb_24(367), $_mb_58(say, [$_mb_19("一个模型，设备间交换数据"), $_mb_19("One model, devices exchange data")]), $_mb_24(22), $_mb_32($_mb_17, "ink"), $_mb_19("middle")]);
+      } else {
+        $_mb_26($_mb_23([$_mb_24(0), $_mb_24(1)]), "forEach", [$_mb_19((k) => {
+          $_mb_58(text, [g, $_mb_27($_mb_27(x, $_mb_24(105)), $_mb_22($_mb_25(k) * $_mb_25($_mb_24(285)))), $_mb_24(71), $_mb_58(say, [$_mb_19(`请求 ${$_mb_52($_mb_33($_mb_19("AB"), k))}`), $_mb_19(`Request ${$_mb_52($_mb_33($_mb_19("AB"), k))}`)]), $_mb_24(21), $_mb_32($_mb_17, "compute"), $_mb_19("middle")]);
+          $_mb_58(arrow, [g, $_mb_27($_mb_27(x, $_mb_24(105)), $_mb_22($_mb_25(k) * $_mb_25($_mb_24(285)))), $_mb_24(80), $_mb_27($_mb_27(x, $_mb_24(105)), $_mb_22($_mb_25(k) * $_mb_25($_mb_24(285)))), $_mb_24(101)]);
+          $_mb_58(rect, [g, $_mb_27($_mb_27(x, $_mb_24(35)), $_mb_22($_mb_25(k) * $_mb_25($_mb_24(285)))), $_mb_24(108), $_mb_24(140), $_mb_24(40), $_mb_19("#b7a7d9")]);
+          $_mb_58(text, [g, $_mb_27($_mb_27(x, $_mb_24(105)), $_mb_22($_mb_25(k) * $_mb_25($_mb_24(285)))), $_mb_24(136), $_mb_58(say, [$_mb_19("完整模型"), $_mb_19("FULL MODEL")]), $_mb_24(19), $_mb_32($_mb_17, "model"), $_mb_19("middle"), $_mb_24(650)]);
+          return $_mb_50();
+        })]);
+        $_mb_58(text, [g, $_mb_27(x, $_mb_24(250)), $_mb_24(367), $_mb_58(say, [$_mb_19("两份实例，各接一个请求"), $_mb_19("Two instances, separate requests")]), $_mb_24(22), $_mb_32($_mb_17, "ink"), $_mb_19("middle")]);
+      }
+      return $_mb_50();
+    })]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("token-interval-arithmetic")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_58(text, [a, $_mb_24(28), $_mb_24(28), $_mb_58(say, [$_mb_19("先数 3 个 Token：只有 2 个间隔"), $_mb_19("First count three tokens: only two gaps")]), $_mb_24(24), $_mb_32($_mb_17, "ink"), $_mb_19("start"), $_mb_24(650)]);
+    $_mb_26($_mb_23([$_mb_24(0), $_mb_24(1), $_mb_24(2)]), "forEach", [$_mb_19((i) => {
+      $_mb_58(circle, [a, $_mb_27($_mb_24(90), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(220)))), $_mb_24(81), $_mb_24(17), $_mb_30(i) ? $_mb_32($_mb_17, "compute") : $_mb_32($_mb_17, "data")]);
+      $_mb_58(text, [a, $_mb_27($_mb_24(90), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(220)))), $_mb_24(123), $_mb_58($_mb_28("String"), [$_mb_27(i, $_mb_24(1))]), $_mb_24(20), $_mb_32($_mb_17, "ink"), $_mb_19("middle")]);
+      if ($_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_24(2))))) {
+        $_mb_58(path, [a, $_mb_19(`M${$_mb_52($_mb_27($_mb_24(116), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(220)))))} 81 h168`), $_mb_32($_mb_17, "line"), $_mb_24(2)]);
+        $_mb_58(text, [a, $_mb_27($_mb_24(200), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(220)))), $_mb_24(65), $_mb_19("20 ms"), $_mb_24(21), $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+      }
+      return $_mb_50();
+    })]);
+    $_mb_58(text, [a, $_mb_24(680), $_mb_24(85), $_mb_19("20 ms = 0.020 s"), $_mb_24(28), $_mb_32($_mb_17, "model")]);
+    let _tmp = $_mb_24(0);
+    while (true) {
+      const i = _tmp;
+      if ($_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_24(101))))) {
+        $_mb_58(rect, [a, $_mb_27($_mb_24(35), $_mb_22($_mb_25(i) * $_mb_25($_mb_22(9.8)))), $_mb_24(164), $_mb_24(4), $_mb_24(35), $_mb_30(i) ? $_mb_19("#7faec0") : $_mb_32($_mb_17, "data"), $_mb_19("none"), $_mb_24(1)]);
+        if ($_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_24(100))))) {
+          $_mb_58(path, [a, $_mb_19(`M${$_mb_52($_mb_27($_mb_24(40), $_mb_22($_mb_25(i) * $_mb_25($_mb_22(9.8)))))} 209 h4.8`), $_mb_32($_mb_17, "line"), $_mb_24(1)]);
+        }
+        _tmp = $_mb_22($_mb_25(i) + 1);
+        continue;
+      } else {
+        break;
+      }
+    }
+    $_mb_58(text, [a, $_mb_24(40), $_mb_24(252), $_mb_58(say, [$_mb_19("101 个 Token → 100 个间隔"), $_mb_19("101 tokens → 100 gaps")]), $_mb_24(31), $_mb_32($_mb_17, "ink"), $_mb_19("start"), $_mb_24(650)]);
+    $_mb_58(text, [a, $_mb_24(620), $_mb_24(252), $_mb_19("100 × 0.020 s = 2 s"), $_mb_24(28), $_mb_32($_mb_17, "model")]);
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_58(path, [b, $_mb_19("M40 281 H1060"), $_mb_32($_mb_17, "line"), $_mb_24(1)]);
+    $_mb_58(text, [b, $_mb_24(40), $_mb_24(321), $_mb_58(say, [$_mb_19("只算首个之后"), $_mb_19("After the first token only")]), $_mb_24(22), $_mb_32($_mb_17, "compute")]);
+    $_mb_58(text, [b, $_mb_24(40), $_mb_24(377), $_mb_19("100 ÷ 2 = 50 Token/s"), $_mb_24(34), $_mb_32($_mb_17, "compute"), $_mb_19("start"), $_mb_24(700)]);
+    $_mb_58(text, [b, $_mb_24(570), $_mb_24(321), $_mb_58(say, [$_mb_19("全程包括首个之前的 0.8 秒"), $_mb_19("Whole request, including 0.8 s initial wait")]), $_mb_24(21), $_mb_32($_mb_17, "output")]);
+    $_mb_58(text, [b, $_mb_24(570), $_mb_24(377), $_mb_19("101 ÷ 2.8 ≈ 36 Token/s"), $_mb_24(32), $_mb_32($_mb_17, "output"), $_mb_19("start"), $_mb_24(650)]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("diffusion-steps")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_58(text, [a, $_mb_24(20), $_mb_24(27), $_mb_58(say, [$_mb_19("文字条件：街边咖啡店，绿色遮阳篷。"), $_mb_19("Text condition: a street-side café with a green awning.")]), $_mb_24(23), $_mb_32($_mb_17, "model"), $_mb_19("start"), $_mb_24(600)]);
+    $_mb_58(rect, [a, $_mb_24(20), $_mb_24(90), $_mb_24(210), $_mb_24(210), $_mb_19("#dfe7eb"), $_mb_19("#c5d1df"), $_mb_24(4)]);
+    let _tmp = $_mb_24(0);
+    while (true) {
+      const r = _tmp;
+      if ($_mb_30($_mb_31($_mb_25(r) < $_mb_25($_mb_24(6))))) {
+        let _tmp$2 = $_mb_24(0);
+        while (true) {
+          const k = _tmp$2;
+          if ($_mb_30($_mb_31($_mb_25(k) < $_mb_25($_mb_24(6))))) {
+            const v_value = $_mb_30($_mb_57($_mb_31($_mb_53(r, $_mb_24(2))), () => $_mb_31($_mb_53(k, $_mb_24(2))))) ? $_mb_24(153) : $_mb_22($_mb_38($_mb_25($_mb_22($_mb_25($_mb_27($_mb_27($_mb_22($_mb_25(r) * $_mb_25($_mb_24(73))), $_mb_22($_mb_25(k) * $_mb_25($_mb_24(137)))), $_mb_24(19))) * $_mb_25($_mb_24(41)))), $_mb_25($_mb_24(251))));
+            $_mb_58(rect, [a, $_mb_27($_mb_24(23), $_mb_22($_mb_25(k) * $_mb_25($_mb_24(34)))), $_mb_27($_mb_24(93), $_mb_22($_mb_25(r) * $_mb_25($_mb_24(34)))), $_mb_24(32), $_mb_24(32), $_mb_19(`rgb(${$_mb_52(v_value)},${$_mb_52(v_value)},${$_mb_52(v_value)})`), $_mb_30($_mb_57($_mb_31($_mb_53(r, $_mb_24(2))), () => $_mb_31($_mb_53(k, $_mb_24(2))))) ? $_mb_32($_mb_17, "data") : $_mb_19("none"), $_mb_24(1), $_mb_18(new $_mb_0([{ _0: "stroke-width", _1: $_mb_24(3) }], 1))]);
+            _tmp$2 = $_mb_22($_mb_25(k) + 1);
+            continue;
+          } else {
+            break;
+          }
+        }
+        _tmp = $_mb_22($_mb_25(r) + 1);
+        continue;
+      } else {
+        break;
+      }
+    }
+    $_mb_58(text, [a, $_mb_24(125), $_mb_24(335), $_mb_58(say, [$_mb_19("当前噪声状态"), $_mb_19("Current noisy state")]), $_mb_24(22), $_mb_32($_mb_17, "ink"), $_mb_19("middle"), $_mb_24(600)]);
+    $_mb_58(text, [a, $_mb_24(125), $_mb_24(365), $_mb_58(say, [$_mb_19("黄框一格：0.60"), $_mb_19("Gold-outlined cell: 0.60")]), $_mb_24(19), $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_58(rect, [b, $_mb_24(350), $_mb_24(117), $_mb_24(210), $_mb_24(151), $_mb_19("#e6dff3"), $_mb_19("#b9a8d9"), $_mb_24(5)]);
+    $_mb_58(text, [b, $_mb_24(455), $_mb_24(153), $_mb_58(say, [$_mb_19("训练好的模型"), $_mb_19("Trained model")]), $_mb_24(24), $_mb_32($_mb_17, "model"), $_mb_19("middle"), $_mb_24(650)]);
+    $_mb_58(text, [b, $_mb_24(455), $_mb_24(195), $_mb_58(say, [$_mb_19("预测当前更新"), $_mb_19("Predict an update")]), $_mb_24(22), $_mb_32($_mb_17, "ink"), $_mb_19("middle")]);
+    $_mb_58(text, [b, $_mb_24(455), $_mb_24(238), $_mb_58(say, [$_mb_19("示例：调整 −0.20"), $_mb_19("Toy update: −0.20")]), $_mb_24(20), $_mb_32($_mb_17, "model"), $_mb_19("middle")]);
+    $_mb_58(text, [b, $_mb_24(455), $_mb_24(306), $_mb_58(say, [$_mb_19("训练：图像加噪 → 学更新"), $_mb_19("Train: add noise → learn updates")]), $_mb_24(18), $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+    $_mb_58(arrow, [b, $_mb_24(245), $_mb_24(190), $_mb_24(335), $_mb_24(190)]);
+    $_mb_58(path, [b, $_mb_19("M455 44 V100"), $_mb_32($_mb_17, "model"), $_mb_24(2)]);
+    $_mb_58(text, [b, $_mb_24(585), $_mb_24(75), $_mb_58(say, [$_mb_19("当前第几步"), $_mb_19("Current step")]), $_mb_24(20), $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+    $_mb_58(path, [b, $_mb_19("M585 82 L535 110"), $_mb_32($_mb_17, "line"), $_mb_24(2)]);
+    const d = $_mb_58(stage, [root, $_mb_24(3)]);
+    $_mb_58(rect, [d, $_mb_24(650), $_mb_24(106), $_mb_24(170), $_mb_24(170), $_mb_19("#dfe7eb"), $_mb_19("#c5d1df"), $_mb_24(4)]);
+    const tracked = new $_mb_13($_mb_50());
+    let _tmp$2 = $_mb_24(0);
+    while (true) {
+      const r = _tmp$2;
+      if ($_mb_30($_mb_31($_mb_25(r) < $_mb_25($_mb_24(6))))) {
+        let _tmp$3 = $_mb_24(0);
+        while (true) {
+          const k = _tmp$3;
+          if ($_mb_30($_mb_31($_mb_25(k) < $_mb_25($_mb_24(6))))) {
+            const square = $_mb_58(rect, [d, $_mb_27($_mb_24(656), $_mb_22($_mb_25(k) * $_mb_25($_mb_24(27)))), $_mb_27($_mb_24(112), $_mb_22($_mb_25(r) * $_mb_25($_mb_24(27)))), $_mb_24(24), $_mb_24(24), $_mb_33($_mb_23([$_mb_19("#b2c9cf"), $_mb_19("#94b4bf"), $_mb_19("#dac7a8"), $_mb_19("#9ebdaa")]), $_mb_22($_mb_38($_mb_25($_mb_27($_mb_22($_mb_25(r) * $_mb_25($_mb_24(3))), $_mb_22($_mb_25(k) * $_mb_25($_mb_24(5))))), $_mb_25($_mb_24(4))))), $_mb_30($_mb_57($_mb_31($_mb_53(r, $_mb_24(2))), () => $_mb_31($_mb_53(k, $_mb_24(2))))) ? $_mb_32($_mb_17, "data") : $_mb_19("none"), $_mb_24(1), $_mb_18(new $_mb_0([{ _0: "stroke-width", _1: $_mb_24(3) }], 1))]);
+            if ($_mb_30($_mb_57($_mb_31($_mb_53(r, $_mb_24(2))), () => $_mb_31($_mb_53(k, $_mb_24(2)))))) {
+              tracked.val = square;
+              tracked.val;
+            }
+            _tmp$3 = $_mb_22($_mb_25(k) + 1);
+            continue;
+          } else {
+            break;
+          }
+        }
+        _tmp$2 = $_mb_22($_mb_25(r) + 1);
+        continue;
+      } else {
+        break;
+      }
+    }
+    $_mb_58(arrow, [d, $_mb_24(575), $_mb_24(190), $_mb_24(635), $_mb_24(190)]);
+    $_mb_58(text, [d, $_mb_24(735), $_mb_24(310), $_mb_58(say, [$_mb_19("更新后的数值状态"), $_mb_19("Updated numerical state")]), $_mb_24(21), $_mb_32($_mb_17, "ink"), $_mb_19("middle"), $_mb_24(600)]);
+    const cell = $_mb_58(text, [d, $_mb_24(735), $_mb_24(345), $_mb_19("0.60 − 0.20 = 0.40"), $_mb_24(22), $_mb_32($_mb_17, "output"), $_mb_19("middle")]);
+    $_mb_58(path, [d, $_mb_19("M735 358 V397 H125 V378"), $_mb_32($_mb_17, "output"), $_mb_24(2)]);
+    $_mb_58(text, [d, $_mb_24(420), $_mb_24(389), $_mb_58(say, [$_mb_19("新状态送回同一个模型，再做一步。"), $_mb_19("Feed the new state into the same model again.")]), $_mb_24(21), $_mb_32($_mb_17, "output"), $_mb_19("middle")]);
+    const out = $_mb_58(stage, [root, $_mb_24(4)]);
+    $_mb_58(arrow, [out, $_mb_24(835), $_mb_24(190), $_mb_24(895), $_mb_24(190)]);
+    $_mb_58(text, [out, $_mb_24(865), $_mb_24(140), $_mb_58(say, [$_mb_19("解码"), $_mb_19("Decode")]), $_mb_24(20), $_mb_32($_mb_17, "compute"), $_mb_19("middle")]);
+    $_mb_67(_env$5, out, $_mb_24(910), $_mb_24(106), $_mb_24(170), $_mb_24(170));
+    $_mb_58(text, [out, $_mb_24(995), $_mb_24(310), $_mb_58(say, [$_mb_19("可显示的像素图像"), $_mb_19("Visible pixel image")]), $_mb_24(20), $_mb_32($_mb_17, "ink"), $_mb_19("middle"), $_mb_24(600)]);
+    $_mb_58(text, [out, $_mb_24(995), $_mb_24(345), $_mb_58(say, [$_mb_19("多轮后再转换"), $_mb_19("Convert after iterations")]), $_mb_24(18), $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+    $_mb_55(root, "studio", $_mb_18(new $_mb_0([{ _0: "progress", _1: $_mb_19((step, p) => {
+      if ($_mb_30($_mb_31($_mb_53(step, $_mb_24(3))))) {
+        $_mb_55(cell, "textContent", $_mb_19(`0.60 − ${$_mb_52($_mb_26($_mb_22($_mb_25(p) * $_mb_25($_mb_22(0.2))), "toFixed", [$_mb_24(2)]))} = ${$_mb_52($_mb_26($_mb_22($_mb_25($_mb_22(0.6)) - $_mb_25($_mb_22($_mb_25(p) * $_mb_25($_mb_22(0.2))))), "toFixed", [$_mb_24(2)]))}`));
+        const v_value = $_mb_26($_mb_28("Math"), "round", [$_mb_22($_mb_25($_mb_22($_mb_25($_mb_22(0.6)) - $_mb_25($_mb_22($_mb_25(p) * $_mb_25($_mb_22(0.2)))))) * $_mb_25($_mb_24(255)))]);
+        $_mb_26(tracked.val, "setAttribute", [$_mb_19("fill"), $_mb_19(`rgb(${$_mb_52(v_value)},${$_mb_52(v_value)},${$_mb_52(v_value)})`)]);
+      }
+      return $_mb_50();
+    }) }], 1)));
+    $_mb_26($_mb_32(root, "studio"), "progress", [$_mb_24(3), $_mb_24(1)]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("creative-workflow")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_65(_env$4, a, $_mb_24(20), $_mb_24(65), $_mb_24(220), $_mb_24(270), $_mb_58(say, [$_mb_19("15 秒文稿"), $_mb_19("15-SECOND SCRIPT")]), $_mb_23([$_mb_58(say, [$_mb_19("街边的咖啡店"), $_mb_19("A street-side café")]), $_mb_58(say, [$_mb_19("镜头慢慢推进"), $_mb_19("A slow camera move")]), $_mb_58(say, [$_mb_19("一句简短旁白"), $_mb_19("A short narration")])]), $_mb_50());
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_26($_mb_23([$_mb_24(0), $_mb_24(1), $_mb_24(2)]), "forEach", [$_mb_19((i) => {
+      const x = $_mb_27($_mb_24(290), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(200))));
+      const picture = $_mb_67(_env$5, b, x, $_mb_24(68), $_mb_24(180), $_mb_24(166));
+      $_mb_26(picture, "setAttribute", [$_mb_19("viewBox"), $_mb_19(`${$_mb_52($_mb_22($_mb_25(i) * $_mb_25($_mb_24(9))))} ${$_mb_52($_mb_22($_mb_25(i) * $_mb_25($_mb_24(6))))} ${$_mb_52($_mb_22($_mb_25($_mb_24(240)) - $_mb_25($_mb_22($_mb_25(i) * $_mb_25($_mb_24(18))))))} ${$_mb_52($_mb_22($_mb_25($_mb_24(210)) - $_mb_25($_mb_22($_mb_25(i) * $_mb_25($_mb_24(16))))))}`)]);
+      $_mb_58(text, [b, $_mb_27(x, $_mb_24(90)), $_mb_24(251), $_mb_19(`00:${$_mb_52($_mb_26($_mb_58($_mb_28("String"), [$_mb_22($_mb_25(i) * $_mb_25($_mb_24(5)))]), "padStart", [$_mb_24(2), $_mb_19("0")]))}`), $_mb_24(18), $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+      return $_mb_50();
+    })]);
+    const d = $_mb_58(stage, [root, $_mb_24(3)]);
+    $_mb_66(rect, d, $_mb_24(300), $_mb_24(314), $_mb_24(570), $_mb_24(50), $_mb_32($_mb_17, "model"));
+    $_mb_58(text, [d, $_mb_24(910), $_mb_24(324), $_mb_58(say, [$_mb_19("旁白"), $_mb_19("Narration")]), $_mb_24(22), $_mb_32($_mb_17, "model")]);
+    const out = $_mb_58(stage, [root, $_mb_24(4)]);
+    $_mb_58(rect, [out, $_mb_24(290), $_mb_24(365), $_mb_24(705), $_mb_24(30), $_mb_19("#cadce6")]);
+    $_mb_58(path, [out, $_mb_19("M305 355 V405 M620 355 V405 M985 355 V405"), $_mb_32($_mb_17, "ink"), $_mb_24(2)]);
+    $_mb_58(text, [out, $_mb_24(1020), $_mb_24(391), $_mb_58(say, [$_mb_19("导出"), $_mb_19("Export")]), $_mb_24(21), $_mb_32($_mb_17, "output")]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("industry-value-map")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_58(head, [a, $_mb_24(20), $_mb_24(30), $_mb_24(1), $_mb_58(say, [$_mb_19("硬件与设施"), $_mb_19("Hardware / facilities")])]);
+    $_mb_61(rect, a, $_mb_24(45), $_mb_24(95), $_mb_24(200), $_mb_24(145));
+    $_mb_63(_env$2, a, $_mb_24(62), $_mb_24(282), $_mb_24(135), $_mb_24(95), $_mb_19("COMPUTE"));
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_58(head, [b, $_mb_24(420), $_mb_24(30), $_mb_24(2), $_mb_58(say, [$_mb_19("模型与服务"), $_mb_19("Models / services")])]);
+    $_mb_62(_env, b, $_mb_24(455), $_mb_24(90), $_mb_24(200), $_mb_24(120), $_mb_50());
+    $_mb_58(arrow, [b, $_mb_24(260), $_mb_24(165), $_mb_24(428), $_mb_24(165)]);
+    const d = $_mb_58(stage, [root, $_mb_24(3)]);
+    $_mb_64(_env$3, d, $_mb_24(420), $_mb_24(282), $_mb_24(315), $_mb_24(103), $_mb_19("ENGINES / TOOLS"), $_mb_31(true));
+    $_mb_58(text, [d, $_mb_24(440), $_mb_24(351), $_mb_19("engine · API · harness"), $_mb_24(22), $_mb_19("#cbbde5")]);
+    const out = $_mb_58(stage, [root, $_mb_24(4)]);
+    $_mb_58(head, [out, $_mb_24(855), $_mb_24(30), $_mb_24(4), $_mb_58(say, [$_mb_19("应用"), $_mb_19("Applications")])]);
+    $_mb_64(_env$3, out, $_mb_24(825), $_mb_24(128), $_mb_24(255), $_mb_24(194), $_mb_19("DOMAIN WORK"), $_mb_50());
+    $_mb_58(text, [out, $_mb_24(847), $_mb_24(201), $_mb_58(say, [$_mb_19("代码 · 内容 · 科研"), $_mb_19("Code · content · science")]), $_mb_24(18)]);
+    $_mb_58(text, [out, $_mb_24(847), $_mb_24(250), $_mb_58(say, [$_mb_19("连接到实际工作"), $_mb_19("Connect to real work")]), $_mb_24(20), $_mb_32($_mb_17, "output")]);
+    $_mb_58(arrow, [out, $_mb_24(738), $_mb_24(169), $_mb_24(810), $_mb_24(169)]);
+    $_mb_58(arrow, [out, $_mb_24(752), $_mb_24(330), $_mb_24(812), $_mb_24(291)]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("api-vs-selfhosting")]), "includes", [scene])))) {
+    $_mb_26($_mb_23([$_mb_24(0), $_mb_24(1)]), "forEach", [$_mb_19((i) => {
+      const g = $_mb_58(stage, [root, $_mb_27(i, $_mb_24(1))]);
+      const y = $_mb_27($_mb_24(35), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(200))));
+      $_mb_58(head, [g, $_mb_24(25), $_mb_27(y, $_mb_24(22)), $_mb_27(i, $_mb_24(1)), $_mb_58(say, [$_mb_30(i) ? $_mb_19("自行运行") : $_mb_19("调用模型 API"), $_mb_30(i) ? $_mb_19("Operate the model") : $_mb_19("Call a model API")])]);
+      $_mb_64(_env$3, g, $_mb_24(30), $_mb_27(y, $_mb_24(48)), $_mb_24(210), $_mb_24(115), $_mb_19("APPLICATION"), $_mb_50());
+      $_mb_58(text, [g, $_mb_24(46), $_mb_27(y, $_mb_24(119)), $_mb_58(say, [$_mb_19("发送请求"), $_mb_19("Send request")]), $_mb_24(22)]);
+      $_mb_58(arrow, [g, $_mb_24(256), $_mb_27(y, $_mb_24(105)), $_mb_24(403), $_mb_27(y, $_mb_24(105))]);
+      if ($_mb_30(i)) {
+        $_mb_58(rect, [g, $_mb_24(425), $_mb_27(y, $_mb_24(53)), $_mb_24(300), $_mb_24(103), $_mb_19("#e5edf6"), $_mb_19("#9aafc4"), $_mb_24(4)]);
+        $_mb_58(text, [g, $_mb_24(448), $_mb_27(y, $_mb_24(93)), $_mb_19("Engine + weights"), $_mb_24(25), $_mb_32($_mb_17, "compute")]);
+        $_mb_58(text, [g, $_mb_24(448), $_mb_27(y, $_mb_24(127)), $_mb_58(say, [$_mb_19("自己的服务"), $_mb_19("Your model service")]), $_mb_24(20), $_mb_32($_mb_17, "muted")]);
+      } else {
+        $_mb_58(rect, [g, $_mb_24(425), $_mb_27(y, $_mb_24(53)), $_mb_24(300), $_mb_24(103), $_mb_19("#ece6f7"), $_mb_19("#bdafdc"), $_mb_24(4)]);
+        $_mb_58(text, [g, $_mb_24(448), $_mb_27(y, $_mb_24(93)), $_mb_19("Model API"), $_mb_24(27), $_mb_32($_mb_17, "model")]);
+        $_mb_58(text, [g, $_mb_24(448), $_mb_27(y, $_mb_24(127)), $_mb_58(say, [$_mb_19("服务方运行模型"), $_mb_19("Provider operates the model")]), $_mb_24(20), $_mb_32($_mb_17, "muted")]);
+      }
+      $_mb_58(arrow, [g, $_mb_24(742), $_mb_27(y, $_mb_24(105)), $_mb_24(864), $_mb_27(y, $_mb_24(105))]);
+      $_mb_61(rect, g, $_mb_24(890), $_mb_27(y, $_mb_24(48)), $_mb_24(170), $_mb_24(115));
+      return $_mb_50();
+    })]);
+    return $_mb_31(true);
+  }
+  if ($_mb_30($_mb_51($_mb_26($_mb_23([$_mb_19("protein-structure")]), "includes", [scene])))) {
+    const a = $_mb_58(stage, [root, $_mb_24(1)]);
+    $_mb_58(text, [a, $_mb_24(25), $_mb_24(50), $_mb_58(say, [$_mb_19("氨基酸序列"), $_mb_19("AMINO-ACID SEQUENCE")]), $_mb_24(18), $_mb_32($_mb_17, "muted"), $_mb_19("start"), $_mb_24(650)]);
+    $_mb_26($_mb_23([$_mb_19("M"), $_mb_19("A"), $_mb_19("K"), $_mb_19("L"), $_mb_19("V"), $_mb_19("F")]), "forEach", [$_mb_19((letter, i) => {
+      $_mb_58(rect, [a, $_mb_27($_mb_24(25), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(61)))), $_mb_24(94), $_mb_24(49), $_mb_24(62), $_mb_33($_mb_23([$_mb_19("#e5d9f5"), $_mb_19("#f4e4be"), $_mb_19("#d7e9e5")]), $_mb_22($_mb_38($_mb_25(i), $_mb_25($_mb_24(3))))), $_mb_19("none"), $_mb_24(5)]);
+      $_mb_58(text, [a, $_mb_27($_mb_24(49), $_mb_22($_mb_25(i) * $_mb_25($_mb_24(61)))), $_mb_24(136), letter, $_mb_24(29), $_mb_32($_mb_17, "ink"), $_mb_19("middle"), $_mb_24(650)]);
+      return $_mb_50();
+    })]);
+    const b = $_mb_58(stage, [root, $_mb_24(2)]);
+    $_mb_58(text, [b, $_mb_24(210), $_mb_24(266), $_mb_19("AlphaFold"), $_mb_24(35), $_mb_32($_mb_17, "model"), $_mb_19("middle"), $_mb_24(650)]);
+    $_mb_58(arrow, [b, $_mb_24(400), $_mb_24(215), $_mb_24(523), $_mb_24(215)]);
+    const d = $_mb_58(stage, [root, $_mb_24(3)]);
+    const points = $_mb_23([]);
+    let _tmp = $_mb_24(0);
+    while (true) {
+      const i = _tmp;
+      if ($_mb_30($_mb_31($_mb_25(i) < $_mb_25($_mb_24(180))))) {
+        const t = $_mb_22($_mb_25($_mb_22($_mb_25($_mb_22($_mb_25(i) / $_mb_25($_mb_24(179)))) * $_mb_25($_mb_32($_mb_28("Math"), "PI")))) * $_mb_25($_mb_24(5)));
+        const x = $_mb_27($_mb_27($_mb_24(785), $_mb_22($_mb_25($_mb_26($_mb_28("Math"), "cos", [t])) * $_mb_25($_mb_22($_mb_25($_mb_24(132)) - $_mb_25($_mb_22($_mb_25($_mb_24(45)) * $_mb_25($_mb_26($_mb_28("Math"), "sin", [$_mb_22($_mb_25(t) * $_mb_25($_mb_22(0.4)))])))))))), $_mb_22($_mb_25($_mb_26($_mb_28("Math"), "sin", [$_mb_22($_mb_25(t) * $_mb_25($_mb_22(0.5)))])) * $_mb_25($_mb_24(45))));
+        const y = $_mb_27($_mb_27($_mb_24(202), $_mb_22($_mb_25($_mb_26($_mb_28("Math"), "sin", [t])) * $_mb_25($_mb_24(96)))), $_mb_22($_mb_25($_mb_26($_mb_28("Math"), "cos", [$_mb_22($_mb_25(t) * $_mb_25($_mb_22(0.5)))])) * $_mb_25($_mb_24(38))));
+        $_mb_26(points, "push", [$_mb_19(`${$_mb_52($_mb_30(i) ? $_mb_19("L") : $_mb_19("M"))}${$_mb_52($_mb_26(x, "toFixed", [$_mb_24(1)]))} ${$_mb_52($_mb_26(y, "toFixed", [$_mb_24(1)]))}`)]);
+        _tmp = $_mb_22($_mb_25(i) + 1);
+        continue;
+      } else {
+        break;
+      }
+    }
+    $_mb_58(path, [d, $_mb_26(points, "join", [$_mb_19(" ")]), $_mb_32($_mb_17, "model"), $_mb_24(8), $_mb_19("none"), $_mb_18(new $_mb_0([{ _0: "class", _1: $_mb_19("st-protein") }, { _0: "pathLength", _1: $_mb_24(100) }], 2))]);
+    $_mb_58(text, [d, $_mb_24(790), $_mb_24(358), $_mb_58(say, [$_mb_19("同一条链，在空间中排列"), $_mb_19("The same chain, arranged in space")]), $_mb_24(24), $_mb_32($_mb_17, "ink"), $_mb_19("middle"), $_mb_24(600)]);
+    $_mb_58(text, [d, $_mb_24(790), $_mb_24(396), $_mb_58(say, [$_mb_19("曲线示意形状；不是折叠过程动画。"), $_mb_19("A shape illustration, not a folding simulation.")]), $_mb_24(20), $_mb_32($_mb_17, "muted"), $_mb_19("middle")]);
+    return $_mb_31(true);
+  }
+  $_mb_26($_mb_32(root, "classList"), "remove", [$_mb_19("studio-svg")]);
+  return $_mb_31(false);
+}
+function $_mb_70(diagram, locale, advance, arg_3) {
+  const before = $_mb_21(arg_3, () => $_mb_19(() => $_mb_50()));
+  const study = $_mb_32(diagram, "studio");
+  if ($_mb_30($_mb_31(!$_mb_30($_mb_32(study, "kind"))))) {
+    return $_mb_16;
+  }
+  const en = $_mb_31($_mb_53(locale, $_mb_19("en")));
+  const root = $_mb_26($_mb_28("document"), "createElement", [$_mb_19("span")]);
+  $_mb_55(root, "className", $_mb_19("studio-controls"));
+  const button = $_mb_19((label, run) => {
+    const b = $_mb_26($_mb_28("document"), "createElement", [$_mb_19("button")]);
+    $_mb_55(b, "type", $_mb_19("button"));
+    $_mb_55(b, "textContent", label);
+    $_mb_26(b, "addEventListener", [$_mb_19("click"), $_mb_19(() => {
+      $_mb_58(before, []);
+      $_mb_58(run, []);
+      return $_mb_50();
+    })]);
+    $_mb_26(root, "append", [b]);
+    return $_mb_50();
+  });
+  if ($_mb_30($_mb_31($_mb_53($_mb_32(study, "kind"), $_mb_19("sampling"))))) {
+    const label = $_mb_26($_mb_28("document"), "createElement", [$_mb_19("label")]);
+    $_mb_55(label, "textContent", $_mb_30(en) ? $_mb_19("Temperature ") : $_mb_19("温度 "));
+    const input = $_mb_26($_mb_28("document"), "createElement", [$_mb_19("input")]);
+    $_mb_55(input, "type", $_mb_19("range"));
+    $_mb_55(input, "min", $_mb_19("0.5"));
+    $_mb_55(input, "max", $_mb_19("2"));
+    $_mb_55(input, "step", $_mb_19("0.1"));
+    $_mb_55(input, "value", $_mb_19("1"));
+    $_mb_26(input, "setAttribute", [$_mb_19("aria-label"), $_mb_30(en) ? $_mb_19("Temperature") : $_mb_19("温度")]);
+    const number = $_mb_26($_mb_28("document"), "createElement", [$_mb_19("output")]);
+    $_mb_55(number, "textContent", $_mb_19("1.0"));
+    $_mb_26(input, "addEventListener", [$_mb_19("input"), $_mb_19(() => {
+      $_mb_58(before, []);
+      $_mb_55(number, "textContent", $_mb_26($_mb_58($_mb_28("Number"), [$_mb_32(input, "value")]), "toFixed", [$_mb_24(1)]));
+      $_mb_26(study, "temperature", [$_mb_58($_mb_28("Number"), [$_mb_32(input, "value")])]);
+      $_mb_58(advance, [$_mb_24(2)]);
+      return $_mb_50();
+    })]);
+    $_mb_26(label, "append", [input, number]);
+    $_mb_26(root, "append", [label]);
+    $_mb_58(button, [$_mb_30(en) ? $_mb_19("Sample a token") : $_mb_19("抽样一个 Token"), $_mb_19(() => {
+      $_mb_26(study, "sample", []);
+      $_mb_58(advance, [$_mb_24(3)]);
+      return $_mb_50();
+    })]);
+    $_mb_55(root, "reset", $_mb_19(() => {
+      $_mb_55(input, "value", $_mb_19("1"));
+      $_mb_55(number, "textContent", $_mb_19("1.0"));
+      $_mb_26(study, "temperature", [$_mb_24(1)]);
+      return $_mb_50();
+    }));
+  } else {
+    if ($_mb_30($_mb_31($_mb_53($_mb_32(study, "kind"), $_mb_19("training"))))) {
+      $_mb_58(button, [$_mb_30(en) ? $_mb_19("Train one more step") : $_mb_19("再训练一步"), $_mb_19(() => {
+        $_mb_26(study, "train", []);
+        $_mb_58(advance, [$_mb_24(3)]);
+        return $_mb_50();
+      })]);
+      $_mb_55(root, "reset", $_mb_19(() => $_mb_26(study, "reset", [])));
+    } else {
+      if ($_mb_30($_mb_31($_mb_53($_mb_32(study, "kind"), $_mb_19("code"))))) {
+        $_mb_58(button, [$_mb_30(en) ? $_mb_19("Run the example") : $_mb_19("运行这段示例"), $_mb_19(() => {
+          $_mb_26(study, "run", []);
+          $_mb_58(advance, [$_mb_24(2)]);
+          return $_mb_50();
+        })]);
+      } else {
+        if ($_mb_30($_mb_31($_mb_53($_mb_32(study, "kind"), $_mb_19("attention"))))) {
+          $_mb_58(button, [$_mb_30(en) ? $_mb_19("Swap the weights") : $_mb_19("交换权重"), $_mb_19(() => {
+            $_mb_26(study, "toggle", []);
+            $_mb_58(advance, [$_mb_24(3)]);
+            return $_mb_50();
+          })]);
+          $_mb_55(root, "reset", $_mb_19(() => $_mb_26(study, "reset", [])));
+        } else {
+          if ($_mb_30($_mb_31($_mb_53($_mb_32(study, "kind"), $_mb_19("weather"))))) {
+            const label = $_mb_26($_mb_28("document"), "createElement", [$_mb_19("label")]);
+            $_mb_55(label, "textContent", $_mb_30(en) ? $_mb_19("Tool result ") : $_mb_19("工具结果 "));
+            const select = $_mb_26($_mb_28("document"), "createElement", [$_mb_19("select")]);
+            $_mb_26(select, "setAttribute", [$_mb_19("aria-label"), $_mb_30(en) ? $_mb_19("Weather result") : $_mb_19("天气结果")]);
+            $_mb_26($_mb_23([$_mb_23([$_mb_19("rain"), $_mb_30(en) ? $_mb_19("Rain") : $_mb_19("下雨")]), $_mb_23([$_mb_19("clear"), $_mb_30(en) ? $_mb_19("Clear") : $_mb_19("晴天")])]), "forEach", [$_mb_19((arg_0) => {
+              const v_value = $_mb_32(arg_0, "0");
+              const t = $_mb_32(arg_0, "1");
+              const o = $_mb_26($_mb_28("document"), "createElement", [$_mb_19("option")]);
+              $_mb_55(o, "value", v_value);
+              $_mb_55(o, "textContent", t);
+              $_mb_26(select, "append", [o]);
+              return $_mb_50();
+            })]);
+            $_mb_26(select, "addEventListener", [$_mb_19("change"), $_mb_19(() => {
+              $_mb_58(before, []);
+              $_mb_26(study, "set", [$_mb_31($_mb_53($_mb_32(select, "value"), $_mb_19("rain")))]);
+              $_mb_58(advance, [$_mb_24(4)]);
+              return $_mb_50();
+            })]);
+            $_mb_26(label, "append", [select]);
+            $_mb_26(root, "append", [label]);
+            $_mb_55(root, "reset", $_mb_19(() => {
+              $_mb_55(select, "value", $_mb_19("rain"));
+              $_mb_26(study, "reset", []);
+              return $_mb_50();
+            }));
+          } else {
+            if ($_mb_30($_mb_31($_mb_53($_mb_32(study, "kind"), $_mb_19("batching"))))) {
+              const count = $_mb_26($_mb_28("document"), "createElement", [$_mb_19("output")]);
+              $_mb_26(count, "setAttribute", [$_mb_19("aria-live"), $_mb_19("polite")]);
+              $_mb_55(study, "onRound", $_mb_19((tick) => {
+                $_mb_55(count, "textContent", $_mb_30(en) ? $_mb_19(`Round ${$_mb_52(tick)} / 7`) : $_mb_19(`第 ${$_mb_52(tick)} / 7 轮`));
+                return $_mb_50();
+              }));
+              $_mb_26(study, "onRound", [$_mb_24(0)]);
+              $_mb_58(button, [$_mb_30(en) ? $_mb_19("Compute one round") : $_mb_19("计算一轮"), $_mb_19(() => {
+                const tick = $_mb_26(study, "next", []);
+                $_mb_58(advance, [$_mb_30($_mb_31($_mb_25(tick) >= $_mb_25($_mb_24(7)))) ? $_mb_24(3) : $_mb_24(2)]);
+                return $_mb_50();
+              })]);
+              $_mb_26(root, "append", [count]);
+              $_mb_55(root, "reset", $_mb_19(() => $_mb_26(study, "reset", [])));
+            }
+          }
+        }
+      }
+    }
+  }
+  return root;
+}
+function $_mb_71() {
+  return $_mb_18(new $_mb_0([{ _0: "render", _1: $_mb_19($_mb_69) }, { _0: "controls", _1: $_mb_19($_mb_70) }, { _0: "probabilities", _1: $_mb_36 }, { _0: "choose", _1: $_mb_29 }, { _0: "trainingStep", _1: $_mb_20 }, { _0: "sortExample", _1: $_mb_35 }, { _0: "scheduling", _1: $_mb_19($_mb_60) }, { _0: "weekendChoice", _1: $_mb_34 }, { _0: "weightedMix", _1: $_mb_37 }], 9));
+}
+const api = $_mb_71();
+if (typeof window !== "undefined") window.LunaStudio = api;
+if (typeof module !== "undefined") module.exports = api;
 })();

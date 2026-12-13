@@ -102,7 +102,7 @@ names and aggregate infrastructure state can still be private.
 Run from the repository root, without installing anything:
 
 ```sh
-node --test docs-site/admin-report.test.mjs docs-site/guide-diagnostics.test.mjs extensions/vscode/*.test.mjs
+node --test docs-site/admin-report.test.mjs docs-site/guide-diagnostics.test.mjs && (cd extensions/vscode && npm test)
 node --check docs-site/admin-report.js
 node --check docs-site/admin.js
 ```
@@ -116,7 +116,7 @@ and failure, language changes and download refusal. Fetch responses and browser
 interfaces are fixtures. No socket listener, external request, provider,
 dependency installation or Moon invocation is used.
 
-The broader `node --test docs-site/*.test.mjs extensions/vscode/*.test.mjs`
+The broader `node --test docs-site/*.test.mjs && (cd extensions/vscode && npm test)`
 run also encounters an existing coursebook source-digest failure for
 `README.mbt.md`. The same failure was reproduced on the exact unchanged R544
 baseline. The published source ledger is retained unchanged rather than being

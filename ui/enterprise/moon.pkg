@@ -1,4 +1,5 @@
 import {
+  "vectie/lunanexa/ui/web_api" @web,
   "vectie/lunanexa/ui/controls",
   "vectie/lunanexa/commercial",
   "vectie/lunanexa/commercial/integrations" @commercial_integrations,

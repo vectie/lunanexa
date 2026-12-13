@@ -1,0 +1,6 @@
+import {
+  "moonbit-community/rabbita/js",
+  "vectie/lunanexa/ui/web_api" @web,
+}
+
+supported_targets = "js"

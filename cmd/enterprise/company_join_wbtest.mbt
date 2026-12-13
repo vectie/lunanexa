@@ -1,29 +1,43 @@
 ///|
-extern "js" fn mock_company_join_fetch(
-  status : Int32,
-  body : String,
-) -> (Bool) -> String =
-  #| (status, body) => {
-  #|   const previous = globalThis.fetch;
-  #|   const calls = [];
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const target = new URL(url);
-  #|     if (target.origin !== "https://company-join-fixture.invalid") return previous(url, options);
-  #|     const {signal} = options;
-  #|     calls.push([options.method, target.pathname, JSON.parse(options.body).invitation_secret, Boolean(signal)]);
-  #|     const stall = () => new Promise((_, reject) => {
-  #|       const abort = () => reject(new Error("fixture request aborted"));
-  #|       if (!signal || signal.aborted) abort();
-  #|       else signal.addEventListener("abort", abort, {once: true});
-  #|     });
-  #|     if (status === 0) return stall();
-  #|     return {ok: status < 400, status, text: () => body === "" ? stall() : Promise.resolve(body)};
-  #|   };
-  #|   return restore => {
-  #|     if (restore) globalThis.fetch = previous;
-  #|     return JSON.stringify(calls);
-  #|   };
-  #| }
+fn mock_company_join_fetch(status : Int32, body : String) -> (Bool) -> String {
+  let restore = @fixture.save(["fetch"])
+  let calls : Array[@js.Value] = []
+
+  fn fetch(url : String, options : @js.Value) -> @js.Value {
+    let target = @web.url(url)
+    let route = @web.field(target, "pathname")
+    let verb = @web.field(options, "method")
+    let signal = @web.opt(options, "signal")
+    let bounded = @web.exists(signal)
+    guard @web.field(target, "origin") == "https://company-join-fixture.invalid" else {
+      return @fixture.reject("invalid fixture origin")
+    }
+    calls.push(
+      @web.as_array([
+        @web.value(verb),
+        @web.value(route),
+        @web.get(@fixture.body(options), "invitation_secret"),
+        @web.value(bounded),
+      ]),
+    )
+    if status == 0 {
+      return @fixture.wait_abort(signal)
+    }
+    let reply = @fixture.reply(status, body)
+    if body == "" {
+      reply.set_with_string("text", () => @fixture.wait_abort(signal))
+    }
+    reply
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  fn read(finished : Bool) -> String {
+    if finished {
+      restore()
+    }
+    @web.stringify(@web.as_array(calls))
+  }
+  read
+}
 
 ///|
 fn company_join_fixture() -> (AppModel, String, Json, Json) {

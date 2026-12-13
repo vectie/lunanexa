@@ -1,0 +1,13 @@
+import {
+  "vectie/lunanexa/docs-site/src/host",
+  "vectie/lunanexa/docs-site/src/values",
+  "vectie/lunanexa/ui/web_api" @web,
+}
+
+supported_targets = "js"
+
+pkgtype(kind: "executable")
+
+options(
+  link: { "js": { "format": "iife" } },
+)

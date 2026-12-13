@@ -1,0 +1,323 @@
+----
+import {
+  "moonbitlang/async@0.22.11",
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+fn get(row : Json, key : String, default_value : Json) -> Json {
+  if row is Object(fields) {
+    fields.get(key).unwrap_or(default_value)
+  } else {
+    default_value
+  }
+}
+
+///|
+fn text(row : Json, key : String, default_value : String) -> String {
+  if get(row, key, Json::null()) is String(s) {
+    s
+  } else {
+    default_value
+  }
+}
+
+///|
+fn need(row : Json, key : String) -> String raise {
+  let value = text(row, key, "")
+  guard value != "" && !value.contains("\n") && !value.contains("\r") else {
+    fail("Missing or invalid " + key)
+  }
+  value
+}
+
+///|
+fn checked_nodes(manifest : Json) -> Array[Json] raise {
+  guard manifest is { "nodes": Array(nodes), .. } && !nodes.is_empty() else {
+    fail("No nodes")
+  }
+  let ids : Map[String, Json] = Map([])
+  for node in nodes {
+    let id = need(node, "id")
+    guard id != "." &&
+      id != ".." &&
+      !ids.contains(id) &&
+      id.all(c => c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '-' | '.')) else {
+      fail("Invalid or duplicate node id " + id)
+    }
+    ids[id] = node
+  }
+  for id, node in ids {
+    let peer = text(node, "fabricPeer", "")
+    let address = text(node, "fabricAddress", "")
+    if peer == "" && address == "" {
+      guard text(node, "fabricInterface", "") == "" else {
+        fail("Missing fabric address for " + id)
+      }
+      continue
+    }
+    guard peer != id &&
+      address != "" &&
+      ids.get(peer) is Some(other) &&
+      text(other, "fabricPeer", "") == id else {
+      fail("Incomplete or one-way fabric pair for " + id)
+    }
+  }
+  nodes
+}
+
+///|
+fn template(body : String, fields : Map[String, String]) -> String raise {
+  let mut result = body
+  for key, value in fields {
+    result = result.replace_all(old="${" + key + "}", new=value)
+  }
+  guard !result.contains("${") else {
+    fail("Template placeholder without a value")
+  }
+  result
+}
+
+///|
+fn copy_optional(
+  target : Map[String, Json],
+  source : Json,
+  entries : Array[(String, String)],
+) -> Unit {
+  for (key, dest) in entries {
+    let value = text(source, key, "")
+    if value != "" {
+      target[dest] = Json::string(value)
+    }
+  }
+}
+
+///|
+fn inventory(node : Json, names : Json) -> Json raise {
+  let memory = get(node, "memoryTotalMib", 124608)
+  let classes : Array[String] = @json.from_json(
+    get(node, "dataClasses", ["Confidential"]),
+  )
+  let labels : Map[String, Json] = {
+    "lunanexa.data-classes": Json::string(classes.join(",")),
+    "lunanexa.gpu.model": get(node, "gpuModel", "NVIDIA GB10"),
+    "lunanexa.gpu.driver": get(node, "gpuDriver", "580.178.04"),
+    "lunanexa.gpu.compute-capability": get(node, "computeCapability", "12.1"),
+  }
+  copy_optional(labels, node, [
+    ("usagePool", "lunanexa.io/usage-pool"),
+    ("region", "lunanexa.io/region"),
+    ("fabricPeer", "lunanexa.io/cx7-peer"),
+    ("fabricAddress", "lunanexa.io/cx7-address"),
+  ])
+  {
+    "node_id": need(node, "id"),
+    "agent_version": get(node, "agentVersion", "0.2.0-20260918-arm64"),
+    "os_release": get(node, "osRelease", "Ubuntu 24.04.5 LTS"),
+    "runtime_names": names,
+    "accelerators": [
+      {
+        "device_id": need(node, "gpuUuid"),
+        "architecture": get(node, "architecture", "nvidia-sm121"),
+        "memory_total_mib": memory,
+        "memory_free_mib": memory,
+        "healthy": true,
+      },
+    ],
+    "labels": Json::object(labels),
+    "taints": [],
+  }
+}
+
+///|
+fn runtime_data(
+  node : Json,
+  runtime : Json,
+  addresses : Array[String],
+) -> Json raise {
+  guard runtime
+    is { "runtimePort": Number(port, ..), "runAsUser": Number(uid, ..), .. } else {
+    fail("Missing runtime port or user")
+  }
+  let id = need(node, "id")
+  let cfg : Map[String, Json] = {
+    "namespace_name": Json::string(need(runtime, "namespace")),
+    "node_name": Json::string(id),
+    "node_id": Json::string(id),
+    "model_cache_root": Json::string(need(runtime, "modelCacheRoot")),
+    "runtime_port": Json::number(port),
+    "run_as_user": Json::number(uid),
+    "device_class_name": Json::string(need(runtime, "deviceClassName")),
+    "controller_addresses": Json(addresses),
+    "runtime_secrets": [],
+  }
+  copy_optional(cfg, node, [("fabricAddress", "fabric_address")])
+  copy_optional(cfg, runtime, [
+    ("devicePluginResource", "device_plugin_resource"),
+    ("runtimeClassName", "runtime_class_name"),
+    ("controllerNamespace", "controller_namespace"),
+  ])
+  Json::object(cfg)
+}
+
+///|
+fn registry_data(reg : Json) -> (String, Json) raise {
+  guard reg is { "port": Number(_, ..), .. } else {
+    fail("Missing registry port")
+  }
+  let authority = need(reg, "host") +
+    ":" +
+    get(reg, "port", Json::null()).stringify()
+  let ca = need(reg, "caFile")
+  let lines = ["mirrors:"]
+  if get(reg, "mirrors", Json::null()) is Object(mirrors) {
+    for key, endpoint in mirrors {
+      guard endpoint is String(_) else { fail("Invalid mirror endpoint") }
+      lines.push("  " + Json::string(key).stringify() + ":")
+      lines.push("    endpoint:")
+      lines.push("      - " + endpoint.stringify())
+    }
+  }
+  lines.push("configs:")
+  lines.push("  " + Json::string(authority).stringify() + ":")
+  lines.push("    tls:")
+  lines.push("      ca_file: " + Json::string(ca).stringify())
+  (
+    lines.join("\n") + "\n",
+    {
+      "authority": authority,
+      "clusterIP": text(reg, "clusterIP", ""),
+      "caFile": ca,
+      "publish": get(reg, "publish", []),
+    },
+  )
+}
+
+///|
+async fn main {
+  let args = @env.args()
+  let options : Map[String, String] = Map([])
+  let selected : Set[String] = Set([])
+  let addresses = []
+  let mut quiet_fabric = false
+  for i = 1; i < args.length(); {
+    if args[i] == "--without-fabric" {
+      quiet_fabric = true
+      continue i + 1
+    }
+    guard i + 1 < args.length() else { fail("Missing option value") }
+    let value = args[i + 1]
+    match args[i] {
+      "--manifest" | "--output" | "--template-dir" | "--runtime-names" =>
+        options[args[i]] = value
+      "--node" => selected.insert(value)
+      "--control-address" => addresses.push(value)
+      _ => fail("Unexpected argument " + args[i])
+    }
+    continue i + 2
+  }
+  guard options.get("--template-dir") is Some(dir) &&
+    options.get("--manifest") is Some(file) &&
+    options.get("--output") is Some(output) &&
+    output != "" else {
+    fail("Expected --manifest FILE --template-dir DIRECTORY --output DIRECTORY")
+  }
+  let cluster = @json.parse(@fs.read_file(file).text())
+  guard cluster is { "runtime": runtime, "images": images, .. } else {
+    fail("Missing runtime or images")
+  }
+  let nodes = checked_nodes(cluster)
+  let measured : Map[String, Array[String]] = Map([])
+  for entry in options.get("--runtime-names").unwrap_or("").split(",") {
+    if entry == "" {
+      continue
+    }
+    let split = entry.find("=").unwrap_or(entry.length())
+    let id = entry[:split].to_owned()
+    if id == "" {
+      continue
+    }
+    if !measured.contains(id) {
+      measured[id] = []
+    }
+    if split + 1 < entry.length() {
+      measured[id].push(entry[split + 1:].to_owned())
+    }
+  }
+  let ns = need(cluster, "namespace")
+  let agent = @fs.read_file(dir + "/node-agent.yaml.tmpl").text()
+  let rbac = @fs.read_file(dir + "/../node-kubernetes-rbac.yaml").text()
+  let files : Map[String, String] = Map([])
+  files["rbac.yaml"] = template(rbac, {
+    "NAMESPACE": ns,
+    "RUNTIME_NAMESPACE": need(runtime, "namespace"),
+  })
+  let mut count = 0
+  for node in nodes {
+    let id = need(node, "id")
+    if !selected.is_empty() && !selected.contains(id) {
+      continue
+    }
+    count += 1
+    files["node-agent-" + id + ".yaml"] = template(agent, {
+      "NAMESPACE": ns,
+      "NODE_ID": id,
+      "NODE_IMAGE": need(images, "node"),
+      "SECRET_NAME": "lunanexa-node-agent-material-" + id,
+      "INVENTORY_CM": "lunanexa-node-inventory-" + id,
+      "RUNTIME_CM": "lunanexa-node-runtime-" + id,
+      "MODEL_CACHE_ROOT": need(runtime, "modelCacheRoot"),
+      "RUNTIME_CONFIG_PATH": need(runtime, "configPath"),
+      "RUNTIME_STATE_PATH": need(runtime, "statePath"),
+    })
+    let names = match measured.get(id) {
+      Some(values) => Json(values)
+      None => get(node, "runtimeNames", [])
+    }
+    files["inventory-" + id + ".json"] = inventory(node, names).stringify(
+        indent=2,
+      ) +
+      "\n"
+    files["kubernetes-runtime-" + id + ".json"] = runtime_data(
+        node, runtime, addresses,
+      ).stringify(indent=2) +
+      "\n"
+    if get(cluster, "registry", Json::null()) is Object(registry) &&
+      !registry.is_empty() {
+      let (config, summary) = registry_data(Json::object(registry))
+      files["registries-" + id + ".yaml"] = config
+      files["registry.json"] = summary.stringify(indent=2) + "\n"
+    }
+    let interface = text(node, "fabricInterface", "")
+    if interface != "" {
+      let links = Map([])
+      links[interface] = (
+        { "addresses": [need(node, "fabricAddress") + "/24"], "optional": true } :
+        Json)
+      let plan : Json = {
+        "network": { "version": 2, "ethernets": Json::object(links) },
+      }
+      files["fabric-" + id + ".yaml"] = plan.stringify(indent=2) + "\n"
+    } else if text(node, "fabricAddress", "") != "" && !quiet_fabric {
+      eprintln(
+        "warning: " + id + " declares a fabric address but no fabricInterface",
+      )
+    }
+  }
+  guard selected.is_empty() || count == selected.length() else {
+    fail("Unknown --node")
+  }
+  @fs.mkdir(output, recursive=true, allow_exist=true)
+  for path, body in files {
+    let dest = output + "/" + path
+    if @fs.exists(dest) && @fs.kind(dest, follow_symlink=false) != Regular {
+      fail("Invalid output " + path)
+    }
+    @fs.write_file(dest + ".next", body, create_mode=CreateNew)
+    @fs.rename(dest + ".next", dest, replace=true)
+  }
+  println("rendered \{count} node(s) into " + output)
+}

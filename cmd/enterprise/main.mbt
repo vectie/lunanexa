@@ -521,27 +521,59 @@ priv enum AppMessage {
 }
 
 ///|
-extern "js" fn configured_endpoint() -> String =
-  #| () => globalThis.LUNANEXA_API_ENDPOINT || (globalThis.location?.pathname?.startsWith("/user/") ? `${globalThis.location.origin}/user` : globalThis.location?.origin || "")
+fn configured_endpoint() -> String {
+  @web.endpoint("/user")
+}
 
 ///|
-extern "js" fn wifi_trial_entry() -> Bool =
-  #| () => {
-  #|   const key = "lunanexa.wifi-trial-entry";
-  #|   if (new URLSearchParams(globalThis.location?.search || "").get("trial") === "event") return false;
-  #|   const scanned = new URLSearchParams(globalThis.location?.search || "").get("trial") === "wifi";
-  #|   try {
-  #|     if (scanned) { sessionStorage.setItem(key, String(Date.now())); return true; }
-  #|     const started = Number(sessionStorage.getItem(key));
-  #|     if (started > 0 && Date.now() - started < 7200000) return true;
-  #|     sessionStorage.removeItem(key);
-  #|   } catch (_) { return scanned; }
-  #|   return false;
-  #| }
+fn wifi_trial_entry() -> Bool {
+  let key = "lunanexa.wifi-trial-entry"
+  let trial = @web.trial()
+  if trial == "event" {
+    return false
+  }
+  let scanned = trial == "wifi"
+  let storage = @web.global("sessionStorage")
+  if scanned {
+    @web.attempt(() => {
+      @web.call(storage, "setItem", [
+        @web.value(key),
+        @web.value(@web.now().to_string()),
+      ])
+    })
+    |> ignore
+    return true
+  }
+  let raw = @web.attempt(() => @web.call(storage, "getItem", [@web.value(key)]))
+  let started : Double = @web.global("Number").apply([raw])
+  if started > 0 && @web.now().to_double() - started < 7200000 {
+    return true
+  }
+  @web.attempt(() => @web.call(storage, "removeItem", [@web.value(key)]))
+  |> ignore
+  false
+}
 
 ///|
-extern "js" fn configured_docs_url() -> String =
-  #| () => { try { const u = new URL(globalThis.LUNANEXA_DOCS_URL); if (u.username || u.password) return ''; u.search=''; u.hash=''; return u.protocol === 'https:' || (u.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(u.hostname)) ? u.href : ''; } catch (_) { return ''; } }
+fn configured_docs_url() -> String {
+  let url = @web.url(@web.string_or(@web.global("LUNANEXA_DOCS_URL")))
+  guard @web.exists(url) &&
+    @web.field(url, "username") == "" &&
+    @web.field(url, "password") == "" else {
+    return ""
+  }
+  let scheme = @web.field(url, "protocol")
+  guard scheme == "https:" ||
+    (
+      scheme == "http:" &&
+      @web.field(url, "hostname") is ("localhost" | "127.0.0.1" | "[::1]")
+    ) else {
+    return ""
+  }
+  url.set_with_string("search", "")
+  url.set_with_string("hash", "")
+  @web.field(url, "href")
+}
 
 ///|
 fn install_dialog_focus() -> Unit {
@@ -549,32 +581,33 @@ fn install_dialog_focus() -> Unit {
 }
 
 ///|
-extern "js" fn download_costs_csv(value : String) -> Bool =
-  #| (value) => { try { const url = URL.createObjectURL(new Blob(['\ufeff', value], {type:'text/csv;charset=utf-8'})); const a = document.createElement('a'); a.href=url; a.download='lunanexa-costs.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); return true; } catch (_) { return false; } }
+fn download_costs_csv(value : String) -> Bool {
+  @web.save(
+    "lunanexa-costs.csv",
+    @web.value("\ufeff" + value),
+    mime="text/csv;charset=utf-8",
+    mount=true,
+    delay_ms=1000,
+  ) catch {
+    _ => return false
+  }
+  true
+}
 
 ///|
-extern "js" fn stored_locale_preference() -> String =
-  #| () => {
-  #|   try { return globalThis.localStorage?.getItem("lunanexa.locale") || "zh-CN"; }
-  #|   catch (_) { return "zh-CN"; }
-  #| }
+fn stored_locale_preference() -> String {
+  @web.preference("lunanexa.locale", fallback="zh-CN")
+}
 
 ///|
-extern "js" fn commit_enterprise_locale(
+fn commit_enterprise_locale(
   storage_value : String,
   language_tag : String,
   title : String,
-) -> Unit =
-  #| (storageValue, languageTag, title) => {
-  #|   try { globalThis.localStorage?.setItem("lunanexa.locale", storageValue); }
-  #|   catch (_) {}
-  #|   try {
-  #|     if (globalThis.document?.documentElement) {
-  #|       globalThis.document.documentElement.lang = languageTag;
-  #|     }
-  #|     if (globalThis.document) globalThis.document.title = title;
-  #|   } catch (_) {}
-  #| }
+) -> Unit {
+  @web.persist("lunanexa.locale", storage_value)
+  @web.document_locale(language_tag, title)
+}
 
 ///|
 fn portal_copy(
@@ -633,43 +666,29 @@ fn apply_enterprise_locale(locale : @i18n.Locale) -> Unit {
 }
 
 ///|
-extern "js" fn current_unix_ms() -> Int64 = "() => BigInt(Date.now())"
+fn current_unix_ms() -> Int64 {
+  @web.now()
+}
 
 ///|
-extern "js" fn machine_clock_promise(
-  expires_unix_ms : Int64,
-) -> @js.Promise[@js.Value] =
-  #| expires => new Promise(resolve => {
-  #|   const remaining = expires - BigInt(Date.now());
-  #|   const delay = remaining <= 0n ? 0 : Number(remaining > 60000n ? 60000n : remaining);
-  #|   setTimeout(() => resolve(BigInt(Date.now())), delay);
-  #| })
+fn machine_clock_promise(expires_unix_ms : Int64) -> @js.Promise[@js.Value] {
+  @web.lease_clock(expires_unix_ms)
+}
 
 ///|
-extern "js" fn contract_preview_delay_promise(
+fn contract_preview_delay_promise(
   milliseconds : Int32,
-) -> @js.Promise[@js.Value] =
-  #| milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
+) -> @js.Promise[@js.Value] {
+  @web.delay(milliseconds)
+}
 
 ///|
 /// Loads only the checked, field-free MoonLeaf scene shipped with demo assets.
-extern "js" fn demo_contract_preview_promise(
+fn demo_contract_preview_promise(
   template_id : String,
-) -> @js.Promise[@js.Value] =
-  #| async templateId => {
-  #|   const path = templateId === "youthpolicy-device-undertaking-ofl-v2" ? "/user/assets/contracts/youthpolicy/undertaking-ofl-v2/moonleaf-preview-template.v2.json" : templateId === "youthpolicy-device-undertaking-v1" ? "/user/assets/contracts/youthpolicy/undertaking-v1/moonleaf-preview-template.v1.json" : "/user/assets/contracts/youthpolicy/v1/moonleaf-preview-template.v1.json";
-  #|   const response = await fetch(path, {
-  #|     method: "GET",
-  #|     headers: { "Accept": "application/json" },
-  #|     credentials: "same-origin",
-  #|     cache: "no-store",
-  #|     redirect: "error",
-  #|   });
-  #|   if (!response.ok) throw new Error(`MoonLeaf demo scene HTTP ${response.status}`);
-  #|   const text = await response.text();
-  #|   if (text.length > 524288) throw new Error("MoonLeaf demo scene exceeds its bound");
-  #|   return text;
-  #| }
+) -> @js.Promise[@js.Value] {
+  @web.preview("/user", template_id)
+}
 
 ///|
 
@@ -686,21 +705,9 @@ extern "js" fn demo_contract_preview_promise(
 /// The bytes come from `crypto.getRandomValues`, which is available without a
 /// secure context, and the fallback keeps the function total. An identifier only
 /// has to be unique; it must never be the reason a page stops working.
-extern "js" fn random_identifier(prefix : String) -> String =
-  #| prefix => {
-  #|   const bytes = new Uint8Array(16);
-  #|   if (globalThis.crypto && typeof crypto.getRandomValues === "function") {
-  #|     crypto.getRandomValues(bytes);
-  #|   } else {
-  #|     for (let i = 0; i < bytes.length; i++) {
-  #|       bytes[i] = Math.floor(Math.random() * 256);
-  #|     }
-  #|   }
-  #|   bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  #|   bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  #|   const hex = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
-  #|   return `${prefix}-${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-  #| }
+fn random_identifier(prefix : String) -> String {
+  @web.identifier(prefix)
+}
 
 ///| The short-lived handoff code is placed only in a URL fragment. Browsers do
 
@@ -723,23 +730,24 @@ fn desktop_client_target(
 }
 
 ///|
-extern "js" fn desktop_client_handoff_url(
+fn desktop_client_handoff_url(
   launch_uri : String,
   client_id : String,
   handoff_code : String,
   controls : Bool,
-) -> String =
-  #| (launchUri, clientId, handoffCode, controls) => {
-  #|   const fragment = new URLSearchParams({
-  #|     lunanexa_client_id: clientId,
-  #|     lunanexa_handoff: handoffCode,
-  #|     lunanexa_control: controls ? '1' : '0',
-  #|   }).toString();
-  #|   return `${launchUri}${launchUri.includes("#") ? "&" : "#"}${fragment}`;
-  #| }
+) -> String {
+  let params = @web.obj({
+    "lunanexa_client_id": @web.value(client_id),
+    "lunanexa_handoff": @web.value(handoff_code),
+    "lunanexa_control": @web.value(if controls { "1" } else { "0" }),
+  })
+  launch_uri +
+  (if launch_uri.contains("#") { "&" } else { "#" }) +
+  @web.create("URLSearchParams", [params]).to_string()
+}
 
 ///|
-extern "js" fn request_promise(
+fn request_promise(
   verb : String,
   url : String,
   token : String,
@@ -747,131 +755,96 @@ extern "js" fn request_promise(
   organization_id : String,
   body : String,
   timeout_ms : Int32,
-) -> @js.Promise[@js.Value] =
-  #| async (verb, url, token, subject, organization, body, timeout) => {
-  #|   const headers = {
-  #|     "Accept": "application/json",
-  #|     "Content-Type": "application/json",
-  #|     "Authorization": `Bearer ${token}`
-  #|   };
-  #|   if (subject) headers["X-LunaNexa-Subject"] = subject;
-  #|   if (organization) headers["X-LunaNexa-Organization"] = organization;
-  #|   const controller = timeout > 0 ? new AbortController() : undefined;
-  #|   const timer = controller ? setTimeout(() => controller.abort(), timeout) : undefined;
-  #|   let response, text;
-  #|   try {
-  #|     response = await fetch(url, {
-  #|       method: verb,
-  #|       headers,
-  #|       credentials: "same-origin",
-  #|       cache: "no-store",
-  #|       redirect: "error",
-  #|       signal: controller?.signal,
-  #|       body: verb === "GET" ? undefined : body
-  #|     });
-  #|     text = await response.text();
-  #|   } catch (error) {
-  #|     if (!controller?.signal.aborted) throw error;
-  #|     if (response && !response.ok) throw new Error(`HTTP ${response.status}`);
-  #|     throw new Error("Request timed out");
-  #|   } finally {
-  #|     if (timer !== undefined) clearTimeout(timer);
-  #|   }
-  #|   if (!response.ok) {
-  #|     // The status stays in the message. Replacing it with the body's own text
-  #|     // read better and cost the only thing a caller can classify on: every
-  #|     // refusal -- a permanent 403 included -- arrived as an unclassifiable
-  #|     // string and was reported as "the action failed, retry".
-  #|     let detail = "";
-  #|     let code = "";
-  #|     try {
-  #|       const error = JSON.parse(text)?.error;
-  #|       detail = typeof error?.message === "string" ? error.message : "";
-  #|       code = typeof error?.code === "string" && /^[A-Za-z0-9]{1,80}$/.test(error.code)
-  #|         ? error.code : "";
-  #|     } catch (_) {}
-  #|     throw new Error(`HTTP ${response.status}${code ? ` ${code}` : ""}${detail ? `: ${detail}` : ""}`);
-  #|   }
-  #|   return text;
-  #| }
+) -> @js.Promise[@js.Value] {
+  @web.portal_request(
+    verb,
+    url,
+    token,
+    subject_ref,
+    body,
+    timeout_ms,
+    enterprise=true,
+    organization=organization_id,
+  )
+}
 
 ///|
-extern "js" fn gateway_logout_promise(
-  csrf_token : String,
-) -> @js.Promise[@js.Value] =
-  #| async csrfToken => {
-  #|   const prefix = globalThis.location?.pathname?.startsWith("/user/") ? "/user" : "";
-  #|   const response = await fetch(`${prefix}/auth/logout`, {
-  #|     method: "POST",
-  #|     headers: {
-  #|       "Accept": "application/json",
-  #|       "X-LunaNexa-CSRF": csrfToken,
-  #|     },
-  #|     credentials: "same-origin",
-  #|     cache: "no-store",
-  #|     redirect: "error",
-  #|   });
-  #|   if (!response.ok) throw new Error(`gateway logout HTTP ${response.status}`);
-  #| }
+fn gateway_logout_promise(csrf_token : String) -> @js.Promise[@js.Value] {
+  @web.logout("/user", csrf_token)
+}
 
 ///|
 /// Build the registered contact field with the gateway's phone syntax.
-extern "js" fn registration_body(
+fn registration_body(
   contact : String,
   display_name : String,
   password : String,
-) -> String =
-  #| (contact, displayName, password) => {
-  #|   const value = contact.trim();
-  #|   const identity = /^(?:\+86)?1\d{10}$/.test(value) ? {phone:value} : {email:value};
-  #|   return JSON.stringify({ ...identity, display_name: displayName, password, audience: "enterprise", acquisition: {source:"portal-direct", campaign:"none", entry:"/user/"} });
-  #| }
+) -> String {
+  let raw = contact.trim().to_owned()
+  let identity = if @web.matches(raw, "^(?:\\+86)?1[0-9]{10}$") {
+    @web.obj({ "phone": @web.value(raw) })
+  } else {
+    @web.obj({ "email": @web.value(raw) })
+  }
+  identity.set_with_string("display_name", display_name)
+  identity.set_with_string("password", password)
+  identity.set_with_string("audience", "enterprise")
+  identity.set_with_string(
+    "acquisition",
+    @web.obj({
+      "source": @web.value("portal-direct"),
+      "campaign": @web.value("none"),
+      "entry": @web.value("/user/"),
+    }),
+  )
+  @web.stringify(identity)
+}
 
 ///| The raw one-time capability lives only in this browser operation. It is
 
 ///|
 /// never written to application state or local storage.
-extern "js" fn upload_file_promise(
+fn upload_file_promise(
   url : String,
   session_token : String,
   organization_id : String,
   accepted_media_types : String,
   maximum_byte_count : Int64,
-) -> @js.Promise[@js.Value] =
-  #| (url, sessionToken, organization, acceptedMediaTypes, maximumByteCount) => new Promise((resolve, reject) => {
-  #|   const input = document.createElement("input");
-  #|   input.type = "file";
-  #|   input.accept = acceptedMediaTypes;
-  #|   input.onchange = async () => {
-  #|     try {
-  #|       const file = input.files?.[0];
-  #|       if (!file) throw new Error("No file was selected");
-  #|       if (BigInt(file.size) > maximumByteCount) throw new Error("Selected file exceeds the authorized size");
-  #|       const accepted = acceptedMediaTypes.split(",").filter(Boolean);
-  #|       if (accepted.length && !accepted.includes(file.type)) throw new Error("Selected file type is not authorized");
-  #|       const headers = {
-  #|         "Authorization": `Bearer ${sessionToken}`,
-  #|         "Content-Type": file.type,
-  #|       };
-  #|       if (organization) headers["X-LunaNexa-Organization"] = organization;
-  #|       const response = await fetch(url, {
-  #|         method: "PUT",
-  #|         headers,
-  #|         body: file,
-  #|         cache: "no-store",
-  #|         credentials: "omit",
-  #|         redirect: "error",
-  #|       });
-  #|       if (!response.ok) throw new Error(`Upload failed with HTTP ${response.status}`);
-  #|       resolve(file.name);
-  #|     } catch (error) { reject(error); }
-  #|   };
-  #|   input.oncancel = () => reject(new Error("File selection was cancelled"));
-  #|   input.click();
-  #| })
+) -> @js.Promise[@js.Value] {
+  @web.promise(() => {
+    let file = @web.choose_file(accepted_media_types).wait()
+    guard @web.exists(file) else { fail("No file was selected") }
+    let size : Double = file.get_with_string("size")
+    guard size.to_int64() <= maximum_byte_count else {
+      fail("Selected file exceeds the authorized size")
+    }
+    let mime = @web.field(file, "type")
+    let accepted = accepted_media_types
+      .split(",")
+      .filter(item => !item.is_empty())
+      .to_array()
+    guard accepted.is_empty() || accepted.any(item => item == mime[:]) else {
+      fail("Selected file type is not authorized")
+    }
+    let headers = @web.obj({
+      "Authorization": @web.value("Bearer " + session_token),
+      "Content-Type": @web.value(mime),
+    })
+    if organization_id != "" {
+      headers.set_with_string("X-LunaNexa-Organization", organization_id)
+    }
+    let options = @web.request_options("PUT", headers, body=file)
+    options.set_with_string("credentials", "omit")
+    let response = @web.fetch(url, options)
+    guard @web.flag(response, "ok") else {
+      fail("Upload failed with HTTP \{@web.status(response)}")
+    }
+    @web.get(file, "name")
+  })
+}
 
 ///|
-extern "js" fn download_file_promise(
+fn download_file_promise(
   url : String,
   session_token : String,
   organization_id : String,
@@ -879,31 +852,12 @@ extern "js" fn download_file_promise(
   expected_sha256 : String,
   filename : String,
   digest_bytes : (Bytes) -> String,
-) -> @js.Promise[@js.Value] =
-  #| async (url, sessionToken, organization, maximumByteCount, expectedSha256, filename, digestBytes) => {
-  #|   const headers = { "Authorization": `Bearer ${sessionToken}` };
-  #|   if (organization) headers["X-LunaNexa-Organization"] = organization;
-  #|   const response = await fetch(url, {
-  #|     method: "GET",
-  #|     headers,
-  #|     cache: "no-store",
-  #|     credentials: "omit",
-  #|     redirect: "error",
-  #|   });
-  #|   if (!response.ok) throw new Error(`Download failed with HTTP ${response.status}`);
-  #|   const bytes = await response.arrayBuffer();
-  #|   if (BigInt(bytes.byteLength) > maximumByteCount) throw new Error("Downloaded file exceeds its authorized size");
-  #|   const actual = digestBytes(new Uint8Array(bytes));
-  #|   if (actual !== expectedSha256) throw new Error("Downloaded file digest does not match the verified artifact");
-  #|   const link = document.createElement("a");
-  #|   const objectUrl = URL.createObjectURL(new Blob([bytes]));
-  #|   try {
-  #|     link.href = objectUrl;
-  #|     link.download = filename;
-  #|     link.click();
-  #|   } finally { URL.revokeObjectURL(objectUrl); }
-  #|   return filename;
-  #| }
+) -> @js.Promise[@js.Value] {
+  @web.download(
+    url, session_token, organization_id, maximum_byte_count, expected_sha256, filename,
+    digest_bytes,
+  )
+}
 
 ///|
 /// Use the initiating model snapshot for every request in a command, including
@@ -7027,14 +6981,16 @@ fn update_message(
 /// credential to the gateway, so they may run wherever the deployment has
 /// opted public HTTP in. The development tokens are different -- they go
 /// straight to the controller as a bearer -- so they stay localhost-only.
-extern "js" fn development_transport_allowed(endpoint : String) -> Bool =
-  #| (endpoint) => {
-  #|   try {
-  #|     const url = new URL(endpoint, globalThis.location?.href || "http://localhost/");
-  #|     return url.hostname === "localhost" || url.hostname === "127.0.0.1" ||
-  #|       url.hostname === "::1" || url.hostname === "[::1]";
-  #|   } catch (_) { return false; }
-  #| }
+fn development_transport_allowed(endpoint : String) -> Bool {
+  let href = @web.location("href")
+  let url = @web.attempt(() => {
+    @web.create("URL", [
+      @web.value(endpoint),
+      @web.value(if href == "" { "http://localhost/" } else { href }),
+    ])
+  })
+  @web.field(url, "hostname") is ("localhost" | "127.0.0.1" | "[::1]" | "::1")
+}
 
 ///|
 fn app_view(

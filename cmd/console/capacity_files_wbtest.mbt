@@ -1,17 +1,25 @@
 ///|
-extern "js" fn mock_capacity_file(
+fn mock_capacity_file(
   text : String,
   invalid_utf8 : Bool,
   too_large : Bool,
-) -> Unit =
-  #|(text, invalid, large) => {
-  #|  const bytes = invalid ? new Uint8Array([0xff]) : new TextEncoder().encode(text);
-  #|  globalThis.document = {getElementById: () => ({files: [{size: large ? 16777217 : bytes.length, arrayBuffer: () => Promise.resolve(bytes.buffer)}]})};
-  #|}
+) -> Unit {
+  let bytes = if invalid_utf8 { b"\xff" } else { @utf8.encode(text) }
+  let file = @web.obj({
+    "size": @web.value(if too_large { 16777217 } else { bytes.length() }),
+    "arrayBuffer": @web.value(() => @web.get(@web.value(bytes), "buffer")),
+  })
+  let input = @web.obj({ "files": @web.as_array([file]) })
+  @fixture.set(
+    "document",
+    @web.obj({ "getElementById": @web.value(() => input) }),
+  )
+}
 
 ///|
-extern "js" fn clear_capacity_mock() -> Unit =
-  #|() => { delete globalThis.document; }
+fn clear_capacity_mock() -> Unit {
+  @fixture.remove("document")
+}
 
 ///|
 async test "production file reader preserves unicode rejects invalid UTF8 and bounds file bytes" {
@@ -30,19 +38,47 @@ async test "production file reader preserves unicode rejects invalid UTF8 and bo
 }
 
 ///|
-extern "js" fn mock_csv_file_picker() -> Unit =
-  #|() => {
-  #|  const input = {value:'selected', files:[{size:7, arrayBuffer:() => Promise.resolve(new TextEncoder().encode('a,b\n1,2').buffer)}]};
-  #|  globalThis.document = {getElementById: id => {if (id !== 'capacity-csv-file') throw new Error('wrong CSV picker'); return input;}};
-  #|}
+fn mock_csv_file_picker() -> Unit {
+  let buffer = @web.get(@web.value(@utf8.encode("a,b\n1,2")), "buffer")
+  let file = @web.obj({
+    "size": @web.value(7),
+    "arrayBuffer": @web.value(() => buffer),
+  })
+  let input = @web.obj({
+    "value": @web.value("selected"),
+    "files": @web.as_array([file]),
+  })
+  @fixture.set(
+    "document",
+    @web.obj({
+      "getElementById": @web.value((id : String) => {
+        if id == "capacity-csv-file" {
+          input
+        } else {
+          @web.undef()
+        }
+      }),
+    }),
+  )
+}
 
 ///|
-extern "js" fn csv_picker_was_reset() -> Bool =
-  #|() => document.getElementById('capacity-csv-file').value === ''
+fn csv_picker_was_reset() -> Bool {
+  @web.field(
+    @web.call(@web.global("document"), "getElementById", [
+      @web.value("capacity-csv-file"),
+    ]),
+    "value",
+  ) ==
+  ""
+}
 
 ///|
-extern "js" fn replace_csv_picker_selection() -> Unit =
-  #|() => { document.getElementById('capacity-csv-file').files = []; }
+fn replace_csv_picker_selection() -> Unit {
+  @web.call(@web.global("document"), "getElementById", [
+    @web.value("capacity-csv-file"),
+  ]).set_with_string("files", @web.as_array([]))
+}
 
 ///|
 async test "CSV reader uses its own picker captures the selected file and permits repeat selection" {

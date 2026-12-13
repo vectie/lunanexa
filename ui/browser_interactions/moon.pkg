@@ -1,1 +1,10 @@
+import {
+  "vectie/lunanexa/ui/web_api" @web,
+  "moonbit-community/rabbita/js",
+}
+
 supported_targets = "js"
+
+import {
+  "vectie/lunanexa/ui/web_fixture" @fixture,
+} for "wbtest"

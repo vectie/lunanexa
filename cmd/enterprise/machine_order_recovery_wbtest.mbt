@@ -1,52 +1,113 @@
 ///|
-extern "js" fn install_machine_order_fetch(
+fn install_machine_order_fetch(
   order_json : String,
   checkout_json : String,
   first_read_fails : Bool,
   replay_checkout_json~ : String = "null",
   submission_error~ : String = "",
-) -> (Bool) -> String =
-  #| (orderJson, checkoutJson, firstReadFails, replayCheckoutJson, submissionError) => {
-  #|   const previous = globalThis.fetch;
-  #|   const order = JSON.parse(orderJson);
-  #|   const checkout = JSON.parse(checkoutJson);
-  #|   const replayCheckout = JSON.parse(replayCheckoutJson);
-  #|   const calls = [];
-  #|   let readFailed = false;
-  #|   let submitCount = 0;
-  #|   const response = (status, value) => ({ ok: status < 400, status, text: async () => JSON.stringify(value) });
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const path = new URL(url).pathname;
-  #|     calls.push([options.method, path, options.headers["X-LunaNexa-Organization"], options.headers.Authorization]);
-  #|     if (path === "/v1/portal/self/machine-orders" && options.method === "POST") {
-  #|       calls.push(JSON.parse(options.body));
-  #|       if (submissionError) return response(503, {error: {code: submissionError}});
-  #|       if (replayCheckout && ++submitCount === 1) {
-  #|         return response(503, {error: {code: "CommercialPersistenceFailed", message: "machine order was retained but payment checkout could not be queued"}});
-  #|       }
-  #|       if (replayCheckout) return response(202, {order, checkout: replayCheckout, entitlement_transaction_ref: `machine-order:${order.order_id}`});
-  #|       throw new Error("connection reset before receipt");
-  #|     }
-  #|     if (path === "/v1/portal/self/machine-orders" && options.method === "GET") {
-  #|       if (firstReadFails && !readFailed) {
-  #|         readFailed = true;
-  #|         return response(503, {});
-  #|       }
-  #|       return response(200, order ? [order] : []);
-  #|     }
-  #|     if (path === "/v1/portal/self/provider-requests" && options.method === "GET") {
-  #|       return checkout ? response(200, {
-  #|         schema_version: "fixture", organization_id: order.organization_id,
-  #|         records: Array.isArray(checkout) ? checkout : [checkout], reconciliation_exception_count: 0,
-  #|       }) : response(403, {});
-  #|     }
-  #|     return response(404, {});
-  #|   };
-  #|   return restore => {
-  #|     if (restore) globalThis.fetch = previous;
-  #|     return JSON.stringify(calls);
-  #|   };
-  #| }
+) -> (Bool) -> String {
+  let restore = @fixture.save(["fetch"])
+  let calls : Array[@js.Value] = []
+  let order = @web.parse(order_json)
+  let checkout = @web.parse(checkout_json)
+  let replay = @web.parse(replay_checkout_json)
+  let mut failed = false
+  let mut count = 0
+  fn fetch(url : String, options : @js.Value) -> @js.Value {
+    let target = @web.url(url)
+    let route = @web.field(target, "pathname")
+    let verb = @web.field(options, "method")
+    let headers = @web.get(options, "headers")
+    let scope = @web.field(headers, "X-LunaNexa-Organization")
+    let authority = @web.field(headers, "Authorization")
+    calls.push(
+      @web.as_array([
+        @web.value(verb),
+        @web.value(route),
+        @web.value(scope),
+        @web.value(authority),
+      ]),
+    )
+    if route == "/v1/portal/self/machine-orders" && verb == "POST" {
+      calls.push(@fixture.body(options))
+      if submission_error != "" {
+        return @fixture.reply(
+          503,
+          @web.stringify(
+            @web.obj({
+              "error": @web.obj({ "code": @web.value(submission_error) }),
+            }),
+          ),
+        )
+      }
+      guard @web.exists(replay) else {
+        return @fixture.reject("connection reset before receipt")
+      }
+      count += 1
+      if count == 1 {
+        return @fixture.reply(
+          503, "{\"error\":{\"code\":\"CommercialPersistenceFailed\",\"message\":\"machine order was retained but payment checkout could not be queued\"}}",
+        )
+      }
+      return @fixture.reply(
+        202,
+        @web.stringify(
+          @web.obj({
+            "order": order,
+            "checkout": replay,
+            "entitlement_transaction_ref": @web.value(
+              "machine-order:" + @web.field(order, "order_id"),
+            ),
+          }),
+        ),
+      )
+    }
+    if route == "/v1/portal/self/machine-orders" && verb == "GET" {
+      if first_read_fails && !failed {
+        failed = true
+        return @fixture.reply(503, "{}")
+      }
+      return @fixture.reply(
+        200,
+        if @web.exists(order) {
+          "[" + order_json + "]"
+        } else {
+          "[]"
+        },
+      )
+    }
+    if route == "/v1/portal/self/provider-requests" && verb == "GET" {
+      guard @web.exists(checkout) else { return @fixture.reply(403, "{}") }
+      let records = if @web.truth(
+          @web.call(@web.global("Array"), "isArray", [checkout]),
+        ) {
+        checkout
+      } else {
+        @web.as_array([checkout])
+      }
+      return @fixture.reply(
+        200,
+        @web.stringify(
+          @web.obj({
+            "schema_version": @web.value("fixture"),
+            "organization_id": @web.opt(order, "organization_id"),
+            "records": records,
+            "reconciliation_exception_count": @web.value(0),
+          }),
+        ),
+      )
+    }
+    @fixture.reply(404, "{}")
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  fn read(finished : Bool) -> String {
+    if finished {
+      restore()
+    }
+    @web.stringify(@web.as_array(calls))
+  }
+  read
+}
 
 ///|
 async test "checkout refusal for unavailable SSH clears the busy state without lookup" {

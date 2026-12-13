@@ -1,34 +1,59 @@
 ///|
-extern "js" fn mock_company_creation_fetch(
+fn mock_company_creation_fetch(
   post_status : Int32,
   post_body : String,
   get_status : Int32,
   get_body : String,
-) -> (Bool) -> String =
-  #| (postStatus, postBody, getStatus, getBody) => {
-  #|   const previous = globalThis.fetch;
-  #|   const calls = [];
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const target = new URL(url);
-  #|     if (target.origin !== "https://company-creation-fixture.invalid") return previous(url, options);
-  #|     const isPost = options.method === "POST";
-  #|     const [status, body] = isPost ? [postStatus, postBody] : [getStatus, getBody];
-  #|     const {signal} = options;
-  #|     calls.push([options.method, target.pathname, Boolean(signal), options.headers.Authorization,
-  #|       isPost ? JSON.parse(options.body).idempotency_key : null]);
-  #|     return {ok: status < 400, status, text: () => body === ""
-  #|       ? new Promise((_, reject) => {
-  #|           const abort = () => reject(new Error("body read aborted"));
-  #|           if (!signal || signal.aborted) abort();
-  #|           else signal.addEventListener("abort", abort, {once: true});
-  #|         })
-  #|       : Promise.resolve(body)};
-  #|   };
-  #|   return restore => {
-  #|     if (restore) globalThis.fetch = previous;
-  #|     return JSON.stringify(calls);
-  #|   };
-  #| }
+) -> (Bool) -> String {
+  let restore = @fixture.save(["fetch"])
+  let calls : Array[@js.Value] = []
+
+  fn fetch(url : String, options : @js.Value) -> @js.Value {
+    let target = @web.url(url)
+    let route = @web.field(target, "pathname")
+    let verb = @web.field(options, "method")
+    let headers = @web.get(options, "headers")
+    let signal = @web.opt(options, "signal")
+    let authority = @web.field(headers, "Authorization")
+    let post = verb == "POST"
+    let bounded = @web.exists(signal)
+    guard @web.field(target, "origin") ==
+      "https://company-creation-fixture.invalid" else {
+      return @fixture.reject("invalid fixture origin")
+    }
+    let (status, content) = if post {
+      (post_status, post_body)
+    } else {
+      (get_status, get_body)
+    }
+    calls.push(
+      @web.as_array([
+        @web.value(verb),
+        @web.value(route),
+        @web.value(bounded),
+        @web.value(authority),
+        if post {
+          @web.get(@fixture.body(options), "idempotency_key")
+        } else {
+          @web.parse("null")
+        },
+      ]),
+    )
+    let reply = @fixture.reply(status, content)
+    if content == "" {
+      reply.set_with_string("text", () => @fixture.wait_abort(signal))
+    }
+    reply
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  fn read(finished : Bool) -> String {
+    if finished {
+      restore()
+    }
+    @web.stringify(@web.as_array(calls))
+  }
+  read
+}
 
 ///|
 fn company_creation_fixture() -> (

@@ -25,29 +25,16 @@ fn enterprise_lease_request_fixture() -> @portal.EnterpriseLeaseRequest {
 }
 
 ///|
-extern "js" fn mock_enterprise_lease_requests(
+fn mock_enterprise_lease_requests(
   post_status : Int32,
   post_body : String,
   get_status : Int32,
   get_body : String,
-) -> (Bool) -> String =
-  #| (postStatus, postBody, getStatus, getBody) => {
-  #|   const original = globalThis.fetch;
-  #|   const requests = [];
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const target = new URL(url);
-  #|     if (target.origin !== "https://lease-review.fixture.invalid") return original(url, options);
-  #|     if (!options.signal) throw new Error("missing timeout");
-  #|     requests.push({path: target.pathname, method: options.method, body: options.body ? JSON.parse(options.body) : null});
-  #|     const [status, body] = options.method === "POST" ? [postStatus, postBody] : [getStatus, getBody];
-  #|     if (!status) throw new Error("response lost");
-  #|     return {ok: status === 200, status, text: async () => body};
-  #|   };
-  #|   return restore => {
-  #|     if (restore) globalThis.fetch = original;
-  #|     return JSON.stringify(requests);
-  #|   };
-  #| }
+) -> (Bool) -> String {
+  @fixture.requests(
+    "lease-review.fixture.invalid", post_status, post_body, get_status, get_body,
+  )
+}
 
 ///|
 async test "enterprise lease review verifies receipts and only reads after conflict or response loss" {

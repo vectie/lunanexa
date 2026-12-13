@@ -48,40 +48,58 @@ fn operator_page_query(
 ///|
 /// Search is debounced and superseded work aborted. Credentials and search
 /// terms stay in headers/body, never the URL or a persistent browser cache.
-extern "js" fn operator_page_promise(
+fn operator_page_promise(
   url : String,
   token : String,
   body : String,
   key : String,
   delay : Int32,
-) -> @js.Promise[@js.Value] =
-  #| async (url, token, body, key, delay) => {
-  #|   const pending = globalThis.__lunanexaListReads ??= new Map();
-  #|   pending.get(key)?.abort();
-  #|   const controller = new AbortController();
-  #|   pending.set(key, controller);
-  #|   try {
-  #|     if (delay) await new Promise((resolve, reject) => {
-  #|       const timer = setTimeout(resolve, delay);
-  #|       controller.signal.addEventListener('abort', () => {
-  #|         clearTimeout(timer); reject(new Error('Superseded list read'));
-  #|       }, {once:true});
-  #|     });
-  #|     const fetchPage = async payload => fetch(url, {
-  #|       method:'POST', credentials:'same-origin', cache:'no-store', redirect:'error',
-  #|       headers:{Accept:'application/json', 'Content-Type':'application/json', Authorization:`Bearer ${token}`},
-  #|       body:payload, signal:controller.signal
-  #|     });
-  #|     let response = await fetchPage(body);
-  #|     if (response.status === 409 && JSON.parse(body).cursor) {
-  #|       response = await fetchPage(JSON.stringify({...JSON.parse(body), cursor:''}));
-  #|     }
-  #|     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  #|     return await response.text();
-  #|   } finally {
-  #|     if (pending.get(key) === controller) pending.delete(key);
-  #|   }
-  #| }
+) -> @js.Promise[@js.Value] {
+  let pending = @web.global("__lunanexaListReads")
+  let reads = if @web.exists(pending) {
+    pending
+  } else {
+    let created = @web.create("Map", [])
+    @js.globalThis.set_with_string("__lunanexaListReads", created)
+    created
+  }
+  let previous = @web.call(reads, "get", [@web.value(key)])
+  if @web.exists(previous) {
+    @web.invoke(previous, "abort", [])
+  }
+  let controller = @web.controller()
+  @web.invoke(reads, "set", [@web.value(key), controller])
+  @web.promise(() => {
+    defer (if @web.same(@web.call(reads, "get", [@web.value(key)]), controller) {
+      @web.invoke(reads, "delete", [@web.value(key)])
+    })
+    if delay > 0 {
+      @web.delay(delay).wait() |> ignore
+    }
+    guard !@web.aborted(controller) else { fail("Superseded list read") }
+    let headers = @web.headers(token, json=true)
+    headers.set_with_string("Authorization", "Bearer " + token)
+    let options = @web.request_options(
+      "POST",
+      headers,
+      controller~,
+      body=@web.value(body),
+    )
+    let mut response = @web.fetch(url, options)
+    if @web.status(response) == 409 {
+      let payload = @web.parse(body)
+      if @web.truth(@web.opt(payload, "cursor")) {
+        payload.set_with_string("cursor", "")
+        options.set_with_string("body", @web.stringify(payload))
+        response = @web.fetch(url, options)
+      }
+    }
+    guard @web.flag(response, "ok") else {
+      fail("HTTP \{@web.status(response)}")
+    }
+    @web.value(@web.read_text(response))
+  })
+}
 
 ///|
 async fn load_operator_page(
@@ -113,18 +131,37 @@ async fn load_operator_page(
 }
 
 ///|
-extern "js" fn operator_pages_prefetch(
+fn operator_pages_prefetch(
   url : String,
   token : String,
   bodies : FixedArray[String],
   keys : FixedArray[String],
-) -> @js.Promise[@js.Value] =
-  #| async (url, token, bodies, keys) => JSON.stringify(await Promise.all(bodies.map(async body => {
-  #|   const response = await fetch(url, {method:'POST', credentials:'same-origin', cache:'no-store', redirect:'error',
-  #|     headers:{Accept:'application/json', 'Content-Type':'application/json', Authorization:`Bearer ${token}`}, body});
-  #|   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  #|   return await response.text();
-  #| })))
+) -> @js.Promise[@js.Value] {
+  ignore(keys)
+  @web.promise(() => {
+    let items : Array[@js.Value] = []
+    for payload in bodies {
+      let task = @web.promise(() => {
+        let headers = @web.headers(token, json=true)
+        headers.set_with_string("Authorization", "Bearer " + token)
+        let response = @web.fetch(
+          url,
+          @web.request_options("POST", headers, body=@web.value(payload)),
+        )
+        guard @web.flag(response, "ok") else {
+          fail("HTTP \{@web.status(response)}")
+        }
+        @web.value(@web.read_text(response))
+      })
+      items.push(@web.value(task))
+    }
+    @web.value(
+      @web.stringify(
+        @web.run(@web.global("Promise"), "all", [@web.as_array(items)]),
+      ),
+    )
+  })
+}
 
 ///|
 async fn load_operator_pages(

@@ -154,22 +154,28 @@ test "changing companies keeps the section while retiring stale scoped data" {
 }
 
 ///|
-extern "js" fn install_landing_fixture(link : String) -> () -> Unit =
-  #| link => {
-  #|   const names = ["location", "history", "localStorage"];
-  #|   const original = names.map(name => Object.getOwnPropertyDescriptor(globalThis, name));
-  #|   const values = new Map();
-  #|   const location = {href: "https://portal.example.test/user/" + link};
-  #|   const history = {replaceState: (_, __, url) => location.href = String(url)};
-  #|   const localStorage = {getItem: k => values.get(k), setItem: (k,v) => values.set(k,v)};
-  #|   for (const [name,value] of Object.entries({location,history,localStorage})) {
-  #|     Object.defineProperty(globalThis, name, {value, configurable: true});
-  #|   }
-  #|   return () => names.forEach((name,i) => {
-  #|     if (original[i]) Object.defineProperty(globalThis, name, original[i]);
-  #|     else delete globalThis[name];
-  #|   });
-  #| }
+fn install_landing_fixture(link : String) -> () -> Unit {
+  let restore = @fixture.save(["location", "history", "localStorage"])
+  let location = @web.obj({
+    "href": @web.value("https://portal.example.test/user/" + link),
+  })
+  let history = @web.obj({
+    "replaceState": @web.value((
+      _state : @js.Value,
+      _title : @js.Value,
+      url : @js.Value,
+    ) => location.set_with_string("href", url.to_string())),
+  })
+  let values : Map[String, String] = Map([])
+  let storage = @web.obj({
+    "getItem": @web.value((key : String) => values.get(key).unwrap_or("")),
+    "setItem": @web.value((key : String, text : String) => values[key] = text),
+  })
+  @fixture.set("location", location)
+  @fixture.set("history", history)
+  @fixture.set("localStorage", storage)
+  restore
+}
 
 ///|
 test "an authenticated task link wins once, leaving it resumes local navigation" {

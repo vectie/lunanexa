@@ -39,23 +39,7 @@ fn valid_session(session : Session, now : Int64) -> Bool {
 // This does not grant authority; the ordinary identity session is still required.
 fn transport_script(origin : String) -> String {
   let quoted_origin = Json::string(origin).stringify()
-  let script =
-    #|(() => {
-    #| if (location.origin !== __OPERATOR_ORIGIN__) return;
-    #| const apply = () => {
-    #|   if (!document.head) return false;
-    #|   const meta = document.createElement('meta');
-    #|   meta.name = 'lunanexa-public-http-origin';
-    #|   meta.content = location.origin;
-    #|   document.head.prepend(meta);
-    #|   return true;
-    #| };
-    #| if (!apply()) {
-    #|   const observer = new MutationObserver(() => { if (apply()) observer.disconnect(); });
-    #|   observer.observe(document, {childList: true, subtree: true});
-    #| }
-    #|})();
-  script.replace(old="__OPERATOR_ORIGIN__", new=quoted_origin)
+  operator_origin_bundle.replace(old="\"__OPERATOR_ORIGIN__\"", new=quoted_origin)
 }
 
 ///|

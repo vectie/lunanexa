@@ -1,52 +1,82 @@
 ///|
 /// Only acknowledge a completed clipboard write. Never attach the copied
 /// value to the DOM, a timeout or a shared application state field.
-pub extern "js" fn copy_text(value : String) -> @js.Promise[@js.Value] =
-  #| async value => {
-  #|   const button = globalThis.document?.activeElement?.closest?.(".ln-copy");
-  #|   if (!globalThis.navigator?.clipboard?.writeText) throw new Error("Clipboard unavailable");
-  #|   await globalThis.navigator.clipboard.writeText(value);
-  #|   if (button?.isConnected) {
-  #|     button.classList.add("ln-copied");
-  #|     setTimeout(() => button.classList.remove("ln-copied"), 1500);
-  #|   }
-  #| }
+pub fn copy_text(value : String) -> @js.Promise[@js.Value] {
+  @web.promise(() => {
+    let active = @web.opt(@web.global("document"), "activeElement")
+    let button = @web.attempt(() => {
+      @web.call(active, "closest", [@web.value(".ln-copy")])
+    })
+    let clipboard = @web.opt(@web.global("navigator"), "clipboard")
+    guard @web.exists(@web.opt(clipboard, "writeText")) else {
+      fail("Clipboard unavailable")
+    }
+    @web.run(clipboard, "writeText", [@web.value(value)]) |> ignore
+    if @web.truth(@web.opt(button, "isConnected")) {
+      let classes = @web.get(button, "classList")
+      @web.invoke(classes, "add", [@web.value("ln-copied")])
+      @web.timer(1500, () => {
+        @web.invoke(classes, "remove", [@web.value("ln-copied")])
+      })
+      |> ignore
+    }
+    @web.undef()
+  })
+}
 
 ///|
 /// Validate a browser API origin. Public HTTP requires an exact deployment
 /// opt-in matching both the page and API origin; it never permits cross-origin
 /// plaintext credentials. This UI policy is not a replacement for gateway auth.
-pub extern "js" fn allows(
+pub fn allows(
   endpoint : String,
   page_origin : String,
   public_http_origin : String,
-) -> Bool =
-  #| (endpoint, pageOrigin, publicHttpOrigin) => {
-  #|   try {
-  #|     const url = new URL(endpoint);
-  #|     if (url.username || url.password || url.search || url.hash) return false;
-  #|     const sameOriginSite = url.protocol === 'https:' && url.origin === pageOrigin && ['/mana', '/user'].includes(url.pathname);
-  #|     if (url.pathname !== '/' && !sameOriginSite) return false;
-  #|     if (url.protocol === 'https:') return true;
-  #|     if (url.protocol !== 'http:') return false;
-  #|     if (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return true;
-  #|     return url.origin === pageOrigin && publicHttpOrigin.split(',').includes(pageOrigin);
-  #|   } catch (_) { return false; }
-  #| }
+) -> Bool {
+  let url = @web.url(endpoint)
+  guard @web.exists(url) &&
+    @web.field(url, "username") == "" &&
+    @web.field(url, "password") == "" &&
+    @web.field(url, "search") == "" &&
+    @web.field(url, "hash") == "" else {
+    return false
+  }
+  let scheme = @web.field(url, "protocol")
+  let path = @web.field(url, "pathname")
+  let same = @web.field(url, "origin") == page_origin
+  guard path == "/" ||
+    (scheme == "https:" && same && path is ("/mana" | "/user")) else {
+    return false
+  }
+  if scheme == "https:" {
+    return true
+  }
+  guard scheme == "http:" else { return false }
+  if @web.field(url, "hostname") is ("localhost" | "127.0.0.1" | "[::1]") {
+    return true
+  }
+  same && public_http_origin.split(",").any(item => item == page_origin[:])
+}
 
 ///|
-extern "js" fn page_origin() -> String =
-  #| () => globalThis.location?.origin || ''
+fn page_origin() -> String {
+  @web.location("origin")
+}
 
 ///|
-extern "js" fn configured_http_origin() -> String =
-  #| () => globalThis.document?.querySelector('meta[name="lunanexa-public-http-origin"]')?.getAttribute('content') || ''
+fn configured_http_origin() -> String {
+  @web.meta("lunanexa-public-http-origin")
+}
 
 ///|
 /// A password manager can fill the input without firing input events.
 /// Read the current value only on form submission. Never persist credentials.
-pub extern "js" fn submitted_field(id : String, fallback : String) -> String =
-  #| (id, fallback) => globalThis.document?.getElementById(id)?.value ?? fallback
+pub fn submitted_field(id : String, fallback : String) -> String {
+  let input = @web.attempt(() => {
+    @web.call(@web.global("document"), "getElementById", [@web.value(id)])
+  })
+  @web.string_or(@web.opt(input, "value"), fallback~)
+}
 
 ///|
 /// Read deployment metadata, never query parameters or browser storage.
@@ -57,35 +87,56 @@ pub fn endpoint_allowed(endpoint : String) -> Bool {
 ///|
 /// Read a small same-origin authentication reply, including its HTTP status.
 /// The deadline includes body delivery and applies equally to failed replies.
-pub extern "js" fn gateway_request(
+pub fn gateway_request(
   site : String,
   path : String,
   body : String,
   timeout_ms : Int32,
-) -> @js.Promise[@js.Value] =
-  #| async (site, path, body, timeoutMs) => {
-  #|   const prefix = globalThis.location?.pathname?.startsWith(`${site}/`) ? site : "";
-  #|   const controller = new AbortController();
-  #|   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  #|   try {
-  #|     const headers = { "Accept": "application/json" };
-  #|     if (body) headers["Content-Type"] = "application/json";
-  #|     const response = await fetch(`${prefix}${path}`, {
-  #|       method: body ? "POST" : "GET",
-  #|       headers,
-  #|       credentials: "same-origin",
-  #|       cache: "no-store",
-  #|       redirect: "error",
-  #|       signal: controller.signal,
-  #|       body: body || undefined,
-  #|     });
-  #|     const text = await response.text();
-  #|     if (text.length > 4096) throw new Error("gateway reply exceeds its bound");
-  #|     return JSON.stringify({ status: response.status, body: text });
-  #|   } catch (error) {
-  #|     if (controller.signal.aborted) return JSON.stringify({ status: 0, body: "" });
-  #|     throw error;
-  #|   } finally {
-  #|     clearTimeout(timer);
-  #|   }
-  #| }
+) -> @js.Promise[@js.Value] {
+  @web.promise(() => {
+    let prefix = if @web.location("pathname").has_prefix(site + "/") {
+      site
+    } else {
+      ""
+    }
+    let controller = @web.controller()
+    let timer = @web.deadline(controller, timeout_ms)
+    defer @web.clear(Some(timer))
+    let headers = @web.obj({ "Accept": @web.value("application/json") })
+    let options = @web.request_options(
+      if body == "" {
+        "GET"
+      } else {
+        "POST"
+      },
+      headers,
+      controller~,
+    )
+    if body != "" {
+      headers.set_with_string("Content-Type", "application/json")
+      options.set_with_string("body", body)
+    }
+    try {
+      let response = @web.fetch(prefix + path, options)
+      let content = @web.read_text(response)
+      guard content.length() <= 4096 else {
+        fail("gateway reply exceeds its bound")
+      }
+      @web.value(
+        @web.stringify(
+          @web.obj({
+            "status": @web.get(response, "status"),
+            "body": @web.value(content),
+          }),
+        ),
+      )
+    } catch {
+      error =>
+        if @web.aborted(controller) {
+          @web.value("{\"status\":0,\"body\":\"\"}")
+        } else {
+          raise error
+        }
+    }
+  })
+}

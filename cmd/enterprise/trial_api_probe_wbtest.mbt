@@ -1,33 +1,68 @@
 ///|
-extern "js" fn mock_browser_probe(faulty : String) -> (Bool) -> String =
-  #| faulty => {
-  #|   const prev = globalThis.fetch, loc = globalThis.location;
-  #|   const path = [];
-  #|   globalThis.location = {origin:'https://portal.example.invalid'};
-  #|   globalThis.fetch = async (url,options) => {
-  #|     if (new URL(url).origin !== 'https://portal.example.invalid') return prev(url,options);
-  #|     if (options.credentials !== 'omit' ||
-  #|         options.redirect !== 'error' || !options.signal) throw Error('probe isolation');
-  #|     if (url.pathname === '/user/v1/models') {
-  #|       path.push('list');
-  #|       return Response.json({data:[{id:'chosen'},{id:'other'}]});
-  #|     }
-  #|     if (url.pathname !== '/user/v1/chat/completions') throw Error('unexpected path');
-  #|     const body = JSON.parse(options.body);
-  #|     path.push(body.model + (body.stream ? '/stream' : '/chat'));
-  #|     if (!body.lunanexa_probe) throw Error('missing probe flag');
-  #|     if (!body.stream) return Response.json({model:'chosen',choices:[{message:{content:'4'}}]});
-  #|     const chunk = {model:faulty==='wrong'?'other':'chosen',choices:[{delta:{content:'4'},finish_reason:'stop'}]};
-  #|     return new Response('data: '+JSON.stringify(chunk)+'\n\n'+(faulty==='short'?'':'data: [DONE]\n\n'),{headers:{'Content-Type':'text/event-stream'}});
-  #|   };
-  #|   return restore => {
-  #|     if (restore) {
-  #|       globalThis.fetch = prev;
-  #|       if (loc === undefined) delete globalThis.location; else globalThis.location = loc;
-  #|     }
-  #|     return path.join(',');
-  #|   };
-  #| }
+fn mock_browser_probe(faulty : String) -> (Bool) -> String {
+  let restore = @fixture.save(["fetch", "location"])
+  let calls : Array[String] = []
+  let origin = "https://portal.example.invalid"
+  @fixture.set("location", @web.obj({ "origin": @web.value(origin) }))
+  fn response(text : String) -> @js.Value {
+    @web.call(@web.global("Response"), "json", [@web.parse(text)])
+  }
+  fn fetch(url : @js.Value, options : @js.Value) -> @js.Value {
+    guard @web.field(url, "origin") == origin &&
+      @web.field(options, "credentials") == "omit" &&
+      @web.field(options, "redirect") == "error" &&
+      @web.exists(@web.get(options, "signal")) else {
+      return @fixture.reject("probe isolation")
+    }
+    let path = @web.field(url, "pathname")
+    if path == "/user/v1/models" {
+      calls.push("list")
+      return response("{\"data\":[{\"id\":\"chosen\"},{\"id\":\"other\"}]}")
+    }
+    guard path == "/user/v1/chat/completions" else {
+      return @fixture.reject("unexpected path")
+    }
+    let body = @fixture.body(options)
+    let stream = @web.flag(body, "stream")
+    calls.push(
+      @web.field(body, "model") + (if stream { "/stream" } else { "/chat" }),
+    )
+    guard @web.flag(body, "lunanexa_probe") else {
+      return @fixture.reject("missing probe flag")
+    }
+    if !stream {
+      return response(
+        "{\"model\":\"chosen\",\"choices\":[{\"message\":{\"content\":\"4\"}}]}",
+      )
+    }
+    let choice = @web.obj({
+      "delta": @web.obj({ "content": @web.value("4") }),
+      "finish_reason": @web.value("stop"),
+    })
+    let chunk = @web.obj({
+      "model": @web.value(if faulty == "wrong" { "other" } else { "chosen" }),
+      "choices": @web.as_array([choice]),
+    })
+    let text = "data: " +
+      @web.stringify(chunk) +
+      "\n\n" +
+      (if faulty == "short" { "" } else { "data: [DONE]\n\n" })
+    @web.create("Response", [
+      @web.value(text),
+      @web.obj({
+        "headers": @web.obj({ "Content-Type": @web.value("text/event-stream") }),
+      }),
+    ])
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  fn read(finished : Bool) -> String {
+    if finished {
+      restore()
+    }
+    calls.join(",")
+  }
+  read
+}
 
 ///|
 async test "versionless controllers only test the chosen model, with no session cookies" {

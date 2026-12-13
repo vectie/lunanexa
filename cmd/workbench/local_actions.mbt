@@ -1,49 +1,34 @@
 ///|
-extern "js" fn export_drafts_promise(value : String) -> @js.Promise[@js.Value] =
-  #| async value => {
-  #|   const blob = new Blob([value], {type: "application/json;charset=utf-8"});
-  #|   const url = URL.createObjectURL(blob);
-  #|   const link = document.createElement("a");
-  #|   try {
-  #|     link.href = url;
-  #|     link.download = "lunanexa-browser-drafts.json";
-  #|     link.hidden = true;
-  #|     document.body.appendChild(link);
-  #|     link.click();
-  #|   } finally {
-  #|     link.remove();
-  #|     setTimeout(() => URL.revokeObjectURL(url), 1000);
-  #|   }
-  #| }
+fn export_drafts_promise(value : String) -> @js.Promise[@js.Value] {
+  @web.promise(() => {
+    @web.save(
+      "lunanexa-browser-drafts.json",
+      @web.value(value),
+      mime="application/json;charset=utf-8",
+      mount=true,
+      delay_ms=1000,
+    )
+    @web.undef()
+  })
+}
 
 ///|
-extern "js" fn copy_diagnostic_promise(
-  value : String,
-) -> @js.Promise[@js.Value] =
-  #| async value => {
-  #|   if (!navigator.clipboard?.writeText) throw new Error("clipboard unavailable");
-  #|   await navigator.clipboard.writeText(value);
-  #| }
+fn copy_diagnostic_promise(value : String) -> @js.Promise[@js.Value] {
+  @web.promise(() => {
+    let clipboard = @web.opt(@web.global("navigator"), "clipboard")
+    guard @web.exists(@web.opt(clipboard, "writeText")) else {
+      fail("clipboard unavailable")
+    }
+    @web.run(clipboard, "writeText", [@web.value(value)])
+  })
+}
 
 ///|
 /// Capture the File before async work. Reset the input so the same file can be
 /// retried. Only this selected File is read; its name never becomes a path/URL.
-extern "js" fn read_drafts_promise() -> @js.Promise[@js.Value] =
-  #| () => {
-  #|   try {
-  #|     const input = document.getElementById("workbench-draft-file");
-  #|     const file = input && input.files && input.files[0];
-  #|     if (input) input.value = "";
-  #|     if (!file) return Promise.resolve(null);
-  #|     if (file.size > 16777216) return Promise.reject(new Error("draft file size limit"));
-  #|     return file.arrayBuffer().then(bytes => {
-  #|       if (bytes.byteLength > 16777216) throw new Error("draft file size limit");
-  #|       const text = new TextDecoder("utf-8", {fatal:true}).decode(bytes);
-  #|       if (text.length > 4194304) throw new Error("draft text size limit");
-  #|       return text;
-  #|     });
-  #|   } catch (_) { return Promise.reject(new Error("draft file read failed")); }
-  #| }
+fn read_drafts_promise() -> @js.Promise[@js.Value] {
+  @web.read_file("workbench-draft-file", drafts=true)
+}
 
 ///|
 // The pinned core exposes its parser depth limit through a deprecated label.

@@ -15,8 +15,9 @@ test "download digest remains available without secure-context WebCrypto" {
 }
 
 ///|
-extern "js" fn download_digest_bridge(digest : (Bytes) -> String) -> String =
-  #| digest => digest(new Uint8Array([97, 98, 99]))
+fn download_digest_bridge(digest : (Bytes) -> String) -> String {
+  digest(b"abc")
+}
 
 ///|
 fn polling_fixture() -> AppModel {

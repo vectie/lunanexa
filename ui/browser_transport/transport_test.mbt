@@ -75,19 +75,12 @@ test "HTTPS and loopback remain supported without opt-in" {
 }
 
 ///|
-extern "js" fn with_http_metadata(check : () -> Bool) -> Bool =
-  #| check => {
-  #|   const document = globalThis.document;
-  #|   const location = globalThis.location;
-  #|   try {
-  #|     globalThis.location = {origin: 'http://platform.example:5003'};
-  #|     globalThis.document = {querySelector: selector => selector === 'meta[name="lunanexa-public-http-origin"]' ? {getAttribute: name => name === 'content' ? 'http://platform.example:5003' : null} : null};
-  #|     return check();
-  #|   } finally {
-  #|     if (document === undefined) delete globalThis.document; else globalThis.document = document;
-  #|     if (location === undefined) delete globalThis.location; else globalThis.location = location;
-  #|   }
-  #| }
+fn with_http_metadata(check : () -> Bool) -> Bool {
+  @fixture.meta(
+    "http://platform.example:5003", "lunanexa-public-http-origin", "http://platform.example:5003",
+    check,
+  )
+}
 
 ///|
 test "deployment metadata enables only the page API origin" {
@@ -104,28 +97,29 @@ test "deployment metadata enables only the page API origin" {
 }
 
 ///|
-extern "js" fn install_gateway_fixture() -> () -> Unit =
-  #| () => {
-  #|   const originalFetch = globalThis.fetch;
-  #|   const location = globalThis.location;
-  #|   const waitForAbort = signal => new Promise((_, reject) => {
-  #|     const rejectAbort = () => reject(new Error("fixture aborted"));
-  #|     if (signal.aborted) rejectAbort();
-  #|     else signal.addEventListener("abort", rejectAbort, {once:true});
-  #|   });
-  #|   globalThis.location = {pathname:"/mana/"};
-  #|   globalThis.fetch = async (url, options) => {
-  #|     if (options.credentials !== "same-origin" || options.redirect !== "error") throw new Error("invalid gateway policy");
-  #|     if (url === "/mana/auth/session" && options.method === "GET") return waitForAbort(options.signal);
-  #|     if (url === "/mana/auth/password" && options.method === "POST") return {status:200,text:() => waitForAbort(options.signal)};
-  #|     if (url === "/mana/auth/rejected") return {status:403,text:async () => "denied"};
-  #|     throw new Error("unexpected gateway request");
-  #|   };
-  #|   return () => {
-  #|     globalThis.fetch = originalFetch;
-  #|     if (location === undefined) delete globalThis.location; else globalThis.location = location;
-  #|   };
-  #| }
+fn install_gateway_fixture() -> () -> Unit {
+  let restore = @fixture.save(["location", "fetch"])
+  @fixture.set("location", @web.obj({ "pathname": @web.value("/mana/") }))
+  fn fetch(url : String, options : @js.Value) -> @js.Value {
+    guard @web.field(options, "credentials") == "same-origin" &&
+      @web.field(options, "redirect") == "error" else {
+      return @fixture.reject("invalid gateway policy")
+    }
+    let signal = @web.get(options, "signal")
+    match (url, @web.field(options, "method")) {
+      ("/mana/auth/session", "GET") => @fixture.wait_abort(signal)
+      ("/mana/auth/password", "POST") =>
+        @web.obj({
+          "status": @web.value(200),
+          "text": @web.value(() => @fixture.wait_abort(signal)),
+        })
+      ("/mana/auth/rejected", _) => @fixture.reply(403, "denied")
+      _ => @fixture.reject("unexpected gateway request")
+    }
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  restore
+}
 
 ///|
 async test "gateway deadline covers headers and bodies while preserving a real denial" {

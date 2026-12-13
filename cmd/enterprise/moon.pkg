@@ -1,4 +1,5 @@
 import {
+  "vectie/lunanexa/ui/web_api" @web,
   "vectie/lunanexa/ui/browser_transport",
   "vectie/lunanexa/ui/browser_interactions",
   "vectie/lunanexa/commercial",
@@ -30,6 +31,7 @@ supported_targets = "js"
 
 import {
   "moonbitlang/async",
+  "vectie/lunanexa/ui/web_fixture" @fixture,
 } for "wbtest"
 
 pkgtype(kind: "executable")

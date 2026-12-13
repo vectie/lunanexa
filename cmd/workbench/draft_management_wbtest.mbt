@@ -1,19 +1,18 @@
 ///|
-extern "js" fn local_command_is_none(
-  cmd : @rabbita.Cmd,
-  none : @rabbita.Cmd,
-) -> Bool =
-  #| (cmd, none) => cmd === none
+fn local_command_is_none(cmd : @rabbita.Cmd, none : @rabbita.Cmd) -> Bool {
+  @web.same(@web.value(cmd), @web.value(none))
+}
 
 ///|
-extern "js" fn choose_downloaded_packet(text : String) -> Unit =
-  #| text => {
-  #|   const f = globalThis.__lunaDraftReopenFixture;
-  #|   const file = new File([text], "../../inert-export.json", {type:"application/json"});
-  #|   const read = file.arrayBuffer.bind(file);
-  #|   file.arrayBuffer = () => { f.reads++; return read(); };
-  #|   f.input.files = [file]; f.input.value = "selected";
-  #| }
+fn choose_downloaded_packet(text : String) -> Unit {
+  let data = @web.global("__lunaDraftReopenFixture")
+  let input = @web.get(data, "input")
+  input.set_with_string(
+    "files",
+    @web.as_array([@fixture.draft_file(data, text, "normal")]),
+  )
+  input.set_with_string("value", "selected")
+}
 
 ///|
 fn local_step(

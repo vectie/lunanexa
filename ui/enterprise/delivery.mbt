@@ -116,8 +116,9 @@ fn model_context_label(tokens : Int32?) -> String {
 }
 
 ///|
-extern "js" fn browser_public_origin() -> String =
-  #| () => globalThis.location?.origin || ""
+fn browser_public_origin() -> String {
+  @web.location("origin")
+}
 
 ///|
 #derive(Eq, FromJson)

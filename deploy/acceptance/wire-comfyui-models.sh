@@ -60,30 +60,10 @@ echo "=== the pod must read the tree"
 s chmod -R a+rX "$TREE" 2>/dev/null || true
 
 echo "=== mount it where ComfyUI looks"
-s kubectl -n lunanexa-acceptance-example get deploy comfyui-acceptance -o json > /tmp/comfyui.json
-python3 - <<'PY'
-import json
-d = json.load(open('/tmp/comfyui.json'))
-spec = d['spec']['template']['spec']
-spec.setdefault('volumes', [])
-if not any(v.get('name') == 'comfyui-models' for v in spec['volumes']):
-    spec['volumes'].append({
-        'name': 'comfyui-models',
-        'hostPath': {'path': '/data/models/comfyui', 'type': 'Directory'},
-    })
-for container in spec['containers']:
-    if container['name'] != 'comfyui':
-        continue
-    mounts = container.setdefault('volumeMounts', [])
-    if not any(m.get('mountPath') == '/opt/ComfyUI/models' for m in mounts):
-        mounts.append({
-            'name': 'comfyui-models',
-            'mountPath': '/opt/ComfyUI/models',
-        })
-d.pop('status', None)
-json.dump(d, open('/tmp/comfyui-patched.json', 'w'))
-print('patched manifest written')
-PY
-s kubectl apply -f /tmp/comfyui-patched.json
+manifest=$(mktemp)
+trap 'rm -f "$manifest"' EXIT
+s kubectl -n lunanexa-acceptance-example get deploy comfyui-acceptance -o json |
+  moon run "$(dirname "$0")/mount-comfyui-models.mbtx" > "$manifest"
+s kubectl apply -f "$manifest"
 s kubectl -n lunanexa-acceptance-example get pod -l app=comfyui-acceptance \
   -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}'

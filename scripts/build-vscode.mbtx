@@ -1,0 +1,59 @@
+----
+import {
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/shell",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+/// A single compiler-generated CommonJS module exposes the activation hooks.
+/// The VS Code host supplies the vscode module at activation time.
+async fn main {
+  let mode = match @env.args() {
+    [_] => "build"
+    [_, "build" | "check" | "test" as mode] => mode
+    _ => fail("usage: build-vscode.mbtx [build|check|test]")
+  }
+  let target = @env.get_env_var("LUNANEXA_EXTENSION_BUILD").unwrap_or(
+    "_build/extension",
+  )
+  let root = "extensions/vscode"
+  let common = ["--target", "js", "--target-dir", target, "--deny-warn", root]
+  if mode == "test" {
+    @shell.Cmd("moon", ["test", ..common]).run()
+    return
+  }
+  @shell.Cmd("moon", ["build", "--release", ..common]).run()
+  let source = target +
+    "/js/release/build/vectie/lunanexa/extensions/vscode/vscode.js"
+  let content = @fs.read_file(source).binary()
+  let output = root + "/extension.cjs"
+  if mode == "build" {
+    @fs.write_file(output, content)
+  }
+  guard @fs.read_file(output).binary() == content else {
+    fail("Stale VS Code bundle. Run npm run build in extensions/vscode.")
+  }
+  @shell.Cmd("node", ["--check", output]).run()
+  guard @json.parse(@fs.read_file(root + "/package.json").text())
+    is {
+      "main": "./extension.cjs",
+      "contributes": {
+        "configuration": {
+          "properties": {
+            "lunanexa.apiBaseUrl": { "scope": "machine", .. },
+            "lunanexa.subjectRef": { "scope": "machine", .. },
+            ..
+          },
+          ..
+        },
+        ..
+      },
+      ..
+    } else {
+    fail("VS Code entry point or machine scope mismatch")
+  }
+  println("Verified " + output)
+}

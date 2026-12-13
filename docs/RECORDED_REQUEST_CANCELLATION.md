@@ -46,7 +46,7 @@ acceptance gate, and it does not implement commercial cancellation/refunds.
 
 From the repository root run:
 
-    node --test extensions/vscode/*.test.mjs
+    (cd extensions/vscode && npm test)
 
 Nine new focused tests execute the registered command using the injected VS Code
 contract fixture and mocked HTTP responses; all 58 client tests pass. They cover

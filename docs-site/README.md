@@ -108,6 +108,15 @@ command prerequisites and the remaining independent acceptance work.
 
 ## Validate
 
+Edit the MoonBit packages in `docs-site/src` for reader, classroom, server,
+diagnostics and test changes. From the repository root, run
+`moon run docs-site/build.mbtx` to regenerate the checked-in browser and Node
+files. Run `moon run docs-site/build.mbtx -- --check` to verify those files
+without overwriting them. The generated files preserve static hosting,
+CommonJS classroom consumers and the ESM diagnostics API. The server and
+Node tests use Node 22.12 or later. Browser probes are test fixtures and
+are excluded from the production image.
+
 `docs/ai-integrated-course.json` owns the chapter sequence, primary-section
 placement and time budgets. `docs/ai-integrated-teaching.json` owns the new
 worked questions and all 46 causal transitions. `scripts/integrate-ai-course.mbtx`
@@ -129,15 +138,16 @@ moon run scripts/sync-ai-coursebook.mbtx -- REVIEW_TIME_RFC3339
 
 The projection retains existing platform pages and localizations. No model
 connection is needed for the prepared classroom animations. Original technical
-art and calculated teaching experiments live in `lecture-studio.js`, loaded
-before `lecture.js`; presentation styling is in `lecture-studio.css`.
+art and calculated teaching experiments live in `src/studio` and
+`src/whiteboard`. Load their generated assets before `lecture.js`. See
+`lecture-studio.css` for presentation styling.
 The [design research](../docs/AI_TEACHING_DESIGN_REFERENCES_20261110.md) records
 the public lectures inspected and the specific design choices derived from them.
 
 ```sh
 node --check docs-site/app.js
 node --check docs-site/server.mjs
-node --test docs-site/coursebook.test.mjs
+node --test docs-site/*.test.mjs
 moon run scripts/audit-coursebook.mbtx /ABSOLUTE/REPOSITORY drift
 moon run scripts/audit-coursebook.mbtx /ABSOLUTE/REPOSITORY recipes
 ```
@@ -161,6 +171,7 @@ LUNANEXA_BROWSER_TEST=1 COURSEBOOK_PREVIEW_ORIGIN=http://127.0.0.1:4396 node --t
 ```
 
 Set `LUNANEXA_PLAYWRIGHT` or `LUNANEXA_CHROME` when using non-default paths.
+Set `LUNANEXA_BROWSER_OUTPUT` to redirect screenshots and `browser-walk.json`.
 Set `COURSEBOOK_UX_SCREENSHOTS` to a temporary file prefix for desktop and
 mobile screenshots of the guide. The test substitutes an in-memory clipboard.
 Check the published release separately at `https://suanli.kechuangfuwu.com:8443/docs/`.

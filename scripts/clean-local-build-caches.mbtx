@@ -12,8 +12,50 @@ import {
 ///|
 async fn output(program : String, args : Array[String]) -> String {
   let result = @shell.Cmd(program, args).output()
-  result.check()
+  guard result.exit_code() == 0 else {
+    fail(
+      "Cleanup command failed: \{program} \{args.join(" ")} (exit \{result.exit_code()}): \{result.stderr()}",
+    )
+  }
   result.stdout()
+}
+
+///|
+async fn temporary_builds(root : String) -> Array[String] {
+  // Select authorized roots before descending. Unrelated protected installer
+  // directories must not abort maintenance. A single walk avoids spawning a
+  // process for every one of the many retained test fixture directories.
+  output("find", [
+    root,
+    "-mindepth",
+    "1",
+    "-maxdepth",
+    "3",
+    "(",
+    "!",
+    "(",
+    "-path",
+    root + "/moon*",
+    "-o",
+    "-path",
+    root + "/luna*",
+    ")",
+    "-o",
+    "-path",
+    root + "/lunachip*",
+    ")",
+    "-prune",
+    "-o",
+    "-type",
+    "d",
+    "-name",
+    "_build",
+    "-print",
+  ])
+  .split("\n")
+  .filter(p => !p.is_empty())
+  .map(p => p.to_owned())
+  .to_array()
 }
 
 ///|
@@ -163,6 +205,23 @@ async fn main {
     return
   }
   if @env.args() is [_, "self-test"] {
+    let fixture = output("mktemp", [
+        "-d", "/private/tmp/build-retention-scan.XXXXXXXX",
+      ])
+      .trim()
+      .to_owned()
+    defer @async.protect_from_cancel(() => {
+      @shell.Cmd("rm", ["-rf", "--", fixture]).run()
+    })
+    @fs.mkdir(fixture + "/moon-fixture/_build", recursive=true)
+    @fs.mkdir(fixture + "/luna-fixture/nested/_build", recursive=true)
+    @fs.mkdir(fixture + "/lunachip-fixture/_build", recursive=true)
+    @fs.mkdir(fixture + "/unrelated-installer", permission=0o000)
+    let found = temporary_builds(fixture)
+    assert_eq(found.length(), 2)
+    assert_true(found.contains(fixture + "/moon-fixture/_build"))
+    assert_true(found.contains(fixture + "/luna-fixture/nested/_build"))
+    @fs.remove(fixture + "/unrelated-installer")
     assert_true(
       archive_build(archive_roots()[0] + "/runners/check/script.mbtx"),
     )
@@ -286,10 +345,7 @@ async fn main {
   // Temporary compile/check copies were outside the old Workspace scan.
   // Only conventional generated target directories below Moon/Luna copies
   // are candidates; source, release bundles and experiment outputs stay put.
-  for
-    build in output("find", [
-      "/private/tmp", "-maxdepth", "3", "-type", "d", "-name", "_build", "-print",
-    ]).split("\n") {
+  for build in temporary_builds("/private/tmp") {
     let parts = build.split("/").to_array()
     if parts.length() >= 5 &&
       (parts[3].has_prefix("moon") || parts[3].has_prefix("luna")) &&

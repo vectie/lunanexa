@@ -41,38 +41,22 @@ fn quick_deployment_fixture() -> (
 }
 
 ///|
-extern "js" fn fake_quick_deployment_fetch(
+fn fake_quick_deployment_fetch(
   post_status : Int32,
   post_body : String,
   get_status : Int32,
   get_body : String,
   stall_post : Bool,
-) -> (Bool) -> String =
-  #| (postStatus, postBody, getStatus, getBody, stallPost) => {
-  #|   const original = globalThis.fetch;
-  #|   const originalTimer = globalThis.setTimeout;
-  #|   if (stallPost) globalThis.setTimeout = (callback, delay) => originalTimer(callback, delay === 15000 ? 0 : delay);
-  #|   const requests = [];
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const target = new URL(url);
-  #|     if (target.origin !== "https://quick-deployment.fixture.invalid") return original(url, options);
-  #|     if (!options.signal) throw new Error("missing request deadline");
-  #|     requests.push({ path: target.pathname, method: options.method, body: options.body ? JSON.parse(options.body) : null });
-  #|     const [status, body] = options.method === "POST" ? [postStatus, postBody] : [getStatus, getBody];
-  #|     if (!status) throw new Error("dropped response");
-  #|     const text = stallPost && options.method === "POST"
-  #|       ? () => new Promise((_, reject) => options.signal.addEventListener("abort", () => reject(new Error("body timed out")), {once: true}))
-  #|       : async () => body;
-  #|     return { ok: status >= 200 && status < 300, status, text };
-  #|   };
-  #|   return restore => {
-  #|     if (restore) {
-  #|       globalThis.fetch = original;
-  #|       globalThis.setTimeout = originalTimer;
-  #|     }
-  #|     return JSON.stringify(requests);
-  #|   };
-  #| }
+) -> (Bool) -> String {
+  @fixture.requests(
+    "quick-deployment.fixture.invalid",
+    post_status,
+    post_body,
+    get_status,
+    get_body,
+    stall=stall_post,
+  )
+}
 
 ///|
 async test "quick deployments match the complete typed receipt and only read after an uncertain write" {

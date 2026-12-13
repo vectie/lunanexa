@@ -34,9 +34,9 @@ async test "shared-domain MoonDesk handoff never sends browser to root paths" {
     })
     let (response, content) = @http.get(origin + "/connect")
     assert_eq(response.code, 200)
-    assert_true(content.text().contains("'/moondesk/connect'"))
-    assert_true(content.text().contains("'/moondesk/workspace-control'"))
-    assert_true(content.text().contains("'/moondesk/'"))
+    assert_true(content.text().contains("\"/moondesk/connect\""))
+    assert_true(content.text().contains("\"/moondesk/workspace-control\""))
+    assert_true(content.text().contains("\"/moondesk/\""))
     assert_true(response.cookies[0].name.contains("desktop-workspace"))
   }
 }
@@ -403,11 +403,12 @@ async fn launch_test(origin : String, code : String) -> (String, String) {
   assert_eq(page.code, 200)
   assert_true(content.text().contains("lunanexa_handoff"))
   assert_true(content.text().contains("lunanexa_control"))
-  assert_true(content.text().contains("controls ? '/workspace-control' : '/'"))
+  assert_true(content.text().contains("data-controls=\"/workspace-control\""))
   assert_false(content.text().contains("lnx_test_secret"))
   let challenge = page.cookies[0]
   assert_true(content.text().contains("nonce=\"\{challenge.value}\""))
-  assert_true(content.text().contains("'X-WebIDE-CSRF':'\{challenge.value}'"))
+  assert_true(content.text().contains("X-WebIDE-CSRF"))
+  assert_true(content.text().contains(workspace_bridge_bundle))
   assert_true(challenge.http_only)
   let headers : @http.Headers = {
     "origin": origin,
@@ -455,7 +456,7 @@ async test "workspace owner stops only their own running WebIDE from its authent
     })
     assert_eq(controls.code, 200)
     assert_true(page.text().contains("确认停止工作台"))
-    assert_true(page.text().contains("fetch('/workspace-control/stop'"))
+    assert_true(page.text().contains("data-stop=\"/workspace-control/stop\""))
     assert_true(page.text().contains("停止失败。请刷新页面后重试"))
     let (wrong_origin, _) = @http.post(
       origin + "/workspace-control/stop",

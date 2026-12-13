@@ -1,0 +1,114 @@
+----
+import {
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/shell",
+  "moonbitlang/core/env",
+  "moonbitlang/core/encoding/base64",
+  "moonbitlang/core/encoding/utf8",
+}
+----
+
+///|
+/// Exercise the static bundles with real DOM events, local files and
+/// simulated network and clipboard calls. Use a fresh scratch directory.
+async fn main {
+  guard @env.args() is [_, browser, root] && root.has_prefix("/") else {
+    fail("usage: check-static-ui.mbtx CHROMIUM ABSOLUTE_NEW_DIRECTORY")
+  }
+  @fs.mkdir(root, permission=0o700)
+  let target = root + "/build"
+  @shell.Cmd("moon", [
+    "run", "scripts/build-static-ui.mbtx", "--", "--target-dir", target, "--check",
+  ]).run()
+  @shell.Cmd("moon", [
+    "build", "--target", "js", "--release", "--deny-warn", "--target-dir", target,
+    "cmd/static_ui_check",
+  ]).run()
+  @shell.Cmd("cp", [
+    target +
+    "/js/release/build/vectie/lunanexa/cmd/static_ui_check/static_ui_check.js",
+    root + "/check.js",
+  ]).run()
+  @shell.Cmd("cp", [
+    "-R", "desktop/startup/startup.js", "desktop/startup/startup.css", "public-site/site.js",
+    "public-site/site.css", "public-site/lead/lead.js", "public-site/lead/lead.css",
+    "public-site/lead/assets", root,
+  ]).run()
+  let preload = "<script src=\"check.js\"></script><script src="
+  let startup = @fs.read_file("desktop/startup/index.html")
+    .text()
+    .replace(old="<script src=", new=preload)
+  let config : Json = {
+    "targetUrl": "#opened",
+    "managementOrigin": "https://fixture.invalid",
+    "productName": "LunaNexa",
+    "edition": "Fixture",
+    "applicationRoute": "/console/",
+    "probeTimeoutMs": 1500,
+  }
+  let desktop = startup.replace(
+    old="__DESKTOP_CONFIG__",
+    new=@base64.encode(@utf8.encode(config.stringify())),
+  )
+  let home = @fs.read_file("public-site/index.html")
+    .text()
+    .replace(old="<script src=", new=preload)
+    .replace_all(old="/community-assets/", new="")
+    .replace(old="__PUBLIC_TRIAL_KEY__", new="offline-only")
+  let lead = @fs.read_file("public-site/lead/index.html")
+    .text()
+    .replace(old="<script src=", new=preload)
+  let compiled = target + "/js/release/build/vectie/lunanexa/cmd/"
+  let bridge = @fs.read_file(compiled + "workspace_bridge/workspace_bridge.js").text()
+  let scope = @fs.read_file(compiled + "workspace_scope/workspace_scope.js")
+    .text()
+    .replace(old="\"__ACCOUNT_SCOPE__\"", new="\"fixture-workspace\"")
+  let header = "<!doctype html><meta charset=\"utf-8\"><body><p id=\"status\"></p><script src=\"check.js\"></script>"
+  let launch = header +
+    "<script>" +
+    scope +
+    "</script><script nonce=\"offline-only\" data-connect=\"bridge.html\" data-controls=\"#control\" data-home=\"#home\">" +
+    bridge +
+    "</script>"
+  let stop = header +
+    "<button id=\"stop\">停止</button><script nonce=\"offline-only\" data-stop=\"stop\">" +
+    bridge +
+    "</script>"
+  for
+    (name, markup) in [
+      ("bridge", launch),
+      ("stop", stop),
+      ("desktop", desktop),
+      ("invalid", startup),
+      ("home", home),
+      ("lead", lead),
+    ] {
+    let path = root + "/" + name + ".html"
+    @fs.write_file(path, markup)
+    let result = @shell.Cmd(browser, [
+      "--headless",
+      "--disable-gpu",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--disable-background-networking",
+      "--disable-sync",
+      "--host-resolver-rules=MAP * ~NOTFOUND",
+      "--user-data-dir=" + root + "/profile",
+      "--virtual-time-budget=1500",
+      "--dump-dom",
+      "file://" +
+      path +
+      (if name == "bridge" {
+        "#lunanexa_handoff=lnxc_offline&lunanexa_control=1"
+      } else {
+        ""
+      }),
+    ]).output()
+    result.check()
+    @fs.write_file(path + ".dom", result.stdout())
+    guard result.stdout().contains("data-check=\"passed\"") else {
+      fail(name + " failed")
+    }
+    println(name + " passed")
+  }
+}

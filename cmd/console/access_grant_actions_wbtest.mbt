@@ -14,29 +14,23 @@ fn access_grant_action_fixture() -> @workspace.WorkspaceAccessGrant {
 }
 
 ///|
-extern "js" fn mock_access_grant_action(
+fn mock_access_grant_action(
   write_reply : String,
   read_status : Int32,
   read_reply : String,
-) -> (Bool) -> String =
-  #| (writeReply, readStatus, readReply) => {
-  #|   const previous = globalThis.fetch;
-  #|   const requests = [];
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const target = new URL(url);
-  #|     if (target.origin !== "https://grant-fixture.invalid") return previous(url, options);
-  #|     if (!options.signal) throw new Error("missing timeout");
-  #|     const read = target.pathname === "/v1/operator/list-page";
-  #|     requests.push({path:target.pathname, method:options.method, body:options.body ? JSON.parse(options.body) : null});
-  #|     if (!read && !writeReply) throw new Error("response lost");
-  #|     const [status, body] = read ? [readStatus, readReply] : [200, writeReply];
-  #|     return {ok:status === 200, status, text:async () => body};
-  #|   };
-  #|   return restore => {
-  #|     if (restore) globalThis.fetch = previous;
-  #|     return JSON.stringify(requests);
-  #|   };
-  #| }
+) -> (Bool) -> String {
+  @fixture.requests(
+    "grant-fixture.invalid",
+    if write_reply == "" {
+      0
+    } else {
+      200
+    },
+    write_reply,
+    read_status,
+    read_reply,
+  )
+}
 
 ///|
 async test "grant revocation needs the matching committed row and reconciles only the selected grant" {

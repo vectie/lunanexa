@@ -11,10 +11,16 @@ automated shutdown. Public calls share the original test account's usage attribu
 FDE and approved print-campaign brand assets remain intact. Source
 is kept here so deployment is reproducible rather than a server-only fix.
 
+The desktop startup, public homepage and lead display scripts are compiler output.
+Edit the MoonBit packages in `cmd/desktop_startup`, `cmd/public_landing` and
+`cmd/lead_display`. Run `moon run scripts/build-static-ui.mbtx` at the
+repository root to refresh all three, or append `-- --check` to verify them.
+To run the offline browser checks, use `moon run scripts/check-static-ui.mbtx -- CHROMIUM ABSOLUTE_NEW_DIRECTORY`.
+
 The deployment is isolated from the product portals. It claims only the host root, `/index.html`, and `/nexai-assets/`; `/user/`, `/mana/`, `/docs/`, and application paths remain untouched. Run on the management role, never a GPU worker. Supply the public host, management hostname, an existing digest-pinned Nginx image, and the existing TLS secret:
 
 ```sh
-node public-site/render-deployment.mjs PUBLIC_HOST MANAGEMENT_NODE NGINX_IMAGE_AT_DIGEST TLS_SECRET | kubectl apply --server-side --field-manager=nexai-landing -f -
+moon run public-site/render-deployment.mbtx -- PUBLIC_HOST MANAGEMENT_NODE NGINX_IMAGE_AT_DIGEST TLS_SECRET | kubectl apply --server-side --field-manager=nexai-landing -f -
 kubectl -n lunanexa rollout status deployment/nexai-public-landing
 ```
 

@@ -253,25 +253,14 @@ test "unconfirmed contract decision waits for the contract snapshot and cannot r
 }
 
 ///|
-extern "js" fn mock_contract_approval_request(
+fn mock_contract_approval_request(
   status : Int32,
   body : String,
-) -> (Bool) -> String =
-  #| (status, body) => {
-  #|   const original = globalThis.fetch;
-  #|   const sent = [];
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const target = new URL(url);
-  #|     if (target.origin !== "https://contract-approval.fixture.invalid") return original(url, options);
-  #|     sent.push({ path: target.pathname, method: options.method, body: options.body ? JSON.parse(options.body) : null });
-  #|     if (!status) throw new Error("response lost");
-  #|     return {ok: status === 200, status, text: async () => body};
-  #|   };
-  #|   return restore => {
-  #|     if (restore) globalThis.fetch = original;
-  #|     return JSON.stringify(sent);
-  #|   };
-  #| }
+) -> (Bool) -> String {
+  @fixture.requests(
+    "contract-approval.fixture.invalid", status, body, status, body,
+  )
+}
 
 ///|
 async test "contract decision requires the exact approval and sends only one POST" {

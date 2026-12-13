@@ -1,0 +1,154 @@
+----
+import {
+  "moonbitlang/async@0.22.11",
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+}
+----
+
+///|
+fn origin(raw : String) -> String raise {
+  guard raw.split("://").map(v => v.to_owned()).to_array()
+    is [scheme, authority] &&
+    scheme.to_lower() is ("http" | "https") else {
+    fail("Expected an HTTP or HTTPS origin")
+  }
+  let host = if authority.has_suffix("/") {
+    authority[:authority.length() - 1].to_owned()
+  } else {
+    authority
+  }
+  guard !host.is_empty() &&
+    host.all(c => {
+      c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '-' | '.' | ':' | '[' | ']')
+    }) else {
+    fail(
+      "Expected an exact origin without credentials, path, query or fragment",
+    )
+  }
+  let suffix = if host.has_prefix("[") {
+    guard host.find("]") is Some(end) &&
+      end > 1 &&
+      host[1:end].contains(":") &&
+      host[1:end]
+      .to_owned()
+      .all(c => c is ('a'..<='f' | 'A'..<='F' | '0'..<='9' | ':' | '.')) else {
+      fail("Invalid IPv6 host")
+    }
+    host[end + 1:].to_owned()
+  } else {
+    let end = host.find(":").unwrap_or(host.length())
+    guard end > 0 && !host[:end].contains("[") && !host[:end].contains("]") else {
+      fail("Invalid host")
+    }
+    host[end:].to_owned()
+  }
+  if suffix != "" {
+    guard suffix.has_prefix(":") &&
+      suffix.length() > 1 &&
+      suffix[1:].to_owned().all(c => c is ('0'..<='9')) &&
+      @string.parse_int(suffix[1:], radix=10) <= 65535 else {
+      fail("Invalid port")
+    }
+  }
+  scheme.to_lower() + "://" + host
+}
+
+///|
+fn setting(raw : String, allow_any : Bool) -> String raise {
+  if allow_any && raw == "*" {
+    return raw
+  }
+  let values = []
+  for item in raw.split(",") {
+    let value = origin(item.to_owned())
+    guard !values.contains(value) else { fail("Duplicate origin") }
+    values.push(value)
+  }
+  guard !values.is_empty() else { fail("Empty origin") }
+  values.join(",")
+}
+
+///|
+fn update_meta(body : String, key : String, value : String) -> String raise {
+  let mut offset = 0
+  let name = "name=\"" + key + "\""
+  let content = "content=\""
+  while body[offset:].find("<meta") is Some(relative) {
+    offset += relative + 5
+    let tail = body[offset:].trim_start()
+    if !tail.has_prefix(name) {
+      continue
+    }
+    let rest = tail[name.length():].trim_start()
+    guard rest.has_prefix(content) else { fail("Missing content on " + key) }
+    let start = body.length() - rest.length() + content.length()
+    guard body[start:].find("\"") is Some(end) else { fail("Malformed " + key) }
+    return body[:start].to_owned() + value + body[start + end:].to_owned()
+  }
+  fail("Missing " + key + " meta")
+}
+
+///|
+async fn render(args : Array[String]) -> Unit {
+  let mut dist = ""
+  let entries : Array[(String, String, String)] = []
+  for i = 0; i < args.length(); i = i + 2 {
+    guard i + 1 < args.length() else { fail("Missing option value") }
+    let flag = args[i]
+    let value = args[i + 1]
+    if flag == "--dist" {
+      dist = value
+      continue
+    }
+    guard flag is ("--origin" | "--operator-open") &&
+      value.split("=").map(v => v.to_owned()).to_array() is [page, raw] &&
+      page != "" &&
+      page != "." &&
+      page != ".." &&
+      !page.contains("/") &&
+      !page.contains("\\") else {
+      fail("Expected --origin PAGE=ORIGIN or --operator-open PAGE=ORIGIN")
+    }
+    let open = flag == "--operator-open"
+    entries.push(
+      (
+        page,
+        if open {
+          "lunanexa-operator-open"
+        } else {
+          "lunanexa-public-http-origin"
+        },
+        setting(raw, open),
+      ),
+    )
+  }
+  guard dist != "" && !entries.is_empty() else {
+    fail("Supply --dist and at least one page setting")
+  }
+  // Prepare the complete plan before writing any page.
+  let pages : Map[String, String] = Map([])
+  for (page, name, value) in entries {
+    let root = dist + "/" + page
+    let path = root + "/index.html"
+    guard @fs.kind(root, follow_symlink=false) == Directory &&
+      @fs.kind(path, follow_symlink=false) == Regular else {
+      fail("Invalid page: " + page)
+    }
+    let body = match pages.get(path) {
+      Some(text) => text
+      None => @fs.read_file(path).text()
+    }
+    pages[path] = update_meta(body, name, value)
+  }
+  for path, text in pages {
+    @fs.write_file(path, text)
+    println("Rendered " + path)
+  }
+}
+
+///|
+async fn main {
+  render(@env.args()[1:].to_owned())
+}

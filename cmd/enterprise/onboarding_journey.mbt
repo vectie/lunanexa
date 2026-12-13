@@ -120,5 +120,6 @@ fn waiting_for_application(model : AppModel) -> Bool {
 }
 
 ///|
-extern "js" fn onboarding_page_visible() -> Bool =
-  #| () => typeof document === "undefined" || document.visibilityState !== "hidden"
+fn onboarding_page_visible() -> Bool {
+  @web.field(@web.global("document"), "visibilityState") != "hidden"
+}

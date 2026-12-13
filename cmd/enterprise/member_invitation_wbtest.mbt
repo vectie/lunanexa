@@ -15,25 +15,47 @@ fn member_invitation_test_model() -> AppModel {
 }
 
 ///|
-extern "js" fn mock_member_invitation(
+fn mock_member_invitation(
   response_status : Int32,
   response_body : String,
-) -> (Bool) -> String =
-  #| (status, body) => {
-  #|   const previous = globalThis.fetch;
-  #|   const requests = [];
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const target = new URL(url);
-  #|     if (target.origin !== "https://member-invitation-fixture.invalid") return previous(url, options);
-  #|     if (!options.signal) throw new Error("missing timeout");
-  #|     requests.push([options.method, target.pathname, options.headers["X-LunaNexa-Organization"], JSON.parse(options.body).email]);
-  #|     return {ok: status === 201, status, text: async () => body};
-  #|   };
-  #|   return restore => {
-  #|     if (restore) globalThis.fetch = previous;
-  #|     return JSON.stringify(requests);
-  #|   };
-  #| }
+) -> (Bool) -> String {
+  let restore = @fixture.save(["fetch"])
+  let calls : Array[@js.Value] = []
+
+  fn fetch(url : String, options : @js.Value) -> @js.Value {
+    let target = @web.url(url)
+    let route = @web.field(target, "pathname")
+    let verb = @web.field(options, "method")
+    let headers = @web.get(options, "headers")
+    let signal = @web.opt(options, "signal")
+    let scope = @web.field(headers, "X-LunaNexa-Organization")
+    let bounded = @web.exists(signal)
+    guard @web.field(target, "origin") ==
+      "https://member-invitation-fixture.invalid" &&
+      bounded else {
+      return @fixture.reject("missing deadline or invalid origin")
+    }
+    calls.push(
+      @web.as_array([
+        @web.value(verb),
+        @web.value(route),
+        @web.value(scope),
+        @web.get(@fixture.body(options), "email"),
+      ]),
+    )
+    let reply = @fixture.reply(response_status, response_body)
+    reply.set_with_string("ok", response_status == 201)
+    reply
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  fn read(finished : Bool) -> String {
+    if finished {
+      restore()
+    }
+    @web.stringify(@web.as_array(calls))
+  }
+  read
+}
 
 ///|
 async test "member invitation accepts only the submitted company tenant and email receipt" {

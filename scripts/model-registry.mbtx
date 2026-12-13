@@ -1,0 +1,344 @@
+----
+import {
+  "moonbitlang/async@0.22.11",
+  "moonbitlang/async@0.22.11/http",
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+}
+----
+
+///|
+/// The front door on the management host supplies operator authority. Never
+/// accept an origin, licence assertion or credential from an import record.
+let origin = "http://127.0.0.1:4174"
+
+///|
+struct Plan {
+  path : String
+  body : Json
+}
+
+///|
+fn field(row : Json, key : String) -> String {
+  if row is Object(fields) && fields.get(key) is Some(String(value)) {
+    value
+  } else {
+    ""
+  }
+}
+
+///|
+fn array(row : Json, key : String) -> Array[Json] {
+  if row is Object(fields) && fields.get(key) is Some(Array(values)) {
+    values
+  } else {
+    []
+  }
+}
+
+///|
+fn required(row : Json, key : String) -> String raise {
+  let value = field(row, key)
+  guard !value.is_empty() else { fail("Missing " + key) }
+  value
+}
+
+///|
+fn byte_count(row : Json, key : String) -> Int64 raise {
+  guard row is Object(fields) && fields.get(key) is Some(value) else {
+    return 0L
+  }
+  @string.parse_int64(
+    match value {
+      String(s) => s
+      _ => value.stringify()
+    },
+    radix=10,
+  )
+}
+
+///|
+fn slug(value : String) -> String {
+  let result = StringBuilder()
+  let mut dash = false
+  for c in value.to_lower() {
+    if c is ('a'..<='z' | '0'..<='9' | '.') {
+      if dash {
+        result.write_char('-')
+      }
+      result.write_char(c)
+      dash = false
+    } else {
+      dash = true
+    }
+  }
+  let text = result.to_string().trim(chars="-.").to_owned()
+  text[:text.length().min(96)].to_owned()
+}
+
+///|
+fn adoption(item : Json, known : Set[String]) -> Plan? raise {
+  let uri = field(item, "artifact_uri")
+  guard field(item, "state") == "Verified" &&
+    (uri.has_prefix("modelstore://") || uri.has_prefix("s3://")) else {
+    return None
+  }
+  let total = byte_count(item, "bytes_total")
+  guard total > 0 && byte_count(item, "bytes_completed") == total else {
+    return None
+  }
+  let id = slug(required(item, "model_id"))
+  guard !id.is_empty() && !known.contains(id) else { return None }
+  let license = match field(item, "license") {
+    "" => "other"
+    value => slug(value)
+  }
+  let import_id = required(item, "import_id")
+  guard import_id != "." &&
+    import_id != ".." &&
+    import_id.all(c => {
+      c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '-' | '_' | '.' | ':')
+    }) else {
+    fail("Invalid import identity")
+  }
+  let memory = total / 1048576L + 1L
+  guard memory <= 2147483647L else {
+    fail("Model memory exceeds registry limit")
+  }
+  Some({
+    path: "/v1/model-sources/modelscope/imports/" + import_id + ":adopt",
+    body: {
+      "model_id": id,
+      "version": "modelscope-" + required(item, "revision"),
+      "license_id": "license-" + id + "-" + license,
+      "compatible_architectures": ["nvidia-sm121"],
+      "minimum_memory_mib": memory.to_int(),
+    },
+  })
+}
+
+///|
+fn evidence(id : String, record : Json) -> String {
+  let (repo, digest) = match id {
+    "qwen-qwen3.8-27b-fp8" =>
+      (
+        "Qwen/Qwen3.8-27B-FP8", "50cbab8a892c5f2993b8c7351a99182507472def3b1374558308605d99b86b32",
+      )
+    "mia-ailab-glm-5.3-flash-exl3-tr3-4bpw" =>
+      (
+        "Mia-AiLab/GLM-5.3-Flash-EXL3-TR3-4bpw", "9a354667162e40201fa556e29ae7a327cdb112eacaa8ef100106e6063635e28a",
+      )
+    "libertaidai-glm-5.3-flash-nvfp4" =>
+      (
+        "LibertAIDAI/GLM-5.3-Flash-NVFP4", "30b85b6b9659f2e78aa259f8faf5d920a68dee7c9ced3fa6dba1f19f2bc4fca1",
+      )
+    "minimax-minimax-h3" =>
+      (
+        "MiniMax/MiniMax-H3", "59b99642b95ea21630e311198ddbfffbfe05aadba0c2f5d884cbdf4efcc90f44",
+      )
+    "deepseek-ai-deepseek-v4-flash-dspark" =>
+      (
+        "deepseek-ai/DeepSeek-V4-Flash-DSpark", "1c8f573e830ca9b3ebfeb7ace1823146e22b66f99ee223840e7637c9e745e1c7",
+      )
+    _ => return field(record, "evidence_ref")
+  }
+  "modelstore://" + repo + "/LICENSE#sha256=" + digest
+}
+
+///|
+fn onboarding(
+  model : Json,
+  licenses : Array[Json],
+  promote : Bool,
+) -> Array[Plan] raise {
+  guard field(model, "state") == "Candidate" else { return [] }
+  let id = required(model, "model_id")
+  let version = required(model, "version")
+  let license = required(model, "license_id")
+  guard licenses.iter().find_first(row => field(row, "license_id") == license)
+    is Some(record) &&
+    (field(record, "model_id") == "" || field(record, "model_id") == id) else {
+    fail("No matching licence record")
+  }
+  let citation = evidence(id, record)
+  guard citation != "" else { fail("Missing licence evidence") }
+  guard model is { "artifact": artifact, .. } else { fail("Missing artifact") }
+  let plan : Array[Plan] = [
+    {
+      path: "/v1/licenses",
+      body: {
+        "license_id": license,
+        "model_id": id,
+        "status": "Accepted",
+        "accepted_by": "operator",
+        "evidence_ref": citation,
+      },
+    },
+    {
+      path: "/v1/verifications",
+      body: {
+        "kind": "managed-revision",
+        "subject": required(artifact, "uri"),
+        "digest": required(artifact, "digest"),
+        "provenance_verified": true,
+      },
+    },
+    {
+      path: "/v1/models/approve",
+      body: { "model_id": id, "version": version },
+    },
+  ]
+  if promote {
+    plan.push({
+      path: "/v1/aliases/promote",
+      body: {
+        "alias_name": id,
+        "model_id": id,
+        "version": version,
+        "stage": "Canary",
+        "actor": "operator",
+      },
+    })
+  }
+  plan
+}
+
+///|
+async fn snapshot(root : String, imports : Bool) -> Json {
+  if root != "" {
+    return @json.parse(
+      @fs.read_file(
+        root + (if imports { "/imports.json" } else { "/registry.json" }),
+      ).text(),
+    )
+  }
+  let path = if imports {
+    "/v1/model-sources/modelscope/imports"
+  } else {
+    "/v1/registry"
+  }
+  @async.with_timeout(120000, () => {
+    let (response, body) = @http.get(origin + path)
+    guard response.code == 200 else {
+      fail("GET " + path + " failed: " + response.code.to_string())
+    }
+    @json.parse(body.text())
+  })
+}
+
+///|
+async fn submit(plan : Array[Plan], preview : Bool) -> Unit {
+  for action in plan {
+    if preview {
+      println("PLAN POST " + action.path + " " + action.body.stringify())
+      continue
+    }
+    let status = @async.with_timeout(120000, () => {
+      let (response, body) = @http.post(
+        origin + action.path,
+        action.body.stringify(),
+        headers={ "Content-Type": "application/json" },
+      )
+      ignore(body.text())
+      response.code
+    })
+    guard status is (200 | 201 | 202) else {
+      fail("POST " + action.path + " failed: " + status.to_string())
+    }
+  }
+}
+
+///|
+async fn main {
+  guard @env.args() is [_, command, .. args] && command is ("adopt" | "onboard") else {
+    fail(
+      "Expected adopt or onboard [--dry-run] [--fixture DIRECTORY] [--only MODEL] [--no-alias]",
+    )
+  }
+  let mut preview = false
+  let mut promote = true
+  let mut root = ""
+  let only : Set[String] = Set([])
+  for i = 0; i < args.length(); {
+    match args[i] {
+      "--dry-run" => preview = true
+      "--no-alias" if command == "onboard" => promote = false
+      "--only" if command == "onboard" && i + 1 < args.length() => {
+        only.insert(args[i + 1])
+        continue i + 2
+      }
+      "--fixture" if i + 1 < args.length() && args[i + 1] != "" => {
+        preview = true
+        root = args[i + 1]
+        continue i + 2
+      }
+      _ => fail("Invalid option")
+    }
+    continue i + 1
+  }
+  let registry = snapshot(root, false)
+  guard registry is { "models": Array(models), .. } else {
+    fail("Invalid registry")
+  }
+  let known = Set(models.map(m => field(m, "model_id")))
+  let rows = if command == "adopt" {
+    guard snapshot(root, true) is Array(rows) else { fail("Invalid imports") }
+    rows
+  } else {
+    models
+  }
+  let mut failed = 0
+  let mut done = 0
+  let mut skipped = 0
+  for item in rows {
+    let id = field(item, "model_id")
+    if !only.is_empty() && !only.contains(id) {
+      continue
+    }
+    try {
+      let actions = if command == "adopt" {
+        match adoption(item, known) {
+          Some(plan) => [plan]
+          None => []
+        }
+      } else {
+        onboarding(item, array(registry, "licenses"), promote)
+      }
+      if actions.is_empty() {
+        skipped += 1
+      } else {
+        submit(actions, preview)
+        if command == "adopt" {
+          known.insert(slug(id))
+        }
+        done += 1
+      }
+    } catch {
+      error => {
+        failed += 1
+        eprintln(id + " failed: " + error.to_string())
+      }
+    }
+  }
+  println(
+    (if preview { "planned" } else { "completed" }) +
+    " \{done}, skipped \{skipped}, failed \{failed}",
+  )
+  if !preview {
+    let after = snapshot(root, false)
+    let states : Map[String, Int32] = Map([])
+    for item in array(after, "models") {
+      let name = field(item, "state")
+      states[name] = states.get(name).unwrap_or(0) + 1
+    }
+    println(
+      "registry states " +
+      Json(states).stringify() +
+      ", aliases " +
+      array(after, "aliases").length().to_string(),
+    )
+  }
+  guard failed == 0 else { fail("Registry batch incomplete") }
+}

@@ -1,34 +1,14 @@
 ///|
-extern "js" fn mock_alert_action(
+fn mock_alert_action(
   post_status : Int32,
   post_body : String,
   read_status : Int32,
   read_body : String,
-) -> (Bool) -> String =
-  #| (postStatus, postBody, readStatus, readBody) => {
-  #|   const previous = globalThis.fetch;
-  #|   const prefetched = globalThis.__lunanexaGetCache;
-  #|   globalThis.__lunanexaGetCache = {
-  #|     "https://alert-action-fixture.invalid/v1/notifications/operator": Promise.resolve("[]")
-  #|   };
-  #|   const requests = [];
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const target = new URL(url);
-  #|     if (target.origin !== "https://alert-action-fixture.invalid") return previous(url, options);
-  #|     if (!options.signal) throw new Error("missing alert request timeout");
-  #|     requests.push({method: options.method, path: target.pathname, body: options.body ? JSON.parse(options.body) : null});
-  #|     const [status, body] = options.method === "POST" ? [postStatus, postBody] : [readStatus, readBody];
-  #|     if (!status) throw new Error("response lost");
-  #|     return { ok: status === 200, status, text: async () => body };
-  #|   };
-  #|   return restore => {
-  #|     if (restore) {
-  #|       globalThis.fetch = previous;
-  #|       globalThis.__lunanexaGetCache = prefetched;
-  #|     }
-  #|     return JSON.stringify(requests);
-  #|   };
-  #| }
+) -> (Bool) -> String {
+  @fixture.requests(
+    "alert-action-fixture.invalid", post_status, post_body, read_status, read_body,
+  )
+}
 
 ///|
 async test "alert actions validate the receipt and query only incident rows after reply loss" {

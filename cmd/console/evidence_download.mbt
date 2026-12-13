@@ -9,28 +9,25 @@ priv struct OperatorEvidenceDownloadIntent {
 }
 
 ///|
-extern "js" fn operator_download_file(
+fn operator_download_file(
   path : String,
   token : String,
   limit : Int64,
   digest : String,
   filename : String,
   digest_bytes : (Bytes) -> String,
-) -> @js.Promise[@js.Value] =
-  #| async (path, token, limit, digest, filename, digestBytes) => {
-  #|   const target = new URL(path, window.location.href);
-  #|   if (target.origin !== window.location.origin || target.username || target.password) throw new Error("Evidence transfer must use the configured same-origin ingress");
-  #|   const response = await fetch(target, { headers: { Authorization: `Bearer ${token}` }, credentials: "omit", redirect: "error", cache: "no-store" });
-  #|   if (!response.ok) throw new Error(`Download failed with HTTP ${response.status}`);
-  #|   const bytes = await response.arrayBuffer();
-  #|   if (BigInt(bytes.byteLength) > limit) throw new Error("File exceeds authorized size");
-  #|   const actual = digestBytes(new Uint8Array(bytes));
-  #|   if (actual !== digest) throw new Error("Evidence digest mismatch");
-  #|   const url = URL.createObjectURL(new Blob([bytes]));
-  #|   try { const a = document.createElement("a"); a.href = url; a.download = filename; a.click(); }
-  #|   finally { URL.revokeObjectURL(url); }
-  #|   return filename;
-  #| }
+) -> @js.Promise[@js.Value] {
+  @web.download(
+    path,
+    token,
+    "",
+    limit,
+    digest,
+    filename,
+    digest_bytes,
+    evidence=true,
+  )
+}
 
 ///|
 fn validate_operator_download(

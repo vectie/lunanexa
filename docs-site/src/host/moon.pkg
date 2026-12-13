@@ -1,0 +1,6 @@
+import {
+  "vectie/lunanexa/docs-site/src/values",
+  "vectie/lunanexa/ui/web_api" @web,
+}
+
+supported_targets = "js"

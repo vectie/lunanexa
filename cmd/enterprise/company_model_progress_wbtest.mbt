@@ -109,23 +109,35 @@ test "MaaS transition polls preserve delivery state and discard obsolete scope a
 }
 
 ///|
-extern "js" fn install_company_model_fetch(
-  representation : String,
-) -> (Bool) -> String =
-  #| body => {
-  #|   const previous = globalThis.fetch;
-  #|   const calls = [];
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const path = new URL(url).pathname;
-  #|     const scope = options.headers["X-LunaNexa-Organization"] || "";
-  #|     calls.push(`${options.method} ${path} ${scope}`);
-  #|     return { ok: true, text: async () => options.method === "GET" ? `[${body}]` : body };
-  #|   };
-  #|   return restore => {
-  #|     if (restore) globalThis.fetch = previous;
-  #|     return calls.join("\n");
-  #|   };
-  #| }
+fn install_company_model_fetch(representation : String) -> (Bool) -> String {
+  let restore = @fixture.save(["fetch"])
+  let calls : Array[@js.Value] = []
+
+  fn fetch(url : String, options : @js.Value) -> @js.Value {
+    let target = @web.url(url)
+    let route = @web.field(target, "pathname")
+    let verb = @web.field(options, "method")
+    let headers = @web.get(options, "headers")
+    let scope = @web.field(headers, "X-LunaNexa-Organization")
+    calls.push(@web.value(verb + " " + route + " " + scope))
+    @fixture.reply(
+      200,
+      if verb == "GET" {
+        "[" + representation + "]"
+      } else {
+        representation
+      },
+    )
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  fn read(finished : Bool) -> String {
+    if finished {
+      restore()
+    }
+    calls.map(item => @web.string_or(item)).join("\n")
+  }
+  read
+}
 
 ///|
 async test "MaaS consumes the accepted receipt and observes only the initiating company's model list" {

@@ -78,7 +78,11 @@ while [ $# -gt 0 ]; do
 done
 
 [ -f "${MANIFEST}" ] || die "no manifest at ${MANIFEST}"
-command -v python3 >/dev/null || die "python3 is required"
+if ! command -v moon >/dev/null; then
+  export PATH="${HOME}/moon-public/toolchains/moon-linux-amd64/bin:${PATH}"
+fi
+command -v moon >/dev/null || die "MoonBit is required"
+layout_query() { moon run "${REPO_ROOT}/deploy/cluster/read-layout.mbtx" -- "$@"; }
 if grep -Eq '(^|[^[:digit:]])(192\.0\.2\.|198\.18\.|203\.0\.113\.)|example\.com' "${MANIFEST}"; then
   die "example addresses in manifest; provide a reviewed site manifest with --manifest"
 fi
@@ -89,43 +93,14 @@ fi
 MANAGEMENT_SUDO=""
 declare -A NODE_SUDO=()
 if [ -f "${CREDENTIALS}" ]; then
-  eval "$(python3 - "${CREDENTIALS}" <<'PY'
-import json, shlex, sys
-with open(sys.argv[1]) as handle:
-    credentials = json.load(handle)
-print(f"MANAGEMENT_SUDO={shlex.quote(credentials.get('management', ''))}")
-for user, password in (credentials.get('nodes') or {}).items():
-    print(f"NODE_SUDO[{user}]={shlex.quote(password)}")
-PY
-)"
+  MANAGEMENT_SUDO=$(layout_query credential "${CREDENTIALS}")
 else
   step "no credentials file at ${CREDENTIALS}; sudo will prompt"
 fi
 
 # ------------------------------------------------------------------- cluster
-cluster() { python3 - "$MANIFEST" "$@" <<'PY'
-import json, sys
-manifest = json.load(open(sys.argv[1]))
-node = sys.argv[2]
-keys = sys.argv[3:]
-if node == "-":
-    value = manifest
-else:
-    value = next(item for item in manifest["nodes"] if item["id"] == node)
-for key in keys:
-    value = value[key]
-print(value)
-PY
-}
-
-NODE_IDS_FROM_MANIFEST=""
-node_ids() {
-  python3 - "$MANIFEST" <<'PY'
-import json, sys
-for node in json.load(open(sys.argv[1]))["nodes"]:
-    print(node["id"])
-PY
-}
+cluster() { layout_query field "$MANIFEST" "$@"; }
+node_ids() { layout_query nodes "$MANIFEST"; }
 selected_nodes() {
   local all
   all=$(node_ids)
@@ -141,14 +116,7 @@ selected_nodes() {
 }
 
 # A node field that may legitimately be absent, reported as "-" when it is.
-manifest_field() {
-  python3 - "$MANIFEST" "$1" "$2" <<'PY'
-import json, sys
-node = next(n for n in json.load(open(sys.argv[1]))["nodes"] if n["id"] == sys.argv[2])
-value = node.get(sys.argv[3])
-print("-" if value in (None, "") else value)
-PY
-}
+manifest_field() { layout_query optional "$MANIFEST" "$1" "$2"; }
 
 NAMESPACE=$(cluster - namespace)
 RUNTIME_NAMESPACE=$(cluster - runtime namespace)
@@ -161,6 +129,9 @@ declare -A NODE_ADDRESS NODE_USER NODE_FABRIC NODE_FABRIC_INTERFACE
 for node in $(selected_nodes); do
   NODE_ADDRESS["${node}"]=$(cluster "${node}" address)
   NODE_USER["${node}"]=$(cluster "${node}" sshUser)
+  if [ -f "${CREDENTIALS}" ]; then
+    NODE_SUDO["${NODE_USER[${node}]}"]=$(layout_query credential "${CREDENTIALS}" "${NODE_USER[${node}]}")
+  fi
   NODE_FABRIC["${node}"]=$(manifest_field "${node}" fabricAddress)
   NODE_FABRIC_INTERFACE["${node}"]=$(manifest_field "${node}" fabricInterface)
 done
@@ -198,12 +169,7 @@ measure_runtime_names() {
   local registry_json pairs
   registry_json=$(curl -sf "http://127.0.0.1:${FRONT_DOOR_PORT}/v1/registry" 2>/dev/null || true)
   [ -n "${registry_json}" ] || return 0
-  pairs=$(printf '%s' "${registry_json}" | python3 -c '
-import json, sys
-registry = json.load(sys.stdin)
-for runtime in registry.get("runtimes") or []:
-    print(runtime["name"] + "\t" + runtime["image_digest"])
-' 2>/dev/null || true)
+  pairs=$(printf '%s' "${registry_json}" | layout_query runtime-pairs 2>/dev/null || true)
   [ -n "${pairs}" ] || return 0
 
   local node held name digest
@@ -227,7 +193,7 @@ render_selected_nodes() {
   for node in $(selected_nodes); do
     arguments+=(--node "${node}")
   done
-  python3 "${REPO_ROOT}/deploy/cluster/render.py" \
+  moon run "${REPO_ROOT}/deploy/cluster/render.mbtx" -- \
     --manifest "${MANIFEST}" \
     --output "${RENDERED}" \
     --template-dir "${REPO_ROOT}/deploy/cluster" \
@@ -267,22 +233,7 @@ node_ssh() {
 # string when the Deployment does not set it (which means the agent's default).
 node_backend() {
   kubectl_ -n "${NAMESPACE}" get deploy "lunanexa-node-agent-$1" -o json 2>/dev/null |
-    python3 -c '
-import json, sys
-try:
-    deployment = json.load(sys.stdin)
-except Exception:
-    print("")
-    sys.exit(0)
-for container in deployment["spec"]["template"]["spec"]["containers"]:
-    if container["name"] != "node-agent":
-        continue
-    for entry in container.get("env", []):
-        if entry["name"] == "LUNANEXA_RUNTIME_BACKEND":
-            print(entry.get("value", ""))
-            sys.exit(0)
-print("")
-'
+    layout_query backend
 }
 
 node_sudo() {
@@ -366,10 +317,7 @@ phase_preflight() {
     for node in $(selected_nodes); do
       local advertised
       advertised=$(kubectl_ get node "${node}" -o json |
-        python3 -c "
-import json, sys
-node = json.load(sys.stdin)
-print(node['status']['allocatable'].get('${gpu_resource}', '0'))")
+        layout_query allocatable "${gpu_resource}")
       if [ "${advertised}" = "0" ] || [ -z "${advertised}" ]; then
         die "node ${node} does not advertise ${gpu_resource}; a runtime placed there could never be given a GPU"
       fi
@@ -404,11 +352,10 @@ phase_images() {
   local proxy_binary="${SOURCE_TREE}/_build/native/release/build/vectie/lunanexa/cmd/loopback-proxy/loopback-proxy.exe"
   [ -x "${control_binary}" ] || die "no current control binary; run the build phase first"
   [ -f "${proxy_binary}" ] || die "no loopback proxy binary; run the build phase first"
-  mutate python3 "${REPO_ROOT}/deploy/cluster/build-control-image.py" \
+  LUNANEXA_SUDO_PASSWORD="${MANAGEMENT_SUDO}" mutate moon run "${REPO_ROOT}/scripts/deploy/build-image.mbtx" -- control \
     --image "${CONTROL_IMAGE}" \
     --binary "${control_binary}" \
-    --aux-binary "${proxy_binary}" \
-    --sudo-password "${MANAGEMENT_SUDO}"
+    --aux-binary "${proxy_binary}"
 
   if [ "${REBUILD_NODE_IMAGE}" -eq 1 ] && [ -z "${NODE_IMAGE_TAR}" ]; then
     local host
@@ -468,7 +415,7 @@ phase_registry() {
   authority="${host}:${port}"
   ca_file=$(cluster - registry caFile)
   cluster_ip=$(cluster - registry clusterIP)
-  ca_source=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["registry"].get("caOnManagement",""))' "${MANIFEST}")
+  ca_source=$(layout_query registry "${MANIFEST}" ca)
 
   step "pull policy: any node may reach ${authority}"
   mutate converge "${REPO_ROOT}/deploy/cluster/registry-pull.yaml"
@@ -520,7 +467,7 @@ phase_registry() {
 
   step "proving a pull from every selected node"
   local proof
-  proof=$(python3 -c 'import json,sys;reg=json.load(open(sys.argv[1]))["registry"];p=reg.get("publish") or [];print(p[0]["target"] if p else "")' "${MANIFEST}")
+  proof=$(layout_query registry "${MANIFEST}" proof)
   [ -n "${proof}" ] || return 0
   for node in $(selected_nodes); do
     if [ "${DRY_RUN}" -eq 1 ]; then
@@ -541,9 +488,7 @@ phase_registry() {
 pull_registry_images() {
   local authority references
   authority="$(cluster - registry host):$(cluster - registry port)"
-  references=$(python3 -c 'import json,sys
-reg=json.load(open(sys.argv[1]))["registry"]
-print("\n".join(reg.get("pull") or []))' "${MANIFEST}")
+  references=$(layout_query registry "${MANIFEST}" pull)
   [ -n "${references}" ] || return 0
   local node reference
   for node in $(selected_nodes); do
@@ -567,10 +512,7 @@ publish_registry_images() {
   local authority
   authority="$(cluster - registry host):$(cluster - registry port)"
   local entries
-  entries=$(python3 -c 'import json,sys
-reg=json.load(open(sys.argv[1]))["registry"]
-for e in reg.get("publish") or []:
-    print("\t".join([e["source"], e["target"], e.get("node","-")]))' "${MANIFEST}")
+  entries=$(layout_query registry "${MANIFEST}" publish)
 
   while IFS=$'\t' read -r source target from_node; do
     [ -n "${source}" ] || continue
@@ -616,7 +558,7 @@ phase_config() {
         operator=$(kubectl_ -n "${NAMESPACE}" get secret lunanexa-control-credentials \
           -o jsonpath='{.data.operator-token}' | base64 -d)
         token_id="one-click-${node}-$(date +%s)"
-        token=$(python3 -c 'import secrets; print(secrets.token_urlsafe(36))')
+        token=$(layout_query token)
         curl -sf -X POST "http://127.0.0.1:${FRONT_DOOR_PORT}/v1/enrollment/tokens" \
           -H "Authorization: Bearer ${operator}" -H 'Content-Type: application/json' \
           -d "{\"token_id\":\"${token_id}\",\"secret\":\"${token}\",\"expires_unix_ms\":\"$(( $(date +%s) * 1000 + 840000 ))\"}" \
@@ -720,38 +662,7 @@ phase_verify() {
   local nodes_json
   nodes_json=$(curl -sf "http://127.0.0.1:${FRONT_DOOR_PORT}/v1/nodes") ||
     die "the control plane did not answer on the front door"
-  python3 - "${MANIFEST}" "${nodes_json}" <<'PY'
-import json, sys
-manifest = json.load(open(sys.argv[1]))
-reported = {node["node_id"]: node for node in json.loads(sys.argv[2])}
-failures = []
-for declared in manifest["nodes"]:
-    node = reported.get(declared["id"])
-    if node is None:
-        failures.append(f"{declared['id']}: not reporting at all")
-        continue
-    if node["state"] != "Active":
-        failures.append(f"{declared['id']}: state {node['state']}")
-    labels = node["inventory"]["labels"]
-    expected = {
-        "lunanexa.io/cx7-peer": declared.get("fabricPeer"),
-        "lunanexa.io/cx7-address": declared.get("fabricAddress"),
-    }
-    for key, value in expected.items():
-        if value and labels.get(key) != value:
-            failures.append(f"{declared['id']}: label {key} is {labels.get(key)!r}, want {value!r}")
-    if declared.get("runtimeNames") and sorted(node["inventory"]["runtime_names"]) != sorted(declared["runtimeNames"]):
-        failures.append(
-            f"{declared['id']}: runtime_names {node['inventory']['runtime_names']} "
-            f"!= {declared['runtimeNames']}"
-        )
-if failures:
-    print("VERIFY FAILED", file=sys.stderr)
-    for failure in failures:
-        print(f"  - {failure}", file=sys.stderr)
-    sys.exit(1)
-print(f"  - {len(reported)} node(s) reporting, all matching the manifest")
-PY
+  printf '%s' "${nodes_json}" | layout_query verify "${MANIFEST}"
   step "front door: http://${FRONT_DOOR_HOST}:${FRONT_DOOR_PORT}/  (console /console/)"
   step "rendered artefacts kept in ${WORK}"
 }

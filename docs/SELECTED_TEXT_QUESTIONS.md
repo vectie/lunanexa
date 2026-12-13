@@ -75,7 +75,7 @@ applies a generated answer.
 From the repository root:
 
 ```sh
-node --test extensions/vscode/*.test.mjs
+(cd extensions/vscode && npm test)
 (cd extensions/vscode && npm run check)
 ```
 

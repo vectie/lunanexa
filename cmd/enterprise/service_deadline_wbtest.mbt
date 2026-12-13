@@ -1,39 +1,58 @@
 ///|
-extern "js" fn install_service_deadline_fixture(
+fn install_service_deadline_fixture(
   stalled : String,
   status : Int32,
   before_headers : Bool,
-) -> (Bool) -> String =
-  #| (stalled, status, beforeHeaders) => {
-  #|   const original = {fetch: globalThis.fetch, timer: globalThis.setTimeout};
-  #|   const calls = [], waits = [];
-  #|   let aborts = 0;
-  #|   globalThis.setTimeout = (callback, ms) => {
-  #|     if (ms !== 10000 && ms !== 20000) return original.timer(callback, ms);
-  #|     waits.push(ms);
-  #|     return original.timer(callback, 0);
-  #|   };
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const path = new URL(url).pathname;
-  #|     calls.push(options.method + " " + path);
-  #|     if (path !== stalled || !options.signal) throw new Error("unexpected request");
-  #|     const hang = () => new Promise((_, reject) => {
-  #|       options.signal.addEventListener("abort", () => {
-  #|         aborts++;
-  #|         reject(new DOMException("fixture cancelled", "AbortError"));
-  #|       }, {once: true});
-  #|     });
-  #|     if (beforeHeaders) return hang();
-  #|     return {status, ok: status < 300, text: hang};
-  #|   };
-  #|   return restore => {
-  #|     if (restore) {
-  #|       globalThis.fetch = original.fetch;
-  #|       globalThis.setTimeout = original.timer;
-  #|     }
-  #|     return JSON.stringify({calls, waits, aborts});
-  #|   };
-  #| }
+) -> (Bool) -> String {
+  let restore = @fixture.save(["fetch", "setTimeout"])
+  let calls : Array[@js.Value] = []
+  let mut aborts = 0
+  let waits : Array[@js.Value] = []
+  let original = @web.global("setTimeout")
+  fn timer(callback : @js.Value, delay : Int32) -> @js.Value {
+    if delay is (10000 | 20000) {
+      waits.push(@web.value(delay))
+      return original.apply([callback, @web.value(0)])
+    }
+    original.apply([callback, @web.value(delay)])
+  }
+  @fixture.set("setTimeout", @web.value(timer))
+  fn fetch(url : String, options : @js.Value) -> @js.Value {
+    let target = @web.url(url)
+    let route = @web.field(target, "pathname")
+    let verb = @web.field(options, "method")
+    let signal = @web.opt(options, "signal")
+    let bounded = @web.exists(signal)
+    calls.push(@web.value(verb + " " + route))
+    guard route == stalled && bounded else {
+      return @fixture.reject("unexpected request")
+    }
+    fn hang() -> @js.Value {
+      @web.on(signal, "abort", _ => aborts += 1)
+      @fixture.wait_abort(signal)
+    }
+    if before_headers {
+      return hang()
+    }
+    let output = @fixture.reply(status, "")
+    output.set_with_string("text", hang)
+    output
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  fn read(finished : Bool) -> String {
+    if finished {
+      restore()
+    }
+    @web.stringify(
+      @web.obj({
+        "calls": @web.as_array(calls),
+        "waits": @web.as_array(waits),
+        "aborts": @web.value(aborts),
+      }),
+    )
+  }
+  read
+}
 
 ///|
 #derive(FromJson)

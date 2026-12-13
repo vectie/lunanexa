@@ -1,50 +1,96 @@
 ///|
-extern "js" fn install_key_issue_fetch(
+fn install_key_issue_fetch(
   credential_json : String,
   secret : String,
   lose_receipt : Bool,
   lose_first_read : Bool,
   retry_error_code : String,
   reject_first~ : Bool = false,
-) -> (Bool) -> String =
-  #| (credentialJson, secret, loseReceipt, loseFirstRead, retryErrorCode, rejectFirst) => {
-  #|   const previous = globalThis.fetch;
-  #|   const credential = JSON.parse(credentialJson);
-  #|   const bodies = [];
-  #|   const calls = [];
-  #|   let created = false;
-  #|   let lostRead = false;
-  #|   const response = (status, value) => ({ ok: status < 400, status, text: async () => JSON.stringify(value) });
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const path = new URL(url).pathname;
-  #|     const company = options.headers["X-LunaNexa-Organization"];
-  #|     if (company !== credential.organization_id) throw new Error("wrong organization");
-  #|     calls.push(`${options.method} ${path}`);
-  #|     if (path === "/v1/portal/self/api-keys" && options.method === "POST") {
-  #|       bodies.push(options.body);
-  #|       if (JSON.parse(options.body).key_id !== credential.key_id) throw new Error("different key identity");
-  #|       if (created || rejectFirst) return response(409, { error: { code: retryErrorCode, message: "fixture refused issuance" } });
-  #|       created = true;
-  #|       if (loseReceipt) throw new Error("connection reset after commit");
-  #|       return response(201, { credential, secret, trial_id: null, api_base_url: null });
-  #|     }
-  #|     if (path === "/v1/portal/self/api-keys" && options.method === "GET") {
-  #|       if (loseFirstRead && !lostRead) {
-  #|         lostRead = true;
-  #|         return response(503, {});
-  #|       }
-  #|       return response(200, created ? [credential] : []);
-  #|     }
-  #|     if (path === `/v1/portal/self/api-keys/${credential.key_id}:secret` && created) {
-  #|       return response(200, { key_id: credential.key_id, secret });
-  #|     }
-  #|     return response(404, {});
-  #|   };
-  #|   return restore => {
-  #|     if (restore) globalThis.fetch = previous;
-  #|     return JSON.stringify({ calls, bodies });
-  #|   };
-  #| }
+) -> (Bool) -> String {
+  let restore = @fixture.save(["fetch"])
+  let calls : Array[@js.Value] = []
+  let credential = @web.parse(credential_json)
+  let key = @web.field(credential, "key_id")
+  let bodies : Array[@js.Value] = []
+  let mut created = false
+  let mut lost = false
+  fn fetch(url : String, options : @js.Value) -> @js.Value {
+    let target = @web.url(url)
+    let route = @web.field(target, "pathname")
+    let verb = @web.field(options, "method")
+    let headers = @web.get(options, "headers")
+    let scope = @web.field(headers, "X-LunaNexa-Organization")
+    guard scope == @web.field(credential, "organization_id") else {
+      return @fixture.reject("wrong organization")
+    }
+    calls.push(@web.value(verb + " " + route))
+    let path = "/v1/portal/self/api-keys"
+    if route == path && verb == "POST" {
+      bodies.push(@web.get(options, "body"))
+      guard @web.field(@fixture.body(options), "key_id") == key else {
+        return @fixture.reject("different key identity")
+      }
+      if created || reject_first {
+        let error = @web.obj({
+          "code": @web.value(retry_error_code),
+          "message": @web.value("fixture refused issuance"),
+        })
+        return @fixture.reply(409, @web.stringify(@web.obj({ "error": error })))
+      }
+      created = true
+      if lose_receipt {
+        return @fixture.reject("connection reset after commit")
+      }
+      return @fixture.reply(
+        201,
+        @web.stringify(
+          @web.obj({
+            "credential": credential,
+            "secret": @web.value(secret),
+            "trial_id": @web.parse("null"),
+            "api_base_url": @web.parse("null"),
+          }),
+        ),
+      )
+    }
+    if route == path && verb == "GET" {
+      if lose_first_read && !lost {
+        lost = true
+        return @fixture.reply(503, "{}")
+      }
+      return @fixture.reply(
+        200,
+        if created {
+          "[" + credential_json + "]"
+        } else {
+          "[]"
+        },
+      )
+    }
+    if route == path + "/" + key + ":secret" && created {
+      return @fixture.reply(
+        200,
+        @web.stringify(
+          @web.obj({ "key_id": @web.value(key), "secret": @web.value(secret) }),
+        ),
+      )
+    }
+    @fixture.reply(404, "{}")
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  fn read(finished : Bool) -> String {
+    if finished {
+      restore()
+    }
+    @web.stringify(
+      @web.obj({
+        "calls": @web.as_array(calls),
+        "bodies": @web.as_array(bodies),
+      }),
+    )
+  }
+  read
+}
 
 ///|
 async test "API key submission recovers an accepted receipt and reuses the exact intent after a failed read" {

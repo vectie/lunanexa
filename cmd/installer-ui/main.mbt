@@ -15,128 +15,133 @@ priv enum AppMessage {
 }
 
 ///|
-extern "js" fn stored_locale() -> String =
-  #| () => {
-  #|   try { return globalThis.localStorage?.getItem("lunanexa.locale") || ""; }
-  #|   catch (_) { return ""; }
-  #| }
+fn stored_locale() -> String {
+  @web.preference("lunanexa.locale")
+}
 
 ///|
-extern "js" fn sync_locale(
-  value : String,
-  language : String,
-  title : String,
-) -> Unit =
-  #| (value, language, title) => {
-  #|   try { globalThis.localStorage?.setItem("lunanexa.locale", value); } catch (_) {}
-  #|   try {
-  #|     if (globalThis.document?.documentElement) globalThis.document.documentElement.lang = language;
-  #|     if (globalThis.document) globalThis.document.title = title;
-  #|   } catch (_) {}
-  #| }
+fn sync_locale(value : String, language : String, title : String) -> Unit {
+  @web.persist("lunanexa.locale", value)
+  @web.document_locale(language, title)
+}
 
 ///|
-extern "js" fn stream_install_promise(
+fn stream_install_promise(
   endpoint : String,
   token : String,
   payload : String,
-) -> @js.Promise[@js.Value] =
-  #| async (endpoint, token, payload) => {
-  #|   const lines = [];
-  #|   const result = (outcome, ok = false, exit_code = -1) =>
-  #|     JSON.stringify({outcome, ok, exit_code, lines});
-  #|   let base;
-  #|   try {
-  #|     const url = new URL(endpoint);
-  #|     const loopback = url.protocol === "http:" &&
-  #|       (url.hostname === "127.0.0.1" || url.hostname === "[::1]" || url.hostname === "::1");
-  #|     if (!loopback || url.username || url.password || (url.pathname !== "/" && url.pathname !== "") || url.search || url.hash) {
-  #|       throw new Error("companion endpoint must be a plain HTTP loopback origin");
-  #|     }
-  #|     base = url.origin;
-  #|   } catch (_) {
-  #|     return result("rejected");
-  #|   }
-  #|   let reader;
-  #|   try {
-  #|     const response = await fetch(`${base}/v1/install:run`, {
-  #|       method: "POST",
-  #|       headers: {
-  #|         "Accept": "text/event-stream",
-  #|         "Authorization": `Bearer ${token}`,
-  #|         "Content-Type": "application/json"
-  #|       },
-  #|       cache: "no-store",
-  #|       credentials: "omit",
-  #|       redirect: "error",
-  #|       body: payload
-  #|     });
-  #|     // These statuses are emitted only by the companion's pre-execution guards.
-  #|     if ([400, 401, 403, 404, 413].includes(response.status)) return result("rejected");
-  #|     if (!response.ok || !response.body) return result("unknown");
-  #|     reader = response.body.getReader();
-  #|     const decoder = new TextDecoder();
-  #|     let buffer = "";
-  #|     let outputBytes = 0;
-  #|     let renderedLines = 0;
-  #|     const appendToLog = (line) => {
-  #|       try {
-  #|         const log = globalThis.document?.querySelector(".terminal");
-  #|         if (!log) return;
-  #|         log.textContent = renderedLines === 0 ? line : `${log.textContent || ""}\n${line}`;
-  #|         renderedLines += 1;
-  #|         log.scrollTop = log.scrollHeight;
-  #|       } catch (_) { /* Rendering failure cannot change the command outcome. */ }
-  #|     };
-  #|     const appendLine = (text) => {
-  #|       // Keep the companion's redactions, and never echo the session bearer.
-  #|       const sensitive = (token && text.includes(token)) ||
-  #|         /authorization:|bearer |password[=:]|private[-_]key|node-token|bootstrap-token|operator-token|"secret"|secret=/i.test(text);
-  #|       const line = (sensitive ? "[redacted sensitive output]" : text).slice(0, 4096);
-  #|       outputBytes += new TextEncoder().encode(line).byteLength;
-  #|       if (outputBytes > 1048576 || lines.length >= 500) {
-  #|         throw new Error("installer output limit exceeded");
-  #|       }
-  #|       lines.push(line);
-  #|       appendToLog(line);
-  #|     };
-  #|     while (true) {
-  #|       const {value, done} = await reader.read();
-  #|       buffer += decoder.decode(value || new Uint8Array(), {stream: !done});
-  #|       buffer = buffer.replaceAll("\r\n", "\n");
-  #|       if (buffer.length > 1048576) throw new Error("installer stream framing limit exceeded");
-  #|       let boundary;
-  #|       while ((boundary = buffer.indexOf("\n\n")) >= 0) {
-  #|         const block = buffer.slice(0, boundary);
-  #|         buffer = buffer.slice(boundary + 2);
-  #|         for (const row of block.split("\n")) {
-  #|           if (!row.startsWith("data:")) continue;
-  #|           const event = JSON.parse(row.slice(5).trim());
-  #|           if (event?.kind === "line" && typeof event.text === "string") {
-  #|             appendLine(event.text);
-  #|           } else if (event?.kind === "complete" && typeof event.ok === "boolean" &&
-  #|                      Number.isInteger(event.exit_code) && event.exit_code >= -2147483648 &&
-  #|                      event.exit_code <= 2147483647 && event.ok === (event.exit_code === 0)) {
-  #|             return result("complete", event.ok, event.exit_code);
-  #|           } else {
-  #|             throw new Error("invalid installer event");
-  #|           }
-  #|         }
-  #|       }
-  #|       if (done) break;
-  #|     }
-  #|     return result("unknown");
-  #|   } catch (_) {
-  #|     // Once POST has been attempted, transport/parser limits prove no outcome.
-  #|     // Return the bounded received evidence; never retry or imply rollback.
-  #|     return result("unknown");
-  #|   } finally {
-  #|     if (reader) {
-  #|       try { void reader.cancel().catch(() => {}); } catch (_) {}
-  #|       try { reader.releaseLock(); } catch (_) {}
-  #|     }
-  #|   }
-  #| }
+) -> @js.Promise[@js.Value] {
+  @web.promise(() => {
+    let lines : Array[@js.Value] = []
+    fn result(outcome : String, ok : Bool, code : Int32) -> @js.Value {
+      @web.value(
+        @web.stringify(
+          @web.obj({
+            "outcome": @web.value(outcome),
+            "ok": @web.value(ok),
+            "exit_code": @web.value(code),
+            "lines": @web.as_array(lines),
+          }),
+        ),
+      )
+    }
+    let url = @web.url(endpoint)
+    guard @web.field(url, "protocol") == "http:" &&
+      @web.field(url, "hostname") is ("127.0.0.1" | "[::1]" | "::1") &&
+      @web.field(url, "username") == "" &&
+      @web.field(url, "password") == "" &&
+      @web.field(url, "pathname") is ("/" | "") &&
+      @web.field(url, "search") == "" &&
+      @web.field(url, "hash") == "" else {
+      return result("rejected", false, -1)
+    }
+    try {
+      let headers = @web.obj({
+        "Accept": @web.value("text/event-stream"),
+        "Authorization": @web.value("Bearer " + token),
+        "Content-Type": @web.value("application/json"),
+      })
+      let options = @web.request_options(
+        "POST",
+        headers,
+        body=@web.value(payload),
+      )
+      options.set_with_string("credentials", "omit")
+      let response = @web.fetch(
+        @web.field(url, "origin") + "/v1/install:run",
+        options,
+      )
+      if @web.status(response) is (400 | 401 | 403 | 404 | 413) {
+        return result("rejected", false, -1)
+      }
+      guard @web.flag(response, "ok") && @web.exists(@web.get(response, "body")) else {
+        return result("unknown", false, -1)
+      }
+      let mut total = 0
+      let mut rendered = false
+      let mut terminal = @web.undef()
+      @web.read_events(response, 1048576, data => {
+        let event = @web.parse(data)
+        let raw = @web.opt(event, "text")
+        if @web.field(event, "kind") == "line" && raw.is_string() {
+          let text = @web.string_or(raw)
+          let sensitive = (token != "" && text.contains(token)) ||
+            @web.matches(
+              text.to_lower(),
+              "authorization:|bearer |password[=:]|private[-_]key|node-token|bootstrap-token|operator-token|\"secret\"|secret=",
+            )
+          let line = if sensitive {
+            "[redacted sensitive output]"
+          } else {
+            @web.clipped(text, 4096)
+          }
+          total += @web.byte_length(line)
+          guard total <= 1048576 && lines.length() < 500 else {
+            fail("installer output limit exceeded")
+          }
+          lines.push(@web.value(line))
+          @web.attempt(() => {
+            let log = @web.query(".terminal")
+            if @web.exists(log) {
+              log.set_with_string(
+                "textContent",
+                if rendered {
+                  @web.field(log, "textContent") + "\n" + line
+                } else {
+                  line
+                },
+              )
+              rendered = true
+              log.set_with_string("scrollTop", @web.get(log, "scrollHeight"))
+            }
+            @web.undef()
+          })
+          |> ignore
+          return false
+        }
+        let exit = @web.opt(event, "exit_code")
+        let ok = @web.opt(event, "ok")
+        guard @web.field(event, "kind") == "complete" &&
+          ok.is_bool() &&
+          @web.integer(exit) &&
+          @web.number(exit) >= -2147483648.0 &&
+          @web.number(exit) <= 2147483647.0 &&
+          @web.truth(ok) == (@web.number(exit) == 0) else {
+          fail("invalid installer event")
+        }
+        terminal = result("complete", @web.truth(ok), exit.cast())
+        true
+      })
+      if @web.exists(terminal) {
+        terminal
+      } else {
+        result("unknown", false, -1)
+      }
+    } catch {
+      _ => result("unknown", false, -1)
+    }
+  })
+}
 
 ///|
 fn title(locale : @i18n.Locale) -> String {

@@ -26,6 +26,12 @@
 ## 用法
 
 脚本在**管理节点**上、从本仓库的 checkout 里运行，执行用户需要能 sudo。
+请先安装 MoonBit 和 OpenSSL。可在仓库根目录运行 `moon run scripts/test-deployment-tools.mbtx`
+离线检查清单、模型登记计划、浏览器入口和三种 OCI 打包流程。此命令无需集群或凭据。
+`moon run scripts/model-registry.mbtx -- onboard --dry-run` 只读取本地管理入口，
+显示待执行的许可证、核验、批准和别名操作。移除 `--dry-run` 会实际提交操作，
+须先完成授权和证据审核。两种登记模式均可加 `--fixture 目录` 在离线样本上生成计划。
+目录包含 `registry.json`，`adopt` 还需要 `imports.json`。
 **改镜像、换工具链、重滚节点 agent 之前先看 [`docs/IMAGE_BUILD_AND_DEPLOY_SOP.md`](../docs/IMAGE_BUILD_AND_DEPLOY_SOP.md)**
 —— 那份记录了这台集群上真正有效的命令、回滚方式，以及每条"看起来像别的问题"的报错。
 
@@ -140,7 +146,7 @@ agent 镜像一样**先在节点上本地导入**。`images` 阶段已经有这�
 `certs.d` 目录（`--hosts-dir /var/lib/rancher/k3s/agent/etc/containerd/certs.d`），
 否则 push/pull 会报 `x509: certificate signed by unknown authority`。
 
-## 模型列表（`scripts/adopt-model-store.py`）
+## 模型列表（`moon run scripts/model-registry.mbtx -- adopt`）
 
 控制台的模型列表读的是 `GET /v1/registry`，而 `/data/models` 里的 15 个模型只进到了
 model-source 的 import 存储（都是 `Verified`），**从未被 adopted**，所以列表里只有 2 个。
@@ -148,7 +154,7 @@ model-source 的 import 存储（都是 `Verified`），**从未被 adopted**，
 只接受 `s3://`——按钮渲染出来了，点下去必然被拒。现在判定只有 `ui` 一份（`pub fn
 model_import_adoptable`），`cmd/console` 调用它。
 
-`scripts/adopt-model-store.py` 用**控制台按钮调用的同一个端点**把这 17 个已验证 import 走完
+`moon run scripts/model-registry.mbtx -- adopt` 用**控制台按钮调用的同一个端点**把这 17 个已验证 import 走完
 adopt（每个的 license 用 store 从上游仓库记下来的真实值，显存下限用 store 校验过的字节数），
 registry 里因此有 19 个模型 id。它**不做** license 接受、verification、evaluation、approval——
 那四步要真凭据，编造比留白更糟。

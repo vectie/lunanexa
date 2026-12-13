@@ -1,0 +1,157 @@
+----
+import {
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/shell",
+  "moonbitlang/core/env",
+  "moonbitlang/core/encoding/utf8",
+}
+----
+
+///|
+/// Keep the static bundles usable by the offline packager. CI can pass
+/// --check to compare every byte against the MoonBit compiler's output.
+async fn main {
+  let (target, check) = match @env.args() {
+    [_] => ("_build/docs-site", false)
+    [_, "--check"] => ("_build/docs-site", true)
+    [_, "--target-dir", path] => (path, false)
+    [_, "--target-dir", path, "--check"] => (path, true)
+    _ => fail("usage: docs-site/build.mbtx [--target-dir DIR] [--check]")
+  }
+  let bundles = [
+    ("browser_tests", "docs-site/lecture-browser.test.mjs"),
+    ("browser_probe", "docs-site/browser-probe.js"),
+    ("browser_setup", "docs-site/browser-setup.js"),
+    ("admin", "docs-site/admin.js"),
+    ("reader", "docs-site/app.js"),
+    ("report", "docs-site/admin-report.js"),
+    ("admin_tests", "docs-site/admin-report.test.mjs"),
+    ("studio", "docs-site/lecture-studio.js"),
+    ("lecture", "docs-site/lecture.js"),
+    ("lecture_tests", "docs-site/lecture.test.mjs"),
+    ("coursebook_tests", "docs-site/coursebook.test.mjs"),
+    ("whiteboard", "docs-site/whiteboard-studio.js"),
+    ("speaker", "docs-site/speaker-script.js"),
+    ("diagnostics", "docs-site/guide-diagnostics.mjs"),
+    ("server", "docs-site/server.mjs"),
+    ("diagnostic_tests", "docs-site/guide-diagnostics.test.mjs"),
+  ]
+  @shell.Cmd(
+    "moon",
+    [
+      "build",
+      "--release",
+      "--target",
+      "js",
+      "--target-dir",
+      target,
+      "--deny-warn",
+      ..bundles.map(pair => "docs-site/src/" + pair.0),
+    ],
+  ).run()
+  let root = target + "/js/release/build/vectie/lunanexa/docs-site/src/"
+  for (package_name, file) in bundles {
+    let source = @fs.read_file(root + package_name + "/" + package_name + ".js").text()
+    let linked = match package_name {
+      "diagnostics" => bind_constant(source, "guideDiagnosticsLimits")
+      "browser_probe" => bind_classroom(source, "")
+      "studio" => bind_classroom(source, "LunaStudio")
+      "lecture" => bind_classroom(source, "LunaLecture")
+      "whiteboard" => bind_classroom(source, "LunaWhiteboard")
+      _ => source
+    }
+    let header = "// Generated from docs-site/src/\{package_name} by moon run docs-site/build.mbtx\n"
+    let bytes = @utf8.encode(header + shorten_symbols(linked))
+    if check {
+      guard @fs.read_file(file).binary() == bytes else {
+        fail("Rebuild " + file + " using docs-site/build.mbtx")
+      }
+    } else {
+      @fs.write_file(file, bytes)
+    }
+    println(file + " (" + bytes.length().to_string() + " bytes)")
+  }
+}
+
+///|
+/// #export_name currently exports only functions. Link the frozen limits
+/// constant to the compiler's initializer, rejecting ambiguous export tables.
+fn bind_constant(source : String, name : String) -> String raise {
+  let marker = "\nexport { "
+  guard source.split(marker).to_array() is [body, table] else {
+    fail("Expected a single ESM export table")
+  }
+  guard table.trim().strip_suffix(" }") is Some(entries) else {
+    fail("Unexpected ESM table terminator")
+  }
+  let bindings = entries.split(", ").map(part => part.to_owned()).to_array()
+  let matches = bindings.filter(part => part.has_suffix(" as " + name))
+  guard matches is [binding] && binding.split(" as ").to_array() is [symbol, _] else {
+    fail("Missing or ambiguous initializer for " + name)
+  }
+  let linked = bindings.map(part => if part == binding { name } else { part })
+  body.to_owned() +
+  "\nconst \{name} = \{symbol}();" +
+  marker +
+  linked.join(", ") +
+  " }\n"
+}
+
+///|
+/// One public API for a classroom browser script and its Node consumers.
+/// Link exactly the compiler's install function and keep internals scoped.
+fn bind_classroom(source : String, name : String) -> String raise {
+  guard source.split("\nexport { ").to_array() is [body, table] &&
+    table.trim().strip_suffix(" as install }") is Some(symbol) &&
+    !symbol.contains(",") else {
+    fail("Unexpected classroom module exports")
+  }
+  if name == "" {
+    return "(() => {\n" + body.to_owned() + "\nreturn \{symbol}();\n})()"
+  }
+  "(() => {\n" +
+  body.to_owned() +
+  "\nconst api = \{symbol}();\n" +
+  "if (typeof window !== \"undefined\") window.\{name} = api;\n" +
+  "if (typeof module !== \"undefined\") module.exports = api;\n})();\n"
+}
+
+///|
+/// Compiler-generated names contain fully qualified package paths. Give
+/// these internal symbols short, deterministic names in the shipped assets.
+fn shorten_symbols(source : String) -> String raise {
+  let prefix = "$_mb_"
+  if source.contains(prefix) {
+    fail("Conflicting generated identifier")
+  }
+  let names : Map[String, String] = Map([])
+  let out = StringBuilder::new()
+  let mut rest = source[:]
+  while rest.find("_M0") is Some(at) {
+    out.write_string(rest[:at].to_owned())
+    let mut end = at + 3
+    while end < rest.length() {
+      let c = rest[end]
+      if !((c >= 48 && c <= 57) ||
+        (c >= 65 && c <= 90) ||
+        (c >= 97 && c <= 122) ||
+        c == 95 ||
+        c == 36) {
+        break
+      }
+      end += 1
+    }
+    let original = rest[at:end].to_owned()
+    if original.length() < 20 {
+      out.write_string(original)
+    } else {
+      if !names.contains(original) {
+        names[original] = prefix + names.length().to_string()
+      }
+      out.write_string(names[original])
+    }
+    rest = rest[end:]
+  }
+  out.write_string(rest.to_owned())
+  out.to_string()
+}

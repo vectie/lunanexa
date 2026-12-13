@@ -1,4 +1,5 @@
 import {
+  "vectie/lunanexa/ui/web_api" @web,
   "vectie/lunanexa/operator_read",
   "vectie/lunanexa/event_trial",
   "vectie/lunanexa/ui/browser_transport",
@@ -35,3 +36,7 @@ pkgtype(kind: "executable")
 options(
   link: { "native": { "cc-link-flags": "-pthread -ldl" } },
 )
+
+import {
+  "vectie/lunanexa/ui/web_fixture" @fixture,
+} for "wbtest"

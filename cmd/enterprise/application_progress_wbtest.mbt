@@ -321,35 +321,48 @@ async test "PaaS automatically retries model status after an app becomes ready a
 }
 
 ///|
-extern "js" fn application_command_is_none(
-  cmd : @rabbita.Cmd,
-  none : @rabbita.Cmd,
-) -> Bool =
-  #| (cmd, none) => cmd === none
+fn application_command_is_none(cmd : @rabbita.Cmd, none : @rabbita.Cmd) -> Bool {
+  @web.same(@web.value(cmd), @web.value(none))
+}
 
 ///|
-extern "js" fn install_application_observation_fetch(
-  models : String,
-) -> (Bool) -> String =
-  #| models => {
-  #|   const previous = globalThis.fetch;
-  #|   const calls = [];
-  #|   let modelReads = 0;
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const path = new URL(url).pathname;
-  #|     const scope = options.headers["X-LunaNexa-Organization"] || "";
-  #|     calls.push(`${options.method} ${path} ${scope} abortable=${Boolean(options.signal)}`);
-  #|     if (path.endsWith("/model-services")) {
-  #|       if (++modelReads === 1) return { ok: false, status: 503, text: async () => "{}" };
-  #|       return { ok: true, text: async () => models };
-  #|     }
-  #|     return { ok: true, text: async () => '[{"client_id":"moonrobo","display_name":"MoonRobo","launch_uri":"https://workspace.example.invalid/moonrobo/connect","handoff_lifetime_ms":"120000","contract_ready":true,"workspace_ready":true,"models_ready":true,"ready":true,"blocker_codes":[],"approved_model_aliases":["fixture.company-model"],"handoffs":[]}]' };
-  #|   };
-  #|   return restore => {
-  #|     if (restore) globalThis.fetch = previous;
-  #|     return calls.join("\n");
-  #|   };
-  #| }
+fn install_application_observation_fetch(models : String) -> (Bool) -> String {
+  let restore = @fixture.save(["fetch"])
+  let calls : Array[@js.Value] = []
+  let mut count = 0
+  fn fetch(url : String, options : @js.Value) -> @js.Value {
+    let target = @web.url(url)
+    let route = @web.field(target, "pathname")
+    let verb = @web.field(options, "method")
+    let headers = @web.get(options, "headers")
+    let signal = @web.opt(options, "signal")
+    let scope = @web.field(headers, "X-LunaNexa-Organization")
+    let bounded = @web.exists(signal)
+    calls.push(
+      @web.value(
+        verb + " " + route + " " + scope + " abortable=" + bounded.to_string(),
+      ),
+    )
+    if route.has_suffix("/model-services") {
+      count += 1
+      if count == 1 {
+        return @fixture.reply(503, "{}")
+      }
+      return @fixture.reply(200, models)
+    }
+    @fixture.reply(
+      200, "[{\"client_id\":\"moonrobo\",\"display_name\":\"MoonRobo\",\"launch_uri\":\"https://workspace.example.invalid/moonrobo/connect\",\"handoff_lifetime_ms\":\"120000\",\"contract_ready\":true,\"workspace_ready\":true,\"models_ready\":true,\"ready\":true,\"blocker_codes\":[],\"approved_model_aliases\":[\"fixture.company-model\"],\"handoffs\":[]}]",
+    )
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  fn read(finished : Bool) -> String {
+    if finished {
+      restore()
+    }
+    calls.map(item => @web.string_or(item)).join("\n")
+  }
+  read
+}
 
 ///|
 async test "PaaS observation reads the exact company client list without a request after expiry" {

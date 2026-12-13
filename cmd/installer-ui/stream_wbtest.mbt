@@ -1,79 +1,156 @@
 ///|
-#external
-type StreamFixture
+priv struct StreamFixture {
+ restore : () -> Unit
+ log : @js.Value
+ mut requests : Int
+}
 
 ///|
-extern "js" fn install_stream_fixture(mode : String) -> StreamFixture =
-  #| (mode) => {
-  #|   const originalFetch = globalThis.fetch;
-  #|   const originalDocument = globalThis.document;
-  #|   const log = {textContent: "", scrollTop: 0, scrollHeight: 0};
-  #|   const fixture = {originalFetch, originalDocument, log, requests: 0};
-  #|   const line = (text) => `data: ${JSON.stringify({kind: "line", text})}\n\n`;
-  #|   const terminal = (ok, exit_code) => `data: ${JSON.stringify({kind: "complete", ok, exit_code})}\n\n`;
-  #|   globalThis.document = {querySelector: () => log};
-  #|   if (mode === "dom-failure") {
-  #|     globalThis.document = {querySelector() { throw new Error("synthetic DOM failure"); }};
-  #|   }
-  #|   globalThis.fetch = async (url, options) => {
-  #|     fixture.requests++;
-  #|     if (url !== "http://127.0.0.1:4198/v1/install:run" || options.method !== "POST") {
-  #|       throw new Error("unexpected fixture request");
-  #|     }
-  #|     if (mode === "post-transport") throw new Error("synthetic transport failure");
-  #|     const status = mode.startsWith("http-") ? Number(mode.slice(5)) : 200;
-  #|     const chunks = [line("[stage] received safe output")];
-  #|     if (mode === "success" || mode === "terminal-disconnect") chunks.push(terminal(true, 0));
-  #|     if (mode === "failure") chunks.push(terminal(false, 7));
-  #|     if (mode === "malformed") chunks.push("data: {broken\n\n");
-  #|     if (mode === "invalid-terminal") chunks.push(terminal(true, 7));
-  #|     if (mode === "wrong-terminal-type") chunks.push(terminal("true", 0));
-  #|     if (mode === "truncated-terminal") chunks.push("data: {\"kind\":\"complete\"");
-  #|     if (mode === "line-limit") for (let i = 0; i < 501; i++) chunks.push(line(`line-${i}`));
-  #|     if (mode === "byte-limit") for (let i = 0; i < 260; i++) chunks.push(line("x".repeat(4096)));
-  #|     if (mode === "framing-limit") chunks.push("x".repeat(1048577));
-  #|     if (mode === "redacted") chunks.push(line("Bearer fixture-session-value-00000000000"));
-  #|     if (mode === "crlf-boundary") {
-  #|       chunks.push('data: {"kind":"line","text":"split CRLF"}\r');
-  #|       chunks.push('\n\r');
-  #|       chunks.push('\n' + terminal(true, 0));
-  #|     }
-  #|     const byteSplit = ["split-unicode", "dom-failure", "cleanup-failure"].includes(mode);
-  #|     if (byteSplit) chunks.push(line("safe unicode 🌙"), terminal(true, 0));
-  #|     const bytes = byteSplit ? new TextEncoder().encode(chunks.join("")) : null;
-  #|     let index = 0;
-  #|     const reader = {
-  #|       async read() {
-  #|         if (bytes) {
-  #|           if (index < bytes.length) return {value: bytes.slice(index, ++index), done: false};
-  #|           throw new Error("must return at terminal before later transport failure");
-  #|         }
-  #|         if (index < chunks.length) return {value: new TextEncoder().encode(chunks[index++]), done: false};
-  #|         if (mode === "disconnect" || mode === "terminal-disconnect") throw new Error("synthetic disconnect");
-  #|         return {done: true};
-  #|       },
-  #|       async cancel() { if (mode === "cleanup-failure") throw new Error("synthetic cancel failure"); },
-  #|       releaseLock() { if (mode === "cleanup-failure") throw new Error("synthetic release failure"); }
-  #|     };
-  #|     return {ok: status === 200, status, body: mode === "no-body" ? null : {getReader: () => reader}};
-  #|   };
-  #|   return fixture;
-  #| }
+fn install_stream_fixture(mode : String) -> StreamFixture {
+  let log = @web.obj({
+    "textContent": @web.value(""),
+    "scrollTop": @web.value(0),
+    "scrollHeight": @web.value(0),
+  })
+  let fixture : StreamFixture = {
+    restore: @fixture.save(["document", "fetch"]),
+    log,
+    requests: 0,
+  }
+  fn line(text : String) -> String {
+    "data: " +
+    @web.stringify(
+      @web.obj({ "kind": @web.value("line"), "text": @web.value(text) }),
+    ) +
+    "\n\n"
+  }
+  fn terminal(ok : @js.Value, code : Int32) -> String {
+    "data: " +
+    @web.stringify(
+      @web.obj({
+        "kind": @web.value("complete"),
+        "ok": ok,
+        "exit_code": @web.value(code),
+      }),
+    ) +
+    "\n\n"
+  }
+  let doc = @js.Object::new().to_value()
+  if mode != "dom-failure" {
+    doc.set_with_string("querySelector", () => log)
+  }
+  @fixture.set("document", doc)
+  fn fetch(url : String, options : @js.Value) -> @js.Value {
+    fixture.requests += 1
+    guard url == "http://127.0.0.1:4198/v1/install:run" &&
+      @web.field(options, "method") == "POST" else {
+      return @fixture.reject("unexpected fixture request")
+    }
+    if mode == "post-transport" {
+      return @fixture.reject("synthetic transport failure")
+    }
+    let status = if mode.has_prefix("http-") {
+      @web.number(@web.value(mode[5:].to_owned())).to_int()
+    } else {
+      200
+    }
+    let chunks = [line("[stage] received safe output")]
+    let success = terminal(@web.value(true), 0)
+    let split = mode is ("split-unicode" | "dom-failure" | "cleanup-failure")
+    match mode {
+      "success" | "terminal-disconnect" => chunks.push(success)
+      "failure" => chunks.push(terminal(@web.value(false), 7))
+      "malformed" => chunks.push("data: {broken\n\n")
+      "invalid-terminal" => chunks.push(terminal(@web.value(true), 7))
+      "wrong-terminal-type" => chunks.push(terminal(@web.value("true"), 0))
+      "truncated-terminal" => chunks.push("data: {\"kind\":\"complete\"")
+      "line-limit" =>
+        for index in 0..<501 {
+          chunks.push(line("line-" + index.to_string()))
+        }
+      "byte-limit" =>
+        for _ in 0..<260 {
+          chunks.push(line("x".repeat(4096)))
+        }
+      "framing-limit" => chunks.push("x".repeat(1048577))
+      "redacted" =>
+        chunks.push(line("Bearer fixture-session-value-00000000000"))
+      "crlf-boundary" =>
+        chunks.append([
+          "data: {\"kind\":\"line\",\"text\":\"split CRLF\"}\r",
+          "\n\r",
+          "\n" + success,
+        ])
+      _ => if split { chunks.append([line("safe unicode 🌙"), success]) }
+    }
+    let encoder = @web.create("TextEncoder", [])
+    let data = if split {
+      @web.call(encoder, "encode", [@web.value(chunks.join(""))])
+    } else {
+      @web.undef()
+    }
+    let mut index = 0
+    fn read() -> @js.Value {
+      let bytes = if split {
+        guard index < data.get_with_string("length") else {
+          return @fixture.reject(
+            "must return at terminal before later transport failure",
+          )
+        }
+        @web.call(data, "slice", [@web.value(index), @web.value(index + 1)])
+      } else if index < chunks.length() {
+        @web.call(encoder, "encode", [@web.value(chunks[index])])
+      } else if mode is ("disconnect" | "terminal-disconnect") {
+        return @fixture.reject("synthetic disconnect")
+      } else {
+        return @web.obj({ "done": @web.value(true) })
+      }
+      index += 1
+      @web.obj({ "value": bytes, "done": @web.value(false) })
+    }
+    fn cancel() -> @js.Value {
+      if mode == "cleanup-failure" {
+        @fixture.reject("synthetic cleanup failure")
+      } else {
+        @fixture.resolve(@web.undef())
+      }
+    }
+    let reader = @web.obj({
+      "read": @web.value(read),
+      "cancel": @web.value(cancel),
+    })
+    if mode != "cleanup-failure" {
+      reader.set_with_string("releaseLock", () => ())
+    }
+    let body = if mode == "no-body" {
+      @web.parse("null")
+    } else {
+      @web.obj({ "getReader": @web.value(() => reader) })
+    }
+    @web.obj({
+      "ok": @web.value(status == 200),
+      "status": @web.value(status),
+      "body": body,
+    })
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  fixture
+}
 
 ///|
-extern "js" fn restore_stream_fixture(fixture : StreamFixture) -> Unit =
-  #| (fixture) => {
-  #|   globalThis.fetch = fixture.originalFetch;
-  #|   globalThis.document = fixture.originalDocument;
-  #| }
+fn restore_stream_fixture(fixture : StreamFixture) -> Unit {
+  (fixture.restore)()
+}
 
 ///|
-extern "js" fn fixture_requests(fixture : StreamFixture) -> Int32 =
-  #| (fixture) => fixture.requests
+fn fixture_requests(fixture : StreamFixture) -> Int32 {
+  fixture.requests
+}
 
 ///|
-extern "js" fn fixture_log(fixture : StreamFixture) -> String =
-  #| (fixture) => fixture.log.textContent
+fn fixture_log(fixture : StreamFixture) -> String {
+  @web.field(fixture.log, "textContent")
+}
 
 ///|
 async fn stream_fixture_result(

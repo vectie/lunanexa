@@ -18,7 +18,7 @@
 
 **k3s 不需要 docker。** 任何时候判断"能不能打镜像"，看 `ctr`（`/usr/local/bin/ctr` 和 `k3s ctr`），
 不要因为 `which docker` 为空就以为路走不通 —— 免 docker 打镜像是这个仓库的既有做法
-（`deploy/cluster/build-control-image.py` 就是），控制台那份见 `scripts/deploy/build-web-image.py`。
+（`moon run scripts/deploy/build-image.mbtx -- control` 就是），控制台那份见 `moon run scripts/deploy/build-image.mbtx -- web`。
 
 **源码树。** 管理节点上 `~/lunanexa-deploy-src` 是这份仓库的副本（从 GitHub clone 或打包上传）。
 一切都是从它跑；`one-click.sh` 默认却指向 `~/control-build/src`，**所以每次都要显式给
@@ -178,16 +178,11 @@ S k3s ctr -n k8s.io images rm "$REF"
 S k3s ctr -n k8s.io images pull --hosts-dir $HOSTS --platform linux/arm64 "$REF"
 
 # ⑤ 只有 ④ 过了才改描述，然后收敛
-python3 - <<'PY'
-import json
-p="deploy/cluster/cluster.json"; d=json.load(open(p))
-d["images"]["node"]=f"lunanexa-registry.lunanexa-registry.svc.cluster.local:5000/lunanexa/node:<TAGV>"
-for e in d["registry"]["publish"]:
-    if e["target"].startswith("lunanexa/node:"):
-        e["source"]=f"lunanexa-node:<TAGV>"; e["target"]=f"lunanexa/node:<TAGV>"
-json.dump(d,open(p,"w"),indent=2,ensure_ascii=False); open(p,"a").write("\n")
-PY
-bash deploy/cluster/one-click.sh --credentials ~/lunanexa-cluster-credentials.json --phases config,rbac,apply
+# 在仓库外的现场描述文件中更新 images.node 的已核验 digest 和 registry.publish 的对应条目。
+# 先离线检查渲染结果，再由获授权的操作员执行集群变更。
+moon run deploy/cluster/render.mbtx -- --manifest "$SITE_MANIFEST" \
+  --template-dir deploy/cluster --output "$RENDER_DIR"
+bash deploy/cluster/one-click.sh --manifest "$SITE_MANIFEST" --credentials ~/lunanexa-cluster-credentials.json --phases config,rbac,apply
 
 # ⑥ 验证（两个容器都要在跑）
 S kubectl -n lunanexa get pods | grep node-agent        # 期望 4 × 2/2 Running
@@ -201,7 +196,7 @@ S kubectl -n lunanexa logs deploy/lunanexa-node-agent-spark-a001-00000001 -c nod
 
 ## 5. 控制面镜像（telemetry 白名单 / API）
 
-**这个 tag 是设计成原地覆盖的。** `build-control-image.py` 的 `--base-image` **默认等于 `--image`**，
+**这个 tag 是设计成原地覆盖的。** `moon run scripts/deploy/build-image.mbtx -- control` 的 `--base-image` **默认等于 `--image`**，
 所以 `cluster.json images.control` **绝对不能 bump 成新 tag**，否则它会拿自己当基准去 export，
 报 `ctr: image "lunanexa-control:<新tag>": not found`。
 
@@ -222,11 +217,8 @@ AFTER=$(S k3s ctr -n k8s.io images ls | grep 'lunanexa-control:20260918' | awk '
 S kubectl -n lunanexa rollout status deploy/lunanexa-control --timeout=180s
 
 # ④ 验证新指标被接收（1–2 分钟一次上报间隔）
-curl -s -m 15 http://127.0.0.1:4174/v1/telemetry | python3 -c "
-import json,sys,collections
-d=json.load(sys.stdin); c=collections.Counter(s['metric'] for s in d.get('samples',[]))
-print('cpu:', 'host_cpu_utilization_per_mille' in c, ' mem:', 'host_memory_used_mib' in c)
-print(', '.join(sorted(c)))"
+curl -fsS -m 15 http://127.0.0.1:4174/v1/telemetry |
+  jq -r '.samples[].metric' | sort -u | grep -E '^(host_cpu_utilization_per_mille|host_memory_used_mib)$'
 ```
 
 回滚：`S kubectl -n lunanexa rollout undo deploy/lunanexa-control`。
@@ -251,9 +243,8 @@ docker/podman/nerdctl/buildah**（`command -v` 四个全空）。所以那条路
           ENTRYPOINT ["/usr/local/bin/lunanexa-identity-gateway"]
 ```
 
-**不能用 `build-control-image.py` 代劳。** 它把二进制名硬编码成
-`BINARY_NAMES = ("lunanexa-control", "lunanexa-loopback-proxy")`，
-打进网关镜像会得到错误的名字与入口。网关需要一个同手法的独立覆盖步骤。
+**网关构建必须选 `gateway`。** 共用的打包器按模式选择二进制文件名。网关只安装
+`lunanexa-identity-gateway`，控制面则同时安装服务和回环代理。
 
 **源码树的两个坑（都实测过）**：
 
@@ -277,14 +268,14 @@ sh scripts/deploy/stage-moonbit-linux-amd64.sh
 # ③ 构建（产物路径见上）
 moon build cmd/identity-gateway --target native --release
 
-# ④ 覆盖进镜像：用仓库里的 deploy/cluster/build-identity-gateway-image.py
-LUNANEXA_SUDO_PASSWORD=... python3 deploy/cluster/build-identity-gateway-image.py \
+# ④ 覆盖进镜像：用仓库里的 scripts/deploy/build-image.mbtx 的 gateway 模式
+moon run scripts/deploy/build-image.mbtx -- gateway \
   --image lunanexa/identity-gateway:<tag> \
   --base-image "<Deployment 里现在用的那个 ref>" \
   --binary ~/luna-src-next/_build/native/release/build/cmd/identity-gateway/identity-gateway.exe \
   --work ~/gw-build/image
 #    期望 GATEWAY-IMAGE-OK <tag> <archive>
-#    （它是从 build-control-image.py 派生的，差异与坑都写在脚本头和下面）
+#    密码通过管理节点的 LUNANEXA_SUDO_PASSWORD 注入，不写入命令行。
 
 # ⑤ 证明它真的在 registry 里：把本地那份删掉，再从 registry 拉回来
 S k3s ctr -n k8s.io images rm  "$REF"
@@ -338,8 +329,8 @@ sha256sum <built>/identity-gateway.exe            # 与镜像里那层比对
 ## 6. 控制台镜像（UI）
 
 控制台是 **nginx 镜像里烤着浏览器 bundle**（`images/Containerfile.web` 只做 `COPY _build/browser-dist/`）。
-bundle 只需要 `moon`；把它变成镜像在**没有 docker 的机器上**用 `scripts/deploy/build-web-image.py`
-（和 `build-control-image.py` 同一手法：export → 追加一层 → 重组 OCI → import）。
+bundle 只需要 `moon`；把它变成镜像在**没有 docker 的机器上**用 `moon run scripts/deploy/build-image.mbtx -- web`
+（和 `moon run scripts/deploy/build-image.mbtx -- control` 同一手法：export → 追加一层 → 重组 OCI → import）。
 
 ```sh
 export LUNANEXA_SOURCE_TREE=$HOME/lunanexa-deploy-src
@@ -349,7 +340,7 @@ bash scripts/build-browser-bundles.sh                 # 只需 moon；产出 _bu
 
 # 把部署自己的两个 opt-in 渲染进去。**必须做**：bundle 里两个 meta 都是空的，
 # 不渲染的话明文 HTTP 下每个按钮都是灰的、控制台只会停在登录页。
-python3 scripts/deploy/render-public-http-origin.py \
+moon run scripts/deploy/render-public-http-origin.mbtx -- \
     --dist _build/browser-dist \
     --origin console=http://203.0.113.10:4174 \
     --origin enterprise=http://203.0.113.10:5002 \
@@ -359,12 +350,11 @@ python3 scripts/deploy/render-public-http-origin.py \
 #                     `*` 表示"任何能加载这个页面的 origin 都算运维"——这是部署决定，不是默认值
 #                     源码里 meta 是空的，只有这个脚本会填它
 
-python3 scripts/deploy/build-web-image.py \
+moon run scripts/deploy/build-image.mbtx -- web \
     --base  lunanexa-web:20260921 \
     --image lunanexa-web:20260922 \
-    --dist  _build/browser-dist \
-    --sudo-password 'REDACTED_SUDO_PASSWORD'
-#   期望 WEB-IMAGE-OK ... (N files, M whiteouts)
+    --dist  _build/browser-dist
+#   期望 WEB-IMAGE-OK <tag> <archive>
 
 S kubectl -n lunanexa set image deploy/lunanexa-console console=lunanexa-web:20260922
 S kubectl -n lunanexa rollout status deploy/lunanexa-console --timeout=120s
@@ -395,7 +385,9 @@ sha256sum _build/browser-dist/console/console.js
 
 ---
 
-## 7. H3 服务端补丁（MiniMax-H3）
+## 7. H3 服务端补丁历史记录（MiniMax-H3）
+
+旧版 Python 补丁发布已停用。当前只接受经过独立审核的完整镜像，见 [H3 镜像打包说明](deploy/h3-patched-runtime-packaging.md)。本节为历史记录。
 
 补丁以 configmap 挂进 pod，靠容器 args 里的 `cp` 覆写，**镜像不动**。每次都要重启 pod，
 而重启要**加载 13 个权重分片、约 11 分钟**。
@@ -467,7 +459,7 @@ bash deploy/acceptance/install-comfyui-templates.sh
 | 把 `LUNANEXA_OIDC_ADMIN_ORIGIN` 指向 provider 的 service 名 | `/auth/register` 一律 503，日志里是 `admin-token-transport: Connection refused`；启动时不报错，所以极易误判成代码问题 | provider 的 pod 只接受自己 edge 的连接（NetworkPolicy）。admin origin 必须是 §5.1 里那个 identity internal edge，并在那里加一个 `POST`-only 的 `/admin/realms/<realm>/users` location |
 | 用 `println` 给网关加诊断 | 日志里永远看不到（stdout 有缓冲，进程不退出就不刷） | 用 `eprintln`（stderr 立即落盘）。既有的 `println` 同理，别指望它 |
 | 只写空 `requiredActions: []` 就建 Keycloak 用户 | 建号成功，但立刻登录报 `400 invalid_grant / "Account is not fully set up"` —— realm 的默认 required action 会覆盖空列表 | realm 侧也清掉：`update authentication/required-actions/CONFIGURE_TOTP -r <realm> -s defaultAction=false` |
-| 浏览器 bundle 重新构建后没渲染 HTTP opt-in | 页面能开，但每个输入框和按钮都是灰的，看起来像"没反应" | 构建后跑 `scripts/deploy/render-public-http-origin.py --dist _build/browser-dist --origin <page>=<origin>`；每个页面的 meta 必须等于**它自己的** origin |
+| 浏览器 bundle 重新构建后没渲染 HTTP opt-in | 页面能开，但每个输入框和按钮都是灰的，看起来像"没反应" | 构建后跑 `moon run scripts/deploy/render-public-http-origin.mbtx -- --dist _build/browser-dist --origin <page>=<origin>`；每个页面的 meta 必须等于**它自己的** origin |
 | `cp -a` 把 bundle 拷进 hostPath 给 nginx 用 | 403 Forbidden：`_build` 的权限是 `760`，nginx 用户读不到 | 拷完 `chmod -R a+rX`，目录 755、文件 644 |
 | 只改管理节点的 `~/portal-dist/enterprise`，未更新 `lunanexa-enterprise` 镜像 | 公网 5002 仍服务旧版 JS | 现网 5002 的 `/enterprise/` 代理到 `lunanexa-enterprise:8080`；构建镜像、推送并按摘要更新该 Deployment（见 §11） |
 

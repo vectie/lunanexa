@@ -25,10 +25,9 @@ moon test cmd/console --target js --warn-list +73 --deny-warn
 moon test cmd/enterprise --target js --warn-list +73 --deny-warn
 moon test cmd/workbench --target js --warn-list +73 --deny-warn
 moon test workspace --target js --warn-list +73 --deny-warn
-node --check extensions/vscode/extension.mjs
-node --check extensions/vscode/client-core.mjs
-node --test extensions/vscode/client-core.test.mjs
-node -e 'const fs=require("fs"); JSON.parse(fs.readFileSync("extensions/vscode/package.json", "utf8"));'
+moon run scripts/build-static-ui.mbtx -- --check
+moon run scripts/build-vscode.mbtx -- check
+moon run scripts/build-vscode.mbtx -- test
 node --test docs-site/coursebook.test.mjs docs-site/guide-diagnostics.test.mjs docs-site/admin-report.test.mjs docs-site/lecture.test.mjs
 sh scripts/contract-preview-scene-test.sh
 sh scripts/contract-font-bundle-test.sh

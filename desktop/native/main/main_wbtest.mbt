@@ -25,7 +25,8 @@ test "Operator manifest binds its release origin without a source IP" {
     ),
   )
   assert_eq(http_origin, "http://10.1.2.3:4174")
-  assert_true(http_result.contains("location.origin !=="))
+  assert_false(http_result.contains("__OPERATOR_ORIGIN__"))
+  assert_true(http_result.contains("10.1.2.3:4174"))
   assert_true(http_result.contains("lunanexa-public-http-origin"))
   try desktop_manifest("{}") catch {
     _ => ()

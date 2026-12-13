@@ -130,33 +130,56 @@ test "membership denial immediately retires A, preserves the session and asks be
 }
 
 ///|
-extern "js" fn install_company_self_fetch(
+fn install_company_self_fetch(
   organization_id : String,
   self_response : String,
   organizations_response : String,
   denied : Bool,
-) -> () -> Unit =
-  #| (organization, selfResponse, organizationsResponse, denied) => {
-  #|   const original = globalThis.fetch;
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const path = new URL(url).pathname;
-  #|     const company = options.headers['X-LunaNexa-Organization'];
-  #|     const refusal = JSON.stringify({error: {code: 'PortalAccessDenied', message: 'enterprise role is insufficient'}});
-  #|     const respond = (status, body) => ({ok: status === 200, status, text: async () => body});
-  #|     if (options.method !== 'GET') throw new Error('Unexpected write');
-  #|     if (path.endsWith('/v1/portal/self/organizations')) {
-  #|       if (company || !options.signal) throw new Error('Expected an unscoped, bounded organization read');
-  #|       return respond(200, organizationsResponse);
-  #|     }
-  #|     if (company !== organization) throw new Error('Wrong selected organization');
-  #|     if (path.endsWith('/v1/portal/self')) return denied ? respond(403, refusal) : respond(200, selfResponse);
-  #|     if (path.endsWith('/v1/auth/trial')) return respond(200, 'null');
-  #|     if (path.endsWith('/v1/auth/sessions')) return respond(200, '[]');
-  #|     if (path.endsWith('/v1/portal/self/api-keys')) return respond(403, refusal);
-  #|     throw new Error('Unexpected test request');
-  #|   };
-  #|   return () => {globalThis.fetch = original;};
-  #| }
+) -> () -> Unit {
+  let restore = @fixture.save(["fetch"])
+
+  fn fetch(url : String, options : @js.Value) -> @js.Value {
+    let target = @web.url(url)
+    let route = @web.field(target, "pathname")
+    let verb = @web.field(options, "method")
+    let headers = @web.get(options, "headers")
+    let signal = @web.opt(options, "signal")
+    let scope = @web.field(headers, "X-LunaNexa-Organization")
+    let bounded = @web.exists(signal)
+    guard verb == "GET" else { return @fixture.reject("Unexpected write") }
+    let refusal = "{\"error\":{\"code\":\"PortalAccessDenied\",\"message\":\"enterprise role is insufficient\"}}"
+    if route.has_suffix("/v1/portal/self/organizations") {
+      guard scope == "" && bounded else {
+        return @fixture.reject(
+          "Expected an unscoped, bounded organization read",
+        )
+      }
+      return @fixture.reply(200, organizations_response)
+    }
+    guard scope == organization_id else {
+      return @fixture.reject("Wrong selected organization")
+    }
+    if route.has_suffix("/v1/portal/self") {
+      return if denied {
+        @fixture.reply(403, refusal)
+      } else {
+        @fixture.reply(200, self_response)
+      }
+    }
+    if route.has_suffix("/v1/auth/trial") {
+      return @fixture.reply(200, "null")
+    }
+    if route.has_suffix("/v1/auth/sessions") {
+      return @fixture.reply(200, "[]")
+    }
+    if route.has_suffix("/v1/portal/self/api-keys") {
+      return @fixture.reply(403, refusal)
+    }
+    @fixture.reject("Unexpected test request")
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  restore
+}
 
 ///|
 fn organization_projection_fixture(

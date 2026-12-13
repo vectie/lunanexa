@@ -1,0 +1,13 @@
+import {
+  "vectie/lunanexa/docs-site/src/values",
+  "vectie/lunanexa/ui/web_api" @web,
+  "moonbit-community/rabbita/js",
+}
+
+supported_targets = "js"
+
+pkgtype(kind: "foreign_library")
+
+options(
+  link: { "js": { "format": "esm" } },
+)

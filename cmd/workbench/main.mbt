@@ -89,39 +89,29 @@ fn workbench_title(locale : @i18n.Locale) -> String {
 }
 
 ///|
-extern "js" fn stored_locale() -> String =
-  #| () => {
-  #|   try {
-  #|     const value = globalThis.localStorage?.getItem("lunanexa.locale");
-  #|     return typeof value === "string" ? value : "";
-  #|   } catch (_) {
-  #|     return "";
-  #|   }
-  #| }
+fn stored_locale() -> String {
+  @web.preference("lunanexa.locale")
+}
 
 ///|
-extern "js" fn persist_locale(value : String) -> Unit =
-  #| value => {
-  #|   try {
-  #|     globalThis.localStorage?.setItem("lunanexa.locale", value);
-  #|   } catch (_) {}
-  #| }
+fn persist_locale(value : String) -> Unit {
+  @web.persist("lunanexa.locale", value)
+}
 
 ///|
-extern "js" fn stored_local_preferences() -> String =
-  #| () => {
-  #|   try {
-  #|     const value = globalThis.localStorage?.getItem("lunanexa.userPreferences.v1");
-  #|     return typeof value === "string" && value.length <= 4096 ? value : "";
-  #|   } catch (_) { return ""; }
-  #| }
+fn stored_local_preferences() -> String {
+  let text = @web.preference("lunanexa.userPreferences.v1")
+  if text.length() <= 4096 {
+    text
+  } else {
+    ""
+  }
+}
 
 ///|
-extern "js" fn persist_local_preferences(value : String) -> Unit =
-  #| value => {
-  #|   try { globalThis.localStorage?.setItem("lunanexa.userPreferences.v1", value); }
-  #|   catch (_) {}
-  #| }
+fn persist_local_preferences(value : String) -> Unit {
+  @web.persist("lunanexa.userPreferences.v1", value)
+}
 
 ///|
 fn load_local_preferences() -> @settings.UserLocalPreferences {
@@ -147,15 +137,9 @@ fn load_local_preferences() -> @settings.UserLocalPreferences {
 }
 
 ///|
-extern "js" fn apply_document_locale(tag : String, title : String) -> Unit =
-  #| (tag, title) => {
-  #|   try {
-  #|     if (globalThis.document?.documentElement) {
-  #|       globalThis.document.documentElement.lang = tag;
-  #|     }
-  #|     if (globalThis.document) globalThis.document.title = title;
-  #|   } catch (_) {}
-  #| }
+fn apply_document_locale(tag : String, title : String) -> Unit {
+  @web.document_locale(tag, title)
+}
 
 ///|
 fn sync_document_locale(locale : @i18n.Locale) -> Unit {
@@ -194,17 +178,14 @@ fn optional_subject_is_valid(value : String) -> Bool {
 }
 
 ///|
-extern "js" fn current_unix_ms() -> Int64 = "() => BigInt(Date.now())"
+fn current_unix_ms() -> Int64 {
+  @web.now()
+}
 
 ///|
-extern "js" fn lease_clock_promise(
-  expires_unix_ms : Int64,
-) -> @js.Promise[@js.Value] =
-  #| expires => new Promise(resolve => {
-  #|   const remaining = expires - BigInt(Date.now());
-  #|   const delay = remaining <= 0n ? 0 : Number(remaining > 60000n ? 60000n : remaining);
-  #|   setTimeout(() => resolve(BigInt(Date.now())), delay);
-  #| })
+fn lease_clock_promise(expires_unix_ms : Int64) -> @js.Promise[@js.Value] {
+  @web.lease_clock(expires_unix_ms)
+}
 
 ///|
 
@@ -221,27 +202,15 @@ extern "js" fn lease_clock_promise(
 /// The bytes come from `crypto.getRandomValues`, which is available without a
 /// secure context, and the fallback keeps the function total. An identifier only
 /// has to be unique; it must never be the reason a page stops working.
-extern "js" fn random_identifier(prefix : String) -> String =
-  #| prefix => {
-  #|   const bytes = new Uint8Array(16);
-  #|   if (globalThis.crypto && typeof crypto.getRandomValues === "function") {
-  #|     crypto.getRandomValues(bytes);
-  #|   } else {
-  #|     for (let i = 0; i < bytes.length; i++) {
-  #|       bytes[i] = Math.floor(Math.random() * 256);
-  #|     }
-  #|   }
-  #|   bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  #|   bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  #|   const hex = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
-  #|   return `${prefix}-${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-  #| }
+fn random_identifier(prefix : String) -> String {
+  @web.identifier(prefix)
+}
 
 ///|
 let workbench_read_timeout_ms = 10000
 
 ///|
-extern "js" fn request_promise(
+fn request_promise(
   verb : String,
   url : String,
   token : String,
@@ -251,65 +220,107 @@ extern "js" fn request_promise(
   organization_id : String,
   timeout_ms : Int32,
   response_limit : Int32,
-) -> @js.Promise[@js.Value] =
-  #| async (verb, url, token, subject, body, csrf, organization, timeout, responseLimit) => {
-  #|   const headers = {
-  #|     "Accept": "application/json",
-  #|     "Content-Type": "application/json"
-  #|   };
-  #|   if (token) headers["Authorization"] = `Bearer ${token}`;
-  #|   if (csrf) headers["X-LunaNexa-CSRF"] = csrf;
-  #|   if (subject) headers["X-LunaNexa-Subject"] = subject;
-  #|   if (organization) headers["X-LunaNexa-Organization"] = organization;
-  #|   const workload = verb === "POST";
-  #|   const controller = new AbortController();
-  #|   const timer = setTimeout(() => controller.abort(), timeout);
-  #|   let response, text;
-  #|   try {
-  #|     response = await fetch(url, {
-  #|       method: verb,
-  #|       headers,
-  #|       credentials: "same-origin",
-  #|       cache: "no-store",
-  #|       redirect: "error",
-  #|       signal: controller.signal,
-  #|       body: workload ? body : undefined
-  #|     });
-  #|     text = await response.text();
-  #|   } catch (error) {
-  #|     if (!controller.signal.aborted) throw error;
-  #|     const denied = response?.status === 401 || response?.status === 403;
-  #|     const code = denied
-  #|       ? (response.status === 401 ? "Unauthenticated" : "Unauthorized")
-  #|       : (workload ? "WorkbenchWorkloadUnconfirmed" : "WorkbenchConnectionTimedOut");
-  #|     return JSON.stringify({public_error: {
-  #|       status: denied ? response.status : 408,
-  #|       code,
-  #|       message: "", retryable: false
-  #|     }});
-  #|   } finally {
-  #|     clearTimeout(timer);
-  #|   }
-  #|   if (text.length > responseLimit) throw new Error("response limit");
-  #|   if (response.ok) return text;
-  #|   let parsed = {};
-  #|   try { parsed = JSON.parse(text); } catch (_) {}
-  #|   const source = parsed && typeof parsed.error === "object" ? parsed.error : null;
-  #|   const candidate = workload ? source?.code : typeof parsed?.error === "string" ? parsed.error : source?.code;
-  #|   const code = typeof candidate === "string" && (workload ? candidate.length <= 64 : /^[A-Za-z0-9_-]{1,64}$/.test(candidate))
-  #|     ? candidate : "RequestRejected";
-  #|   const message = workload && typeof source?.message === "string" && source.message.length <= 256
-  #|     ? source.message : "";
-  #|   const retryable = workload ? source?.retryable === true : response.status >= 500;
-  #|   return JSON.stringify({
-  #|     public_error: {
-  #|       status: response.status,
-  #|       code,
-  #|       message,
-  #|       retryable
-  #|     }
-  #|   });
-  #| }
+) -> @js.Promise[@js.Value] {
+  @web.promise(() => {
+    let headers = @web.headers(
+      token,
+      subject=subject_ref,
+      organization=organization_id,
+      csrf~,
+      json=true,
+    )
+    let workload = verb == "POST"
+    let controller = @web.controller()
+    let timer = @web.deadline(controller, timeout_ms)
+    defer @web.clear(Some(timer))
+    let options = @web.request_options(verb, headers, controller~)
+    if workload {
+      options.set_with_string("body", body)
+    }
+    fn rejection(
+      status : Int32,
+      code : String,
+      message : String,
+      retryable : Bool,
+    ) -> @js.Value {
+      @web.value(
+        @web.stringify(
+          @web.obj({
+            "public_error": @web.obj({
+              "status": @web.value(status),
+              "code": @web.value(code),
+              "message": @web.value(message),
+              "retryable": @web.value(retryable),
+            }),
+          }),
+        ),
+      )
+    }
+    let mut response = @web.undef()
+    let text = try {
+      response = @web.fetch(url, options)
+      @web.read_text(response)
+    } catch {
+      error => {
+        if !@web.aborted(controller) {
+          raise error
+        }
+        return match @web.status(response) {
+          401 => rejection(401, "Unauthenticated", "", false)
+          403 => rejection(403, "Unauthorized", "", false)
+          _ =>
+            rejection(
+              408,
+              if workload {
+                "WorkbenchWorkloadUnconfirmed"
+              } else {
+                "WorkbenchConnectionTimedOut"
+              },
+              "",
+              false,
+            )
+        }
+      }
+    }
+    guard text.length() <= response_limit else { fail("response limit") }
+    if @web.flag(response, "ok") {
+      return @web.value(text)
+    }
+    let error = @web.opt(@web.parse(text), "error")
+    let candidate = if !workload && error.is_string() {
+      error
+    } else {
+      @web.opt(error, "code")
+    }
+    let raw = @web.string_or(candidate)
+    let valid = candidate.is_string() &&
+      (if workload {
+        raw.length() <= 64
+      } else {
+        @web.matches(raw, "^[A-Za-z0-9_-]{1,64}$")
+      })
+    let message = @web.field(error, "message")
+    let retry = if workload {
+      @web.same(@web.opt(error, "retryable"), @web.value(true))
+    } else {
+      @web.status(response) >= 500
+    }
+    rejection(
+      @web.status(response),
+      if valid {
+        raw
+      } else {
+        "RequestRejected"
+      },
+      if workload && message.length() <= 256 {
+        message
+      } else {
+        ""
+      },
+      retry,
+    )
+  })
+}
 
 ///|
 async fn request(

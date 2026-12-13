@@ -1,35 +1,57 @@
 ///|
-extern "js" fn mock_machine_order_closeout(
+fn mock_machine_order_closeout(
   post_json : String,
   order_json : String,
   first_read_fails~ : Bool = false,
-) -> (Bool) -> String =
-  #| (postJson, orderJson, firstReadFails) => {
-  #|   const original = globalThis.fetch;
-  #|   const calls = [];
-  #|   let firstRead = true;
-  #|   const response = (status, json) => ({ok: status < 400, status, text: async () => json});
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const target = new URL(url);
-  #|     if (target.origin !== "https://rental-closeout-fixture.invalid") return original(url, options);
-  #|     if (!options.signal) throw new Error("missing request timeout");
-  #|     calls.push([options.method, target.pathname, options.headers["X-LunaNexa-Organization"], options.headers.Authorization]);
-  #|     if (options.method === "POST") {
-  #|       calls.push(JSON.parse(options.body));
-  #|       if (!postJson) throw new Error("connection reset after the order changed");
-  #|       return response(200, postJson);
-  #|     }
-  #|     if (firstRead && firstReadFails) {
-  #|       firstRead = false;
-  #|       return response(503, "{}");
-  #|     }
-  #|     return response(200, orderJson);
-  #|   };
-  #|   return restore => {
-  #|     if (restore) globalThis.fetch = original;
-  #|     return JSON.stringify(calls);
-  #|   };
-  #| }
+) -> (Bool) -> String {
+  let restore = @fixture.save(["fetch"])
+  let calls : Array[@js.Value] = []
+  let mut first = true
+  fn fetch(url : String, options : @js.Value) -> @js.Value {
+    let target = @web.url(url)
+    let route = @web.field(target, "pathname")
+    let verb = @web.field(options, "method")
+    let headers = @web.get(options, "headers")
+    let signal = @web.opt(options, "signal")
+    let scope = @web.field(headers, "X-LunaNexa-Organization")
+    let authority = @web.field(headers, "Authorization")
+    let post = verb == "POST"
+    let bounded = @web.exists(signal)
+    guard @web.field(target, "origin") ==
+      "https://rental-closeout-fixture.invalid" &&
+      bounded else {
+      return @fixture.reject("missing request timeout or invalid origin")
+    }
+    calls.push(
+      @web.as_array([
+        @web.value(verb),
+        @web.value(route),
+        @web.value(scope),
+        @web.value(authority),
+      ]),
+    )
+    if post {
+      calls.push(@fixture.body(options))
+      guard post_json != "" else {
+        return @fixture.reject("connection reset after the order changed")
+      }
+      return @fixture.reply(200, post_json)
+    }
+    if first && first_read_fails {
+      first = false
+      return @fixture.reply(503, "{}")
+    }
+    @fixture.reply(200, order_json)
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  fn read(finished : Bool) -> String {
+    if finished {
+      restore()
+    }
+    @web.stringify(@web.as_array(calls))
+  }
+  read
+}
 
 ///|
 fn machine_order_closeout_fixture(

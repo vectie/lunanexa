@@ -117,15 +117,19 @@ test "new company and removed membership discard previous scoped data before loa
 let fetch_fixture_mutex : @async.Mutex = Mutex()
 
 ///|
-extern "js" fn install_scope_echo_fetch() -> () -> Unit =
-  #| () => {
-  #|   const previous = globalThis.fetch;
-  #|   globalThis.fetch = async (_url, options) => ({
-  #|     ok: true,
-  #|     text: async () => options.headers["X-LunaNexa-Organization"] || "",
-  #|   });
-  #|   return () => { globalThis.fetch = previous; };
-  #| }
+fn install_scope_echo_fetch() -> () -> Unit {
+  let restore = @fixture.save(["fetch"])
+  @fixture.set(
+    "fetch",
+    @web.value((_url : @js.Value, options : @js.Value) => {
+      @fixture.reply(
+        200,
+        @web.field(@web.get(options, "headers"), "X-LunaNexa-Organization"),
+      )
+    }),
+  )
+  restore
+}
 
 ///|
 async test "a follow-up request keeps the initiating company after the portal switches" {

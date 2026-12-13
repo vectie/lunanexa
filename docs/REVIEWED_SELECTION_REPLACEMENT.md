@@ -62,7 +62,7 @@ This is an explicit text-edit workflow, not an editor agent or a remote shell.
 
 From the repository root:
 
-    node --test extensions/vscode/*.test.mjs
+    (cd extensions/vscode && npm test)
     cd extensions/vscode && npm run check
 
 The focused tests invoke the actual registered send/review/apply commands through

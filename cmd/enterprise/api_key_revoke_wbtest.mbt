@@ -14,27 +14,48 @@ test "revocation accepts legacy and nullable timestamps" {
 }
 
 ///|
-extern "js" fn mock_key_revocation(
+fn mock_key_revocation(
   post_body : String,
   get_status : Int32,
   get_body : String,
-) -> (Bool) -> String =
-  #| (postBody, getStatus, getBody) => {
-  #|   const previous = globalThis.fetch;
-  #|   const requests = [];
-  #|   globalThis.fetch = async (url, options) => {
-  #|     if (new URL(url).origin !== "https://key-revoke-fixture.invalid") return previous(url, options);
-  #|     if (!options.signal) throw new Error("missing timeout");
-  #|     requests.push([options.method, new URL(url).pathname, options.headers["X-LunaNexa-Organization"]]);
-  #|     const post = options.method === "POST";
-  #|     if (post && !postBody) throw new Error("response lost");
-  #|     return {ok: post || getStatus === 200, status: post ? 200 : getStatus, text: async () => post ? postBody : getBody};
-  #|   };
-  #|   return restore => {
-  #|     if (restore) globalThis.fetch = previous;
-  #|     return JSON.stringify(requests);
-  #|   };
-  #| }
+) -> (Bool) -> String {
+  let restore = @fixture.save(["fetch"])
+  let calls : Array[@js.Value] = []
+
+  fn fetch(url : String, options : @js.Value) -> @js.Value {
+    let target = @web.url(url)
+    let route = @web.field(target, "pathname")
+    let verb = @web.field(options, "method")
+    let headers = @web.get(options, "headers")
+    let signal = @web.opt(options, "signal")
+    let scope = @web.field(headers, "X-LunaNexa-Organization")
+    let post = verb == "POST"
+    let bounded = @web.exists(signal)
+    guard @web.field(target, "origin") == "https://key-revoke-fixture.invalid" &&
+      bounded else {
+      return @fixture.reject("missing deadline or invalid origin")
+    }
+    calls.push(
+      @web.as_array([@web.value(verb), @web.value(route), @web.value(scope)]),
+    )
+    if post && post_body == "" {
+      return @fixture.reject("response lost")
+    }
+    if post {
+      @fixture.reply(200, post_body)
+    } else {
+      @fixture.reply(get_status, get_body)
+    }
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  fn read(finished : Bool) -> String {
+    if finished {
+      restore()
+    }
+    @web.stringify(@web.as_array(calls))
+  }
+  read
+}
 
 ///|
 async test "revocation confirms the exact receipt or reads that key only in its company" {

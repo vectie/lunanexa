@@ -1,67 +1,74 @@
 ///|
-extern "js" fn install_workbench_deadline_fetch(
+fn install_workbench_deadline_fetch(
   trial : Bool,
   stalled_path : String,
   phase : String,
-) -> (Bool) -> String =
-  #| (trial, stalledPath, phase) => {
-  #|   const origin = "https://workbench-timeout.invalid";
-  #|   const original = {
-  #|     fetch: globalThis.fetch, set: globalThis.setTimeout, clear: globalThis.clearTimeout,
-  #|     location: Object.getOwnPropertyDescriptor(globalThis, "location")
-  #|   };
-  #|   const calls = [], waits = [], active = new Set();
-  #|   let aborted = 0;
-  #|   if (trial) Object.defineProperty(globalThis, "location", {
-  #|     configurable: true, value: {origin, pathname: "/user/workbench/", href: origin + "/user/workbench/?trial=1"}
-  #|   });
-  #|   globalThis.setTimeout = (callback, delay) => {
-  #|     waits.push(delay);
-  #|     const timer = original.set(callback, 0);
-  #|     active.add(timer);
-  #|     return timer;
-  #|   };
-  #|   globalThis.clearTimeout = timer => {
-  #|     active.delete(timer);
-  #|     return original.clear(timer);
-  #|   };
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const target = new URL(url);
-  #|     if (target.origin !== origin) throw new Error("unexpected request");
-  #|     const path = target.pathname;
-  #|     calls.push(options.method + " " + path);
-  #|     if (!options.signal) throw new Error("workbench request has no deadline");
-  #|     const hang = () => new Promise((_, reject) => {
-  #|       options.signal.addEventListener("abort", () => {
-  #|         aborted++;
-  #|         reject(new DOMException("test timeout", "AbortError"));
-  #|       }, {once: true});
-  #|     });
-  #|     if (path === stalledPath) {
-  #|       if (phase === "headers") return hang();
-  #|       if (phase === "denied") return {ok: false, status: 401, text: hang};
-  #|       return {ok: true, status: 200, text: hang};
-  #|     }
-  #|     let body = {};
-  #|     if (path.endsWith("/auth/session")) {
-  #|       body = {session_token: "lnxs_fixture", csrf_token: "fixture", expires_unix_ms: String(Date.now() + 60000)};
-  #|     } else if (path.endsWith("/v1/portal/self/models")) {
-  #|       body = [{alias_name: "text.default", minimum_memory_mib: 8192}];
-  #|     }
-  #|     return {ok: true, status: 200, text: async () => JSON.stringify(body)};
-  #|   };
-  #|   return restore => {
-  #|     if (restore) {
-  #|       for (const timer of active) original.clear(timer);
-  #|       globalThis.fetch = original.fetch;
-  #|       globalThis.setTimeout = original.set;
-  #|       globalThis.clearTimeout = original.clear;
-  #|       if (original.location) Object.defineProperty(globalThis, "location", original.location);
-  #|       else delete globalThis.location;
-  #|     }
-  #|     return JSON.stringify({calls, waits, active: active.size, aborted});
-  #|   };
-  #| }
+) -> (Bool) -> String {
+  let origin = "https://workbench-timeout.invalid"
+  let restore = @fixture.save([
+    "location", "fetch", "setTimeout", "clearTimeout",
+  ])
+  let calls : Array[@js.Value] = []
+  let waits : Array[@js.Value] = []
+  let active = @web.create("Set", [])
+  let mut aborted = 0
+  if trial {
+    @fixture.set(
+      "location",
+      @web.obj({
+        "origin": @web.value(origin),
+        "pathname": @web.value("/user/workbench/"),
+        "href": @web.value(origin + "/user/workbench/?trial=1"),
+      }),
+    )
+  }
+  @fixture.record_timers(waits, active, _ => true)
+  fn fetch(url : String, options : @js.Value) -> @js.Value {
+    let target = @web.url(url)
+    let signal = @web.opt(options, "signal")
+    guard @web.field(target, "origin") == origin && @web.exists(signal) else {
+      return @fixture.reject("unexpected request or missing deadline")
+    }
+    let path = @web.field(target, "pathname")
+    calls.push(@web.value(@web.field(options, "method") + " " + path))
+    fn hang() -> @js.Value {
+      @web.on(signal, "abort", _ => aborted += 1)
+      @fixture.wait_abort(signal)
+    }
+    if path == stalled_path {
+      if phase == "headers" {
+        return hang()
+      }
+      let reply = @fixture.reply(if phase == "denied" { 401 } else { 200 }, "")
+      reply.set_with_string("text", hang)
+      return reply
+    }
+    let body = if path.has_suffix("/auth/session") {
+      @fixture.session("lnxs_fixture")
+    } else if path.has_suffix("/v1/portal/self/models") {
+      "[{\"alias_name\":\"text.default\",\"minimum_memory_mib\":8192}]"
+    } else {
+      "{}"
+    }
+    @fixture.reply(200, body)
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  fn read(done : Bool) -> String {
+    if done {
+      restore()
+      @web.invoke(active, "forEach", [@web.global("clearTimeout")])
+    }
+    @web.stringify(
+      @web.obj({
+        "calls": @web.as_array(calls),
+        "waits": @web.as_array(waits),
+        "active": @web.get(active, "size"),
+        "aborted": @web.value(aborted),
+      }),
+    )
+  }
+  read
+}
 
 ///|
 #derive(FromJson)

@@ -1,32 +1,39 @@
 ///|
-extern "js" fn observe_console_poll_requests(
+fn observe_console_poll_requests(
   status : Int32,
   node_body : String,
-) -> (Bool) -> String =
-  #| (status, nodeBody) => {
-  #|   const original = globalThis.fetch;
-  #|   const calls = [];
-  #|   globalThis.fetch = async (url, options) => {
-  #|     const target = new URL(url);
-  #|     if (!["https://node-observations.test", "https://legacy-controller.test"].includes(target.origin)) {
-  #|       return original(url, options);
-  #|     }
-  #|     const path = target.pathname;
-  #|     calls.push(path);
-  #|     if (options.method !== "GET" || options.headers.Authorization !== "Bearer operator-fixture") {
-  #|       throw new Error("unexpected request");
-  #|     }
-  #|     if (path === "/mana/v1/operator/node-observations") {
-  #|       return { status, ok: status === 200, text: async () => nodeBody };
-  #|     }
-  #|     const body = path === "/mana/v1/telemetry" ? '{"samples":[],"benchmark_summaries":[]}' : "[]";
-  #|     return { status: 200, ok: true, text: async () => body };
-  #|   };
-  #|   return restore => {
-  #|     if (restore) globalThis.fetch = original;
-  #|     return JSON.stringify(calls);
-  #|   };
-  #| }
+) -> (Bool) -> String {
+  let restore = @fixture.save(["fetch"])
+  let calls : Array[@js.Value] = []
+  fn fetch(url : String, options : @js.Value) -> @js.Value {
+    let target = @web.url(url)
+    guard @web.field(target, "origin")
+      is ("https://node-observations.test" | "https://legacy-controller.test") else {
+      return @fixture.reject("unexpected fixture origin")
+    }
+    let path = @web.field(target, "pathname")
+    calls.push(@web.value(path))
+    guard @web.field(options, "method") == "GET" &&
+      @web.field(@web.get(options, "headers"), "Authorization") ==
+      "Bearer operator-fixture" else {
+      return @fixture.reject("unexpected fixture request")
+    }
+    match path {
+      "/mana/v1/operator/node-observations" => @fixture.reply(status, node_body)
+      "/mana/v1/telemetry" =>
+        @fixture.reply(200, "{\"samples\":[],\"benchmark_summaries\":[]}")
+      _ => @fixture.reply(200, "[]")
+    }
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  fn read(finished : Bool) -> String {
+    if finished {
+      restore()
+    }
+    @web.stringify(@web.as_array(calls))
+  }
+  read
+}
 
 ///|
 async test "cluster poll uses controller observations through the existing same-origin request cadence" {

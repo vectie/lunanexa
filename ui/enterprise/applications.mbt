@@ -22,10 +22,9 @@ fn application_choices(state : EnterpriseState) -> Array[(String, String)] {
 }
 
 ///|
-extern "js" fn encode_workbench_organization(
-  organization_id : String,
-) -> String =
-  #| organizationId => encodeURIComponent(organizationId)
+fn encode_workbench_organization(organization_id : String) -> String {
+  @web.encode(organization_id)
+}
 
 ///|
 fn company_workbench_action(

@@ -10,84 +10,196 @@ priv struct TrialApiTestResult {
 }
 
 ///|
-extern "js" fn browser_api_test_promise(
+fn browser_api_test_promise(
   secret : String,
   model : String,
   company : Bool,
   discovery : Bool,
-) -> @js.Promise[@js.Value] =
-  #| async (secret, model, company, discovery) => {
-  #|   const started = performance.now();
-  #|   const controller = new AbortController();
-  #|   const timer = setTimeout(() => controller.abort(), 120000);
-  #|   let status = 0;
-  #|   try {
-  #|     const base = new URL(company ? '/user/v1/' : '/trial/v1/', location.origin);
-  #|     const options = {credentials:'omit', redirect:'error', cache:'no-store', signal:controller.signal};
-  #|     if (discovery) {
-  #|       const models = await fetch(new URL('models', base), {
-  #|         ...options, headers:{'Authorization':'Bearer ' + secret}
-  #|       });
-  #|       status = models.status;
-  #|       if (!models.ok) throw new Error('model list rejected');
-  #|       const listing = await models.json();
-  #|       if (!Array.isArray(listing.data) || !listing.data.some(item => item.id === model)) throw new Error('model not listed');
-  #|     }
-  #|     const chatUrl = new URL('chat/completions', base);
-  #|     const contentToSend = company ? 'What is 2 + 2? Reply with the number only.' : '请用一句话介绍你能如何帮助创业团队。';
-  #|     const request = {model,lunanexa_probe:true,messages:[{role:'user',content:contentToSend}],max_tokens:company ? 256 : 512};
-  #|     if (company) {request.temperature = 0; request.reasoning_effort = 'low';}
-  #|     status = 0;
-  #|     const response = await fetch(chatUrl, {
-  #|       method: 'POST', ...options,
-  #|       headers: {'Authorization': 'Bearer ' + secret, 'Content-Type': 'application/json'},
-  #|       body: JSON.stringify({...request,stream:false})
-  #|     });
-  #|     status = response.status;
-  #|     if (!response.ok) throw new Error('request rejected');
-  #|     const value = await response.json();
-  #|     const content = value.choices?.[0]?.message?.content;
-  #|     const safeCount = x => Number.isSafeInteger(x) && x >= 0 && x <= 100000000 ? x : 0;
-  #|     const clean = typeof content === 'string' ? content.split(secret).join('[redacted]').slice(0,2000) : '';
-  #|     if (!clean.trim()) throw new Error('empty completion');
-  #|     if (company && (value.model !== model || clean.trim() !== '4')) throw new Error('invalid answer');
-  #|     status = 0;
-  #|     const streamed = await fetch(chatUrl, {
-  #|       method:'POST', ...options,
-  #|       headers:{'Authorization':'Bearer ' + secret, 'Content-Type':'application/json'},
-  #|       body:JSON.stringify({...request,stream:true,stream_options:{include_usage:true}})
-  #|     });
-  #|     status = streamed.status;
-  #|     if (!streamed.ok || !streamed.headers.get('content-type')?.includes('text/event-stream')) throw new Error('stream rejected');
-  #|     const reader = streamed.body.getReader();
-  #|     const decoder = new TextDecoder();
-  #|     let pending = '', streamedText = '', done = false, stopped = false, streamUsage = null;
-  #|     while (true) {
-  #|       const part = await reader.read();
-  #|       pending += decoder.decode(part.value || new Uint8Array(), {stream:!part.done});
-  #|       const lines = pending.split('\n'); pending = lines.pop();
-  #|       for (const line of lines) {
-  #|         if (!line.startsWith('data:')) continue;
-  #|         const data = line.slice(5).trim();
-  #|         if (data === '[DONE]') { done = true; continue; }
-  #|         if (!data) continue;
-  #|         const chunk = JSON.parse(data);
-  #|         if (chunk.error) throw new Error('stream error');
-  #|         if (company && chunk.model && chunk.model !== model) throw new Error('wrong model');
-  #|         if (chunk.choices?.[0]?.finish_reason === 'stop') stopped = true;
-  #|         const text = chunk.choices?.[0]?.delta?.content;
-  #|         if (typeof text === 'string') streamedText += text;
-  #|         if (chunk.usage) streamUsage = chunk.usage;
-  #|       }
-  #|       if (part.done) break;
-  #|     }
-  #|     if (!done || !streamedText.trim()) throw new Error('incomplete stream');
-  #|     if (company && (!stopped || streamedText.trim() !== '4')) throw new Error('invalid stream');
-  #|     return JSON.stringify({ok:true, status, elapsed_ms:Math.round(performance.now()-started), input_tokens:safeCount(value.usage?.prompt_tokens)+safeCount(streamUsage?.prompt_tokens), output_tokens:safeCount(value.usage?.completion_tokens)+safeCount(streamUsage?.completion_tokens), content:clean});
-  #|   } catch (_) {
-  #|     return JSON.stringify({ok:false,status,elapsed_ms:Math.round(performance.now()-started),input_tokens:0,output_tokens:0,content:''});
-  #|   } finally { clearTimeout(timer); }
-  #| }
+) -> @js.Promise[@js.Value] {
+  @web.promise(() => {
+    fn now() -> Double {
+      @web.call(@web.global("performance"), "now", []).cast()
+    }
+    let started = now()
+    let controller = @web.controller()
+    let timer = @web.deadline(controller, 120000)
+    defer @web.clear(Some(timer))
+    let mut status = 0
+    fn result(
+      ok : Bool,
+      content : String,
+      input : Int32,
+      output : Int32,
+    ) -> @js.Value {
+      let elapsed = @web.call(@web.global("Math"), "round", [
+        @web.value(now() - started),
+      ])
+      @web.value(
+        @web.stringify(
+          @web.obj({
+            "ok": @web.value(ok),
+            "status": @web.value(status),
+            "elapsed_ms": elapsed,
+            "input_tokens": @web.value(input),
+            "output_tokens": @web.value(output),
+            "content": @web.value(content),
+          }),
+        ),
+      )
+    }
+    fn safe_count(usage : @js.Value, key : String) -> Int32 {
+      let count = @web.opt(usage, key)
+      if @web.integer(count) &&
+        @web.number(count) >= 0 &&
+        @web.number(count) <= 100000000 {
+        count.cast()
+      } else {
+        0
+      }
+    }
+    try {
+      let base = @web.create("URL", [
+        @web.value(if company { "/user/v1/" } else { "/trial/v1/" }),
+        @web.value(@web.location("origin")),
+      ])
+      let headers = @web.obj({ "Authorization": @web.value("Bearer " + secret) })
+      let options = @web.request_options("GET", headers, controller~)
+      options.set_with_string("credentials", "omit")
+      if discovery {
+        let models = @web.run(@js.globalThis, "fetch", [
+          @web.create("URL", [@web.value("models"), base]),
+          options,
+        ])
+        status = @web.status(models)
+        guard @web.flag(models, "ok") else { fail("model list rejected") }
+        let data = @web.get(@web.run(models, "json", []), "data")
+        guard @web.truth(@web.call(@web.global("Array"), "isArray", [data])) &&
+          @web.truth(
+            @web.call(data, "some", [
+              @web.value((item : @js.Value) => @web.field(item, "id") == model),
+            ]),
+          ) else {
+          fail("model not listed")
+        }
+      }
+      let url = @web.create("URL", [@web.value("chat/completions"), base])
+      let prompt = if company {
+        "What is 2 + 2? Reply with the number only."
+      } else {
+        "请用一句话介绍你能如何帮助创业团队。"
+      }
+      let messages = @web.as_array([
+        @web.obj({ "role": @web.value("user"), "content": @web.value(prompt) }),
+      ])
+      let body = @web.obj({
+        "model": @web.value(model),
+        "lunanexa_probe": @web.value(true),
+        "messages": messages,
+        "max_tokens": @web.value(if company { 256 } else { 512 }),
+        "stream": @web.value(false),
+      })
+      if company {
+        body.set_with_string("temperature", 0)
+        body.set_with_string("reasoning_effort", "low")
+      }
+      let chat_headers = @web.obj({
+        "Authorization": @web.value("Bearer " + secret),
+        "Content-Type": @web.value("application/json"),
+      })
+      fn request_options() -> @js.Value {
+        let init = @web.request_options(
+          "POST",
+          chat_headers,
+          controller~,
+          body=@web.value(@web.stringify(body)),
+        )
+        init.set_with_string("credentials", "omit")
+        init
+      }
+      status = 0
+      let response = @web.run(@js.globalThis, "fetch", [url, request_options()])
+      status = @web.status(response)
+      guard @web.flag(response, "ok") else { fail("request rejected") }
+      let reply = @web.run(response, "json", [])
+      let text = @web.field(
+        @web.opt(@web.first(@web.opt(reply, "choices")), "message"),
+        "content",
+      )
+      guard secret != "" else { fail("missing credential") }
+      let clean = @web.clipped(
+        text.replace_all(old=secret, new="[redacted]"),
+        2000,
+      )
+      guard !clean.trim().is_empty() &&
+        (
+          !company ||
+          (@web.field(reply, "model") == model && clean.trim() == "4")
+        ) else {
+        fail("invalid answer")
+      }
+      status = 0
+      body.set_with_string("stream", true)
+      body.set_with_string(
+        "stream_options",
+        @web.obj({ "include_usage": @web.value(true) }),
+      )
+      let stream = @web.run(@js.globalThis, "fetch", [url, request_options()])
+      status = @web.status(stream)
+      guard @web.flag(stream, "ok") &&
+        @web.string_or(
+          @web.call(@web.get(stream, "headers"), "get", [
+            @web.value("content-type"),
+          ]),
+        ).contains("text/event-stream") else {
+        fail("stream rejected")
+      }
+      let mut done = false
+      let mut stopped = false
+      let mut answer = ""
+      let mut usage = @web.undef()
+      @web.read_events(stream, 2097152, lines=true, data => {
+        if data == "[DONE]" {
+          done = true
+          return false
+        }
+        if data == "" {
+          return false
+        }
+        let chunk = @web.parse(data)
+        guard @web.exists(chunk) &&
+          !@web.truth(@web.opt(chunk, "error")) &&
+          (
+            !company ||
+            !@web.truth(@web.opt(chunk, "model")) ||
+            @web.field(chunk, "model") == model
+          ) else {
+          fail("invalid stream")
+        }
+        let item = @web.first(@web.opt(chunk, "choices"))
+        if @web.field(item, "finish_reason") == "stop" {
+          stopped = true
+        }
+        answer += @web.field(@web.opt(item, "delta"), "content")
+        if @web.exists(@web.opt(chunk, "usage")) {
+          usage = @web.get(chunk, "usage")
+        }
+        false
+      })
+      guard done &&
+        !answer.trim().is_empty() &&
+        (!company || (stopped && answer.trim() == "4")) else {
+        fail("invalid stream")
+      }
+      let first = @web.opt(reply, "usage")
+      fn count(key : String) {
+        safe_count(first, key) + safe_count(usage, key)
+      }
+      result(true, clean, count("prompt_tokens"), count("completion_tokens"))
+    } catch {
+      _ => result(false, "", 0, 0)
+    }
+  })
+}
 
 ///|
 fn trial_api_test_summary(

@@ -1,0 +1,405 @@
+----
+import {
+  "moonbitlang/async@0.22.11",
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/shell",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+async fn hash(path : String) -> String {
+  let output = @shell.Cmd("sha256sum", [path]).output()
+  output.check()
+  output.stdout().split(" ").next().unwrap().to_owned()
+}
+
+///|
+async fn write_blob(root : String, name : String, content : Json) -> Json {
+  let path = root + "/" + name
+  @fs.write_file(path, content.stringify(), create_mode=CreateNew)
+  let digest = hash(path)
+  let file = @fs.open(path, mode=ReadOnly)
+  let size = file.size()
+  file.close()
+  @fs.rename(path, root + "/blobs/sha256/" + digest)
+  { "digest": "sha256:" + digest, "size": Json::number(size.to_double()) }
+}
+
+///|
+async fn make_image(root : String, runtime : Json, corrupt : Bool) -> String {
+  @fs.mkdir(root + "/blobs/sha256", recursive=true)
+  @fs.write_file(root + "/fixture", "H3 fixture", create_mode=CreateNew)
+  let html = root + "/layer/usr/share/nginx/html"
+  @fs.mkdir(html, recursive=true)
+  for name in ["old font.woff", ".DS_Store", "index.html"] {
+    @fs.write_file(html + "/" + name, "fixture")
+  }
+  @shell.Cmd("tar", ["-C", root + "/layer", "-cf", root + "/layer.tar", "."]).run()
+  let layer_hash = hash(root + "/layer.tar")
+  let path = root + "/blobs/sha256/" + layer_hash
+  @fs.rename(root + "/layer.tar", path)
+  let layer = @fs.open(path, mode=ReadOnly)
+  let size = layer.size()
+  layer.close()
+  let config = write_blob(root, "config", {
+    "architecture": "amd64",
+    "os": "linux",
+    "config": runtime,
+    "rootfs": { "type": "layers", "diff_ids": ["sha256:" + layer_hash] },
+  })
+  let manifest = write_blob(root, "manifest", {
+    "schemaVersion": 2,
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "config": config,
+    "layers": [
+      {
+        "mediaType": "application/vnd.oci.image.layer.v1.tar",
+        "digest": "sha256:" + layer_hash,
+        "size": Json::number(size.to_double()),
+      },
+    ],
+  })
+  if corrupt {
+    @fs.write_file(path, "modified")
+  }
+  @fs.write_file(
+    root + "/index.json",
+    ({ "schemaVersion": 2, "manifests": [manifest] } : Json).stringify(),
+    create_mode=CreateNew,
+  )
+  @fs.write_file(
+    root + "/oci-layout",
+    "{\"imageLayoutVersion\":\"1.0.0\"}",
+    create_mode=CreateNew,
+  )
+  @shell.Cmd("tar", [
+    "-C",
+    root,
+    "-cf",
+    root + ".tar",
+    "index.json",
+    "oci-layout",
+    "blobs",
+    "fixture",
+  ]).run()
+  guard manifest is { "digest": String(identity), .. } else {
+    fail("missing hash")
+  }
+  identity
+}
+
+///|
+async fn run(
+  script : String,
+  args : Array[String],
+  stdin~ : String = "",
+  reject~ : Bool = false,
+) -> String {
+  let result = @shell.Cmd(
+    "moon",
+    ["run", script, "--", ..args],
+    stdin=Text(stdin),
+    env={ "KUBECONFIG": "/dev/null", "LUNANEXA_SUDO_PASSWORD": "" },
+  ).output()
+  if (result.exit_code() != 0) != reject {
+    eprintln(result.stderr())
+    eprintln(result.stdout())
+    fail("Unexpected status for " + script)
+  }
+  result.stdout()
+}
+
+///|
+async fn cluster(root : String) -> Unit {
+  let manifest = "deploy/cluster/cluster.json"
+  let args = [
+    "--manifest",
+    manifest,
+    "--template-dir",
+    "deploy/cluster",
+    "--output",
+    root + "/cluster",
+    "--node",
+    "spark-a001-00000001",
+  ]
+  let render = "deploy/cluster/render.mbtx"
+  ignore(
+    run(
+      render,
+      [
+        ..args, "--runtime-names", "spark-a001-00000001=lunaflux", "--control-address",
+        "192.0.2.175",
+      ],
+    ),
+  )
+  let inventory = @json.parse(
+    @fs.read_file(root + "/cluster/inventory-spark-a001-00000001.json").text(),
+  )
+  assert_true(inventory is { "runtime_names": ["lunaflux"], .. })
+  let runtime = @json.parse(
+    @fs.read_file(root + "/cluster/kubernetes-runtime-spark-a001-00000001.json").text(),
+  )
+  assert_true(
+    runtime
+    is { "controller_addresses": ["192.0.2.175"], "runtime_port": 8080, .. },
+  )
+  assert_false(@fs.exists(root + "/cluster/inventory-spark-a002-00000002.json"))
+  ignore(run(render, [..args, "--node", "unknown"], reject=true))
+  let broken = root + "/broken.json"
+  let text = @fs.read_file(manifest).text()
+  @fs.write_file(
+    broken,
+    text.replace(old="\"fabricPeer\": \"spark-", new="\"fabricPeer\": \"wrong-"),
+  )
+  ignore(run(render, [..args, "--manifest", broken], reject=true))
+  let layout = "deploy/cluster/read-layout.mbtx"
+  assert_eq(
+    run(layout, ["field", manifest, "-", "frontDoor", "port"]).trim(),
+    "4174",
+  )
+  assert_eq(run(layout, ["nodes", manifest]).trim().split("\n").count(), 4)
+  assert_eq(
+    run(
+      layout,
+      ["allocatable", "gpu"],
+      stdin="{\"status\":{\"allocatable\":{\"gpu\":\"1\"}}}",
+    ).trim(),
+    "1",
+  )
+  ignore(run(layout, ["verify", manifest], stdin="[]", reject=true))
+  let input = (
+    {
+      "status": {},
+      "spec": {
+        "template": { "spec": { "containers": [{ "name": "comfyui" }] } },
+      },
+    } : Json).stringify()
+  let mount = "deploy/acceptance/mount-comfyui-models.mbtx"
+  let first = run(mount, [], stdin=input)
+  assert_eq(run(mount, [], stdin=first), first)
+  assert_false(first.contains("\"status\""))
+  assert_true(first.contains("/opt/ComfyUI/models"))
+  println(
+    "Cluster templates, selection, peer rejection, inventory and manifest transforms passed",
+  )
+}
+
+///|
+async fn web(root : String) -> Unit {
+  let origin = "scripts/deploy/render-public-http-origin.mbtx"
+  @fs.mkdir(root + "/dist/console", recursive=true)
+  let page = root + "/dist/console/index.html"
+  @fs.write_file(page, @fs.read_file("cmd/console/index.html"))
+  let args = [
+    "--dist",
+    root + "/dist",
+    "--origin",
+    "console=https://example.invalid/,http://192.0.2.1:80",
+  ]
+  ignore(run(origin, [..args, "--operator-open", "console=*"]))
+  let rendered = @fs.read_file(page).text()
+  assert_true(
+    rendered.contains("content=\"https://example.invalid,http://192.0.2.1:80\""),
+  )
+  assert_true(
+    rendered.contains("name=\"lunanexa-operator-open\" content=\"*\""),
+  )
+  for
+    entry in [
+      "../x=http://x", "console=http://user@x", "console=http://x/a", "console=http://x#f",
+      "console=http://x/,http://x", "console=http://x:65536", "console=http://x\"",
+    ] {
+    ignore(run(origin, [..args, "--origin", entry], reject=true))
+    assert_eq(@fs.read_file(page).text(), rendered)
+  }
+  println(
+    "Exact origin, explicit operator setting and invalid origin denials passed",
+  )
+}
+
+///|
+async fn models(root : String) -> Unit {
+  let script = "scripts/model-registry.mbtx"
+  let registry : Json = {
+    "models": [
+      { "model_id": "ready", "state": "Approved" },
+      {
+        "model_id": "example",
+        "state": "Candidate",
+        "version": "v1",
+        "license_id": "reviewed",
+        "artifact": { "uri": "modelstore://fixture", "digest": "digest" },
+      },
+    ],
+    "licenses": [{ "license_id": "reviewed", "evidence_ref": "fixture" }],
+  }
+  let imports : Json = [
+    {
+      "state": "Verified",
+      "model_id": "New / test",
+      "import_id": "import1",
+      "revision": "r1",
+      "bytes_total": "1048576",
+      "bytes_completed": 1048576,
+      "artifact_uri": "modelstore://fixture",
+      "license": "Apache-2.0",
+    },
+    {
+      "state": "Verified",
+      "model_id": "ready",
+      "artifact_uri": "s3://fixture",
+      "bytes_total": "1",
+      "bytes_completed": "1",
+    },
+    {
+      "state": "Verified",
+      "model_id": "partial",
+      "artifact_uri": "s3://fixture",
+      "bytes_total": 2,
+      "bytes_completed": 1,
+    },
+    { "state": "Queued" },
+  ]
+  @fs.write_file(root + "/registry.json", registry.stringify())
+  @fs.write_file(root + "/imports.json", imports.stringify())
+  let result = run(script, ["adopt", "--fixture", root])
+  assert_true(
+    result.contains("\"minimum_memory_mib\":2") &&
+    result.contains("license-new-test-apache-2.0") &&
+    result.contains("planned 1, skipped 3, failed 0"),
+  )
+  let plan = run(script, ["onboard", "--fixture", root, "--only", "example"])
+  assert_true(
+    plan.contains("/v1/licenses") &&
+    plan.contains("/v1/verifications") &&
+    plan.contains("/v1/models/approve") &&
+    plan.contains("/v1/aliases/promote"),
+  )
+  assert_false(
+    run(script, ["onboard", "--fixture", root, "--no-alias"]).contains(
+      "/v1/aliases/promote",
+    ),
+  )
+  @fs.write_file(
+    root + "/registry.json",
+    registry
+    .stringify()
+    .replace(old="\"evidence_ref\":\"fixture\"", new="\"evidence_ref\":\"\""),
+  )
+  ignore(run(script, ["onboard", "--fixture", root], reject=true))
+  println(
+    "Offline adoption, duplicate filtering, licence evidence, approval plan and alias opt-out passed",
+  )
+}
+
+///|
+async fn inspect(root : String, archive : String, count : Int32) -> String {
+  @fs.mkdir(root)
+  @shell.Cmd("tar", ["-xf", archive, "-C", root]).run()
+  let base = root + "/blobs/sha256/"
+  guard @json.parse(@fs.read_file(root + "/index.json").text())
+    is { "manifests": [{ "digest": String(hash), .. }], .. } else {
+    fail("Missing manifest")
+  }
+  guard @json.parse(@fs.read_file(base + hash[7:].to_owned()).text())
+    is {
+      "config": { "digest": String(config), .. },
+      "layers": Array(layers),
+      ..
+    } else {
+    fail("Missing layers")
+  }
+  assert_eq(layers.length(), count)
+  guard @json.parse(@fs.read_file(base + config[7:].to_owned()).text())
+    is {
+      "config": { "User": "65532", .. },
+      "rootfs": { "diff_ids": Array(ids), .. },
+      ..
+    } else {
+    fail("Lost metadata")
+  }
+  assert_eq(ids.length(), count)
+  guard layers[count - 1] is { "digest": String(last), .. } else {
+    fail("Missing digest")
+  }
+  let listing = @shell.Cmd("tar", ["-tf", base + last[7:].to_owned()]).output()
+  listing.check()
+  listing.stdout()
+}
+
+///|
+async fn images(root : String) -> Unit {
+  let script = "scripts/deploy/build-image.mbtx"
+  let runtime : Json = { "User": "65532", "Entrypoint": ["/reviewed"] }
+  ignore(make_image(root + "/base", runtime, false))
+  ignore(make_image(root + "/corrupt", runtime, true))
+  let base = root + "/base.tar"
+  let options = ["--work", root, "--dist", root + "/dist"]
+  let web = ["web", "--image", "test/web:fixture", ..options]
+  let archive = root + "/test_web-fixture.oci.tar"
+  ignore(run(script, [..web, "--base-archive", base]))
+  let files = inspect(root + "/web", archive, 2)
+  assert_true(
+    files.contains("console/index.html") && files.contains(".wh..DS_Store"),
+  )
+  assert_false(files.contains(".wh.old font.woff"))
+  ignore(run(script, [..web, "--prune", "--base-archive", base]))
+  assert_true(
+    inspect(root + "/pruned", archive, 2).contains(".wh.old font.woff"),
+  )
+  ignore(
+    run(script, [..web, "--base-archive", root + "/corrupt.tar"], reject=true),
+  )
+  ignore(
+    run(
+      script,
+      [..web, "--base-archive", base, "--target-root", "../bad"],
+      reject=true,
+    ),
+  )
+  @fs.write_file(root + "/static", "")
+  let sources = [
+    "--work",
+    root,
+    "--library-report",
+    root + "/static",
+    "--binary",
+    root + "/base/fixture",
+  ]
+  for kind in ["control", "gateway"] {
+    let args = [kind, "--image", kind, ..sources]
+    if kind == "control" {
+      args.push("--aux-binary")
+      args.push(root + "/base/fixture")
+    }
+    let file = root + "/" + kind + ".oci.tar"
+    ignore(run(script, [..args, "--base-archive", base]))
+    let entries = inspect(root + "/" + kind, file, 2)
+    assert_true(
+      entries.contains(
+        if kind == "gateway" {
+          "lunanexa-identity-gateway"
+        } else {
+          "lunanexa-control"
+        },
+      ),
+    )
+    assert_eq(entries.contains("lunanexa-loopback-proxy"), kind == "control")
+    ignore(run(script, [..args, "--base-archive", file]))
+    ignore(inspect(root + "/" + kind + "-repeat", file, 2))
+  }
+  println(
+    "OCI control, gateway and web packaging, layer replacement, whiteouts, metadata and corruption checks passed",
+  )
+}
+
+///|
+async fn main {
+  let root = @fs.tmpdir(prefix="lunanexa-deploy-test-")
+  defer @fs.rmdir(root, recursive=true)
+  cluster(root)
+  web(root)
+  models(root)
+  images(root)
+}

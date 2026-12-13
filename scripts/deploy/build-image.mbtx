@@ -1,0 +1,484 @@
+----
+import {
+  "moonbitlang/async@0.22.11",
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/shell",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+async fn output(program : String, args : Array[String]) -> String {
+  let result = @shell.Cmd(program, args).output(
+    max_output_bytes=64 * 1024 * 1024,
+  )
+  result.check()
+  result.stdout().trim_end(chars="\r\n").to_owned()
+}
+
+///|
+async fn privileged(password : String, args : Array[String]) -> Unit {
+  if output("id", ["-u"]) == "0" {
+    @shell.Cmd(args[0], args[1:]).run()
+  } else {
+    guard password != "" else {
+      fail("LUNANEXA_SUDO_PASSWORD is required when running without root")
+    }
+    @shell.Cmd("sudo", ["-S", "-k", ..args], stdin=Text(password + "\n")).run()
+  }
+}
+
+///|
+async fn digest(path : String) -> String {
+  "sha256:" + output("sha256sum", [path]).split(" ").next().unwrap().to_owned()
+}
+
+///|
+async fn size(path : String) -> Json {
+  let file = @fs.open(path, mode=ReadOnly)
+  defer file.close()
+  Json::number(file.size().to_double())
+}
+
+///|
+fn blob_name(hash : String) -> String raise {
+  guard hash.length() == 71 &&
+    hash.has_prefix("sha256:") &&
+    hash[7:].to_owned().all(c => c is ('a'..<='f' | '0'..<='9')) else {
+    fail("Invalid SHA-256 identity")
+  }
+  "blobs/sha256/" + hash[7:].to_owned()
+}
+
+///|
+async fn verify(root : String, descriptor : Json) -> String {
+  guard descriptor is { "digest": String(hash), .. } else {
+    fail("Missing OCI digest")
+  }
+  let path = root + "/" + blob_name(hash)
+  guard @fs.kind(path, follow_symlink=false) == Regular && digest(path) == hash else {
+    fail("Base OCI content identity mismatch")
+  }
+  path
+}
+
+///|
+async fn store(root : String, path : String, media : String) -> Json {
+  let hash = digest(path)
+  let length = size(path)
+  @fs.rename(path, root + "/" + blob_name(hash), replace=true)
+  { "mediaType": media, "digest": hash, "size": length }
+}
+
+///|
+async fn store_json(root : String, data : Json, media : String) -> Json {
+  let path = root + "/new.json"
+  @fs.write_file(path, data.stringify(), create_mode=CreateNew)
+  store(root, path, media)
+}
+
+///|
+fn relative(path : String) -> Bool {
+  !path.is_empty() &&
+  !path.contains("\r") &&
+  !path.contains("\n") &&
+  path.split("/").all(p => p != "" && p != "." && p != "..")
+}
+
+///|
+fn basename(path : String) -> String {
+  match path.rev_find("/") {
+    None => path
+    Some(index) => path[index + 1:].to_owned()
+  }
+}
+
+///|
+fn junk(name : String) -> Bool {
+  name == ".DS_Store" || name.has_prefix("._")
+}
+
+///|
+async fn web_files(
+  source : String,
+  target : String,
+  files : Map[String, String],
+) -> Unit {
+  for name in @fs.readdir(source, include_hidden=true, sort=true) {
+    if junk(name) {
+      continue
+    }
+    guard relative(name) && !name.has_prefix(".wh.") else {
+      fail("Reserved bundle member")
+    }
+    let path = source + "/" + name
+    let dest = target + "/" + name
+    match @fs.kind(path, follow_symlink=false) {
+      Directory => web_files(path, dest, files)
+      Regular => files[dest] = path
+      _ => fail("Unexpected bundle symlink or special file: " + name)
+    }
+  }
+}
+
+///|
+fn library_paths(report : String) -> Array[String] raise {
+  let paths = []
+  for line in report.split("\n") {
+    guard !line.contains("=> not found") else {
+      fail("An ldd dependency is missing")
+    }
+    for word in line.trim().split(" ") {
+      if word.has_prefix("/") && !word.contains("linux-vdso") {
+        guard relative(word[1:].to_owned()) else { fail("Unsafe library path") }
+        paths.push(word.to_owned())
+      }
+    }
+  }
+  paths
+}
+
+///|
+async fn binary_files(
+  files : Map[String, String],
+  offline_report : String?,
+) -> Unit {
+  let libs : Set[String] = Set([])
+  match offline_report {
+    Some(report) =>
+      for path in library_paths(@fs.read_file(report).text()) {
+        libs.insert(path)
+      }
+    None => {
+      for _, binary in files {
+        guard !binary.has_prefix("-") else { fail("Invalid binary path") }
+        let result = @shell.Cmd("ldd", [binary]).output()
+        if result.exit_code() != 0 &&
+          !(result.stdout() + result.stderr()).contains(
+            "not a dynamic executable",
+          ) {
+          fail("Cannot inspect binary dependencies")
+        }
+        for path in library_paths(result.stdout()) {
+          libs.insert(path)
+        }
+      }
+      for
+        path in [
+          "/lib/x86_64-linux-gnu/libnss_dns.so.2", "/lib/x86_64-linux-gnu/libnss_files.so.2",
+        ] {
+        if @fs.exists(path) {
+          libs.insert(path)
+        }
+      }
+    }
+  }
+  for path in libs {
+    files[path[1:].to_owned()] = path
+  }
+}
+
+///|
+/// Use the archive type column to exclude symlinks and directories, including
+/// directories that have no trailing slash. Preserve filenames with spaces.
+async fn regular_members(archive : String) -> Array[String] {
+  let names = output("tar", ["-tf", archive]).split("\n").to_array()
+  let entries = output("tar", ["-tvf", archive]).split("\n").to_array()
+  guard names.length() == entries.length() else {
+    fail("Ambiguous tar listing")
+  }
+  let result = []
+  for i, name in names {
+    if entries[i].has_prefix("-") {
+      let mut clean = name.to_owned()
+      while clean.has_prefix("./") {
+        clean = clean[2:].to_owned()
+      }
+      guard relative(clean) else { fail("Unsafe layer member") }
+      result.push(clean)
+    }
+  }
+  result
+}
+
+///|
+fn binary_layer(names : Array[String], main : String) -> Bool {
+  names.any(name => basename(name) == main) &&
+  names.all(name => {
+    basename(name) == main ||
+    basename(name) == "lunanexa-loopback-proxy" ||
+    name.has_prefix("usr/local/bin/") ||
+    name.has_prefix("lib/") ||
+    name.has_prefix("lib64/") ||
+    name.has_prefix("usr/lib/")
+  })
+}
+
+///|
+async fn layer_archive(
+  source : String,
+  files : Map[String, String],
+  deletions : Array[String],
+  web : Bool,
+) -> String {
+  @fs.mkdir(source, permission=0o700)
+  let entries = files.keys().to_array()
+  entries.sort()
+  for name in entries {
+    let target = source + "/" + name
+    @fs.mkdir(
+      target[:target.rev_find("/").unwrap()],
+      recursive=true,
+      allow_exist=true,
+    )
+    let input = files[name]
+    guard !input.has_prefix("-") &&
+      @fs.kind(input, follow_symlink=true) == Regular else {
+      fail("Invalid input " + input)
+    }
+    let executable = !web || @shell.Cmd("test", ["-x", input]).status() == 0
+    @shell.Cmd("install", [
+      "-m",
+      if executable {
+        "755"
+      } else {
+        "644"
+      },
+      input,
+      target,
+    ]).run()
+  }
+  for path in deletions {
+    let index = path.rev_find("/").unwrap()
+    let parent = path[:index].to_owned()
+    let name = parent + "/.wh." + basename(path)
+    @fs.mkdir(source + "/" + parent, recursive=true, allow_exist=true)
+    @fs.write_file(
+      source + "/" + name,
+      "",
+      permission=0o644,
+      create_mode=CreateNew,
+    )
+    entries.push(name)
+  }
+  let archive = source + ".tar"
+  let list = source + ".list"
+  @fs.write_file(list, entries.join("\u{0}") + "\u{0}", create_mode=CreateNew)
+  let ownership = if output("uname", ["-s"]) == "Darwin" {
+    ["--uid=0", "--gid=0", "--uname=root", "--gname=root"]
+  } else {
+    ["--owner=0", "--group=0"]
+  }
+  @shell.Cmd(
+    "tar",
+    [..ownership, "-cf", archive, "-C", source, "--null", "-T", list],
+    env={ "COPYFILE_DISABLE": "1" },
+  ).run()
+  archive
+}
+
+///|
+fn required(options : Map[String, String], key : String) -> String raise {
+  guard options.get(key) is Some(value) && value != "" else {
+    fail("Missing " + key)
+  }
+  value
+}
+
+///|
+async fn main {
+  guard @env.args() is [_, profile, .. args] &&
+    profile is ("control" | "gateway" | "web") else {
+    fail(
+      "Expected control, gateway or web followed by --image and source options",
+    )
+  }
+  let web = profile == "web"
+  let options : Map[String, String] = Map([])
+  let mut prune = false
+  for i = 0; i < args.length(); {
+    let key = args[i]
+    if key == "--prune" && web {
+      prune = true
+      continue i + 1
+    }
+    guard i + 1 < args.length() &&
+      !options.contains(key) &&
+      (
+        ["--image", "--work", "--base-archive", "--sudo-password"].contains(key) ||
+        (web && ["--base", "--target-root", "--dist"].contains(key)) ||
+        (!web && ["--binary", "--base-image", "--library-report"].contains(key)) ||
+        (profile == "control" && key == "--aux-binary")
+      ) else {
+      fail("Invalid option " + key)
+    }
+    options[key] = args[i + 1]
+    continue i + 2
+  }
+  let image = required(options, "--image")
+  let offline = options.contains("--base-archive")
+  let base = if web && !offline {
+    required(options, "--base")
+  } else {
+    options.get("--base-image").unwrap_or(image)
+  }
+  guard !image.has_prefix("-") &&
+    !base.has_prefix("-") &&
+    !image.contains("\n") &&
+    (offline || !options.contains("--library-report")) else {
+    fail("Invalid image build options")
+  }
+  let work = options
+    .get("--work")
+    .unwrap_or(
+      @env.get_env_var("HOME").unwrap_or(".") +
+      (if web { "/web-image-build" } else { "/control-build/image" }),
+    )
+  guard work != "" && !work.has_prefix("-") else {
+    fail("Invalid work directory")
+  }
+  @fs.mkdir(work, recursive=true, allow_exist=true, permission=0o700)
+  let root = work + "/.stage-" + @async.now().to_string()
+  @fs.mkdir(root, permission=0o700)
+  defer @fs.rmdir(root, recursive=true)
+  let layout = root + "/base"
+  @fs.mkdir(layout)
+  let files : Map[String, String] = Map([])
+  let target = options
+    .get("--target-root")
+    .unwrap_or("usr/share/nginx/html")
+    .trim(chars="/")
+    .to_owned()
+  guard relative(target) else { fail("Expected bounded target root") }
+  let program = if profile == "gateway" {
+    "lunanexa-identity-gateway"
+  } else {
+    "lunanexa-control"
+  }
+  if web {
+    web_files(required(options, "--dist"), target, files)
+    guard !files.is_empty() else { fail("Empty browser bundle") }
+  } else {
+    files["usr/local/bin/" + program] = required(options, "--binary")
+    if profile == "control" {
+      files["usr/local/bin/lunanexa-loopback-proxy"] = required(
+        options, "--aux-binary",
+      )
+    }
+    binary_files(files, options.get("--library-report"))
+  }
+  let password = options
+    .get("--sudo-password")
+    .unwrap_or(@env.get_env_var("LUNANEXA_SUDO_PASSWORD").unwrap_or(""))
+  let ctr = ["k3s", "ctr", "-n", "k8s.io", "images"]
+  let archive = if offline {
+    required(options, "--base-archive")
+  } else {
+    let exported = root + "/export.tar"
+    privileged(password, [..ctr, "export", exported, base])
+    privileged(password, ["chmod", "644", exported])
+    exported
+  }
+  @shell.Cmd("tar", ["-xf", archive, "-C", layout]).run()
+  let index = @json.parse(@fs.read_file(layout + "/index.json").text())
+  guard index is { "manifests": [Object(first), ..], .. } else {
+    fail("Missing image manifest")
+  }
+  let manifest = @json.parse(
+    @fs.read_file(verify(layout, Json::object(first))).text(),
+  )
+  guard manifest is Object(fields) &&
+    manifest is { "config": desc, "layers": Array(layers), .. } else {
+    fail("Invalid OCI manifest")
+  }
+  let config = @json.parse(@fs.read_file(verify(layout, desc)).text())
+  guard config is Object(settings) &&
+    config is { "rootfs": Object(fs), .. } &&
+    fs.get("diff_ids") is Some(Array(diffs)) &&
+    layers.length() == diffs.length() else {
+    fail("Invalid rootfs layer count")
+  }
+  let kept = []
+  let retained = []
+  let previous : Set[String] = Set([])
+  let mut replaced = false
+  for index, layer in layers {
+    let path = verify(layout, layer)
+    let names = regular_members(path)
+    if web {
+      for name in names {
+        if name.has_prefix(target + "/") && !basename(name).has_prefix(".wh.") {
+          previous.insert(name)
+        }
+      }
+    } else if !replaced && binary_layer(names, program) {
+      replaced = true
+      continue
+    }
+    kept.push(layer)
+    retained.push(diffs[index])
+  }
+  let removed = previous
+    .to_array()
+    .filter(path => junk(basename(path)) || (prune && !files.contains(path)))
+  removed.sort()
+  let raw = layer_archive(root + "/layer", files, removed, web)
+  retained.push(Json::string(digest(raw)))
+  @shell.Cmd("gzip", ["-n", "-k", raw]).run()
+  kept.push(
+    store(layout, raw + ".gz", "application/vnd.oci.image.layer.v1.tar+gzip"),
+  )
+  fs["diff_ids"] = Json::array(retained)
+  settings["created"] = Json::string(
+    output("date", ["-u", "+%Y-%m-%dT%H:%M:%SZ"]),
+  )
+  fields["layers"] = Json::array(kept)
+  fields["config"] = store_json(
+    layout, config, "application/vnd.oci.image.config.v1+json",
+  )
+  guard store_json(
+      layout, manifest, "application/vnd.oci.image.manifest.v1+json",
+    )
+    is Object(entry) else {
+    fail("Invalid image descriptor")
+  }
+  entry["annotations"] = { "org.opencontainers.image.ref.name": image }
+  entry["platform"] = first
+    .get("platform")
+    .unwrap_or({
+      "architecture": settings.get("architecture").unwrap_or("amd64"),
+      "os": "linux",
+    })
+  @fs.write_file(
+    layout + "/index.json",
+    ({ "schemaVersion": 2, "manifests": [Json::object(entry)] } : Json).stringify(),
+  )
+  let members = ["index.json", "oci-layout"]
+  for desc in [Json::object(entry), fields["config"], ..kept] {
+    guard desc is { "digest": String(hash), .. } else {
+      fail("Invalid descriptor")
+    }
+    let blob = blob_name(hash)
+    if !members.contains(blob) {
+      members.push(blob)
+    }
+  }
+  let path = work +
+    "/" +
+    image.replace_all(old=":", new="-").replace_all(old="/", new="_") +
+    ".oci.tar"
+  @shell.Cmd("tar", ["-cf", root + "/out.tar", "-C", layout, ..members], env={
+    "COPYFILE_DISABLE": "1",
+  }).run()
+  @fs.rename(root + "/out.tar", path, replace=true)
+  if !offline {
+    privileged(password, [..ctr, "import", path])
+    privileged(
+      password,
+      [..ctr, "tag", "--force", image, "docker.io/library/" + image],
+    )
+  }
+  let stage = if offline { "ARCHIVE" } else { "IMAGE" }
+  println(profile.to_upper() + "-" + stage + "-OK " + image + " " + path)
+}

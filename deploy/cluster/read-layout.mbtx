@@ -1,0 +1,225 @@
+----
+import {
+  "moonbitlang/async@0.22.11",
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/async@0.22.11/shell",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+fn lookup(value : Json, key : String) -> Json {
+  if value is Object(fields) {
+    fields.get(key).unwrap_or(Json::null())
+  } else {
+    Json::null()
+  }
+}
+
+///|
+fn scalar(value : Json) -> String raise {
+  match value {
+    String(s) if !s.contains("\n") && !s.contains("\r") && !s.contains("\u{0}") =>
+      s
+    Number(_, ..) => value.stringify()
+    _ => fail("Expected a scalar field")
+  }
+}
+
+///|
+fn optional(value : Json, fallback : String) -> String raise {
+  if value is (Null | String("")) {
+    fallback
+  } else {
+    scalar(value)
+  }
+}
+
+///|
+fn rows(value : Json) -> Array[Json] raise {
+  match value {
+    Array(values) => values
+    Null => []
+    _ => fail("Expected an array")
+  }
+}
+
+///|
+async fn read(file : String) -> Json {
+  @json.parse(@fs.read_file(file).text())
+}
+
+///|
+async fn input() -> Json {
+  @json.parse(@stdio.stdin.read_all().text())
+}
+
+///|
+fn verify(manifest : Json, actual : Json) -> Unit raise {
+  let nodes : Map[String, Json] = Map([])
+  for node in rows(actual) {
+    nodes[scalar(lookup(node, "node_id"))] = node
+  }
+  let problems = []
+  for declared in rows(lookup(manifest, "nodes")) {
+    let id = scalar(lookup(declared, "id"))
+    guard nodes.get(id) is Some(node) else {
+      problems.push(id + " absent")
+      continue
+    }
+    if lookup(node, "state") != Json::string("Active") {
+      problems.push(id + " inactive")
+    }
+    let inventory = lookup(node, "inventory")
+    let labels = lookup(inventory, "labels")
+    for
+      (field, label) in [
+        ("fabricPeer", "lunanexa.io/cx7-peer"),
+        ("fabricAddress", "lunanexa.io/cx7-address"),
+      ] {
+      let want = optional(lookup(declared, field), "")
+      if want != "" && lookup(labels, label) != Json::string(want) {
+        problems.push(id + " mismatched " + label)
+      }
+    }
+    let expected = rows(lookup(declared, "runtimeNames")).map(item => {
+      scalar(item)
+    })
+    if !expected.is_empty() {
+      let observed = rows(lookup(inventory, "runtime_names")).map(item => {
+        scalar(item)
+      })
+      expected.sort()
+      observed.sort()
+      if expected != observed {
+        problems.push(id + " mismatched runtime_names")
+      }
+    }
+  }
+  guard problems.is_empty() else {
+    fail("VERIFY FAILED\n" + problems.join("\n"))
+  }
+  println(
+    "  - " +
+    nodes.length().to_string() +
+    " node(s) reporting, all matching the manifest",
+  )
+}
+
+///|
+async fn main {
+  match @env.args() {
+    [_, "token"] => {
+      let result = @shell.Cmd("openssl", ["rand", "-base64", "36"]).output()
+      result.check()
+      let token = result
+        .stdout()
+        .trim()
+        .to_owned()
+        .replace_all(old="+", new="-")
+        .replace_all(old="/", new="_")
+      guard token.length() == 48 else { fail("Invalid random token output") }
+      println(token)
+    }
+    [_, "credential", file] =>
+      println(optional(lookup(read(file), "management"), ""))
+    [_, "credential", file, user] =>
+      println(optional(lookup(lookup(read(file), "nodes"), user), ""))
+    [_, "verify", file] => verify(read(file), input())
+    [_, "runtime-pairs"] =>
+      for runtime in rows(lookup(input(), "runtimes")) {
+        println(
+          scalar(lookup(runtime, "name")) +
+          "\t" +
+          scalar(lookup(runtime, "image_digest")),
+        )
+      }
+    [_, "allocatable", name] =>
+      println(
+        optional(
+          lookup(lookup(lookup(input(), "status"), "allocatable"), name),
+          "0",
+        ),
+      )
+    [_, "backend"] => {
+      let deployment = try input() catch {
+        _ => {
+          println("")
+          return
+        }
+      } noraise {
+        row => row
+      }
+      let pod = lookup(lookup(lookup(deployment, "spec"), "template"), "spec")
+      for container in rows(lookup(pod, "containers")) {
+        if lookup(container, "name") != Json::string("node-agent") {
+          continue
+        }
+        for item in rows(lookup(container, "env")) {
+          if lookup(item, "name") == Json::string("LUNANEXA_RUNTIME_BACKEND") {
+            println(optional(lookup(item, "value"), ""))
+            return
+          }
+        }
+      }
+      println("")
+    }
+    [_, "nodes", file] =>
+      for node in rows(lookup(read(file), "nodes")) {
+        println(scalar(lookup(node, "id")))
+      }
+    [_, "registry", file, kind] => {
+      let reg = lookup(read(file), "registry")
+      match kind {
+        "ca" => println(optional(lookup(reg, "caOnManagement"), ""))
+        "pull" =>
+          for image in rows(lookup(reg, "pull")) {
+            println(scalar(image))
+          }
+        "publish" =>
+          for entry in rows(lookup(reg, "publish")) {
+            println(
+              scalar(lookup(entry, "source")) +
+              "\t" +
+              scalar(lookup(entry, "target")) +
+              "\t" +
+              optional(lookup(entry, "node"), "-"),
+            )
+          }
+        "proof" =>
+          if rows(lookup(reg, "publish")) is [first, ..] {
+            println(scalar(lookup(first, "target")))
+          }
+        _ => fail("Unknown registry operation")
+      }
+    }
+    [_, mode, file, id, first, .. keys] if mode is ("field" | "optional") => {
+      let cluster = read(file)
+      let mut value = if id == "-" {
+        cluster
+      } else {
+        guard rows(lookup(cluster, "nodes"))
+          .iter()
+          .find_first(n => lookup(n, "id") == Json::string(id))
+          is Some(node) else {
+          fail("Missing node")
+        }
+        node
+      }
+      value = lookup(value, first)
+      for key in keys {
+        value = lookup(value, key)
+      }
+      println(
+        if mode == "optional" {
+          optional(value, "-")
+        } else {
+          scalar(value)
+        },
+      )
+    }
+    _ => fail("Expected a cluster layout query")
+  }
+}

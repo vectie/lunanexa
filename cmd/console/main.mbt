@@ -243,28 +243,37 @@ priv struct GatewayAuthOutcome {
 }
 
 ///|
-extern "js" fn configured_endpoint() -> String =
-  #| () => globalThis.LUNANEXA_API_ENDPOINT || (globalThis.location?.pathname?.startsWith("/mana/") ? `${globalThis.location.origin}/mana` : globalThis.location?.origin || "")
+fn configured_endpoint() -> String {
+  @web.endpoint("/mana")
+}
 
 ///|
 /// Deployment-declared open operator origin. When this meta value exactly
 /// matches the page origin, the console skips the login gate and lets the
 /// same-origin gateway attach operator authority server-side.
-extern "js" fn operator_open_origin() -> String =
-  #| () => globalThis.document?.querySelector('meta[name="lunanexa-operator-open"]')?.getAttribute('content') || ''
+fn operator_open_origin() -> String {
+  @web.meta("lunanexa-operator-open")
+}
 
 ///|
-extern "js" fn console_page_origin() -> String =
-  #| () => globalThis.location?.origin || ''
+fn console_page_origin() -> String {
+  @web.location("origin")
+}
 
 ///|
-extern "js" fn current_unix_ms() -> Int64 = "() => BigInt(Date.now())"
+fn current_unix_ms() -> Int64 {
+  @web.now()
+}
 
 ///|
-extern "js" fn model_import_poll_promise() -> @js.Promise[@js.Value] = "() => new Promise(resolve => setTimeout(resolve, 1500))"
+fn model_import_poll_promise() -> @js.Promise[@js.Value] {
+  @web.delay(1500)
+}
 
 ///|
-extern "js" fn cluster_poll_promise() -> @js.Promise[@js.Value] = "() => new Promise(resolve => setTimeout(resolve, 5000))"
+fn cluster_poll_promise() -> @js.Promise[@js.Value] {
+  @web.delay(5000)
+}
 
 ///|
 
@@ -281,73 +290,59 @@ extern "js" fn cluster_poll_promise() -> @js.Promise[@js.Value] = "() => new Pro
 /// The bytes come from `crypto.getRandomValues`, which is available without a
 /// secure context, and the fallback keeps the function total. An identifier only
 /// has to be unique; it must never be the reason a page stops working.
-extern "js" fn random_identifier(prefix : String) -> String =
-  #| prefix => {
-  #|   const bytes = new Uint8Array(16);
-  #|   if (globalThis.crypto && typeof crypto.getRandomValues === "function") {
-  #|     crypto.getRandomValues(bytes);
-  #|   } else {
-  #|     for (let i = 0; i < bytes.length; i++) {
-  #|       bytes[i] = Math.floor(Math.random() * 256);
-  #|     }
-  #|   }
-  #|   bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  #|   bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  #|   const hex = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
-  #|   return `${prefix}-${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-  #| }
+fn random_identifier(prefix : String) -> String {
+  @web.identifier(prefix)
+}
 
 ///|
-extern "js" fn scroll_console_top() -> Unit =
-  #| () => {
-  #|   try {
-  #|     globalThis.requestAnimationFrame?.(() => globalThis.scrollTo?.(0, 0));
-  #|   } catch (_) {}
-  #| }
+fn scroll_console_top() -> Unit {
+  @web.attempt(() => {
+    @web.call(@js.globalThis, "requestAnimationFrame", [
+      @web.value(() => {
+        @web.attempt(() => {
+          @web.call(@js.globalThis, "scrollTo", [@web.value(0), @web.value(0)])
+        })
+        |> ignore
+      }),
+    ])
+  })
+  |> ignore
+}
 
 ///|
-extern "js" fn download_json_file(filename : String, content : String) -> Unit =
-  #| (filename, content) => {
-  #|   const blob = new Blob([content], { type: "application/json;charset=utf-8" });
-  #|   const url = URL.createObjectURL(blob);
-  #|   try {
-  #|     const link = document.createElement("a");
-  #|     link.href = url;
-  #|     link.download = filename.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 180);
-  #|     link.rel = "noopener";
-  #|     link.click();
-  #|   } finally {
-  #|     setTimeout(() => URL.revokeObjectURL(url), 0);
-  #|   }
-  #| }
+fn download_json_file(filename : String, content : String) -> Unit {
+  let pattern = @web.create("RegExp", [
+    @web.value("[^A-Za-z0-9._-]"),
+    @web.value("g"),
+  ])
+  let name = @web.string_or(
+    @web.call(@web.value(filename), "replace", [pattern, @web.value("_")]),
+  )
+  let safe = if name.length() > 180 { name[:180].to_owned() } else { name }
+  @web.save(
+    safe,
+    @web.value(content),
+    mime="application/json;charset=utf-8",
+    delay_ms=0,
+  ) catch {
+    _ => ()
+  }
+}
 
 ///|
-extern "js" fn stored_locale_preference() -> String =
-  #| () => {
-  #|   try {
-  #|     return globalThis.localStorage?.getItem("lunanexa.locale") || "zh-CN";
-  #|   } catch (_) {
-  #|     return "zh-CN";
-  #|   }
-  #| }
+fn stored_locale_preference() -> String {
+  @web.preference("lunanexa.locale", fallback="zh-CN")
+}
 
 ///|
-extern "js" fn commit_locale_preference(
+fn commit_locale_preference(
   storage_value : String,
   language_tag : String,
   title : String,
-) -> Unit =
-  #| (storageValue, languageTag, title) => {
-  #|   try {
-  #|     globalThis.localStorage?.setItem("lunanexa.locale", storageValue);
-  #|   } catch (_) {}
-  #|   try {
-  #|     if (globalThis.document?.documentElement) {
-  #|       globalThis.document.documentElement.lang = languageTag;
-  #|     }
-  #|     if (globalThis.document) globalThis.document.title = title;
-  #|   } catch (_) {}
-  #| }
+) -> Unit {
+  @web.persist("lunanexa.locale", storage_value)
+  @web.document_locale(language_tag, title)
+}
 
 ///|
 fn console_copy(
@@ -392,125 +387,86 @@ fn apply_console_locale(locale : @i18n.Locale) -> Unit {
 }
 
 ///|
-extern "js" fn format_unix_ms(value : Int64, unavailable : String) -> String =
-  #| (value, unavailable) => {
-  #|   const milliseconds = Number(value);
-  #|   if (!Number.isFinite(milliseconds) || Math.abs(milliseconds) > 8640000000000000) {
-  #|     return unavailable;
-  #|   }
-  #|   try {
-  #|     return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(new Date(milliseconds)) + " 北京时间";
-  #|   } catch (_) {
-  #|     return unavailable;
-  #|   }
-  #| }
+fn format_unix_ms(value : Int64, unavailable : String) -> String {
+  guard value <= 8640000000000000L && value >= -8640000000000000L else {
+    return unavailable
+  }
+  let options = @web.obj({
+    "timeZone": @web.value("Asia/Shanghai"),
+    "year": @web.value("numeric"),
+    "month": @web.value("2-digit"),
+    "day": @web.value("2-digit"),
+    "hour": @web.value("2-digit"),
+    "minute": @web.value("2-digit"),
+    "second": @web.value("2-digit"),
+    "hourCycle": @web.value("h23"),
+  })
+  let label = @web.attempt(() => {
+    let formatter : @js.Value = @web.get(@web.global("Intl"), "DateTimeFormat").new([
+        @web.value("sv-SE"),
+        options,
+      ],
+    )
+    @web.call(formatter, "format", [
+      @web.create("Date", [@web.value(value.to_double())]),
+    ])
+  })
+  if @web.exists(label) {
+    @web.string_or(label) + " 北京时间"
+  } else {
+    unavailable
+  }
+}
 
 ///|
-extern "js" fn request_promise(
+fn request_promise(
   verb : String,
   url : String,
   token : String,
   subject_ref : String,
   body : String,
   timeout_ms : Int32,
-) -> @js.Promise[@js.Value] =
-  #| async (verb, url, token, subject, body, timeout) => {
-  #|   const headers = {
-  #|     "Accept": "application/json",
-  #|     "Content-Type": "application/json",
-  #|     "Authorization": `Bearer ${token}`
-  #|   };
-  #|   if (subject) headers["X-LunaNexa-Subject"] = subject;
-  #|   const controller = timeout > 0 ? new AbortController() : undefined;
-  #|   const timer = controller && setTimeout(() => controller.abort(), timeout);
-  #|   try {
-  #|     const response = await fetch(url, {
-  #|       method: verb,
-  #|       headers,
-  #|       credentials: "same-origin",
-  #|       cache: "no-store",
-  #|       redirect: "error",
-  #|       signal: controller?.signal,
-  #|       body: verb === "GET" ? undefined : body
-  #|     });
-  #|     let text;
-  #|     try {
-  #|       text = await response.text();
-  #|     } catch (error) {
-  #|       if (!controller?.signal.aborted || response.ok) throw error;
-  #|       text = "";
-  #|     }
-  #|     if (!response.ok) {
-  #|       const detail = text.slice(0, 1024).replace(/[\r\n\t]+/g, " ");
-  #|       throw new Error(`HTTP ${response.status}${detail ? `: ${detail}` : ""}`);
-  #|     }
-  #|     return text;
-  #|   } finally {
-  #|     if (controller) clearTimeout(timer);
-  #|   }
-  #| }
+) -> @js.Promise[@js.Value] {
+  @web.portal_request(verb, url, token, subject_ref, body, timeout_ms)
+}
 
 ///|
-extern "js" fn gateway_logout_promise(
-  csrf_token : String,
-) -> @js.Promise[@js.Value] =
-  #| async csrf => {
-  #|   if (!csrf) return;
-  #|   const prefix = globalThis.location?.pathname?.startsWith("/mana/") ? "/mana" : "";
-  #|   const response = await fetch(`${prefix}/auth/logout`, {
-  #|     method: "POST",
-  #|     headers: { "Accept": "application/json", "X-LunaNexa-CSRF": csrf },
-  #|     credentials: "same-origin",
-  #|     cache: "no-store",
-  #|     redirect: "error"
-  #|   });
-  #|   if (!response.ok && response.status !== 401) throw new Error(`gateway logout HTTP ${response.status}`);
-  #| }
+fn gateway_logout_promise(csrf_token : String) -> @js.Promise[@js.Value] {
+  @web.logout("/mana", csrf_token)
+}
 
 ///|
 /// Loads only the checked, field-free MoonLeaf scene shipped with demo assets.
-extern "js" fn demo_contract_preview_promise(
+fn demo_contract_preview_promise(
   template_id : String,
-) -> @js.Promise[@js.Value] =
-  #| async templateId => {
-  #|   const path = templateId === "youthpolicy-device-undertaking-ofl-v2" ? "/mana/assets/contracts/youthpolicy/undertaking-ofl-v2/moonleaf-preview-template.v2.json" : templateId === "youthpolicy-device-undertaking-v1" ? "/mana/assets/contracts/youthpolicy/undertaking-v1/moonleaf-preview-template.v1.json" : "/mana/assets/contracts/youthpolicy/v1/moonleaf-preview-template.v1.json";
-  #|   const response = await fetch(path, {
-  #|     method: "GET",
-  #|     headers: { "Accept": "application/json" },
-  #|     credentials: "same-origin",
-  #|     cache: "no-store",
-  #|     redirect: "error",
-  #|   });
-  #|   if (!response.ok) throw new Error(`MoonLeaf demo scene HTTP ${response.status}`);
-  #|   const text = await response.text();
-  #|   if (text.length > 524288) throw new Error("MoonLeaf demo scene exceeds its bound");
-  #|   return text;
-  #| }
+) -> @js.Promise[@js.Value] {
+  @web.preview("/mana", template_id)
+}
 
 ///|
-extern "js" fn contract_preview_delay_promise(
+fn contract_preview_delay_promise(
   milliseconds : Int32,
-) -> @js.Promise[@js.Value] =
-  #| milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
+) -> @js.Promise[@js.Value] {
+  @web.delay(milliseconds)
+}
 
 ///|
 /// Readiness uses 503 as a typed not-ready response, so preserve its JSON body.
-extern "js" fn readiness_request_promise(
+fn readiness_request_promise(
   url : String,
   token : String,
-) -> @js.Promise[@js.Value] =
-  #| async (url, token) => {
-  #|   const response = await fetch(url, {
-  #|     method: "GET",
-  #|     headers: { "Accept": "application/json", "Authorization": `Bearer ${token}` },
-  #|     credentials: "same-origin",
-  #|     cache: "no-store",
-  #|     redirect: "error"
-  #|   });
-  #|   const text = await response.text();
-  #|   if (response.status !== 200 && response.status !== 503) throw new Error(`HTTP ${response.status}`);
-  #|   return text;
-  #| }
+) -> @js.Promise[@js.Value] {
+  @web.promise(() => {
+    let headers = @web.headers(token)
+    headers.set_with_string("Authorization", "Bearer " + token)
+    let response = @web.fetch(url, @web.request_options("GET", headers))
+    let text = @web.read_text(response)
+    guard @web.status(response) is (200 | 503) else {
+      fail("HTTP \{@web.status(response)}")
+    }
+    @web.value(text)
+  })
+}
 
 ///|
 #derive(FromJson)
@@ -552,110 +508,100 @@ async fn load_production_readiness(
 }
 
 ///|
-extern "js" fn stream_request_promise(
+fn stream_request_promise(
   url : String,
   token : String,
   subject_ref : String,
   body : String,
-) -> @js.Promise[@js.Value] =
-  #| async (url, token, subject, body) => {
-  #|   const headers = {
-  #|     "Accept": "text/event-stream",
-  #|     "Content-Type": "application/json",
-  #|     "Authorization": `Bearer ${token}`
-  #|   };
-  #|   if (subject) headers["X-LunaNexa-Subject"] = subject;
-  #|   const response = await fetch(url, {
-  #|     method: "POST",
-  #|     headers,
-  #|     credentials: "same-origin",
-  #|     cache: "no-store",
-  #|     redirect: "error",
-  #|     body
-  #|   });
-  #|   if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
-  #|   const reader = response.body.getReader();
-  #|   const decoder = new TextDecoder();
-  #|   const encoder = new TextEncoder();
-  #|   const events = [];
-  #|   let buffer = "";
-  #|   let outputBytes = 0;
-  #|   const accept = block => {
-  #|     for (const line of block.split("\n")) {
-  #|       if (!line.startsWith("data:")) continue;
-  #|       const data = line.slice(5).trim();
-  #|       if (!data) continue;
-  #|       const event = JSON.parse(data);
-  #|       const output = event.output;
-  #|       let text = "";
-  #|       if (output && typeof output.text_delta === "string") text = output.text_delta;
-  #|       else if (output != null) text = JSON.stringify(output);
-  #|       const bytes = encoder.encode(text).byteLength;
-  #|       if (bytes > 65536 || outputBytes + bytes > 1048576 || events.length >= 512) {
-  #|         throw new Error("stream display limit exceeded");
-  #|       }
-  #|       outputBytes += bytes;
-  #|       const receipt = event.response?.audit_receipt || event.response?.error?.correlation_receipt || "";
-  #|       events.push({ sequence: event.sequence, kind: event.kind, text, receipt });
-  #|     }
-  #|   };
-  #|   while (true) {
-  #|     const { value, done } = await reader.read();
-  #|     buffer += decoder.decode(value || new Uint8Array(), { stream: !done }).replaceAll("\r\n", "\n");
-  #|     if (buffer.length > 2097152) throw new Error("stream framing limit exceeded");
-  #|     let boundary;
-  #|     while ((boundary = buffer.indexOf("\n\n")) >= 0) {
-  #|       accept(buffer.slice(0, boundary));
-  #|       buffer = buffer.slice(boundary + 2);
-  #|     }
-  #|     if (done) break;
-  #|   }
-  #|   if (!events.some(event => event.kind === "Completed" || event.kind === "Failed" || event.kind === "Cancelled")) {
-  #|     throw new Error("stream ended without a terminal event");
-  #|   }
-  #|   return JSON.stringify(events);
-  #| }
+) -> @js.Promise[@js.Value] {
+  @web.promise(() => {
+    let headers = @web.headers(token, subject=subject_ref, json=true)
+    headers.set_with_string("Authorization", "Bearer " + token)
+    headers.set_with_string("Accept", "text/event-stream")
+    let response = @web.fetch(
+      url,
+      @web.request_options("POST", headers, body=@web.value(body)),
+    )
+    guard @web.flag(response, "ok") && @web.exists(@web.get(response, "body")) else {
+      fail("HTTP \{@web.status(response)}")
+    }
+    let events : Array[@js.Value] = []
+    let mut total = 0
+    let mut terminal = false
+    @web.read_events(response, 2097152, line => {
+      if line == "" {
+        return false
+      }
+      let event = @web.parse(line)
+      guard @web.exists(event) else { fail("invalid stream event") }
+      let output = @web.get(event, "output")
+      let delta = @web.opt(output, "text_delta")
+      let text = if delta.is_string() {
+        @web.string_or(delta)
+      } else if @web.exists(output) {
+        @web.stringify(output)
+      } else {
+        ""
+      }
+      let size = @web.byte_length(text)
+      total += size
+      guard size <= 65536 && total <= 1048576 && events.length() < 512 else {
+        fail("stream display limit exceeded")
+      }
+      let result = @web.get(event, "response")
+      let receipt = @web.field(result, "audit_receipt")
+      let detail = if receipt != "" {
+        receipt
+      } else {
+        @web.field(@web.opt(result, "error"), "correlation_receipt")
+      }
+      if @web.field(event, "kind") is ("Completed" | "Failed" | "Cancelled") {
+        terminal = true
+      }
+      events.push(
+        @web.obj({
+          "sequence": @web.get(event, "sequence"),
+          "kind": @web.get(event, "kind"),
+          "text": @web.value(text),
+          "receipt": @web.value(detail),
+        }),
+      )
+      false
+    })
+    guard terminal else { fail("stream ended without a terminal event") }
+    @web.value(@web.stringify(@web.as_array(events)))
+  })
+}
 
 ///|
 /// Start every initial console read at once; `request` consumes these
 /// promises when the load path reaches them, so the page waits on the
 /// slowest call instead of the sum of all of them.
-extern "js" fn prefetch_get(urls : FixedArray[String], token : String) -> Unit =
-  #| (urls, token) => {
-  #|   const cache = {};
-  #|   globalThis.__lunanexaGetCache = cache;
-  #|   for (const url of urls) {
-  #|     cache[url] = fetch(url, {
-  #|       method: "GET",
-  #|       headers: {
-  #|         "Accept": "application/json",
-  #|         "Content-Type": "application/json",
-  #|         "Authorization": `Bearer ${token}`
-  #|       },
-  #|       credentials: "same-origin",
-  #|       cache: "no-store",
-  #|       redirect: "error"
-  #|     }).then(async response => {
-  #|       const text = await response.text();
-  #|       if (!response.ok) {
-  #|         const detail = text.slice(0, 1024).replace(/[\r\n\t]+/g, " ");
-  #|         throw new Error(`HTTP ${response.status}${detail ? `: ${detail}` : ""}`);
-  #|       }
-  #|       return text;
-  #|     });
-  #|   }
-  #| }
+fn prefetch_get(urls : FixedArray[String], token : String) -> Unit {
+  let cache = @js.Object::new().to_value()
+  @js.globalThis.set_with_string("__lunanexaGetCache", cache)
+  for path in urls {
+    let pending = request_promise("GET", path, token, "", "", 0)
+    @web.ignore_rejection(@web.value(pending))
+    cache.set_with_string(path, pending)
+  }
+}
 
 ///|
-extern "js" fn discard_prefetched_get(url : String) -> Unit =
-  #| (url) => {
-  #|   const cache = globalThis.__lunanexaGetCache;
-  #|   if (cache && Object.prototype.hasOwnProperty.call(cache, url)) {
-  #|     const pending = cache[url];
-  #|     delete cache[url];
-  #|     pending.catch(() => {});
-  #|   }
-  #| }
+fn discard_prefetched_get(url : String) -> Unit {
+  let cache = @web.global("__lunanexaGetCache")
+  if @web.exists(cache) &&
+    @web.truth(
+      @web.call(@web.global("Object"), "hasOwn", [cache, @web.value(url)]),
+    ) {
+    let pending = @web.get(cache, url)
+    @web.invoke(@web.global("Reflect"), "deleteProperty", [
+      cache,
+      @web.value(url),
+    ])
+    @web.ignore_rejection(pending)
+  }
+}
 
 ///|
 /// The GET side of `request`: consume the prefetched promise for this exact URL
@@ -663,35 +609,21 @@ extern "js" fn discard_prefetched_get(url : String) -> Unit =
 /// entry is removed as it is taken, so a later refresh still reads fresh data.
 /// Without this the prefetch above would be dead weight and every read in the
 /// load path would travel to the controller a second time.
-extern "js" fn get_promise(
-  url : String,
-  token : String,
-) -> @js.Promise[@js.Value] =
-  #| async (url, token) => {
-  #|   const cache = globalThis.__lunanexaGetCache;
-  #|   if (cache && Object.prototype.hasOwnProperty.call(cache, url)) {
-  #|     const pending = cache[url];
-  #|     delete cache[url];
-  #|     return await pending;
-  #|   }
-  #|   const response = await fetch(url, {
-  #|     method: "GET",
-  #|     headers: {
-  #|       "Accept": "application/json",
-  #|       "Content-Type": "application/json",
-  #|       "Authorization": `Bearer ${token}`
-  #|     },
-  #|     credentials: "same-origin",
-  #|     cache: "no-store",
-  #|     redirect: "error"
-  #|   });
-  #|   const text = await response.text();
-  #|   if (!response.ok) {
-  #|     const detail = text.slice(0, 1024).replace(/[\r\n\t]+/g, " ");
-  #|     throw new Error(`HTTP ${response.status}${detail ? `: ${detail}` : ""}`);
-  #|   }
-  #|   return text;
-  #| }
+fn get_promise(url : String, token : String) -> @js.Promise[@js.Value] {
+  let cache = @web.global("__lunanexaGetCache")
+  if @web.exists(cache) &&
+    @web.truth(
+      @web.call(@web.global("Object"), "hasOwn", [cache, @web.value(url)]),
+    ) {
+    let pending = @web.get(cache, url)
+    @web.invoke(@web.global("Reflect"), "deleteProperty", [
+      cache,
+      @web.value(url),
+    ])
+    return pending.cast()
+  }
+  request_promise("GET", url, token, "", "", 0)
+}
 
 ///|
 /// Read paths owned by one deferred, page-scoped read group. The commercial

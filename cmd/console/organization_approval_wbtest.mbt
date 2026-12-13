@@ -1,25 +1,12 @@
 ///|
-extern "js" fn mock_organization_approval(
+fn mock_organization_approval(
   status : Int32,
   response : String,
-) -> (Bool) -> String =
-  #| (status, response) => {
-  #|   const previousFetch = globalThis.fetch;
-  #|   const calls = [];
-  #|   globalThis.fetch = async (url, options) => {
-  #|     if (!url.startsWith('https://organization-approval.invalid/')) return previousFetch(url, options);
-  #|     calls.push({method: options.method, url, bounded: options.signal !== undefined,
-  #|       body: JSON.parse(options.body)});
-  #|     return {ok: status === 200, status, text: async () => {
-  #|       if (status === 0) throw new Error('approval response body could not be read');
-  #|       return response;
-  #|     }};
-  #|   };
-  #|   return (restore) => {
-  #|     if (restore) globalThis.fetch = previousFetch;
-  #|     return JSON.stringify(calls);
-  #|   };
-  #| }
+) -> (Bool) -> String {
+  @fixture.requests(
+    "organization-approval.invalid", status, response, status, response,
+  )
+}
 
 ///|
 async test "organization approval requires a bounded and matching receipt" {

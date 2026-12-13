@@ -8,8 +8,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node --check extension.mjs && node --check extension-host.mjs && node --check client-core.mjs && node --check request-client.mjs && node --check cancellation-client.mjs && node --check recovery-client.mjs && node --check activity-report.mjs && node --check selection-replacement.mjs && node --check selected-prompt.mjs",
-    "test": "node --test *.test.mjs"
+    "build": "cd ../.. && moon run scripts/build-vscode.mbtx -- build",
+    "check": "cd ../.. && moon run scripts/build-vscode.mbtx -- check",
+    "test": "cd ../.. && moon run scripts/build-vscode.mbtx -- test"
   },
   "extensionKind": [
     "ui"
@@ -21,7 +22,8 @@
     "Machine Learning",
     "Other"
   ],
-  "main": "./extension.mjs",
+  "main": "./extension.cjs",
+  "files": ["extension.cjs", "README.md"],
   "activationEvents": [
     "onCommand:lunanexa.configureToken",
     "onCommand:lunanexa.openWorkbench",

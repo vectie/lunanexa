@@ -1,5 +1,7 @@
 ///|
-extern "js" fn model_service_browser_time() -> Int64 = "() => BigInt(Date.now())"
+fn model_service_browser_time() -> Int64 {
+  @web.now()
+}
 
 ///|
 pub fn ExternalModelServiceView::can_start_runtime(

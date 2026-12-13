@@ -82,10 +82,12 @@ leaves it unbound and sends nothing.
 7. Run **LunaNexa: Open Developer Workbench** and confirm the configured URL
    opens without credentials in it.
 
-For syntax and pure client-security tests (without installing dependencies),
-run:
+The extension is maintained in MoonBit. The packaged CommonJS entry point
+is compiler output. With MoonBit and Node installed, run these commands
+in `extensions/vscode` after changing the source.
 
 ```sh
+npm run build
 npm run check
 npm test
 ```
@@ -123,7 +125,7 @@ request metadata journal described below is the only additional persisted state.
 
 ### Focused verification boundary
 
-`node --test *.test.mjs` executes the production transport and registered command
+`npm test` executes the production transport and registered command
 logic with built-in Fetch/ReadableStream and an injected VS Code contract
 fixture. It includes incremental Unicode, interrupted streams, close while
 pending, identity/sequence rejection, receipt states and bounded display. These
@@ -191,7 +193,7 @@ requests or display. Tokens still come only from origin-bound SecretStorage.
 Cancelling the picker does nothing; an older status response cannot overwrite a
 newer explicit check. Every status request has a local 10-second deadline.
 
-Focused combined verification is `node --test *.test.mjs`: production command,
+Focused combined verification is `npm test`: production command,
 transport and metadata logic run through Node/VS Code contract adapters. The
 actual Extension Host global-state durability and native controller integration
 remain unperformed, as do all MoonBit/native/hardware gates. For an authorized

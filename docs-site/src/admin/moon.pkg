@@ -1,0 +1,12 @@
+import {
+  "vectie/lunanexa/ui/web_api" @web,
+  "moonbit-community/rabbita/js",
+}
+
+supported_targets = "js"
+
+pkgtype(kind: "executable")
+
+options(
+  link: { "js": { "format": "iife" } },
+)

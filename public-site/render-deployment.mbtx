@@ -1,0 +1,226 @@
+----
+import {
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/core/env",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/encoding/base64",
+  "moonbitlang/x@0.5.9/crypto",
+}
+----
+
+///|
+const NAME = "nexai-public-landing"
+
+///|
+fn metadata(name : String) -> Json {
+  { "name": name, "namespace": "lunanexa", "labels": { "app": NAME } }
+}
+
+///|
+fn probe(delay : Int32, period : Int32) -> Json {
+  {
+    "httpGet": { "path": "/health", "port": "http" },
+    "initialDelaySeconds": delay,
+    "periodSeconds": period,
+  }
+}
+
+///|
+fn deployment(node : String, image : String, hash : String) -> Json {
+  let labels : Json = { "app": NAME }
+  let container : Json = {
+    "name": "web",
+    "image": image,
+    "imagePullPolicy": "IfNotPresent",
+    "command": ["nginx", "-c", "/site/nginx.conf", "-g", "daemon off;"],
+    "ports": [{ "name": "http", "containerPort": 8080 }],
+    "resources": {
+      "requests": { "cpu": "25m", "memory": "32Mi" },
+      "limits": { "cpu": "200m", "memory": "128Mi" },
+    },
+    "securityContext": {
+      "allowPrivilegeEscalation": false,
+      "readOnlyRootFilesystem": true,
+      "capabilities": { "drop": ["ALL"] },
+    },
+    "readinessProbe": probe(1, 3),
+    "livenessProbe": probe(10, 20),
+    "volumeMounts": [
+      { "name": "site", "mountPath": "/site", "readOnly": true },
+      { "name": "tmp", "mountPath": "/tmp" },
+    ],
+  }
+  {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "metadata": metadata(NAME),
+    "spec": {
+      "replicas": 1,
+      "revisionHistoryLimit": 3,
+      "selector": { "matchLabels": labels },
+      "template": {
+        "metadata": {
+          "labels": labels,
+          "annotations": { "nexai.io/content-sha": hash },
+        },
+        "spec": {
+          "automountServiceAccountToken": false,
+          "nodeSelector": { "kubernetes.io/hostname": node },
+          "securityContext": {
+            "runAsNonRoot": true,
+            "runAsUser": 101,
+            "runAsGroup": 101,
+            "seccompProfile": { "type": "RuntimeDefault" },
+          },
+          "containers": [container],
+          "volumes": [
+            { "name": "site", "configMap": { "name": NAME + "-" + hash } },
+            { "name": "tmp", "emptyDir": {} },
+          ],
+        },
+      },
+    },
+  }
+}
+
+///|
+async fn main {
+  guard @env.args() is [_, host, node, image, tls, .. options] &&
+    !host.is_empty() &&
+    host.all(c => c is ('a'..<='z' | '0'..<='9' | '.' | '-')) &&
+    !node.is_empty() &&
+    !tls.is_empty() &&
+    image.contains("@sha256:") else {
+    fail(
+      "usage: render-deployment.mbtx HOST MANAGEMENT_NODE DIGEST_PINNED_NGINX_IMAGE TLS_SECRET [--root SITE_DIR]",
+    )
+  }
+  let root = match options {
+    [] => if @fs.exists("public-site/nginx.conf") { "public-site" } else { "." }
+    ["--root", dir] => dir
+    _ => fail("Expected --root SITE_DIR")
+  }
+  let html = @fs.read_file(root + "/index.html").text()
+  guard !html.contains("__PUBLIC_TRIAL_KEY__") &&
+    !html.contains("__PUBLIC_TRIAL_QR__") else {
+    fail(
+      "This public-key edition requires approved deployment inputs. Use release-public-test-key.mbtx instead of publishing placeholders.",
+    )
+  }
+  let data : Map[String, Json] = { "index.html": html }
+  for name in ["site.css", "nginx.conf", "site.js"] {
+    if name != "site.js" || @fs.exists(root + "/" + name) {
+      data[name] = Json::string(@fs.read_file(root + "/" + name).text())
+    }
+  }
+  let binary : Map[String, Json] = Map([])
+  for file in @fs.readdir(root + "/assets", include_hidden=true, sort=true) {
+    binary[file] = Json::string(
+      @base64.encode(@fs.read_file(root + "/assets/" + file).binary()),
+    )
+  }
+  let content : Json = {
+    "data": Json::object(data),
+    "binaryData": Json::object(binary),
+  }
+  let hash = @crypto.bytes_to_hex_string(
+    @crypto.sha256(@utf8.encode(content.stringify()).to_fixedarray()),
+  )[:12].to_owned()
+  let labels : Json = { "app": NAME }
+  let service : Json = { "name": NAME, "port": 8080 }
+  let prefix = "Host(`" + host + "`) && "
+  let api = "traefik.io/v1alpha1"
+  let result : Json = {
+    "apiVersion": "v1",
+    "kind": "List",
+    "items": [
+      {
+        "apiVersion": "v1",
+        "kind": "ConfigMap",
+        "metadata": metadata(NAME + "-" + hash),
+        "immutable": true,
+        "data": Json::object(data),
+        "binaryData": Json::object(binary),
+      },
+      deployment(node, image, hash),
+      {
+        "apiVersion": "v1",
+        "kind": "Service",
+        "metadata": metadata(NAME),
+        "spec": {
+          "selector": labels,
+          "ports": [{ "name": "http", "port": 8080, "targetPort": "http" }],
+        },
+      },
+      {
+        "apiVersion": "networking.k8s.io/v1",
+        "kind": "NetworkPolicy",
+        "metadata": metadata(NAME),
+        "spec": {
+          "podSelector": { "matchLabels": labels },
+          "policyTypes": ["Ingress", "Egress"],
+          "ingress": [
+            {
+              "from": [
+                {
+                  "namespaceSelector": {
+                    "matchLabels": {
+                      "kubernetes.io/metadata.name": "kube-system",
+                    },
+                  },
+                  "podSelector": {
+                    "matchLabels": { "app.kubernetes.io/name": "traefik" },
+                  },
+                },
+              ],
+              "ports": [{ "protocol": "TCP", "port": 8080 }],
+            },
+          ],
+          "egress": [],
+        },
+      },
+      {
+        "apiVersion": api,
+        "kind": "IngressRoute",
+        "metadata": metadata(NAME),
+        "spec": {
+          "entryPoints": ["websecure"],
+          "routes": [
+            {
+              "match": prefix +
+              "(Path(`/`) || Path(`/index.html`) || PathPrefix(`/community-assets/`) || PathPrefix(`/nexai-assets/`))",
+              "kind": "Rule",
+              "priority": 30,
+              "services": [service],
+            },
+          ],
+          "tls": { "secretName": tls },
+        },
+      },
+      {
+        "apiVersion": api,
+        "kind": "Middleware",
+        "metadata": metadata(NAME + "-https"),
+        "spec": { "redirectScheme": { "scheme": "https", "permanent": true } },
+      },
+      {
+        "apiVersion": api,
+        "kind": "IngressRoute",
+        "metadata": metadata(NAME + "-http"),
+        "spec": {
+          "entryPoints": ["web"],
+          "routes": [
+            {
+              "match": prefix + "Path(`/`)",
+              "kind": "Rule",
+              "priority": 30,
+              "middlewares": [{ "name": NAME + "-https" }],
+              "services": [service],
+            },
+          ],
+        },
+      },
+    ],
+  }
+  println(result.stringify())
+}
