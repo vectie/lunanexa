@@ -17,7 +17,7 @@
 | 计算 spark | `.177`–`.179` | 运行时 | 同上 |
 
 **k3s 不需要 docker。** 任何时候判断"能不能打镜像"，看 `ctr`（`/usr/local/bin/ctr` 和 `k3s ctr`），
-不要因为 `which docker` 为空就以为路走不通 —— 免 docker 打镜像是这个仓库的既有做法
+不要因为 `which docker` 为空就以为路走不通，免 docker 打镜像是这个仓库的既有做法
 （`moon run scripts/deploy/build-image.mbtx -- control` 就是），控制台那份见 `moon run scripts/deploy/build-image.mbtx -- web`。
 
 **源码树。** 管理节点上 `~/lunanexa-deploy-src` 是这份仓库的副本（从 GitHub clone 或打包上传）。
@@ -329,7 +329,7 @@ sha256sum <built>/identity-gateway.exe            # 与镜像里那层比对
 ## 6. 控制台镜像（UI）
 
 控制台是 **nginx 镜像里烤着浏览器 bundle**（`images/Containerfile.web` 只做 `COPY _build/browser-dist/`）。
-bundle 只需要 `moon`；把它变成镜像在**没有 docker 的机器上**用 `moon run scripts/deploy/build-image.mbtx -- web`
+bundle 只需要 `moon`，在**没有 docker 的机器上**打包镜像则用 `moon run scripts/deploy/build-image.mbtx -- web`
 （和 `moon run scripts/deploy/build-image.mbtx -- control` 同一手法：export → 追加一层 → 重组 OCI → import）。
 
 ```sh
@@ -456,11 +456,11 @@ bash deploy/acceptance/install-comfyui-templates.sh
 | 上报里的 `progress` 字段 | 完成前恒为 0（旧版行为） | 现在随去噪上升、**封顶 80**；看 pod 日志 `n/7 it/s` |
 | 用 registry 里的名字做 `--image` 构建后在 Deployment 里按 digest 引用 | pod 卡 `CreateContainerError`：`failed to check if this is a checkpoint image … image "docker.io/<annotation>": not found`。kubelet 先按 config digest 反查镜像，再拿清单注解里的名字去 containerd 找，那个名字不存在就起不来 | pull 回来之后再补一个 kubelet 要的那个别名：`ctr images tag --force <REF> docker.io/<annotation>:<tag>`。§5.1 的脚本已内置这一步 |
 | hostNetwork 单副本直接 `rollout restart` | 新 pod 永远 `Pending`：`didn't have free ports for the requested pod ports` | 先 `scale --replicas=0`，等旧 pod 消失，再 `--replicas=1`（`operator-4173-proxy` 就是这种） |
-| 把 `LUNANEXA_OIDC_ADMIN_ORIGIN` 指向 provider 的 service 名 | `/auth/register` 一律 503，日志里是 `admin-token-transport: Connection refused`；启动时不报错，所以极易误判成代码问题 | provider 的 pod 只接受自己 edge 的连接（NetworkPolicy）。admin origin 必须是 §5.1 里那个 identity internal edge，并在那里加一个 `POST`-only 的 `/admin/realms/<realm>/users` location |
+| 将 `LUNANEXA_OIDC_ADMIN_ORIGIN` 指向 provider 的 service 名 | `/auth/register` 一律 503，日志里是 `admin-token-transport: Connection refused`，启动时不报错，所以极易误判成代码问题 | provider 的 pod 只接受自己 edge 的连接（NetworkPolicy）。admin origin 必须是 §5.1 里那个 identity internal edge，并在那里加一个 `POST`-only 的 `/admin/realms/<realm>/users` location |
 | 用 `println` 给网关加诊断 | 日志里永远看不到（stdout 有缓冲，进程不退出就不刷） | 用 `eprintln`（stderr 立即落盘）。既有的 `println` 同理，别指望它 |
-| 只写空 `requiredActions: []` 就建 Keycloak 用户 | 建号成功，但立刻登录报 `400 invalid_grant / "Account is not fully set up"` —— realm 的默认 required action 会覆盖空列表 | realm 侧也清掉：`update authentication/required-actions/CONFIGURE_TOTP -r <realm> -s defaultAction=false` |
+| 只写空 `requiredActions: []` 就建 Keycloak 用户 | 建号成功，但立刻登录报 `400 invalid_grant / "Account is not fully set up"`，因为 realm 的默认 required action 会覆盖空列表 | realm 侧也清掉：`update authentication/required-actions/CONFIGURE_TOTP -r <realm> -s defaultAction=false` |
 | 浏览器 bundle 重新构建后没渲染 HTTP opt-in | 页面能开，但每个输入框和按钮都是灰的，看起来像"没反应" | 构建后跑 `moon run scripts/deploy/render-public-http-origin.mbtx -- --dist _build/browser-dist --origin <page>=<origin>`；每个页面的 meta 必须等于**它自己的** origin |
-| `cp -a` 把 bundle 拷进 hostPath 给 nginx 用 | 403 Forbidden：`_build` 的权限是 `760`，nginx 用户读不到 | 拷完 `chmod -R a+rX`，目录 755、文件 644 |
+| `cp -a` 将 bundle 拷进 hostPath 给 nginx 用 | 403 Forbidden：`_build` 的权限是 `760`，nginx 用户读不到 | 拷完 `chmod -R a+rX`，目录 755、文件 644 |
 | 只改管理节点的 `~/portal-dist/enterprise`，未更新 `lunanexa-enterprise` 镜像 | 公网 5002 仍服务旧版 JS | 现网 5002 的 `/enterprise/` 代理到 `lunanexa-enterprise:8080`；构建镜像、推送并按摘要更新该 Deployment（见 §11） |
 
 ---
