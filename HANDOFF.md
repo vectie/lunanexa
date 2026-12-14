@@ -1,5 +1,15 @@
 # Product simplification - 2026-11-04
 
+## 2026-12-14 · Enterprise GLM recovery
+
+Check both reserved GPUs for other workloads immediately before startup.
+The compute page reports personal machine access separately from the
+organization's reserved model. Use the existing service in My models
+under the correct enterprise. Its Start action launched both ranks and
+the UI advanced to Running automatically. Verify a real client response
+as well as the browser test. The controller still omits the release
+receipt. See the [recovery checks](docs/UX_REDESIGN_PLAN.md).
+
 ## 2026-12-13 · Browser bundles and VS Code
 
 Run `moon run scripts/build-static-ui.mbtx` when editing the desktop startup,
