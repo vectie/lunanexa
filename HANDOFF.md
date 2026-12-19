@@ -1,5 +1,32 @@
 # Product simplification - 2026-11-04
 
+## 2026-12-20 · Private enterprise chat deployment
+
+The deployed control binary predates the model-source review refactor. Deploy
+against its matching sources. On the management host the control image uses
+glibc 2.31. Relink the compiled application object with the image's matching
+native dependencies before changing the hostPath. Preserve the last hostPath
+and check active admissions first. The controller uses Recreate.
+
+`LUNANEXA_PRIVATE_CHAT_GRANT` is a deployment overlay on one existing
+enterprise credential. Its fields are `key_id`, `organization_id`, `tenant_ref`,
+`entitlement`, `model` and `origin`. Put the separate service credential in
+`LUNANEXA_PRIVATE_CHAT_TOKEN` via a secret reference. Only the authorized
+client receives the additional model on GET /user/v1/models. The original
+stored allowlist and the original client secret remain unchanged. Removing
+the overlay removes the extra chat path. Do not reuse this for hosted,
+trial or metered model service.
+
+For long prefills use streaming and flush upstream SSE comments. Apply the
+240-second timeout to each stalled read or write. A total request deadline
+also cuts off an active stream. Nonstreaming clients still need a complete
+response within the upstream wait. The public body budget is independent
+of engine token limits. Test through the actual gateway after rollout.
+
+Check the first and second key of the same account, then check revocation.
+A successful backend call checks reachability only. Completing the acceptance
+test requires a client response from the selected owner through /user/v1.
+
 ## 2026-12-14 · Enterprise GLM recovery
 
 Check both reserved GPUs for other workloads immediately before startup.

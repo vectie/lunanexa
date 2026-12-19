@@ -6427,6 +6427,10 @@ pub async fn ApiService::serve_on(
         )
         return
       }
+      if private_chat_grant() is Some(grant) && value.model == grant.model {
+        self.serve_private_chat(grant, headers, value, connection)
+        return
+      }
       if !value.stream.unwrap_or(false) {
         send_listener_reply(
           connection,

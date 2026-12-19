@@ -546,6 +546,16 @@ async fn ApiService::handle_openai_compatibility(
           }
         }
       }
+      if details is Some({ authority, allowed_models: Some(allowed), }) &&
+        private_chat_grant() is Some(grant) &&
+        allowed.contains(grant.entitlement) &&
+        self.grant_active(grant, authority) {
+        models.push({
+          "id": grant.model,
+          "object": "model",
+          "owned_by": "lunanexa",
+        })
+      }
       json_reply(200, { "object": "list", "data": Json(models) })
     }
     (Post, "/v1/chat/completions") => {
