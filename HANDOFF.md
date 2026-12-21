@@ -1,5 +1,11 @@
 # Product simplification - 2026-11-04
 
+## 2026-12-21 · Image input and private chat limits
+
+- The private path forwards ordered JSON messages directly. The text runtime adapter's image flag is independent. Check the live controller binary as well as the source. The old deployment had a 240-second total timeout despite the idle-timeout fix on main.
+- Normalize the two completion-limit spellings before validation. Ignoring `max_completion_tokens` previously turned a 16,384-token request into 128 tokens. An optional `capabilities` object on the existing deployment grant carries `image_input`, `max_input_tokens` and `max_output_tokens`. Update or remove it together with the served engine during rollout or rollback. Do not enumerate runtime models with another tenant's key.
+- A long prefill can delay even a metadata request to a single-sequence engine. Keep discovery local to the authorized gateway. Verify the public URL with two images in both orders and a stream lasting longer than the old timeout, including usage and the final marker.
+
 ## 2026-12-20 · Private enterprise chat deployment
 
 The deployed control binary predates the model-source review refactor. Deploy

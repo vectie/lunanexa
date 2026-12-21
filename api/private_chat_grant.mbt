@@ -9,6 +9,49 @@ priv struct PrivateChatGrant {
   entitlement : String
   model : String
   origin : String
+  capabilities : PrivateChatCapabilities?
+}
+
+///|
+/// Pin public capabilities with the deployed model. Listing a model must not
+/// wait for the single-sequence engine to finish a long prompt.
+#derive(FromJson)
+priv struct PrivateChatCapabilities {
+  image_input : Bool
+  max_input_tokens : Int32
+  max_output_tokens : Int32
+}
+
+///|
+fn PrivateChatGrant::model_description(g : PrivateChatGrant) -> Json {
+  let entry : Map[String, Json] = {
+    "id": Json(g.model),
+    "object": "model",
+    "owned_by": "lunanexa",
+  }
+  if g.capabilities is Some(cap) {
+    entry["input_modalities"] = if cap.image_input {
+      ["text", "image"]
+    } else {
+      ["text"]
+    }
+    entry["output_modalities"] = ["text"]
+    entry["max_input_tokens"] = Json(cap.max_input_tokens)
+    entry["max_output_tokens"] = Json(cap.max_output_tokens)
+  }
+  Json::object(entry)
+}
+
+///|
+/// Preserve content arrays verbatim. The runtime owns image parsing, ordering
+/// and the combined visual and text token budget.
+fn private_chat_payload(chat : OpenAiChatRequest) -> Json {
+  {
+    "model": chat.model,
+    "messages": chat.messages,
+    "stream": chat.stream.unwrap_or(false),
+    "max_tokens": chat.max_tokens.unwrap_or(128),
+  }
 }
 
 ///|
@@ -91,16 +134,11 @@ async fn ApiService::serve_private_chat(
     chat.tool_choice is Some(_) {
     send_listener_reply(
       connection,
-      api_error(400, "InvalidRequest", "text chat only", false),
+      api_error(400, "InvalidRequest", "this model does not accept tools", false),
     )
     return
   }
-  let payload : Json = {
-    "model": grant.model,
-    "messages": chat.messages,
-    "stream": chat.stream.unwrap_or(false),
-    "max_tokens": chat.max_tokens.unwrap_or(128),
-  }
+  let payload = private_chat_payload(chat)
   let mut started = false
   // Limit stalled I/O, including a stalled downstream reader. The engine
   // sends SSE comments while prefilling, before any content is available.

@@ -7,6 +7,7 @@ test "a private extension is scoped to exactly one key in the named tenant and o
     entitlement: "model-a",
     model: "model-b",
     origin: "http://127.0.0.1:18914",
+    capabilities: None,
   }
   let a : @access.ApiAuthorization = {
     key_id: "key-a",
@@ -15,8 +16,66 @@ test "a private extension is scoped to exactly one key in the named tenant and o
     subject_ref: "subject-a",
     project_id: "project-a",
   }
+  assert_eq(g.model_description(), {
+    "id": "model-b", "object": "model", "owned_by": "lunanexa",
+  })
+  let vision = { ..g, capabilities: Some({
+    image_input: true, max_input_tokens: 524288, max_output_tokens: 16384,
+  }), }
+  assert_eq(vision.model_description(), {
+    "id": "model-b", "object": "model", "owned_by": "lunanexa",
+    "input_modalities": ["text", "image"], "output_modalities": ["text"],
+    "max_input_tokens": 524288, "max_output_tokens": 16384,
+  })
   assert_true(g.matches(a))
   assert_false(g.matches({ ..a, key_id: "key-b", }))
   assert_false(g.matches({ ..a, tenant_ref: "tenant-b", }))
   assert_false(g.matches({ ..a, organization_id: "org-b", }))
+}
+
+///|
+test "private chat preserves interleaved images, positions and output budget" {
+  let messages : Json = [
+    { "role": "system", "content": "Respond briefly" },
+    { "role": "user", "content": [
+      { "type": "image_url", "image_url": { "url": "data:image/png;base64,AAAA" } },
+      { "type": "text", "text": "compare" },
+      { "type": "image_url", "image_url": { "url": "data:image/webp;base64,BBBB" } },
+    ] },
+  ]
+  let body : Json = {
+    "model": "model-b", "messages": messages, "stream": true,
+    "max_completion_tokens": 16384, "max_tokens": Json::null(),
+    "extra": "discard",
+  }
+  guard decode_openai_chat(body.stringify()) is Some(chat) else {
+    fail("invalid mixed prompt")
+  }
+  assert_eq(private_chat_payload(chat), {
+    "model": "model-b", "messages": messages, "stream": true, "max_tokens": 16384,
+  })
+  let budgets = @settings.default_global_admin_settings().request_budgets
+  assert_false(valid_openai_request_budget(chat, { ..budgets, openai_max_output_units: 16383, }))
+}
+
+///|
+test "both completion limit spellings agree or fail explicitly" {
+  for (a, b, accepted) in [
+    (Json(5), Json(5), true),
+    (Json(5), Json::null(), true),
+    (Json(5), Json(6), false),
+    (Json::null(), Json("5"), false),
+  ] {
+    let body : Json = {
+      "model": "model-b", "messages": [{ "role": "user", "content": "hi" }],
+      "max_tokens": a, "max_completion_tokens": b,
+    }
+    match decode_openai_chat(body.stringify()) {
+      Some(chat) => {
+        assert_true(accepted)
+        assert_eq(chat.max_tokens, Some(5))
+      }
+      None => assert_false(accepted)
+    }
+  }
 }

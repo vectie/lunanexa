@@ -788,11 +788,23 @@ replace the canonical LunaNexa contract.
 OpenAI Chat Completions accepts a nonempty `messages` array with up to 4,096
 entries for regular and streaming requests. Request-byte budgets and the
 model's context window also apply. The API preserves the full message order.
+Use `max_completion_tokens` or `max_tokens` for the output budget. A null
+value is omitted. If both are present they must agree. The normalized limit
+is checked before a request is admitted.
+
+For an explicitly entitled private deployment, the model list can also
+advertise `input_modalities`, `output_modalities`, `max_input_tokens` and
+`max_output_tokens`. These are deployment settings, scoped to the same
+credential and model as the grant. The list does not require a free
+inference slot. Use streaming for long prefills. The private relay forwards
+SSE comments and applies a 240-second idle timeout to individual I/O operations.
 
 For managed runtimes that support image input, user messages can include
 OpenAI `image_url` parts with inline base64 PNG, JPEG, or WebP data. The
 serialized image counts toward the workspace input-byte budget. The
 deployed runtime controls the image count and resolution it accepts.
+See the [DeepSeek 1214 two-image request](DEEPSEEK_1214_API.md) for the
+inline data format and streaming example.
 
 The OpenAI chat stream adapter replays ordered deltas and the original terminal
 outcome for an identical `Idempotency-Key` within its in-memory reply cache.
