@@ -2,6 +2,16 @@
 
 使用已获此模型授权的企业密钥。从 [模型列表](https://suanli.kechuangfuwu.com:8443/user/v1/models) 查看 `deepseek-v4.1-flash-1214` 的 `supports_tool_calls`、`input_modalities`、`max_input_tokens` 和 `max_output_tokens`。查询和对话都要带同一把密钥。客户端只需要配置 [OpenAI Base URL](https://suanli.kechuangfuwu.com:8443/user/v1)。
 
+## 复用自己的长对话前缀
+
+在模型列表中确认 `supports_prompt_cache` 为 `true`。使用同一个模型、同一把企业密钥和同一个会话的消息。
+
+1. 首次请求加上顶层字段 `"cache_prompt": true`。在响应的 `usage.prompt_cache_key` 读取临时凭据。使用 SSE 时，在结束前最后一个带 `usage` 的数据帧中读取。
+2. 后续请求仍发送完整的 `messages`，另加顶层字段 `prompt_cache_key`，值为第一步返回的字符串。可以在原文后追加新问题。
+3. 从 `usage.prompt_tokens_details.cached_tokens` 读取实际复用的位置数。凭据过期、前缀内容变化或缓存被淘汰时，服务会重新计算。
+
+当前运行时按 512 个位置对齐，只保存完整前缀，并始终重算最后一块。短请求可能没有凭据。凭据最长有效一小时，服务重启后失效。客户端应按账户和会话分开保管，避免把凭据写进网址、日志或共享记录。该选项不会自动开启其他模型的缓存。
+
 ## 发送两张图片
 
 把下面的 JSON 保存为 `request.json`。内置的两张 PNG 依次为红、蓝。换图时保留 `data:image/…;base64,` 前缀。

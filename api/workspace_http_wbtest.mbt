@@ -48,6 +48,8 @@ test "OpenAI bridge declares the actual canonical input size" {
     parallel_tool_calls: None,
     temperature: None,
     top_p: None,
+    cache_prompt: None,
+    prompt_cache_key: None,
     runtime_prefix_cache: None,
     lunanexa_probe: None,
   }
@@ -89,6 +91,8 @@ test "OpenAI bridge does not under-declare an over-budget canonical payload" {
     parallel_tool_calls: None,
     temperature: None,
     top_p: None,
+    cache_prompt: None,
+    prompt_cache_key: None,
     runtime_prefix_cache: None,
     lunanexa_probe: None,
   }

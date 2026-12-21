@@ -1,5 +1,11 @@
 # Product simplification - 2026-11-04
 
+## 2026-12-21 · Private prefix cache
+
+Keep `capabilities.prompt_cache` optional on the deployment grant. Only enable it with a paired worker that supports authenticated prefix paging. The relay still checks the live enterprise authorization on every request, including cache hits. Generic runtime flags do not opt a request into this path. Usage and SSE frames are streamed through unchanged. Never copy a handle into reports or observability. Verify both a changed suffix and a changed first message, since timing alone cannot demonstrate reuse.
+
+Use the live controller source base when rolling the isolated API changes forward. Verify the old executable relinks byte-for-byte using the production runtime and native libraries. Keep the previous host directory for rollback. See [the client contract](docs/DEEPSEEK_1214_API.md).
+
 ## 2026-12-21 · Private chat function calls
 
 - Tool definitions disappeared in the private payload builder and the relay rejected tool requests. Keep discovery and forwarding tied to the same optional grant capability. Omission leaves function calling off.

@@ -20,6 +20,8 @@ priv struct OpenAiChatRequest {
   parallel_tool_calls : Bool?
   temperature : Double?
   top_p : Double?
+  cache_prompt : Bool?
+  prompt_cache_key : String?
   runtime_prefix_cache : Bool?
   lunanexa_probe : Bool?
 }
@@ -34,7 +36,7 @@ fn decode_openai_chat(body : String) -> OpenAiChatRequest? {
     for
       field in [
         "stream", "max_tokens", "tools", "tool_choice", "parallel_tool_calls", "temperature",
-        "top_p", "runtime_prefix_cache", "lunanexa_probe",
+        "cache_prompt", "prompt_cache_key", "top_p", "runtime_prefix_cache", "lunanexa_probe",
       ] {
       if fields.get(field) is Some(Null) {
         fields.remove(field)

@@ -19,6 +19,7 @@ priv struct PrivateChatGrant {
 priv struct PrivateChatCapabilities {
   image_input : Bool
   tool_calls : Bool?
+  prompt_cache : Bool?
   max_input_tokens : Int32
   max_output_tokens : Int32
 }
@@ -39,6 +40,9 @@ fn PrivateChatGrant::model_description(g : PrivateChatGrant) -> Json {
     if cap.tool_calls is Some(enabled) {
       entry["supports_tool_calls"] = Json(enabled)
     }
+    if cap.prompt_cache is Some(true) {
+      entry["supports_prompt_cache"] = true
+    }
     entry["output_modalities"] = ["text"]
     entry["max_input_tokens"] = Json(cap.max_input_tokens)
     entry["max_output_tokens"] = Json(cap.max_output_tokens)
@@ -49,12 +53,25 @@ fn PrivateChatGrant::model_description(g : PrivateChatGrant) -> Json {
 ///|
 /// Preserve content arrays verbatim. The runtime owns image parsing, ordering
 /// and the combined visual and text token budget.
-fn private_chat_payload(chat : OpenAiChatRequest) -> Json {
+fn private_chat_payload(
+  chat : OpenAiChatRequest,
+  cache~ : Bool = false,
+) -> Json {
   let fields : Map[String, Json] = {
     "model": Json(chat.model),
     "messages": Json::array(chat.messages),
     "stream": Json(chat.stream.unwrap_or(false)),
     "max_tokens": Json(chat.max_tokens.unwrap_or(128)),
+  }
+  // Only the authorized private route can opt in. The handle is opaque
+  // and never belongs in reporting, metrics or generic runtime payloads.
+  if cache {
+    if chat.cache_prompt is Some(save) {
+      fields["cache_prompt"] = Json(save)
+    }
+    if chat.prompt_cache_key is Some(key) {
+      fields["prompt_cache_key"] = Json(key)
+    }
   }
   if chat.tools is Some(tools) {
     fields["tools"] = Json::array(tools)
@@ -168,7 +185,10 @@ async fn ApiService::serve_private_chat(
     )
     return
   }
-  let payload = private_chat_payload(chat)
+  let payload = private_chat_payload(
+    chat,
+    cache=grant.capabilities is Some({ prompt_cache: Some(true), .. }),
+  )
   let mut started = false
   // Limit stalled I/O, including a stalled downstream reader. The engine
   // sends SSE comments while prefilling, before any content is available.

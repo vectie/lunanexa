@@ -26,6 +26,7 @@ test "a private extension is scoped to exactly one key in the named tenant and o
     capabilities: Some({
       image_input: true,
       tool_calls: None,
+      prompt_cache: None,
       max_input_tokens: 524288,
       max_output_tokens: 16384,
     }),
@@ -87,6 +88,16 @@ test "a private extension is scoped to exactly one key in the named tenant and o
     enabled.model_description() is { "supports_tool_calls": true, .. },
   )
   assert_eq(private_chat_payload(chat), request)
+  let cached = {
+    ..enabled,
+    capabilities: Some({
+      ..enabled.capabilities.unwrap(),
+      prompt_cache: Some(true),
+    }),
+  }
+  assert_true(
+    cached.model_description() is { "supports_prompt_cache": true, .. },
+  )
   assert_true(g.matches(a))
   assert_false(g.matches({ ..a, key_id: "key-b", }))
   assert_false(g.matches({ ..a, tenant_ref: "tenant-b", }))
@@ -161,4 +172,44 @@ test "both completion limit spellings agree or fail explicitly" {
       None => assert_false(accepted)
     }
   }
+}
+
+///|
+test "private chat cache is opt in and separate from legacy runtime flags" {
+  let request : Json = {
+    "model": "model-b",
+    "messages": [{ "role": "user", "content": "question" }],
+    "max_completion_tokens": 16384,
+    "cache_prompt": true,
+    "prompt_cache_key": "private-test",
+    "stream": true,
+    "runtime_prefix_cache": true,
+  }
+  guard decode_openai_chat(request.stringify()) is Some(chat) else {
+    fail("cache request")
+  }
+  let bare : Json = {
+    "model": "model-b",
+    "messages": Json::array(chat.messages),
+    "max_tokens": 16384,
+    "stream": true,
+  }
+  assert_eq(private_chat_payload(chat), bare)
+  assert_eq(private_chat_payload(chat, cache=true), {
+    "model": "model-b",
+    "messages": Json::array(chat.messages),
+    "max_tokens": 16384,
+    "stream": true,
+    "cache_prompt": true,
+    "prompt_cache_key": "private-test",
+  })
+  guard request is Object(fields) else { fail("object") }
+  fields["prompt_cache_key"] = Json::null()
+  fields["cache_prompt"] = Json::null()
+  guard decode_openai_chat(request.stringify()) is Some(clean) else {
+    fail("nulls")
+  }
+  assert_eq(private_chat_payload(clean, cache=true), bare)
+  fields["cache_prompt"] = "yes"
+  assert_true(decode_openai_chat(request.stringify()) is None)
 }
