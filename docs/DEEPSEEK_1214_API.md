@@ -1,6 +1,6 @@
-# DeepSeek 1214 图文对话
+# DeepSeek 1214 图文对话与工具调用
 
-使用已获此模型授权的企业密钥。从 [模型列表](https://suanli.kechuangfuwu.com:8443/user/v1/models) 查看 `deepseek-v4.1-flash-1214` 的 `input_modalities`、`max_input_tokens` 和 `max_output_tokens`。查询和对话都要带同一把密钥。客户端只需要配置 [OpenAI Base URL](https://suanli.kechuangfuwu.com:8443/user/v1)。
+使用已获此模型授权的企业密钥。从 [模型列表](https://suanli.kechuangfuwu.com:8443/user/v1/models) 查看 `deepseek-v4.1-flash-1214` 的 `supports_tool_calls`、`input_modalities`、`max_input_tokens` 和 `max_output_tokens`。查询和对话都要带同一把密钥。客户端只需要配置 [OpenAI Base URL](https://suanli.kechuangfuwu.com:8443/user/v1)。
 
 ## 发送两张图片
 
@@ -50,15 +50,60 @@ printf 'Authorization: Bearer %s\n' "$LUNANEXA_MAAS_API_KEY" |
     https://suanli.kechuangfuwu.com:8443/user/v1/chat/completions
 ```
 
+## 调用客户端函数
+
+在 WorkBuddy 的自定义协议中填写 [Chat Completions 完整地址](https://suanli.kechuangfuwu.com:8443/user/v1/chat/completions)，模型填 `deepseek-v4.1-flash-1214`。当模型列表返回 `supports_tool_calls: true` 时，可以同时开启工具调用和图片输入。
+
+下面的请求可用上面的命令发送。示例函数由客户端提供。
+
+```json
+{
+  "model": "deepseek-v4.1-flash-1214",
+  "messages": [{"role": "user", "content": "请查货号 ZX-85 的每箱件数。"}],
+  "tools": [{
+    "type": "function",
+    "function": {
+      "name": "lookup_pack",
+      "description": "根据货号查询每箱件数",
+      "parameters": {
+        "type": "object",
+        "properties": {"sku": {"type": "string"}},
+        "required": ["sku"]
+      }
+    }
+  }],
+  "tool_choice": "auto",
+  "parallel_tool_calls": false,
+  "max_completion_tokens": 512
+}
+```
+
+1. 当 `finish_reason` 为 `tool_calls`，把返回的 `choices[0].message` 原样追加到 `messages`。流式请求先按 `delta.tool_calls[].index` 合并片段，等到完整结束再处理。
+2. 解析 `function.arguments` 里的 JSON 字符串，在客户端校验函数名、参数和执行权限。执行后为每个调用追加一条结果，例如 `{"role":"tool","tool_call_id":"实际返回的调用 ID","content":"{\"per_pack\":37}"}`。
+3. 带上完整消息历史和工具定义再次请求，直到 `finish_reason` 为 `stop`。若返回 `length` 或连接中断，请勿执行残缺调用。
+
+`tool_choice` 支持 `auto`、`none`、`required` 和 `{"type":"function","function":{"name":"lookup_pack"}}`。只指定本轮所需的函数，回传结果后改回 `auto`，让模型可以结束对话。启用并行时须回传全部 ID 对应的结果。
+
 ## 输入与输出
 
 - 用户消息可以交错放置文字、PNG、JPEG 和静态 WebP。请传内嵌图片数据，远程网址和本地文件路径不会被读取。
-- 输入上限 524,288 个位置，含模板、历史消息和图片。每张图最多占 1,024 个位置，所有图片共用 4,096 个位置和 16,777,216 个解码像素。包括 Base64 的请求体请控制在 8 MiB 内。
+- 输入上限 524,288 个位置，含模板、历史消息、图片、工具定义和回传结果。每张图最多占 1,024 个位置，所有图片共用 4,096 个位置和 16,777,216 个解码像素。包括 Base64 的请求体请控制在 8 MiB 内。
 - 输出上限 16,384 tokens。设置 `max_completion_tokens` 或 `max_tokens`，两者同时给出时值须一致。省略时该部署默认 128。
 - 长文请使用 `"stream": true`，按 SSE 读取。忽略以冒号开头的保活行，保留末尾的 `usage` 和 `finish_reason`，核对 `[DONE]`。网关允许连续读写之间空闲 240 秒。客户端也要给预填充和生成留出时间。
 - 服务同一时间处理一条序列。遇到 503 时稍后重试。收到部分输出后若连接中断，先检查是否收到完整结束标记。
 
-## 验收记录
+## 工具调用验收
+
+同一把企业密钥在启用前发送带工具的请求返回 HTTP 400。启用后，模型列表返回 `supports_tool_calls: true`。以下函数由测试客户端本地执行，货号与库存为测试数据。
+
+| 模式 | 第一次调用 | 第二次调用 | 最终回答 |
+|---|---|---|---|
+| JSON | `lookup_pack("ZX-85") → 37` | `multiply(37, 7) → 259` | 259 |
+| SSE | `lookup_pack("ZX-85") → 43` | `multiply(43, 7) → 301` | 301 |
+
+两轮调用都由模型自动选择。单轮并行测试中，两条结果倒序回传，仍能正确对应各自货号。重复或缺少调用 ID 返回 400。截断到 3 个输出 token 时返回 `length`，没有可执行调用。匿名请求返回 401。
+
+## 图文验收记录
 
 在已授权的客户端通过 8443 公网入口验证，上面的中文请求返回“第一张图是红色，第二张图是蓝色。”另一次英文双图请求交换图片顺序后，回答从 `Red, Blue` 变成 `Blue, Red`。把输出限制为 1 时仅返回 `Blue`，结束原因为 `length`。
 

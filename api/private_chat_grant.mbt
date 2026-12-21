@@ -18,6 +18,7 @@ priv struct PrivateChatGrant {
 #derive(FromJson)
 priv struct PrivateChatCapabilities {
   image_input : Bool
+  tool_calls : Bool?
   max_input_tokens : Int32
   max_output_tokens : Int32
 }
@@ -35,6 +36,9 @@ fn PrivateChatGrant::model_description(g : PrivateChatGrant) -> Json {
     } else {
       ["text"]
     }
+    if cap.tool_calls is Some(enabled) {
+      entry["supports_tool_calls"] = Json(enabled)
+    }
     entry["output_modalities"] = ["text"]
     entry["max_input_tokens"] = Json(cap.max_input_tokens)
     entry["max_output_tokens"] = Json(cap.max_output_tokens)
@@ -46,12 +50,37 @@ fn PrivateChatGrant::model_description(g : PrivateChatGrant) -> Json {
 /// Preserve content arrays verbatim. The runtime owns image parsing, ordering
 /// and the combined visual and text token budget.
 fn private_chat_payload(chat : OpenAiChatRequest) -> Json {
-  {
-    "model": chat.model,
-    "messages": chat.messages,
-    "stream": chat.stream.unwrap_or(false),
-    "max_tokens": chat.max_tokens.unwrap_or(128),
+  let fields : Map[String, Json] = {
+    "model": Json(chat.model),
+    "messages": Json::array(chat.messages),
+    "stream": Json(chat.stream.unwrap_or(false)),
+    "max_tokens": Json(chat.max_tokens.unwrap_or(128)),
   }
+  if chat.tools is Some(tools) {
+    fields["tools"] = Json::array(tools)
+  }
+  if chat.tool_choice is Some(choice) {
+    fields["tool_choice"] = choice
+  }
+  if chat.parallel_tool_calls is Some(parallel) {
+    fields["parallel_tool_calls"] = Json(parallel)
+  }
+  Json::object(fields)
+}
+
+///|
+fn PrivateChatGrant::supports_request(
+  g : PrivateChatGrant,
+  chat : OpenAiChatRequest,
+) -> Bool {
+  g.capabilities is Some({ tool_calls: Some(true), .. }) ||
+  (
+    chat.tools.map_or(true, tools => tools.is_empty()) &&
+    (chat.tool_choice is None || chat.tool_choice is Some(String("none"))) &&
+    !chat.messages.any(m => {
+      m is { "role": "tool", .. } || m is { "tool_calls": Array(_), .. }
+    })
+  )
 }
 
 ///|
@@ -130,11 +159,12 @@ async fn ApiService::serve_private_chat(
     send_listener_reply(connection, denied)
     return
   }
-  if chat.tools.map_or(false, items => !items.is_empty()) ||
-    chat.tool_choice is Some(_) {
+  if !grant.supports_request(chat) {
     send_listener_reply(
       connection,
-      api_error(400, "InvalidRequest", "this model does not accept tools", false),
+      api_error(
+        400, "InvalidRequest", "this model does not accept tools", false,
+      ),
     )
     return
   }

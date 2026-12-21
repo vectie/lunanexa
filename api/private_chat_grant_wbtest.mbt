@@ -17,16 +17,76 @@ test "a private extension is scoped to exactly one key in the named tenant and o
     project_id: "project-a",
   }
   assert_eq(g.model_description(), {
-    "id": "model-b", "object": "model", "owned_by": "lunanexa",
+    "id": "model-b",
+    "object": "model",
+    "owned_by": "lunanexa",
   })
-  let vision = { ..g, capabilities: Some({
-    image_input: true, max_input_tokens: 524288, max_output_tokens: 16384,
-  }), }
+  let vision = {
+    ..g,
+    capabilities: Some({
+      image_input: true,
+      tool_calls: None,
+      max_input_tokens: 524288,
+      max_output_tokens: 16384,
+    }),
+  }
   assert_eq(vision.model_description(), {
-    "id": "model-b", "object": "model", "owned_by": "lunanexa",
-    "input_modalities": ["text", "image"], "output_modalities": ["text"],
-    "max_input_tokens": 524288, "max_output_tokens": 16384,
+    "id": "model-b",
+    "object": "model",
+    "owned_by": "lunanexa",
+    "input_modalities": ["text", "image"],
+    "output_modalities": ["text"],
+    "max_input_tokens": 524288,
+    "max_output_tokens": 16384,
   })
+  let tools : Json = [
+    {
+      "type": "function",
+      "function": { "name": "fetch", "parameters": { "type": "object" } },
+    },
+  ]
+  let choice : Json = { "type": "function", "function": { "name": "fetch" } }
+  let messages : Json = [
+    { "role": "user", "content": "query" },
+    {
+      "role": "assistant",
+      "content": Json::null(),
+      "tool_calls": [
+        {
+          "id": "call_1",
+          "type": "function",
+          "function": { "name": "fetch", "arguments": "{}" },
+        },
+      ],
+    },
+    { "role": "tool", "tool_call_id": "call_1", "content": "ok" },
+  ]
+  let request : Json = {
+    "model": "model-b",
+    "messages": messages,
+    "tools": tools,
+    "tool_choice": choice,
+    "parallel_tool_calls": false,
+    "stream": true,
+    "max_tokens": 300,
+  }
+  guard decode_openai_chat(request.stringify()) is Some(chat) else {
+    fail("tool request")
+  }
+  assert_false(g.supports_request(chat))
+  assert_false(vision.supports_request(chat))
+  let enabled = {
+    ..vision,
+    capabilities: Some({
+      ..vision.capabilities.unwrap(),
+      tool_calls: Some(true),
+    }),
+  }
+  assert_true(enabled.supports_request(chat))
+  assert_true(
+    enabled.model_description() is { "supports_tool_calls": true, .. },
+  )
+  assert_eq(private_chat_payload(chat), request)
   assert_true(g.matches(a))
   assert_false(g.matches({ ..a, key_id: "key-b", }))
   assert_false(g.matches({ ..a, tenant_ref: "tenant-b", }))
@@ -37,38 +97,61 @@ test "a private extension is scoped to exactly one key in the named tenant and o
 test "private chat preserves interleaved images, positions and output budget" {
   let messages : Json = [
     { "role": "system", "content": "Respond briefly" },
-    { "role": "user", "content": [
-      { "type": "image_url", "image_url": { "url": "data:image/png;base64,AAAA" } },
-      { "type": "text", "text": "compare" },
-      { "type": "image_url", "image_url": { "url": "data:image/webp;base64,BBBB" } },
-    ] },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "image_url",
+          "image_url": { "url": "data:image/png;base64,AAAA" },
+        },
+        { "type": "text", "text": "compare" },
+        {
+          "type": "image_url",
+          "image_url": { "url": "data:image/webp;base64,BBBB" },
+        },
+      ],
+    },
   ]
   let body : Json = {
-    "model": "model-b", "messages": messages, "stream": true,
-    "max_completion_tokens": 16384, "max_tokens": Json::null(),
+    "model": "model-b",
+    "messages": messages,
+    "stream": true,
+    "max_completion_tokens": 16384,
+    "max_tokens": Json::null(),
     "extra": "discard",
   }
   guard decode_openai_chat(body.stringify()) is Some(chat) else {
     fail("invalid mixed prompt")
   }
   assert_eq(private_chat_payload(chat), {
-    "model": "model-b", "messages": messages, "stream": true, "max_tokens": 16384,
+    "model": "model-b",
+    "messages": messages,
+    "stream": true,
+    "max_tokens": 16384,
   })
   let budgets = @settings.default_global_admin_settings().request_budgets
-  assert_false(valid_openai_request_budget(chat, { ..budgets, openai_max_output_units: 16383, }))
+  assert_false(
+    valid_openai_request_budget(chat, {
+      ..budgets,
+      openai_max_output_units: 16383,
+    }),
+  )
 }
 
 ///|
 test "both completion limit spellings agree or fail explicitly" {
-  for (a, b, accepted) in [
-    (Json(5), Json(5), true),
-    (Json(5), Json::null(), true),
-    (Json(5), Json(6), false),
-    (Json::null(), Json("5"), false),
-  ] {
+  for
+    (a, b, accepted) in [
+      (Json(5), Json(5), true),
+      (Json(5), Json::null(), true),
+      (Json(5), Json(6), false),
+      (Json::null(), Json("5"), false),
+    ] {
     let body : Json = {
-      "model": "model-b", "messages": [{ "role": "user", "content": "hi" }],
-      "max_tokens": a, "max_completion_tokens": b,
+      "model": "model-b",
+      "messages": [{ "role": "user", "content": "hi" }],
+      "max_tokens": a,
+      "max_completion_tokens": b,
     }
     match decode_openai_chat(body.stringify()) {
       Some(chat) => {

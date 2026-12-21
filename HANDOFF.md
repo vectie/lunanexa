@@ -1,5 +1,11 @@
 # Product simplification - 2026-11-04
 
+## 2026-12-21 · Private chat function calls
+
+- Tool definitions disappeared in the private payload builder and the relay rejected tool requests. Keep discovery and forwarding tied to the same optional grant capability. Omission leaves function calling off.
+- Roll out the runtime first. Enable `capabilities.tool_calls` together with the controller after a direct call succeeds. Preserve the existing key, organization, tenant, image and budget settings. Roll back the capability with the runtime.
+- Test both JSON and SSE with two different client-side results. Match the returned IDs, check the final text and reject incomplete calls. The gateway never executes a function.
+
 ## 2026-12-21 · Image input and private chat limits
 
 - The private path forwards ordered JSON messages directly. The text runtime adapter's image flag is independent. Check the live controller binary as well as the source. The old deployment had a 240-second total timeout despite the idle-timeout fix on main.
