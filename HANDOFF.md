@@ -1,5 +1,13 @@
 # Product simplification - 2026-11-04
 
+## Automatic KV reuse on the private route
+
+Only the relay derives `X-LunaFlux-Cache-Scope` from the verified tenant,
+organization, project, subject, credential ID and model. Construct fresh
+upstream headers and keep both live grant checks. Upgrade the workers before
+the relay. A legacy worker ignores the namespace and still expects a ticket.
+Use the cached token count to distinguish a real hit from a successful call.
+
 ## 2026-12-21 · Private prefix cache
 
 Keep `capabilities.prompt_cache` optional on the deployment grant. Only enable it with a paired worker that supports authenticated prefix paging. The relay still checks the live enterprise authorization on every request, including cache hits. Generic runtime flags do not opt a request into this path. Usage and SSE frames are streamed through unchanged. Never copy a handle into reports or observability. Verify both a changed suffix and a changed first message, since timing alone cannot demonstrate reuse.

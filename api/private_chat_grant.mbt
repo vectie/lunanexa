@@ -185,20 +185,27 @@ async fn ApiService::serve_private_chat(
     )
     return
   }
-  let payload = private_chat_payload(
-    chat,
-    cache=grant.capabilities is Some({ prompt_cache: Some(true), .. }),
-  )
+  let cache = grant.capabilities is Some({ prompt_cache: Some(true), .. })
+  let payload = private_chat_payload(chat, cache~)
   let mut started = false
   // Limit stalled I/O, including a stalled downstream reader. The engine
   // sends SSE comments while prefilling, before any content is available.
   let idle_ms = 240000
   try {
     let token = @env.get_env_var("LUNANEXA_PRIVATE_CHAT_TOKEN").unwrap()
-    let client = @http.Client(grant.origin, headers={
+    let upstream : @http.Headers = {
       "Content-Type": "application/json",
       "Authorization": "Bearer " + token,
-    })
+    }
+    // Construct the namespace from the verified principal, never from a
+    // caller-supplied header, chat field or the shared worker credential.
+    if cache {
+      let owner : Json = [candidate, grant.model]
+      upstream["X-LunaFlux-Cache-Scope"] = @crypto.bytes_to_hex_string(
+        @crypto.sha256(@utf8.encode(owner.stringify())),
+      )
+    }
+    let client = @http.Client(grant.origin, headers=upstream)
     defer client.close()
     guard self.api_key_check(headers, Inference, tenant, entitlement, true)
       is KeyAuthorized(used) &&
