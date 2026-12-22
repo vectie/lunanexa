@@ -183,13 +183,21 @@ fn assignment_service_observation(
 }
 
 ///|
-/// Observation only: recovery never replays a start, scale or switch request.
+/// Recover unchanged public assignments and observe services without replaying user actions.
 pub async fn ApiService::reconcile_model_services(self : ApiService) -> Unit {
   guard self.deployment_store is Some(store) else { return }
   let (assignments, instances) = {
     self.resource_mutex.acquire()
     defer self.resource_mutex.release()
     let assignments = self.store.assignments()
+    let epoch = self.store.controller_epoch()
+    for i, assignment in assignments {
+      if assignment.controller_epoch < epoch {
+        assignments[i] = self.recover_public_assignment_locked(assignment, epoch) catch {
+          _ => assignment
+        }
+      }
+    }
     let company_rollouts = store.company_model_rollouts()
     for rollout in company_rollouts {
       if store.service(rollout.service_id) is Some(service) &&

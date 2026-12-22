@@ -1,5 +1,50 @@
 # Product simplification - 2026-11-04
 
+## 2026-12-22 · Public text recovery across controller restarts
+
+The public assignment and the operation have separate lifetimes. A controller
+restart advances the leadership epoch even if the original executable plan,
+deployment generation, devices and lease remain unchanged. Reauthorize only
+an exact match to that plan, the signed assignment, the current public service
+claim and registry approval, under the resource and audit locks. A stale
+signature, changed deployment, expired lease or stopped service must stay
+closed. Recover through the normal five-second model service pass. Polling
+the route must never itself publish or extend an assignment.
+
+The Kubernetes runtime name includes the controller epoch. Expect a cold load
+on recovery with this node build. Require a new matching heartbeat, endpoint
+and real completion before counting recovery. Keep the previous native bundle
+intact, check the live deployment revision before switching, and drain the
+private chat relay too. Restarting the common controller closes its streams.
+
+### Production acceptance · 2026-12-22 · China time
+
+- Rolled the controller at 18:28:43, using the serving source baseline plus
+  the recovery change. That baseline still accepts the deployed public
+  adapter and predates the workspace's additional LunaFlux placement gate.
+  Keep that gate in the workspace. Recheck adapter policy before upgrading
+  the whole bundle. The public Qwen vision worker was ready by 18:31:28.
+  The controller, assignment and heartbeat agreed at epoch 1262, generation
+  103. The planned lease end was unchanged. No manual assignment replay or
+  database edit was needed. Recovery still incurred about 165 s of cold load.
+- Deployed DeepSeek after Qwen passed real completions. Retained the latest
+  KV24 configuration on both ranks. Check the matching LunaFlux handoff for
+  prefill contention, cache evidence and the native suite baseline.
+- From the client Mac, the enterprise model list, JSON, complete SSE,
+  adjacent user turns and tool round trips passed on both models. Test
+  single images on Qwen. Its current recipe allows one image per prompt.
+  Two images returned 502. The DeepSeek two-image check passed.
+- WorkBuddy, DeepSeek Harness and Kimi Code passed arithmetic and random
+  read-only file checks on both models through their installed runners.
+  Used the same providers as the persisted desktop profiles and removed
+  disposable profiles after comparing them. No client-side message merge.
+  TRAE CN still needs both models added and tested from its desktop.
+  Concurrent probes can hit the existing 429 limit. Run each acceptance
+  path serially before the separate concurrency exercise.
+- LunaNexa native checks and 2,162 tests passed. The isolated production
+  build also passed the restart test. The dependency deprecation notice
+  and pre-existing api/server.mbt formatting drift remain separate.
+
 ## Automatic KV reuse on the private route
 
 Only the relay derives `X-LunaFlux-Cache-Scope` from the verified tenant,
@@ -7,6 +52,32 @@ organization, project, subject, credential ID and model. Construct fresh
 upstream headers and keep both live grant checks. Upgrade the workers before
 the relay. A legacy worker ignores the namespace and still expects a ticket.
 Use the cached token count to distinguish a real hit from a successful call.
+
+## 2026-12-22 · Separating public routing from harness compatibility
+
+Model discovery, worker readiness and serving a completion are independent
+checks. A shared Qwen worker passed health checks while the enterprise API
+returned `503 SharedTrialModelUnavailable`. The assignment belonged to an
+earlier controller epoch. Check the signed assignment against the current
+controller before changing a client or key. Preserve the routing guard.
+
+DeepSeek 1214 passed direct JSON, SSE and a two-request tool round trip.
+DeepSeek Harness and Kimi Code sent adjacent user messages and received
+the same generic 400 as an oversized input. Splitting a short text into
+two or three user messages reproduced the error without tools. One user
+message passed. In a disposable profile, combining only adjacent user text
+also let the installed DeepSeek Harness runner answer with its tools intact.
+Kimi Code reached the 330-second diagnostic deadline without an answer.
+Keep this comparison separate from native client acceptance. Preserve tool
+boundaries and part ordering in any future adapter fix.
+
+Record client deadlines and prefill timing separately. A one-token WorkBuddy
+answer took about 192 seconds in a shortened-prompt retest under load.
+The runtime reported 176 seconds in the wait bucket, which includes shared
+prefill work. Check the tool result and the final answer independently.
+WorkBuddy first produced an incorrect file path. Given the absolute path
+to an isolated test file, Read and the final random value both matched in
+about 322 seconds, including about 271 seconds across two wait buckets.
 
 ## 2026-12-21 · Private prefix cache
 
