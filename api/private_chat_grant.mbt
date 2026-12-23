@@ -213,39 +213,44 @@ async fn ApiService::serve_private_chat(
       send_listener_reply(connection, denied)
       return
     }
-    let result = @async.with_timeout(idle_ms, () => {
-      client.post("/v1/chat/completions", payload.stringify())
-    })
-    let code = result.code
-    if code != 200 && code != 400 && code != 413 && code != 503 {
-      fail("backend unavailable")
-    }
-    let content_type = if code == 200 && chat.stream.unwrap_or(false) {
-      "text/event-stream"
-    } else {
-      "application/json"
-    }
-    started = true
-    @async.with_timeout(idle_ms, () => {
-      connection.send_response(code, reason(code), extra_headers={
-        "Content-Type": content_type,
-        "Cache-Control": "no-store",
-        "X-Accel-Buffering": "no",
+    @chatrelay.until_peer_closes(connection, () => {
+      let result = @async.with_timeout(idle_ms, () => {
+        client.post("/v1/chat/completions", payload.stringify())
       })
-      connection.flush()
-    })
-    while true {
-      let more = @async.with_timeout(idle_ms, () => {
-        guard client.read_some(max_len=8192) is Some(part) else { return false }
-        connection.write(part)
-        connection.flush()
-        true
-      })
-      if !more {
-        break
+      let code = result.code
+      if code != 200 && code != 400 && code != 413 && code != 503 {
+        fail("backend unavailable")
       }
-    }
-    @async.with_timeout(idle_ms, () => connection.end_response())
+      let content_type = if code == 200 && chat.stream.unwrap_or(false) {
+        "text/event-stream"
+      } else {
+        "application/json"
+      }
+      started = true
+      @async.with_timeout(idle_ms, () => {
+        connection.send_response(code, reason(code), extra_headers={
+          "Content-Type": content_type,
+          "Cache-Control": "no-store",
+          "X-Accel-Buffering": "no",
+          "Connection": "close",
+        })
+        connection.flush()
+      })
+      while true {
+        let more = @async.with_timeout(idle_ms, () => {
+          guard client.read_some(max_len=8192) is Some(part) else {
+            return false
+          }
+          connection.write(part)
+          connection.flush()
+          true
+        })
+        if !more {
+          break
+        }
+      }
+      @async.with_timeout(idle_ms, () => connection.end_response())
+    })
   } catch {
     _ =>
       if started {

@@ -1,5 +1,41 @@
 # Product simplification - 2026-11-04
 
+## 2026-12-23 · Private chat disconnects
+
+After authenticating the request and consuming its body, race the private
+relay against peer EOF. A client can leave before any upstream response
+headers exist. Cancel the blocked POST or stream reader and close the
+per-request worker connection. Keep the I/O deadline for stalled peers.
+Do not treat SSE comments as user-visible text or as a substitute for
+detecting cancellation. The worker finishes any in-flight paired operation
+before releasing the lane.
+
+Verify the whole path with a non-streaming active prefill and a queued
+stream. Check the worker's authenticated loopback `/status` before and after
+each client abort. Counts must return to the original baseline without
+waiting for a reply, an idle timeout or a second retry. Only compare cold
+work with cold work, using the same input and reporting the reused tokens.
+
+The public entry has two HTTP relays. Fixing only the controller left
+a non-streaming 29,428-token request running for 24.24 seconds despite
+a client abort after 3.41 seconds. With both relays observing EOF, the
+same size input was admitted at 17:56:35 and released by 17:56:42 without
+a completion. End-to-end time includes dispatch and the current device
+chunk. A queued stream must not depend on the next upstream heartbeat.
+
+Ensure the binary mount directory itself is traversable by the gateway's
+container user. An executable inside a group-only directory failed at
+startup. Rolling replicas kept the previous entry available during the fix.
+
+On the same synthetic 1,250-row file, the installed headless client on
+the test Mac returned the exact hidden value in 28.277 s vs 79.399 s
+to first visible text. Each tool result required 24,370 new tokens and
+reused 5,120. A follow-up reused 29,184 and answered in 2.406 s. A fresh
+four-line read retained the common prefix and answered in 6.336 s. These
+are matched single observations, not concurrent-load percentiles. After
+both rollouts, aborting a queued SSE call and an active JSON call produced
+two worker disconnect events without stopping unrelated traffic.
+
 ## 2026-12-22 · Public text recovery across controller restarts
 
 The public assignment and the operation have separate lifetimes. A controller
