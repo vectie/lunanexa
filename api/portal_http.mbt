@@ -721,6 +721,7 @@ async fn ApiService::handle_enterprise_portal(
           view.membership.tenant_ref,
           intent.allowed_models,
           private_access~,
+          subject=subject_ref,
           company_models=self
             .company_active_models(
               view.membership.tenant_ref,

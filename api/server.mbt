@@ -62,6 +62,7 @@ pub struct ApiService {
   open_trial_allowed_models : Array[String]
   wifi_trial_maximum_requests : Int64
   wifi_trial_allowed_models : Array[String]
+  priv chat_queue : ChatQueue
   event_trial_router : @event_trial.Router
   event_text_routes : Array[ExternalTextRoute]
   model_pool : @model_pool.Pool?
@@ -187,6 +188,7 @@ pub fn ApiService::new(
     open_trial_allowed_models: [],
     wifi_trial_maximum_requests: 0L,
     wifi_trial_allowed_models: [],
+    chat_queue: ChatQueue::new(),
     event_trial_router: @event_trial.Router::new(),
     event_text_routes: [],
     model_pool: None,
@@ -310,6 +312,7 @@ pub fn ApiService::with_registry(
     open_trial_allowed_models: [],
     wifi_trial_maximum_requests: 0L,
     wifi_trial_allowed_models: [],
+    chat_queue: ChatQueue::new(),
     event_trial_router: @event_trial.Router::new(),
     event_text_routes: [],
     model_pool: None,
@@ -434,6 +437,7 @@ pub fn ApiService::with_services(
     open_trial_allowed_models: [],
     wifi_trial_maximum_requests: 0L,
     wifi_trial_allowed_models: [],
+    chat_queue: ChatQueue::new(),
     event_trial_router: @event_trial.Router::new(),
     event_text_routes: [],
     model_pool: None,
@@ -560,6 +564,7 @@ pub fn ApiService::with_control_plane(
     open_trial_allowed_models: [],
     wifi_trial_maximum_requests: 0L,
     wifi_trial_allowed_models: [],
+    chat_queue: ChatQueue::new(),
     event_trial_router: @event_trial.Router::new(),
     event_text_routes: [],
     model_pool: None,
@@ -4101,6 +4106,15 @@ async fn ApiService::dispatch_with_transport(
   if path == "/v1/guide-diagnostics/aggregate" {
     return self.handle_guide_aggregate(verb, headers)
   }
+  if path == "/v1/operator/inference-release" {
+    return self.inference_release(verb, headers, body)
+  }
+  if verb == Get && path == "/v1/operator/inference-queue" {
+    if !self.operator_authorized(headers) {
+      return api_error(401, "Unauthenticated", "valid operator authority is required", false)
+    }
+    return json_reply(200, self.chat_queue.operator_snapshot())
+  }
   if path == "/v1/storage-nodes" {
     return self.handle_storage_nodes(verb, headers)
   }
@@ -6374,6 +6388,10 @@ pub async fn ApiService::serve_on(
             false,
           ),
         )
+        return
+      }
+      if private_chat_grant() is Some(grant) && value.model == grant.model {
+        self.serve_private_chat(grant, headers, value, connection)
         return
       }
       if !value.stream.unwrap_or(false) {

@@ -182,6 +182,16 @@ pub async fn ApiService::reconcile_model_services(self : ApiService) -> Unit {
     self.resource_mutex.acquire()
     defer self.resource_mutex.release()
     let assignments = self.store.assignments()
+    let epoch = self.store.controller_epoch()
+    for i, assignment in assignments {
+      if assignment.controller_epoch < epoch {
+        assignments[i] = self.recover_public_assignment_locked(
+          assignment, epoch,
+        ) catch {
+          _ => assignment
+        }
+      }
+    }
     let company_rollouts = store.company_model_rollouts()
     for rollout in company_rollouts {
       if store.service(rollout.service_id) is Some(service) &&
@@ -573,6 +583,7 @@ async fn ApiService::handle_model_services(
   let mut organization : String? = None
   let mut can_manage = false
   let mut actor = ""
+  let mut client_subject = ""
   if customer {
     guard self.portal_store is Some(portal) &&
       self.portal_subject(headers, allow_asserted_subject) is Some(subject) else {
@@ -587,6 +598,7 @@ async fn ApiService::handle_model_services(
     organization = Some(view.membership.organization_id)
     can_manage = view.membership.roles.contains(OrganizationAdministrator)
     actor = "portal:" + subject
+    client_subject = subject
   } else {
     if !self.operator_authorized(headers) {
       return api_error(
@@ -677,14 +689,27 @@ async fn ApiService::handle_model_services(
   }
   if verb == Get && path == prefix {
     return if customer {
-      json_reply(
-        200,
-        Json(
-          [
-            for s in visible => self.model_service_portal_view(s, can_manage)
-          ],
-        ),
-      )
+      let services = [
+        for s in visible => self.model_service_portal_view(s, can_manage)
+      ]
+      if private_chat_grant() is Some(grant) &&
+        grant.allows_subject(
+          tenant.unwrap_or(""),
+          organization.unwrap_or(""),
+          client_subject,
+        ) &&
+        !services.any(s => {
+          s is { "model_alias": String(id), .. } && id == grant.model
+        }) &&
+        self.private_workspace_authorized(
+          grant.tenant_ref,
+          client_subject,
+          @async.now(),
+        ) {
+        let budgets = self.global_settings.request_budgets
+        services.push(grant.serving(budgets.openai_max_output_units).portal_model(budgets.openai_max_input_units.min(budgets.maximum_request_body_bytes)))
+      }
+      json_reply(200, Json(services))
     } else {
       json_reply(
         200,

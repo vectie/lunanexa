@@ -650,6 +650,15 @@ fn forward_request_headers(
     Some(value) => result["Authorization"] = value
     None => ()
   }
+  // Treat the external conversation as a scheduling hint only. Never
+  // forward caller-supplied runtime or identity headers.
+  if request.meth == Post &&
+    canonical_api_path(request.path) == Some("/v1/chat/completions") &&
+    header(request.headers, "X-Conversation-ID") is Some(id) &&
+    !id.is_empty() &&
+    id.length() <= 256 {
+    result["X-Conversation-ID"] = id
+  }
   result
 }
 
@@ -678,10 +687,45 @@ async fn proxy_request(
   for name, value in additional_headers {
     forwarded[name] = value
   }
+  let chat = request.meth == Post &&
+    canonical_api_path(request.path) == Some("/v1/chat/completions")
+  async fn forward() {
+    forward_proxy_body(
+      client, request, forwarded, request_body, connection, no_store, response_cookie,
+      chat,
+    )
+  }
+  if chat {
+    @chatrelay.until_peer_closes(connection, forward)
+  } else {
+    forward()
+  }
+}
+
+///|
+async fn forward_proxy_body(
+  client : @http.Client,
+  request : @http.Request,
+  forwarded : @http.Headers,
+  request_body : Bytes,
+  connection : @http.ServerConnection,
+  no_store : Bool,
+  response_cookie : @http.Cookie?,
+  chat : Bool,
+) -> Unit {
   client.request(request.meth, request.path, extra_headers=forwarded)
   client.write(request_body)
   let response = client.end_request()
   let headers : @http.Headers = Map([])
+  if chat {
+    headers["Connection"] = "close"
+    if header(response.headers, "X-LunaNexa-Queue-Ms") is Some(ms) &&
+      ms.length() <= 10 &&
+      ms.length() > 0 &&
+      ms.iter().all(c => c >= '0' && c <= '9') {
+      headers["X-LunaNexa-Queue-Ms"] = ms
+    }
+  }
   for name in ["Content-Type", "Cache-Control", "ETag", "Content-Range"] {
     match header(response.headers, name) {
       Some(value) if value.length() <= 1024 => headers[name] = value

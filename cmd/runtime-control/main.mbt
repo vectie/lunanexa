@@ -157,6 +157,10 @@ async fn reply(
 
 ///|
 async fn main {
+  if @env.get_env_var("LUNANEXA_RELEASE_DIR") is Some(dir) {
+    release_watch(dir)
+    return
+  }
   let bind = required("LUNANEXA_RUNTIME_CONTROL_BIND")
   let token = @fs.read_file(required("LUNANEXA_RUNTIME_CONTROL_TOKEN_FILE"))
     .text()

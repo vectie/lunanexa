@@ -39,6 +39,8 @@ test "verified ingress identity is available only after transport proof" {
 test "OpenAI bridge declares the actual canonical input size" {
   let budgets = @settings.default_global_admin_settings().request_budgets
   let value : OpenAiChatRequest = {
+    cache_prompt: None,
+    prompt_cache_key: None,
     model: "smoke-model",
     messages: [{ "role": "user", "content": "Reply with OK" }],
     stream: Some(false),
@@ -79,6 +81,8 @@ test "OpenAI bridge does not under-declare an over-budget canonical payload" {
     openai_max_input_units: 4,
   }
   let value : OpenAiChatRequest = {
+    cache_prompt: None,
+    prompt_cache_key: None,
     model: "smoke-model",
     messages: [{ "role": "user", "content": "This exceeds four bytes" }],
     stream: Some(true),

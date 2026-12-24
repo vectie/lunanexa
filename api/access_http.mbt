@@ -20,6 +20,8 @@ priv struct OpenAiChatRequest {
   parallel_tool_calls : Bool?
   temperature : Double?
   top_p : Double?
+  cache_prompt : Bool?
+  prompt_cache_key : String?
   runtime_prefix_cache : Bool?
 }
 
@@ -33,11 +35,20 @@ fn decode_openai_chat(body : String) -> OpenAiChatRequest? {
     for
       field in [
         "stream", "max_tokens", "tools", "tool_choice", "parallel_tool_calls", "temperature",
-        "top_p", "runtime_prefix_cache",
+        "cache_prompt", "prompt_cache_key", "top_p", "runtime_prefix_cache",
       ] {
       if fields.get(field) is Some(Null) {
         fields.remove(field)
       }
+    }
+    // Normalize before budget checks and forwarding. Never silently replace
+    // an explicit completion budget with the runtime's default.
+    if fields.get("max_completion_tokens") is Some(limit) &&
+      limit != Json::null() {
+      if fields.get("max_tokens") is Some(other) && other != limit {
+        return None
+      }
+      fields["max_tokens"] = limit
     }
     @json.from_json(Json::object(fields))
   } catch {
@@ -98,7 +109,7 @@ fn invalid_openai_chat_message(
     return "messages contains \{messages.length()} entries. The limit is \{MaximumOpenAiChatMessages}."
   }
   guard decode_openai_chat(body) is Some(value) else {
-    return "chat parameter has an invalid JSON type: stream and parallel_tool_calls must be booleans, max_tokens an integer, tools an array, temperature and top_p numbers; optional fields may be null"
+    return "chat parameter has an invalid JSON type: stream and parallel_tool_calls must be booleans, max_tokens or max_completion_tokens an integer (both must agree), tools an array, temperature and top_p numbers; optional fields may be null"
   }
   if !valid_openai_request_budget(value, budgets) {
     return "max_tokens must be between 1 and \{budgets.openai_max_output_units}; omit it or use null for the default"
@@ -293,6 +304,7 @@ async fn ApiService::api_key_details(
               preview.tenant_ref,
               credential.allowed_models,
               private_access~,
+              subject=preview.subject_ref,
               company_models=self
                 .company_active_models(
                   preview.tenant_ref,
@@ -722,6 +734,15 @@ async fn ApiService::handle_openai_compatibility(
             })
           }
         }
+      }
+      if details is Some({ authority, allowed_models: Some(allowed), }) &&
+        private_chat_grant() is Some(grant) &&
+        allowed.contains(grant.scope_model(authority)) &&
+        self.grant_active(grant, authority) &&
+        !models.any(item => {
+          item is { "id": String(id), .. } && id == grant.model
+        }) {
+        models.push(grant.serving(self.global_settings.request_budgets.openai_max_output_units).model_description())
       }
       json_reply(200, { "object": "list", "data": Json(models) })
     }

@@ -333,14 +333,22 @@ async fn ApiService::handle_operator_reads(
 async fn ApiService::operator_node_observations(self : ApiService) -> HttpReply {
   let heartbeats = self.store.heartbeats()
   let observed_unix_ms = @async.now()
+  let leaders = gpu_leaders(observed_unix_ms)
   let heartbeat_timeout_ms = self.global_settings.control_timing.heartbeat_timeout_ms
   let snapshot : @operator_read.NodeObservationSnapshot = {
     observed_unix_ms,
+    gpu_alert_revision: if !leaders.is_empty() &&
+      self.notification_store is Some(store) {
+      gpu_alert_revision(store, observed_unix_ms)
+    } else {
+      None
+    },
     heartbeat_timeout_ms,
     nodes: [
       for heartbeat in heartbeats => {
         {
           heartbeat,
+          gpu_leader: leaders.get(heartbeat.node_id),
           observed_state: if heartbeat.state != Retired &&
             @controller.node_unreachable(
               heartbeat.timestamp_unix_ms,

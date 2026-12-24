@@ -784,6 +784,19 @@ pub async fn ApiService::run_notification_reconciler_forever(
   self : ApiService,
   interval_ms : Int32,
 ) -> Unit noraise {
+  @async.with_task_group(group => {
+    group.spawn_bg(allow_failure=false) <| () => { self.run_gpu_monitor() }
+    self.run_notification_checks(interval_ms)
+  }) catch {
+    _ => println("notification background task failed")
+  }
+}
+
+///|
+async fn ApiService::run_notification_checks(
+  self : ApiService,
+  interval_ms : Int32,
+) -> Unit noraise {
   if interval_ms < 1000 || interval_ms > 300000 {
     return
   }

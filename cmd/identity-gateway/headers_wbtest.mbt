@@ -94,6 +94,29 @@ test "scoped model requests accept desktop Fetch metadata without browser sessio
 }
 
 ///|
+test "only chat accepts an external conversation hint and never a worker scope" {
+  let req : @http.Request = {
+    meth: Post,
+    path: "/v1/chat/completions",
+    headers: {
+      "x-conversation-id": "window-a",
+      "X-LunaFlux-Session": "untrusted",
+      "X-LunaFlux-Cache-Scope": "untrusted",
+    },
+  }
+  let forwarded = forward_request_headers(req)
+  assert_eq(forwarded.get("X-Conversation-ID"), Some("window-a"))
+  assert_eq(forwarded.get("X-LunaFlux-Session"), None)
+  assert_eq(forwarded.get("X-LunaFlux-Cache-Scope"), None)
+  assert_eq(
+    forward_request_headers({ ..req, path: "/v1/models", }).get(
+      "X-Conversation-ID",
+    ),
+    None,
+  )
+}
+
+///|
 test "proxy forwards only allowed headers independent of input casing" {
   let request : @http.Request = {
     meth: Get,
