@@ -4711,3 +4711,14 @@ leader still returned HTTP 200. LunaFlux records the isolated results in
 docs/DEEPSEEK_1214_CORE_20261224.md. Reusing a single weight buffer
 reversed the kernel ranking, and profiling changed host submission cost.
 Do not project those isolated numbers onto live request throughput.
+
+## 2026-12-25 · DeepSeek 1214 production pair on opt45
+
+The LunaNexa host release supervisor switched .178/.179 from a788c00e
+to 43bc7256 in about 195 s. [Source and rollback](docs/PRODUCTION_SOURCE.md).
+Both ranks verified RoCE, program and module digests, plus both manifests.
+Keep the separate previous KV directories for rollback. The new pair
+starts cold with 8 lanes, 524288 input tokens and 655360 shared tokens.
+The HB6-only depth 2 experiment lowered register count but increased
+paired Down time for both input lengths. Retain depth 4 for all three.
+See the [paired traces and measurements](https://github.com/vectie/lunaflux/blob/main/docs/DEEPSEEK_1214_HB6_DOWN_20261225.md).

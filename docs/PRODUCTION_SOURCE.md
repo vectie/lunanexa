@@ -1,4 +1,4 @@
-# 2026-12-24 线上源码索引
+# 2026-12-25 线上源码索引
 
 按要修改的组件选择起点。标签记录本次核对时的版本，后续开发继续用 `main`。
 
@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 控制器、发布进程、身份网关 | LunaNexa · `production/control-ef65bad0` | 源码提交 `202a33d3b6`，从各自发布目录恢复，保留原分支基线 |
 | 用户端、管理端 | LunaNexa · `production/portals-20261224` | 从这个版本构建的两个 JS 文件与在服文件逐字节一致 |
-| DeepSeek 1214 双机推理 | LunaFlux · `production/deepseek-1214-a788c00e` | [构建及验证边界](https://github.com/vectie/lunaflux/blob/main/docs/PRODUCTION_SOURCE.md)，源码提交 `85781d4fbb` |
+| DeepSeek 1214 双机推理 | LunaFlux · `production/deepseek-1214-43bc7256` | [构建及验证边界](https://github.com/vectie/lunaflux/blob/main/docs/PRODUCTION_SOURCE.md)，源码提交 `9b354c0ecf`，回滚标签 `production/deepseek-1214-a788c00e` |
 
 在 LunaNexa 仓库执行下列命令，按需创建独立工作目录。用 Vectie 时将 `origin` 换成对应的远端名。
 
