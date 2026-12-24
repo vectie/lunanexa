@@ -148,6 +148,46 @@ async fn cluster(root : String) -> Unit {
   ignore(run(render, [..args, "--node", "unknown"], reject=true))
   let broken = root + "/broken.json"
   let text = @fs.read_file(manifest).text()
+  let agent = root + "/cluster/node-agent-spark-a001-00000001.yaml"
+  let original = @fs.read_file(agent).text()
+  let loopback = "http://127.0.0.1:18080/v1/artifacts"
+  assert_true(original.contains(loopback))
+  assert_false(original.contains("hostAliases:"))
+  let split = root + "/distribution.json"
+  let example = "{\"address\":\"192.0.2.175\",\"tlsName\":\"weights.example.com\"}"
+  let with_route = fn(route : String) {
+    text.replace(old="{", new="{\"modelDistribution\":" + route + ",")
+  }
+  @fs.write_file(split, with_route(example))
+  ignore(run(render, [..args, "--manifest", split]))
+  let pinned = @fs.read_file(agent).text()
+  assert_eq(
+    pinned,
+    original
+    .replace(old=loopback, new="https://weights.example.com/v1/artifacts")
+    .replace(
+      old="serviceAccountName: lunanexa-node",
+      new="serviceAccountName: lunanexa-node\n      hostAliases:\n        - ip: \"192.0.2.175\"\n          hostnames: [\"weights.example.com\"]",
+    ),
+  )
+  for
+    invalid in [
+      "null",
+      "{}",
+      example.replace(old="192.0.2.175", new="127.0.0.1"),
+      example.replace(old="192.0.2.175", new="192.0.2.256"),
+      example.replace(old="weights.example.com", new="http://host:8080"),
+      example.replace(
+        old="weights.example.com",
+        new="lunanexa-control.lunanexa.svc.cluster.local",
+      ),
+    ] {
+    @fs.write_file(split, with_route(invalid))
+    ignore(run(render, [..args, "--manifest", split], reject=true))
+    assert_eq(@fs.read_file(agent).text(), pinned)
+  }
+  ignore(run(render, args))
+  assert_eq(@fs.read_file(agent).text(), original)
   @fs.write_file(
     broken,
     text.replace(old="\"fabricPeer\": \"spark-", new="\"fabricPeer\": \"wrong-"),

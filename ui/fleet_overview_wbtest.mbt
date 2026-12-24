@@ -26,6 +26,7 @@ test "fleet posture requires fresh reservation evidence before showing a candida
     power_watts: 20,
     workloads: 0,
     lease_holder: "",
+    gpu_leader: None,
     active_assignment: "",
     last_seen: "Just now",
   }

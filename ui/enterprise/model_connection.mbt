@@ -2,6 +2,7 @@
 #derive(Eq, FromJson)
 pub(all) struct ClientLimits {
   input_bytes : Int32
+  independent_input_tokens : Int32?
   output_tokens : Int32
   context : Int32
   revision : String?
@@ -11,6 +12,10 @@ pub(all) struct ClientLimits {
 
 ///|
 fn suggested_output(window : Int32?, limits : ClientLimits?) -> Int32 {
+  if limits is Some({ independent_input_tokens: Some(n), output_tokens, .. }) &&
+    n > 0 {
+    return output_tokens.min(32768)
+  }
   let cap = limits.map_or(16384, profile => profile.output_tokens.min(16384))
   match window {
     Some(n) if n > 0 => cap.min((n / 2).max(1))
@@ -19,7 +24,14 @@ fn suggested_output(window : Int32?, limits : ClientLimits?) -> Int32 {
 }
 
 ///|
-fn input_tokens(window : Int32?, output : Int32) -> Int32? {
+fn input_tokens(
+  window : Int32?,
+  output : Int32,
+  limits : ClientLimits?,
+) -> Int32? {
+  if limits is Some({ independent_input_tokens: Some(input), .. }) && input > 0 {
+    return Some(input)
+  }
   window.filter(total => total > output).map(total => total - output)
 }
 
@@ -201,7 +213,8 @@ fn client_settings(
     } else {
       @html.nothing
     },
-    if client == WorkBuddy && input_tokens(window, output) is Some(input) {
+    if client == WorkBuddy &&
+      input_tokens(window, output, limits) is Some(input) {
       model_connection_value(
         locale,
         copy(locale, "Input tokens", "输入 Token"),

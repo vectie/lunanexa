@@ -4,6 +4,9 @@ metadata:
   name: lunanexa-model-source
 spec:
   replicas: 1
+  # One process owns the file-backed queue. Concurrency lives inside it.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: lunanexa-model-source
@@ -30,6 +33,8 @@ spec:
             - name: http
               containerPort: 8090
           env:
+            - name: LUNANEXA_MODEL_SOURCE_WORKERS
+              value: "2"
             - name: LUNANEXA_MODEL_SOURCE_ADDRESS
               value: 0.0.0.0:8090
             - name: LUNANEXA_MODEL_SOURCE_TOKEN

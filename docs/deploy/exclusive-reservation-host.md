@@ -25,6 +25,10 @@ delivery pending/failed. It never falls back to a shared node.
 5. Use the public Operator UI to authorize and reserve the node set. Model
    assignments carry signed reservation ownership. Model and workspace Pods use
    the matching `lunanexa.io/reservation` label and NoSchedule toleration.
+   Keep `lunanexa.io/role=gpu:NoSchedule` on dedicated GPU workers even
+   between reservations. Exclusive workspace Pods tolerate that role only
+   after placement validation and remain pinned to the reserved hostname.
+   Shared workspace Pods must never inherit these tolerations.
 
 NoSchedule keeps ordinary unowned Pods from being scheduled. It does not evict
 existing Pods or constrain a cluster administrator. Do not give tenants direct

@@ -30,7 +30,8 @@ async fn ApiService::event_trial_ready_nodes(
     self.scheduler is Some(scheduler) &&
     self.registry is Some(registry) &&
     registry.scheduling_target(
-      policy.allowed_models[0], TextGenerate,
+      policy.allowed_models[0],
+      TextGenerate,
       adapter_image=self.runtime.image_digest(),
       lunaflux=self.runtime.uses_signed_lunaflux(),
     )
@@ -67,7 +68,10 @@ async fn ApiService::event_trial_ready_nodes(
       assignments.any(a => {
         a.node_id == heartbeat.node_id &&
         self.runtime.allows_managed_assignment(
-          a, policy.allowed_models[0], heartbeat, flux_epoch,
+          a,
+          policy.allowed_models[0],
+          heartbeat,
+          flux_epoch,
         ) &&
         a.artifact.digest == target.model.artifact.digest &&
         a.runtime.name == target.runtime.name &&
@@ -79,7 +83,9 @@ async fn ApiService::event_trial_ready_nodes(
       let node = self.managed_scheduler_node(heartbeat, now)
       if node.state == Active &&
         self.runtime.allows_managed_target(
-          target.runtime, policy.allowed_models[0], node.architecture,
+          target.runtime,
+          policy.allowed_models[0],
+          node.architecture,
         ) &&
         target.model.compatible_architectures.contains(node.architecture) &&
         node.memory_free_mib >= target.model.minimum_memory_mib &&

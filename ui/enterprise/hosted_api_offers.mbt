@@ -252,6 +252,7 @@ fn hosted_model_detail(
   let client = state.model_desk.client
   let limits : ClientLimits = {
     input_bytes: offer.maximum_input_bytes,
+    independent_input_tokens: None,
     output_tokens: offer.maximum_output_tokens,
     context: 0,
     tools: None,

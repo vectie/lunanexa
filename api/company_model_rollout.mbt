@@ -346,11 +346,18 @@ async fn ApiService::attested_text_assignment_route(
   let (adapter, origin) = if assignment.runtime.name == "lunaflux" {
     guard self.runtime.matches_lunaflux_endpoint(endpoint) &&
       self.runtime.allows_managed_assignment(
-        assignment, model, heartbeat, self.store.controller_epoch(),
-      ) else { return None }
+        assignment,
+        model,
+        heartbeat,
+        self.store.controller_epoch(),
+      ) else {
+      return None
+    }
     (self.runtime, "https://\{endpoint.address}:\{endpoint.port}")
   } else {
-    if self.runtime.uses_signed_lunaflux() { return None }
+    if self.runtime.uses_signed_lunaflux() {
+      return None
+    }
     (
       @runtimes.OpenAiTextRuntime::attested_chat(
         policy, endpoint, assignment, model, now,
@@ -545,10 +552,14 @@ async fn ApiService::company_model_verify(
     output_format: "text",
     trace_token: candidate.assignment_id,
   }
-  let node = if route.runtime.uses_direct_node_routing() { route.node_id } else { "" }
-  let result = @async.with_timeout(30000, () =>
-    route.runtime.invoke_at(request, node),
-  )
+  let node = if route.runtime.uses_direct_node_routing() {
+    route.node_id
+  } else {
+    ""
+  }
+  let result = @async.with_timeout(30000, () => {
+    route.runtime.invoke_at(request, node)
+  })
   guard result.artifact_digest == candidate.artifact_digest &&
     verified_candidate_output(result.output) else {
     raise Failure("candidate answer incomplete or incorrect")

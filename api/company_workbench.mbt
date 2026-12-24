@@ -69,7 +69,8 @@ async fn ApiService::company_workbench_model_memory(
     Some(registry) =>
       registry
       .scheduling_target(
-        model_alias, TextGenerate,
+        model_alias,
+        TextGenerate,
         adapter_image=self.runtime.image_digest(),
         lunaflux=self.runtime.uses_signed_lunaflux(),
       )

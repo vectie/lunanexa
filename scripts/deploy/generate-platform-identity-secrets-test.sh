@@ -19,7 +19,7 @@ manifest=$test_directory/platform-secrets.yaml
 "$repo_root/scripts/deploy/generate-platform-identity-secrets.sh" \
   "$manifest" "$input_directory" lunanexa lunanexa-identity >/dev/null
 test -f "$manifest"
-test "$(stat -f '%Lp' "$manifest" 2>/dev/null || stat -c '%a' "$manifest")" = 600
+test "$(stat -c '%a' "$manifest" 2>/dev/null || stat -f '%Lp' "$manifest")" = 600
 test "$(rg -c '^kind: Secret$' "$manifest")" -eq 3
 for expected in \
   'namespace: lunanexa' \

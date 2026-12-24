@@ -1,8 +1,8 @@
 ///|
 priv struct StreamFixture {
- restore : () -> Unit
- log : @js.Value
- mut requests : Int
+  restore : () -> Unit
+  log : @js.Value
+  mut requests : Int32
 }
 
 ///|

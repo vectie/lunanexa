@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh the download pod's route receipt
+
+[Timer]
+OnActiveSec=1s
+OnUnitInactiveSec=10s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

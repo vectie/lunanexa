@@ -4,6 +4,7 @@ import {
   "moonbitlang/async@0.22.11/fs",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
+  "moonbitlang/core/string",
 }
 ----
 
@@ -32,6 +33,52 @@ fn need(row : Json, key : String) -> String raise {
     fail("Missing or invalid " + key)
   }
   value
+}
+
+///|
+// The model store can share a physical server with the controller. Only pin
+// its dedicated TLS name. Never repoint cluster DNS or the control proxy.
+fn artifact_route(cluster : Json) -> (String, String) raise {
+  guard cluster is Object(fields) else { fail("Expected cluster manifest") }
+  guard fields.get("modelDistribution") is Some(route) else {
+    return ("http://127.0.0.1:18080/v1/artifacts", "")
+  }
+  let ip = need(route, "address")
+  let octets = ip.split(".").to_array()
+  guard octets.length() == 4 else { fail("Expected distribution IPv4") }
+  for octet in octets {
+    let value = @string.parse_int(octet) catch { _ => -1 }
+    guard value >= 0 && value <= 255 && value.to_string() == octet.to_owned() else {
+      fail("Invalid distribution IPv4")
+    }
+  }
+  let second = @string.parse_int(octets[1])
+  guard ip.has_prefix("10.") ||
+    ip.has_prefix("192.168.") ||
+    (ip.has_prefix("172.") && second >= 16 && second <= 31) ||
+    ip.has_prefix("192.0.2.") else {
+    fail("Expected private distribution IPv4")
+  }
+  let host = need(route, "tlsName")
+  guard host.length() <= 253 &&
+    host.contains(".") &&
+    !host.has_suffix(".cluster.local") &&
+    !host.has_suffix(".localhost") &&
+    host.split(".").last().unwrap().to_owned().all(c => c is ('a'..<='z')) else {
+    fail("Expected dedicated artifact TLS hostname")
+  }
+  for part in host.split(".") {
+    let label = part.to_owned()
+    guard label != "" &&
+      label.length() <= 63 &&
+      !label.has_prefix("-") &&
+      !label.has_suffix("-") &&
+      label.all(c => c is ('a'..<='z' | '0'..<='9' | '-')) else {
+      fail("Invalid artifact TLS hostname")
+    }
+  }
+  let host_alias = "\n      hostAliases:\n        - ip: \"\{ip}\"\n          hostnames: [\"\{host}\"]"
+  ("https://\{host}/v1/artifacts", host_alias)
 }
 
 ///|
@@ -230,6 +277,7 @@ async fn main {
     fail("Missing runtime or images")
   }
   let nodes = checked_nodes(cluster)
+  let (artifact_endpoint, artifact_alias) = artifact_route(cluster)
   let measured : Map[String, Array[String]] = Map([])
   for entry in options.get("--runtime-names").unwrap_or("").split(",") {
     if entry == "" {
@@ -250,10 +298,20 @@ async fn main {
   let ns = need(cluster, "namespace")
   let agent = @fs.read_file(dir + "/node-agent.yaml.tmpl").text()
   let rbac = @fs.read_file(dir + "/../node-kubernetes-rbac.yaml").text()
+  // Match runtime_data: device-plugin workloads create no claim templates.
+  let claim_rule =
+    #|  - apiGroups: [resource.k8s.io]
+    #|    resources: [resourceclaimtemplates]
+    #|    verbs: [create, get, delete]
   let files : Map[String, String] = Map([])
   files["rbac.yaml"] = template(rbac, {
     "NAMESPACE": ns,
     "RUNTIME_NAMESPACE": need(runtime, "namespace"),
+    "DRA_RULE": if text(runtime, "devicePluginResource", "") == "" {
+      claim_rule
+    } else {
+      ""
+    },
   })
   let mut count = 0
   for node in nodes {
@@ -266,6 +324,8 @@ async fn main {
       "NAMESPACE": ns,
       "NODE_ID": id,
       "NODE_IMAGE": need(images, "node"),
+      "ARTIFACT_ENDPOINT": artifact_endpoint,
+      "ARTIFACT_HOST_ALIAS": artifact_alias,
       "SECRET_NAME": "lunanexa-node-agent-material-" + id,
       "INVENTORY_CM": "lunanexa-node-inventory-" + id,
       "RUNTIME_CM": "lunanexa-node-runtime-" + id,

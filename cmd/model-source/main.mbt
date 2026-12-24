@@ -196,7 +196,9 @@ async fn run_import(
   let destination = "\{model_root}/models/modelscope/\{operation.import_id}"
   let mut latest = operation
   let completed = try {
-    let tree = client.tree(operation.model_id, operation.revision)
+    let tree = client.tree(operation.model_id, operation.revision, cancelled=() => {
+      import_cancelled(store, operation.import_id)
+    })
     let mut total = 0L
     for file in tree.files {
       if file.size > maximum_import_bytes - total {
@@ -208,65 +210,46 @@ async fn run_import(
       raise @modelsource.ModelSourceError::ArtifactTooLarge
     }
     ensure_directory(staging, 0o700)
-    latest = {
-      ..operation,
-      files_total: tree.files.length(),
-      files_completed: 0,
-      bytes_total: total,
-      bytes_completed: 0L,
-      manifest_digest: "",
-      artifact_uri: "",
-      error_code: "",
-      cancel_requested: false,
-      updated_unix_ms: @async.now(),
-    }
-    ignore(store.replace(latest))
-    for file in tree.files {
-      guard store.get(operation.import_id) is Some(observed) else {
-        raise @modelsource.ModelSourceError::ImportNotFound
-      }
-      if observed.cancel_requested {
-        raise @modelsource.ModelSourceError::ImportCancelled
-      }
-      let path = "\{staging}/\{file.path}"
-      ensure_directory(parent_path(path), 0o700)
-      let mut unsaved_progress = 0L
-      client.download_file(
-        operation.model_id,
-        tree.revision,
-        file,
-        path,
-        delta => {
-          latest = {
-            ..latest,
-            bytes_completed: latest.bytes_completed + delta,
-            updated_unix_ms: @async.now(),
+    let mut saved_bytes = -1L
+    client.download_tree(
+      operation.model_id,
+      tree,
+      staging,
+      (bytes, verified) => {
+        // Persist the initial staged length, each verified file, and at
+        // most one network checkpoint per 64 MiB between those events.
+        let checkpoint = saved_bytes < 0L ||
+          verified != latest.files_completed ||
+          bytes == total ||
+          bytes < latest.bytes_completed ||
+          bytes - saved_bytes >= 67108864L
+        latest = {
+          ..latest,
+          state: if bytes == total {
+            Verifying
+          } else {
+            Downloading
+          },
+          files_total: tree.files.length(),
+          files_completed: verified,
+          bytes_total: total,
+          bytes_completed: bytes,
+          manifest_digest: "",
+          artifact_uri: "",
+          error_code: "",
+          updated_unix_ms: @async.now(),
+        }
+        if checkpoint {
+          saved_bytes = bytes
+          if store.replace(latest).cancel_requested {
+            raise @modelsource.ModelSourceError::ImportCancelled
           }
-          unsaved_progress += delta
-          if unsaved_progress >= 67108864L {
-            guard store.get(operation.import_id) is Some(progress_state) else {
-              raise @modelsource.ModelSourceError::ImportNotFound
-            }
-            if progress_state.cancel_requested {
-              raise @modelsource.ModelSourceError::ImportCancelled
-            }
-            ignore(store.replace(latest))
-            unsaved_progress = 0L
-          }
-        },
-        () => {
-          match store.get(operation.import_id) {
-            Some(value) => value.cancel_requested
-            None => true
-          }
-        },
-      )
-      latest = {
-        ..latest,
-        files_completed: latest.files_completed + 1,
-        updated_unix_ms: @async.now(),
-      }
-      ignore(store.replace(latest))
+        }
+      },
+      () => import_cancelled(store, operation.import_id),
+    )
+    if import_cancelled(store, operation.import_id) {
+      raise @modelsource.ModelSourceError::ImportCancelled
     }
     let manifest_text = source_manifest(operation, tree)
     @fs.write_file(
@@ -335,7 +318,9 @@ async fn run_local_registration(
     if !@fs.exists(directory) {
       raise @modelsource.ModelSourceError::FilesystemRejected
     }
-    let upstream_tree = client.tree(operation.model_id, operation.revision)
+    let upstream_tree = client.tree(operation.model_id, operation.revision, cancelled=() => {
+      import_cancelled(store, operation.import_id)
+    })
     let tree = if operation.component == "" {
       upstream_tree
     } else {
@@ -678,6 +663,17 @@ async fn local_directory_listing(
 }
 
 ///|
+async fn import_cancelled(
+  store : @modelsource.FileImportStore,
+  id : String,
+) -> Bool {
+  match store.get(id) {
+    Some(value) => value.cancel_requested
+    None => true
+  }
+}
+
+///|
 async fn worker_loop(
   store : @modelsource.FileImportStore,
   client : @modelsource.ModelScopeClient,
@@ -866,13 +862,21 @@ async fn main {
   }
   ensure_directory(model_root, 0o750)
   ensure_directory(state_root, 0o700)
+  let workers = @env.get_env_var("LUNANEXA_MODEL_SOURCE_WORKERS").map_or(2, value => {
+    @string.parse_int(value)
+  })
+  guard workers >= 1 && workers <= 16 else {
+    fail("LUNANEXA_MODEL_SOURCE_WORKERS must be between 1 and 16")
+  }
   let store = @modelsource.FileImportStore::open(
     "\{state_root}/modelsource-imports.json",
   )
   let client = @modelsource.ModelScopeClient::new()
   @async.with_task_group <| group => {
-    group.spawn_bg(allow_failure=false) <| () => {
-      worker_loop(store, client, model_root, maximum_import_bytes)
+    for _ in 0..<workers {
+      group.spawn_bg(allow_failure=false) <| () => {
+        worker_loop(store, client, model_root, maximum_import_bytes)
+      }
     }
     group.spawn_bg(allow_failure=false) <| () => {
       serve(address, token, store, client, model_root)

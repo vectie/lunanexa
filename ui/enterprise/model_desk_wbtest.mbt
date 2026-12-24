@@ -3,6 +3,7 @@ fn desk_fixture() -> EnterpriseState {
   let base = demo_state()
   let profile : ClientLimits = {
     input_bytes: 4194304,
+    independent_input_tokens: None,
     output_tokens: 32768,
     context: 524288,
     revision: Some("1111111111111111"),

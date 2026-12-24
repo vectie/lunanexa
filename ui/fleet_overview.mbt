@@ -243,6 +243,20 @@ fn fleet_node_card(
         @html.dt(localized(state.locale, "GPU load", "GPU 负载")),
         @html.dd(utilization),
       ]),
+      if node.gpu_leader is Some(top) && !node.accelerators.is_empty() {
+        @html.div([
+          @html.dt(
+            localized(
+              state.locale,
+              "Largest GPU service by memory",
+              "显存占用最高的服务",
+            ),
+          ),
+          @html.dd(gpu_leader_text(state.locale, top, current)),
+        ])
+      } else {
+        @html.nothing
+      },
       @html.div([
         @html.dt(localized(state.locale, "Last heartbeat", "最近心跳")),
         @html.dd(

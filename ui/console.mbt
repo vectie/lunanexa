@@ -1,10 +1,39 @@
 ///|
 #derive(Debug, Eq, ToJson, FromJson)
+pub(all) struct RuntimeRelease {
+  current : String
+  alternate : String
+  operation : String
+  phase : String
+  nodes : String
+  context_tokens : Int32
+  lanes : Int32
+  shared_kv : Bool
+  updated : UInt64
+}
+
+///|
+#derive(Debug, Eq, ToJson, FromJson)
+pub(all) struct InferenceQueue {
+  release : RuntimeRelease?
+  active : Int32
+  waiting : Int32
+  estimated_prefill_ms : Int64?
+  last_first_ms : Int64?
+  cache_retained_mib : Int32?
+  cache_limit_mib : Int32?
+  cache_saved_seconds : Int32?
+  cache_reuse_pct : Int32?
+}
+
+///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct OverviewMetrics {
   active_nodes : Int32
   total_nodes : Int32
   active_models : Int32
   queue_depth : Int32
+  inference_queue : InferenceQueue?
   alerts : Int32
   recent_changes : Int32
 }
@@ -25,6 +54,7 @@ pub extend OverviewMetrics with FromJson::{from_json}
 #derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct NodeRow {
   node_id : String
+  gpu_leader : @operator_read.GpuLeader?
   state : @contracts.NodeState
   architecture : String
   usage_pool : String
@@ -1530,6 +1560,7 @@ pub extend AuditRow with FromJson::{from_json}
 #derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct NotificationRow {
   notification_id : String
+  gpu_detail : String?
   code : String
   severity : @notifications.NotificationSeverity
   lifecycle : @notifications.NotificationLifecycle
@@ -2138,6 +2169,7 @@ pub(all) struct ConsoleState {
   policies : PolicySummary
   audit : Array[AuditRow]
   notifications : Array[NotificationRow]
+  gpu_alert_revision : String?
   notification_deliveries : Array[NotificationDeliveryRow]?
   accounts : Array[AccountView]
   trial_summary : TrialSummary?
@@ -2253,6 +2285,7 @@ pub(all) enum ConsoleMessage {
   Refresh
   RetryPageRead
   RetryNotificationDeliveries
+  ChangeRuntimeRelease(RuntimeRelease)
   RefreshModelServices
   ChangeHostedApiOfferState(@commercial.HostedApiOffer)
   SupplierCostChanged(@commercial.HostedCharges, String)
@@ -2388,6 +2421,7 @@ pub fn default_state() -> ConsoleState {
       total_nodes: 0,
       active_models: 0,
       queue_depth: 0,
+      inference_queue: None,
       alerts: 0,
       recent_changes: 0,
     },
@@ -2411,6 +2445,7 @@ pub fn default_state() -> ConsoleState {
     },
     audit: [],
     notifications: [],
+    gpu_alert_revision: None,
     notification_deliveries: Some([]),
     accounts: [],
     trial_summary: None,
@@ -2652,6 +2687,7 @@ pub fn demo_state() -> ConsoleState {
       power_watts: 76,
       workloads: 1,
       lease_holder: "org-northstar · alice",
+      gpu_leader: None,
       active_assignment: "deployment-qwen-eval",
       last_seen: "≤ 1 s",
     },
@@ -2672,6 +2708,7 @@ pub fn demo_state() -> ConsoleState {
       power_watts: 89,
       workloads: 1,
       lease_holder: "org-acme · bob",
+      gpu_leader: None,
       active_assignment: "deployment-vision-review",
       last_seen: "≤ 1 s",
     },
@@ -2692,6 +2729,7 @@ pub fn demo_state() -> ConsoleState {
       power_watts: 42,
       workloads: 0,
       lease_holder: "",
+      gpu_leader: None,
       active_assignment: "",
       last_seen: "3 s",
     },
@@ -2712,6 +2750,7 @@ pub fn demo_state() -> ConsoleState {
       power_watts: 39,
       workloads: 0,
       lease_holder: "",
+      gpu_leader: None,
       active_assignment: "",
       last_seen: "5 s",
     },
@@ -2882,6 +2921,7 @@ pub fn demo_state() -> ConsoleState {
       total_nodes: 4,
       active_models: 9,
       queue_depth: 1,
+      inference_queue: None,
       alerts: 0,
       recent_changes: 6,
     },
@@ -2977,6 +3017,7 @@ pub fn demo_state() -> ConsoleState {
       },
     ],
     notifications: [],
+    gpu_alert_revision: None,
     notification_deliveries: Some([]),
     trial_summary: None,
     event_trial: empty_event_trial_panel(),
@@ -3699,6 +3740,102 @@ fn readiness_blocker_label(locale : @i18n.Locale, code : String) -> String {
 }
 
 ///|
+/// Queue length includes both schedulers. The engine's estimate covers
+/// outstanding input work only. It cannot predict a turn's completion.
+fn queue_stat(state : ConsoleState) -> @rabbita.Html {
+  let locale = state.locale
+  let scheduled = state.overview.queue_depth
+  guard !state.cluster_snapshot_stale &&
+    state.overview.inference_queue is Some(q) else {
+    return stat(
+      localized(locale, "Scheduled queue", "调度排队"),
+      scheduled.to_string(),
+      localized(
+        locale, "Inference queue unavailable", "推理队列暂无数据",
+      ),
+      "neutral",
+    )
+  }
+  let total = scheduled + q.waiting
+  let detail = if q.waiting > 0 && q.estimated_prefill_ms is Some(ms) && ms > 0L {
+    let seconds = (ms + 999L) / 1000L
+    localized(
+      locale,
+      "Inference \{q.waiting} · prefill ≈\{seconds}s",
+      "推理 \{q.waiting} · 输入约 \{seconds} 秒",
+    )
+  } else if q.waiting > 0 {
+    localized(
+      locale,
+      "Inference \{q.waiting} · active \{q.active}",
+      "推理 \{q.waiting} · 运行 \{q.active}",
+    )
+  } else if q.active > 0 {
+    localized(
+      locale,
+      "Active inferences \{q.active}",
+      "推理运行中 \{q.active}",
+    )
+  } else {
+    ""
+  }
+  @html.div(
+    class=if total == 0 { "stat stat-ok" } else { "stat stat-neutral" },
+    [
+      @html.dt(localized(locale, "Queued requests", "排队请求")),
+      @html.dd(total.to_string()),
+      if detail.is_empty() {
+        @html.nothing
+      } else {
+        @html.dd(class="queue-detail", detail)
+      },
+      if q.cache_reuse_pct is Some(pct) &&
+        q.cache_retained_mib is Some(mib) &&
+        q.cache_limit_mib is Some(limit) {
+        @html.dd(class="queue-detail", [
+          @html.details([
+            @html.summary(
+              localized(locale, "Token reuse \{pct}%", "输入复用 \{pct}%"),
+            ),
+            @html.div(
+              localized(
+                locale,
+                "Cache budget \{mib} / \{limit} MiB per node",
+                "每机缓存预算 \{mib} / \{limit} MiB",
+              ),
+            ),
+            if q.cache_saved_seconds is Some(saved) && saved > 0 {
+              @html.div(
+                localized(
+                  locale,
+                  "Prefill saved ≈\{saved}s",
+                  "预填充约节省 \{saved} 秒",
+                ),
+              )
+            } else {
+              @html.nothing
+            },
+            if q.last_first_ms is Some(ms) {
+              @html.div(
+                localized(
+                  locale,
+                  "Latest stream start \{ms} ms",
+                  "最近首包 \{ms} 毫秒",
+                ),
+              )
+            } else {
+              @html.nothing
+            },
+          ]),
+        ])
+      } else {
+        @html.nothing
+      },
+    ],
+  )
+}
+
+///|
 fn overview_view(
   state : ConsoleState,
   emit : @rabbita.Emit[ConsoleMessage]?,
@@ -3808,16 +3945,7 @@ fn overview_view(
         ),
         "neutral",
       ),
-      stat(
-        localized(state.locale, "Queued requests", "排队请求"),
-        state.overview.queue_depth.to_string(),
-        localized(state.locale, "Awaiting admission", "等待准入"),
-        if state.overview.queue_depth == 0 {
-          "ok"
-        } else {
-          "neutral"
-        },
-      ),
+      queue_stat(state),
       stat(
         localized(state.locale, "Open alerts", "未解决告警"),
         state.overview.alerts.to_string(),
@@ -3837,6 +3965,7 @@ fn overview_view(
         },
       ),
     ]),
+    runtime_release_view(state, emit),
     fleet_overview(state, now_unix_ms, emit),
     @html.section(
       class="readiness-panel",
@@ -6809,6 +6938,23 @@ fn memory_gib(mib : Int32) -> String {
 }
 
 ///|
+fn gpu_leader_text(
+  locale : @i18n.Locale,
+  value : @operator_read.GpuLeader,
+  current : Bool,
+) -> String {
+  if !current ||
+    !value.available ||
+    (value.memory_mib < 0 && value.service != "") {
+    localized(locale, "Unavailable", "暂无数据")
+  } else if value.service == "" {
+    localized(locale, "No GPU service", "无 GPU 服务")
+  } else {
+    value.service + " · " + memory_gib(value.memory_mib)
+  }
+}
+
+///|
 fn node_item(
   locale : @i18n.Locale,
   node : NodeRow,
@@ -6902,6 +7048,16 @@ fn node_item(
       @html.div(class="node-summary-cell", [
         @html.span(localized(locale, "GPU utilization", "GPU 利用率")),
         @html.strong(gpu_text),
+        if node.gpu_leader is Some(top) && !node.accelerators.is_empty() {
+          @html.small(
+            localized(
+              locale, "Largest by GPU memory · ", "显存占用最高 · ",
+            ) +
+            gpu_leader_text(locale, top, current),
+          )
+        } else {
+          @html.nothing
+        },
       ]),
       @html.div(class="node-summary-cell node-lease-summary", [
         @html.span(localized(locale, "Resource ownership", "资源归属")),
@@ -7057,6 +7213,18 @@ fn node_item(
           ),
           @html.dd(class="mono", active_assignment),
         ]),
+        if node.gpu_leader is Some(top) && !node.accelerators.is_empty() {
+          @html.div([
+            @html.dt(
+              localized(
+                locale, "Largest GPU service by memory", "显存占用最高的服务",
+              ),
+            ),
+            @html.dd(gpu_leader_text(locale, top, current)),
+          ])
+        } else {
+          @html.nothing
+        },
         @html.div([
           @html.dt(
             localized(
@@ -10307,8 +10475,39 @@ fn requests_view(
 }
 
 ///|
+fn latest_gpu_alert(
+  rows : Array[NotificationRow],
+  now : Int64,
+) -> NotificationRow? {
+  let mut latest = None
+  for row in rows {
+    if row.code.has_prefix("Gpu") &&
+      row.lifecycle == Unread &&
+      row.silenced_until_unix_ms.map_or(true, until => until <= now) &&
+      latest.map_or(true, (r : NotificationRow) => {
+        row.created_unix_ms >= r.created_unix_ms
+      }) {
+      latest = Some(row)
+    }
+  }
+  latest
+}
+
+///|
 fn alert_code_label(locale : @i18n.Locale, code : String) -> String {
   match code {
+    "GpuNonServingProcess" =>
+      localized(
+        locale, "GPU process outside approved services", "非白名单进程使用 GPU",
+      )
+    "GpuMonitorUnavailable" =>
+      localized(locale, "GPU monitoring interrupted", "GPU 监测中断")
+    "GpuClientUnverified" =>
+      localized(locale, "Unverified GPU process", "GPU 进程身份未核实")
+    "GpuExecutableChanged" =>
+      localized(
+        locale, "GPU executable changed", "GPU 可执行文件已变更",
+      )
     "NodeUnreachable" =>
       localized(locale, "Node heartbeat is stale", "节点心跳已超时")
     "DeliveryAttemptLimit" =>
@@ -10539,9 +10738,16 @@ fn alert_row(
   @html.tr([
     @html.td([
       @html.strong(alert_code_label(state.locale, row.code)),
+      if row.gpu_detail is Some(detail) {
+        @html.div(class="mono", detail)
+      } else {
+        @html.nothing
+      },
       @html.span(
         class="mono secondary",
-        if row.node_ref == "" {
+        if row.code.has_prefix("Gpu") && row.node_ref != "" {
+          row.node_ref
+        } else if row.node_ref == "" {
           row.notification_id
         } else {
           "\{row.node_ref} · \{row.notification_id}"
@@ -12877,6 +13083,7 @@ fn console_styles() -> String {
     #|.stat { padding: .95rem 1rem; overflow-wrap: anywhere; }
     #|.stat-warning dd { color: var(--warning); }
     #|.stat-danger dd { color: var(--danger); }
+    #|.stat dd.queue-detail { margin: 0; font-size: .75rem; font-weight: 500; letter-spacing: 0; color: var(--muted); line-height: 1.3; }
     #|.stat dt { color: var(--muted); font-size: .72rem; font-weight: 650; }
     #|.stat dd { margin: .3rem 0 .15rem; font-size: 1.375rem; font-weight: 720; line-height: 1.15; letter-spacing: -.035em; }
     #|.readiness-panel { display: grid; grid-template-columns: minmax(18rem, .85fr) minmax(24rem, 1.15fr); gap: 1.5rem; margin-top: 1rem; padding: 1.25rem 1.35rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--surface); box-shadow: var(--shadow-sm); }
@@ -13555,6 +13762,23 @@ fn console_view(
       ]),
       @html.main_(id="main", class="workspace-main", [
         task_header(state, emit),
+        if state.operator_authenticated &&
+          state.route != Alerts &&
+          latest_gpu_alert(state.notifications, now_unix_ms) is Some(gpu) {
+          @html.div(attrs=@html.Attrs::build().role("alert"), [
+            @html.button(
+              type_="button",
+              class="alert-summary has-alerts",
+              on_click=command(emit, Navigate(Alerts)),
+              alert_code_label(state.locale, gpu.code) +
+              " · " +
+              gpu.node_ref +
+              gpu.gpu_detail.map_or("", d => " · " + d),
+            ),
+          ])
+        } else {
+          @html.nothing
+        },
         access_context_view(state, emit, page_read_state is Ready),
         if state.loading {
           @html.p(

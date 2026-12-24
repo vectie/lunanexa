@@ -110,6 +110,41 @@ test "exclusive ComfyUI uses reserved node and retains stable customer volume" {
   let legacy = host.resources(id, grant)
   let assigned = host.resources(id, grant, placement=exclusive_fixture())
   assert_eq(legacy[1], assigned[1])
+  assert_false(legacy[4].1.stringify().contains("lunanexa.io/role"))
+  guard assigned[4].1
+    is {
+      "spec": {
+        "template": {
+          "spec": {
+            "nodeSelector": {
+              "kubernetes.io/hostname": String("spark-25e2"),
+              ..
+            },
+            "tolerations": Array(tolerations),
+            ..
+          },
+          ..
+        },
+        ..
+      },
+      ..
+    } else {
+    fail("exclusive workspace must stay on the reserved node")
+  }
+  assert_eq(Json(tolerations), [
+    {
+      "key": "lunanexa.io/reservation",
+      "operator": "Equal",
+      "value": "reservation-123",
+      "effect": "NoSchedule",
+    },
+    {
+      "key": "lunanexa.io/role",
+      "operator": "Equal",
+      "value": "gpu",
+      "effect": "NoSchedule",
+    },
+  ])
   let workload = assigned[4].1.stringify()
   assert_true(workload.contains("spark-25e2"))
   assert_true(workload.contains("reservation-123"))

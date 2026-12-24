@@ -27,7 +27,7 @@ fn model_connection_import_json(
     "model": model,
     "max_output_tokens": max_output_tokens,
   }
-  if input_tokens(window, max_output_tokens) is Some(input) {
+  if input_tokens(window, max_output_tokens, limits) is Some(input) {
     fields["max_input_tokens"] = Json(input)
   }
   if limits is Some(profile) {

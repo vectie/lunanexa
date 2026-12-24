@@ -1,5 +1,380 @@
 # Product simplification - 2026-11-04
 
+## 2026-12-24 · 线上版本的源码定位
+
+[检出指令与校验范围](docs/PRODUCTION_SOURCE.md)。控制器、发布进程及身份网关有独立的构建目录。
+只看最近一次提交会遗漏仍在服的旧分支。按组件核对源码和部署文件，两个门户的 JS 均与重建结果一致。
+控制器等三个原生服务用独立标签保留，后续改动留在 main。这里只同步源码，不切换服务。
+
+## 2026-12-24 · opt25 远端版与企业在服版对照
+
+[三版单轮七阶段对照](../lunaflux/docs/DEEPSEEK_1214_OPT25_20261224.md)。
+正式程序与远端父提交不同。保留本地改动，在独立工作区拉取 `b2f5d3057`。
+带 CUPTI 的同题速度为前版 87.43、opt25 87.03、在服 108.26 token/s。
+远端仍是 LFV8、最高输出 16K，不要直接覆盖 LFV9。15:09 确认双机恢复
+`a788c00e`，8 路、512K、共享 KV、最高输出 128K，管理端就绪，
+公网普通和流式响应均正确。仅切换 .178/.179 的诊断进程，未调整 .177。
+
+## 2026-12-24 · DeepSeek 双机控制通道按步复用，正式上线
+
+[发布、回滚与公网验收](docs/DEEPSEEK_1214_OUTPUT_20261224.md)。
+14:38 管理端显示 .178/.179 在服 `a788c00e`，可回滚 `133ed3e0`。未动 .177。
+保留 8 路、512K、共享 KV。LFV9 要求成组升级。每次神经草稿和验证成对完成，
+会话写回 HTTP 时释放双机通道。不同会话实测 8 路同时解码，取消一路后补位首字
+600 ms，其余 7 路均完整正确。同会话两条顺序输出。长流期间短问答与工具请求先完成。
+单流计数题从 99.91 升至 112.56 token/s。四位数起点与重复占位文本算术题
+出现答案偏差，记录已单列，不作为正确性通过。仅凭连接数或排队归零不能判断并发成功。
+
+## 2026-12-24 · DeepSeek 权重解码、系数融合与 KV 分块
+
+[双机单轮记录与源码对照](../lunaflux/docs/DEEPSEEK_1214_NOP_20261224.md)。
+同一通信位置，融合后混合系数 4.286 → 2.272 ms，整步 52.818 → 51.339 ms。
+最快 115.10 token/s，距 TensorFold 历史同题 7.382 ms/步。系数内核剩余差额
+大多与通信重叠，不能当作等额的端到端潜力。Gate/Up 改动只省 0.014 ms，
+KV 分块含归并省 0.598 ms。三项全开未胜出。7 组输出一致，实验未转正式。
+.178/.179 已恢复原程序，状态 HTTP 200、8 槽、512K 和共享 KV。未动 .177。
+
+## 2026-12-24 · DeepSeek 四路 K 分块、通信重叠及草稿缩减
+
+[LunaFlux 单轮对照及两卡计时](../lunaflux/docs/DEEPSEEK_1214_KLM_20261224.md)。
+本轮最快为 M 单开，112.43 token/s，距 TensorFold 历史同题 8.599 ms/步。
+K 的 Gate/Up 省 0.494 ms，但累加结果有变化。L 挤掉已有的算术重叠，
+通信和残差合计增加 1.137 ms。M 选词省 0.103 ms。候选宽度可改变验证步形状，
+五行验证不能误计为草稿。合并没有刷新上轮最快纪录。未发布，.178/.179
+已恢复原版，状态 200。未调整 .177。
+
+## 2026-12-24 · DeepSeek 双机通信、Gate/Up、草稿
+
+[LunaFlux 逐项实测及 TensorFold 对照](../lunaflux/docs/DEEPSEEK_1214_TRI_20261224.md)。
+在 .178/.179 同一隔离进程内各跑同题一轮。合并从 59.580 降至 52.454 ms/步，
+距 TensorFold 历史同题还差 8.496 ms/步。短指令改走 RoCE 后，独立通信合计省
+2.845 ms/步。Gate/Up 省 0.402，合并草稿候选交换却使选词多花 0.210。
+整轮差值还包括主卡活动空档，不能累加单项收益。单请求控制协议不能直接接入
+多槽服务。原版 8 槽、512K 和共享 KV 已恢复，状态 200。未改 .177 或公网配置。
+
+## 2026-12-24 · DeepSeek 解码剩余四项逐一验证
+
+[LunaFlux 同题实测、实现与恢复记录](../lunaflux/docs/DEEPSEEK_1214_FOUR_20261224.md)。
+同一进程六种配置各一轮。合并从 58.961 降到 55.950 ms/步，距 TensorFold 历史同题仍差
+11.992 ms/步。主卡通信改动的目标阶段慢 0.402 ms，不能把整轮缩短算作通信收益。
+草稿候选筛选会改变置信度。实验版未上线，双机已恢复原 8 槽、512K、共享 KV 服务，
+状态接口 200，公共 Qwen 未调整。
+
+## 2026-12-24 · DeepSeek 双机解码三项实测
+
+[分项结果、代码与恢复记录](../lunaflux/docs/DEEPSEEK_1214_ABC_20261224.md)。
+同题各一轮，基线 62.447 ms/步，合并 57.095，距历史 TensorFold 同题仍差 13.137。
+预取与计算重叠仍会拖慢注意力和残差混合，不能直接相加各项省时。
+诊断版仅限隔离测试。双机已恢复原版本，健康检查 200，8 槽、512K、共享 KV 保留。
+公共 Qwen 未调整。103.50 token/s 是诊断版单请求结果，不能作为线上吞吐承诺。
+
+## 2026-12-24 · DeepSeek 六行解码的主要差异
+
+[LunaFlux 源码、编译产物和逐层对照](../lunaflux/docs/DEEPSEEK_1214_MAJOR_FACTORS_20261224.md)
+单独看主卡路由 Gate/Up 仍比对方整段慢 1.971 ms。区分跨阶段权重预取和内核内部预取。
+预取时长大部分已被其他工作覆盖，不能与可节约的等待时间相加。仅在构建机分析归档数据，未更改服务。
+
+## 2026-12-24 · DeepSeek 双机新实验与恢复
+
+[21 项实验记录](../lunaflux/docs/DEEPSEEK_1214_NEW_PROBES_20261224.md) 在同一条请求中交替改变两卡提交时刻。
+副卡延迟约 0.81 ms 时，主卡首次目标发布多等 0.77 ms。诊断通信时需把先到等待和报文本身分开。
+同层最后一次原版计算也会因缓存升温变快，Q-B 重排的首次对照差值不能直接当作服务收益。
+
+维护仅涉及企业双机，主卡记录 10:57:39 停止、11:04:25 原版就绪。
+两端原程序及内核配置已核对，状态 HTTP 200，8 槽、512K。已清理临时进程、监听、恢复定时器和节点诊断目录。
+公共 Qwen、平台路由、模型配方均未调整。只测了诊断端口的一条推理，未发第二条公网请求。
+
+## 2026-12-24 · DeepSeek decode analysis
+
+The LunaFlux [seven-stage analysis](../lunaflux/docs/DEEPSEEK_1214_SEVEN_STAGES_20261224.md)
+maps each stage to three hypotheses and source locations. A long first
+publisher on the leader can include time waiting for the other rank to
+start. Compare both ranks and separate this from the remaining 79 sites.
+The report uses existing traces only. No service or model changes.
+
+## 2026-12-24 · DeepSeek single-round trace and restoration
+
+Idle check passed. The enterprise service was offline from 02:51:38 to
+about 03:02:44 China time for a private TensorFold then LunaFlux comparison.
+The historical TensorFold rank handshake file had expired. Use an ephemeral
+pair for the private test and remove it with the trace units. The initial
+startup exited before loading. Each engine received one timed request.
+See LunaFlux `docs/DEEPSEEK_1214_STEP_ACCOUNT_20261224.md` for the
+17.308 ms/step result. Verify the production hash on both ranks after
+stopping the temporary units. The original 133ed3e0 release resumed with
+8 lanes, 524288 context and shared KV. Public streaming returned 200, one
+valid token and a complete end frame. Public Qwen remained untouched.
+
+## 2026-12-24 · Expert interval follow-up
+
+LunaFlux's `docs/DEEPSEEK_1214_MOE_20261224.md` compares the two original
+TensorFold x3ld_epi kernels and three isolated changes on the same GB10.
+Only one timed pair per shape. The 0.85 ms warp-K saving applies to a
+controlled six-row, 26-expert example. It is not a measured production
+gain. Neither the enterprise release nor public Qwen was changed.
+
+## 2026-12-24 · Enterprise DeepSeek paired diagnostics
+
+The [operator record](docs/DEEPSEEK_1214_OUTPUT_20261224.md) covers the
+temporary 025739af diagnostic and verified return to 133ed3e0. Check
+each archived manifest from its own directory because the role config
+paths are relative. Both original manifests and the 276139a2 rollback
+option were restored. The public stream passed and both long controls
+matched after restore. Keep five neural drafts and 16-way projection
+splitting. The post-arrival portion of 80 exchanges is about 1.35 ms on
+the repeat. The largest interval includes the expert block.
+
+## 2026-12-24 · DeepSeek projection validation
+
+The LunaFlux study in `docs/DEEPSEEK_1214_DENSE_DECODE_20261224.md`
+produced offline candidate 3d6dca24 with module e8042913. No release
+change. Continuous projection tests imply 0.24–0.40 ms savings over 40
+layers at six rows. Do not apply kernel percentages to published token
+rates. The previous public API figures remain the serving baseline.
+
+## 2026-12-24 · DeepSeek 1214 decode
+
+The [serving record](docs/DEEPSEEK_1214_OUTPUT_20261224.md) now covers
+Dense 133ed3e0 on .178/.179 and the matched 276139a2 rollback. Keep each
+host paired with its device module. Both versions expose 512K input, eight
+lanes and shared KV. The new release used an empty cache store. It passed
+two public eight-session rounds and reused 4,608 tokens on a repeat.
+Median public code decode improved from 48.00 to 50.92 tokens/s. A synthetic
+36-expert sweep overstates live gains when verified rows share experts.
+The 196-token counting control keeps draft acceptance fixed at 162/162.
+Use that case to time target verification separately from speculation.
+
+## 2026-12-24 · DeepSeek 1214 output limits
+
+Use the [release evidence](docs/DEEPSEEK_1214_OUTPUT_20261224.md) for the
+earlier pair (Dense 70aac838, previous 30b037ca). An omitted private-chat
+budget used to become an explicit 128 tokens before reaching the runtime.
+Carry separate input, default output and maximum output through discovery,
+grant selection, release metadata and client settings. A rollback to the
+16K binary must also lower advertised limits. Explicit client budgets still
+win. Do not use a 128K request with a short reply as evidence of 128K decoding.
+
+The previous worker scanned the whole prompt at every BPE rank. Processing
+within existing separator boundaries cut the two ledger tokenizations from
+79/206 ms to 1/3 ms, with identical token IDs. 70aac838 measured 2,321
+cold input tokens/s locally on the pair and 2,176 via public HTTPS.
+Mixed and coding decode remained about 54 and 47 tokens/s. Keep the next
+optimization focused on verification step time and accepted draft depth.
+Eight real lanes and a 4,608-token prefix hit were verified separately.
+
+## 2026-12-23 · Single-stream DeepSeek performance
+
+Compare like timing boundaries in the [paired speed record](docs/DEEPSEEK_1214_SPEED_20261223.md).
+Dense 666d9e49 delivered 2,162 cold input tokens/s over loopback and
+1,895 over public HTTPS. Saving a reusable prefix requires a separate
+measurement. Counting reached 94.5 decode tokens/s with every draft
+accepted, versus 54.1 mixed and 48.0 coding. Check verification time per
+step as well as tokens advanced per step. TensorFold used an isolated
+32K pool in prior tests. The active 512K pair was never switched.
+
+## 2026-12-23 · Greeting after an interrupted tool turn
+
+Check the last completed assistant turn before attributing unexpected tool
+calls to cross-session reuse. In a two-conversation incident the earlier
+turn ended with HTTP 503. No assistant reply separated that task from a
+later greeting. The first inference included ten messages and reused zero
+positions. Its tool call preceded the other greeting. All twenty calls
+across nine steps matched streamed call IDs and tool results in the same
+client conversation. Step ten reached the 16,384 output limit with no
+visible content. A length finish and a usage count do not prove that
+the client received usable text. Incomplete tool markup must stay inert.
+
+In an eight-request synthetic control, an unanswered task followed by
+a greeting triggered a model tool proposal even with caching disabled.
+A clean conversation reused 1,024 positions and greeted normally.
+A terminal assistant boundary or explicit cancellation also prevented
+the proposal. No tools were executed in the control. Preserve failed
+turn boundaries in the calling client. The provider sees consecutive
+user messages, which can also be legitimate multipart input. Do not
+silently drop user messages or disable the prefix cache to compensate.
+
+## 2026-12-23 · Paired release and cache compatibility
+
+[Deployment, rollback, limits and timings](docs/PAIRED_RUNTIME_RELEASE.md).
+Use the operator overview to switch the pre-verified pair when the private
+queue is idle. The archived baseline and the active dense release have
+different KV formats and independent roots. Never copy files between them.
+The two runtime executables run with the same device image and provider.
+Check both program digests and the actual prefill plan. A device image
+alone cannot establish that the optimized path is active.
+
+A 32K single-lane trial was not sufficient release evidence. With the
+eight-lane paged plan 666d9e49, the same two cold prompts measured 2,153
+input tokens/s on the leader, 1,947 via the test Mac and 1,865 via the
+local public route. The separate 31,395-position repeated synthetic prompt
+exceeded 2,600 on each public path without reuse. Keep the decayed time
+and work totals together so the one-row tail cannot dominate the estimate.
+Session, template and private scope rules still apply.
+Controller recreation can briefly reload the public worker. A routine
+pair rollout uses the separate supervisor and leaves the public route up.
+
+## 2026-12-23 · Scoped KV reuse and measured latency
+
+See the [P0–P4 measurements](docs/LUNACAKE_KV_REUSE_PLAN.md) and
+[wire and registry contract](docs/INFERENCE_CAPACITY_V1.md). The initial
+controller rollout used only reviewed synthetic templates. Do not infer
+that arbitrary harness prefixes can cross an authorization boundary.
+Keep cache owners distinct from sessions. Do not forward a client's
+template header or echo the engine's coordination reference.
+
+In the eight-session test the leading 30,720 positions required one
+prefill and one root per tensor-parallel rank. Estimate again at publication
+so a saved boundary is not priced as cold. Queue waiting overlaps the
+publisher's compute. Only add durations from the same request. Profile
+client first content separately from first SSE data and runtime first_ms.
+A zero active KV count can coexist with substantial retained storage.
+
+A controller recreation reloads the public Qwen worker. Wait for the
+runtime and route and test inference, even after the controller is ready.
+For the private pair, coordinate both systemd units. An orphaned follower
+can hit its start limit while the leader is down. Check the unit and
+reset its failed state before starting the pair. Keep the old and new
+archive directories separate for rollback.
+
+## 2026-12-23 · Private inference fairness and capacity v1
+
+See the [wire contract](docs/INFERENCE_CAPACITY_V1.md), [admission
+rules](docs/ARCHITECTURE.md#private-inference-admission) and
+[two-client evidence](docs/INFERENCE_ACCEPTANCE.md). The private chat
+route bypasses the general scheduler. The operator overview adds its
+waiting count to the existing metric. Only a fresh measured prefill
+estimate appears. The operator endpoint exposes no keys or session IDs.
+
+- The gateway forwards only the external conversation hint on the chat
+  path. The controller scopes it and owns waiting. Do not infer a session
+  from credentials. Shared prompt cache keys are unsuitable as a global
+  fallback. Leave the opt-in disabled unless there is a per-session guarantee.
+- The engine returns explicit null for a missing rate. MoonBit derived
+  optional fields decode absence, so normalize this one field before
+  decoding. A fresh worker otherwise looks unavailable until a measurement.
+  The operator report omits unknown times and uses decimal Int64 strings.
+- Preserve the previous controller baseline while building the scoped
+  release. The controller is a singleton. Drain first and verify public
+  model discovery and real replies after epoch reconciliation. Public
+  Qwen returned 503 during reload and recovered automatically.
+- When publishing a hashed browser bundle, change the host file, container
+  mount and versioned index together. Preserve the earlier script while
+  caches turn over. The first update changed only the host paths and the
+  script returned 404. Fetch the public script and check its digest in
+  addition to the HTML and deployment readiness checks.
+- Native check and 2,176 native tests passed. The 307 JS tests for the
+  console and UI passed, as did the release scans and eight focused tests
+  on the controller build host. The transitive flate deprecation remains.
+  The operator browser was signed out, so the live signed-in layout remains
+  unverified. The two-key measurements used the public endpoint directly.
+  Automatic research remains paused by request. No MoonGate change.
+
+## 2026-12-23 · Private chat in My models
+
+The old private chat grant extended one credential. Its owner could discover
+an additional alias at the OpenAI endpoint, but the portal only read managed
+deployments and shared offers. Reissuing an unrelated key could never reproduce
+that access. In the affected company the signed-in portal showed a stopped
+GLM and a ready public Qwen, with no DeepSeek entry.
+
+The optional `subjects` list on `LUNANEXA_PRIVATE_CHAT_GRANT` authorizes
+private workspace members in the configured tenant and organization. Treat
+the original key ID and entitlement as a compatibility pair. Do not replace
+the ID each time a client connects. New credentials name the private alias
+explicitly alongside any independently authorized shared alias. A private
+service is read-only in the customer list. Reading the list checks the
+upstream model ID with a bounded metadata request and allocates no GPU slot.
+Do not add an invented deployment record or publish the worker origin.
+
+Check the signed-in list, issue a key, verify public model discovery and a
+real response for each alias. Check both ordinary and streaming requests.
+An editor can retain its old credential in memory after a file change. Verify
+the key actually used by the caller before attributing requests to a device.
+
+### Production verification, December 23 (China time)
+
+- Released the grant and discovery changes on the serving controller baseline
+  separately from other workspace development. Kept its existing grant and
+  upstream secret reference. Only the selected member was added. Current
+  workspace builds also check the company/shared source pin on new keys.
+- The single controller became ready at 19:05:58. Public Qwen reloaded under
+  its new epoch. During recovery the old static Qwen 3.8 label appeared in
+  the customer list and Qwen 4 returned 503. The runtime was ready at 19:08:10.
+  A public Qwen 4 stream then returned the correct answer in 1.90 seconds.
+  Pending improvement: preserve the current managed model label while it
+  reloads. Do not interpret the fallback label as a working deployment.
+- Refreshed the signed-in portal and opened DeepSeek 1214. It showed running,
+  512K, no stop or switch actions and both newly issued 365-day keys. The
+  portal's ordinary and streaming tests passed for each. The portal did not
+  attest the service revision. Each public key listed exactly DeepSeek 1214
+  and Qwen 4. Four independent calls returned 527 for 31 × 17, mixing JSON
+  and SSE across keys. The old key retained discovery. GLM stayed stopped.
+- The local research gateway read the dedicated local credential on restart.
+  Its loopback chat endpoint returned 527 on DeepSeek. The test Mac's
+  WorkBuddy, Harness and Kimi configuration read back the other credential.
+  All three installed runners returned 527 on both models. Harness used the
+  desktop provider settings and a temporary headless credentials overlay.
+  Kimi prints a prefix before the numeric reply. Existing desktop processes
+  may cache the previous key. TRAE still has no verified custom models.
+- Native checks, all 2,167 tests, release checks and both serving-baseline
+  disconnect tests passed. The transitive flate deprecation still prints.
+
+## 2026-12-23 · Conversation scheduling in private chat
+
+A message count is a history length, not a count of simultaneous inferences.
+On the test Mac the old conversation ended with a 400 before slot acquisition.
+A new conversation reached the worker with 14,019 input tokens, including 992
+in the final user segment. It waited 212.694 s and used 20.857 s for prefill.
+A distinct 125-message request processed 202,163 input tokens and completed
+284 output tokens. A later burst admitted six two-message requests within one
+second. The client then received six consecutive busy responses in a single
+turn. No request identifier ties the burst to one client or conversation.
+
+At 18:37:43 local time the eight slots held histories of 337, 38, 63, 9,
+2, 10, 4 and 2 messages. Seven requests were waiting for GPU prefill
+after the body had arrived. The worker had 234,779 prefill tokens left.
+At 18:38:41 this fell to 204,640, with six waiting and one decoding.
+Existing logs cannot reconstruct the session count. On the new worker,
+report `identified_sessions` separately from `unidentified_lanes`. Never
+treat a client retry, a shared prefix, or an open editor as a session count.
+
+For attribution, compare live connections on the client and ingress while
+the same requests are outstanding. At 18:39:33 and 18:40:43 the test Mac
+had zero direct connections to the platform. Seven of the original eight
+requests were still present. Its last desktop Harness turn ended at
+18:15:59, before the earliest original admission at 18:20:09. Traefik saw
+the cluster bridge as its peer. Do not attribute the workload to the Mac
+or to an individual using the key, and do not infer a source for the
+request that had already finished before the socket checks.
+
+For private chat with scoped prefix reuse, accept an external
+`X-Conversation-ID` on chat completions only. Bind the hint to the verified
+credential and model and send one opaque `X-LunaFlux-Session` to the worker.
+The cache namespace, authorization and accounting do not change. Never
+accept a client-supplied worker header. If a deployment specifically uses
+one cache key per conversation, `LUNANEXA_PRIVATE_CHAT_SESSION_HINT=prompt_cache_key`
+enables a fallback for clients without the header. Leave this off for
+shared cache keys. Anonymous turns stay independent. A scheduling hint
+cannot enforce a per-user quota or identify a human.
+
+On the test Mac with isolated profiles and a synthetic local responder,
+Kimi Code CLI 2.2.0 used the same prompt cache key on continuation and
+a different key on a new conversation. The CLI included with WorkBuddy
+5.13.2 did the same using the conversation header. Its request and message
+IDs changed on each turn. DeepSeek Harness 0.3.0-rc.4's installed OpenAI
+request builder omitted the key by default. Setting the existing model's
+`compat.promptCacheKeyMode` to `enabled` produced the same, same, different
+pattern with synthetic session IDs. TRAE CN has no verified equivalent.
+Do not infer conversation identity from an API key, IP or prompt similarity.
+
+This is a source and isolated-test record. No desktop settings changed.
+All 2,167 native tests and release checks passed. The existing transitive
+flate deprecation notice remains.
+The web gateway, controller and two-rank engine must all be upgraded and
+validated together after traffic drains. Check overlapping requests in
+one conversation, parallel conversations, cancellation and a bulk burst.
+Do not mark the production path verified from offline client tests.
+
 ## 2026-12-23 · Private chat disconnects
 
 After authenticating the request and consuming its body, race the private
@@ -35,6 +410,44 @@ four-line read retained the common prefix and answered in 6.336 s. These
 are matched single observations, not concurrent-load percentiles. After
 both rollouts, aborting a queued SSE call and an active JSON call produced
 two worker disconnect events without stopping unrelated traffic.
+
+## 2026-12-23 · Harness idle retry and stale work
+
+Measure time to the first nonempty assistant text from the original user
+action. The first tool call is a separate event. A read-only client test
+invoked a tool in 8.4 s but the file result grew the next input to 29,514
+tokens with 5,120 reused. With six requests active, the original prefill
+reported 74.269 s work and 347.606 s wait. The client logged an idle timeout
+at 300 s and retried after 0.49 s. The old attempt was still computing and
+hit a broken pipe at the end of prefill. Stopped the isolated client after
+584.4 s without text, before a second retry. Reading four lines from the
+same synthetic file required only 693 uncached tokens on the tool return,
+and answered correctly in 28.96 s under a different concurrent load.
+
+Check for duplicate attempts and stale workers before extending timeouts.
+Verify client disconnect propagation through the relay, including while a
+prefill ticket is waiting, and separate work time from waits. A completed
+request histogram alone misses callers that already timed out.
+
+## 2026-12-23 · Verify tool execution separately from transport
+
+A client can exit successfully and return a plausible file value without
+ever reading the file. Use a different random value on each attempt. Require
+the expected tool event, a completed result and the exact final answer.
+Repeat with the same wording, then change one instruction at a time.
+
+On the client Mac, Qwen with DeepSeek Harness read the file on one of three
+initial attempts and on all three attempts with an explicit failure path.
+With only a single read function in a separate API probe, automatic selection
+sometimes produced a worker HTTP 200 followed by an invalid response at the
+gateway. The streaming variant stopped with no content and no tool call.
+Explicit function selection produced a valid call and final value. Check
+payloads for usable output in addition to HTTP and SSE completion markers.
+The reduced probe and the full harness have different tool and system inputs.
+
+Check for exclusive benchmark jobs on both ranks before diagnosing a private
+route. A successful model list can outlive the running chat process. Wait
+for real completions after both workers return, then retest clients.
 
 ## 2026-12-22 · Public text recovery across controller restarts
 
@@ -115,11 +528,202 @@ WorkBuddy first produced an incorrect file path. Given the absolute path
 to an isolated test file, Read and the final random value both matched in
 about 322 seconds, including about 271 seconds across two wait buckets.
 
+## 2026-12-22 · Retiring a legacy route or hosted application
+
+Treat the public path, NodePort, internal Service and managed runtime as
+separate resources. Check both static Endpoints and their mirrored slices,
+Traefik metrics, controller sidecars, trial configuration and current
+connections. The old Qwen 4 direct route and NodePort shared a dead target.
+The active managed model uses the standard API. The Qwen 3 trial proxy still
+references internal DNS, so keep its ClusterIP when unpublishing the port.
+The GLM registration is intentionally retained while its workers are stopped.
+
+ComfyUI has separate personal, trial and image-generation components. Check
+the gateway client ID and workspace container before scaling. The legacy
+gateway selector also matches other WebIDE gateways. Remove only the old
+workspace fallback from the shared listener and keep its API rule. Preserve
+the workspace volumes. MoonTown still uses the isolated image adapter and
+its private runtime. Do not retire the NVIDIA sharing profile with the app.
+
+Remove the app from the launch catalog and trial offerings together. The
+controller reads both at startup. To avoid interrupting inference, the
+enterprise site can omit exact comma-separated IDs in the
+`lunanexa-unpublished-clients` meta tag during a staged withdrawal. Keep
+`comfyui` there on subsequent portal releases until the controller has
+reloaded the catalog and the client list has been verified. This only
+filters the UI. Withdraw the actual route and gateways independently.
+Preload the versioned bundle before publishing the HTML. Keep the previous
+bundle reachable and replace the temporary read-only site mounts together
+when the next enterprise image includes the change.
+
+## 2026-12-22 · Device-plugin clusters and DRA retirement
+
+Check Helm release ownership separately from chart labels. A rendered chart
+can leave a driver DaemonSet, independent DeviceClasses, admission policies
+and a compute-domain binding even when there is no release to uninstall.
+Check live claims, scheduled workload templates and agent allocation settings
+before touching a driver. Keep the regular NVIDIA device plugin, the NVIDIA
+RuntimeClass and the shared CDI configuration in place.
+
+The Spark profile uses the NVIDIA extended resource. The parser still expects
+`device_class_name`, but device-plugin workloads never issue a claim.
+Render the node role from the same setting as the runtime, and rerun the
+config phase before applying RBAC. Validate both allocation modes when
+changing the renderer. Remove obsolete driver exemptions from the reservation
+ConfigMap without rolling an active serving controller. Environment-based
+configuration reloads at its next start. Verify warning events by object,
+separately from GPU plugin readiness and model process continuity.
+
+## 2026-12-22 · Keep ingress off enterprise compute nodes
+
+Pool labels alone do not prevent the default scheduler from placing ingress
+or its Helm installer on enterprise workers. Pin the packaged Traefik
+Deployment with a matching HelmChartConfig and a management host selector.
+Keep the old endpoint until the new one passes direct HTTPS checks, including
+SNI, and existing requests drain. Confirm the installer image is available
+on a management host before the rollout.
+
+Apply the documented GPU NoSchedule taint to dedicated workers. An exclusive
+workspace must tolerate both the GPU role and its exact reservation, while
+keeping the controller-selected hostname. Shared workspaces get neither
+exception. Existing ServiceLB pods can remain after tainting. Retire only
+the affected pods after verifying the surviving ingress path. If the last
+address lingers in Service status, a temporary metadata annotation on a
+surviving ServiceLB pod prompts K3s to recalculate it. Verify actual pods,
+both Service address lists and EndpointSlices separately. Recheck taints
+when replacing a Node object. Keep public HTTP checks distinct from runtime
+generation evidence during concurrent model updates.
+
+## 2026-12-22 · K3s agents on hosts with multiple interfaces
+
+A stale Wi-Fi InternalIP can survive a change to the wired address. Match
+the host to the existing Node before acting. Pin `node-ip` and
+`flannel-iface` in a K3s config drop-in and wait for the wired address
+before agent startup. Check the service's KillMode and Delegate settings
+and provide a second ready ingress path before restarting a singleton's
+host agent. During migration, updated annotations can coexist with a stale
+Node status that prevents network policy startup. If that happens, verify
+the UID, new annotations and old InternalIP before correcting only that
+status entry. Recheck host IPs, pod identities, model process start times
+and ingress responses before draining the temporary path.
+
+## 2026-12-21 · Deployment references and guide readiness
+
+The image build passes a quoted environment reference before a command.
+The layout helper binds a generated result before continuing its method
+chain on the next line. Check these forms only in shell and MoonBit script
+sources respectively. A literal, nonempty fallback or extra assignment
+must still fail without printing its value.
+
+The coursebook retains a reviewed evidence timestamp. Test readiness with
+the Node test clock set relative to that timestamp. The default seven-day
+boundary is inclusive and the next millisecond must return 503. Keep the
+published evidence date and production policy independent of test runs.
+Regenerate the checked-in test with `moon run docs-site/build.mbtx`.
+
+## 2026-12-21 · Coursebook isolation checks
+
+The coursebook test compares public client labels and route IDs in both
+languages. Keep only its `docs-site/src/coursebook_tests/main.mbt` in the
+client profile scan. Imports, `using` declarations and public response fields
+still require checks. The package manifest and sibling sources stay under
+the strict dependency rule. Use one directory separator after the scan root
+so an explicit trailing slash preserves the Kubernetes adapter rules too.
+
+## 2026-12-21 · GPU observations and PDF reader
+
+Keep GPU observations separate from signed heartbeats and customer payloads.
+The management portal ranks compute services by reported memory. Active
+allocations can persist at zero utilization. Missing identity or stale data
+must never be interpreted as idle. A container replacement can change the
+full cgroup identity and needs a fresh policy review. Keep the event at
+operator warning severity with an in-app delivery test. The critical severity
+also selects a webhook. Use the GPU revision on the existing node poll to
+avoid repeatedly reading the entire alert inbox. See
+[GPU monitoring](docs/GPU_MONITORING.md) for the operating procedure.
+
+The top-level workspace overrides MoonLeaf's nested workspace. Omitting
+`../pdflite` silently selected the registry decoder and broke PDF font
+restoration after `q` and `Q`. Keep the sibling source and the
+[reader compatibility patch](docs/development/PDF_READER.md) together.
+Both font regression cases passed in the outer workspace and with a freshly
+patched reader source tree.
+
 ## 2026-12-21 · Private prefix cache
 
 Keep `capabilities.prompt_cache` optional on the deployment grant. Only enable it with a paired worker that supports authenticated prefix paging. The relay still checks the live enterprise authorization on every request, including cache hits. Generic runtime flags do not opt a request into this path. Usage and SSE frames are streamed through unchanged. Never copy a handle into reports or observability. Verify both a changed suffix and a changed first message, since timing alone cannot demonstrate reuse.
 
 Use the live controller source base when rolling the isolated API changes forward. Verify the old executable relinks byte-for-byte using the production runtime and native libraries. Keep the previous host directory for rollback. See [the client contract](docs/DEEPSEEK_1214_API.md).
+
+## 2026-12-21 · GPU workload incident evidence
+
+Capture the running executable, process tree, cgroup, network observations and
+rotating proxy logs before cleanup when containment permits. Keep the original
+bytes and digests in restricted evidence storage outside Git. A release label
+or a matching installer cannot identify a missing executable.
+
+Treat restored media and job directories as untrusted. An image suffix can
+hide a serialized program, and the first object can end before executable
+content in a later stream. Inspect statically. Keep writable job storage off
+the interpreter search path. Verify every route into the runtime before
+reopening access. An idle GPU and an unready proxy can coexist with ongoing
+external requests.
+
+Trace file-serving fallbacks to their backing volumes even after the primary
+workload stops. Preserve exact filenames in a NUL-delimited inventory and
+verify archive members against the source hashes. Classify suspicious media
+by structure. A signature inside compressed image data alone is inconclusive.
+
+Match the output path and line number in a recovered error to the exact
+payload revision. An empty output file can result from redirection before a
+child finishes. Check the historical volume, route and runtime identity before
+attributing execution to a host. Separate repeated probes from evidence of
+successful persistence or a shared operator.
+
+When investigating GPU use, keep process memory, device utilization and
+per-process utilization separate. An idle accelerator can still have large
+allocations. Treat unavailable process metrics as unknown. Match the host
+PID and start time to the running unit or pod and container IDs before
+classifying an interpreter or worker process.
+
+For host audits, verify the effective SSH policy and compare key fingerprints
+with successful authentication events. Keep journal, rotated logs and login
+databases separate when counting events. Verify a deleted process image
+against the installed files or kernel module before attributing it to malware.
+
+Record the audit start time on each endpoint. PowerShell script block logs
+can contain the indicators passed to the collector, and a failed connection
+through a jump host can put the target address in that host's SSH log.
+Check the event type and time before attributing either to an intrusion.
+Track unreachable hosts and unreadable privileged files separately.
+
+For an unattributed authorized key, match the historical host key across
+address changes and check the deployment log for the public key source,
+target account and successful installation. File times apply to the entire
+authorization file. A key comment alone cannot identify the person who
+installed it.
+
+Check the edge proxy and any direct service publishing separately after
+stopping a workload. An unready host-network proxy can still receive
+external requests. Keep historical port references separate from confirmed
+traffic, and preserve trusted client identity in the edge audit trail.
+
+Before disabling a secondary interface, check which link supplies DNS and
+which address Kubernetes advertises. Verify both after the change even when
+the wired default route stays up. Test host and forwarded traffic in an
+isolated network namespace and use a timed rollback until a fresh management
+session and workload health checks pass. An established socket can be idle.
+Compare transfer timestamps, the running image and the owning service before
+attributing traffic to a process.
+
+Check host DNS, cluster service discovery and external DNS through CoreDNS
+separately before and after restricting egress. K3s can select fallback
+resolvers that differ from the host's upstream servers. A ready CoreDNS pod
+can answer service names while public lookups fail.
+On multihomed hosts, inspect DNS routing and active uplinks as well as the
+main interface. A secondary link can advertise a resolver over IPv6 even
+when DHCPv4 DNS is disabled. Validate generated network changes in isolation
+before changing the management host.
 
 ## 2026-12-21 · Private chat function calls
 
@@ -159,6 +763,81 @@ of engine token limits. Test through the actual gateway after rollout.
 Check the first and second key of the same account, then check revocation.
 A successful backend call checks reachability only. Completing the acceptance
 test requires a client response from the selected owner through /user/v1.
+
+## 2026-12-20 · Checksum and download overlap
+
+The adapter waited for a full disk read after every file. On the shared HDD,
+a 5.22 GB shard held up its writer for about 55 seconds. Each import now
+continues writing while completed paths wait for the shared checksum reader.
+The provider's `Sha256` is the checksum. Length and Content-Range suffice for
+resumption, but same-size corruption must still prevent publication.
+
+Only a successful return from `download_tree` permits the manifest and rename.
+Verified file counts restart with a new process. Byte counts include staging,
+and the final verification state can legitimately have all bytes present.
+Use the blocked-reader test and observe both files growing during an active
+checksum on the host. Never run a second queue owner to achieve overlap.
+
+Live cutover kept all 58 staged files on their original inodes without
+shrinking any. Over a 46-second sample the reader processed 90.34 MiB/s
+of an older Engram file while both writers advanced (12.05 and 11.57 MiB/s).
+These were simultaneous rates, not a completed-import timing.
+
+## 2026-12-19 · Parallel ModelScope imports
+
+One worker used to drain an entire import before picking up the next one.
+Keep a single queue owner and use two in-process workers. A second pod
+would race on the same state file. Resume at the staged file length and
+check Content-Range. Hash only complete files against the provider digest.
+An interrupted request and a 503 in the loopback test requested offsets
+2, 4, 4. File counts track this attempt's verified files, while byte counts
+include staged data. A restart need not read every old shard before resuming.
+
+The route rule follows the pod IP asynchronously. On this multi-interface
+site keep the [read-only route check](deploy/cluster/README.md#公网下载)
+and the management node selector in every rollout. A new pod must wait for
+its own receipt even when an older one is still fresh. The live replacement
+resumed both imports. Over 56 seconds, weights and Engram grew at 12.05 and
+12.17 MiB/s with 25.18 MiB/s on ingress and 0.07 MiB/s on control.
+
+## 2026-12-19 · DeepSeek Engram reuse
+
+Match source revision and digests before reusing external tables. The older
+V4 Flash DSpark index contains no Engram tensors. For V4.1 Flash, shards
+47/48 have identical names and sizes across 1017 and 1214 but different
+LFS SHA-256s. The [1214 launcher](https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks/blob/main/scripts/config.sh)
+pins revision `1589ebaad349c28fa53ee02584ff0b48c1728522` (shard digest
+prefixes `d2f2b00b`, `56f2a0e3`). Verify full digests in the source manifest.
+Verified raw shards may be repacked locally. For prepacked tables match
+the source, pack format, layer IDs, TP width and rank. A successful file
+existence check alone does not establish any of these.
+
+## 2026-12-19 · Separate model ingress from control and distribution
+
+One management host has three interfaces. Keep control on the default
+interface. A rule matching the host's download address misses ModelScope
+traffic because the first route lookup still sees a Pod address. The
+[host routing procedure](deploy/cluster/README.md#模型流量分离) selects the
+existing download table before Flannel masquerades HTTPS. The site timer
+is active. Confirmed inbound CDN packets on the download interface, with
+19.85 MiB/s of import growth and 0.06 MiB/s of control RX over 62 seconds.
+These figures predate the parallel worker rollout. Keep partial data on retry.
+
+Both target machines received 32 MiB test streams from the distribution
+interface. This only verifies the network. Production agents still use a
+shared loopback control proxy. The new optional `modelDistribution` setting
+requires a dedicated internal HTTPS artifact endpoint and scoped policy
+before rolling selected agents. Never point node credentials at a public
+portal or infer a model transfer from a ping.
+
+## 2026-12-15 · Public site certificate renewal
+
+Portal and application ingress routes use separate namespace-local TLS
+Secrets for the same host. Check the key match, hostname and certificate
+chain before renewing both copies. Traefik picked up the renewal without an
+application rollout. Both ingress listeners served the same certificate.
+The portal and documentation routes returned 200 under normal TLS checks.
+Keep renewal material and rollback copies outside the repository.
 
 ## 2026-12-14 · Enterprise GLM recovery
 

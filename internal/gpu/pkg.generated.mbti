@@ -1,0 +1,37 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vectie/lunanexa/internal/gpu"
+
+import {
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn identifier(String) -> Bool
+
+// Errors
+
+// Types and methods
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct Finding {
+  key : String
+  pid : Int32
+  service : String
+  reason : String
+  mib : Int32
+  seen : Int64
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct Frame {
+  node : String
+  at : Int64
+  healthy : Bool
+  leader : String
+  mib : Int32
+  findings : Array[Finding]
+}
+pub fn Frame::valid(Self, String, Int64) -> Bool
+
+// Type aliases
+
+// Traits

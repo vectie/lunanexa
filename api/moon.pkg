@@ -1,5 +1,6 @@
 import {
   "vectie/lunanexa/internal/chatrelay",
+  "vectie/lunanexa/internal/gpu",
   "vectie/lunanexa/operator_read",
   "vectie/lunanexa/benchmark",
   "vectie/lunanexa/controller/model_pool",

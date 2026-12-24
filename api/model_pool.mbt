@@ -415,15 +415,14 @@ async fn ApiService::handle_model_pool(
         })
         self.prepare_model_pool(pool)
       }
-      _ => raise Failure("runtime changes require a new signed LunaFlux rollout")
+      _ =>
+        raise Failure("runtime changes require a new signed LunaFlux rollout")
     }
     None
   } catch {
     Failure(message) => Some(message)
     @model_pool.PoolError::InvalidDeployment =>
-      Some(
-        "existing deployment does not match the approved runtime",
-      )
+      Some("existing deployment does not match the approved runtime")
     @model_pool.PoolError::Unavailable =>
       Some("Kubernetes model-service update unavailable; refresh and retry")
     _ => Some("model pool operation did not complete; refresh before retrying")

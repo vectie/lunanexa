@@ -1,4 +1,4 @@
-///|
+----
 import {
   "moonbitlang/async@0.22.4",
   "moonbitlang/async@0.22.4/fs",
@@ -7,6 +7,7 @@ import {
   "moonbitlang/core/env",
   "moonbitlang/core/json",
 }
+----
 
 ///|
 async fn run(program : String, args : Array[String], cwd : String) -> Unit {
@@ -87,7 +88,7 @@ async fn main {
           "-z",
           pixels.to_string(),
           pixels.to_string(),
-          repo + "/assets/platform-logo-light.png",
+          repo + "/assets/desktop/lunanexa-operator.png",
           "--out",
           "\{iconset}/icon_\{size}x\{size}\{suffix}.png",
         ],

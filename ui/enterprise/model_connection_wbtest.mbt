@@ -373,6 +373,23 @@ test "configuration, examples and private QR share the active service budget" {
     assert_true(page.contains(value))
   }
   assert_eq(suggested_output(Some(4096), live.connection), 2048)
+  let paired = Some({
+    ..live.connection.unwrap(),
+    output_tokens: 131072,
+    independent_input_tokens: Some(524288),
+  })
+  assert_eq(suggested_output(window, paired), 32768)
+  let imported = model_connection_import_json(
+    public_maas_base_url(),
+    "independent",
+    "redacted",
+    window~,
+    limits=paired,
+    max_output_tokens=suggested_output(window, paired),
+  )
+  assert_true(
+    imported is { "max_input_tokens": 524288, "max_output_tokens": 32768, .. },
+  )
   assert_eq(
     suggested_output(
       Some(524288),

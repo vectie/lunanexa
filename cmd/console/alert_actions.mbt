@@ -3,6 +3,19 @@ fn decode_operator_alert(value : Json) -> @ui.NotificationRow raise {
   let record : @notifications.NotificationRecord = @json.from_json(value)
   {
     notification_id: record.event.notification_id,
+    gpu_detail: if record.event.code.has_prefix("Gpu") &&
+      record.event.parameters.get("service") is Some(service) &&
+      record.event.parameters.get("gpu_pid") is Some(pid) {
+      let amount = record.event.parameters.get("memory_mib").unwrap_or("-1")
+      Some(
+        service +
+        " · PID " +
+        pid +
+        (if amount == "-1" { "" } else { " · " + amount + " MiB" }),
+      )
+    } else {
+      None
+    },
     code: record.event.code,
     severity: record.event.severity,
     lifecycle: record.lifecycle,

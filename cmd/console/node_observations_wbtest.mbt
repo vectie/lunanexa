@@ -47,7 +47,7 @@ async test "cluster poll uses controller observations through the existing same-
   let snapshot = node_observation_fixture([hb], observed_unix_ms=50000L)
   let stale = {
     ..snapshot,
-    nodes: [{ heartbeat: hb, observed_state: Unreachable, }],
+    nodes: [{ heartbeat: hb, observed_state: Unreachable, gpu_leader: None, }],
   }
   let assignment : @ui.DeploymentRow = {
     assignment_id: "signed-assignment-a",
@@ -77,7 +77,7 @@ async test "cluster poll uses controller observations through the existing same-
   let inspect = observe_console_poll_requests(200, Json(stale).stringify())
   defer ignore(inspect(true))
   let outcome = read_cluster_poll(model, 9L)
-  guard outcome is ClusterPolled(9L, rows, [], observed) else {
+  guard outcome is ClusterPolled(9L, rows, [], observed, None) else {
     fail("cluster poll did not use the controller observation")
   }
   assert_eq(rows[0].state, Unreachable)
@@ -123,7 +123,7 @@ async test "cluster poll uses controller observations through the existing same-
   assert_eq(applied.console.deployments[1], managed)
   let (recovered, _) = update_live(
     applied,
-    Outcome(ClusterPolled(9L, rows, [], snapshot)),
+    Outcome(ClusterPolled(9L, rows, [], snapshot, None)),
     emit,
   )
   assert_eq(recovered.console.deployments[0].observed, Ready)

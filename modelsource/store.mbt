@@ -107,7 +107,15 @@ pub async fn FileImportStore::open(path : String) -> FileImportStore {
       for operation in snapshot.operations {
         let restored = if operation.state == Downloading ||
           operation.state == Verifying {
-          { ..operation, state: Queued, error_code: "recovered-after-restart", }
+          if operation.cancel_requested {
+            { ..operation, state: Cancelled, error_code: "cancelled", }
+          } else {
+            {
+              ..operation,
+              state: Queued,
+              error_code: "recovered-after-restart",
+            }
+          }
         } else {
           operation
         }
@@ -137,7 +145,7 @@ async fn FileImportStore::create_record(
   local_directory : String,
   now_unix_ms : Int64,
   component~ : String = "",
-  supersede~ : Bool = false,
+  supersede~ : ImportOperation? = None,
 ) -> ImportOperation {
   let id = if component == "" {
     import_id(request.model_id, request.revision)
@@ -150,7 +158,7 @@ async fn FileImportStore::create_record(
   errdefer {
     self.operations = before
   }
-  if !supersede && self.operations.contains(id) {
+  if self.operations.get(id) != supersede {
     raise ImportAlreadyExists
   }
   let record : ImportOperation = {
@@ -225,10 +233,10 @@ pub async fn FileImportStore::create_local(
   let previous = self.operations.get(id)
   self.mutex.release()
   let supersede = match previous {
-    Some(record) =>
+    Some(record) if record.state is (Queued | Failed | Cancelled | Verified) &&
       record.local_directory != "" &&
-      !@fs.exists("\{model_root}/\{record.local_directory}")
-    None => false
+      !@fs.exists("\{model_root}/\{record.local_directory}") => Some(record)
+    _ => None
   }
   self.create_record(
     request,
@@ -275,18 +283,29 @@ pub async fn FileImportStore::next_queued(
 ) -> ImportOperation? {
   self.mutex.acquire()
   defer self.mutex.release()
-  let before = self.operations.copy()
-  errdefer {
-    self.operations = before
-  }
   let mut queued : ImportOperation? = None
   for record in self.operations.values() {
-    if queued is None && record.state == Queued {
-      queued = Some(record)
+    if record.state != Queued {
+      continue
     }
+    // Local registration can repair a directory in place. Serialize it
+    // against other repairs (including overlapping component directories).
+    if record.local_directory != "" &&
+      self.operations
+      .values()
+      .any(active => active.local_directory != "" && active.state == Verifying) {
+      continue
+    }
+    if queued is Some(best) && best.created_unix_ms <= record.created_unix_ms {
+      continue
+    }
+    queued = Some(record)
   }
   match queued {
     Some(record) => {
+      errdefer {
+        self.operations[record.import_id] = record
+      }
       let next = {
         ..record,
         state: if record.local_directory == "" {
@@ -316,12 +335,19 @@ pub async fn FileImportStore::replace(
   errdefer {
     self.operations = before
   }
-  if !self.operations.contains(record.import_id) {
+  guard self.operations.get(record.import_id) is Some(current) else {
     raise ImportNotFound
   }
-  self.operations[record.import_id] = record
+  // A late progress checkpoint must not erase a concurrent cancellation.
+  let updated = if current.cancel_requested &&
+    record.state is (Downloading | Verifying) {
+    { ..record, cancel_requested: true, }
+  } else {
+    record
+  }
+  self.operations[record.import_id] = updated
   self.persist()
-  record
+  updated
 }
 
 ///|

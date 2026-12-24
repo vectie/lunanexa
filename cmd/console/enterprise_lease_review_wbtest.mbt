@@ -257,7 +257,7 @@ test "live portal picker evaluates node evidence before translated labels" {
     {
       ..observations,
       nodes: observations.nodes +
-      [{ heartbeat: stale, observed_state: Unreachable, }],
+      [{ heartbeat: stale, observed_state: Unreachable, gpu_leader: None, }],
     },
     node_row_telemetry([]),
     None,

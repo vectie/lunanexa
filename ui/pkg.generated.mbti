@@ -458,6 +458,7 @@ pub(all) enum ConsoleMessage {
   Refresh
   RetryPageRead
   RetryNotificationDeliveries
+  ChangeRuntimeRelease(RuntimeRelease)
   RefreshModelServices
   ChangeHostedApiOfferState(@commercial.HostedApiOffer)
   SupplierCostChanged(@commercial.HostedCharges, String)
@@ -597,6 +598,7 @@ pub(all) struct ConsoleState {
   policies : PolicySummary
   audit : Array[AuditRow]
   notifications : Array[NotificationRow]
+  gpu_alert_revision : String?
   notification_deliveries : Array[NotificationDeliveryRow]?
   accounts : Array[AccountView]
   trial_summary : TrialSummary?
@@ -812,6 +814,19 @@ pub fn ExclusiveNodeLeaseRow::from_json(@json.Json, @json.DecodeContext) -> Self
 pub fn ExclusiveNodeLeaseRow::not_equal(Self, Self) -> Bool
 pub fn ExclusiveNodeLeaseRow::to_json(Self) -> @json.Json
 pub fn ExclusiveNodeLeaseRow::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct InferenceQueue {
+  release : RuntimeRelease?
+  active : Int32
+  waiting : Int32
+  estimated_prefill_ms : Int64?
+  last_first_ms : Int64?
+  cache_retained_mib : Int32?
+  cache_limit_mib : Int32?
+  cache_saved_seconds : Int32?
+  cache_reuse_pct : Int32?
+}
 
 #derive(Eq)
 pub(all) struct ListPage {
@@ -1113,6 +1128,7 @@ pub fn ModelTuning::not_equal(Self, Self) -> Bool
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NodeRow {
   node_id : String
+  gpu_leader : @operator_read.GpuLeader?
   state : @contracts.NodeState
   architecture : String
   usage_pool : String
@@ -1156,6 +1172,7 @@ pub fn NotificationDeliveryRow::to_repr(Self) -> @debug.Repr
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct NotificationRow {
   notification_id : String
+  gpu_detail : String?
   code : String
   severity : @notifications.NotificationSeverity
   lifecycle : @notifications.NotificationLifecycle
@@ -1274,6 +1291,7 @@ pub(all) struct OverviewMetrics {
   total_nodes : Int32
   active_models : Int32
   queue_depth : Int32
+  inference_queue : InferenceQueue?
   alerts : Int32
   recent_changes : Int32
 }
@@ -1526,6 +1544,19 @@ pub(all) struct RuntimeProfileDraft {
 pub fn RuntimeProfileDraft::equal(Self, Self) -> Bool
 pub fn RuntimeProfileDraft::not_equal(Self, Self) -> Bool
 pub fn RuntimeProfileDraft::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct RuntimeRelease {
+  current : String
+  alternate : String
+  operation : String
+  phase : String
+  nodes : String
+  context_tokens : Int32
+  lanes : Int32
+  shared_kv : Bool
+  updated : UInt64
+}
 
 #derive(Eq)
 pub(all) struct ServiceAllocation {

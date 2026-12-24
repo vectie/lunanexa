@@ -49,12 +49,20 @@ async fn ApiService::review_key_access(
         (match pins.get(name) {
           Some("company") =>
             private_access &&
-            self.company_target(
-              preview.tenant_ref,
-              preview.organization_id,
-              name,
+            (
+              private_chat_allowed(
+                preview.tenant_ref,
+                preview.organization_id,
+                preview.subject_ref,
+                name,
+              ) ||
+              self.company_target(
+                preview.tenant_ref,
+                preview.organization_id,
+                name,
+              )
+              is Some(Original | Published(_, _))
             )
-            is Some(Original | Published(_, _))
           Some("shared") => self.shared_trial_grant(preview, name) is Some(_)
           None => true
           _ => false
@@ -85,6 +93,7 @@ async fn ApiService::review_key_access(
         preview.tenant_ref,
         model_scope,
         private_access~,
+        subject=preview.subject_ref,
         company_models=self
           .company_active_models(preview.tenant_ref, preview.organization_id)
           .map(value => value.1.model_alias),

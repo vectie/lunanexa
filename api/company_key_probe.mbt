@@ -159,15 +159,23 @@ async fn ApiService::test_company_api_key(
           credential.subject_ref,
           @async.now(),
         ) &&
-        self.private_model_key_scope(
-          credential.tenant_ref,
-          [model],
-          company_models=self
-            .company_active_models(
-              authority.tenant_ref,
-              authority.organization_id,
-            )
-            .map(item => item.1.model_alias),
+        (
+          private_chat_allowed(
+            credential.tenant_ref,
+            authority.organization_id,
+            credential.subject_ref,
+            model,
+          ) ||
+          self.private_model_key_scope(
+            credential.tenant_ref,
+            [model],
+            company_models=self
+              .company_active_models(
+                authority.tenant_ref,
+                authority.organization_id,
+              )
+              .map(item => item.1.model_alias),
+          )
         )
       )
     ) else {

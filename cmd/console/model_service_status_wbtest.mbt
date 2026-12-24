@@ -217,7 +217,13 @@ test "a failed cluster tick preserves node history and still observes transition
   let (recovered, _) = update_live(
     stale,
     Outcome(
-      ClusterPolled(generation, state.nodes, [], node_observation_fixture([])),
+      ClusterPolled(
+        generation,
+        state.nodes,
+        [],
+        node_observation_fixture([]),
+        None,
+      ),
     ),
     emit,
   )

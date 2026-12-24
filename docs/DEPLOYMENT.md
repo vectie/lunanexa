@@ -1737,7 +1737,11 @@ order:
    synchronous replication, automated failover and tested backups, then run
    the `cmd/database` migration check.
 3. private model-source adapter from `deploy/model-source.yaml`, including its
-   dedicated authority and durable import-state PVC.
+   dedicated authority and durable import-state PVC. Keep one replica with
+   Recreate strategy. Configure independent import concurrency with
+   `LUNANEXA_MODEL_SOURCE_WORKERS` (default 2). On hosts with a separate
+   download interface, install the [ingress rules and pod startup check](../deploy/cluster/README.md#公网下载)
+   before enabling imports and preserve the site patch on upgrades.
 4. controller from `deploy/controller.yaml`.
 5. console, enterprise/workbench and any explicitly reviewed public-site
    gateways.

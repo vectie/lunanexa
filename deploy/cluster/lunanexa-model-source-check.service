@@ -1,0 +1,11 @@
+[Unit]
+Description=Verify model-source routing before allowing external transfers
+
+[Service]
+Type=oneshot
+Environment=PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+Environment=KUBECONFIG=%h/.kube/lunanexa-management
+EnvironmentFile=%h/.config/lunanexa/model-source-route.env
+Environment=MODEL_ROUTE_RECEIPT_DIR=%h/.local/share/lunanexa/model-source-route
+NoNewPrivileges=yes
+ExecStart=/bin/sh %h/.local/libexec/lunanexa-model-source-check check

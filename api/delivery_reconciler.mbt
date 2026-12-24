@@ -645,11 +645,17 @@ async fn ApiService::delivery_model_ready(
       return false
     }
     let epoch = self.store.controller_epoch()
-    guard self.store.heartbeats().any(heartbeat => {
-      self.runtime.allows_managed_assignment(
-        assignment, template.model_selector, heartbeat, epoch,
-      )
-    }) && self.runtime.lunaflux_readiness() == Some(true) else {
+    guard self.store
+      .heartbeats()
+      .any(heartbeat => {
+        self.runtime.allows_managed_assignment(
+          assignment,
+          template.model_selector,
+          heartbeat,
+          epoch,
+        )
+      }) &&
+      self.runtime.lunaflux_readiness() == Some(true) else {
       return false
     }
   }

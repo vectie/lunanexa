@@ -137,7 +137,12 @@ pub async fn FileRegistry::scheduling_target(
 ) -> SchedulingTarget? {
   self.mutex.acquire()
   defer self.mutex.release()
-  let target = self.registry.scheduling_target(selector, capability, adapter_image?, lunaflux?)
+  let target = self.registry.scheduling_target(
+    selector,
+    capability,
+    adapter_image?,
+    lunaflux?,
+  )
   target
 }
 

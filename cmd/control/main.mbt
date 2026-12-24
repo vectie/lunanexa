@@ -1684,11 +1684,15 @@ async fn run_controller(provider : @runtimes.OpenAiTextRuntime) -> Unit {
   let service = match @env.get_env_var("LUNANEXA_LUNAFLUX_EVENT_POOL_DIR") {
     Some(root) if root != "" =>
       load_lunaflux_pool(
-        service, root,
+        service,
+        root,
         global_settings.request_budgets.runtime_stream_event_bytes,
         global_settings.request_budgets.runtime_stream_total_bytes,
       ) catch {
-        _ => raise Failure("LunaFlux event replica configuration or approvals rejected")
+        _ =>
+          raise Failure(
+            "LunaFlux event replica configuration or approvals rejected",
+          )
       }
     _ => service
   }

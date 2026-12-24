@@ -168,10 +168,14 @@ async fn ApiService::unmetered_company_key_scope(
   models : Array[String],
   private_access~ : Bool,
   company_models~ : Array[String],
+  subject~ : String = "",
 ) -> Bool {
   for model in models {
     if private_access &&
-      self.private_model_key_scope(tenant_ref, [model], company_models~) {
+      (
+        self.private_model_key_scope(tenant_ref, [model], company_models~) ||
+        private_chat_allowed(tenant_ref, organization_id, subject, model)
+      ) {
       continue
     }
     if self.shared_trial_text_offering(organization_id, tenant_ref, model)

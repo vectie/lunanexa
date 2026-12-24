@@ -6,6 +6,10 @@ operator reference.
 
 ## Build and repository gate
 
+For local builds, `moon.work` selects the sibling MoonLeaf and pdflite
+checkouts. Follow [the reader setup](development/PDF_READER.md) before
+running the native workspace gate.
+
 Use the pinned dependencies in `moon.mod`:
 
 ```sh
@@ -74,6 +78,7 @@ must come from the secret provider, not a committed file:
 | `LUNANEXA_EXCLUSIVE_LEASE_PATH` | Durable exclusive-node lease snapshot |
 | `LUNANEXA_PORTAL_PATH` | Durable enterprise memberships, agreement projections and lease requests |
 | `LUNANEXA_NOTIFICATION_PATH` | Durable notification, alert, delivery-outbox and preference snapshot |
+| `LUNANEXA_GPU_REPORT_DIR`, `LUNANEXA_GPU_NODES` | Optional read-only report directory and comma-separated compute node IDs. See [GPU monitoring](GPU_MONITORING.md). |
 | `LUNANEXA_ENABLE_GUIDE_MONITOR` | Exact `1` enables the in-process coursebook probe; absent, empty, or `0` disables it; any other value fails startup |
 | `LUNANEXA_GUIDE_ORIGIN` | Origin only, with no path/query/credentials: exact loopback HTTP for local simulation or HTTPS when explicitly enabled |
 | `LUNANEXA_GUIDE_ALLOW_HTTPS` | Exact `1` permits an HTTPS guide origin; plain non-loopback HTTP is always rejected |

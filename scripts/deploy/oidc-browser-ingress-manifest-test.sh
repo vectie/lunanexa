@@ -59,7 +59,7 @@ for required in \
   rg -q "$required" "$manifest"
 done
 rg -U -q 'lunanexa.io/service: oidc-provider(.|\n)*port: 8443' "$manifest"
-if rg -q 'LUNANEXA_ENTERPRISE_API_PATH_PREFIXES:.*\/v1\/portal\/,' "$manifest"; then
+if rg -q 'LUNANEXA_ENTERPRISE_API_PATH_PREFIXES:.*/v1/portal/,' "$manifest"; then
   printf '%s\n' 'enterprise browser policy includes operator portal routes' >&2
   exit 1
 fi
@@ -184,7 +184,7 @@ rg -q 'http://lunanexa-identity-relay:8081' "$rendered"
 rg -q 'http://lunanexa-control:8080' "$rendered"
 rg -q 'LUNANEXA_OIDC_TRANSPORT_ORIGIN: ""' "$rendered"
 rg -U -q 'kind: Ingress(.|\n)*name: lunanexa-oidc-browser' "$rendered"
-test "$(stat -f '%Lp' "$rendered" 2>/dev/null || stat -c '%a' "$rendered")" = 600
+test "$(stat -c '%a' "$rendered" 2>/dev/null || stat -f '%Lp' "$rendered")" = 600
 
 private_transport_rendered=$test_directory/oidc-browser-private-transport.yaml
 "$repo_root/scripts/deploy/render-oidc-browser-ingress.sh" \

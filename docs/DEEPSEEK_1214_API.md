@@ -1,6 +1,12 @@
 # DeepSeek 1214 图文对话与工具调用
 
-使用已获此模型授权的企业密钥。从 [模型列表](https://suanli.kechuangfuwu.com:8443/user/v1/models) 查看 `deepseek-v4.1-flash-1214` 的 `supports_tool_calls`、`input_modalities`、`max_input_tokens` 和 `max_output_tokens`。查询和对话都要带同一把密钥。客户端只需要配置 [OpenAI Base URL](https://suanli.kechuangfuwu.com:8443/user/v1)。
+使用已获此模型授权的企业密钥。从 [模型列表](https://suanli.kechuangfuwu.com:8443/user/v1/models) 查看 `deepseek-v4.1-flash-1214` 的 `supports_tool_calls`、`input_modalities`、`max_input_tokens`、`default_output_tokens` 和 `max_output_tokens`。查询和对话都要带同一把密钥。客户端只需要配置 [OpenAI Base URL](https://suanli.kechuangfuwu.com:8443/user/v1)。
+
+## 并发与排队
+
+每个对话使用独立的 `X-Conversation-ID` 请求头，后续轮次和重试沿用原值。使用不超过 256 个字符的随机标识，不要放入密钥或对话内容。同一把密钥下，同一对话的请求依次执行。不同对话可并行，其他密钥有请求时按空出的名额轮换。未提供可靠标识的请求会独立调度。
+
+从响应头 `X-LunaNexa-Queue-Ms` 查看估算和等待准入共用了多少毫秒。取消时关闭原请求，收到回复后不要自动重发。队列已满时返回 429，等待超时返回 503，重试前请退避。该响应头不包含模型读入提示词或生成回复的时间。
 
 ## 复用自己的长对话前缀
 
@@ -102,9 +108,9 @@ printf 'Authorization: Bearer %s\n' "$LUNANEXA_MAAS_API_KEY" |
 
 - 用户消息可以交错放置文字、PNG、JPEG 和静态 WebP。请传内嵌图片数据，远程网址和本地文件路径不会被读取。
 - 输入上限 524,288 个位置，含模板、历史消息、图片、工具定义和回传结果。每张图最多占 1,024 个位置，所有图片共用 4,096 个位置和 16,777,216 个解码像素。包括 Base64 的请求体请控制在 8 MiB 内。
-- 输出上限 16,384 tokens。设置 `max_completion_tokens` 或 `max_tokens`，两者同时给出时值须一致。省略时该部署默认 128。
+- 输出默认 **32,768**，最高 **131,072**，与 524,288 输入分别计数。可设置 `max_completion_tokens` 或 `max_tokens`，同时给出时值须一致。省略或填 null 使用默认值。模型可以提前结束。客户端显式发送的旧值 16,384 仍会生效。
 - 长文请使用 `"stream": true`，按 SSE 读取。忽略以冒号开头的保活行，保留末尾的 `usage` 和 `finish_reason`，核对 `[DONE]`。网关允许连续读写之间空闲 240 秒。客户端也要给预填充和生成留出时间。
-- 服务同一时间处理一条序列。遇到 503 时稍后重试。收到部分输出后若连接中断，先检查是否收到完整结束标记。
+- 双机部署启用分页，最多同时推进 8 路请求。较长请求使用分页存储，切换开销受输入长度和并发数影响。遇到 503 时稍后重试。收到部分输出后若连接中断，先检查是否收到完整结束标记。
 
 ## 工具调用验收
 

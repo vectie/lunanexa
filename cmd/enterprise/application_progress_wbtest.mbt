@@ -27,6 +27,25 @@ fn observed_application_response(
 }
 
 ///|
+test "site withdrawal filters exact client IDs without adding or reordering apps" {
+  let clients = [
+    observed_application_response(true, id="comfyui"),
+    observed_application_response(false, id="comfyui-other"),
+    observed_application_response(true, id="moonrobo"),
+  ]
+  assert_eq(published_clients(clients, "").length(), 3)
+  let visible = published_clients(clients, "missing, comfyui, missing")
+  assert_eq(visible.map(client => client.client_id), [
+    "comfyui-other", "moonrobo",
+  ])
+  assert_false(visible[0].ready)
+  assert_eq(
+    published_clients(clients, "comfyui,comfyui-other,moonrobo").length(),
+    0,
+  )
+}
+
+///|
 fn application_observation_test_model() -> AppModel {
   let portal = @enterprise_ui.demo_state()
   let ready = portal.desktop_client.unwrap()

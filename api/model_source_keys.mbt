@@ -20,12 +20,20 @@ async fn ApiService::issue_model_sources(
   }
   for model in intent.allowed_models {
     let company = private_access &&
-      self.company_target(
-        membership.tenant_ref,
-        membership.organization_id,
-        model,
+      (
+        private_chat_allowed(
+          membership.tenant_ref,
+          membership.organization_id,
+          membership.subject_ref,
+          model,
+        ) ||
+        self.company_target(
+          membership.tenant_ref,
+          membership.organization_id,
+          model,
+        )
+        is Some(Original | Published(_, _))
       )
-      is Some(Original | Published(_, _))
     let slot = self.shared_trial_text_offering(
       membership.organization_id,
       membership.tenant_ref,

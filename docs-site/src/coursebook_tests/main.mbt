@@ -2915,9 +2915,24 @@ fn check_pet_gateway_session_refusal_and_citation() -> V {
 
 ///|
 /// administrator diagnostics deny public callers and return only bounded aggregates to a signed operator
-fn check_administrator_diagnostics_deny_public_callers_and() -> V {
+fn check_administrator_diagnostics_deny_public_callers_and(context : V) -> V {
   v(
     @web.promise(() => {
+      // Exercise the real freshness boundary against the retained review.
+      // Node restores this clock automatically when the test finishes.
+      let inspected = number(
+        @web.call(@web.global("Date"), "parse", [
+          @web.opt(@web.opt(evidence, "repository"), "inspected_at"),
+        ]),
+      )
+      let max_age = 7.0 * 24.0 * 60.0 * 60.0 * 1000.0
+      let mut clock = inspected + max_age
+      @web.call(@web.opt(context, "mock"), "method", [
+        @web.global("Date"),
+        v("now"),
+        v(() => v(clock)),
+      ])
+      |> ignore
       let previous : V = obj([
         (
           "enabled",
@@ -3076,23 +3091,10 @@ fn check_administrator_diagnostics_deny_public_callers_and() -> V {
         audit_path,
       )
       |> ignore
-      @host.put(
+      @web.call(@web.global("Reflect"), "deleteProperty", [
         @web.opt(@web.global("process"), "env"),
-        "COURSEBOOK_KNOWLEDGE_MAX_AGE_MS",
-        @host.invoke(@web.global("String"), [
-          v(
-            number(
-              v(
-                number(
-                  v(number(v(number(v(31)) * number(v(24)))) * number(v(60))),
-                ) *
-                number(v(60)),
-              ),
-            ) *
-            number(v(1000)),
-          ),
-        ]),
-      )
+        v("COURSEBOOK_KNOWLEDGE_MAX_AGE_MS"),
+      ])
       |> ignore
       @web.call(@web.global("Reflect"), "deleteProperty", [
         @web.opt(@web.global("process"), "env"),
@@ -3240,6 +3242,13 @@ fn check_administrator_diagnostics_deny_public_callers_and() -> V {
       )
       @web.call(assertion, "equal", [@web.opt(ready, "status"), v(200)])
       |> ignore
+      clock = inspected + max_age + 1.0
+      let stale = await_value(
+        invoke_without_listener(server, obj([("url", v("/ready"))])),
+      )
+      @web.call(assertion, "equal", [@web.opt(stale, "status"), v(503)])
+      |> ignore
+      clock = inspected + max_age
       let healthy_fetch : V = @web.opt(@web.global("globalThis"), "fetch")
       @host.put(
         @web.global("globalThis"),

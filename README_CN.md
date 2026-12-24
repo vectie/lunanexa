@@ -1,6 +1,8 @@
+<img align="right" src="assets/lunanexa.svg" width="88" height="88" alt="LunaNexa" />
+
 # LunaNexa
 
-[English](README.md)
+[English](README.md) · [线上版本与源码](docs/PRODUCTION_SOURCE.md)
 
 控制器与生产清单默认采用 [签名 LunaFlux Chat 路由](docs/LUNAFLUX_NODE_ROUTE.md)。启动时必须传入经审批的节点、模型、监听器及独立校验输入，另一个可选文本配置为签名 LunaFlux Responses。
 

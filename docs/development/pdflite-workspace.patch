@@ -1,0 +1,304 @@
+diff --git a/cmd/pdflite/main.mbt b/cmd/pdflite/main.mbt
+index 72b711e..cdadd8b 100644
+--- a/cmd/pdflite/main.mbt
++++ b/cmd/pdflite/main.mbt
+@@ -242,3 +242,3 @@ async fn main {
+   if code != 0 {
+-    @sys.exit(code)
++    @env.exit(code)
+   }
+diff --git a/cmd/pdflite/moon.pkg b/cmd/pdflite/moon.pkg
+index 32e1ba5..6fa2eec 100644
+--- a/cmd/pdflite/moon.pkg
++++ b/cmd/pdflite/moon.pkg
+@@ -4,3 +4,2 @@ import {
+   "moonbitlang/pdflite/page/spec" @pagespec,
+-  "moonbitlang/async",
+   "moonbitlang/async/fs",
+@@ -11,3 +10,2 @@ import {
+   "moonbitlang/core/encoding/utf8",
+-  "moonbitlang/x/sys",
+ }
+diff --git a/core/pdf_bytes.mbt b/core/pdf_bytes.mbt
+index 0101b6a..c0d575e 100644
+--- a/core/pdf_bytes.mbt
++++ b/core/pdf_bytes.mbt
+@@ -63,3 +63,3 @@ pub fn pdf_bytes_concat_views(parts : ArrayView[BytesView]) -> PdfBytes {
+   if length == 0 {
+-    return Bytes::new(0)
++    return Bytes::make(0, b'\x00')
+   }
+diff --git a/crypt_core/pdf_crypt_aes.mbt b/crypt_core/pdf_crypt_aes.mbt
+index 9c92173..db4386e 100644
+--- a/crypt_core/pdf_crypt_aes.mbt
++++ b/crypt_core/pdf_crypt_aes.mbt
+@@ -86,3 +86,3 @@ pub fn pdf_aes_cbc_decrypt(
+ ) -> @core.PdfBytes raise @core.PdfError {
+-  guard data.length() > 16 else { return Bytes::new(0) }
++  guard data.length() > 16 else { return Bytes::make(0, b'\x00') }
+   guard data.length() % 16 == 0 else {
+@@ -144,3 +144,3 @@ pub fn pdf_aes_ecb_decrypt(
+ ) -> @core.PdfBytes raise @core.PdfError {
+-  guard data.length() > 0 else { return Bytes::new(0) }
++  guard data.length() > 0 else { return Bytes::make(0, b'\x00') }
+   guard data.length() % 16 == 0 else {
+@@ -171,3 +171,3 @@ pub fn pdf_aes_ecb_encrypt(
+   }
+-  guard data.length() > 0 else { return Bytes::new(0) }
++  guard data.length() > 0 else { return Bytes::make(0, b'\x00') }
+   pdf_aes_check_key(key)
+diff --git a/export/moon.pkg b/export/moon.pkg
+index 8c46408..26ae114 100644
+--- a/export/moon.pkg
++++ b/export/moon.pkg
+@@ -13,11 +13,2 @@ import {
+
+-import {
+-  "moonbitlang/pdflite",
+-  "moonbitlang/pdflite/flate",
+-  "moonbitlang/pdflite/core",
+-  "moonbitlang/pdflite/syntax",
+-  "moonbitlang/core/debug",
+-  "moonbitlang/core/encoding/utf8",
+-} for "test"
+-
+ import {
+diff --git a/export/object.mbt b/export/object.mbt
+index c2c6802..01692f2 100644
+--- a/export/object.mbt
++++ b/export/object.mbt
+@@ -486,3 +486,3 @@ fn write_file(
+         write_ascii(buf, "\nstream\n")
+-        buf.write_bytes(data)
++        buf.write_bytesview(data)
+         write_ascii(buf, "\nendstream")
+diff --git a/export/text.mbt b/export/text.mbt
+index 0342f52..978b603 100644
+--- a/export/text.mbt
++++ b/export/text.mbt
+@@ -22,3 +22,3 @@ fn glyph_text_view(text : String, g : Glyph) -> StringView {
+   } else {
+-    text.view(start_offset=start, end_offset=end)
++    text.clamped_view(start~, end~)
+   }
+@@ -73,3 +73,3 @@ fn use_text_spanner(
+         Some(c) =>
+-          if c.view() != glyph_text_view(text, glyph) {
++          if c[:] != glyph_text_view(text, glyph) {
+             do_text_span = true
+@@ -123,3 +123,3 @@ fn glyph_spans(
+     let incompatible = match codepoints {
+-      Some(c) => c.view() != t
++      Some(c) => c[:] != t
+       None => false
+@@ -134,3 +134,3 @@ fn glyph_spans(
+       (!same_prev || forbid_invalid_codepoints) &&
+-      !(codepoints is Some(c) && c.view() == t) {
++      !(codepoints is Some(c) && c[:] == t) {
+       fc.set_codepoints(fid, code, t.to_owned(), g.location)
+diff --git a/geometry/moon.pkg b/geometry/moon.pkg
+index 1fe1080..151e6ba 100644
+--- a/geometry/moon.pkg
++++ b/geometry/moon.pkg
+@@ -5,5 +5 @@ import {
+ }
+-
+-import {
+-  "moonbitlang/core/test",
+-} for "test"
+diff --git a/markdown/moon.pkg b/markdown/moon.pkg
+index 5cb22cd..9e6fd73 100644
+--- a/markdown/moon.pkg
++++ b/markdown/moon.pkg
+@@ -19,3 +19,2 @@ import {
+   "moonbitlang/core/encoding/ascii",
+-  "moonbitlang/core/test",
+ } for "test"
+diff --git a/markdown/pdf_markdown.mbt b/markdown/pdf_markdown.mbt
+index d499160..ea0de6e 100644
+--- a/markdown/pdf_markdown.mbt
++++ b/markdown/pdf_markdown.mbt
+@@ -37,3 +37,3 @@ pub fn pdf_document_to_markdown(
+   let pages = document.pages_of_pagetree()
+-  let output = Buffer()
++  let output = StringBuilder()
+   let font_cache = pdf_markdown_font_cache()
+@@ -41,8 +41,8 @@ pub fn pdf_document_to_markdown(
+     if index > 0 {
+-      output.write_string_utf16le("\n\n")
++      output.write_string("\n\n")
+     }
+-    output.write_string_utf16le("# Page ")
+-    output.write_string_utf16le((index + 1).to_string())
+-    output.write_string_utf16le("\n\n")
+-    output.write_string_utf16le(
++    output.write_string("# Page ")
++    output.write_string((index + 1).to_string())
++    output.write_string("\n\n")
++    output.write_string(
+       pdf_markdown_page_text(document, pages[index], font_cache),
+@@ -50,3 +50,3 @@ pub fn pdf_document_to_markdown(
+   }
+-  output.write_string_utf16le("\n")
++  output.write_string("\n")
+   output.to_string()
+diff --git a/page/moon.pkg b/page/moon.pkg
+index e0e6ca8..0802f15 100644
+--- a/page/moon.pkg
++++ b/page/moon.pkg
+@@ -6,5 +6 @@ import {
+ }
+-
+-import {
+-  "moonbitlang/core/test",
+-} for "test"
+diff --git a/pdf_content_page_json.mbt b/pdf_content_page_json.mbt
+index 0d1f2e7..e67ec4e 100644
+--- a/pdf_content_page_json.mbt
++++ b/pdf_content_page_json.mbt
+@@ -141,3 +141,3 @@ pub fn PdfDocument::test_extract_text(
+     } else {
+-      page_texts.push(Bytes::new(0))
++      page_texts.push(Bytes::make(0, b'\x00'))
+     }
+diff --git a/pdf_content_serialize_concat.mbt b/pdf_content_serialize_concat.mbt
+index ef14d52..6b74360 100644
+--- a/pdf_content_serialize_concat.mbt
++++ b/pdf_content_serialize_concat.mbt
+@@ -17,3 +17,3 @@ pub fn pdf_content_concat_stream_views(
+   if length == 0 {
+-    return Bytes::new(0)
++    return Bytes::make(0, b'\x00')
+   }
+@@ -55,3 +55,3 @@ pub fn pdf_content_concat_streams(
+   if length == 0 {
+-    return Bytes::new(0)
++    return Bytes::make(0, b'\x00')
+   }
+diff --git a/pdf_crypt_aesv3.mbt b/pdf_crypt_aesv3.mbt
+index 923aea7..b07b55e 100644
+--- a/pdf_crypt_aesv3.mbt
++++ b/pdf_crypt_aesv3.mbt
+@@ -161,3 +161,3 @@ fn pdf_aesv3_cbc_encrypt_no_padding(
+ ) -> @core.PdfBytes raise @core.PdfError {
+-  pdf_aesv3_cbc_encrypt_no_padding_with_iv(key, Bytes::new(16), data)
++  pdf_aesv3_cbc_encrypt_no_padding_with_iv(key, Bytes::make(16, b'\x00'), data)
+ }
+@@ -269,3 +269,3 @@ fn pdf_aesv3_unwrap_file_key(
+ ) -> @core.PdfBytes raise @core.PdfError {
+-  let zero_iv = Bytes::new(16)
++  let zero_iv = Bytes::make(16, b'\x00')
+   let data = pdf_crypt_concat_bytes([zero_iv, encrypted_key])
+diff --git a/pdf_crypt_document_helpers.mbt b/pdf_crypt_document_helpers.mbt
+index bb0ceda..f1b0251 100644
+--- a/pdf_crypt_document_helpers.mbt
++++ b/pdf_crypt_document_helpers.mbt
+@@ -57,3 +57,3 @@ fn pdf_crypt_deterministic_bytes(
+   if length <= 0 {
+-    Bytes::new(0)
++    Bytes::make(0, b'\x00')
+   } else {
+diff --git a/pdf_metadata_compat.mbt b/pdf_metadata_compat.mbt
+index 889cfba..de8eb1e 100644
+--- a/pdf_metadata_compat.mbt
++++ b/pdf_metadata_compat.mbt
+@@ -374,3 +374,3 @@ pub fn pdf_print_metadata(
+     Some(data) => data
+-    None => Bytes::new(0)
++    None => Bytes::make(0, b'\x00')
+   }
+diff --git a/pdf_page_import.mbt b/pdf_page_import.mbt
+index 5516f4e..884df68 100644
+--- a/pdf_page_import.mbt
++++ b/pdf_page_import.mbt
+@@ -414,3 +414,3 @@ fn PdfDocument::pdf_import_content(
+   match self.pdf_page_content_list(self.pdf_page_content_object(page)) {
+-    [] => ([], Bytes::new(0))
++    [] => ([], Bytes::make(0, b'\x00'))
+     [single] =>
+diff --git a/pdf_page_spec_labels.mbt b/pdf_page_spec_labels.mbt
+index 74d63a0..94472b6 100644
+--- a/pdf_page_spec_labels.mbt
++++ b/pdf_page_spec_labels.mbt
+@@ -25,3 +25,3 @@ fn PdfDocumentPageSpecContext::read_page_label_reference(
+   self.bad()
+-  (Bytes::new(0), spec.length())
++  (Bytes::make(0, b'\x00'), spec.length())
+ }
+@@ -38,3 +38,3 @@ fn PdfDocumentPageSpecContext::page_number_bytes_for_label(
+       Some(value) => value
+-      None => Bytes::new(0)
++      None => Bytes::make(0, b'\x00')
+     }
+@@ -45,3 +45,3 @@ fn PdfDocumentPageSpecContext::page_number_bytes_for_label(
+   self.bad()
+-  Bytes::new(0)
++  Bytes::make(0, b'\x00')
+ }
+diff --git a/pdf_text_cmap_scan.mbt b/pdf_text_cmap_scan.mbt
+index a0de2d7..ad1d080 100644
+--- a/pdf_text_cmap_scan.mbt
++++ b/pdf_text_cmap_scan.mbt
+@@ -274,3 +274,3 @@ fn pdf_text_cmap_has_split_marker_at(
+   guard start >= 0 && start <= data.length() else { return false }
+-  guard data[start:].chop_prefix(prefix) is Some(rest) else { return false }
++  guard data[start:].strip_prefix(prefix) is Some(rest) else { return false }
+   let suffix_start = pdf_text_skip_cmap_whitespace(rest, 0)
+diff --git a/pdf_ua_struct_tree_text.mbt b/pdf_ua_struct_tree_text.mbt
+index 452ca4f..aedbbe5 100644
+--- a/pdf_ua_struct_tree_text.mbt
++++ b/pdf_ua_struct_tree_text.mbt
+@@ -288,3 +288,3 @@ pub fn PdfDocument::struct_tree_text(
+   if tree.name == pdf_ua_struct_tree_root_key() && tree.children.length() == 0 {
+-    Bytes::new(0)
++    Bytes::make(0, b'\x00')
+   } else {
+diff --git a/shape/moon.pkg b/shape/moon.pkg
+index f6eb84d..ba9c343 100644
+--- a/shape/moon.pkg
++++ b/shape/moon.pkg
+@@ -5,5 +5 @@ import {
+ }
+-
+-import {
+-  "moonbitlang/core/test",
+-} for "test"
+diff --git a/subsetter/fmt.mbt b/subsetter/fmt.mbt
+index 29c4ad0..a0c47ef 100644
+--- a/subsetter/fmt.mbt
++++ b/subsetter/fmt.mbt
+@@ -234,3 +234,3 @@ fn parse_f32(s : String) -> Float? {
+   }
+-  let m = @bigint.BigInt::from_string(mant.to_string())
++  let m = @string.parse_bigint(mant.to_string()) catch { _ => return None }
+   let sign = if neg { -1.0 } else { 1.0 }
+diff --git a/subsetter/moon.pkg b/subsetter/moon.pkg
+index 7d462f4..461533e 100644
+--- a/subsetter/moon.pkg
++++ b/subsetter/moon.pkg
+@@ -6,2 +6,3 @@ import {
+   "moonbitlang/core/bigint",
++  "moonbitlang/core/string",
+   "moonbitlang/core/double",
+diff --git a/subsetter/sweep/moon.pkg b/subsetter/sweep/moon.pkg
+index fea4429..95f2e72 100644
+--- a/subsetter/sweep/moon.pkg
++++ b/subsetter/sweep/moon.pkg
+@@ -1,8 +1 @@
+-import {
+-  "moonbitlang/pdflite/subsetter",
+-  "moonbitlang/core/env",
+-  "moonbitlang/core/string",
+-  "moonbitlang/x/fs",
+-} for "test"
+-
+ supported_targets = "+native"
+diff --git a/subsetter/write.mbt b/subsetter/write.mbt
+index 3e6cda1..34cbcbb 100644
+--- a/subsetter/write.mbt
++++ b/subsetter/write.mbt
+@@ -14,3 +14,3 @@ priv struct Writer {
+ fn Writer::new() -> Writer {
+-  { buf: Buffer(size_hint=1024), failed: false, }
++  { buf: Buffer(capacity=1024), failed: false, }
+ }

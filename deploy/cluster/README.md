@@ -23,6 +23,144 @@
 | 每节点配置 | ConfigMap：`lunanexa-node-inventory-<node>`、`lunanexa-node-runtime-<node>` | 宿主机形态把这些放在 `/etc/lunanexa` 的 hostPath 里，那种形态本集群不用 |
 | 集群描述 | `deploy/cluster/cluster.json` | 节点清单、CX7 配对、fabric 地址、镜像标签、运行时参数都在这一个文件里 |
 
+## 模型流量分离
+
+同一台管理机可以有三个地址。以下均为文档示例，现场值留在仓库外。
+
+| 流量 | 接口 | 验收 |
+| --- | --- | --- |
+| 控制、心跳、Kubernetes API | `.173` | 主路由和控制代理保持不变 |
+| 魔搭等公网 HTTPS 下载 | `.174` | CDN 返回包和导入文件增量同时出现 |
+| 管理机向计算节点分发已核验的模型 | `.175` | Agent 拉取真实制品时核对发送接口、接收字节和摘要 |
+
+### 公网下载
+
+仅适用于单个运行中的 `lunanexa-model-source` Pod、IPv4、同机 CNI 网桥和
+Flannel 出口伪装。路由选择早于源地址转换，单靠按宿主机源地址分表会漏掉
+Pod。先核对下载口已有源路由和独立的默认路由表，集群网段规则优先于
+下载规则，优先级 10170 和 10171 空闲。不要修改全机默认路由。
+在管理机上用独立网络命名空间做测试，再安装以下文件。
+
+```sh
+cd deploy/cluster
+sh model-source-route-test.sh
+sudo install -d /usr/local/libexec /etc/lunanexa
+sudo install -m 755 model-source-route.sh /usr/local/libexec/lunanexa-model-source-route
+sudo install -m 644 lunanexa-model-source-route.service lunanexa-model-source-route.timer /etc/systemd/system/
+sudo install -m 600 /path/to/site-route.env /etc/lunanexa/model-source-route.env
+sudo systemctl daemon-reload
+sudo systemctl start lunanexa-model-source-route.service
+sudo systemctl enable --now lunanexa-model-source-route.timer
+```
+
+站点文件需指定以下值。网桥、命名空间和规则起始优先级可分别用
+`MODEL_POD_BRIDGE`、`MODEL_NAMESPACE` 和 `MODEL_DOWNLOAD_PRIORITY` 覆盖。
+
+```ini
+MODEL_DOWNLOAD_DEVICE=example-ingest
+MODEL_DOWNLOAD_IP=192.0.2.174
+MODEL_DOWNLOAD_TABLE=174
+MODEL_MANAGEMENT_NODE=example-node
+```
+
+规则只匹配已识别 Pod 从网桥进入的 TCP 443。专用表失效时第二条规则
+拒绝该流量。定时器约每 15 秒重新识别 Pod。新 Pod 获得 IP 到规则生效之间
+有时间差，须同时安装下方的下载前检查，防止走控制口。
+若出现多个运行副本或 Pod 迁往其他节点，先停下载并检查拓扑。检查命令
+在管理机 root shell 运行，站点配置应只含受信任的赋值。
+
+```sh
+set -a
+. /etc/lunanexa/model-source-route.env
+set +a
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+/usr/local/libexec/lunanexa-model-source-route check
+```
+
+在管理机上用常驻运维用户安装检查服务。该用户需要能列出本命名空间的
+Pod，用户服务使用 `~/.kube/lunanexa-management`。确认退出登录后用户
+定时器仍在运行。站点文件与上方一致，只含网卡、地址、路由表和节点参数。
+确认容器的运行用户可读取挂载目录中的 ready 文件。
+
+```sh
+cd deploy/cluster
+export MODEL_ROUTE_RECEIPT_DIR="$HOME/.local/share/lunanexa/model-source-route"
+install -d "$HOME/.local/libexec" "$HOME/.config/lunanexa" "$HOME/.config/systemd/user" "$MODEL_ROUTE_RECEIPT_DIR"
+install -m 755 model-source-route.sh "$HOME/.local/libexec/lunanexa-model-source-check"
+install -m 600 /path/to/site-route.env "$HOME/.config/lunanexa/model-source-route.env"
+install -m 644 lunanexa-model-source-check.service lunanexa-model-source-check.timer "$HOME/.config/systemd/user/"
+systemctl --user daemon-reload
+systemctl --user enable --now lunanexa-model-source-check.timer
+loginctl show-user "$USER" -p Linger
+```
+
+检查服务约每 10 秒验证一次网卡、路由和禁止回退的规则，成功后原子写入
+Pod UID 和时间。下载器在请求清单、分段和跳转前检查这两个值，缺失、
+UID 不匹配或达到 45 秒会等待。目录只读挂载，不能用单文件 subPath。
+无专用下载口的集群可继续使用通用清单。在多网卡站点，首次发布前先
+准备好该目录，使用以下补丁将镜像与路由检查一起生效。后续发布也要保留。
+
+```sh
+export KUBECONFIG="$HOME/.kube/lunanexa-management"
+set -a
+. "$HOME/.config/lunanexa/model-source-route.env"
+set +a
+: "${MODEL_MANAGEMENT_NODE:?set the management node hostname}"
+: "${MODEL_ROUTE_RECEIPT_DIR:?set the local receipt directory}"
+: "${MODEL_SOURCE_IMAGE:?export the pinned registry image with @sha256 digest}"
+export MODEL_SOURCE_IMAGE
+patch=$(envsubst < model-source-ingress-patch.yaml.tmpl)
+kubectl -n lunanexa patch deployment lunanexa-model-source --type=strategic --patch "$patch" --dry-run=server
+kubectl -n lunanexa patch deployment lunanexa-model-source --type=strategic --patch "$patch"
+kubectl -n lunanexa rollout status deployment/lunanexa-model-source
+```
+
+队列由单个进程持有，更新采用 Recreate。进程内默认两个任务并行，
+`LUNANEXA_MODEL_SOURCE_WORKERS` 可设为 1–16。单文件顺序写入，断线、
+短读、408、429 和 5xx 按已写长度重发 Range，每段最多重试 8 次。
+两个任务各自顺序下载，后台共用一个校验任务，避免机械盘同时读多份权重。
+下载器写完并关闭文件就能接着下载下一份。校验队列只保存路径和文件信息。
+重启按落盘长度继续传输，之前写完的文件同时在后台复核。字节进度包含已落盘的
+部分，文件数只统计本次通过校验的完整文件。字节已齐、校验未结束时显示校验中。
+只有全部文件都与魔搭清单的 `Sha256` 一致才会发布。带旧内容的文件校验失败时，
+仅该文件从头重取一次，仍然不匹配就停止发布。取消任务会保留断点。
+
+验收时对比校验过程中两条导入的文件增量与下载口、控制口的 RX 增量。更新
+下载器会短暂重连，从运维界面确认原任务继续增长即可，无需取消或重新导入。
+
+回滚时先停止导入，确认没有进行中的传输。用运维用户执行
+`systemctl --user disable --now lunanexa-model-source-check.timer`，
+停止对应的检查服务并移除 `$MODEL_ROUTE_RECEIPT_DIR/ready`。
+在上方 root shell 停用路由定时器并移除该脚本记录的规则。
+
+```sh
+systemctl disable --now lunanexa-model-source-route.timer
+systemctl stop lunanexa-model-source-route.service
+/usr/local/libexec/lunanexa-model-source-route remove
+```
+
+### 内网分发
+
+默认清单仍通过 `127.0.0.1:18080` 访问控制服务和制品。要分离制品流量，
+先在分发地址准备仅供节点访问的 HTTPS 入口，证书匹配专用域名，保留
+`/v1/artifacts/` 的节点认证、授权和 Range 续传。网络策略仅允许指定
+Agent 访问该地址的 TCP 443，保留原控制策略。不要把该路由暴露到公网。
+在站点清单顶层设置以下字段，再通过原有流程仅更新目标节点。
+
+```json
+{
+  "modelDistribution": {
+    "address": "192.0.2.175",
+    "tlsName": "weights.example.com"
+  }
+}
+```
+
+渲染器只在节点 Pod 内固定该域名，并修改 `LUNANEXA_ARTIFACT_ENDPOINT`。
+控制代理不变。设置错误会阻止渲染，制品端点不可达时不会回退到控制代理。
+渲染器不会自动创建入口或放宽网络策略。以真实分发验收，测试流只能验证链路。
+回滚时删除整个 `modelDistribution` 字段并重新渲染、更新相同的节点。
+
 ## 用法
 
 脚本在**管理节点**上、从本仓库的 checkout 里运行，执行用户需要能 sudo。
@@ -49,9 +187,8 @@ bash deploy/cluster/one-click.sh --phases config,rbac,apply --node spark-a001-00
 bash deploy/cluster/one-click.sh --dry-run
 ```
 
-阶段：`preflight`（体检）、`build`（编控制面）、`images`（重打/导入镜像）、
-`dra`（让 DRA 驱动镜像在每台 GPU 节点上就位）、`config`（每节点凭据/清单/运行时配置/
-主机状态目录/fabric 声明）、`rbac`、`apply`、`verify`（对照 `cluster.json` 校验在线状态）。
+默认依次执行 `preflight`、`build`、`images`、`config`、`registry`、`rbac`、`apply` 和
+`verify`。变更 GPU 分配方式后，先执行 `config` 重新生成运行时和权限清单，再执行 `rbac`。
 
 `--credentials FILE`（默认 `~/lunanexa-cluster-credentials.json`）放 sudo 口令，
 **不在仓库里**；`cluster.json` 里不含任何口令。渲染结果留在
@@ -61,23 +198,16 @@ bash deploy/cluster/one-click.sh --dry-run
 
 ## 三个阻塞的根因与处理
 
-**1. GPU 怎么分配：不用 DRA，用设备插件（已改）**
+**1. GPU 由 NVIDIA 设备插件分配**
 
-仓库的渲染器原来只会走 DRA（`gpu.nvidia.com` 设备类 + ResourceClaimTemplate）。
-但现场事实是：4 台 GPU 节点上 DRA kubelet 驱动起不来（镜像拉不到），而
-**nvidia 设备插件**在跑、而且在服务的每个模型 Pod 都是靠它拿 GPU 的
-（`nvidia.com/gpu` + `runtimeClassName: nvidia`）。所以这不是"换个镜像"的问题，
-是"平台假定了一种这台集群没有的分配机制"。
+本集群使用 `devicePluginResource: nvidia.com/gpu` 和 `runtimeClassName: nvidia`。
+`preflight` 检查节点上报的扩展资源。开启时间切片时，上报份额可以多于物理卡数。
+运行时通过 `NVIDIA_VISIBLE_DEVICES` 选择已签名分配的设备。节点角色只获得 Pod 和
+NetworkPolicy 所需权限。整机预留清单保留 NVIDIA 设备插件的豁免。
 
-现在 `RuntimeSettings` 多了一条可选路径：给了 `device_plugin_resource`（本例
-`nvidia.com/gpu`）就渲染成计数型扩展资源、加 `runtimeClassName`、**不再**生成
-ResourceClaimTemplate；`devices` 里被签名钉住的那几张卡通过
-`NVIDIA_VISIBLE_DEVICES` 精确指定，所以"分配哪张卡"这件事没有被放弃。
-`controller_namespace` 同理：它让运行时**按命名空间**接受控制器，而不是写死一个
-每次重建都会变的 Pod 地址。
-
-配套地，`preflight` 现在检查的是**节点是否真的广播那个扩展资源**（本例 4/4 都是
-`1 x nvidia.com/gpu`），DRA 阶段从脚本里删掉了——它在本集群没有意义。
+配置格式仍要求填写 `deviceClassName`。在设备插件模式下，该字段不参与设备分配。
+仅在其他集群已安装且验证 DRA 驱动和设备类时，才可省略 `devicePluginResource`。
+此时渲染器会一并生成 ResourceClaimTemplate 权限。
 
 **2. 节点镜像重建不了（已修）**
 
@@ -114,9 +244,6 @@ agent 镜像一样**先在节点上本地导入**。`images` 阶段已经有这�
 
 ## 仍然没做的
 
-- 本集群**不用 DRA**，所以 `deploy/kubernetes-runtime.example.json` 里的
-  `device_class_name` 只是沿用字段，不会生效；要切回 DRA 只需去掉
-  `device_plugin_resource`。
 - 半关闭：MoonBit 的 socket API 表达不了 `shutdown(SHUT_WR)`，`cmd/loopback-proxy`
   为此带了一个 24 行的 C stub。这是仓库里第三个同类 stub（另两处在
   `workspace/webide`、`cmd/identity-gateway`）。

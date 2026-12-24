@@ -210,9 +210,14 @@ unconfirmed. Both must match the selected release for full verification.
 A cached reply cannot establish a fresh release match. Stream retry can
 retain only a matching ordinary result. Discovery alone proves visibility.
 
-The connection profile separates the request byte ceiling from the shared
-token window. Recommended output reserves at most 16,384 tokens, subject to
-the current limits. Image input and tool calling are independent capabilities
+The connection profile separates the request byte ceiling from the token
+window. Shared windows reserve up to 16,384 output tokens. A private profile
+with `independent_input_tokens` preserves its separate input limit and
+recommends up to 32,768 output tokens. Requests with absent or null limits
+on this route use the smaller of 32,768 and the authorized serving ceiling.
+The grant, global policy and active release can each lower that ceiling.
+An explicit budget above it is rejected before queueing. Discovery returns
+`default_output_tokens` alongside `max_output_tokens`. Image input and tool calling are independent capabilities
 of a ready, tested combination of artifact digest, runtime image digest,
 template ID and version. The connection card and both signed-in QR paths use
 the same limits. The optional `openai.connection.v1` fields
@@ -372,6 +377,15 @@ An organization key can cover both company-reserved and organization-authorized
 shared text models through `/user/v1`. Each selected alias must be covered by a
 current grant for an unlimited key. Inference still routes and accounts for
 each model under its own grant. The key expiry is independent of runtime leases.
+
+A private chat deployment can name subjects in its tenant and organization.
+An authorized workspace member sees the model in **My models** with its current
+readiness and context window. This does not give the member deployment controls.
+New keys must name the chat alias explicitly. A previous single-key grant
+continues to use its original entitlement only for that exact key. Other keys
+for the original entitlement do not inherit the chat model. Discovery and
+inference both recheck the grant, membership and current credential.
+
 The deployed model's context window is the total budget for input and generated
 tokens. Workspace leases separately bound the serialized UTF-8 input and the
 requested output, including when a company key calls a shared model.

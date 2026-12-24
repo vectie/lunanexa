@@ -11,6 +11,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
       total_nodes: 4,
       active_models: 1,
       queue_depth: 2,
+      inference_queue: None,
       alerts: 1,
       recent_changes: 4,
     },
@@ -34,6 +35,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
         power_watts: 78,
         workloads: 1,
         lease_holder: "org-1 · user-1",
+        gpu_leader: None,
         active_assignment: "deployment-1",
         last_seen: "Just now",
       },
@@ -112,6 +114,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
         receipt: "receipt-1",
       },
     ],
+    gpu_alert_revision: None,
     notifications: [
       {
         notification_id: "alert-node-1",
@@ -123,6 +126,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
         generation: 1L,
         node_ref: "node-1",
         assigned_to: "",
+        gpu_detail: None,
         assigned_to_me: false,
         silenced_until_unix_ms: None,
       },
@@ -2848,6 +2852,7 @@ test "overview directs operators only to reported exceptions" {
       active_nodes: 2,
       alerts: 1,
       queue_depth: 1,
+      inference_queue: None,
     },
   }
   let html = @ui.render(impacted)
@@ -2856,4 +2861,57 @@ test "overview directs operators only to reported exceptions" {
   let stale = @ui.render({ ..impacted, cluster_snapshot_stale: true, })
   assert_false(stale.contains("Inspect inactive nodes"))
   assert_false(stale.contains("Review open alerts"))
+}
+
+///|
+test "overview reports pending requests once and does not claim a completion time" {
+  let state = console_state(Overview)
+  let active = {
+    ..state,
+    overview: {
+      ..state.overview,
+      inference_queue: Some({
+        active: 2,
+        waiting: 3,
+        release: Some({
+          current: "v1",
+          alternate: "v2",
+          operation: "switch",
+          phase: "ready",
+          nodes: "pair",
+          context_tokens: 524288,
+          lanes: 8,
+          shared_kv: true,
+          updated: 1UL,
+        }),
+        estimated_prefill_ms: Some(12410L),
+        last_first_ms: Some(813L),
+        cache_retained_mib: Some(222),
+        cache_limit_mib: Some(32768),
+        cache_saved_seconds: Some(13),
+        cache_reuse_pct: Some(68),
+      }),
+    },
+  }
+  let html = @ui.render(active)
+  assert_true(html.contains("Inference 3 · prefill ≈13s"))
+  assert_true(html.contains("Token reuse 68%"))
+  assert_true(html.contains("222 / 32768 MiB per node"))
+  assert_true(html.contains("Prefill saved ≈13s"))
+  assert_true(html.contains("Latest stream start 813 ms"))
+  assert_true(html.contains("Queued requests"))
+  assert_true(html.contains("512K · 8 lanes · Shared KV"))
+  assert_false(html.contains("Switch to v2"))
+  let q = active.overview.inference_queue.unwrap()
+  let idle = @ui.render({
+    ..active,
+    overview: {
+      ..active.overview,
+      inference_queue: Some({ ..q, active: 0, waiting: 0, }),
+    },
+  })
+  assert_true(idle.contains("Switch to v2"))
+  let stale = @ui.render({ ..active, cluster_snapshot_stale: true, })
+  assert_false(stale.contains("prefill ≈13s"))
+  assert_false(stale.contains("Token reuse 68%"))
 }

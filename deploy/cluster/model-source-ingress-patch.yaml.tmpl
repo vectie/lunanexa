@@ -1,0 +1,32 @@
+# Strategic merge for sites with a dedicated IPv4 download interface.
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+    rollingUpdate: null
+  template:
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: "${MODEL_MANAGEMENT_NODE}"
+      containers:
+        - name: model-source
+          image: "${MODEL_SOURCE_IMAGE}"
+          env:
+            - name: LUNANEXA_MODEL_SOURCE_WORKERS
+              value: "2"
+            - name: LUNANEXA_MODEL_SOURCE_ROUTE_FILE
+              value: /run/lunanexa-ingress/ready
+            - name: LUNANEXA_MODEL_SOURCE_ROUTE_UID
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.uid
+          volumeMounts:
+            - name: model-ingress
+              mountPath: /run/lunanexa-ingress
+              readOnly: true
+      volumes:
+        - name: model-ingress
+          hostPath:
+            type: Directory
+            path: "${MODEL_ROUTE_RECEIPT_DIR}"

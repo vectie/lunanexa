@@ -36,7 +36,7 @@ spec:
       automountServiceAccountToken: false
       nodeSelector:
         kubernetes.io/hostname: ${NODE_ID}
-      serviceAccountName: lunanexa-node
+      serviceAccountName: lunanexa-node${ARTIFACT_HOST_ALIAS}
       restartPolicy: Always
       tolerations:
         - effect: NoSchedule
@@ -93,7 +93,7 @@ spec:
             - name: LUNANEXA_MODEL_CACHE_PATH
               value: ${MODEL_CACHE_ROOT}
             - name: LUNANEXA_ARTIFACT_ENDPOINT
-              value: http://127.0.0.1:18080/v1/artifacts
+              value: ${ARTIFACT_ENDPOINT}
             - name: LUNANEXA_ARTIFACT_MAX_SIZE_BYTES
               value: "1099511627776"
             - name: LUNANEXA_COSIGN_BINARY

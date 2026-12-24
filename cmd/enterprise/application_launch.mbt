@@ -131,9 +131,25 @@ async fn request_application_clients(
   model : AppModel,
   timeout_ms~ : Int32 = delivery_read_timeout_ms,
 ) -> Array[DesktopClientResponse] {
-  @json.from_json(
+  let clients : Array[DesktopClientResponse] = @json.from_json(
     @json.parse(model.request("GET", "/v1/portal/self/clients", timeout_ms~)),
   )
+  published_clients(clients, @web.meta("lunanexa-unpublished-clients"))
+}
+
+///|
+/// A site can withdraw a launch entry before its controller reloads the
+/// catalog. Only narrow the server's list, including on background refresh.
+fn published_clients(
+  clients : Array[DesktopClientResponse],
+  unpublished : String,
+) -> Array[DesktopClientResponse] {
+  if unpublished == "" {
+    return clients
+  }
+  clients.filter(client => {
+    !unpublished.split(",").any(id => id.trim() == client.client_id[:])
+  })
 }
 
 ///|

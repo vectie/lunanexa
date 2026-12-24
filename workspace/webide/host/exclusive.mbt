@@ -82,6 +82,12 @@ fn WorkspaceHost::place_exclusive(
       "value": placement.reservation_id,
       "effect": "NoSchedule",
     },
+    {
+      "key": "lunanexa.io/role",
+      "operator": "Equal",
+      "value": "gpu",
+      "effect": "NoSchedule",
+    },
   ]
   if runtime is Some(container) {
     self.place_container(deployment, grant, container)

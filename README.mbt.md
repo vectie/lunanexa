@@ -1,6 +1,8 @@
+<img align="right" src="assets/lunanexa.svg" width="88" height="88" alt="LunaNexa" />
+
 # LunaNexa
 
-[中文文档](README_CN.md)
+[中文文档](README_CN.md) · [Production source map](docs/PRODUCTION_SOURCE.md)
 
 The controller and production manifest default to [signed LunaFlux Chat](docs/LUNAFLUX_NODE_ROUTE.md).
 Startup requires an approved node, model, listener and independent verification

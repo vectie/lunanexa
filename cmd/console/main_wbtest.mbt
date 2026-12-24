@@ -1461,6 +1461,7 @@ fn cluster_poll_test_row(
     power_watts: 320,
     workloads: 1,
     lease_holder,
+    gpu_leader: None,
     active_assignment: "deployment-1",
     last_seen: "Just now",
   }
@@ -1508,13 +1509,13 @@ test "cluster poll refreshes nodes only for the live generation" {
   ]
   let (stale, _) = update_live(
     model,
-    Outcome(ClusterPolled(2L, polled, [], node_observation_fixture([]))),
+    Outcome(ClusterPolled(2L, polled, [], node_observation_fixture([]), None)),
     emit,
   )
   assert_true(stale == model)
   let (current, _) = update_live(
     model,
-    Outcome(ClusterPolled(3L, polled, [], node_observation_fixture([]))),
+    Outcome(ClusterPolled(3L, polled, [], node_observation_fixture([]), None)),
     emit,
   )
   assert_eq(current.console.nodes.length(), 2)
@@ -1595,9 +1596,11 @@ fn node_observation_fixture(
   {
     observed_unix_ms,
     heartbeat_timeout_ms: 17000L,
+    gpu_alert_revision: None,
     nodes: heartbeats.map(heartbeat => {
       heartbeat,
       observed_state: heartbeat.state,
+      gpu_leader: None,
     }),
   }
 }
@@ -1796,6 +1799,7 @@ fn alerts_window_test_row(
     generation: 1L,
     node_ref: "node-1",
     assigned_to: "",
+    gpu_detail: None,
     assigned_to_me: false,
     silenced_until_unix_ms: None,
   }
@@ -3095,7 +3099,11 @@ fn template_test_model() -> AppModel {
 test "catalog defaults to a single compatible LunaFlux profile and preserves comparator choice" {
   let base = template_test_model().console
   let comparator = base.registered_runtimes[0]
-  let native = { ..comparator, name: "lunaflux", architectures: ["nvidia-gb10", "nvidia-sm121"], }
+  let native = {
+    ..comparator,
+    name: "lunaflux",
+    architectures: ["nvidia-gb10", "nvidia-sm121"],
+  }
   let state = { ..base, registered_runtimes: [comparator, native], }
   let key = "model.minicpm5-1b@modelscope-main"
   let draft = template_draft_for_model(state, key)
@@ -3103,10 +3111,25 @@ test "catalog defaults to a single compatible LunaFlux profile and preserves com
   assert_eq(draft.runtime_image_digest, native.image_digest)
   assert_eq(draft.readiness_path, "/readyz")
   assert_eq(draft.architecture, "nvidia-sm121")
-  let other = template_draft_for_runtime({ ..state, template_draft: draft, }, @ui.runtime_key(comparator))
+  let other = template_draft_for_runtime(
+    { ..state, template_draft: draft, },
+    @ui.runtime_key(comparator),
+  )
   assert_eq(other.readiness_path, "/health")
-  assert_eq(template_draft_for_model({ ..state, template_draft: other, }, key).runtime_name, comparator.name)
-  assert_eq(template_draft_for_model({ ..state, registered_runtimes: [native, { ..native, version: "runtime-v2", }], }, key).runtime_name, "")
+  assert_eq(
+    template_draft_for_model({ ..state, template_draft: other, }, key).runtime_name,
+    comparator.name,
+  )
+  assert_eq(
+    template_draft_for_model(
+      {
+        ..state,
+        registered_runtimes: [native, { ..native, version: "runtime-v2", }],
+      },
+      key,
+    ).runtime_name,
+    "",
+  )
 }
 
 ///|

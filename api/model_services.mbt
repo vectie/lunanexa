@@ -193,7 +193,9 @@ pub async fn ApiService::reconcile_model_services(self : ApiService) -> Unit {
     let epoch = self.store.controller_epoch()
     for i, assignment in assignments {
       if assignment.controller_epoch < epoch {
-        assignments[i] = self.recover_public_assignment_locked(assignment, epoch) catch {
+        assignments[i] = self.recover_public_assignment_locked(
+          assignment, epoch,
+        ) catch {
           _ => assignment
         }
       }
@@ -708,16 +710,37 @@ async fn ApiService::handle_model_services(
   if verb == Get && path == prefix {
     return if customer {
       let limits = self.client_limits(client_subject, tenant.unwrap_or(""))
-      json_reply(
-        200,
-        Json(
-          [
-            for s in visible => {
-              self.model_service_portal_view(s, can_manage, limits~)
-            }
-          ],
-        ),
-      )
+      let services = [
+        for s in visible => {
+          self.model_service_portal_view(s, can_manage, limits~)
+        }
+      ]
+      if private_chat_grant() is Some(grant) &&
+        grant.allows_subject(
+          tenant.unwrap_or(""),
+          organization.unwrap_or(""),
+          client_subject,
+        ) &&
+        !services.any(s => {
+          s is { "model_alias": String(id), .. } && id == grant.model
+        }) &&
+        self.private_workspace_authorized(
+          grant.tenant_ref,
+          client_subject,
+          @async.now(),
+        ) {
+        let budgets = self.global_settings.request_budgets
+        services.push(
+          grant
+          .serving(budgets.openai_max_output_units)
+          .portal_model(
+            budgets.openai_max_input_units.min(
+              budgets.maximum_request_body_bytes,
+            ),
+          ),
+        )
+      }
+      json_reply(200, Json(services))
     } else {
       json_reply(
         200,

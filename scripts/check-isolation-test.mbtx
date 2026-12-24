@@ -73,6 +73,31 @@ async fn main {
   @fs.write_file(scratch + "/ui/apps.mbt", "import {\n \"vectie/moonrobo\"\n}")
   assert_true(@shell.Cmd("sh", [scratch + "/scripts/check-isolation.sh"]).output().exit_code() != 0)
   @fs.write_file(scratch + "/ui/apps.mbt", "")
+  @fs.mkdir(scratch + "/docs-site")
+  @fs.mkdir(scratch + "/docs-site/src")
+  let coursebook = scratch + "/docs-site/src/coursebook_tests"
+  @fs.mkdir(coursebook)
+  let client_labels = "let clients = [\"MoonDesk\", \"moondesk\"]"
+  let coursebook_cases = [
+    ("main.mbt", client_labels, ""),
+    ("main.mbt", "import {\n  \"vectie/moondesk/client\"\n}", "Product-specific import"),
+    ("main.mbt", "using \"vectie/moondesk\" { type Client }", "Product-specific import"),
+    ("main.mbt", client_labels + "\nfn reply() { { node_address: value } }", "possible public-response field"),
+    ("moon.pkg", "import { \"vectie/moondesk\" }", "Product-specific dependency"),
+    ("other.mbt", client_labels, "Product-specific dependency"),
+  ]
+  for entry in coursebook_cases {
+    let (file, source, expected) = entry
+    let path = coursebook + "/" + file
+    @fs.write_file(path, source)
+    let result = @shell.Cmd("sh", [scratch + "/scripts/check-isolation.sh"]).output()
+    if expected == "" {
+      assert_eq(result.exit_code(), 0)
+    } else {
+      assert_true(result.exit_code() != 0 && result.stdout().contains(expected))
+    }
+    @fs.write_file(path, "")
+  }
   let archive = scratch + "/output/retained"
   @fs.mkdir(scratch + "/output")
   @fs.mkdir(archive)
@@ -84,10 +109,15 @@ async fn main {
   assert_true(@shell.Cmd("sh", [scratch + "/scripts/check-isolation.sh"]).output().exit_code() != 0)
   @fs.write_file(archive + "/moon.mod", "name = \"vectie/lunanexa\"")
   assert_eq(@shell.Cmd("sh", [scratch + "/scripts/check-isolation.sh"]).output().exit_code(), 0)
+  @fs.write_file(coursebook + "/main.mbt", client_labels)
+  let explicit_root = @shell.Cmd("moon", [
+    "run", "scripts/check-isolation.mbtx", "--", "--root", scratch + "/",
+  ]).output()
+  assert_eq(explicit_root.exit_code(), 0)
   @fs.write_file(journal, "pub struct Reply { container_id : String }")
   assert_true(@shell.Cmd("sh", [scratch + "/scripts/check-isolation.sh"]).output().exit_code() != 0)
   @fs.write_file(journal, "")
   @fs.write_file(scratch + "/node/control.mbt", "let client_path = \"/moontown\"")
   assert_true(@shell.Cmd("sh", [scratch + "/scripts/check-isolation.sh"]).output().exit_code() != 0)
-  println("Isolation/response scan fixtures: \{cases.length() + 10} passed. Static scans do not replace public-response tests.")
+  println("Isolation/response scan fixtures: \{cases.length() + coursebook_cases.length() + 11} passed. Static scans do not replace public-response tests.")
 }

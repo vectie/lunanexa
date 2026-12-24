@@ -1,7 +1,7 @@
 # Application logos
 
-- `moondesk.svg`, `moonrobo.svg`, `moontown.svg`: existing MoonSuite Lunar
-  Glyph source masters from `vectie.github.io/docs/public/logos/`. Keep their
+- `moondesk.svg`, `moonrobo.svg`, `moontown.svg` use the MoonSuite bird
+  artwork from `vectie.github.io/docs/public/logos/`. Keep their
   source geometry, palette and proportions.
 - `comfyui.svg`: ComfyUI's official `comfy-logo-single.svg` from
   https://github.com/Comfy-Org/ComfyUI_frontend/blob/main/public/assets/images/comfy-logo-single.svg

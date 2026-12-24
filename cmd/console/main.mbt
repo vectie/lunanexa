@@ -986,6 +986,7 @@ fn build_node_rows(
         .get("lunanexa.io/usage-pool")
         .unwrap_or(""),
         accelerators: heartbeat.inventory.accelerators.copy(),
+        gpu_leader: observation.gpu_leader,
         total_memory_mib,
         free_memory_mib: (total_memory_mib - used_memory_mib).max(0),
         used_memory_mib,
@@ -1301,6 +1302,35 @@ fn parse_console_json(text : String) -> Json raise {
 ///|
 
 ///|
+/// The operator overview can still load during a rolling controller update.
+/// Polling other routes never adds a read to their critical path.
+async fn read_inference_queue(
+  route : @ui.OperatorRoute,
+  endpoint : String,
+  token : String,
+) -> @ui.InferenceQueue? noraise {
+  if route != Overview {
+    return None
+  }
+  try {
+    let snapshot : @ui.InferenceQueue = @json.from_json(
+      parse_console_json(
+        request(
+          "GET",
+          endpoint,
+          "/v1/operator/inference-queue",
+          token,
+          timeout_ms=2000,
+        ),
+      ),
+    )
+    Some(snapshot)
+  } catch {
+    _ => None
+  }
+}
+
+///|
 /// The always-loaded core read set. Page-scoped reads (audit, contract
 /// documents, commerce and portal snapshots) are loaded by the read group that
 /// owns them, the first time their route is opened.
@@ -1399,6 +1429,7 @@ async fn load_console(
       total_nodes: nodes.length(),
       active_models: models.count_if(model => model.state == Approved),
       queue_depth: scheduler.queued_count.unwrap_or(scheduler.active.length()),
+      inference_queue: read_inference_queue(route, endpoint, token),
       alerts: alerts.notifications.count_if(record => {
         record.lifecycle != Resolved
       }),
@@ -1449,6 +1480,9 @@ async fn load_console(
     },
     audit: [],
     notifications: alerts.notifications,
+    gpu_alert_revision: observations.bind(snapshot => {
+      snapshot.gpu_alert_revision
+    }),
     notification_deliveries: alerts.notification_deliveries,
     // Owned by the access read group.
     accounts: [],
@@ -2624,8 +2658,10 @@ priv enum LoadOutcome {
     Array[@ui.NodeRow],
     Array[@ui.StorageNodeRow],
     @operator_read.NodeObservationSnapshot,
+    @ui.InferenceQueue?,
   )
   ClusterPollFailed(Int64, Bool)
+  OperatorAlertsPolled(Int64, String, Array[@ui.NotificationRow]?)
   DeferredReadLoaded(@i18n.Locale, ConsoleReadGroup, String, ConsoleGroupRead)
   DeferredReadFailed(ConsoleReadGroup, String, Bool)
   NotificationDeliveriesRetried(
@@ -2718,6 +2754,7 @@ priv struct AppModel {
 
 ///|
 priv enum AppMessage {
+  RuntimeReleaseSubmitted(String, Bool)
   ResourcesLoaded(
     String,
     Result[@ui.ResourceDeliveryPanel, ResourceDeliveryFailure],
@@ -2858,6 +2895,7 @@ fn merge_loaded_console(
       },
     },
     notifications: loaded.notifications,
+    gpu_alert_revision: loaded.gpu_alert_revision,
     notification_deliveries: loaded.notification_deliveries,
     accounts: current.accounts,
     trial_summary: current.trial_summary,
@@ -3893,18 +3931,24 @@ fn template_draft_for_model(
   // Only prefill an unambiguous registered profile. Keep manual choices,
   // including an explicitly selected comparison runtime.
   let compatible = row.compatibility.split(", ").to_array()
-  let native = state.registered_runtimes.filter(runtime =>
+  let native = state.registered_runtimes.filter(runtime => {
     runtime.name == "lunaflux" &&
     runtime.capabilities == [TextGenerate] &&
     !runtime.supports_multi_node &&
     !runtime.supports_batching &&
     runtime.architectures.any(arch => compatible.contains(arch))
-  )
-  let draft = if draft.runtime_name == "" && draft.runtime_image_digest == "" &&
-    draft.runtime_version == "" && draft.capability == TextGenerate &&
+  })
+  let draft = if draft.runtime_name == "" &&
+    draft.runtime_image_digest == "" &&
+    draft.runtime_version == "" &&
+    draft.capability == TextGenerate &&
     native is [runtime] &&
-    runtime.architectures.iter().find_first(arch => compatible.contains(arch)) is Some(architecture) {
-    { ..template_draft_for_runtime(state, @ui.runtime_key(runtime)), architecture, }
+    runtime.architectures.iter().find_first(arch => compatible.contains(arch))
+    is Some(architecture) {
+    {
+      ..template_draft_for_runtime(state, @ui.runtime_key(runtime)),
+      architecture,
+    }
   } else {
     draft
   }
@@ -3968,7 +4012,8 @@ fn template_draft_for_runtime(
     runtime_image_digest: runtime.image_digest,
     readiness_path: if runtime.name == "lunaflux" {
       "/readyz"
-    } else if draft.runtime_name == "lunaflux" && draft.readiness_path == "/readyz" {
+    } else if draft.runtime_name == "lunaflux" &&
+      draft.readiness_path == "/readyz" {
       "/health"
     } else {
       draft.readiness_path
@@ -4385,7 +4430,17 @@ async fn read_cluster_poll(
       model.console.nodes,
       build_node_rows(observations, telemetry, None, model.console.locale),
     )
-    ClusterPolled(generation, nodes, storage_nodes, observations)
+    ClusterPolled(
+      generation,
+      nodes,
+      storage_nodes,
+      observations,
+      read_inference_queue(
+        model.console.route,
+        model.endpoint,
+        model.credential,
+      ),
+    )
   } catch {
     error => ClusterPollFailed(generation, http_status_is(error, 401))
   }
@@ -4444,6 +4499,75 @@ fn update_live(
   emit : @rabbita.Emit[AppMessage],
 ) -> (AppModel, @rabbita.Cmd) {
   match message {
+    RuntimeReleaseSubmitted(session, ok) => {
+      if session != model.credential || !model.console.operator_authenticated {
+        return (model, @rabbita.none)
+      }
+      let next = {
+        ..model,
+        console: {
+          ..model.console,
+          loading: false,
+          success_message: None,
+          error_message: if ok {
+            None
+          } else {
+            Some(
+              console_copy(
+                model.console.locale,
+                "Switch rejected. Refresh the version and check for active requests.",
+                "切换未受理，请刷新版本并确认推理请求已结束。",
+              ),
+            )
+          },
+        },
+      }
+      (next, if ok { emit(Console(Refresh)) } else { @rabbita.none })
+    }
+    Console(ChangeRuntimeRelease(r)) => {
+      guard model.console.operator_authenticated &&
+        !model.console.loading &&
+        !model.console.cluster_snapshot_stale &&
+        model.console.overview.inference_queue is Some(q) &&
+        q.active == 0 &&
+        q.waiting == 0 &&
+        q.release == Some(r) else {
+        return (model, @rabbita.none)
+      }
+      let payload : Json = {
+        "current": Json(r.current),
+        "target": Json(r.alternate),
+        "operation": Json(r.operation),
+      }
+      let next = {
+        ..model,
+        console: {
+          ..model.console,
+          loading: true,
+          error_message: None,
+          success_message: None,
+        },
+      }
+      (
+        next,
+        @rabbita.perform(message => emit(message), async fn() noraise {
+          let ok = try {
+            let reply = request(
+              "POST",
+              model.endpoint,
+              "/v1/operator/inference-release",
+              model.credential,
+              body=payload.stringify(),
+              timeout_ms=10000,
+            )
+            @json.parse(reply) is { "accepted": true, .. }
+          } catch {
+            _ => false
+          }
+          RuntimeReleaseSubmitted(model.credential, ok)
+        }),
+      )
+    }
     GatewaySessionLoaded(session) => {
       let console = if session.session_token == model.credential {
         model.console
@@ -5625,6 +5749,7 @@ fn update_live(
         {
           ..console,
           notifications: model.console.notifications,
+          gpu_alert_revision: model.console.gpu_alert_revision,
           notification_deliveries: model.console.notification_deliveries,
         }
       } else {
@@ -5955,7 +6080,42 @@ fn update_live(
           },
         )
       }
-    Outcome(ClusterPolled(generation, nodes, storage_nodes, observations)) =>
+    Outcome(OperatorAlertsPolled(generation, revision, result)) => {
+      guard generation == model.cluster_poll_generation &&
+        model.console.operator_authenticated &&
+        !model.demo_mode &&
+        !(model.console_read_groups.get(AlertsReads) is Some(ReadRefreshing(_))) &&
+        result is Some(rows) else {
+        return (model, @rabbita.none)
+      }
+      // An acknowledgement may have finished while the read was pending.
+      let latest = Map([])
+      for row in model.console.notifications {
+        latest[row.notification_id] = row.generation
+      }
+      if rows.any(row => {
+          latest.get(row.notification_id).unwrap_or(0L) > row.generation
+        }) {
+        return (model, @rabbita.none)
+      }
+      let console = merge_console_group_read(
+        { ..model.console, gpu_alert_revision: Some(revision), },
+        GroupAlerts({
+          notifications: rows,
+          notification_deliveries: model.console.notification_deliveries,
+        }),
+      )
+      ({ ..model, console, }, @rabbita.none)
+    }
+    Outcome(
+      ClusterPolled(
+        generation,
+        nodes,
+        storage_nodes,
+        observations,
+        inference_queue,
+      ),
+    ) =>
       if generation != model.cluster_poll_generation ||
         !model.console.operator_authenticated {
         (model, @rabbita.none)
@@ -5973,6 +6133,7 @@ fn update_live(
             ),
             overview: {
               ..model.console.overview,
+              inference_queue,
               active_nodes: nodes.count_if(node => node.state == Active),
               total_nodes: nodes.length(),
             },
@@ -5988,10 +6149,31 @@ fn update_live(
           (next, @rabbita.none)
         }
         let (next, services) = refresh_transitioning_model_services(next, emit)
+        let alerts = if observations.gpu_alert_revision is Some(revision) &&
+          model.console.gpu_alert_revision != Some(revision) &&
+          !model.demo_mode &&
+          !(model.console_read_groups.get(AlertsReads)
+          is Some(ReadRefreshing(_))) {
+          @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
+            let rows = Some(
+              load_operator_alert_rows(
+                model.endpoint,
+                model.credential,
+                timeout_ms=4000,
+              ),
+            ) catch {
+              _ => None
+            }
+            OperatorAlertsPolled(generation, revision, rows)
+          })
+        } else {
+          @rabbita.none
+        }
         (
           next,
           @rabbita.batch([
             cluster_poll_delay_command(generation, emit),
+            alerts,
             resources,
             services,
           ]),
@@ -9803,7 +9985,8 @@ fn update(
           },
           @rabbita.none,
         )
-      Console(PromoteServiceDeployment(_))
+      Console(ChangeRuntimeRelease(_))
+      | Console(PromoteServiceDeployment(_))
       | Console(ActivateUser(_))
       | Console(ActivateComputeLease(_))
       | Console(SearchModelSource)

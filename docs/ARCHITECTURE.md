@@ -1,5 +1,55 @@
 # LunaNexa architecture
 
+## Private inference admission
+
+The authenticated private chat route uses the
+[capacity v1 protocol](INFERENCE_CAPACITY_V1.md). The running controller
+owns one in-memory queue for one private grant. One engine instance can
+span two GPUs. Its two ranks share the same lanes. The host scheduler,
+public model pools and external API adapters retain their own contracts.
+
+When configured, the [paired release supervisor](PAIRED_RUNTIME_RELEASE.md)
+accepts one pre-verified switch or rollback through the operator API.
+The single controller closes private admission while an accepted intent is
+pending. Version readiness comes from both live ranks. The host process
+selects pre-installed, digest-pinned artifacts and retains separate cache
+directories. Model placement, enterprise ownership and public routes stay
+unchanged.
+
+1. Check the grant. Reserve a waiting position before the cost probe.
+   The bounds are 16 waiting turns per key, 64 total and 64 MiB of
+   serialized waiting bodies. They do not measure total process memory.
+2. Scope an optional conversation hint to the authenticated principal,
+   key and model. Only the first turn in each identified conversation can
+   run. Requests without a reliable identifier remain independent.
+3. Prefer the eligible key with the fewest live grants. Rotate ties.
+   Within the key, allow short work to pass a cold head for 15 seconds.
+   Work already executing keeps its grant through the last frame.
+4. Count uncached input above 2,048 tokens as cold. A second cold turn
+   needs an idle internal wait queue and at most three seconds of combined
+   prefill at the measured rate. Charge local reservations immediately.
+   Release prefill credit on generated SSE data or confirmed decode.
+   A heartbeat never counts as a token. Without capacity feedback, run
+   one at a time. A disconnected client releases its pending position or
+   closes its upstream socket. The engine retires work at a safe boundary.
+5. Recheck entitlement before dispatch. Never replay generated output.
+   Queue overflow returns 429 and the 210-second wait deadline returns
+   503. Both apply before generation. A worker can still decline a request
+   when capacity changed in flight.
+
+The estimate adds one private upload and prompt tokenization per turn.
+It saves no KV pages. While blocked, waiters share a status probe, normally
+every 1.2 seconds and on lane release. There is no idle poll of the engine.
+The operator overview reads `GET /v1/operator/inference-queue` on its
+existing refresh cycle. It exposes aggregate counts only. The Int64 token
+total and optional prefill milliseconds use decimal strings. Omit the
+estimate on unknown cost, absent rate or a snapshot older than five seconds.
+An estimate covers input work only. It cannot predict completion time.
+
+Multiple controller replicas would need one owner for each execution pool.
+For multiple replicas of the same model, use scoped cache affinity with
+spillover based on queue cost. The current private route has one origin.
+
 ## Bounded operator projections
 
 The [workflow diagram and evidence ledger](WORKFLOW_REVIEW.md) trace the

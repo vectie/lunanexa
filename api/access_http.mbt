@@ -559,9 +559,16 @@ async fn ApiService::handle_openai_compatibility(
       }
       if details is Some({ authority, allowed_models: Some(allowed), }) &&
         private_chat_grant() is Some(grant) &&
-        allowed.contains(grant.entitlement) &&
-        self.grant_active(grant, authority) {
-        models.push(grant.model_description())
+        allowed.contains(grant.scope_model(authority)) &&
+        self.grant_active(grant, authority) &&
+        !models.any(item => {
+          item is { "id": String(id), .. } && id == grant.model
+        }) {
+        models.push(
+          grant
+          .serving(self.global_settings.request_budgets.openai_max_output_units)
+          .model_description(),
+        )
       }
       json_reply(200, { "object": "list", "data": Json(models) })
     }

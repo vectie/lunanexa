@@ -230,7 +230,10 @@ async fn ApiService::deployment_planning_context(
         )
         let node = if node.runtime_names.contains("lunaflux") &&
           !self.runtime.allows_lunaflux_node(node.node_id, node.architecture) {
-          { ..node, runtime_names: node.runtime_names.filter(name => name != "lunaflux"), }
+          {
+            ..node,
+            runtime_names: node.runtime_names.filter(name => name != "lunaflux"),
+          }
         } else {
           node
         }
@@ -362,9 +365,12 @@ async fn ApiService::lunaflux_placement_allowed(
       !assignment.runtime.capabilities.contains(TextGenerate)
   }
   let epoch = self.store.controller_epoch()
-  self.store.heartbeats().any(beat => {
+  self.store
+  .heartbeats()
+  .any(beat => {
     beat.timestamp_unix_ms <= now &&
-    now - beat.timestamp_unix_ms <= self.global_settings.control_timing.heartbeat_timeout_ms &&
+    now - beat.timestamp_unix_ms <=
+    self.global_settings.control_timing.heartbeat_timeout_ms &&
     self.runtime.allows_lunaflux_placement(assignment, beat, epoch)
   })
 }
@@ -524,7 +530,9 @@ async fn ApiService::deployment_runtime_ready(
 ) -> Bool {
   let assignments = self.store.assignments()
   let beats = self.store.heartbeats()
-  guard @controller.deployment_operation_ready(operation, assignments, beats, now) else {
+  guard @controller.deployment_operation_ready(
+    operation, assignments, beats, now,
+  ) else {
     return false
   }
   guard operation.plan.template is Some(template) &&
@@ -532,19 +540,27 @@ async fn ApiService::deployment_runtime_ready(
     return true
   }
   guard self.runtime.allows_managed_target(
-    template.runtime, template.model_selector, template.architecture,
-  ) && template.artifact.digest == self.runtime.artifact_digest() &&
+      template.runtime,
+      template.model_selector,
+      template.architecture,
+    ) &&
+    template.artifact.digest == self.runtime.artifact_digest() &&
     operation.assignment_ids is [id] &&
-    assignments.iter().find_first(a => a.assignment_id == id) is Some(assignment) else {
+    assignments.iter().find_first(a => a.assignment_id == id)
+    is Some(assignment) else {
     return false
   }
   let epoch = self.store.controller_epoch()
   beats.any(beat => {
     beat.timestamp_unix_ms <= now &&
     self.runtime.allows_managed_assignment(
-      assignment, template.model_selector, beat, epoch,
+      assignment,
+      template.model_selector,
+      beat,
+      epoch,
     )
-  }) && self.runtime.lunaflux_readiness() == Some(true)
+  }) &&
+  self.runtime.lunaflux_readiness() == Some(true)
 }
 
 ///|

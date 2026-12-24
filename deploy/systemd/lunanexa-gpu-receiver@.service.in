@@ -1,0 +1,31 @@
+[Unit]
+Description=LunaNexa read-only GPU telemetry for %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@MANAGEMENT_USER@
+EnvironmentFile=/etc/lunanexa-gpu/peers/%i
+RuntimeDirectory=lunanexa-gpu-ssh
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+UMask=0077
+ExecStart=/usr/local/libexec/lunanexa-gpu-receiver receive %i ${TARGET} @REPORT_DIR@/%i.json
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=@REPORT_DIR@
+PrivateTmp=true
+PrivateDevices=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+TasksMax=32
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

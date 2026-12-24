@@ -1,0 +1,19 @@
+[Unit]
+Description=Select the management download port for LunaNexa model-source HTTPS
+After=network-online.target k3s.service
+ConditionPathExists=/etc/lunanexa/model-source-route.env
+
+[Service]
+Type=oneshot
+Environment=PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+Environment=KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+EnvironmentFile=/etc/lunanexa/model-source-route.env
+RuntimeDirectory=lunanexa-model-source-route
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectHome=true
+ProtectSystem=strict
+PrivateTmp=true
+ExecStart=/bin/sh /usr/local/libexec/lunanexa-model-source-route sync

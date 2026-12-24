@@ -115,7 +115,7 @@ rendered=$test_directory/platform.yaml
   --identity-edge-image registry.example.test/lunanexa/web@sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd \
   >/dev/null
 test -f "$rendered"
-test "$(stat -f '%Lp' "$rendered" 2>/dev/null || stat -c '%a' "$rendered")" = 600
+test "$(stat -c '%a' "$rendered" 2>/dev/null || stat -f '%Lp' "$rendered")" = 600
 if rg -o --no-filename '\$\{[A-Z0-9_]+\}' "$rendered" | awk '
   $0 != "${LUNANEXA_OPERATOR_CLIENT_SECRET}" &&
   $0 != "${LUNANEXA_ENTERPRISE_CLIENT_SECRET}" &&

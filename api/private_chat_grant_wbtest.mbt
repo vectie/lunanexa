@@ -1,7 +1,22 @@
 ///|
-test "a private extension is scoped to exactly one key in the named tenant and org" {
+test "conversation scheduling is scoped to a principal and independent of prompt reuse" {
+  let h = { "x-conversation-id": "turns", "X-LunaFlux-Session": "untrusted" }
+  let c = private_chat_session(h, Some("shared"), false, "a")
+  assert_true(c is Some(value) && value.length() == 64)
+  assert_eq(c, private_chat_session(h, Some("changed"), true, "a"))
+  assert_true(c != private_chat_session(h, None, false, "b"))
+  assert_eq(private_chat_session({}, Some("turns"), false, "a"), None)
+  assert_eq(private_chat_session({}, None, true, "a"), None)
+  let other = private_chat_session({}, Some("turns"), true, "a")
+  assert_true(other is Some(_) && other != c)
+  assert_true(other != private_chat_session({}, Some("other"), true, "a"))
+}
+
+///|
+test "a private extension preserves the legacy key and requires an explicit company alias for subject grants" {
   let g : PrivateChatGrant = {
     key_id: "key-a",
+    subjects: None,
     tenant_ref: "tenant-a",
     organization_id: "org-a",
     entitlement: "model-a",
@@ -38,6 +53,7 @@ test "a private extension is scoped to exactly one key in the named tenant and o
     "input_modalities": ["text", "image"],
     "output_modalities": ["text"],
     "max_input_tokens": 524288,
+    "default_output_tokens": 16384,
     "max_output_tokens": 16384,
   })
   let tools : Json = [
@@ -88,6 +104,36 @@ test "a private extension is scoped to exactly one key in the named tenant and o
     enabled.model_description() is { "supports_tool_calls": true, .. },
   )
   assert_eq(private_chat_payload(chat), request)
+  let wide = {
+    ..vision,
+    capabilities: Some({
+      ..vision.capabilities.unwrap(),
+      max_output_tokens: 131072,
+    }),
+  }
+  assert_true(
+    wide.bounded(131072, Some(131072)).model_description()
+    is { "default_output_tokens": 32768, "max_output_tokens": 131072, .. },
+  )
+  assert_true(
+    wide.bounded(131072, Some(16384)).model_description()
+    is { "default_output_tokens": 16384, "max_output_tokens": 16384, .. },
+  )
+  assert_true(
+    wide.bounded(8192, None).model_description()
+    is { "default_output_tokens": 8192, "max_output_tokens": 8192, .. },
+  )
+  let omitted = { ..chat, max_tokens: None, }
+  assert_true(
+    private_chat_payload(omitted, ceiling=131072) is { "max_tokens": 32768, .. },
+  )
+  assert_true(
+    private_chat_payload(omitted, ceiling=8192) is { "max_tokens": 8192, .. },
+  )
+  assert_true(
+    private_chat_payload({ ..chat, max_tokens: Some(131072), }, ceiling=131072)
+    is { "max_tokens": 131072, .. },
+  )
   let cached = {
     ..enabled,
     capabilities: Some({
@@ -99,6 +145,30 @@ test "a private extension is scoped to exactly one key in the named tenant and o
     cached.model_description() is { "supports_prompt_cache": true, .. },
   )
   assert_true(g.matches(a))
+  let enabled = { ..g, subjects: Some([a.subject_ref]), }
+  let other_key = { ..a, key_id: "key-b", }
+  assert_true(enabled.matches(other_key))
+  assert_eq(enabled.scope_model(a), g.entitlement)
+  assert_eq(enabled.scope_model(other_key), g.model)
+  assert_true(g.covers_scope(a, [g.entitlement], None))
+  assert_false(g.covers_scope(other_key, [g.model], None))
+  assert_false(enabled.covers_scope(other_key, [], None))
+  assert_false(enabled.covers_scope(other_key, [g.entitlement], None))
+  assert_true(enabled.covers_scope(other_key, [g.model], None))
+  assert_true(
+    enabled.covers_scope(
+      other_key,
+      [g.model, "shared-model"],
+      Some({ "model-b": "company", "shared-model": "shared" }),
+    ),
+  )
+  assert_false(
+    enabled.covers_scope(other_key, [g.model], Some({ "model-b": "shared" })),
+  )
+  assert_false(enabled.matches({ ..other_key, subject_ref: "other", }))
+  assert_false(enabled.matches({ ..other_key, organization_id: "other", }))
+  assert_false(enabled.matches({ ..other_key, tenant_ref: "other", }))
+  assert_false(enabled.allows_subject(a.tenant_ref, a.organization_id, ""))
   assert_false(g.matches({ ..a, key_id: "key-b", }))
   assert_false(g.matches({ ..a, tenant_ref: "tenant-b", }))
   assert_false(g.matches({ ..a, organization_id: "org-b", }))

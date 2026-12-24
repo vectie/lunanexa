@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh LunaNexa model-source routing after pod replacement
+
+[Timer]
+OnActiveSec=1s
+OnUnitInactiveSec=15s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

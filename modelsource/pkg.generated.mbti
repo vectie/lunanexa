@@ -158,12 +158,14 @@ pub fn ImportState::to_repr(Self) -> @debug.Repr
 
 pub struct ModelScopeClient {
   origin : String
+  // private fields
 }
 pub async fn ModelScopeClient::detail(Self, String) -> CatalogModel
 pub async fn ModelScopeClient::download_file(Self, String, String, ModelScopeFile, String, async (Int64) -> Unit, async () -> Bool) -> Unit
+pub async fn ModelScopeClient::download_tree(Self, String, ModelScopeTree, String, async (Int64, Int32) -> Unit, async () -> Bool) -> Unit
 pub fn ModelScopeClient::new(origin? : String) -> Self raise ModelSourceError
 pub async fn ModelScopeClient::search(Self, String, page_number? : Int32, page_size? : Int32) -> CatalogPage
-pub async fn ModelScopeClient::tree(Self, String, String) -> ModelScopeTree
+pub async fn ModelScopeClient::tree(Self, String, String, cancelled? : async () -> Bool) -> ModelScopeTree
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ModelScopeFile {

@@ -1,0 +1,39 @@
+[Unit]
+Description=LunaNexa GPU process telemetry (report only)
+After=systemd-modules-load.service
+
+[Service]
+Type=simple
+DynamicUser=yes
+User=lunanexa-gpu
+Group=@READER_GROUP@
+RuntimeDirectory=lunanexa-gpu
+RuntimeDirectoryMode=0750
+UMask=0027
+ExecStart=/usr/local/libexec/lunanexa-gpu-sensor collect /etc/lunanexa-gpu/policy.json /run/lunanexa-gpu/frame.json
+Restart=always
+RestartSec=5s
+TimeoutStopSec=8s
+Nice=10
+CPUQuota=10%
+MemoryMax=192M
+TasksMax=32
+NoNewPrivileges=true
+AmbientCapabilities=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+CapabilityBoundingSet=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+SystemCallFilter=~@mount @reboot @swap @module ptrace process_vm_writev
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

@@ -51,6 +51,7 @@ pub fn component_upstream_file(
 ///|
 pub struct ModelScopeClient {
   origin : String
+  priv checks : @async.Mutex
 }
 
 ///| Keep every response Content-Length inside MoonBit async HTTP's current
@@ -158,7 +159,7 @@ pub fn ModelScopeClient::new(
   if origin != "https://modelscope.cn" && origin != "https://www.modelscope.cn" {
     raise UntrustedOrigin
   }
-  { origin, }
+  { origin, checks: Mutex(), }
 }
 
 ///|
@@ -190,7 +191,11 @@ async fn get_json(url : String) -> Json {
     "Accept": "application/json",
     "User-Agent": "LunaNexa-ModelSource/0.2",
   }
-  let (response, body) = @http.get(url, headers~)
+  check_download_route()
+  let (response, body) = network_io(() => @http.get(url, headers~))
+  if temporary_status(response.code) {
+    raise HttpStatus(response.code)
+  }
   if response.code < 200 || response.code >= 300 {
     raise UpstreamRejected
   }
@@ -299,6 +304,7 @@ pub async fn ModelScopeClient::tree(
   self : ModelScopeClient,
   model_id : String,
   revision : String,
+  cancelled~ : async () -> Bool = () => false,
 ) -> ModelScopeTree {
   if !valid_model_id(model_id) {
     raise InvalidModelId
@@ -310,7 +316,7 @@ pub async fn ModelScopeClient::tree(
     raise InvalidModelId
   }
   let url = "\{self.origin}/api/v1/models/\{percent_encode(owner.to_owned())}/\{percent_encode(name.to_owned())}/repo/files?Revision=\{percent_encode(revision)}&Recursive=true"
-  let value = get_json(url)
+  let value = resume_transfer(cancelled, () => get_json(url))
   guard value
     is {
       "Success": True,
@@ -402,10 +408,14 @@ async fn modelscope_download_stream(
   while true {
     // The async HTTP client takes ownership of and mutates its header map
     // (including Host). Each redirect hop therefore receives a fresh copy.
-    let (response, stream) = @http.get_stream(
-      current_url,
-      headers=headers.copy(),
-    )
+    check_download_route()
+    let (response, stream) = network_io(() => {
+      @http.get_stream(current_url, headers=headers.copy())
+    })
+    if temporary_status(response.code) {
+      stream.close()
+      raise HttpStatus(response.code)
+    }
     if response.code >= 200 && response.code < 300 {
       return (response, stream)
     }
@@ -432,12 +442,14 @@ async fn modelscope_download_stream(
 }
 
 ///|
-pub async fn ModelScopeClient::download_file(
+// Only the transfer pipeline may consume an unchecked file.
+async fn ModelScopeClient::write_ranges(
   self : ModelScopeClient,
   model_id : String,
   revision : String,
   file : ModelScopeFile,
   destination : String,
+  start : Int64,
   progress : async (Int64) -> Unit,
   cancelled : async () -> Bool,
 ) -> Unit {
@@ -445,96 +457,69 @@ pub async fn ModelScopeClient::download_file(
     "Accept": "application/octet-stream",
     "User-Agent": "LunaNexa-ModelSource/0.2",
   }
-  let digest = @crypto.SHA256::new()
-  let mut offset = 0L
-  if @fs.exists(destination) {
-    let existing = @fs.open(destination, mode=ReadOnly)
-    defer existing.close()
-    if existing.size() > file.size {
-      ()
-    } else {
-      while existing.read_some(max_len=1048576) is Some(chunk) {
-        offset += chunk.length().to_int64()
-        digest.update(chunk)
-      }
-      if offset == file.size {
-        let actual = @crypto.bytes_to_hex_string(digest.finalize())
-        if actual == file.sha256 {
-          progress(offset)
-          return
-        }
-        offset = 0L
-        @crypto.CryptoHasher::reset(digest)
-      }
-    }
-  }
-  if offset > 0L {
-    progress(offset)
-  }
-  let mut size = offset
+  let mut size = start
   while size < file.size {
-    let request_start = size
-    let request_end = modelscope_download_chunk_end(file.size, request_start)
-    headers["Range"] = "bytes=\{request_start}-\{request_end}"
-    let (response, stream) = modelscope_download_stream(
-      file_url(self, model_id, revision, file.path),
-      headers,
-    )
-    defer stream.close()
-    let mut expected_end = request_end
-    let append = if response.code == 206 {
-      let expected_range = "bytes \{request_start}-\{request_end}/\{file.size}"
-      if response_header(response.headers, "content-range") !=
-        Some(expected_range) {
-        raise InvalidUpstreamResponse
+    // Rebuild Range from the last successful write. Reopen the provider URL
+    // on each retry because a signed CDN redirect may have expired.
+    resume_transfer(cancelled, () => {
+      let request_start = size
+      let request_end = modelscope_download_chunk_end(file.size, request_start)
+      headers["Range"] = "bytes=\{request_start}-\{request_end}"
+      let (response, stream) = modelscope_download_stream(
+        file_url(self, model_id, revision, file.path),
+        headers,
+      )
+      defer stream.close()
+      let mut expected_end = request_end
+      let append = if response.code == 206 {
+        let expected_range = "bytes \{request_start}-\{request_end}/\{file.size}"
+        if response_header(response.headers, "content-range") !=
+          Some(expected_range) {
+          raise InvalidUpstreamResponse
+        }
+        request_start > 0L
+      } else if response.code == 200 {
+        // Small non-LFS objects may ignore Range. A resumed small file can be
+        // safely restarted, but a large unbounded 200 response is rejected.
+        if file.size > ModelScopeDownloadChunkBytes {
+          raise FileSizeMismatch
+        }
+        if request_start > 0L {
+          progress(-request_start)
+          size = 0L
+        }
+        expected_end = file.size - 1L
+        false
+      } else {
+        raise UpstreamRejected
       }
-      request_start > 0L
-    } else if response.code == 200 {
-      // Small non-LFS objects may ignore Range. A resumed small file can be
-      // safely restarted, but a large unbounded 200 response is rejected.
-      if file.size > ModelScopeDownloadChunkBytes {
-        raise FileSizeMismatch
+      let output = @fs.open(
+        destination,
+        mode=WriteOnly,
+        create_mode=if append { OpenOrCreate } else { CreateOrTruncate },
+        permission=0o600,
+        append~,
+      )
+      defer output.close()
+      while size <= expected_end {
+        guard network_io(() => stream.read_some(max_len=1048576)) is Some(chunk) else {
+          raise ShortRead
+        }
+        if cancelled() {
+          raise ImportCancelled
+        }
+        let next = size + chunk.length().to_int64()
+        if next > expected_end + 1L {
+          raise FileSizeMismatch
+        }
+        output.write(chunk)
+        size = next
+        progress(chunk.length().to_int64())
       }
-      if request_start > 0L {
-        progress(-request_start)
-        size = 0L
-        @crypto.CryptoHasher::reset(digest)
-      }
-      expected_end = file.size - 1L
-      false
-    } else {
-      raise UpstreamRejected
-    }
-    let output = @fs.open(
-      destination,
-      mode=WriteOnly,
-      create_mode=if append { OpenOrCreate } else { CreateOrTruncate },
-      permission=0o600,
-      append~,
-    )
-    defer output.close()
-    while stream.read_some(max_len=1048576) is Some(chunk) {
-      if cancelled() {
-        raise ImportCancelled
-      }
-      size += chunk.length().to_int64()
-      if size > expected_end + 1L {
-        raise FileSizeMismatch
-      }
-      digest.update(chunk)
-      output.write(chunk)
-      progress(chunk.length().to_int64())
-    }
-    output.sync(only_data=false)
-    if size != expected_end + 1L {
-      raise FileSizeMismatch
-    }
+      output.sync(only_data=false)
+    })
   }
   if size != file.size {
     raise FileSizeMismatch
-  }
-  let actual = @crypto.bytes_to_hex_string(digest.finalize())
-  if actual != file.sha256 {
-    raise FileDigestMismatch
   }
 }

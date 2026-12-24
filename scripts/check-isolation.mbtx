@@ -172,11 +172,15 @@ async fn main {
   let products = "(moongate|moonsuite|moonclaw|moondesk|moonrobo|moontown)"
   let dependency_args = ["-i", "-l", "(^|[\"/])" + products + "([\"/]|$)"]
   let profile_sources : Array[String] = []
+  let prefix = if root.has_suffix("/") { root } else { root + "/" }
+  // This test asserts both client display names and public route IDs.
+  // Keep its manifest and any other sources in the strict dependency scan.
+  let coursebook_test = prefix + "docs-site/src/coursebook_tests/main.mbt"
   // Release evidence can contain complete source snapshots. Keep scanning
   // every file, with the same private adapter boundary as the original module.
-  let adapter_roots = [root + "/node/kubernetes/"]
+  let adapter_roots = [prefix + "node/kubernetes/"]
   for path in paths {
-    if path.has_prefix(root + "/output/") &&
+    if path.has_prefix(prefix + "output/") &&
       path.strip_suffix("/moon.mod") is Some(module_root) &&
       @fs.read_file(path).text().split("\n").any(line => line.trim() == "name = \"vectie/lunanexa\"") {
       adapter_roots.push(module_root.to_owned() + "/node/kubernetes/")
@@ -184,7 +188,11 @@ async fn main {
     // Static client IDs and public route names are part of the published
     // browser handoff contract. They are not source dependencies. Manifests
     // remain checked everywhere, including these adapter/UI packages.
-    let profile = path.has_suffix(".mbt") && (["/ui/", "/workspace/webide/", "/workspace/client_handoff/", "/cmd/webide-gateway/", "/cmd/enterprise/"].any(part => path.contains(part)) || path.has_suffix("/api/client_handoff_http_test.mbt"))
+    let profile = path.has_suffix(".mbt") && (
+      ["/ui/", "/workspace/webide/", "/workspace/client_handoff/", "/cmd/webide-gateway/", "/cmd/enterprise/"].any(part => path.contains(part)) ||
+      path.has_suffix("/api/client_handoff_http_test.mbt") ||
+      path == coursebook_test
+    )
     if profile { profile_sources.push(path) } else { dependency_args.push(path) }
   }
   let dependency = @shell.Cmd("rg", dependency_args).output()
