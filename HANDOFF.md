@@ -3995,3 +3995,15 @@ Qwen and 47.5 s with GLM. The GLM WorkBuddy run reported 71,025 input tokens.
 The Qwen WorkBuddy summary omitted usage. The post-rollout public model list,
 both short text calls, and Qwen image calls in JSON and SSE all passed.
 Relaunch an already open desktop session to read the revised profiles.
+
+## 2026-12-24 · DeepSeek 1214 draft and attention experiment
+
+[LunaFlux measurements](https://github.com/vectie/lunaflux/blob/443e3c768/docs/DEEPSEEK_1214_FP8_SPLIT_20261224.md).
+Keep four-way K. In TP2 the tiled FP8 Markov path saved 0.145 ms per
+correction step. Do not enable automatic Split-KV based on the advertised
+512K window. The attention reader uses at most 640 selected keys, and both
+partition counts lost at every measured length. The 32K/128K/512K extension
+measured attention kernels only. The trial ran in isolated processes on
+idle hardware. Original release files were verified after restoration.
+Both public JSON and streaming inference passed, with 8 lanes, 524288 input
+and no outstanding work. No production release pointer changed.
