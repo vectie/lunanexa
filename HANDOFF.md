@@ -4699,3 +4699,15 @@ measured attention kernels only. The trial ran in isolated processes on
 idle hardware. Original release files were verified after restoration.
 Both public JSON and streaming inference passed, with 8 lanes, 524288 input
 and no outstanding work. No production release pointer changed.
+
+## 2026-12-24 · Standalone profiling placement
+
+Use .176 when idle for standalone GPU benchmarks, admin ncu collection
+and host/device handoff tests. Build on .191. Leave the production pair
+serving. Linux MemAvailable did not predict whether the driver could
+allocate another GPU context on a loaded node. The .178 context failed
+before test weights were allocated. Nothing was stopped. The paired
+leader still returned HTTP 200. LunaFlux records the isolated results in
+docs/DEEPSEEK_1214_CORE_20261224.md. Reusing a single weight buffer
+reversed the kernel ranking, and profiling changed host submission cost.
+Do not project those isolated numbers onto live request throughput.

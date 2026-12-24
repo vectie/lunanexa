@@ -32,6 +32,10 @@ generic LunaNexa request envelope.
 - Fix bugs at the root cause; never patch over symptoms.
 - Log pitfalls in HANDOFF.md and read it before each new task.
 - For production work, include performance cost in design and acceptance.
+- Run standalone GPU microbenchmarks, hardware counter collection, and
+  CPU/GPU handoff experiments on the idle .176 GB10. Keep the serving
+  pair available and report isolated measurements separately from live
+  inference results.
 
 ## UI/UX
 - Avoid unnecessary secondary labels and descriptions let the layout do the explaining.
