@@ -1,5 +1,12 @@
 # Product simplification - 2026-11-04
 
+## 2026-12-25 · 私有推理按会话借用空槽
+
+同一把已授权密钥的独立会话可以用满引擎声明的槽位。2,048 个未缓存
+token 的分界只影响排队次序。相同会话、待发布的共享前缀、KV 容量
+和授权检查继续生效。生产验证使用[原生控制器基线及调度补丁](docs/PRODUCTION_SOURCE.md)。
+控制器单副本重建会短暂影响入口，切换前确认空闲，等待所有容器就绪。
+
 ## 2026-12-24 · opt26 双机测量
 
 [LunaFlux 四组计时、补丁和配置](https://github.com/vectie/lunaflux/blob/44bcb327e2e682db80247ee3931082096257b9a3/docs/DEEPSEEK_1214_OPT26_20261224.md)。

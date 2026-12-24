@@ -25,11 +25,11 @@ unchanged.
 3. Prefer the eligible key with the fewest live grants. Rotate ties.
    Within the key, allow short work to pass a cold head for 15 seconds.
    Work already executing keeps its grant through the last frame.
-4. Count uncached input above 2,048 tokens as cold. A second cold turn
-   needs an idle internal wait queue and at most three seconds of combined
-   prefill at the measured rate. Charge local reservations immediately.
-   Release prefill credit on generated SSE data or confirmed decode.
-   A heartbeat never counts as a token. Without capacity feedback, run
+4. Use the 2,048 uncached-token threshold for priority. Independent
+   conversations can fill all advertised lanes even when another turn is
+   prefilling. Account for external worker occupancy and local reservations
+   before each grant. An unpublished identical prefix still waits for its
+   producer. A heartbeat never counts as a token. Without capacity feedback, run
    one at a time. A disconnected client releases its pending position or
    closes its upstream socket. The engine retires work at a safe boundary.
 5. Recheck entitlement before dispatch. Never replay generated output.

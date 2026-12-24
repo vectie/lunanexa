@@ -1,5 +1,15 @@
 # Engineering handoff
 
+## 2026-12-25 · Independent session admission
+
+A cached conversation can append more than 2,048 tokens every turn.
+Treating that as a separate cold concurrency limit stranded free lanes
+and could exhaust the 210-second queue deadline. Use the cutoff for
+ordering only. Observe lane and KV occupancy, include the worker's excess
+over local work and reserve grants immediately. Keep scoped session FIFO,
+published-prefix dependencies and serial fallback on unknown estimates.
+See [admission](../ARCHITECTURE.md) for the dispatch rules.
+
 This document summarizes the main entry points, local validation commands, and recurring engineering constraints for `vectie/lunanexa`. Read the root [pitfall and change log](../../HANDOFF.md) for chronological incident notes, and see [the deployment integration handoff](../IMPLEMENTATION_HANDOFF.md) for frozen boundary decisions and physical-cluster prerequisites.
 
 ## Entry points

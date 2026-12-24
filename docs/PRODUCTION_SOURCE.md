@@ -8,6 +8,15 @@
 | 用户端、管理端 | LunaNexa · `production/portals-20261224` | 从这个版本构建的两个 JS 文件与在服文件逐字节一致 |
 | DeepSeek 1214 双机推理 | LunaFlux · `production/deepseek-1214-43bc7256` | [构建及验证边界](https://github.com/vectie/lunaflux/blob/main/docs/PRODUCTION_SOURCE.md)，源码提交 `9b354c0ecf`，回滚标签 `production/deepseek-1214-a788c00e` |
 
+### 2026-12-25 07:50 更新
+
+私有推理的控制器已更新。以 `production/control-ef65bad0` 为基线，
+仅将 `api/chat_queue.mbt` 换成八路调度版本，文件 SHA-256 为
+`719c68b545394b2001530191e500139c81896a1ef114a9bcc8862b1ea3feff90`。
+管理节点使用 Moon 0.1.20261126 编译，运行中的 `control.exe` 为
+`3d626c41641c50a4322e92732a785cf401210f8243c61295b167709f7c35451f`。
+原生控制器旧版 `ef65bad0` 保留用于回滚。其余原生服务、门户和两台推理进程未切换。
+
 在 LunaNexa 仓库执行下列命令，按需创建独立工作目录。用 Vectie 时将 `origin` 换成对应的远端名。
 
 ```sh

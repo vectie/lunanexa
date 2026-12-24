@@ -6,6 +6,8 @@ priv struct ChatQueue {
   waiting : Array[ChatTurn]
   active : Array[ChatTurn]
   mut capacity : ChatCapacity?
+  mut other_lanes : Int32
+  mut other_kv : Int64
   mut refreshed : Int64
   mut probing : Bool
   mut sequence : Int64
@@ -37,6 +39,8 @@ fn ChatQueue::new() -> ChatQueue {
     waiting: [],
     active: [],
     capacity: None,
+    other_lanes: 0,
+    other_kv: 0L,
     refreshed: 0L,
     probing: false,
     sequence: 0L,
@@ -134,10 +138,26 @@ fn ChatQueue::published(q : ChatQueue, json : Json) -> Unit {
 }
 
 ///|
-/// Use direct worker observations and synchronous local reservations for
-/// the gap between acceptance and the next observation. Never commit a
-/// second long prefill behind a busy engine. Small hits can use any lane.
-fn ChatQueue::fits(q : ChatQueue, t : ChatTurn) -> Bool {
+fn ChatQueue::observe(q : ChatQueue, cap : ChatCapacity) -> Unit {
+  q.capacity = Some(cap)
+  q.other_lanes = (cap.active_lanes - q.active.length()).max(0)
+  let mut kv = cap.kv_reserved_tokens.to_int64()
+  for a in q.active {
+    kv -= a.reservation().to_int64()
+  }
+  q.other_kv = kv.max(0L)
+}
+
+///|
+/// A snapshot already includes some or all of our in-flight work. Charge
+/// any extra worker occupancy once, then reserve every grant in this pass.
+/// Prefill cost determines priority, not an independent concurrency cap.
+fn ChatQueue::fits(
+  q : ChatQueue,
+  t : ChatTurn,
+  lanes : Int32,
+  reserved : Int64,
+) -> Bool {
   guard t.ready &&
     !t.deferred &&
     !q.depends(t) &&
@@ -145,60 +165,28 @@ fn ChatQueue::fits(q : ChatQueue, t : ChatTurn) -> Bool {
     return false
   }
   guard q.capacity is Some(c) else { return q.active.is_empty() }
-  if q.active.length().max(c.active_lanes) >= c.max_lanes {
+  if lanes >= c.max_lanes {
     return false
   }
   if t.cost is None {
-    return q.active.is_empty() && c.active_lanes == 0
+    return lanes == 0
   }
-  let mut reserved = 0
-  let mut cold = 0
-  let mut rows = 0
-  for a in q.active {
-    if a.cost is None {
-      return false
-    }
-    reserved += a.reservation()
-    if a.cold() && !a.decoding && a.cost is Some(cost) {
-      cold += 1
-      rows += cost.uncached_tokens
-    }
-  }
-  if reserved.max(c.kv_reserved_tokens) > c.kv_capacity_tokens - t.reservation() {
-    return false
-  }
-  if !t.cold() {
-    return true
-  }
-  // Non-streaming replies have no content marker until the final byte.
-  // Once the engine confirms all our lanes are decoding, free their
-  // prefill credit without releasing their session or KV reservations.
-  if c.active_lanes == q.active.length() &&
-    c.active_decoders == c.active_lanes &&
-    c.remaining_prefill_tokens == 0 {
-    return true
-  }
-  let outstanding = rows.max(c.remaining_prefill_tokens)
-  if cold == 0 && c.remaining_prefill_tokens <= 2048 {
-    return true
-  }
-  // At most two cold prefills, and at most three seconds of combined
-  // estimated work when borrowing a second prefill slot.
-  cold < 2 &&
-  c.queued_lanes == 0 &&
-  c.prefill_tokens_per_second is Some(rate) &&
-  t.cost is Some(cost) &&
-  outstanding <= 3 * rate - cost.uncached_tokens
+  reserved + t.reservation().to_int64() <= c.kv_capacity_tokens.to_int64()
 }
 
 ///|
 /// Least occupied key first. Rotate equally occupied keys after each grant.
 /// Within a key favor cheap prompts, aging long turns back into FIFO.
-fn ChatQueue::pick(q : ChatQueue, now : Int64) -> Int32? {
+fn ChatQueue::pick(
+  q : ChatQueue,
+  now : Int64,
+  lanes : Int32,
+  reserved : Int64,
+) -> Int32? {
   let mut best = -1
   let mut least = 0
   for i, t in q.waiting {
-    if !q.fits(t) {
+    if !q.fits(t, lanes, reserved) {
       continue
     }
     let mut blocked = false
@@ -240,10 +228,24 @@ fn ChatQueue::pick(q : ChatQueue, now : Int64) -> Int32? {
 
 ///|
 fn ChatQueue::admit(q : ChatQueue, now : Int64) -> Unit {
-  while q.pick(now) is Some(index) {
+  let mut lanes = q.active.length() + q.other_lanes
+  let mut reserved = q.other_kv
+  for a in q.active {
+    if a.cost is None {
+      return
+    }
+    reserved += a.reservation().to_int64()
+  }
+  if q.capacity is Some(c) {
+    lanes = lanes.max(c.active_lanes)
+    reserved = reserved.max(c.kv_reserved_tokens.to_int64())
+  }
+  while q.pick(now, lanes, reserved) is Some(index) {
     let t = q.waiting.remove(index)
     t.admitted = true
     q.active.push(t)
+    lanes += 1
+    reserved += t.reservation().to_int64()
     q.sequence += 1L
     for w in q.waiting {
       if t.pending_prefix is Some(_) && w.pending_prefix == t.pending_prefix {
@@ -254,6 +256,9 @@ fn ChatQueue::admit(q : ChatQueue, now : Int64) -> Unit {
       }
     }
     q.changed.broadcast()
+    if t.cost is None {
+      break
+    }
   }
 }
 
@@ -285,7 +290,7 @@ async fn ChatQueue::estimate(
   t.pending_prefix = None
   t.cost = None
   if chat_snapshot(origin, headers, Some(payload)) is Some((cap, json)) {
-    q.capacity = Some(cap)
+    q.observe(cap)
     q.refreshed = @async.now()
     q.published(json)
     let cost : ChatCost? = Some(@json.from_json(json)) catch { _ => None }
@@ -326,7 +331,7 @@ async fn ChatQueue::wait(
       }
       if chat_snapshot(origin, headers, None) is Some((cap, status)) {
         q.published(status)
-        q.capacity = Some(cap)
+        q.observe(cap)
       } else {
         q.capacity = None
       }
