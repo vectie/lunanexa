@@ -504,14 +504,19 @@ async fn ApiService::serve_private_chat(
         "application/json"
       }
       started = true
+      let resp_headers : @http.Headers = {
+        "Content-Type": content_type,
+        "X-LunaNexa-Queue-Ms": wait_ms.to_string(),
+        "Cache-Control": "no-store",
+        "X-Accel-Buffering": "no",
+        "Connection": "close",
+      }
+      match sanitized_moon_trace_id(headers) {
+        Some(trace_id) => resp_headers["X-Moon-Trace-ID"] = trace_id
+        None => ()
+      }
       @async.with_timeout(idle_ms, () => {
-        connection.send_response(code, reason(code), extra_headers={
-          "Content-Type": content_type,
-          "X-LunaNexa-Queue-Ms": wait_ms.to_string(),
-          "Cache-Control": "no-store",
-          "X-Accel-Buffering": "no",
-          "Connection": "close",
-        })
+        connection.send_response(code, reason(code), extra_headers=resp_headers)
         connection.flush()
       })
       while true {
@@ -552,5 +557,28 @@ async fn ApiService::serve_private_chat(
           ),
         )
       }
+  }
+}
+
+///|
+fn sanitized_moon_trace_id(headers : Map[String, String]) -> String? {
+  let raw = match headers.get("x-moon-trace-id") {
+    Some(value) => value.trim().to_owned()
+    None => ""
+  }
+  if raw == "" || raw.length() > 128 {
+    return None
+  }
+  if raw.all(c => {
+      c.is_ascii_alphabetic() ||
+      c.is_ascii_digit() ||
+      c == '-' ||
+      c == '_' ||
+      c == ':' ||
+      c == '.'
+    }) {
+    Some(raw)
+  } else {
+    None
   }
 }
