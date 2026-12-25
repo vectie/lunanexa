@@ -653,11 +653,16 @@ fn forward_request_headers(
   // Treat the external conversation as a scheduling hint only. Never
   // forward caller-supplied runtime or identity headers.
   if request.meth == Post &&
-    canonical_api_path(request.path) == Some("/v1/chat/completions") &&
-    header(request.headers, "X-Conversation-ID") is Some(id) &&
-    !id.is_empty() &&
-    id.length() <= 256 {
-    result["X-Conversation-ID"] = id
+    canonical_api_path(request.path) == Some("/v1/chat/completions") {
+    if header(request.headers, "X-Conversation-ID") is Some(id) &&
+      !id.is_empty() &&
+      id.length() <= 256 {
+      result["X-Conversation-ID"] = id
+    }
+    if @chatrelay.trace_id(header(request.headers, "X-Moon-Trace-ID"))
+      is Some(id) {
+      result["X-Moon-Trace-ID"] = id
+    }
   }
   result
 }
@@ -719,6 +724,11 @@ async fn forward_proxy_body(
   let headers : @http.Headers = Map([])
   if chat {
     headers["Connection"] = "close"
+    // Only relay an echo of this request, never an upstream-generated ID.
+    if forwarded.get("X-Moon-Trace-ID") is Some(id) &&
+      header(response.headers, "X-Moon-Trace-ID") == Some(id) {
+      headers["X-Moon-Trace-ID"] = id
+    }
     if header(response.headers, "X-LunaNexa-Queue-Ms") is Some(ms) &&
       ms.length() <= 10 &&
       ms.length() > 0 &&

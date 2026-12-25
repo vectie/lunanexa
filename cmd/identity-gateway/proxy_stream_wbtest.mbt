@@ -12,7 +12,31 @@ async test "proxy forwards SSE before upstream completion and keeps JSON framing
         upstream.run_forever(
           (request, reader, connection) => {
             let input = reader.read_all().text()
-            if request.path == "/stream" {
+            if request.path == "/v1/chat/completions" {
+              let id = header(request.headers, "X-Moon-Trace-ID").unwrap_or("")
+              let sse = input == "stream"
+              connection.send_response(200, "OK", extra_headers={
+                "Content-Type": if sse {
+                  "text/event-stream"
+                } else {
+                  "application/json"
+                },
+                "X-Moon-Trace-ID": if input == "wrong" {
+                  "another.id"
+                } else {
+                  id
+                },
+                "X-LunaNexa-Queue-Ms": "7",
+              })
+              connection.write_string(
+                if sse {
+                  "data: [DONE]\n\n"
+                } else {
+                  "{}"
+                },
+              )
+              connection.end_response()
+            } else if request.path == "/stream" {
               connection.send_response(200, "OK", extra_headers={
                 "Content-Type": "text/event-stream; charset=utf-8",
               })
@@ -64,6 +88,31 @@ async test "proxy forwards SSE before upstream completion and keeps JSON framing
       assert_eq(response.code, 200)
       assert_eq(header(response.headers, "Content-Length"), Some("13"))
       assert_eq(client.read_all().text(), "{\"answer\":42}")
+      for mode in ["stream", "json", "wrong"] {
+        let chat = @http.Client("http://\{proxy.addr}")
+        defer chat.close()
+        let reply = chat.post("/v1/chat/completions", mode, extra_headers={
+          "X-Moon-Trace-ID": "test.42",
+        })
+        assert_eq(reply.code, 200)
+        assert_eq(header(reply.headers, "X-LunaNexa-Queue-Ms"), Some("7"))
+        assert_eq(
+          header(reply.headers, "X-Moon-Trace-ID"),
+          if mode == "wrong" {
+            None
+          } else {
+            Some("test.42")
+          },
+        )
+        assert_eq(
+          chat.read_all().text(),
+          if mode == "stream" {
+            "data: [DONE]\n\n"
+          } else {
+            "{}"
+          },
+        )
+      }
     })
   })
 }

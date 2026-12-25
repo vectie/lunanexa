@@ -100,12 +100,22 @@ test "only chat accepts an external conversation hint and never a worker scope" 
     path: "/v1/chat/completions",
     headers: {
       "x-conversation-id": "window-a",
+      "x-Moon-trace-id": "trace_a:4.1-42",
       "X-LunaFlux-Session": "untrusted",
       "X-LunaFlux-Cache-Scope": "untrusted",
     },
   }
   let forwarded = forward_request_headers(req)
   assert_eq(forwarded.get("X-Conversation-ID"), Some("window-a"))
+  assert_eq(forwarded.get("X-Moon-Trace-ID"), Some("trace_a:4.1-42"))
+  assert_eq(
+    forward_request_headers({ ..req, path: "/v1/models", }).get(
+      "X-Moon-Trace-ID",
+    ),
+    None,
+  )
+  let invalid = { ..req, headers: { "X-Moon-Trace-ID": "two words" }, }
+  assert_eq(forward_request_headers(invalid).get("X-Moon-Trace-ID"), None)
   assert_eq(forwarded.get("X-LunaFlux-Session"), None)
   assert_eq(forwarded.get("X-LunaFlux-Cache-Scope"), None)
   assert_eq(

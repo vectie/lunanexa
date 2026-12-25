@@ -78,19 +78,24 @@ test "outstanding prefill, cache hits, cold concurrency and byte reservations" {
   let q = ChatQueue::new()
   let c = idle_engine()
   assert_true(c.valid())
-  q.capacity = Some({ ..c, remaining_prefill_tokens: 30000, active_lanes: 1, })
+  q.observe({ ..c, remaining_prefill_tokens: 30000, active_lanes: 1, })
   let bulk = ready_turn(q, "a", None, 30000)
   let hit = ready_turn(q, "a", None, 20, cached=30000)
   q.admit(0L)
-  assert_true(hit.admitted && !bulk.admitted)
-  q.capacity = Some(c)
-  q.admit(0L)
-  let second = ready_turn(q, "b", None, 35000)
+  assert_true(hit.admitted && bulk.admitted)
+  assert_true(physical_equal(q.active[0], hit))
+  for _ in 0..<6 {
+    ignore(ready_turn(q, "a", None, 35000))
+  }
   q.admit(1L)
-  assert_true(bulk.admitted && !second.admitted)
-  bulk.decoding = true
+  assert_eq(q.active.length(), 7)
+  assert_eq(q.waiting.length(), 1)
+  q.admit(1L)
+  assert_eq(q.active.length(), 7)
+  q.observe(c)
   q.admit(2L)
-  assert_true(second.admitted)
+  assert_eq(q.active.length(), 8)
+  q.leave(bulk)
   let light = ready_turn(q, "b", None, 30)
   q.capacity = Some({ ..c, kv_reserved_tokens: c.kv_capacity_tokens - 30, })
   q.admit(3L)
@@ -99,9 +104,9 @@ test "outstanding prefill, cache hits, cold concurrency and byte reservations" {
 }
 
 ///|
-test "two medium turns can share at most three seconds and a stalled key rotates" {
+test "a two lane worker shares medium turns fairly" {
   let q = ChatQueue::new()
-  q.capacity = Some(idle_engine())
+  q.capacity = Some({ ..idle_engine(), max_lanes: 2, })
   let first = ready_turn(q, "a", None, 2500)
   let later = ready_turn(q, "a", None, 2500)
   let b = ready_turn(q, "b", None, 2500)
@@ -115,7 +120,7 @@ test "two medium turns can share at most three seconds and a stalled key rotates
 ///|
 test "fair turns rotate keys even when all earlier work belongs to one key" {
   let q = ChatQueue::new()
-  q.capacity = Some(idle_engine())
+  q.capacity = Some({ ..idle_engine(), max_lanes: 1, })
   for _ in 0..<8 {
     ignore(ready_turn(q, "a", None, 20000))
   }
@@ -219,12 +224,14 @@ test "a fresh engine can lend all lanes before its first measured prefill" {
   assert_eq(cold.prefill_tokens_per_second, None)
   let q = ChatQueue::new()
   q.capacity = Some(cold)
-  let a = ready_turn(q, "a", None, 40000)
-  let b = ready_turn(q, "b", None, 40000)
+  for i in 0..<9 {
+    ignore(ready_turn(q, "shared", Some(i.to_string()), 40000))
+  }
   q.admit(0L)
-  assert_true(a.admitted && !b.admitted)
-  q.capacity = Some({ ..cold, active_lanes: 1, active_decoders: 1, })
+  assert_eq(q.active.length(), 8)
+  assert_eq(q.waiting.length(), 1)
+  q.leave(q.active[0])
   q.admit(1L)
-  assert_true(b.admitted && !a.decoding)
-  assert_eq(q.active.length(), 2)
+  assert_eq(q.active.length(), 8)
+  assert_eq(q.waiting.length(), 0)
 }

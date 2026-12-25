@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub fn trace_id(String?) -> String?
+
 pub async fn until_peer_closes(@http.ServerConnection, async () -> Unit) -> Unit
 
 // Errors

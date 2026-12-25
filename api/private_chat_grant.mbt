@@ -487,14 +487,19 @@ async fn ApiService::serve_private_chat(
         "application/json"
       }
       started = true
+      let resp_headers : @http.Headers = {
+        "Content-Type": content_type,
+        "X-LunaNexa-Queue-Ms": wait_ms.to_string(),
+        "Cache-Control": "no-store",
+        "X-Accel-Buffering": "no",
+        "Connection": "close",
+      }
+      match @chatrelay.trace_id(header(headers, "X-Moon-Trace-ID")) {
+        Some(trace_id) => resp_headers["X-Moon-Trace-ID"] = trace_id
+        None => ()
+      }
       @async.with_timeout(idle_ms, () => {
-        connection.send_response(code, reason(code), extra_headers={
-          "Content-Type": content_type,
-          "X-LunaNexa-Queue-Ms": wait_ms.to_string(),
-          "Cache-Control": "no-store",
-          "X-Accel-Buffering": "no",
-          "Connection": "close",
-        })
+        connection.send_response(code, reason(code), extra_headers=resp_headers)
         connection.flush()
       })
       while true {
