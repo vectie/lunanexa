@@ -1,5 +1,14 @@
 # Engineering handoff
 
+## 2026-12-25 · Private chat request correlation
+
+The public gateway filters both directions. A controller-only change to
+`X-Moon-Trace-ID` never reaches a public client. Validate the optional
+identifier for chat POSTs, use case-insensitive header lookup in the
+controller and relay only a matching response. Test ordinary JSON and SSE,
+including a different upstream value. Keep the trace out of worker requests,
+identity, routing, conversation admission and cache scope.
+
 ## 2026-12-25 · Independent session admission
 
 A cached conversation can append more than 2,048 tokens every turn.
