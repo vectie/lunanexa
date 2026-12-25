@@ -3684,11 +3684,17 @@ async fn ApiService::stream_workload(
       )
       return
     }
-    connection.send_response(200, "OK", extra_headers={
+    let replay_headers : @http.Headers = {
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-store",
       "X-Accel-Buffering": "no",
-    })
+    }
+    match
+      hosted_headers.bind(h => @chatrelay.trace_id(header(h, "X-Moon-Trace-ID"))) {
+      Some(trace_id) => replay_headers["X-Moon-Trace-ID"] = trace_id
+      None => ()
+    }
+    connection.send_response(200, "OK", extra_headers=replay_headers)
     send_compatible_stream_event(
       connection,
       {
@@ -3731,11 +3737,17 @@ async fn ApiService::stream_workload(
     return
   }
   let hosted_terms = hosted.map(execution => execution.terms)
-  connection.send_response(200, "OK", extra_headers={
+  let stream_headers : @http.Headers = {
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-store",
     "X-Accel-Buffering": "no",
-  })
+  }
+  match
+    hosted_headers.bind(h => @chatrelay.trace_id(header(h, "X-Moon-Trace-ID"))) {
+    Some(trace_id) => stream_headers["X-Moon-Trace-ID"] = trace_id
+    None => ()
+  }
+  connection.send_response(200, "OK", extra_headers=stream_headers)
   let accepted = hosted.map_or(@async.now(), execution => {
     execution.admission.now_unix_ms
   })
@@ -6226,11 +6238,21 @@ fn reason(status : Int32) -> String {
 async fn send_listener_reply(
   connection : @http.ServerConnection,
   reply : HttpReply,
+  trace_id~ : String? = None,
 ) -> Unit {
-  connection.send_response(reply.status, reason(reply.status), extra_headers={
+  let resp_headers : @http.Headers = {
     "Content-Type": reply.content_type,
     "Cache-Control": "no-store",
-  })
+  }
+  match trace_id {
+    Some(id) => resp_headers["X-Moon-Trace-ID"] = id
+    None => ()
+  }
+  connection.send_response(
+    reply.status,
+    reason(reply.status),
+    extra_headers=resp_headers,
+  )
   connection.write_string(reply.body)
   connection.end_response()
 }
@@ -6404,6 +6426,7 @@ pub async fn ApiService::serve_on(
             request_body,
             allow_asserted_subject,
           ),
+          trace_id=@chatrelay.trace_id(header(headers, "X-Moon-Trace-ID")),
         )
         return
       }
