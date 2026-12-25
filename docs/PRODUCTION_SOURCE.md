@@ -4,16 +4,39 @@
 
 | 组件 | 仓库与标签 | 核对结果 |
 | --- | --- | --- |
-| 控制器、发布进程、身份网关 | LunaNexa · `production/control-ef65bad0` | 源码提交 `202a33d3b6`，从各自发布目录恢复，保留原分支基线 |
+| 控制器、正式站身份网关 | LunaNexa · `production/control-23605a63` | 源码提交 `f615ffe62b`，保留八路调度和现有模型路由 |
+| 双机发布进程 | LunaNexa · `production/control-ef65bad0` | 源码提交 `202a33d3b6`，本轮未切换 |
 | 用户端、管理端 | LunaNexa · `production/portals-20261224` | 从这个版本构建的两个 JS 文件与在服文件逐字节一致 |
 | DeepSeek 1214 双机推理 | LunaFlux · `production/deepseek-1214-43bc7256` | [构建及验证边界](https://github.com/vectie/lunaflux/blob/main/docs/PRODUCTION_SOURCE.md)，源码提交 `9b354c0ecf`，回滚标签 `production/deepseek-1214-a788c00e` |
 
-### 2026-12-25 07:50 更新
+### 2026-12-25 私有模型请求追踪
+
+在已验证的生产源码上保留 `8268dcb` 的会话调度，合入 `19a58af` 的私有推理追踪和 `a5e6172` 的网关转发修正。主线控制器要求已签名的 LunaFlux 路由，现有部署仍使用独立配置的模型池。只移植增量，避免替换路由和密钥来源。生产工作区已不含旧的 pdflite 成员。
+
+用 Moon 0.1.20261126 构建。公网身份网关滚动更新，两个副本均就绪。一个副本启动时遇到一次 PostgreSQL 查询拒绝，重启后恢复。控制器单副本重建到就绪约 29 秒。前一版控制器和网关分别保留在原发布目录，摘要前缀为 `3d626c41` 和 `273ed5d1`。
+
+```text
+23605a63aa4f6a75fe4792342c65b49b78749959e75ae7a2abb98a53ab187354  control.exe
+0701716b5686d6b53a9c7917fcf6f71c9ed4286651f6c7b16d64e2dbe29e8a04  identity-gateway.exe
+```
+
+切换前确认双机活跃、排队和等待处理的输入均为零。北京时间 20:42:59 开始切换，
+20:43:28 控制器就绪。公共 Qwen 4 自动重载，20:45:43 健康检查通过，
+20:45:46 控制器记录原第 103 代部署恢复就绪。DeepSeek 服务版本、八路并发、
+512K 上下文与共享 KV 配置保持不变。通知投递批次在切换前已有 47 条降级记录，
+切换后仍有告警，本次未改投递服务。
+
+主线原生测试通过 2,142 项。生产源码额外验证了网关和转发的 50 项测试，
+以及队列、断连、发布和公共部署恢复的 12 项测试。正式站三个页面和两个
+门户脚本均返回 200，匿名模型列表和聊天请求均返回 401，未回传追踪标识。
+正常 JSON 与流式 SSE 回传由集成测试覆盖，本次未使用企业密钥做公网推理。
+
+### 2026-12-25 07:50 历史版本
 
 私有推理的控制器已更新。以 `production/control-ef65bad0` 为基线，
 仅将 `api/chat_queue.mbt` 换成八路调度版本，文件 SHA-256 为
 `719c68b545394b2001530191e500139c81896a1ef114a9bcc8862b1ea3feff90`。
-管理节点使用 Moon 0.1.20261126 编译，运行中的 `control.exe` 为
+管理节点使用 Moon 0.1.20261126 编译，当时的 `control.exe` 为
 `3d626c41641c50a4322e92732a785cf401210f8243c61295b167709f7c35451f`。
 原生控制器旧版 `ef65bad0` 保留用于回滚。其余原生服务、门户和两台推理进程未切换。
 
@@ -21,20 +44,22 @@
 
 ```sh
 git fetch origin --tags
-git worktree add -b fix/control ../nexa-control refs/tags/production/control-ef65bad0
+git worktree add -b fix/control ../nexa-control refs/tags/production/control-23605a63
+git worktree add -b fix/runtime-control ../nexa-runtime-control refs/tags/production/control-ef65bad0
 git worktree add -b fix/portals ../nexa-portals refs/tags/production/portals-20261224
 ```
 
-控制器标签只用于还原三个原生服务。它的基线早于当前门户和部分平台功能。
+控制器标签用于还原本轮发布的两个原生服务。双机发布进程沿用上表中的独立基线。
 门户标签只用于定位两个前端。修复完成后将独立提交合入 `main`，避免整树覆盖新功能。
 构建门户前按[工作区说明](development/PDF_READER.md)准备同级依赖。
 
 ```sh
-(cd ../nexa-control && moon build --target native --release --deny-warn cmd/control cmd/runtime-control cmd/identity-gateway)
+(cd ../nexa-control && moon build --target native --release --deny-warn cmd/control cmd/identity-gateway)
+(cd ../nexa-runtime-control && moon build --target native --release --deny-warn cmd/runtime-control)
 (cd ../nexa-portals && moon build --target js --release --deny-warn cmd/enterprise cmd/console)
 ```
 
-## 发布文件 SHA-256
+## 2026-12-24 基线文件 SHA-256
 
 原生服务的值取自部署文件，已对应到原构建目录。不同编译器、链接库和构建路径会影响产物，
 跨环境重建的原生二进制未达到逐字节一致。构建机上的配置、密钥和运行数据由部署环境提供。
