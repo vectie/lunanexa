@@ -8,9 +8,22 @@
 | 正式站身份网关 | LunaNexa · `production/gateway-f065e9db` | 源码提交 `a8061995e6`，普通与流式响应共用断连处理 |
 | 机器人工作区网关 | LunaNexa · `production/control-86f531d2` | 同一代码树单独构建 `cmd/webide-gateway`，仅更新该应用的入口 |
 | 双机发布进程 | LunaNexa · `production/control-ef65bad0` | 源码提交 `202a33d3b6`，本轮未切换 |
-| 用户端、管理端 | LunaNexa · `production/portals-c80a67f` | 用户端更新至 `c80a67f`，管理端与 `dba0672` 同一产物 |
+| 用户端、管理端 | LunaNexa · `production/portals-4e1b86a` | 两端均由 `4e1b86a` 构建。运维按需读取及企业端启停反馈 |
 | 工作台 | LunaNexa · `production/portals-6ef8ef7` | 保持原版 |
 | DeepSeek 1214 双机推理 | LunaFlux · `production/deepseek-1214-43bc7256` | [构建及验证边界](https://github.com/vectie/lunaflux/blob/main/docs/PRODUCTION_SOURCE.md)，源码提交 `9b354c0ecf`，回滚标签 `production/deepseek-1214-a788c00e` |
+
+### 2026-12-26 22:16　管理与企业门户
+
+只滚动更新两个门户，先挂载带摘要的脚本并核验新旧 URL，再切换默认入口及脚本。
+正式 `/mana/` 和 `/user/` 的返回内容与本地构建一致。控制器、身份网关、推理运行时和文档站沿用原版。
+回退至上一基线时取 `production/portals-c80a67f` 对应的两份入口和默认脚本，保留已分发的版本化脚本。
+登录态路径、时延样本及未执行项见[逐页记录](PORTAL_SIMPLIFICATION.md)。
+严格原生检查通过，工作区 2,192 项、两端界面 650 项测试全部通过。依赖、镜像、契约、凭据和响应扫描通过。
+
+```text
+313395b9e06dcc9f9699230fe71fcf8c0a220a4a82e6c746d764a732228894be  enterprise.js
+88eac9f067973888453e599d9d87d703e65382aa577dca7859ea6f6046bebdeb  console.js
+```
 
 ### 2026-12-26 21:03 起　应用状态与门户登录
 
@@ -158,7 +171,7 @@ git fetch origin --tags
 git worktree add -b fix/control ../nexa-control refs/tags/production/control-86f531d2
 git worktree add -b fix/gateway ../nexa-gateway refs/tags/production/gateway-f065e9db
 git worktree add -b fix/runtime-control ../nexa-runtime-control refs/tags/production/control-ef65bad0
-git worktree add -b fix/portals ../nexa-portals refs/tags/production/portals-c80a67f
+git worktree add -b fix/portals ../nexa-portals refs/tags/production/portals-4e1b86a
 ```
 
 按上表为每个原生服务选择对应的发布标签。双机发布进程保留其独立基线。
