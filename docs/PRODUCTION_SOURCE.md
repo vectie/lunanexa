@@ -5,10 +5,42 @@
 | 组件 | 仓库与标签 | 核对结果 |
 | --- | --- | --- |
 | 控制器 | LunaNexa · `production/control-b64c8193` | 源码提交 `fafb4ddbcc`，公共流式用量与运行时及持久化回执一致 |
-| 正式站身份网关 | LunaNexa · `production/control-23605a63` | 源码提交 `f615ffe62b`，本轮未切换 |
+| 正式站身份网关 | LunaNexa · `production/gateway-f065e9db` | 源码提交 `a8061995e6`，普通与流式响应共用断连处理 |
 | 双机发布进程 | LunaNexa · `production/control-ef65bad0` | 源码提交 `202a33d3b6`，本轮未切换 |
-| 用户端、管理端 | LunaNexa · `production/portals-20261224` | 从这个版本构建的两个 JS 文件与在服文件逐字节一致 |
+| 用户端、管理端、工作台 | LunaNexa · `production/portals-6ef8ef7` | 三份在服脚本的 SHA-256 均与构建产物一致 |
 | DeepSeek 1214 双机推理 | LunaFlux · `production/deepseek-1214-43bc7256` | [构建及验证边界](https://github.com/vectie/lunaflux/blob/main/docs/PRODUCTION_SOURCE.md)，源码提交 `9b354c0ecf`，回滚标签 `production/deepseek-1214-a788c00e` |
+
+### 2026-12-26 20:17 门户切换与正式站网关恢复
+
+发布前两个身份网关副本都在反复退出，退出码 139，两个门户和模型入口返回 503。
+20:12 换上修复版。上游普通响应仍在发送响应头之前读取完毕，读取失败可以返回 503。
+开始写响应后，客户端中断只关闭连接。旧版会把写错误交给外层，再写一次错误响应。
+8 MiB 回环断连用例在旧版复现写错误，在修复版通过。切换后观察 7 分钟，两副本均无重启。
+
+20:17 切换三份入口、脚本、标志及缓存配置，保留企业端原有 ComfyUI 下架设置。
+先在每个服务验证新旧两个版本的脚本，再切换 HTML。旧版脚本仍可用，回退入口时也要保留新版脚本。
+控制器、模型运行时和文档站沿用现有部署。构建使用 Moon 0.1.20261126、MoonLeaf
+`f7a3d412ef` 和 pdflite `1b690c791c`。
+
+```text
+f065e9db0d1eed9388982f4567959c18e604cae1567db911105343eab233d812  identity-gateway.exe
+63c0388c218e3a475f3797c929d6a190170b9e8f012ab88d7fffbd576966b4da  enterprise.js
+6db536a06b2da11e1d3dc2df65d454918d17fe06914ed9bdaec6561bd1d1ce8a  console.js
+c97e9a10889b9655759c6df8a2bf6fa82736e503d2ea6259715e5f64344ede26  workbench.js
+```
+
+严格原生检查、2,188 项原生测试、444 项门户 JS 测试及发布扫描通过。
+公网三个首页返回 200。浏览器验证了两端登录页和图标，未复测登录后流程。
+版本化脚本缓存一年，无版本脚本要求重新验证，标志缓存一天。一次公网脚本校验超过
+25 秒，随后独立连接和默认连接各完成一次全部校验。匿名模型列表和聊天均返回 401。
+
+同一企业密钥经公网 `/user/v1` 测试，每个模型普通、流式各一次。四次均返回 200，
+答案、模型 ID 和追踪头正确，各含一份用量，两个流均收到 `[DONE]`。
+
+| 模型 | 普通总耗时 | 流式首段正文 | 流式总耗时 | 每次输入 / 输出 token |
+| --- | ---: | ---: | ---: | ---: |
+| Qwen 4 | 802 ms | 362 ms | 784 ms | 43 / 4 |
+| DeepSeek 1214 | 3,464 ms | 242 ms | 288 ms | 22 / 1 |
 
 ### 2026-12-26 流式用量与压缩依赖
 
@@ -82,20 +114,20 @@ b0c8bdf4696eb35d6fbe4d1e72c129ea914d9d8bc062e3f7326490867a92da49  control.exe
 ```sh
 git fetch origin --tags
 git worktree add -b fix/control ../nexa-control refs/tags/production/control-b64c8193
-git worktree add -b fix/gateway ../nexa-gateway refs/tags/production/control-23605a63
+git worktree add -b fix/gateway ../nexa-gateway refs/tags/production/gateway-f065e9db
 git worktree add -b fix/runtime-control ../nexa-runtime-control refs/tags/production/control-ef65bad0
-git worktree add -b fix/portals ../nexa-portals refs/tags/production/portals-20261224
+git worktree add -b fix/portals ../nexa-portals refs/tags/production/portals-6ef8ef7
 ```
 
 按上表为每个原生服务选择对应的发布标签。双机发布进程保留其独立基线。
-门户标签只用于定位两个前端。修复完成后将独立提交合入 `main`，避免整树覆盖新功能。
+门户标签用于定位用户端、管理端和工作台。修复完成后将独立提交合入 `main`，避免整树覆盖新功能。
 构建门户前按[工作区说明](development/PDF_READER.md)准备同级依赖。
 
 ```sh
 (cd ../nexa-control && moon build --target native --release --deny-warn cmd/control)
 (cd ../nexa-gateway && moon build --target native --release --deny-warn cmd/identity-gateway)
 (cd ../nexa-runtime-control && moon build --target native --release --deny-warn cmd/runtime-control)
-(cd ../nexa-portals && moon build --target js --release --deny-warn cmd/enterprise cmd/console)
+(cd ../nexa-portals && sh scripts/build-browser-bundles.sh)
 ```
 
 ## 2026-12-24 基线文件 SHA-256
