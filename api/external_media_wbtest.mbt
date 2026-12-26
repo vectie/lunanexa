@@ -5,9 +5,11 @@ async test "external media remains scoped to its approved model tenant node and 
   let listener = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
   defer listener.close()
   let present = [true]
+  let calls = [0]
   @async.with_task_group <| group => {
     group.spawn_bg(no_wait=true, allow_failure=true, () => {
       listener.run_forever(allow_failure=true, (request, _, connection) => {
+        calls[0] += 1
         assert_eq(
           request.headers.get("authorization"),
           Some("Bearer fixture-provider-token"),
@@ -70,7 +72,22 @@ async test "external media remains scoped to its approved model tenant node and 
         "comfyui": ["qwen.default"],
         "desktop-workspace": ["text.private"],
       })
+    let approved = ["qwen.default", "text.private"]
+    let desktop = service.catalog_candidates(approved, ["desktop-workspace"])
+    assert_eq(desktop, ["text.private"])
+    assert_eq(service.catalog_candidates(approved, []), [])
+    assert_eq(
+      service.catalog_candidates(approved, ["desktop-workspace", "comfyui"]),
+      approved,
+    )
+    assert_eq(service.catalog_candidates(approved, ["unrestricted"]), approved)
+    assert_eq(
+      service.serving_client_model_aliases(desktop, tenant_ref="tenant-a"),
+      [],
+    )
+    assert_eq(calls[0], 0)
     assert_true(service.external_media_ready(provider))
+    assert_eq(calls[0], 2)
     assert_false(
       service.external_media_ready({
         ..provider,
@@ -169,4 +186,145 @@ async test "external media remains scoped to its approved model tenant node and 
       }
     }
   }
+}
+
+///|
+async test "catalog probes are nonblocking, coalesced and never authorize a handoff" {
+  let root = @fs.tmpdir(prefix="lunanexa-client-health-")
+  defer @fs.rmdir(root, recursive=true)
+  let store = @store.FileStore::open(root + "/control.json")
+  let registry = @registry.FileRegistry::open(root + "/registry.json")
+  let runtime = @runtimes.OpenAiTextRuntime::new(
+    "https://runtime.invalid/v1/responses",
+    "",
+    "runtime-v1",
+    "sha256:" + "b".repeat(64),
+    "sha256:" + "a".repeat(64),
+  )
+  let base = ApiService::with_registry(
+    store, registry, runtime, "operator", "inference", "node", "test",
+  )
+  @async.with_task_group(group => {
+    let health : CatalogHealth = { group, observations: Map([]), }
+    let service = { ..base, catalog_health: Some(health), }
+    let calls = [0]
+    let probe = async fn() {
+      @async.sleep(1)
+      calls[0] += 1
+      true
+    }
+    let pending = []
+    for _ in 0..<2 {
+      assert_false(
+        service.client_probe(Some(pending), ExternalText, "one", probe),
+      )
+    }
+    assert_eq(pending, ["one", "one"])
+    @async.with_timeout(1000, () => {
+      while health.observations[ExternalText].running {
+        @async.sleep(1)
+      }
+    })
+    assert_eq(calls[0], 1)
+    assert_true(service.client_probe(Some([]), ExternalText, "one", probe))
+    assert_false(service.client_probe(None, ExternalText, "one", () => false))
+    assert_eq(calls[0], 1)
+    health.observations[ExternalText].checked_at = @async.now() - 30001L
+    assert_false(service.client_probe(Some([]), ExternalText, "one", probe))
+    assert_false(
+      service.client_probe(Some([]), Media("video", 1L), "two", probe),
+    )
+    assert_false(
+      service.client_probe(Some([]), Media("video", 2L), "two", probe),
+    )
+    assert_eq(health.observations.length(), 3)
+  })
+}
+
+///|
+async test "private client models require current grant membership, application policy and a matching live credential" {
+  let root = @fs.tmpdir(prefix="lunanexa-private-client-")
+  defer @fs.rmdir(root, recursive=true)
+  let store = @store.FileStore::open(root + "/control.json")
+  let registry = @registry.FileRegistry::open(root + "/registry.json")
+  let runtime = @runtimes.OpenAiTextRuntime::new(
+    "https://runtime.invalid/v1/responses",
+    "",
+    "runtime-v1",
+    "sha256:" + "b".repeat(64),
+    "sha256:" + "a".repeat(64),
+  )
+  let service = ApiService::with_registry(
+    store, registry, runtime, "operator", "inference", "node", "test",
+  ).with_client_model_policies({ "desktop": ["text.private", "text.shared"] })
+  let grant : PrivateChatGrant = {
+    key_id: "legacy",
+    subjects: Some(["alice"]),
+    tenant_ref: "tenant",
+    organization_id: "org",
+    entitlement: "legacy.scope",
+    model: "text.private",
+    origin: "https://runtime.invalid",
+    capabilities: None,
+  }
+  let a : @access.ApiAuthorization = {
+    key_id: "client-one",
+    tenant_ref: "tenant",
+    organization_id: "org",
+    subject_ref: "alice",
+    project_id: "project",
+  }
+  let key : @client_handoff.ClientCredential = {
+    key_id: a.key_id,
+    client_id: "desktop",
+    delivery_id: None,
+    handoff_id: "handoff",
+    tenant_ref: a.tenant_ref,
+    subject_ref: a.subject_ref,
+    organization_id: Some(a.organization_id),
+    project_id: Some(a.project_id),
+    secret_sha256: "a".repeat(64),
+    allowed_models: ["text.private", "text.shared"],
+    issued_unix_ms: 1L,
+    expires_unix_ms: 100L,
+    maximum_requests: 0L,
+    consumed_requests: 0L,
+    revoked_unix_ms: None,
+  }
+  assert_true(service.client_grant_matches(grant, a, key, 2L))
+  assert_false(service.client_grant_matches(grant, a, key, 100L))
+  assert_false(
+    service.client_grant_matches({ ..grant, subjects: None, }, a, key, 2L),
+  )
+  assert_false(
+    service.client_grant_matches(
+      { ..grant, organization_id: "other", },
+      a,
+      key,
+      2L,
+    ),
+  )
+  for
+    other in [
+      { ..key, client_id: "unrestricted", },
+      { ..key, revoked_unix_ms: Some(2L), },
+      { ..key, maximum_requests: 5L, },
+      { ..key, project_id: Some("other"), },
+      { ..key, allowed_models: ["text.shared"], },
+      { ..key, delivery_id: Some("paid"), },
+      { ..key, subject_ref: "bob", },
+      { ..key, organization_id: Some("other"), },
+      { ..key, tenant_ref: "other", },
+    ] {
+    assert_false(service.client_grant_matches(grant, a, other, 2L))
+  }
+  assert_false(
+    service.client_private_ready(
+      grant,
+      a.tenant_ref,
+      a.organization_id,
+      a.subject_ref,
+      None,
+    ),
+  )
 }

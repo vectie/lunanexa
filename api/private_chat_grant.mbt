@@ -265,7 +265,7 @@ async fn ApiService::grant_active(
     key.allowed_models.contains(g.scope_model(a)) &&
     key.public_view().maximum_requests == 0L &&
     key.scopes.contains(Inference) else {
-    return false
+    return self.client_grant_active(g, a)
   }
   self.private_workspace_key_authorized(
     a.key_id,

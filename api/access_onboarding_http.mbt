@@ -386,10 +386,12 @@ async fn ApiService::access_package_view_for_membership(
         )
       None => false
     })
+  let pending : Array[String] = []
   let aliases = self.serving_client_model_aliases(
     access_package_approved_aliases(self.registry),
     tenant_ref=membership.tenant_ref,
     organization_id=membership.organization_id,
+    pending=Some(pending),
   )
   let account_active = account.state == Active &&
     @account.role_allows(account.roles, EnterpriseUser)
@@ -451,7 +453,11 @@ async fn ApiService::access_package_view_for_membership(
     "models_ready": models_ready,
     "ready": state == "Ready",
     "can_enable": state == "ReadyToEnable",
-    "state": state,
+    "state": if state == "ModelRequired" && !pending.is_empty() {
+      "ModelStatusPending"
+    } else {
+      state
+    },
   }
   if organization_label is Some(label) {
     fields["organization_label"] = Json(label)

@@ -120,6 +120,7 @@ pub struct ApiService {
   shared_trial_text_route : ExternalTextRoute?
   shared_trial_offerings : Array[SharedTrialOffering]
   external_media_providers : Array[ExternalMediaProvider]
+  priv catalog_health : CatalogHealth?
   client_model_policies : Map[String, Array[String]]
   runtime_controls : Map[String, async (String) -> String]
   priv model_service_transitions : Map[String, TrackedServiceTransition]
@@ -244,6 +245,7 @@ pub fn ApiService::new(
     shared_trial_text_route: None,
     shared_trial_offerings: [],
     external_media_providers: [],
+    catalog_health: None,
     client_model_policies: Map([]),
     runtime_controls: Map([]),
     model_service_transitions: Map([]),
@@ -368,6 +370,7 @@ pub fn ApiService::with_registry(
     shared_trial_text_route: None,
     shared_trial_offerings: [],
     external_media_providers: [],
+    catalog_health: None,
     client_model_policies: Map([]),
     runtime_controls: Map([]),
     model_service_transitions: Map([]),
@@ -493,6 +496,7 @@ pub fn ApiService::with_services(
     shared_trial_text_route: None,
     shared_trial_offerings: [],
     external_media_providers: [],
+    catalog_health: None,
     client_model_policies: Map([]),
     runtime_controls: Map([]),
     model_service_transitions: Map([]),
@@ -620,6 +624,7 @@ pub fn ApiService::with_control_plane(
     shared_trial_text_route: None,
     shared_trial_offerings: [],
     external_media_providers: [],
+    catalog_health: None,
     client_model_policies: Map([]),
     runtime_controls: Map([]),
     model_service_transitions: Map([]),
@@ -6327,6 +6332,20 @@ fn loopback_client(address : @socket.Addr) -> Bool {
 
 ///|
 pub async fn ApiService::serve_on(
+  self : ApiService,
+  server : @http.Server,
+) -> Unit {
+  @async.with_task_group(group => {
+    let service = {
+      ..self,
+      catalog_health: Some({ group, observations: Map([]), }),
+    }
+    service.serve_requests(server)
+  })
+}
+
+///|
+async fn ApiService::serve_requests(
   self : ApiService,
   server : @http.Server,
 ) -> Unit {
