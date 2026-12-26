@@ -750,44 +750,41 @@ async fn forward_proxy_body(
     Some(value) => [value]
     None => []
   }
-  if header(response.headers, "Content-Type")
+  let buffered = if header(response.headers, "Content-Type")
     .map(value => {
       value.split(";").nth(0).unwrap_or("").trim().to_owned().to_lower() ==
       "text/event-stream"
     })
     .unwrap_or(false) {
     headers["X-Accel-Buffering"] = "no"
-    // Once headers start, an interrupted stream must close instead of reaching
-    // the outer handler that sends a fresh HTTP error response. The owned
-    // upstream still closes deterministically through the enclosing defer.
-    try {
-      connection.send_response(
-        response.code,
-        response_reason(response.code),
-        extra_headers=headers,
-        cookies~,
-      )
+    None
+  } else {
+    let body = client.read_all().binary()
+    headers["Content-Length"] = body.length().to_string()
+    Some(body)
+  }
+  // Only failures before sending headers can become a 503. Once a response
+  // starts, a failed downstream write must never start a second response.
+  try {
+    connection.send_response(
+      response.code,
+      response_reason(response.code),
+      extra_headers=headers,
+      cookies~,
+    )
+    if buffered is Some(body) {
+      connection.write(body)
+    } else {
       connection.flush()
       while client.read_some(max_len=16384) is Some(chunk) {
         connection.write(chunk)
         connection.flush()
       }
-      connection.end_response()
-    } catch {
-      _ => connection.close()
     }
-    return
+    connection.end_response()
+  } catch {
+    _ => connection.close()
   }
-  let response_body = client.read_all().binary()
-  headers["Content-Length"] = response_body.length().to_string()
-  connection.send_response(
-    response.code,
-    response_reason(response.code),
-    extra_headers=headers,
-    cookies~,
-  )
-  connection.write(response_body)
-  connection.end_response()
 }
 
 ///|
