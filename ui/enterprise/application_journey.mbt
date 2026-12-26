@@ -64,6 +64,38 @@ fn application_model_available(
 }
 
 ///|
+/// A catalog alias can exist without a usable workspace. Resolve the same
+/// explicit source as the application card, including project and service state.
+fn model_application_target(
+  state : EnterpriseState,
+  model_name : String,
+) -> EnterpriseDesktopClient? {
+  guard state.catalog_status == CatalogReady else { return None }
+  let preferred = state.desktop_client.map(client => client.client_id)
+  let mut first = None
+  for client in state.desktop_clients {
+    guard client.client_id != "comfyui" &&
+      client.approved_model_aliases.contains(model_name) &&
+      webide_launch_selection({
+        ..state,
+        desktop_client: Some(client),
+        webide_order_id: None,
+        webide_model_alias: Some(model_name),
+      })
+      is Some(_) else {
+      continue
+    }
+    if preferred == Some(client.client_id) {
+      return Some(client)
+    }
+    if first is None {
+      first = Some(client)
+    }
+  }
+  first
+}
+
+///|
 fn EnterpriseState::open_model_application(
   self : EnterpriseState,
   model_name : String,
@@ -71,10 +103,10 @@ fn EnterpriseState::open_model_application(
   if !application_model_available(self, model_name) || self.loading {
     return self
   }
-  let client = match self.desktop_client {
-    Some(client) if client.client_id != "comfyui" &&
-      client.approved_model_aliases.contains(model_name) => Some(client)
-    _ =>
+  let client = match model_application_target(self, model_name) {
+    Some(target) => Some(target)
+    None =>
+      // A stale action still shows the reason and preserves the model.
       self.desktop_clients
       .iter()
       .find_first(client => {

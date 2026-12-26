@@ -274,6 +274,41 @@ test "hosted ComfyUI launches from its card while legacy direct GPU pages requir
 
 ///|
 #warnings("-alert_unstable")
+test "catalog only links to an application that can use this alias now" {
+  let base = demo_state()
+  let ready = base.desktop_client.unwrap()
+  let model_name = ready.approved_model_aliases[0]
+  let unavailable = { ..ready, client_id: "offline", ready: false, }
+  let portal = {
+    ..base,
+    desktop_client: Some(unavailable),
+    desktop_clients: [unavailable, ready],
+  }
+  let card = (state, name) => {
+    model_card(state, None, name, name, true).render_to_string()
+  }
+  let action = "Use in an application"
+  assert_true(card(portal, model_name).contains(action))
+  assert_eq(
+    portal.open_model_application(model_name).desktop_client,
+    Some(ready),
+  )
+  assert_false(card(portal, "embedding.default").contains(action))
+  assert_false(
+    card({ ..portal, desktop_clients: [unavailable], }, model_name).contains(
+      action,
+    ),
+  )
+  assert_false(
+    card({ ..portal, catalog_status: CatalogUnavailable, }, model_name).contains(
+      action,
+    ),
+  )
+  assert_true(card(portal, "embedding.default").contains("Create API key"))
+}
+
+///|
+#warnings("-alert_unstable")
 test "all models waits for the application scope while an explicit ready model can open" {
   let base = demo_state()
   let model_name = base.model_catalog[0].alias_name.unwrap()

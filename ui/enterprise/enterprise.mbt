@@ -3692,13 +3692,17 @@ fn model_card(
       ),
       if callable {
         @html.div(class="api-key-actions", style=["margin-top: auto"], [
-          @html.button(
-            type_="button",
-            class="primary-button",
-            disabled=state.loading,
-            on_click=command(emit, UseModelInApplication(kind)),
-            copy(state.locale, "Use in an application", "在应用中使用"),
-          ),
+          if model_application_target(state, kind) is Some(_) {
+            @html.button(
+              type_="button",
+              class="primary-button",
+              disabled=state.loading,
+              on_click=command(emit, UseModelInApplication(kind)),
+              copy(state.locale, "Use in an application", "在应用中使用"),
+            )
+          } else {
+            @html.nothing
+          },
           @html.button(
             type_="button",
             class="quiet-button",
