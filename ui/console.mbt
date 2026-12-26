@@ -4646,6 +4646,13 @@ fn access_package_card(
           ),
           localized(state.locale, "Complete MasterLease", "完成主租约"),
         )
+      } else if item.state == "ModelStatusPending" {
+        @html.button(
+          type_="button",
+          disabled=state.loading,
+          on_click=command(emit, Refresh),
+          localized(state.locale, "Refresh model status", "刷新模型状态"),
+        )
       } else if !item.models_ready {
         @html.button(
           type_="button",
@@ -4717,7 +4724,17 @@ fn access_package_card(
           @html.dt("Package"),
           @html.dd(class="mono", item.package_id),
           @html.dt(localized(state.locale, "State", "状态")),
-          @html.dd(item.state),
+          @html.dd(
+            if item.state == "ModelStatusPending" {
+              localized(
+                state.locale,
+                "Checking model status…",
+                "正在检查模型状态…",
+              )
+            } else {
+              item.state
+            },
+          ),
           @html.dt("Account / subject"),
           @html.dd(class="mono", "\{item.account_id} / \{item.subject_ref}"),
           @html.dt("Membership"),

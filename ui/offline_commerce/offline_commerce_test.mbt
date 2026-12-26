@@ -280,7 +280,9 @@ test "customer can create another order after a canceled order" {
     ..@offline_commerce.default_state(English, CustomerCommerce),
     orders: [offline_order(Cancelled)],
   })
-  assert_true(customer.contains("Create another order"))
+  assert_true(customer.contains("Configure a new order"))
+  assert_false(customer.contains("Create another order"))
+  assert_false(customer.contains("<details class=\"offline-new-order\""))
   assert_true(customer.contains("Create draft order"))
   let operator = @offline_commerce.render({
     ..@offline_commerce.default_state(English, OperatorCommerce),

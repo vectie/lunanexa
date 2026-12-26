@@ -236,12 +236,6 @@ fn apply_quick_deployment_result(
   }
   // An older catalog response must not overwrite this operation or reopen the
   // form. Only replace a read which was already in flight before the receipt.
-  let base = if model.endpoint.has_suffix("/") {
-    model.endpoint[:-1].to_owned()
-  } else {
-    model.endpoint
-  }
-  discard_prefetched_get(base + SERVICE_DEPLOYMENTS_PATH)
   if model.console_read_groups.get(DeploymentReads) is Some(ReadPending(_)) {
     let groups = model.console_read_groups.copy()
     groups.remove(DeploymentReads)

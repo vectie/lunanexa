@@ -165,6 +165,7 @@ fn DesktopClientResponse::application_view(
     contract_ready: self.contract_ready,
     workspace_ready: self.workspace_ready,
     models_ready: self.models_ready,
+    models_pending: self.models_pending.unwrap_or(false),
     ready: self.ready,
     blocker_codes: self.blocker_codes,
     approved_model_aliases: self.approved_model_aliases,

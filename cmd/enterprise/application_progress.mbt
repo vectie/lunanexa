@@ -18,10 +18,9 @@ priv enum ApplicationObservationFailure {
 fn application_waiting_for_model(
   client : @enterprise_ui.EnterpriseDesktopClient,
 ) -> Bool {
-  !client.ready &&
   client.contract_ready &&
   client.workspace_ready &&
-  !client.models_ready &&
+  (client.models_pending || (!client.ready && !client.models_ready)) &&
   client.launch_uri != "" &&
   (
     client.client_id != "comfyui" ||
@@ -34,6 +33,7 @@ fn application_observation_membership(
   model : AppModel,
 ) -> @portal.EnterpriseMembership? {
   guard model.portal.route == DesktopIde &&
+    model.portal.catalog_status == CatalogReady &&
     !model.demo_mode &&
     !model.connecting &&
     model.token.has_prefix("lnxs_") &&
@@ -91,7 +91,14 @@ fn schedule_application_observation(
     ) else {
     return @rabbita.none
   }
-  let delay = (observation.deadline_unix_ms - now).min(10000L).to_int()
+  let interval = if model.portal.desktop_clients.any(client => {
+      client.models_pending
+    }) {
+    800L
+  } else {
+    10000L
+  }
+  let delay = (observation.deadline_unix_ms - now).min(interval).to_int()
   @rabbita.perform(_ => emit(ApplicationObservationDue(observation)), async fn() noraise {
     ignore(contract_preview_delay_promise(delay).wait()) catch {
       _ => ()
@@ -284,11 +291,21 @@ fn apply_application_observation(
         portal: {
           ..portal,
           desktop_clients: clients,
-          desktop_client: portal.desktop_client.bind(selected => {
-            clients
-            .iter()
-            .find_first(client => client.client_id == selected.client_id)
-          }),
+          desktop_client: match portal.desktop_client {
+            Some(selected) =>
+              clients
+              .iter()
+              .find_first(client => client.client_id == selected.client_id)
+            None =>
+              portal.webide_model_alias.bind(name => {
+                clients
+                .iter()
+                .find_first(client => {
+                  client.client_id != "comfyui" &&
+                  client.approved_model_aliases.contains(name)
+                })
+              })
+          },
         },
       }
       let observation = { ..observation, pending_model_clients, }

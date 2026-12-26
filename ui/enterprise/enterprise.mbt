@@ -53,6 +53,7 @@ pub(all) struct EnterpriseDesktopClient {
   contract_ready : Bool
   workspace_ready : Bool
   models_ready : Bool
+  models_pending : Bool
   ready : Bool
   blocker_codes : Array[String]
   approved_model_aliases : Array[String]
@@ -267,6 +268,7 @@ pub(all) struct EnterpriseState {
   provider_requests_loading : Bool
   payment_checkout_loading : Bool
   model_catalog : Array[@portal.EnterpriseModelSummary]
+  catalog_status : ApplicationCatalogStatus
   desktop_client : EnterpriseDesktopClient?
   desktop_clients : Array[EnterpriseDesktopClient]
   webide_order_id : String?
@@ -430,6 +432,7 @@ pub fn default_state(now_unix_ms : Int64) -> EnterpriseState {
     payment_checkout_loading: false,
     model_catalog: [],
     desktop_client: None,
+    catalog_status: CatalogReady,
     desktop_clients: [],
     webide_order_id: None,
     webide_model_alias: None,
@@ -979,6 +982,7 @@ pub fn demo_state_at(now : Int64) -> EnterpriseState {
       contract_ready: true,
       workspace_ready: true,
       models_ready: true,
+      models_pending: false,
       ready: true,
       blocker_codes: [],
       approved_model_aliases: ["text.default"],
@@ -1021,6 +1025,7 @@ pub fn demo_state_at(now : Int64) -> EnterpriseState {
           display_name: "ComfyUI",
           launch_uri: "https://creative.example.invalid/connect",
           models_ready: false,
+          models_pending: false,
           ready: false,
           blocker_codes: ["ApprovedModelRequired"],
           approved_model_aliases: [],
@@ -1456,6 +1461,7 @@ pub fn EnterpriseState::update(
             webide_order_id: None,
             webide_model_alias: None,
             desktop_client: None,
+            catalog_status: CatalogReady,
             desktop_clients: [],
             desktop_connect_phase: NotStarted,
             member_invite_email: "",
@@ -1484,6 +1490,7 @@ pub fn EnterpriseState::update(
             webide_order_id: None,
             webide_model_alias: None,
             desktop_client: None,
+            catalog_status: CatalogReady,
             desktop_clients: [],
             member_invite_email: "",
             member_invite_secret: None,
@@ -3723,6 +3730,8 @@ fn notification_code_label(locale : @i18n.Locale, code : String) -> String {
       enterprise_copy(locale, AgreementActionRequired)
     "OfflineDocumentsRequired" =>
       enterprise_copy(locale, OfflineDocumentsRequired)
+    "OfflineOrderCancelled" =>
+      copy(locale, "Order cancelled", "订单已取消")
     "QuoteReady" => enterprise_copy(locale, QuoteIsReady)
     "OfflinePacketReady" =>
       enterprise_copy(locale, OfflineContractPacketIsReady)

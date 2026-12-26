@@ -308,6 +308,34 @@ fn desktop_ide_view(
   emit : @rabbita.Emit[EnterpriseMessage]?,
   company_workbench_enabled : Bool,
 ) -> @rabbita.Html {
+  if state.catalog_status != CatalogReady {
+    return @html.div(class="page-stack", [
+      if state.catalog_status is CatalogLoading(_) {
+        @html.p(
+          attrs=@html.Attrs::build().role("status"),
+          copy(state.locale, "Loading applications…", "正在加载应用…"),
+        )
+      } else {
+        @html.div(class="section-heading", [
+          @html.p(
+            attrs=@html.Attrs::build().role("alert"),
+            copy(
+              state.locale,
+              "Could not load applications.",
+              "应用列表加载失败。",
+            ),
+          ),
+          @html.button(
+            type_="button",
+            class="quiet-button",
+            on_click=command(emit, RefreshDesktopStatus),
+            copy(state.locale, "Retry", "重试"),
+          ),
+        ])
+      },
+      company_workbench_action(state, company_workbench_enabled),
+    ])
+  }
   let is_comfyui = state.desktop_client.map_or(false, client => {
     client.client_id == "comfyui" &&
     !client.launch_uri.has_suffix("/comfyui/connect")

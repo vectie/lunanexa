@@ -1,4 +1,12 @@
 ///|
+#derive(Debug, Eq)
+pub(all) enum ApplicationCatalogStatus {
+  CatalogReady
+  CatalogLoading(String)
+  CatalogUnavailable
+}
+
+///|
 fn application_choices(state : EnterpriseState) -> Array[(String, String)] {
   let choices : Array[(String, String)] = []
   for client in state.desktop_clients {
@@ -243,6 +251,14 @@ fn application_cards(
                         state.locale,
                         "Workspace required",
                         "待开通工作区",
+                      )
+                    Some(client) if client.blocker_codes.contains(
+                        "ModelStatusPending",
+                      ) =>
+                      copy(
+                        state.locale,
+                        "Checking model status…",
+                        "正在检查模型状态…",
                       )
                     Some(client) if !client.models_ready =>
                       copy(

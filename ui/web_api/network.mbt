@@ -163,3 +163,14 @@ pub fn portal_request(
     value(text)
   })
 }
+
+///|
+/// Preserve the gateway origin and portal prefix. MoonBit slices do not
+/// interpret negative end offsets relative to the end of the string.
+pub fn portal_base(endpoint : String) -> String {
+  if endpoint.has_suffix("/") {
+    endpoint[:endpoint.length() - 1].to_owned()
+  } else {
+    endpoint
+  }
+}

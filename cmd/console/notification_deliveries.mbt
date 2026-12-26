@@ -2,10 +2,17 @@
 async fn load_notification_delivery_rows(
   endpoint : String,
   token : String,
+  reads? : ConsoleReads,
 ) -> Array[@ui.NotificationDeliveryRow] {
   let records : Array[@notifications.NotificationDelivery] = @json.from_json(
     parse_console_json(
-      request("GET", endpoint, "/v1/notifications/operator/deliveries", token),
+      match reads {
+        Some(batch) => batch.read("/v1/notifications/operator/deliveries")
+        None =>
+          request(
+            "GET", endpoint, "/v1/notifications/operator/deliveries", token,
+          )
+      },
     ),
   )
   records.map(delivery => {

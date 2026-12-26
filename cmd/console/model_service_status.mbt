@@ -42,10 +42,16 @@ fn deployment_row_for_instance(
 async fn load_model_service_rows(
   endpoint : String,
   token : String,
+  reads? : ConsoleReads,
   retained~ : Array[@ui.DeploymentRow] = [],
 ) -> Array[@ui.DeploymentRow] {
   let instances : Array[Json] = @json.from_json(
-    parse_console_json(request("GET", endpoint, "/v1/model-services", token)),
+    parse_console_json(
+      match reads {
+        Some(batch) => batch.read("/v1/model-services")
+        None => request("GET", endpoint, "/v1/model-services", token)
+      },
+    ),
   )
   model_service_deployment_rows(instances, retained)
 }

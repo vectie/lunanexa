@@ -114,12 +114,31 @@ async fn ApiService::configured_model_allowed(
 }
 
 ///|
+/// Limit health checks to aliases that can actually appear in this catalog.
+/// A client without a policy still sees the full approved set.
+fn ApiService::catalog_candidates(
+  self : ApiService,
+  approved : Array[String],
+  clients : Array[String],
+) -> Array[String] {
+  approved.filter(model_id => {
+    clients.any(client => {
+      self.client_model_policies
+      .get(client)
+      .map_or(true, policy => policy.contains(model_id))
+    })
+  })
+}
+
+///|
 async fn ApiService::serving_client_model_aliases(
   self : ApiService,
   approved : Array[String],
   tenant_ref~ : String = "",
   organization_id~ : String = "",
+  pending~ : Array[String]? = None,
 ) -> Array[String] {
+  guard !approved.is_empty() else { return [] }
   let external_media : Array[String] = []
   let shared_trial : Array[String] = []
   if self.shared_trial_text_route is Some(route) &&
@@ -132,16 +151,29 @@ async fn ApiService::serving_client_model_aliases(
     )
     is Some(offering) &&
     offering.node_id == route.node_id &&
-    self.external_route_observation(route).0 &&
-    self.shared_trial_offering_view(offering, @async.now())
-    is { "service_responding": true, .. } {
+    self.client_probe(
+      pending,
+      SharedText(route.node_id, route.model_alias),
+      route.model_alias,
+      () => {
+        self.external_route_observation(route).0 &&
+        self.shared_trial_offering_view(offering, @async.now())
+        is { "service_responding": true, .. }
+      },
+    ) {
     shared_trial.push(route.model_alias)
   }
   for provider in self.external_media_providers {
     if provider.active &&
       provider.tenant_ref == tenant_ref &&
-      self.external_media_ready(provider) &&
-      !external_media.contains(provider.profile.model) {
+      approved.contains(provider.profile.model) &&
+      !external_media.contains(provider.profile.model) &&
+      self.client_probe(
+        pending,
+        Media(provider.provider_id, provider.generation),
+        provider.profile.model,
+        () => self.external_media_ready(provider),
+      ) {
       external_media.push(provider.profile.model)
     }
   }
@@ -149,7 +181,10 @@ async fn ApiService::serving_client_model_aliases(
     if !self.external_media_providers.is_empty() {
       if self.external_text_route is Some(route) &&
         route.tenant_ref == tenant_ref &&
-        self.external_text_ready() {
+        approved.contains(route.model_alias) &&
+        self.client_probe(pending, ExternalText, route.model_alias, () => {
+          self.external_text_ready()
+        }) {
         external_media.push(route.model_alias)
       }
       return approved.filter(model => {
@@ -158,7 +193,10 @@ async fn ApiService::serving_client_model_aliases(
     }
     return match self.external_text_route {
       Some(route) if tenant_ref == route.tenant_ref &&
-        self.external_text_ready() =>
+        approved.contains(route.model_alias) &&
+        self.client_probe(pending, ExternalText, route.model_alias, () => {
+          self.external_text_ready()
+        }) =>
         approved.filter(model_alias => {
           model_alias == route.model_alias || shared_trial.contains(model_alias)
         })
@@ -193,7 +231,8 @@ async fn ApiService::serving_client_model_aliases(
   }
   let company_models = self.company_active_models(tenant_ref, organization_id)
   for (service, revision) in company_models {
-    if !serving.contains(revision.model_alias) &&
+    if approved.contains(revision.model_alias) &&
+      !serving.contains(revision.model_alias) &&
       self.company_revision_route(service, revision) is Some(_) {
       serving.push(revision.model_alias)
     }
@@ -221,9 +260,12 @@ async fn ApiService::serving_client_model_aliases(
   }
   if self.external_text_route is Some(route) &&
     tenant_ref == route.tenant_ref &&
+    approved.contains(route.model_alias) &&
+    !serving.contains(route.model_alias) &&
     !company_models.any(value => value.0.model_alias == route.model_alias) &&
-    self.external_text_ready() &&
-    !serving.contains(route.model_alias) {
+    self.client_probe(pending, ExternalText, route.model_alias, () => {
+      self.external_text_ready()
+    }) {
     serving.push(route.model_alias)
   }
   for model in shared_trial {
@@ -477,11 +519,35 @@ async fn ApiService::handle_client_handoff(
           }
         None => false
       }
+      let published = configs.filter(config => {
+        config.allows_organization(portal_view.membership.organization_id)
+      })
+      let private_route = private_chat_grant()
+      let pending : Array[String] = []
       let aliases = self.serving_client_model_aliases(
-        access_package_approved_aliases(self.registry),
+        self.catalog_candidates(
+          access_package_approved_aliases(self.registry).filter(model => {
+            !private_route.map_or(false, grant => grant.model == model)
+          }),
+          published.map(config => config.client_id),
+        ),
         tenant_ref=portal_view.membership.tenant_ref,
         organization_id=portal_view.membership.organization_id,
+        pending=Some(pending),
       )
+      let private_alias = match private_route {
+        Some(grant) if published.any(c => {
+            self.client_grant_enabled(c.client_id, grant.model)
+          }) &&
+          self.client_private_ready(
+            grant,
+            portal_view.membership.tenant_ref,
+            portal_view.membership.organization_id,
+            subject_ref,
+            Some(pending),
+          ) => Some(grant.model)
+        _ => None
+      }
       let blockers : Array[String] = []
       if !contract_ready {
         blockers.push("MasterLeaseRequired")
@@ -502,44 +568,59 @@ async fn ApiService::handle_client_handoff(
         membership_id=portal_view.membership.membership_id,
         legacy_binding_allowed~,
       )
-      let views = configs
-        .filter(config => {
-          config.allows_organization(portal_view.membership.organization_id)
+      let views = published.map(config => {
+        let aliases = self.client_models(config.client_id, aliases).copy()
+        if private_alias is Some(model) &&
+          self.client_grant_enabled(config.client_id, model) {
+          aliases.push(model)
+        }
+        let launch_uri = self.client_launch_uri(config, subject_ref)
+        let model_required = !self.gpu_container_offering.map_or(false, offering => {
+          offering.client_id == config.client_id
         })
-        .map(config => {
-          let aliases = self.client_models(config.client_id, aliases)
-          let launch_uri = self.client_launch_uri(config, subject_ref)
-          let model_required = !self.gpu_container_offering.map_or(false, offering => {
-            offering.client_id == config.client_id
+        let client_blockers = blockers.copy()
+        let checking = model_required &&
+          pending.any(model => {
+            if private_route.map_or(false, g => g.model == model) {
+              self.client_grant_enabled(config.client_id, model)
+            } else {
+              !self.client_models(config.client_id, [model]).is_empty()
+            }
           })
-          let client_blockers = blockers.copy()
-          if model_required && aliases.is_empty() {
-            client_blockers.push("ServingModelRequired")
-          }
-          if launch_uri is None {
-            client_blockers.push("PersonalWorkspaceNotConfigured")
-          }
-          (
-            {
-              "client_id": config.client_id,
-              "display_name": config.display_name,
-              "launch_uri": launch_uri.unwrap_or(""),
-              "handoff_lifetime_ms": Json(config.handoff_lifetime_ms),
-              "contract_required": !self.private_cloud_workspace_access,
-              "contract_ready": contract_ready,
-              "workspace_ready": workspace_ready,
-              "models_ready": aliases.length() > 0,
-              "model_required": model_required,
-              "ready": client_blockers.length() == 0,
-              "blocker_codes": Json(client_blockers),
-              "approved_model_aliases": Json(aliases),
-              "handoffs": Json(
-                subject_handoffs.filter(handoff => {
-                  handoff.client_id == config.client_id
-                }),
-              ),
-            } : Json)
-        })
+        if model_required && aliases.is_empty() {
+          client_blockers.push(
+            if !checking {
+              "ServingModelRequired"
+            } else {
+              "ModelStatusPending"
+            },
+          )
+        }
+        if launch_uri is None {
+          client_blockers.push("PersonalWorkspaceNotConfigured")
+        }
+        (
+          {
+            "client_id": config.client_id,
+            "display_name": config.display_name,
+            "launch_uri": launch_uri.unwrap_or(""),
+            "handoff_lifetime_ms": Json(config.handoff_lifetime_ms),
+            "contract_required": !self.private_cloud_workspace_access,
+            "contract_ready": contract_ready,
+            "workspace_ready": workspace_ready,
+            "models_ready": aliases.length() > 0,
+            "model_required": model_required,
+            "models_pending": checking,
+            "ready": client_blockers.length() == 0,
+            "blocker_codes": Json(client_blockers),
+            "approved_model_aliases": Json(aliases),
+            "handoffs": Json(
+              subject_handoffs.filter(handoff => {
+                handoff.client_id == config.client_id
+              }),
+            ),
+          } : Json)
+      })
       if path == "/v1/portal/self/client" {
         match views.get(0) {
           Some(view) => json_reply(200, view)
@@ -572,17 +653,36 @@ async fn ApiService::handle_client_handoff(
           false,
         )
       }
-      let serving_aliases = self.client_models(
+      let requested = self.client_models(
         intent.client_id,
-        self.serving_client_model_aliases(
-          access_package_approved_aliases(self.registry),
-          tenant_ref=portal_view.membership.tenant_ref,
-          organization_id=portal_view.membership.organization_id,
-        ),
+        intent.allowed_models,
+      )
+      let private_route = private_chat_grant()
+      let serving_aliases = self.serving_client_model_aliases(
+        access_package_approved_aliases(self.registry).filter(model_id => {
+          requested.contains(model_id) &&
+          !private_route.map_or(false, g => model_id == g.model)
+        }),
+        tenant_ref=portal_view.membership.tenant_ref,
+        organization_id=portal_view.membership.organization_id,
       )
       for model in intent.allowed_models {
-        if !self.configured_model_allowed(model) ||
-          !serving_aliases.contains(model) {
+        let available = match private_route {
+          Some(grant) if grant.model == model =>
+            intent.delivery_id is None &&
+            self.client_grant_enabled(intent.client_id, model) &&
+            self.client_private_ready(
+              grant,
+              portal_view.membership.tenant_ref,
+              portal_view.membership.organization_id,
+              subject_ref,
+              None,
+            )
+          _ =>
+            serving_aliases.contains(model) &&
+            self.configured_model_allowed(model)
+        }
+        if !requested.contains(model) || !available {
           return api_error(
             400, "InvalidRequest", "client handoff contains an unavailable model",
             false,
@@ -838,9 +938,11 @@ async fn ApiService::handle_client_handoff(
             credential_expires_unix_ms: credential_expiry,
             maximum_requests: if paid_order is None &&
               delivery is None &&
-              self.shared_trial_text_key_scope(
+              self.client_text_scope(
                 portal_view.membership.organization_id,
                 portal_view.membership.tenant_ref,
+                subject_ref,
+                intent.client_id,
                 intent.allowed_models,
               ) {
               0L

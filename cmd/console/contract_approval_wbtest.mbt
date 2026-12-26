@@ -341,7 +341,10 @@ async test "contract decision recovery cannot consume a snapshot prefetched befo
   }
   let capture = mock_contract_approval_request(200, "{}")
   defer ignore(capture(true))
-  prefetch_get([model.endpoint + CONTRACT_SNAPSHOT_PATH], model.credential)
+  let previous = start_console_reads(model.endpoint, model.credential, [
+    CONTRACT_SNAPSHOT_PATH,
+  ])
+  ignore(previous.read(CONTRACT_SNAPSHOT_PATH))
   let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
   let (recovery, _) = apply_contract_approval_result(
     model,

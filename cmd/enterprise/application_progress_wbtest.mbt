@@ -11,6 +11,7 @@ fn observed_application_response(
     contract_ready: true,
     workspace_ready: true,
     models_ready: ready,
+    models_pending: None,
     ready,
     blocker_codes: if ready {
       []
@@ -403,4 +404,21 @@ async test "PaaS observation reads the exact company client list without a reque
   )
   let org = @enterprise_ui.selected_organization_header(model.portal).unwrap()
   assert_eq(calls(false), "GET /v1/portal/self/clients \{org} abortable=true")
+}
+
+///|
+test "a usable public model stays available while a private route is checked" {
+  let first = {
+    ..observed_application_response(true),
+    models_pending: Some(true),
+  }
+  let client = first.application_view()
+  assert_true(client.ready)
+  assert_true(application_waiting_for_model(client))
+  assert_false(
+    application_waiting_for_model({ ..client, models_pending: false, }),
+  )
+  assert_false(
+    application_waiting_for_model({ ..client, workspace_ready: false, }),
+  )
 }

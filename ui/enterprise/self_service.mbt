@@ -735,6 +735,15 @@ fn product_label(locale : @i18n.Locale, product : SelfServiceProduct) -> String 
 }
 
 ///|
+fn online_rental_blocked(state : EnterpriseState) -> Bool {
+  let rental = state.self_service
+  rental.offerings_loaded &&
+  rental.terms is None &&
+  !rental.terms_accepted &&
+  !state.agreements.any(agreement => agreement.state == Executed)
+}
+
+///|
 fn product_card(
   state : EnterpriseState,
   emit : @rabbita.Emit[EnterpriseMessage]?,
@@ -743,16 +752,27 @@ fn product_card(
 ) -> @rabbita.Html {
   @html.article(class="service-choice", [
     @html.h3(title),
-    @html.button(
-      type_="button",
-      class="quiet-button",
-      on_click=self_service_command(emit, SelectProduct(product)),
-      if product == BareGpu {
-        copy(state.locale, "Order with online payment", "在线付款下单")
-      } else {
-        enterprise_copy(state.locale, ChooseThisService)
-      },
-    ),
+    if product == BareGpu && online_rental_blocked(state) {
+      @html.p(
+        attrs=@html.Attrs::build().role("status"),
+        copy(
+          state.locale,
+          "Online rental terms are unavailable.",
+          "线上租赁协议暂不可用。",
+        ),
+      )
+    } else {
+      @html.button(
+        type_="button",
+        class="quiet-button",
+        on_click=self_service_command(emit, SelectProduct(product)),
+        if product == BareGpu {
+          copy(state.locale, "Order with online payment", "在线付款下单")
+        } else {
+          enterprise_copy(state.locale, ChooseThisService)
+        },
+      )
+    },
     if product == BareGpu {
       @html.button(
         type_="button",
@@ -797,7 +817,7 @@ fn product_choices(
             type_="button",
             class="quiet-button",
             on_click=command(emit, Navigate(DesktopIde)),
-            copy(state.locale, "Open WebIDE", "打开 WebIDE"),
+            copy(state.locale, "Go to applications", "前往应用"),
           ),
         ]),
         product_card(

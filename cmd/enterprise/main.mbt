@@ -296,6 +296,7 @@ priv struct DesktopClientResponse {
   contract_ready : Bool
   workspace_ready : Bool
   models_ready : Bool
+  models_pending : Bool?
   ready : Bool
   blocker_codes : Array[String]
   approved_model_aliases : Array[String]
@@ -328,6 +329,10 @@ priv struct DesktopClientHandoffLaunch {
 
 ///|
 priv enum Outcome {
+  ApplicationCatalogLoaded(
+    String,
+    Result[Array[DesktopClientResponse], ApplicationObservationFailure],
+  )
   CompanyRolloutRead(
     String,
     Result[@enterprise_ui.CompanyRolloutStatus, String],
@@ -378,7 +383,6 @@ priv enum Outcome {
     Array[@contractdoc.ContractPacket],
     Array[@contractdoc.ContractPacketEvent],
     ContractSelfGovernance,
-    Array[@enterprise_ui.EnterpriseDesktopClient],
     Array[@enterprise_ui.ApiCredentialView],
     Array[@commercial_integrations.ExternalRecordView],
     Array[@enterprise_ui.PaymentCheckoutQuote],
@@ -866,11 +870,7 @@ fn AppModel::start_get(
   timeout_ms~ : Int32 = 0,
 ) -> @js.Promise[@js.Value] {
   let endpoint = self.endpoint
-  let base = if endpoint.has_suffix("/") {
-    endpoint[:-1].to_owned()
-  } else {
-    endpoint
-  }
+  let base = @web.portal_base(endpoint)
   let pending = request_promise(
     "GET",
     "\{base}\{path}",
@@ -901,11 +901,7 @@ async fn AppModel::request(
   timeout_ms~ : Int32 = 0,
 ) -> String {
   let endpoint = self.endpoint
-  let base = if endpoint.has_suffix("/") {
-    endpoint[:-1].to_owned()
-  } else {
-    endpoint
-  }
+  let base = @web.portal_base(endpoint)
   let value = request_promise(
     verb,
     "\{base}\{path}",
@@ -923,10 +919,17 @@ async fn load_self_service_organizations(
   model : AppModel,
   timeout_ms~ : Int32 = 0,
 ) -> Array[@enterprise_ui.SelfServiceOrganizationView] {
+  parse_organizations(
+    model.request("GET", "/v1/portal/self/organizations", timeout_ms~),
+  )
+}
+
+///|
+fn parse_organizations(
+  text : String,
+) -> Array[@enterprise_ui.SelfServiceOrganizationView] raise {
   let response : SelfServiceOrganizationsResponse = @json.from_json(
-    @json.parse(
-      model.request("GET", "/v1/portal/self/organizations", timeout_ms~),
-    ),
+    @json.parse(text),
   )
   if response.version == "" {
     raise Failure("organization response omitted its contract version")
@@ -976,12 +979,16 @@ async fn load_organizations_outcome(
 ) -> Outcome noraise {
   let generation = model.session_generation
   try {
+    let pending = model.start_get(
+      "/v1/portal/self/organizations",
+      timeout_ms=10000,
+    )
     let account = if denied_organization is Some(_) {
       model.portal.account
     } else {
       load_onboarding_account(model)
     }
-    let organizations = load_self_service_organizations(model, timeout_ms=10000)
+    let organizations = parse_organizations(await_request(pending))
     // Do not immediately reopen a company which the authoritative self read
     // just denied, even if the organization list still includes it.
     let organizations = match denied_organization {
@@ -1656,7 +1663,6 @@ async fn load_self(
   Array[@contractdoc.ContractPacket],
   Array[@contractdoc.ContractPacketEvent],
   ContractSelfGovernance,
-  Array[@enterprise_ui.EnterpriseDesktopClient],
   Array[@enterprise_ui.ApiCredentialView],
   Array[@commercial_integrations.ExternalRecordView],
   Array[@enterprise_ui.PaymentCheckoutQuote],
@@ -1697,10 +1703,6 @@ async fn load_self(
   let p_contract_events = model.start_get("/v1/contract-documents/self/events")
   let p_contract_governance = model.start_get(
     "/v1/contract-documents/self/governance",
-  )
-  let p_clients = model.start_get(
-    "/v1/portal/self/clients",
-    timeout_ms=delivery_read_timeout_ms,
   )
   let self_body = await_request(p_self) catch {
     error if is_browser_session &&
@@ -1802,19 +1804,6 @@ async fn load_self(
   let contract_governance : ContractSelfGovernance = @json.from_json(
     @json.parse(await_request(p_contract_governance)),
   )
-  let desktop_client : Array[@enterprise_ui.EnterpriseDesktopClient] = try {
-    let clients : Array[DesktopClientResponse] = @json.from_json(
-      @json.parse(await_request(p_clients)),
-    )
-    published_clients(clients, @web.meta("lunanexa-unpublished-clients")).map(response => {
-      response.application_view()
-    })
-  } catch {
-    error if error.to_string().contains("HTTP 401") => raise error
-    _ => []
-  } noraise {
-    value => value
-  }
   let cost_centers : Array[@enterprise_ui.EnterpriseCostCenterRow] = match
     commercial {
     Some(snapshot) =>
@@ -1867,7 +1856,7 @@ async fn load_self(
   (
     view, account, trial, browser_sessions, cost_centers, provisional_spend, models,
     machines, orders, artifacts, contract_manifest, contract_packets, contract_events,
-    contract_governance, desktop_client, api_keys, provider_requests, payment_checkout_quotes,
+    contract_governance, api_keys, provider_requests, payment_checkout_quotes,
   )
 }
 
@@ -2548,7 +2537,6 @@ async fn load_self_outcome(
       contract_packets,
       contract_events,
       contract_governance,
-      desktop_client,
       api_keys,
       provider_requests,
       payment_checkout_quotes,
@@ -2574,7 +2562,6 @@ async fn load_self_outcome(
         contract_packets,
         contract_events,
         contract_governance,
-        desktop_client,
         api_keys,
         provider_requests,
         payment_checkout_quotes,
@@ -5208,18 +5195,14 @@ fn update_message(
       }
       (next, desktop_client_command(next, request_id, true, emit))
     }
-    Portal(RefreshDesktopStatus) => {
-      let next = {
-        ..model,
-        portal: model.portal.update(RefreshDesktopStatus),
-        contract_poll_generation: model.contract_poll_generation + 1L,
-      }
-      if model.demo_mode {
-        ({ ..next, portal: { ..next.portal, loading: false, }, }, @rabbita.none)
+    Portal(RefreshDesktopStatus) =>
+      if model.portal.catalog_status is CatalogLoading(_) ||
+        model.pending_application_launch is Some(_) ||
+        model.portal.loading {
+        (model, @rabbita.none)
       } else {
-        (next, load_command(next, emit))
+        refresh_application_catalog(model, emit)
       }
-    }
     Portal(MarkNotificationRead(notification_id, generation)) =>
       notification_read(model, notification_id, generation, emit)
     Portal(SetNotificationEmail(topic, enabled)) =>
@@ -6312,7 +6295,6 @@ fn update_message(
         contract_packets,
         contract_events,
         contract_governance,
-        desktop_client,
         api_keys,
         provider_requests,
         payment_checkout_quotes,
@@ -6410,18 +6392,6 @@ fn update_message(
           provider_requests_loading: false,
           payment_checkout_loading: false,
           model_catalog: models,
-          desktop_clients: desktop_client,
-          desktop_client: match model.portal.desktop_client {
-            Some(selected) =>
-              match
-                desktop_client
-                .filter(client => client.client_id == selected.client_id)
-                .get(0) {
-                Some(client) => Some(client)
-                None => preferred_personal_webide(desktop_client)
-              }
-            None => preferred_personal_webide(desktop_client)
-          },
           project_id: match active_trial {
             Some(value) if @enterprise_ui.selected_organization_header(
                 model.portal,
@@ -6530,6 +6500,7 @@ fn update_message(
           contract_documents: next.portal.contract_documents.restore_order_context(),
         },
       }
+      let (next, catalog) = refresh_application_catalog(next, emit)
       let next = {
         ..next,
         portal: authenticated_landing(next.portal, initial_route),
@@ -6552,6 +6523,7 @@ fn update_message(
       (
         next,
         @rabbita.batch([
+          catalog,
           machine_clock_command(next, emit),
           machine_commerce_command(
             next,
@@ -6563,6 +6535,8 @@ fn update_message(
         ]),
       )
     }
+    Outcome(ApplicationCatalogLoaded(id, result)) =>
+      apply_application_catalog(model, id, result, emit)
     Outcome(ApplicationLaunchCompleted(request_id, result)) =>
       complete_application_launch(model, request_id, result, emit)
     Outcome(OfflineOrderCreated(order)) =>
@@ -7444,7 +7418,7 @@ fn app_view(
         @html.p(
           attrs=@html.Attrs::build().role("status").aria_live("polite"),
           portal_copy(
-            locale, "Loading your account and applications…", "正在载入你的账户和应用…",
+            locale, "Loading your account…", "正在载入账户…",
           ),
         ),
       ]),

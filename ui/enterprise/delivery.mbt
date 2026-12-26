@@ -802,7 +802,9 @@ fn delivery_panel_view(
   let selected_kind = selected_delivery_template(panel).map_or(false, option => {
     option.kind == kind
   })
-  let setup = if panel.company_workspace.map_or(false, workspace => {
+  let setup = if panel.loading && panel.options.reservations.is_empty() {
+    @html.nothing
+  } else if panel.company_workspace.map_or(false, workspace => {
       workspace.status == "NeedsActivation"
     }) {
     @html.nothing

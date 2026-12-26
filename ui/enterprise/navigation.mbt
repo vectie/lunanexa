@@ -236,9 +236,9 @@ fn navigation(
       @html.button(
         type_="button",
         class="portal-home",
-        title=route_label(state.locale, Overview),
+        title=copy(state.locale, "Home", "首页"),
         attrs=@html.Attrs::build().aria_label(
-          route_label(state.locale, Overview),
+          copy(state.locale, "Home", "首页"),
         ),
         on_click=command(emit, Navigate(Overview)),
         [

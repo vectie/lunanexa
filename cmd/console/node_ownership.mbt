@@ -37,13 +37,10 @@ fn node_ownership_labels(
 
 ///|
 async fn load_node_ownership(
-  endpoint : String,
-  token : String,
+  reads : ConsoleReads,
 ) -> (Map[String, String], Array[@ui.ServiceAllocation]) {
   let rows : Array[NodeOwnershipRead] = @json.from_json(
-    parse_console_json(
-      request("POST", endpoint, "/v1/operator/node-ownership", token, body="{}"),
-    ),
+    parse_console_json(reads.read("/v1/operator/node-ownership")),
   )
   let serving : Array[@ui.ServiceAllocation] = []
   for row in rows {

@@ -50,6 +50,7 @@ fn clear_organization_data(state : EnterpriseState) -> EnterpriseState {
     payment_checkout_loading: false,
     model_catalog: [],
     desktop_client: None,
+    catalog_status: CatalogReady,
     desktop_clients: [],
     webide_order_id: None,
     webide_model_alias: None,

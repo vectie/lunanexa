@@ -105,6 +105,7 @@ fn waiting_for_application(model : AppModel) -> Bool {
   model.portal.membership.map_or(false, membership => {
     membership.active && @portal.role_allows(membership.roles, Developer)
   }) &&
+  model.portal.catalog_status == CatalogReady &&
   !model.portal.desktop_clients.any(client => client.ready) &&
   (
     (

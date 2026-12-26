@@ -14,11 +14,7 @@ fn contract_poll_fetch(
       @web.headers(token, subject~, organization~),
       controller~,
     )
-    let base = if endpoint.has_suffix("/") {
-      endpoint[:-1].to_owned()
-    } else {
-      endpoint
-    }
+    let base = @web.portal_base(endpoint)
     let response = @web.fetch(base + "/v1/contract-documents/self", options)
     guard @web.flag(response, "ok") else { fail("contract refresh failed") }
     @web.value(@web.read_text(response))

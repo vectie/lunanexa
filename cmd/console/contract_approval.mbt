@@ -203,14 +203,6 @@ fn apply_contract_approval_result(
   }
   let groups = model.console_read_groups.copy()
   groups.remove(ContractReads)
-  // A core refresh started before the decision may have warmed this endpoint.
-  // Its response is too early to reconcile the approval.
-  let base = if model.endpoint.has_suffix("/") {
-    model.endpoint[:-1].to_owned()
-  } else {
-    model.endpoint
-  }
-  discard_prefetched_get(base + CONTRACT_SNAPSHOT_PATH)
   let next = {
     ..model,
     console_read_groups: groups,

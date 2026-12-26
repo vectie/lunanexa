@@ -247,6 +247,12 @@ fn models_view(
     public.length() +
     vendors.length() +
     (if trial is Some(_) { 1 } else { 0 })
+  if count == 0 && panel.loading && !panel.loaded && desk.section != Discover {
+    return @html.p(
+      attrs=@html.Attrs::build().role("status"),
+      copy(locale, "Checking model status…", "正在检查模型状态…"),
+    )
+  }
   let discover = section == Discover
   let detail = desk.detail ||
     panel.external_start_confirmation ||

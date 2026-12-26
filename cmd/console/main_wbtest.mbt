@@ -2047,10 +2047,7 @@ test "page-scoped reads map routes to groups and load each group once" {
     is Some(DeploymentReads),
   )
   assert_true(console_read_group_for_route(Nodes) is None)
-  // The warm-up list for a group is the list its loader requests, apart from
-  // the core paths the loader shares with the first paint. The deployment
-  // loader reads `/v1/nodes` for the `observed` flag, and that path is already
-  // in the core warm-up list.
+  // A page starts its own reads independently of initial navigation.
   assert_eq(console_read_group_paths(AlertsReads, ""), [
     "/v1/notifications/operator", "/v1/notifications/operator/deliveries",
   ])
@@ -2059,20 +2056,24 @@ test "page-scoped reads map routes to groups and load each group once" {
   ])
   assert_eq(console_read_group_paths(AccessReads, ""), [
     "/v1/accounts/trial-summary", "/v1/accounts/event-trials", "/v1/exclusive-node-leases",
+    "/v1/commercial/organizations/pending", "/v1/onboarding/access-packages/options",
   ])
   assert_eq(console_read_group_paths(AuditReads, ""), [])
   assert_eq(console_read_group_paths(DeploymentReads, ""), [
-    "/v1/assignments", "/v1/service-deployments",
+    "/v1/assignments", "/v1/service-deployments", "/v1/model-services", "/v1/model-pool",
+    @operator_read.node_observations_path,
   ])
   // The commerce loader reads the production-readiness projection alongside
   // the snapshot, so the operator's offline-commerce route shows what is
   // blocking the pipeline without a second trip.
   assert_eq(console_read_group_paths(CommerceReads, ""), [
     "/v1/portal/operator/snapshot", "/v1/offline-commerce/operator/snapshot", "/v1/offline-commerce/operator/readiness",
+    "/v1/offline-commerce/operator/technical-acceptance-authorization",
   ])
   assert_eq(console_read_group_paths(CommerceReads, "org-northstar"), [
     "/v1/portal/operator/snapshot", "/v1/offline-commerce/operator/snapshot", "/v1/offline-commerce/operator/readiness",
-    "/v1/commercial/organizations/org-northstar/snapshot", "/v1/commercial/organizations/org-northstar/integrations",
+    "/v1/offline-commerce/operator/technical-acceptance-authorization", "/v1/commercial/organizations/org-northstar/snapshot",
+    "/v1/commercial/organizations/org-northstar/integrations",
   ])
 
   let model = deferred_read_test_model(Overview)
@@ -3435,4 +3436,41 @@ test "the interactive catalog view renders the template form for a live operator
     button_tag = segment.to_owned()
   }
   assert_false(button_tag.contains("disabled"))
+}
+
+///|
+test "initial operator reads include alerts and only fetch session data for a signed-in session" {
+  let paths = console_core_paths(true)
+  assert_eq(paths.count("/v1/notifications/operator"), 1)
+  assert_eq(paths.count("/v1/notifications/operator/deliveries"), 1)
+  assert_eq(paths.count("/v1/auth/self"), 1)
+  assert_eq(paths.count("/v1/auth/sessions"), 1)
+  assert_false(console_core_paths(false).contains("/v1/auth/self"))
+  assert_false(console_core_paths(false).contains("/v1/auth/sessions"))
+  assert_false(paths.contains(CONTRACT_SNAPSHOT_PATH))
+  assert_false(paths.contains(SERVICE_DEPLOYMENTS_PATH))
+}
+
+///|
+async test "page reads begin together, deduplicate per load and cannot leak to a later page" {
+  notification_fetch_mutex.acquire()
+  defer notification_fetch_mutex.release()
+  let restore = @fixture.save(["fetch"])
+  defer restore()
+  let calls : Array[String] = []
+  fn fetch(path : String) -> @js.Value {
+    calls.push(path)
+    @fixture.reply(200, calls.length().to_string())
+  }
+  @fixture.set("fetch", @web.value(fetch))
+  let first = start_console_reads("https://fixture.invalid/", "first", [
+    "/a", "/b", "/a",
+  ])
+  let second = start_console_reads("https://fixture.invalid", "second", ["/a"])
+  assert_eq(calls, [
+    "https://fixture.invalid/a", "https://fixture.invalid/b", "https://fixture.invalid/a",
+  ])
+  assert_eq(second.read("/a"), "3")
+  assert_eq(first.read("/a"), "1")
+  assert_eq(first.read("/b"), "2")
 }

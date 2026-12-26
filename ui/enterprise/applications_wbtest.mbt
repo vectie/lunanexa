@@ -420,3 +420,77 @@ test "a shared ComfyUI outage never launches a reserved GPU delivery" {
     stale.deliveries,
   )
 }
+
+///|
+#warnings("-alert_unstable")
+test "a pending or failed application request never impersonates an empty organization" {
+  let base = demo_state()
+  let apps = {
+    ..base,
+    route: DesktopIde,
+    desktop_clients: [],
+    desktop_client: None,
+  }
+  let pending = render({ ..apps, catalog_status: CatalogLoading("read"), })
+  assert_true(pending.contains("Loading applications"))
+  assert_false(pending.contains("No applications have been enabled"))
+  let unavailable = render({ ..apps, catalog_status: CatalogUnavailable, })
+  assert_true(unavailable.contains("Could not load applications"))
+  assert_true(unavailable.contains(">Retry<"))
+  assert_false(unavailable.contains("No applications have been enabled"))
+  assert_true(render(apps).contains("No applications have been enabled"))
+}
+
+///|
+#warnings("-alert_unstable")
+test "first model read and machine refresh do not present premature empty states" {
+  let base = demo_state()
+  let panel = { ..default_delivery_panel(), loading: true, }
+  let portal = {
+    ..base,
+    route: Models,
+    trial: None,
+    deliveries: panel,
+    model_desk: initial_desk(),
+  }
+  let html = models_view(portal, None).render_to_string()
+  assert_true(html.contains("Checking model status"))
+  assert_false(html.contains("Shared model catalog"))
+  let compute = {
+    ..portal,
+    route: MachineAccess,
+    deliveries: { ..panel, loaded: true, },
+  }
+  let view = delivery_panel_view(compute, None, "GpuContainer").render_to_string()
+  assert_false(view.contains("No active exclusive resource authorization"))
+  assert_false(view.contains(">Rent machines<"))
+  assert_eq(
+    notification_code_label(base.locale, "OfflineOrderCancelled"),
+    "Order cancelled",
+  )
+}
+
+///|
+test "online rental needs terms or an agreement and must not block offline rental" {
+  let base = demo_state()
+  let state = {
+    ..base,
+    agreements: [],
+    self_service: {
+      ..base.self_service,
+      offerings_loaded: true,
+      terms: None,
+      terms_accepted: false,
+    },
+  }
+  assert_true(online_rental_blocked(state))
+  let view = product_choices(state, None, false).render_to_string()
+  assert_true(view.contains("Rent with offline payment"))
+  assert_false(view.contains("Order with online payment"))
+  assert_false(
+    online_rental_blocked({
+      ..state,
+      self_service: { ..state.self_service, terms_accepted: true, },
+    }),
+  )
+}

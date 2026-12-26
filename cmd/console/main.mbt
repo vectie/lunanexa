@@ -480,11 +480,7 @@ async fn load_production_readiness(
   endpoint : String,
   token : String,
 ) -> @ui.ProductionReadinessState {
-  let base = if endpoint.has_suffix("/") {
-    endpoint[:-1].to_owned()
-  } else {
-    endpoint
-  }
+  let base = @web.portal_base(endpoint)
   try {
     let text : String = readiness_request_promise("\{base}/v1/readiness", token)
       .wait()
@@ -574,58 +570,6 @@ fn stream_request_promise(
 }
 
 ///|
-/// Start every initial console read at once; `request` consumes these
-/// promises when the load path reaches them, so the page waits on the
-/// slowest call instead of the sum of all of them.
-fn prefetch_get(urls : FixedArray[String], token : String) -> Unit {
-  let cache = @js.Object::new().to_value()
-  @js.globalThis.set_with_string("__lunanexaGetCache", cache)
-  for path in urls {
-    let pending = request_promise("GET", path, token, "", "", 0)
-    @web.ignore_rejection(@web.value(pending))
-    cache.set_with_string(path, pending)
-  }
-}
-
-///|
-fn discard_prefetched_get(url : String) -> Unit {
-  let cache = @web.global("__lunanexaGetCache")
-  if @web.exists(cache) &&
-    @web.truth(
-      @web.call(@web.global("Object"), "hasOwn", [cache, @web.value(url)]),
-    ) {
-    let pending = @web.get(cache, url)
-    @web.invoke(@web.global("Reflect"), "deleteProperty", [
-      cache,
-      @web.value(url),
-    ])
-    @web.ignore_rejection(pending)
-  }
-}
-
-///|
-/// The GET side of `request`: consume the prefetched promise for this exact URL
-/// when one is outstanding, and issue the request only when there is none. The
-/// entry is removed as it is taken, so a later refresh still reads fresh data.
-/// Without this the prefetch above would be dead weight and every read in the
-/// load path would travel to the controller a second time.
-fn get_promise(url : String, token : String) -> @js.Promise[@js.Value] {
-  let cache = @web.global("__lunanexaGetCache")
-  if @web.exists(cache) &&
-    @web.truth(
-      @web.call(@web.global("Object"), "hasOwn", [cache, @web.value(url)]),
-    ) {
-    let pending = @web.get(cache, url)
-    @web.invoke(@web.global("Reflect"), "deleteProperty", [
-      cache,
-      @web.value(url),
-    ])
-    return pending.cast()
-  }
-  request_promise("GET", url, token, "", "", 0)
-}
-
-///|
 /// Read paths owned by one deferred, page-scoped read group. The commercial
 /// snapshot paths only exist when the deployment declares an organization.
 fn console_read_group_paths(
@@ -642,11 +586,19 @@ fn console_read_group_paths(
     AccessReads =>
       [
         "/v1/accounts/trial-summary", "/v1/accounts/event-trials", "/v1/exclusive-node-leases",
+        "/v1/commercial/organizations/pending", "/v1/onboarding/access-packages/options",
       ]
     /// Desired assignments and service deployments are read by `Deployments`
     /// and `Catalog` and by nothing else. Assignments are the only source of
     /// the deployment rows, so they travel with the pages that list them.
-    DeploymentReads => ["/v1/assignments", SERVICE_DEPLOYMENTS_PATH]
+    DeploymentReads =>
+      [
+        "/v1/assignments",
+        SERVICE_DEPLOYMENTS_PATH,
+        "/v1/model-services",
+        "/v1/model-pool",
+        @operator_read.node_observations_path,
+      ]
     // Offer reads are bounded and explicitly bypass the prefetch cache.
     HostedApiReads => []
     ContractReads =>
@@ -655,53 +607,20 @@ fn console_read_group_paths(
       if commercial_organization == "" {
         [
           "/v1/portal/operator/snapshot", "/v1/offline-commerce/operator/snapshot",
-          "/v1/offline-commerce/operator/readiness",
+          "/v1/offline-commerce/operator/readiness", "/v1/offline-commerce/operator/technical-acceptance-authorization",
         ]
       } else {
         [
           "/v1/portal/operator/snapshot",
           "/v1/offline-commerce/operator/snapshot",
           "/v1/offline-commerce/operator/readiness",
+          "/v1/offline-commerce/operator/technical-acceptance-authorization",
           "/v1/commercial/organizations/\{commercial_organization}/snapshot",
           "/v1/commercial/organizations/\{commercial_organization}/integrations",
         ]
       }
   }
 }
-
-///|
-/// Warm the read cache for one operator load. Paths must match the ones the
-/// load path requests so every lookup hits the cache exactly once: the always
-/// loaded core reads plus the group owned by the route being opened.
-fn prefetch_console_reads(
-  endpoint : String,
-  token : String,
-  route : @ui.OperatorRoute,
-  commercial_organization : String,
-) -> Unit {
-  let base = if endpoint.has_suffix("/") {
-    endpoint[:-1].to_owned()
-  } else {
-    endpoint
-  }
-  let paths = [
-    @operator_read.node_observations_path, "/v1/storage-nodes", "/v1/registry", "/v1/scheduler",
-    "/v1/telemetry", "/v1/catalog/templates",
-  ]
-  match console_read_group_for_route(route) {
-    Some(group) =>
-      for path in console_read_group_paths(group, commercial_organization) {
-        paths.push(path)
-      }
-    None => ()
-  }
-  prefetch_get(
-    FixedArray::from_array([ for path in paths => "\{base}\{path}" ]),
-    token,
-  )
-}
-
-///|
 
 ///|
 async fn request(
@@ -713,18 +632,9 @@ async fn request(
   body~ : String = "",
   timeout_ms~ : Int32 = 0,
 ) -> String {
-  let base = if endpoint.has_suffix("/") {
-    endpoint[:-1].to_owned()
-  } else {
-    endpoint
-  }
+  let base = @web.portal_base(endpoint)
   let url = "\{base}\{path}"
-  // Bounded post-action reads must go to the network after the write.
-  let value = if verb == "GET" && timeout_ms == 0 {
-    get_promise(url, token).wait()
-  } else {
-    request_promise(verb, url, token, subject_ref, body, timeout_ms).wait()
-  }
+  let value = request_promise(verb, url, token, subject_ref, body, timeout_ms).wait()
   value.cast()
 }
 
@@ -735,11 +645,7 @@ async fn stream_request(
   subject_ref : String,
   body : String,
 ) -> Array[@ui.StreamEventView] {
-  let base = if endpoint.has_suffix("/") {
-    endpoint[:-1].to_owned()
-  } else {
-    endpoint
-  }
+  let base = @web.portal_base(endpoint)
   let value = stream_request_promise(
     "\{base}/v1/workloads:stream",
     token,
@@ -1031,10 +937,15 @@ fn build_node_rows(
 async fn read_node_observations(
   endpoint : String,
   token : String,
+  reads? : ConsoleReads,
 ) -> @operator_read.NodeObservationSnapshot? {
-  let response = try
-    request("GET", endpoint, @operator_read.node_observations_path, token)
-  catch {
+  let response = try {
+    match reads {
+      Some(batch) => batch.read(@operator_read.node_observations_path)
+      None =>
+        request("GET", endpoint, @operator_read.node_observations_path, token)
+    }
+  } catch {
     error if http_status_is(error, 404) => return None
     error => raise error
   } noraise {
@@ -1308,6 +1219,7 @@ async fn read_inference_queue(
   route : @ui.OperatorRoute,
   endpoint : String,
   token : String,
+  reads? : ConsoleReads,
 ) -> @ui.InferenceQueue? noraise {
   if route != Overview {
     return None
@@ -1315,13 +1227,17 @@ async fn read_inference_queue(
   try {
     let snapshot : @ui.InferenceQueue = @json.from_json(
       parse_console_json(
-        request(
-          "GET",
-          endpoint,
-          "/v1/operator/inference-queue",
-          token,
-          timeout_ms=2000,
-        ),
+        match reads {
+          Some(batch) => batch.read("/v1/operator/inference-queue")
+          None =>
+            request(
+              "GET",
+              endpoint,
+              "/v1/operator/inference-queue",
+              token,
+              timeout_ms=2000,
+            )
+        },
       ),
     )
     Some(snapshot)
@@ -1341,41 +1257,48 @@ async fn load_console(
   route : @ui.OperatorRoute,
   locale : @i18n.Locale,
 ) -> @ui.ConsoleState {
-  prefetch_console_reads(endpoint, token, route, commercial_organization)
+  let reads = start_console_reads(
+    endpoint,
+    token,
+    console_core_paths(token.has_prefix("lnxs_")),
+  )
+  reads.start(endpoint, token, "/v1/operator/node-ownership", read_post=true)
+  if route == Overview {
+    reads.start(
+      endpoint,
+      token,
+      "/v1/operator/inference-queue",
+      timeout_ms=2000,
+    )
+  }
   let production_readiness = load_production_readiness(endpoint, token)
-  let observations = read_node_observations(endpoint, token)
+  let observations = read_node_observations(endpoint, token, reads~)
   let storage_nodes : Array[@ui.StorageNodeRow] = @json.from_json(
-    parse_console_json(request("GET", endpoint, "/v1/storage-nodes", token)),
+    parse_console_json(reads.read("/v1/storage-nodes")),
   )
   let registry : @contracts.RegistryReadContract = @json.from_json(
-    parse_console_json(request("GET", endpoint, "/v1/registry", token)),
+    parse_console_json(reads.read("/v1/registry")),
   )
   let scheduler : @contracts.SchedulerReadContract = @json.from_json(
-    parse_console_json(request("GET", endpoint, "/v1/scheduler", token)),
+    parse_console_json(reads.read("/v1/scheduler")),
   )
   let telemetry : ConsoleTelemetrySnapshot = @capacity_planner.decode_telemetry(
-    parse_console_json(request("GET", endpoint, "/v1/telemetry", token)),
+    parse_console_json(reads.read("/v1/telemetry")),
   )
   let authenticated_account : @ui.AccountView? = if token.has_prefix("lnxs_") {
-    Some(
-      @json.from_json(
-        parse_console_json(request("GET", endpoint, "/v1/auth/self", token)),
-      ),
-    )
+    Some(@json.from_json(parse_console_json(reads.read("/v1/auth/self"))))
   } else {
     None
   }
   let account_sessions : Array[@ui.BrowserSessionView] = if token.has_prefix(
       "lnxs_",
     ) {
-    @json.from_json(
-      parse_console_json(request("GET", endpoint, "/v1/auth/sessions", token)),
-    )
+    @json.from_json(parse_console_json(reads.read("/v1/auth/sessions")))
   } else {
     []
   }
   let catalog_templates : Array[@deployment.ModelServiceTemplate] = @json.from_json(
-    parse_console_json(request("GET", endpoint, "/v1/catalog/templates", token)),
+    parse_console_json(reads.read("/v1/catalog/templates")),
   )
   // The operator alert list and its delivery outbox are the alerts read group;
   // at ~137 KB they dominate the core read set and are only needed by the
@@ -1389,7 +1312,7 @@ async fn load_console(
   let nodes = observations.map_or([], snapshot => {
     build_node_rows(snapshot, telemetry, None, locale)
   })
-  let (node_ownership, serving) = load_node_ownership(endpoint, token)
+  let (node_ownership, serving) = load_node_ownership(reads)
   let models : Array[@ui.ModelRow] = [
     for model in registry.models => {
       {
@@ -1412,7 +1335,7 @@ async fn load_console(
   ]
   let active_nodes = nodes.count_if(node => node.state == Active)
   // The overview claims an alert count, so it must actually read the evidence.
-  let alerts = load_console_alerts_reads(endpoint, token)
+  let alerts = load_console_alerts_reads(endpoint, token, reads~)
   // Accounts, trial statistics, access packages, workspace users, access
   // grants, compute leases, and exclusive node leases are built by the access
   // read group; deployments and service deployments are built by the deployment
@@ -1429,7 +1352,7 @@ async fn load_console(
       total_nodes: nodes.length(),
       active_models: models.count_if(model => model.state == Approved),
       queue_depth: scheduler.queued_count.unwrap_or(scheduler.active.length()),
-      inference_queue: read_inference_queue(route, endpoint, token),
+      inference_queue: read_inference_queue(route, endpoint, token, reads~),
       alerts: alerts.notifications.count_if(record => {
         record.lifecycle != Resolved
       }),
@@ -1861,10 +1784,20 @@ async fn load_console_models_reads(
 async fn load_console_alerts_reads(
   endpoint : String,
   token : String,
+  reads? : ConsoleReads,
 ) -> AlertsReadPayload {
-  let notifications = load_operator_alert_rows(endpoint, token)
+  let reads = match reads {
+    Some(batch) => batch
+    None =>
+      start_console_reads(
+        endpoint,
+        token,
+        console_read_group_paths(AlertsReads, ""),
+      )
+  }
+  let notifications = load_operator_alert_rows(endpoint, token, reads~)
   let notification_deliveries = Some(
-    load_notification_delivery_rows(endpoint, token),
+    load_notification_delivery_rows(endpoint, token, reads~),
   ) catch {
     error => if http_status_is(error, 401) { raise error } else { None }
   }
@@ -1877,6 +1810,11 @@ async fn load_console_access_reads(
   token : String,
   state : @ui.ConsoleState,
 ) -> AccessReadPayload {
+  let reads = start_console_reads(
+    endpoint,
+    token,
+    console_read_group_paths(AccessReads, ""),
+  )
   let context : OperatorAccessContext = @json.from_json(
     parse_console_json(
       request("POST", endpoint, "/v1/operator/access-context", token, body="{}"),
@@ -1889,43 +1827,25 @@ async fn load_console_access_reads(
     AccessRecords,
   ])
   let organizations : Array[@commercial.Organization] = @json.from_json(
-    parse_console_json(
-      request(
-        "GET",
-        endpoint,
-        "/v1/commercial/organizations/pending",
-        token,
-        timeout_ms=8000,
-      ),
-    ),
+    parse_console_json(reads.read("/v1/commercial/organizations/pending")),
   )
   let access_organizations : Array[@ui.AccessOrganizationOption] = @json.from_json(
-    parse_console_json(
-      request("GET", endpoint, "/v1/onboarding/access-packages/options", token),
-    ),
+    parse_console_json(reads.read("/v1/onboarding/access-packages/options")),
   )
   let trial_summary : @ui.TrialSummary? = Some(
     @json.from_json(
-      parse_console_json(
-        request("GET", endpoint, "/v1/accounts/trial-summary", token),
-      ),
+      parse_console_json(reads.read("/v1/accounts/trial-summary")),
     ),
   ) catch {
     _ => None
   }
   let event_trials : Array[@event_trial.View]? = Some(
-    @json.from_json(
-      parse_console_json(
-        request("GET", endpoint, "/v1/accounts/event-trials", token),
-      ),
-    ),
+    @json.from_json(parse_console_json(reads.read("/v1/accounts/event-trials"))),
   ) catch {
     _ => None
   }
   let exclusive_leases : Array[@nodelease.ExclusiveNodeLease] = @json.from_json(
-    parse_console_json(
-      request("GET", endpoint, "/v1/exclusive-node-leases", token),
-    ),
+    parse_console_json(reads.read("/v1/exclusive-node-leases")),
   )
   let pending_organizations : Array[@ui.PendingOrganizationRow] = []
   for organization in organizations {
@@ -1982,20 +1902,23 @@ async fn load_console_deployment_reads(
   endpoint : String,
   token : String,
 ) -> DeploymentReadPayload {
-  let observations = read_node_observations(endpoint, token)
+  let reads = start_console_reads(
+    endpoint,
+    token,
+    console_read_group_paths(DeploymentReads, ""),
+  )
+  let observations = read_node_observations(endpoint, token, reads~)
   let assignments : Array[@contracts.DesiredAssignment] = @json.from_json(
-    parse_console_json(request("GET", endpoint, "/v1/assignments", token)),
+    parse_console_json(reads.read("/v1/assignments")),
   )
   let service_deployments : Array[@deployment.DeploymentOperation] = @json.from_json(
-    parse_console_json(
-      request("GET", endpoint, SERVICE_DEPLOYMENTS_PATH, token),
-    ),
+    parse_console_json(reads.read(SERVICE_DEPLOYMENTS_PATH)),
   )
-  let services = load_model_service_rows(endpoint, token)
+  let services = load_model_service_rows(endpoint, token, reads~)
   {
     model_pool: Some(
       @ui.decode_model_pool_view(
-        parse_console_json(request("GET", endpoint, "/v1/model-pool", token)),
+        parse_console_json(reads.read("/v1/model-pool")),
       ),
     ) catch {
       _ => None
@@ -2065,16 +1988,19 @@ async fn load_console_contract_reads(
   commercial_organization : String,
   locale : @i18n.Locale,
 ) -> ContractReadPayload {
+  let reads = start_console_reads(
+    endpoint,
+    token,
+    console_read_group_paths(ContractReads, ""),
+  )
   // The manifest is a public, versioned product artifact compiled into the
   // console. Using the same source of truth here also keeps the web client
   // compatible with controllers that expose it only to the customer portal.
   let contract_manifests : Array[@contractdoc.ContractTemplateManifest] = @json.from_json(
-    parse_console_json(
-      request("GET", endpoint, "/v1/contract-documents/manifest/catalog", token),
-    ),
+    parse_console_json(reads.read("/v1/contract-documents/manifest/catalog")),
   )
   let contract_snapshot : @contractdoc.ContractDocumentSnapshot = @json.from_json(
-    parse_console_json(request("GET", endpoint, CONTRACT_SNAPSHOT_PATH, token)),
+    parse_console_json(reads.read(CONTRACT_SNAPSHOT_PATH)),
   )
   let contract_packets = contract_snapshot.packets
   let contract_approvals = contract_snapshot.approvals.filter(approval => {
@@ -2147,25 +2073,25 @@ async fn load_console_commerce_reads(
   commercial_organization : String,
   locale : @i18n.Locale,
 ) -> CommerceReadPayload {
+  let reads = start_console_reads(
+    endpoint,
+    token,
+    console_read_group_paths(CommerceReads, commercial_organization),
+  )
   // This snapshot carries release and fulfillment authority. Loading failures
   // must be visible and must never masquerade as an empty commerce queue.
   let offline_snapshot : @offline.OfflineCommerceSnapshot = @json.from_json(
-    parse_console_json(
-      request("GET", endpoint, "/v1/offline-commerce/operator/snapshot", token),
-    ),
+    parse_console_json(reads.read("/v1/offline-commerce/operator/snapshot")),
   )
   // The production-readiness document is signed out of band and read-only.
   // Like the snapshot above it is fail-loud: a failed read must surface rather
   // than masquerade as "no readiness document is configured".
   let offline_readiness : @offline.OfflineCommerceReadiness = @json.from_json(
-    parse_console_json(
-      request("GET", endpoint, "/v1/offline-commerce/operator/readiness", token),
-    ),
+    parse_console_json(reads.read("/v1/offline-commerce/operator/readiness")),
   )
   let technical_read = parse_console_json(
-    request(
-      "GET", endpoint, "/v1/offline-commerce/operator/technical-acceptance-authorization",
-      token,
+    reads.read(
+      "/v1/offline-commerce/operator/technical-acceptance-authorization",
     ),
   )
   let technical_scopes : Array[@offline.TechnicalAcceptanceAuthorization] = match
@@ -2186,9 +2112,7 @@ async fn load_console_commerce_reads(
   let portal_snapshot : @portal.PortalSnapshot? = try
     Some(
       @json.from_json(
-        parse_console_json(
-          request("GET", endpoint, "/v1/portal/operator/snapshot", token),
-        ),
+        parse_console_json(reads.read("/v1/portal/operator/snapshot")),
       ),
     )
   catch {
@@ -2203,11 +2127,8 @@ async fn load_console_commerce_reads(
     Some(
       @json.from_json(
         parse_console_json(
-          request(
-            "GET",
-            endpoint,
+          reads.read(
             "/v1/commercial/organizations/\{commercial_organization}/snapshot",
-            token,
           ),
         ),
       ),
@@ -2220,11 +2141,8 @@ async fn load_console_commerce_reads(
     Some(
       @json.from_json(
         parse_console_json(
-          request(
-            "GET",
-            endpoint,
+          reads.read(
             "/v1/commercial/organizations/\{commercial_organization}/integrations",
-            token,
           ),
         ),
       ),

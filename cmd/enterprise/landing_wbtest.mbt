@@ -227,7 +227,7 @@ test "company selection waits for its services before presenting onboarding" {
   assert_true(selecting.portal.membership is Some(_))
   assert_true(selecting.portal.loading)
   let html = app_view(selecting, emit).render_to_string()
-  assert_true(html.contains("Loading your account and applications"))
+  assert_true(html.contains("Loading your account"))
   assert_false(html.contains("Get a new service"))
 }
 
@@ -248,4 +248,38 @@ test "opening a machine notification keeps the lease focus through refresh" {
     event.parameters.get("lease_ref"),
   )
   assert_true(next.portal.notifications == model.portal.notifications)
+}
+
+///|
+test "a slow catalog cannot overwrite a newer read or switch sections" {
+  let base = organization_recovery_fixture()
+  let model = {
+    ..base,
+    portal: {
+      ..base.portal,
+      route: Models,
+      catalog_status: CatalogLoading("fresh"),
+    },
+  }
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let (old, _) = apply_application_catalog(
+    model,
+    "old",
+    Err(ApplicationSessionExpired),
+    emit,
+  )
+  assert_eq(old.portal.catalog_status, CatalogLoading("fresh"))
+  let (failed, _) = apply_application_catalog(
+    model,
+    "fresh",
+    Err(ApplicationStatusUnavailable),
+    emit,
+  )
+  assert_eq(failed.portal.catalog_status, CatalogUnavailable)
+  assert_eq(failed.portal.route, Models)
+  assert_false(failed.connecting)
+  let (empty, _) = apply_application_catalog(model, "fresh", Ok([]), emit)
+  assert_eq(empty.portal.route, Models)
+  assert_eq(empty.portal.catalog_status, CatalogReady)
+  assert_true(empty.portal.desktop_clients.is_empty())
 }

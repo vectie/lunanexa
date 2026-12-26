@@ -178,7 +178,9 @@ fn resolve_entry(
       }
     }
     selected.update(OfflineCommerce(SelectOrder(order)))
-  } else if selected.route == DesktopIde && app != "" {
+  } else if selected.route == DesktopIde &&
+    app != "" &&
+    selected.catalog_status == CatalogReady {
     guard selected.desktop_clients.any(client => client.client_id == app) else {
       return {
         ..selected,

@@ -1991,6 +1991,11 @@ fn offline_view(
     Some(id) => state.orders.iter().find_first(order => order.order_id == id)
     None => state.orders.get(0)
   }
+  let new_rental = state.audience == CustomerCommerce &&
+    selected is Some(_) &&
+    state.orders.all(order => {
+      order.state is (Revoked | Expired | Cancelled | Rejected)
+    })
   let single = state.audience == CustomerCommerce &&
     selected is Some(_) &&
     state.orders.length() == 1
@@ -2080,6 +2085,11 @@ fn offline_view(
     } else {
       @html.nothing
     },
+    if new_rental {
+      @html.section(class="offline-new-order", [create_order_form(state, emit)])
+    } else {
+      @html.nothing
+    },
     @html.div(
       class=if single {
         "offline-order-layout single-order"
@@ -2154,7 +2164,7 @@ fn offline_view(
         },
       ],
     ),
-    if state.audience == CustomerCommerce && selected is Some(_) {
+    if state.audience == CustomerCommerce && selected is Some(_) && !new_rental {
       @html.details(class="offline-new-order", [
         @html.summary(
           copy(state.locale, "Create another order", "创建另一订单"),

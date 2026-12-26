@@ -237,9 +237,11 @@ async fn ApiService::shared_trial_grant(
   }
   if handoff_key is Some(key) &&
     key.allowed_models.contains(model_alias) &&
-    self.shared_trial_text_key_scope(
+    self.client_text_scope(
       authority.organization_id,
       authority.tenant_ref,
+      authority.subject_ref,
+      key.client_id,
       key.allowed_models,
     ) {
     return self.shared_trial_text_offering(

@@ -75,11 +75,22 @@ priv enum AlertActionResult {
 async fn load_operator_alert_rows(
   endpoint : String,
   token : String,
+  reads? : ConsoleReads,
   timeout_ms~ : Int32 = 0,
 ) -> Array[@ui.NotificationRow] {
   let records : Array[Json] = @json.from_json(
     parse_console_json(
-      request("GET", endpoint, "/v1/notifications/operator", token, timeout_ms~),
+      match reads {
+        Some(batch) => batch.read("/v1/notifications/operator")
+        None =>
+          request(
+            "GET",
+            endpoint,
+            "/v1/notifications/operator",
+            token,
+            timeout_ms~,
+          )
+      },
     ),
   )
   records.map(value => decode_operator_alert(value))
