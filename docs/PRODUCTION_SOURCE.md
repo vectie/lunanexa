@@ -4,11 +4,35 @@
 
 | 组件 | 仓库与标签 | 核对结果 |
 | --- | --- | --- |
-| 控制器 | LunaNexa · `production/control-b0c8bdf4` | 源码提交 `6808a6cfe7`，公共与私有聊天均回传有效的追踪 ID |
+| 控制器 | LunaNexa · `production/control-b64c8193` | 源码提交 `fafb4ddbcc`，公共流式用量与运行时及持久化回执一致 |
 | 正式站身份网关 | LunaNexa · `production/control-23605a63` | 源码提交 `f615ffe62b`，本轮未切换 |
 | 双机发布进程 | LunaNexa · `production/control-ef65bad0` | 源码提交 `202a33d3b6`，本轮未切换 |
 | 用户端、管理端 | LunaNexa · `production/portals-20261224` | 从这个版本构建的两个 JS 文件与在服文件逐字节一致 |
 | DeepSeek 1214 双机推理 | LunaFlux · `production/deepseek-1214-43bc7256` | [构建及验证边界](https://github.com/vectie/lunaflux/blob/main/docs/PRODUCTION_SOURCE.md)，源码提交 `9b354c0ecf`，回滚标签 `production/deepseek-1214-a788c00e` |
+
+### 2026-12-26 流式用量与压缩依赖
+
+本次只更换控制器，沿用生产模型池与企业授权，回滚目标为 `production/control-b0c8bdf4`。
+主线与生产标签的运行时、流式测试、工作区和构建脚本补丁一致。生产标签同时补齐主线的三项测试配置与用例修正。构建使用 Moon 0.1.20261126、MoonLeaf `02c7d278f5` 和 pdflite `1b690c791c`，见[工作区复现步骤](development/PDF_READER.md)。
+
+```text
+b64c819302f8fe4efe29a7f9c8ce8b3621f59963a0a129f639e18d44fb965fc9  control.exe
+```
+
+切换前两款模型的运行和等待请求均为零。北京时间 14:32:51 开始切换，14:33:21 控制器就绪，14:35:42 公共 Qwen 第 103 代路由就绪。控制器恢复用时 30 秒，公共路由恢复用时 171 秒。DeepSeek 双机运行时仍为 `43bc7256`，八路、512K、共享 KV。身份网关与门户未更换。
+
+同一把企业密钥经正式公网 `/user/v1` 列出两个模型。每个模型的普通请求与流式请求使用相同的短算术题，客户端没有传 `stream_options`。四次均为 200，模型 ID、答案和 `finish_reason=stop` 正确，各自的 `X-Moon-Trace-ID` 原样回传，每次仅有一份用量，两个流均收到 `[DONE]`。
+
+| 模型 | 方式 | 输入 | 输出 | 总计 | 首段正文 | 总耗时 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Qwen 4 | JSON | 43 | 4 | 47 | — | 2,975 ms |
+| Qwen 4 | SSE | 43 | 4 | 47 | 360 ms | 628 ms |
+| DeepSeek 1214 | JSON | 22 | 1 | 23 | — | 458 ms |
+| DeepSeek 1214 | SSE | 22 | 1 | 23 | 342 ms | 342 ms |
+
+这是服务重载后的一轮验收。Qwen 两条持久化回执的输入、输出与公网一致，每条工作负载各有一条按加速器时长计量的事件。vLLM 累计两次成功、输入 86、输出 8。企业 DeepSeek 直连由 LunaFlux 回传用量，两条运行日志均为输入 22、输出 1。此次未修改历史账目。
+
+主线完整原生测试 2,187/2,187，生产版 2,129/2,129。两套严格检查和发布扫描通过。MoonLeaf 原生 510/510，JS 501/501。控制器镜像的源码白名单通过隔离目录检查，正式部署使用原生构建。三个正式站点与两个门户脚本均为 200，匿名模型列表和聊天均为 401。
 
 ### 2026-12-26 公共模型请求追踪
 
@@ -57,7 +81,7 @@ b0c8bdf4696eb35d6fbe4d1e72c129ea914d9d8bc062e3f7326490867a92da49  control.exe
 
 ```sh
 git fetch origin --tags
-git worktree add -b fix/control ../nexa-control refs/tags/production/control-b0c8bdf4
+git worktree add -b fix/control ../nexa-control refs/tags/production/control-b64c8193
 git worktree add -b fix/gateway ../nexa-gateway refs/tags/production/control-23605a63
 git worktree add -b fix/runtime-control ../nexa-runtime-control refs/tags/production/control-ef65bad0
 git worktree add -b fix/portals ../nexa-portals refs/tags/production/portals-20261224

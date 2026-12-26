@@ -1,5 +1,20 @@
 # Product simplification - 2026-11-04
 
+## 2026-12-26 · 流式计量修复与完整原生验收
+
+Qwen 4 同题普通请求为 43 输入、4 输出，修复前 SSE 为 0、0，但运行时两次合计为 86、8。
+托管 Chat Completions 请求需由控制器主动设置 `stream_options.include_usage=true`。
+遇到 `finish_reason` 后仍需读取 `choices=[]` 的独立用量事件，再处理 `[DONE]`。
+普通请求和外部供应商请求保持原格式。复测 SSE 与普通请求的用量一致，回执和运行时对账见[发布记录](docs/PRODUCTION_SOURCE.md)。
+
+MoonLeaf 文本恢复和 pdflite 严格解码都曾引用旧 flate。按[工作区说明](docs/development/PDF_READER.md)
+固定两处依赖。仅升级注册表中的 PDF 解析器会让 q/Q 字体恢复回归。镜像构建另需
+MoonLeaf 的 csv、jsontable、xls 和 pdflite 的 core、crypt_core 源码。
+
+生产标签原有的 API 测试驱动在单个事件循环里并发运行 10 例，5 秒取消回调实测延迟到
+18.26 秒。调低原生构建 jobs 或切换临时目录都未消除该超时。同步主线 `api/moon.pkg`
+的 `max_concurrent_tests = 2` 后全套通过，用例内部并发、超时和生产推理参数不变。
+
 ## 2026-12-26 · 公共与企业模型追踪验收
 
 主线 `ab0e8a9` 已应用到[生产控制器](docs/PRODUCTION_SOURCE.md)，源码标签

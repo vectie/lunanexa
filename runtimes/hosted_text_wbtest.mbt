@@ -79,6 +79,7 @@ async test "hosted JSON and SSE forward an opaque request ID and bound response 
         assert_eq(head.headers.get("x-lunanexa-target-node"), None)
         assert_true(head.headers.get("idempotency-key").unwrap().length() == 64)
         let data = @json.parse(body.read_all().text())
+        assert_false(data is { "stream_options": _, .. })
         assert_true(
           data is { "model": "publisher/model-2", "max_tokens": 10, .. },
         )

@@ -148,6 +148,11 @@ fn OpenAiTextRuntime::text_chat_request(
       request.resource_ceiling.max_output_units.to_double(),
     ),
   }
+  // Managed Chat Completions runtimes send token counts in a final
+  // choices: [] event only when requested. Hosted providers have their own contract.
+  if streaming && !self.hosted_chat {
+    fields["stream_options"] = { "include_usage": true }
+  }
   if request.payload is Object(payload) {
     for
       key in [
