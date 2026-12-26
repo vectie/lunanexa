@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LunaNexa</title>
+    <link rel="icon" type="image/svg+xml" href="./lunanexa.svg">
+    <link rel="stylesheet" href="./app.css">
+  </head>
+  <body>
+    <header class="nx-bar" role="banner">
+      <div class="nx-brand">
+        <img class="nx-logo" src="./lunanexa.svg" alt="LunaNexa" width="22" height="22">
+        <span class="nx-title">LunaNexa</span>
+      </div>
+
+      <nav class="nx-tabs" role="tablist" aria-label="LunaNexa surfaces">
+        <button class="nx-tab active" role="tab" aria-selected="true" data-tab="user" title="User Console (⌘1)">
+          User
+        </button>
+        <button class="nx-tab" role="tab" aria-selected="false" data-tab="mana" title="Cluster Management (⌘2)">
+          Mana
+        </button>
+        <button class="nx-tab" role="tab" aria-selected="false" data-tab="docs" title="Documentation (⌘3)">
+          Docs
+        </button>
+      </nav>
+
+      <div class="nx-actions">
+        <span class="nx-status" id="nx-status" title="Cluster connection status">
+          <span class="nx-dot" id="nx-dot"></span>
+          <span class="nx-origin-label" id="nx-origin-label">suanli.kechuangfuwu.com:8443</span>
+        </span>
+        <button class="nx-btn" id="nx-reload" type="button" title="Reload current tab (⌘R)" aria-label="Reload">
+          ↻
+        </button>
+        <button class="nx-btn" id="nx-external" type="button" title="Open current page in default browser" aria-label="Open in browser">
+          ↗
+        </button>
+        <button class="nx-btn" id="nx-settings-btn" type="button" title="Cluster endpoint settings" aria-label="Cluster settings">
+          ⚙
+        </button>
+      </div>
+    </header>
+
+    <div class="nx-popover" id="nx-settings" hidden>
+      <label class="nx-field">
+        <span>Cluster Origin</span>
+        <input id="nx-origin-input" type="url" spellcheck="false" placeholder="https://suanli.kechuangfuwu.com:8443">
+      </label>
+      <div class="nx-popover-actions">
+        <button class="nx-secondary" id="nx-reset-origin" type="button">Reset default</button>
+        <button class="nx-primary" id="nx-save-origin" type="button">Apply</button>
+      </div>
+    </div>
+
+    <main class="nx-stage" id="nx-stage">
+      <iframe class="nx-frame active" id="frame-user" data-tab="user" title="LunaNexa User Console" allow="clipboard-read; clipboard-write"></iframe>
+      <iframe class="nx-frame" id="frame-mana" data-tab="mana" title="LunaNexa Cluster Management" allow="clipboard-read; clipboard-write"></iframe>
+      <iframe class="nx-frame" id="frame-docs" data-tab="docs" title="LunaNexa Documentation" allow="clipboard-read; clipboard-write"></iframe>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

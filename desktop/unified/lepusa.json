@@ -1,0 +1,48 @@
+{
+  "identifier": "dev.vectie.lunanexa",
+  "productName": "LunaNexa",
+  "version": "0.1.0",
+  "icon": "../../assets/lunanexa.icns",
+  "signing": {
+    "identity": "-"
+  },
+  "runtime": {
+    "backend": "system-webview",
+    "assetProtocol": "lepusa",
+    "devtools": false,
+    "platform": "macos"
+  },
+  "bundleResources": [
+    {
+      "source": "app",
+      "path": "app"
+    }
+  ],
+  "window": {
+    "label": "main",
+    "title": "LunaNexa",
+    "width": 1440,
+    "height": 920,
+    "resizable": true,
+    "titleBar": "native",
+    "source": {
+      "packaged": "app"
+    }
+  },
+  "plugins": [
+    {
+      "name": "opener"
+    }
+  ],
+  "capabilities": [
+    {
+      "name": "main",
+      "windows": [
+        "main"
+      ],
+      "permissions": [
+        "opener"
+      ]
+    }
+  ]
+}
