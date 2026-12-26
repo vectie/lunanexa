@@ -274,6 +274,49 @@ test "hosted ComfyUI launches from its card while legacy direct GPU pages requir
 
 ///|
 #warnings("-alert_unstable")
+test "all models waits for the application scope while an explicit ready model can open" {
+  let base = demo_state()
+  let model_name = base.model_catalog[0].alias_name.unwrap()
+  let partial = {
+    ..base.desktop_client.unwrap(),
+    models_pending: true,
+    approved_model_aliases: [model_name],
+  }
+  let apps = {
+    ..base,
+    route: DesktopIde,
+    desktop_client: Some(partial),
+    desktop_clients: [partial],
+  }
+  let label = "Open " + partial.display_name
+  let view = application_cards(apps, None).render_to_string()
+  assert_true(view.contains("Checking models"))
+  assert_false(view.contains(label))
+  assert_true(webide_launch_selection(apps) is None)
+  let explicit = apps.update(SelectWebIdeOrder("model:" + model_name))
+  assert_eq(
+    webide_launch_selection(explicit),
+    Some((None, base.project_id, [model_name])),
+  )
+  let complete = {
+    ..partial,
+    models_pending: false,
+    approved_model_aliases: [model_name, "company.private"],
+  }
+  let ready = {
+    ..apps,
+    desktop_client: Some(complete),
+    desktop_clients: [complete],
+  }
+  assert_true(application_cards(ready, None).render_to_string().contains(label))
+  assert_eq(
+    webide_launch_selection(ready),
+    Some((None, base.project_id, [model_name, "company.private"])),
+  )
+}
+
+///|
+#warnings("-alert_unstable")
 test "application cards honor stopped company models outside the selected MaaS service" {
   let base = demo_state()
   let stopped_alias = base.model_catalog[0].alias_name.unwrap()

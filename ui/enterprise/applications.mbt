@@ -141,6 +141,14 @@ fn application_cards(
           let refresh_delivery = comfy is Some(_) &&
             !explicit_source &&
             state.deliveries.operations_stale
+          let checking_all = !explicit_source &&
+            comfy is None &&
+            client.map_or(false, current => {
+              current.models_pending &&
+              current.workspace_ready &&
+              current.contract_ready &&
+              current.launch_uri != ""
+            })
           let ready = !refresh_delivery &&
             (direct || (comfy is Some(_) && !explicit_source))
           let activation_due = state.deliveries.company_workspace.map_or(
@@ -151,6 +159,15 @@ fn application_cards(
           let launch = copy(state.locale, "Open \{name}", "打开 \{name}")
           let (action, label) : (EnterpriseMessage, String) = match
             (comfy, client) {
+            _ if checking_all =>
+              (
+                RefreshDesktopStatus,
+                copy(
+                  state.locale,
+                  "Checking models…",
+                  "正在检查模型…",
+                ),
+              )
             _ if refresh_delivery => (Delivery(Refresh), refresh)
             (Some(operation), _) if !explicit_source =>
               (Delivery(OpenWorkspace(operation.operation_id)), launch)
@@ -223,7 +240,7 @@ fn application_cards(
               } else {
                 @html.h3(name)
               },
-              if ready {
+              if ready || checking_all {
                 @html.nothing
               } else {
                 @html.p(
@@ -285,6 +302,7 @@ fn application_cards(
                 type_="button",
                 class=if ready { "primary-button" } else { "quiet-button" },
                 disabled=state.loading ||
+                  checking_all ||
                   (action is Delivery(_) && state.deliveries.loading),
                 on_click=command(emit, action),
                 label,

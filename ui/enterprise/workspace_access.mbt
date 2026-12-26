@@ -117,6 +117,10 @@ pub fn webide_launch_selection(
         } else {
           None
         }
+      } else if client.models_pending {
+        // "All" must not be frozen to whichever route answered first.
+        // An explicit model or paid order can still launch independently.
+        None
       } else {
         // Client discovery can precede a runtime stop or a delivery refresh.
         // Do not include a model the current service snapshot marks offline.
