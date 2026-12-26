@@ -30,7 +30,10 @@ test "three permanent destinations and two closed menus retain every route" {
     assert_true(html.contains("Northstar Research"))
     assert_true(html.contains("href=\"/user/services/\""))
     let primary = html.split("<nav ").to_array()[1].split("</nav>").to_array()[0]
-    assert_eq(primary.split("<button").to_array().length(), 4)
+    assert_eq(primary.split("<button").to_array().length(), 5)
+    assert_true(
+      primary.find(">Overview<").unwrap() < primary.find(">Compute<").unwrap(),
+    )
     assert_true(
       primary.find(">Compute<").unwrap() < primary.find(">Models<").unwrap(),
     )

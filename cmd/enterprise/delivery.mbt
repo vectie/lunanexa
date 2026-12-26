@@ -143,21 +143,40 @@ fn delivery_command(
           _ => ()
         }
         let deadline = current_unix_ms() + 15000L
+        let initial_timeout = delivery_read_remaining(deadline)
+        let load_external_models = model.portal.route == Models ||
+          model.portal.route == Overview ||
+          model.portal.route == MachineAccess ||
+          model.portal.route == DesktopIde
+        // Fire all four independent delivery status reads concurrently so tab
+        // switches and initial loads wait on 1 RTT instead of 4 sequential ones.
+        let p_operations = model.start_get(
+          "/v1/portal/self/deliveries",
+          timeout_ms=initial_timeout,
+        )
+        let p_options = model.start_get(
+          "/v1/portal/self/delivery-options",
+          timeout_ms=initial_timeout,
+        )
+        let p_company_models : @js.Promise[@js.Value]? = if load_external_models {
+          Some(
+            model.start_get(
+              "/v1/portal/self/model-services",
+              timeout_ms=initial_timeout,
+            ),
+          )
+        } else {
+          None
+        }
+        let p_company_workspace = model.start_get(
+          "/v1/portal/self/undertaking-workspace",
+          timeout_ms=initial_timeout,
+        )
         // Enterprise model control belongs to the organization administrator;
         // personal deliveries require Developer access. A missing personal
         // lease must not hide the shared model's status or stop action.
         let operations : Array[@enterprise_ui.DeliveryView]? = try
-          Some(
-            @json.from_json(
-              @json.parse(
-                model.request(
-                  "GET",
-                  "/v1/portal/self/deliveries",
-                  timeout_ms=delivery_read_remaining(deadline),
-                ),
-              ),
-            ),
-          )
+          Some(@json.from_json(@json.parse(await_request(p_operations))))
         catch {
           error if error.to_string().contains("HTTP 401") => raise error
           _ => None
@@ -165,15 +184,7 @@ fn delivery_command(
           value => value
         }
         let (options, option_error) : (@enterprise_ui.DeliveryOptions, String?) = (
-          @json.from_json(
-            @json.parse(
-              model.request(
-                "GET",
-                "/v1/portal/self/delivery-options",
-                timeout_ms=delivery_read_remaining(deadline),
-              ),
-            ),
-          ),
+          @json.from_json(@json.parse(await_request(p_options))),
           None,
         ) catch {
           error if error.to_string().contains("HTTP 401") => raise error
@@ -195,57 +206,44 @@ fn delivery_command(
           @enterprise_ui.ExternalModelServiceView?,
           Array[@enterprise_ui.ExternalModelServiceView],
           String?,
-        ) = if model.portal.route == Models ||
-          model.portal.route == Overview ||
-          model.portal.route == MachineAccess ||
-          model.portal.route == DesktopIde {
-          try {
-            let services = model.read_company_models(
-              timeout_ms=delivery_read_remaining(deadline),
-            )
-            (
-              selected_company_model(panel.external_model, services),
-              services,
-              None,
-            )
-          } catch {
-            error if error.to_string().contains("HTTP 401") => raise error
-            error if error.to_string().contains("HTTP 404 NotFound") =>
-              (None, [], None)
-            _ =>
-              (
-                panel.external_model.map(company_model_unavailable),
-                panel.shared_models.map(company_model_unavailable),
-                Some(
-                  portal_copy(
-                    model.portal.locale,
-                    "Model service status is currently unavailable. Refresh to retry.",
-                    "模型服务状态暂不可用，请刷新重试。",
-                  ),
-                ),
+        ) = match p_company_models {
+          Some(pending) =>
+            try {
+              let services : Array[@enterprise_ui.ExternalModelServiceView] = @json.from_json(
+                @json.parse(await_request(pending)),
               )
-          } noraise {
-            value => value
-          }
-        } else {
-          (panel.external_model, panel.shared_models, None)
+              (
+                selected_company_model(panel.external_model, services),
+                services,
+                None,
+              )
+            } catch {
+              error if error.to_string().contains("HTTP 401") => raise error
+              error if error.to_string().contains("HTTP 404 NotFound") =>
+                (None, [], None)
+              _ =>
+                (
+                  panel.external_model.map(company_model_unavailable),
+                  panel.shared_models.map(company_model_unavailable),
+                  Some(
+                    portal_copy(
+                      model.portal.locale,
+                      "Model service status is currently unavailable. Refresh to retry.",
+                      "模型服务状态暂不可用，请刷新重试。",
+                    ),
+                  ),
+                )
+            } noraise {
+              value => value
+            }
+          None => (panel.external_model, panel.shared_models, None)
         }
         let status_error = match external_error {
           Some(_) => external_error
           None => option_error
         }
         let company_workspace : @enterprise_ui.CompanyWorkspaceStatus? = try
-          Some(
-            @json.from_json(
-              @json.parse(
-                model.request(
-                  "GET",
-                  "/v1/portal/self/undertaking-workspace",
-                  timeout_ms=delivery_read_remaining(deadline),
-                ),
-              ),
-            ),
-          )
+          Some(@json.from_json(@json.parse(await_request(p_company_workspace))))
         catch {
           error if error.to_string().contains("HTTP 401") => raise error
           _ => None

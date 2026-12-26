@@ -237,9 +237,9 @@ fn navigation(
         type_="button",
         class="portal-home",
         title=route_label(state.locale, Overview),
-        attrs=@html.Attrs::build()
-          .aria_label(route_label(state.locale, Overview))
-          .aria_current(if state.route == Overview { "page" } else { "false" }),
+        attrs=@html.Attrs::build().aria_label(
+          route_label(state.locale, Overview),
+        ),
         on_click=command(emit, Navigate(Overview)),
         [
           @html.img(
@@ -257,6 +257,7 @@ fn navigation(
           enterprise_copy(state.locale, EnterpriseNavigation),
         ),
         [
+          enterprise_nav_link(state, emit, Overview),
           enterprise_nav_link(state, emit, MachineAccess),
           enterprise_nav_link(state, emit, Models),
           enterprise_nav_link(state, emit, DesktopIde),

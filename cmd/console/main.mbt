@@ -3709,9 +3709,17 @@ fn password_login_refusal(
         "此地址的失败尝试过多，请等待五分钟后再试。",
       )
     _ =>
-      console_copy(
-        locale, "The gateway refused the sign-in.", "网关拒绝了本次登录。",
-      )
+      if outcome.status == 502 || outcome.status == 503 || outcome.status == 504 {
+        console_copy(
+          locale,
+          "The backend service is temporarily unavailable (HTTP \{outcome.status}). Check cluster service health and try again.",
+          "后端服务暂不可用（HTTP \{outcome.status}），请检查集群服务状态后重试。",
+        )
+      } else {
+        console_copy(
+          locale, "The gateway refused the sign-in.", "网关拒绝了本次登录。",
+        )
+      }
   }
 }
 

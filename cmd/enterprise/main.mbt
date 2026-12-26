@@ -860,6 +860,37 @@ fn download_file_promise(
 }
 
 ///|
+fn AppModel::start_get(
+  self : AppModel,
+  path : String,
+  timeout_ms~ : Int32 = 0,
+) -> @js.Promise[@js.Value] {
+  let endpoint = self.endpoint
+  let base = if endpoint.has_suffix("/") {
+    endpoint[:-1].to_owned()
+  } else {
+    endpoint
+  }
+  let pending = request_promise(
+    "GET",
+    "\{base}\{path}",
+    self.token,
+    self.subject_ref,
+    @enterprise_ui.selected_organization_header(self.portal).unwrap_or(""),
+    "",
+    timeout_ms,
+  )
+  @web.ignore_rejection(@web.value(pending))
+  pending
+}
+
+///|
+async fn await_request(pending : @js.Promise[@js.Value]) -> String {
+  let value = pending.wait()
+  value.cast()
+}
+
+///|
 /// Use the initiating model snapshot for every request in a command, including
 /// requests issued after an earlier fetch or a file selection has completed.
 async fn AppModel::request(
@@ -1353,15 +1384,24 @@ fn machine_terms_acceptance_command(
 ///|
 async fn load_machine_commerce(
   model : AppModel,
+  reuse_provider_requests~ : Array[@commercial_integrations.ExternalRecordView]? = None,
 ) -> (
   Array[@machinecommerce.MachineOfferingView],
   Array[@machinecommerce.MachineOrder],
   @commercial.AgreementTemplate?,
   Array[@commercial_integrations.ExternalRecordView],
 ) {
+  let p_terms = model.start_get("/v1/portal/self/machine-terms")
+  let p_offerings = model.start_get("/v1/portal/self/machine-offerings")
+  let p_orders = model.start_get("/v1/portal/self/machine-orders")
+  let p_provider_requests : @js.Promise[@js.Value]? = match
+    reuse_provider_requests {
+    Some(_) => None
+    None => Some(model.start_get("/v1/portal/self/provider-requests"))
+  }
   let terms : @commercial.AgreementTemplate? = try {
     let value : @commercial.AgreementTemplate = @json.from_json(
-      @json.parse(model.request("GET", "/v1/portal/self/machine-terms")),
+      @json.parse(await_request(p_terms)),
     )
     value
   } catch {
@@ -1370,10 +1410,20 @@ async fn load_machine_commerce(
     value => Some(value)
   }
   let offerings : Array[@machinecommerce.MachineOfferingView] = @json.from_json(
-    @json.parse(model.request("GET", "/v1/portal/self/machine-offerings")),
+    @json.parse(await_request(p_offerings)),
   )
-  let orders = read_machine_orders(model)
-  let provider_requests = request_provider_requests(model)
+  let orders : Array[@machinecommerce.MachineOrder] = @json.from_json(
+    @json.parse(await_request(p_orders)),
+  )
+  let provider_requests = match reuse_provider_requests {
+    Some(existing) => existing
+    None => {
+      let snapshot : @commercial_integrations.IntegrationSnapshot = @json.from_json(
+        @json.parse(await_request(p_provider_requests.unwrap())),
+      )
+      snapshot.records
+    }
+  }
   (offerings, orders, terms, provider_requests)
 }
 
@@ -1381,9 +1431,10 @@ async fn load_machine_commerce(
 fn machine_commerce_command(
   model : AppModel,
   emit : @rabbita.Emit[AppMessage],
+  reuse_provider_requests~ : Array[@commercial_integrations.ExternalRecordView]? = None,
 ) -> @rabbita.Cmd {
   @rabbita.perform(result => emit(scoped_outcome(model, result)), async fn() noraise {
-    try load_machine_commerce(model) catch {
+    try load_machine_commerce(model, reuse_provider_requests~) catch {
       error =>
         Failed(
           model.portal.locale,
@@ -1610,100 +1661,155 @@ async fn load_self(
   Array[@commercial_integrations.ExternalRecordView],
   Array[@enterprise_ui.PaymentCheckoutQuote],
 ) {
-  let view = load_company_self(model)
-  let account = load_onboarding_account(model)
-  let trial : @enterprise_ui.TrialEntitlementView? = if model.token.has_prefix(
-      "lnxs_",
-    ) {
-    @enterprise_ui.decode_trial_projection(
-      @json.parse(model.request("GET", "/v1/auth/trial")),
-    )
+  // Start every independent boot read concurrently so initial page load waits
+  // on the slowest endpoint instead of the sequential sum of 15+ round trips.
+  let is_browser_session = model.token.has_prefix("lnxs_")
+  let p_self = model.start_get("/v1/portal/self")
+  let p_account : @js.Promise[@js.Value]? = if is_browser_session &&
+    model.portal.account is None {
+    Some(model.start_get("/v1/auth/self"))
   } else {
     None
   }
-  let browser_sessions : Array[@enterprise_ui.BrowserSessionView] = if model.token.has_prefix(
-      "lnxs_",
-    ) {
-    @json.from_json(@json.parse(model.request("GET", "/v1/auth/sessions")))
+  let p_trial : @js.Promise[@js.Value]? = if is_browser_session {
+    Some(model.start_get("/v1/auth/trial"))
   } else {
-    []
+    None
+  }
+  let p_sessions : @js.Promise[@js.Value]? = if is_browser_session {
+    Some(model.start_get("/v1/auth/sessions"))
+  } else {
+    None
+  }
+  let p_api_keys = model.start_get("/v1/portal/self/api-keys")
+  let p_commercial = model.start_get("/v1/portal/self/commercial")
+  let p_provider_requests = model.start_get("/v1/portal/self/provider-requests")
+  let p_models = model.start_get("/v1/portal/self/models")
+  let p_machines = model.start_get(
+    "/v1/machine-access/self",
+    timeout_ms=delivery_read_timeout_ms,
+  )
+  let p_orders = model.start_get("/v1/offline-commerce/self/orders")
+  let p_contract_manifest = model.start_get(
+    "/v1/contract-documents/manifest/catalog",
+  )
+  let p_contract_packets = model.start_get("/v1/contract-documents/self")
+  let p_contract_events = model.start_get("/v1/contract-documents/self/events")
+  let p_contract_governance = model.start_get(
+    "/v1/contract-documents/self/governance",
+  )
+  let p_clients = model.start_get(
+    "/v1/portal/self/clients",
+    timeout_ms=delivery_read_timeout_ms,
+  )
+  let self_body = await_request(p_self) catch {
+    error if is_browser_session &&
+      @enterprise_ui.selected_organization_header(model.portal)
+      is Some(organization_id) &&
+      error.to_string().contains("HTTP 403 PortalAccessDenied:") =>
+      raise CompanySelfReadError::SelectedOrganizationDenied(organization_id)
+    error => raise error
+  }
+  let view : @portal.EnterpriseSelfView = @json.from_json(
+    @json.parse(self_body),
+  )
+  let account : @enterprise_ui.AccountView? = match p_account {
+    Some(pending) => Some(@json.from_json(@json.parse(await_request(pending))))
+    None => if is_browser_session { model.portal.account } else { None }
+  }
+  let trial : @enterprise_ui.TrialEntitlementView? = match p_trial {
+    Some(pending) =>
+      @enterprise_ui.decode_trial_projection(
+        @json.parse(await_request(pending)),
+      )
+    None => None
+  }
+  let browser_sessions : Array[@enterprise_ui.BrowserSessionView] = match
+    p_sessions {
+    Some(pending) => @json.from_json(@json.parse(await_request(pending)))
+    None => []
   }
   // API keys are authority-bearing account state. A failed fetch must fail the
   // connection instead of presenting a misleading empty list.
   let api_keys : Array[@enterprise_ui.ApiCredentialView] = @json.from_json(
-    @json.parse(model.request("GET", "/v1/portal/self/api-keys")),
+    @json.parse(await_request(p_api_keys)),
   )
   let commercial : @commercial.CommercialSnapshot? = try
-    Some(
-      @json.from_json(
-        @json.parse(model.request("GET", "/v1/portal/self/commercial")),
-      ),
-    )
+    Some(@json.from_json(@json.parse(await_request(p_commercial))))
   catch {
     _ => None
   } noraise {
     value => value
   }
-  let provider_requests = request_provider_requests(model)
+  let provider_requests_snapshot : @commercial_integrations.IntegrationSnapshot = @json.from_json(
+    @json.parse(await_request(p_provider_requests)),
+  )
+  let provider_requests = provider_requests_snapshot.records
   let payment_checkout_quotes = derive_payment_checkout_quotes(commercial)
   let models : Array[@portal.EnterpriseModelSummary] = try
-    @json.from_json(@json.parse(model.request("GET", "/v1/portal/self/models")))
+    @json.from_json(@json.parse(await_request(p_models)))
   catch {
     _ => []
   } noraise {
     value => value
   }
-  let machines = request_machine_access(model)
+  let machines : Array[@nodelease.CustomerExclusiveMachineView] = @json.from_json(
+    @json.parse(await_request(p_machines)),
+  )
   // Orders and referenced evidence are authority-bearing. A partial response
   // must remain an error instead of looking like an empty commercial record.
   let orders : Array[@offline.CommercialOrder] = @json.from_json(
-    @json.parse(model.request("GET", "/v1/offline-commerce/self/orders")),
+    @json.parse(await_request(p_orders)),
   )
-  let artifacts : Array[@offline_commerce.OfflineArtifactSummary] = []
+  let artifact_promises : Array[@js.Promise[@js.Value]] = []
   for order in orders {
     for artifact_id in order.artifact_ids {
-      let value : OfflineArtifactView = @json.from_json(
-        @json.parse(
-          model.request(
-            "GET",
-            "/v1/offline-commerce/self/artifacts/\{artifact_id}",
-          ),
-        ),
+      artifact_promises.push(
+        model.start_get("/v1/offline-commerce/self/artifacts/\{artifact_id}"),
       )
-      ignore(value.locale)
-      ignore(value.generation_state)
-      artifacts.push({
-        artifact_id: value.artifact_id,
-        order_id: value.order_id,
-        kind: value.kind,
-        revision: value.revision,
-        media_type: value.media_type,
-        byte_count: value.byte_count,
-        sha256: value.sha256,
-        scan_state: value.scan_state,
-        review_state: value.review_state,
-        submitted_by: "customer-evidence",
-        created_unix_ms: value.created_unix_ms,
-      })
     }
   }
+  let artifacts : Array[@offline_commerce.OfflineArtifactSummary] = []
+  for pending in artifact_promises {
+    let value : OfflineArtifactView = @json.from_json(
+      @json.parse(await_request(pending)),
+    )
+    ignore(value.locale)
+    ignore(value.generation_state)
+    artifacts.push({
+      artifact_id: value.artifact_id,
+      order_id: value.order_id,
+      kind: value.kind,
+      revision: value.revision,
+      media_type: value.media_type,
+      byte_count: value.byte_count,
+      sha256: value.sha256,
+      scan_state: value.scan_state,
+      review_state: value.review_state,
+      submitted_by: "customer-evidence",
+      created_unix_ms: value.created_unix_ms,
+    })
+  }
   let contract_manifest : Array[@contractdoc.ContractTemplateManifest] = @json.from_json(
-    @json.parse(model.request("GET", "/v1/contract-documents/manifest/catalog")),
+    @json.parse(await_request(p_contract_manifest)),
   )
   let contract_packets : Array[@contractdoc.ContractPacket] = @json.from_json(
-    @json.parse(model.request("GET", "/v1/contract-documents/self")),
+    @json.parse(await_request(p_contract_packets)),
   )
   let contract_events : Array[@contractdoc.ContractPacketEvent] = @json.from_json(
-    @json.parse(model.request("GET", "/v1/contract-documents/self/events")),
+    @json.parse(await_request(p_contract_events)),
   )
   let contract_governance : ContractSelfGovernance = @json.from_json(
-    @json.parse(model.request("GET", "/v1/contract-documents/self/governance")),
+    @json.parse(await_request(p_contract_governance)),
   )
-  let desktop_client : Array[@enterprise_ui.EnterpriseDesktopClient] = try
-    request_application_clients(model).map(response => {
+  let desktop_client : Array[@enterprise_ui.EnterpriseDesktopClient] = try {
+    let clients : Array[DesktopClientResponse] = @json.from_json(
+      @json.parse(await_request(p_clients)),
+    )
+    published_clients(clients, @web.meta("lunanexa-unpublished-clients")).map(response => {
       response.application_view()
     })
-  catch {
+  } catch {
     error if error.to_string().contains("HTTP 401") => raise error
     _ => []
   } noraise {
@@ -2257,7 +2363,13 @@ fn gateway_auth_refusal(
         "此地址的失败尝试过多，请等待五分钟后再试。",
       )
     _ =>
-      if registering {
+      if outcome.status == 502 || outcome.status == 503 || outcome.status == 504 {
+        portal_copy(
+          locale,
+          "The backend service is temporarily unavailable (HTTP \{outcome.status}). Check cluster service health and try again.",
+          "后端服务暂不可用（HTTP \{outcome.status}），请检查集群服务状态后重试。",
+        )
+      } else if registering {
         portal_copy(
           locale, "The gateway refused the registration.", "网关拒绝了本次注册。",
         )
@@ -6441,7 +6553,11 @@ fn update_message(
         next,
         @rabbita.batch([
           machine_clock_command(next, emit),
-          machine_commerce_command(next, emit),
+          machine_commerce_command(
+            next,
+            emit,
+            reuse_provider_requests=Some(provider_requests),
+          ),
           poll,
           delivery_refresh,
         ]),
