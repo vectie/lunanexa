@@ -37,6 +37,36 @@ async fn copy_browser_file(source : String, destination : String) -> Unit {
 }
 
 ///|
+/// A tab can open the applications page after either phase has finished.
+/// Keep both sets of versioned images alongside the two JS versions.
+async fn stage_app_logos(source : String, destination : String) -> Unit {
+  let html = @fs.read_file(source + "/index.html").text()
+  let prefix = "<meta name=\"lunanexa-icon-"
+  let parts = html.split(prefix).to_array()
+  for i in 1..<parts.length() {
+    let entry = parts[i].split("\">").next().unwrap()
+    guard entry.split("\" content=\"").to_array() is [name, revision] &&
+      !name.is_empty() &&
+      name.all(c => c is ('a'..<='z' | '0'..<='9' | '-')) &&
+      revision.length() == 16 &&
+      revision.all(c => c is ('a'..<='f' | '0'..<='9')) else {
+      fail("Invalid application icon reference")
+    }
+    let icon = "/apps/\{name}.\{revision}.svg"
+    let bytes = @fs.read_file(source + icon).binary()
+    guard @crypto.bytes_to_hex_string(@crypto.sha256(bytes.to_fixedarray())).has_prefix(
+      revision.to_owned(),
+    ) else {
+      fail("Application icon does not match its revision: " + icon)
+    }
+    let dir = destination + "/apps"
+    @fs.mkdir(dir, recursive=true, allow_exist=true)
+    @fs.write_file(destination + icon, bytes)
+    @fs.write_file(dir + "/\{name}.svg", bytes)
+  }
+}
+
+///|
 async fn seed_browser_bundles(root : String) -> Unit {
   for site in portal_sites {
     let digest = bundle_digest(root + "/" + site, site)
@@ -77,6 +107,18 @@ async fn prepare_browser_rollout(
     @fs.mkdir(versions, recursive=true)
     for file in ["index.html", site + ".js"] {
       copy_browser_file(active + "/" + file, site_root + "/" + file)
+    }
+    if site == "enterprise" {
+      // Last writer supplies the unversioned fallback for the active page.
+      stage_app_logos(
+        if phase == "preload" {
+          candidate
+        } else {
+          previous
+        },
+        site_root,
+      )
+      stage_app_logos(active, site_root)
     }
     copy_browser_file(
       previous + "/" + site + ".js",

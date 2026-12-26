@@ -26,6 +26,29 @@ async fn main {
     fail("usage: verify-browser-bundle-output.mbtx REPO_ROOT OUTPUT_ROOT")
   }
   let root = repo + "/" + browser_build_root(@fs.exists(repo + "/moon.work"))
+  let portal = output + "/enterprise"
+  let html = @fs.read_file(portal + "/index.html").text()
+  let logos = @fs.readdir(repo + "/assets/apps")
+  for required in ["moondesk.svg", "moontown.svg", "moonrobo.svg"] {
+    assert_true(logos.contains(required))
+  }
+  for file in logos {
+    guard file.strip_suffix(".svg") is Some(name) else { continue }
+    let bytes = @fs.read_file(repo + "/assets/apps/" + file).binary()
+    let digest = @crypto.bytes_to_hex_string(
+      @crypto.sha256(bytes.to_fixedarray()),
+    )
+    let revision = digest[:16]
+    assert_true(
+      html.contains(
+        "<meta name=\"lunanexa-icon-\{name}\" content=\"\{revision}\">",
+      ),
+    )
+    assert_true(@fs.read_file(portal + "/apps/\{file}").binary() == bytes)
+    assert_true(
+      @fs.read_file(portal + "/apps/\{name}.\{revision}.svg").binary() == bytes,
+    )
+  }
   for
     (package_name, surface, filename) in [
       ("console", "console", "console.js"),

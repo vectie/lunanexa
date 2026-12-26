@@ -1,4 +1,18 @@
 ///|
+test "app artwork stays local and can be versioned independently of the JS" {
+  assert_eq(
+    app_icon_path("example", "ab12cd34ef567890"),
+    Some("./apps/example.ab12cd34ef567890.svg"),
+  )
+  assert_eq(app_icon_path("example", ""), None)
+  assert_eq(app_icon_path("../example", "ab12cd34ef567890"), None)
+  assert_eq(
+    app_icon_path("moonrobo", "../external"),
+    Some("./apps/moonrobo.svg"),
+  )
+}
+
+///|
 #warnings("-alert_unstable")
 test "application launcher shows authorized applications without unavailable placeholders" {
   let base = demo_state()
@@ -174,6 +188,13 @@ test "additional application cards come only from the authorized catalog" {
   }
   let with_client = { ..base, route: DesktopIde, desktop_clients: [client], }
   assert_true(render(with_client).contains("Document tool"))
+  let named = { ..client, display_name: "采购请示生成器", }
+  let cards = application_cards(
+    { ..with_client, desktop_clients: [named], },
+    None,
+  ).render_to_string()
+  assert_true(cards.contains(">采购</span>"))
+  assert_false(cards.contains("document-tool.svg"))
   assert_false(
     render({ ..with_client, desktop_clients: [], }).contains("Document tool"),
   )

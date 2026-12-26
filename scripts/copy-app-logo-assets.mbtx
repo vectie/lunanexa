@@ -1,7 +1,9 @@
 ----
 import {
   "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
+  "moonbitlang/x@0.5.9/crypto",
 }
 ----
 
@@ -14,11 +16,35 @@ async fn main {
   if !@fs.exists(output) {
     @fs.mkdir(output, recursive=true)
   }
-  for name in ["comfyui", "moondesk", "moonrobo", "moontown"] {
-    let logo = @fs.read_file(repo + "/assets/apps/" + name + ".svg").text()
-    guard logo.contains("<svg") && !logo.contains("<script") else {
-      fail("Invalid app logo: " + name)
+  let index = destination + "/enterprise/index.html"
+  let html = @fs.read_file(index).text()
+  let tags : Array[String] = []
+  let files = @fs.readdir(repo + "/assets/apps")
+  files.sort()
+  for file in files {
+    guard file.strip_suffix(".svg") is Some(name) else { continue }
+    guard name.length() > 0 &&
+      name.all(c => c is ('a'..<='z' | '0'..<='9' | '-')) else {
+      fail("Invalid app logo filename: " + file)
     }
-    @fs.write_file(output + "/" + name + ".svg", logo)
+    let bytes = @fs.read_file(repo + "/assets/apps/" + file).binary()
+    let logo = @utf8.decode_lossy(bytes)
+    guard logo.contains("<svg") && !logo.contains("<script") else {
+      fail("Invalid app logo: " + file)
+    }
+    let hash = @crypto.bytes_to_hex_string(
+      @crypto.sha256(bytes.to_fixedarray()),
+    )
+    let version = hash[:16].to_owned()
+    tags.push("<meta name=\"lunanexa-icon-\{name}\" content=\"\{version}\">")
+    @fs.write_file(output + "/" + file, bytes)
+    @fs.write_file(output + "/\{name}.\{version}.svg", bytes)
   }
+  guard !tags.is_empty() && html.contains("</head>") else {
+    fail("Missing application branding or page head")
+  }
+  @fs.write_file(
+    index,
+    html.replace(old="</head>", new=tags.join("\n    ") + "\n  </head>"),
+  )
 }

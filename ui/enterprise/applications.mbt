@@ -7,6 +7,32 @@ pub(all) enum ApplicationCatalogStatus {
 }
 
 ///|
+/// The signed-in catalog determines which cards exist. The static build
+/// can only supply local artwork for an already visible client.
+fn app_icon_path(name : String, revision : String) -> String? {
+  guard name != "" && name.iter().all(c => c is ('a'..<='z' | '0'..<='9' | '-')) else {
+    return None
+  }
+  if revision.length() == 16 &&
+    revision.iter().all(c => c is ('0'..<='9' | 'a'..<='f')) {
+    Some("./apps/\{name}.\{revision}.svg")
+  } else if ["comfyui", "moondesk", "moonrobo", "moontown"].contains(name) {
+    Some("./apps/\{name}.svg")
+  } else {
+    None
+  }
+}
+
+///|
+fn client_icon(id : String) -> String? {
+  let name = if id == "desktop-workspace" { "moondesk" } else { id }
+  guard name.iter().all(c => c is ('a'..<='z' | '0'..<='9' | '-')) else {
+    return None
+  }
+  app_icon_path(name, @web.meta("lunanexa-icon-" + name))
+}
+
+///|
 fn application_choices(state : EnterpriseState) -> Array[(String, String)] {
   let choices : Array[(String, String)] = []
   for client in state.desktop_clients {
@@ -79,7 +105,7 @@ fn application_cards(
   let choices = application_choices(state)
   @html.section(class="application-launcher", [
     @html.style_tag(
-      ".application-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}.application-card{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.85rem;min-width:0;padding:1.15rem;border:1px solid var(--line);border-radius:1rem;background:var(--panel)}.application-card.is-selected{border-color:var(--mint)}.application-card img{display:block;width:64px;height:64px;object-fit:contain;border-radius:15px}.application-card h3{margin:0;font-size:1.15rem}.application-card p{margin:0;color:var(--muted);font-size:.9rem}.application-card button{overflow-wrap:anywhere;white-space:normal;min-height:44px;margin-top:auto;width:100%}.application-settings>summary{cursor:pointer;min-height:44px;padding:.7rem 0}.application-settings>summary:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.application-settings[open]>summary{margin-bottom:1rem}.application-settings-content{display:grid;gap:1rem}@media(max-width:1250px){.application-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:540px){.application-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}.application-card{padding:1rem;gap:.75rem}.application-card img{width:48px;height:48px}.application-card h3{font-size:1rem;overflow-wrap:anywhere}.application-card button{padding:.6rem .4rem;white-space:normal}}@media(max-width:340px){.application-grid{grid-template-columns:minmax(0,1fr)}}.application-icon{display:flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:15px;background:var(--bg);color:var(--muted);font-size:1rem;font-weight:700;letter-spacing:.08em}",
+      ".application-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}.application-card{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.85rem;min-width:0;padding:1.15rem;border:1px solid var(--line);border-radius:1rem;background:var(--panel)}.application-card.is-selected{border-color:var(--mint)}.application-card img{display:block;width:64px;height:64px;object-fit:contain;padding:4px;box-sizing:border-box;background:#fff;border-radius:15px}.application-card h3{margin:0;font-size:1.15rem}.application-card p{margin:0;color:var(--muted);font-size:.9rem}.application-card button{overflow-wrap:anywhere;white-space:normal;min-height:44px;margin-top:auto;width:100%}.application-settings>summary{cursor:pointer;min-height:44px;padding:.7rem 0}.application-settings>summary:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.application-settings[open]>summary{margin-bottom:1rem}.application-settings-content{display:grid;gap:1rem}@media(max-width:1250px){.application-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:540px){.application-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}.application-card{padding:1rem;gap:.75rem}.application-card img,.application-card .application-icon{width:48px;height:48px}.application-card h3{font-size:1rem;overflow-wrap:anywhere}.application-card button{padding:.6rem .4rem;white-space:normal}}@media(max-width:340px){.application-grid{grid-template-columns:minmax(0,1fr)}}.application-icon{display:flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:15px;background:var(--bg);color:var(--muted);font-size:1rem;font-weight:700;letter-spacing:.08em}",
     ),
     @html.div(class="section-heading", [
       @html.h2(copy(state.locale, "My applications", "我的应用")),
@@ -220,7 +246,6 @@ fn application_cards(
                 ),
               )
           }
-          let logo = if id == "desktop-workspace" { "moondesk" } else { id }
           @html.article(
             class=if selected {
               "application-card is-selected"
@@ -228,12 +253,13 @@ fn application_cards(
               "application-card"
             },
             [
-              if ["comfyui", "desktop-workspace", "moonrobo", "moontown"].contains(
-                  id,
-                ) {
-                @html.img(src="./apps/\{logo}.svg", alt="", width=64, height=64)
+              if client_icon(id) is Some(src) {
+                @html.img(src~, alt="", width=64, height=64)
               } else {
-                @html.span(class="application-icon", "APP")
+                @html.span(
+                  class="application-icon",
+                  String::from_iter(name.trim().to_owned().iter().take(2)),
+                )
               },
               if ready {
                 @html.nothing

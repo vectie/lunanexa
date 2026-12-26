@@ -71,18 +71,44 @@ async fn nginx_origin(id : String, path : String) -> String {
 }
 
 ///|
+async fn logo_fixture(directory : String, label : String) -> (String, String) {
+  let svg = "<svg><title>\{label}</title></svg>"
+  @fs.mkdir(directory + "/apps")
+  let file = directory + "/apps/example.svg"
+  @fs.write_file(file, svg)
+  let hash = command("sha256sum", [file])
+  let version = hash[:16].to_owned()
+  let icon = "apps/example.\{version}.svg"
+  @fs.write_file(directory + "/" + icon, svg)
+  let index = directory + "/index.html"
+  let tag = "<meta name=\"lunanexa-icon-example\" content=\"\{version}\">"
+  @fs.write_file(index, tag + @fs.read_file(index).text())
+  (icon, svg)
+}
+
+///|
 async fn check_portal_rollout(
   root : String,
   site : String,
   image : String,
+  artwork_only~ : Bool = false,
 ) -> Unit {
   let previous = root + "/previous-" + site
   let candidate = root + "/candidate-" + site
   let output = root + "/rollout-" + site
   let previous_js = "export const release = 'before';\n"
-  let candidate_js = "export const release = 'after';\n"
+  let candidate_js = if artwork_only {
+    previous_js
+  } else {
+    "export const release = 'after';\n"
+  }
   let old_digest = fixture(previous, site, previous_js)
   let new_digest = fixture(candidate, site, candidate_js)
+  let logos : Array[(String, String)] = []
+  if site == "enterprise" {
+    logos.push(logo_fixture(previous, "before"))
+    logos.push(logo_fixture(candidate, "after"))
+  }
   ignore(
     command("moon", [
       "run", "scripts/prepare-browser-rollout.mbtx", "--", "stage", site, previous,
@@ -110,6 +136,22 @@ async fn check_portal_rollout(
   assert_true(@http.get(old + page).1.text().contains(old_digest))
   assert_true(@http.get(new + page).1.text().contains(new_digest))
   for origin in [old, new] {
+    for (icon, svg) in logos {
+      let (response, body) = @http.get(origin + page + icon)
+      assert_eq(response.code, 200)
+      assert_eq(body.text(), svg)
+    }
+    if !logos.is_empty() {
+      let active_icon = @http.get(origin + page + "apps/example.svg").1.text()
+      assert_eq(
+        active_icon,
+        if origin == old {
+          logos[0].1
+        } else {
+          logos[1].1
+        },
+      )
+    }
     let script = origin + page + site + ".js?v="
     for
       (digest, javascript) in [
@@ -128,7 +170,13 @@ async fn check_portal_rollout(
   }
   assert_eq(@http.get(old + page + site + ".js").1.text(), previous_js)
   assert_eq(@http.get(new + page + site + ".js").1.text(), candidate_js)
-  println("\{site}: both replicas serve both referenced script versions")
+  if artwork_only {
+    println(
+      "\{site}: both replicas serve both icon revisions with unchanged JS",
+    )
+  } else {
+    println("\{site}: both replicas serve both referenced script versions")
+  }
 }
 
 ///|
@@ -160,4 +208,7 @@ async fn main {
   for site in ["console", "enterprise", "workbench"] {
     check_portal_rollout(root, site, image)
   }
+  let artwork = root + "/artwork-only"
+  @fs.mkdir(artwork)
+  check_portal_rollout(artwork, "enterprise", image, artwork_only=true)
 }
