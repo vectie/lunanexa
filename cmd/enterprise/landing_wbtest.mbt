@@ -1,4 +1,16 @@
 ///|
+test "lease discovery only decides the initial route for an undecided visitor" {
+  assert_true(landing_needs_machines(None, "", false))
+  assert_true(landing_needs_machines(None, "unrecognized", false))
+  assert_false(landing_needs_machines(None, "", true))
+  for section in ["apps", "compute", "models"] {
+    assert_false(landing_needs_machines(None, section, false))
+    assert_false(landing_needs_machines(linked_destination(section), "", false))
+  }
+  assert_false(landing_needs_machines(Some(Notifications), "", false))
+}
+
+///|
 test "the selected organization and refresh generation own model key receipts" {
   let app = organization_recovery_fixture()
   let portal = { ..@enterprise_ui.demo_state(), route: Models, }

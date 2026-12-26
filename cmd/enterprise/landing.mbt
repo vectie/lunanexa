@@ -11,6 +11,17 @@ fn primary_destination(name : String) -> @enterprise_ui.EnterpriseRoute? {
 }
 
 ///|
+/// Only an undecided first visit may need leases to choose a section.
+/// A remembered section, a task link, or a model catalog already settles it.
+fn landing_needs_machines(
+  requested : @enterprise_ui.EnterpriseRoute?,
+  previous : String,
+  has_models : Bool,
+) -> Bool {
+  requested is None && primary_destination(previous) is None && !has_models
+}
+
+///|
 fn linked_destination(name : String) -> @enterprise_ui.EnterpriseRoute? {
   match name {
     "overview" => Some(Overview)

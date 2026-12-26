@@ -376,7 +376,7 @@ priv enum Outcome {
     Array[@enterprise_ui.EnterpriseCostCenterRow],
     String,
     Array[@portal.EnterpriseModelSummary],
-    Array[@nodelease.CustomerExclusiveMachineView],
+    Array[@nodelease.CustomerExclusiveMachineView]?,
     Array[@offline.CommercialOrder],
     Array[@offline_commerce.OfflineArtifactSummary],
     Array[@contractdoc.ContractTemplateManifest],
@@ -1648,6 +1648,7 @@ async fn request_provider_requests(
 ///|
 async fn load_self(
   model : AppModel,
+  initial~ : Bool,
 ) -> (
   @portal.EnterpriseSelfView,
   @enterprise_ui.AccountView?,
@@ -1656,7 +1657,7 @@ async fn load_self(
   Array[@enterprise_ui.EnterpriseCostCenterRow],
   String,
   Array[@portal.EnterpriseModelSummary],
-  Array[@nodelease.CustomerExclusiveMachineView],
+  Array[@nodelease.CustomerExclusiveMachineView]?,
   Array[@offline.CommercialOrder],
   Array[@offline_commerce.OfflineArtifactSummary],
   Array[@contractdoc.ContractTemplateManifest],
@@ -1691,10 +1692,17 @@ async fn load_self(
   let p_commercial = model.start_get("/v1/portal/self/commercial")
   let p_provider_requests = model.start_get("/v1/portal/self/provider-requests")
   let p_models = model.start_get("/v1/portal/self/models")
-  let p_machines = model.start_get(
-    "/v1/machine-access/self",
-    timeout_ms=delivery_read_timeout_ms,
-  )
+  // A transaction refresh needs its leases. A login normally doesn't.
+  let p_machines = if initial {
+    None
+  } else {
+    Some(
+      model.start_get(
+        "/v1/machine-access/self",
+        timeout_ms=delivery_read_timeout_ms,
+      ),
+    )
+  }
   let p_orders = model.start_get("/v1/offline-commerce/self/orders")
   let p_contract_manifest = model.start_get(
     "/v1/contract-documents/manifest/catalog",
@@ -1755,9 +1763,16 @@ async fn load_self(
   } noraise {
     value => value
   }
-  let machines : Array[@nodelease.CustomerExclusiveMachineView] = @json.from_json(
-    @json.parse(await_request(p_machines)),
-  )
+  let machines : Array[@nodelease.CustomerExclusiveMachineView]? = match
+    p_machines {
+    Some(pending) => Some(@json.from_json(@json.parse(await_request(pending))))
+    None if landing_needs_machines(
+        linked_destination(portal_parameter("view")),
+        read_destination(section_preference(view.membership)),
+        !models.is_empty(),
+      ) => Some(request_machine_access(model))
+    None => None
+  }
   // Orders and referenced evidence are authority-bearing. A partial response
   // must remain an error instead of looking like an empty commercial record.
   let orders : Array[@offline.CommercialOrder] = @json.from_json(
@@ -2509,7 +2524,7 @@ async fn load_self_outcome(
   model : AppModel,
   initial~ : Bool = false,
 ) -> Outcome noraise {
-  try load_self(model) catch {
+  try load_self(model, initial~) catch {
     CompanySelfReadError::SelectedOrganizationDenied(organization_id) =>
       OrganizationMembershipDenied(organization_id)
     error =>
@@ -6401,7 +6416,7 @@ fn update_message(
           },
           machine_access: {
             ..model.portal.machine_access,
-            machines,
+            machines: machines.unwrap_or([]),
             now_unix_ms: current_unix_ms(),
             loading: false,
           },
@@ -6505,6 +6520,13 @@ fn update_message(
         ..next,
         portal: authenticated_landing(next.portal, initial_route),
       }
+      // The pending state and its scoped request are emitted together. A slow
+      // or unavailable machine endpoint must never sign a member out of apps.
+      let (next, access) = if machines is None {
+        refresh_machine_access(next, emit)
+      } else {
+        (next, @rabbita.none)
+      }
       let (next, poll) = if next.portal.route == ContractDocuments {
         schedule_contract_preview(next, next.portal.contract_documents, 0, emit)
       } else {
@@ -6524,6 +6546,7 @@ fn update_message(
         next,
         @rabbita.batch([
           catalog,
+          access,
           machine_clock_command(next, emit),
           machine_commerce_command(
             next,
