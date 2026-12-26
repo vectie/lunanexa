@@ -482,11 +482,14 @@ test "shared external GLM stop belongs to company administrator in MaaS" {
   assert_false(stopped.contains("Stop service"))
   assert_true(stopped.contains("Start service"))
   let start_confirm = panel.update(RequestStartExternal)
-  assert_true(
-    @enterprise.render({ ..state, route: Models, deliveries: start_confirm, }).contains(
-      "Confirm start",
-    ),
-  )
+  let confirmation = @enterprise.render({
+    ..state,
+    route: Models,
+    deliveries: start_confirm,
+  })
+  assert_true(confirmation.contains("Confirm start"))
+  assert_true(confirmation.contains("exclusive use will block startup"))
+  assert_false(stopped.contains("exclusive use will block startup"))
   assert_false(start_confirm.update(CancelStop).external_start_confirmation)
 }
 

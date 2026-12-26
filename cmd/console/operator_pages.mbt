@@ -353,7 +353,7 @@ fn merge_operator_page(
             }
           }),
         }
-      ModelRegistry | ServiceCatalog | WorkspaceLeases => next
+      AlertEvents | ModelRegistry | ServiceCatalog | WorkspaceLeases => next
     }
   } catch {
     _ => {
@@ -374,6 +374,7 @@ fn schedule_operator_page(
 ) -> (AppModel, @rabbita.Cmd) {
   if model.demo_mode ||
     !model.console.operator_authenticated ||
+    kind == AlertEvents ||
     kind == ModelRegistry ||
     kind == ServiceCatalog ||
     kind == WorkspaceLeases {

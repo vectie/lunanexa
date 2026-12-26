@@ -33,6 +33,7 @@ test "speculative controls disclose restart and retain draft while reporting obs
     ..demo_state(),
     route: Deployments,
     model_pool: {
+      read: Ready,
       view: Some(pool),
       model: "",
       speculative_tokens: "2",

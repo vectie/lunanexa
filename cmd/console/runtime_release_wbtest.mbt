@@ -59,3 +59,31 @@ test "operator overview accepts the wire format, rolls back only a fresh idle pa
     }
   }
 }
+
+///|
+test "returning to overview reads queue immediately, discards interrupted visits" {
+  let base = deferred_read_test_model(Nodes)
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let (first, _) = update_live(base, Console(Navigate(Overview)), emit)
+  guard first.console.queue_read is Some(id) else {
+    fail("missing overview read")
+  }
+  let (next, _) = update_live(first, Console(Navigate(Nodes)), emit)
+  assert_true(next.console.queue_read is None)
+  let (again, _) = update_live(next, Console(Navigate(Overview)), emit)
+  let (stale, _) = update_live(
+    again,
+    Outcome(OverviewQueueLoaded(id, None)),
+    emit,
+  )
+  assert_true(stale == again)
+  guard again.console.queue_read is Some(current) else {
+    fail("missing read after returning")
+  }
+  let (done, _) = update_live(
+    again,
+    Outcome(OverviewQueueLoaded(current, None)),
+    emit,
+  )
+  assert_true(done.console.queue_read is None)
+}

@@ -217,13 +217,7 @@ test "a failed cluster tick preserves node history and still observes transition
   let (recovered, _) = update_live(
     stale,
     Outcome(
-      ClusterPolled(
-        generation,
-        state.nodes,
-        [],
-        node_observation_fixture([]),
-        None,
-      ),
+      ClusterPolled(generation, state.nodes, [], node_observation_fixture([])),
     ),
     emit,
   )
@@ -448,4 +442,90 @@ test "an uncertain start checks status before exposing another action" {
     emit,
   )
   assert_true(retry == failed)
+}
+
+///|
+test "stopped services honor current ownership and other live placements on either member" {
+  let base = deferred_read_test_model(Deployments)
+  let row = {
+    ..@ui.demo_state().deployments[0],
+    assignment_id: "service:old",
+    node_id: "one · two",
+    desired: Stopped,
+    observed: Stopped,
+  }
+  let model = {
+    ..base,
+    console: {
+      ..base.console,
+      deployments: [row],
+      node_ownership: Map([("two", "Company")]),
+    },
+    console_read_groups: Map([(DeploymentReads, ReadReady)]),
+  }
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  assert_eq(model.console.deployment_access(row).resource_owner, "Company")
+  let start = Console(ModelPoolAction("service-start/old"))
+  let (blocked, _) = update_live(model, start, emit)
+  assert_true(blocked == model)
+  let active = {
+    ..row,
+    assignment_id: "service:current",
+    node_id: "two",
+    desired: Ready,
+    observed: Ready,
+  }
+  let busy = {
+    ..model,
+    console: {
+      ..model.console,
+      node_ownership: Map([]),
+      deployments: [row, active],
+    },
+  }
+  let (ignored, _) = update_live(busy, start, emit)
+  assert_true(ignored == busy)
+  let review = Console(BeginStopDeployment(active.assignment_id))
+  let (armed, _) = update_live(busy, review, emit)
+  assert_true(armed.console.confirmation is Some(_))
+  let reserved = {
+    ..armed,
+    console: { ..armed.console, node_ownership: model.console.node_ownership, },
+  }
+  let (kept, _) = update_live(
+    reserved,
+    Console(ConfirmAction(StopDeployment(active.assignment_id))),
+    emit,
+  )
+  assert_true(kept == reserved)
+}
+
+///|
+test "settings read is opt-in, scoped, retryable and independent of the service list" {
+  let model = deferred_read_test_model(Deployments)
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  assert_false(
+    console_read_group_paths(DeploymentReads, "").contains("/v1/model-pool"),
+  )
+  let (started, _) = update_live(model, Console(ReadModelPool), emit)
+  guard started.console.model_pool.read is Fetching(id) else {
+    fail("no settings read")
+  }
+  let (duplicate, _) = update_live(started, Console(ReadModelPool), emit)
+  assert_true(duplicate == started)
+  let (ignored, _) = update_live(
+    started,
+    Outcome(ModelPoolRead("stale", Err(true))),
+    emit,
+  )
+  assert_true(ignored == started)
+  let (failed, _) = update_live(
+    started,
+    Outcome(ModelPoolRead(id, Err(false))),
+    emit,
+  )
+  assert_true(failed.console.model_pool.read is Failed)
+  assert_true(failed.console.deployments == model.console.deployments)
+  let (again, _) = update_live(failed, Console(ReadModelPool), emit)
+  assert_true(again.console.model_pool.read is Fetching(_))
 }

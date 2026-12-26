@@ -6,6 +6,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
     navigation_open: false,
     operator_focus: Browse,
     issue_lookup: "",
+    queue_read: None,
     overview: {
       active_nodes: 3,
       total_nodes: 4,
@@ -281,6 +282,7 @@ fn console_state(route : @ui.OperatorRoute) -> @ui.ConsoleState {
         generation: 4L,
       },
     ],
+    commercial_scope: "",
     cost_centers: [
       {
         cost_center_id: "cc-1",
@@ -427,6 +429,7 @@ test "four-machine UI separates cached weights from live runtime readiness" {
   let html = @ui.render({
     ..console_state(Deployments),
     model_pool: {
+      read: Ready,
       view: Some(view),
       model: "qwen-a3b",
       speculative_tokens: "",
@@ -498,6 +501,7 @@ test "four-machine UI decodes progress and benchmark wire payload" {
     ..@ui.demo_state(),
     route: Deployments,
     model_pool: {
+      read: Ready,
       view: Some(view),
       model: "",
       speculative_tokens: "",

@@ -168,7 +168,6 @@ test "organization approval expires cached access reads after navigating away" {
     accounts: [],
     pending_organizations: [],
     trial_summary: None,
-    event_trials: None,
     access_packages: [],
     users: [],
     access_grants: [],

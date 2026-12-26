@@ -46,6 +46,59 @@ fn pool_model_options(
 }
 
 ///|
+/// An old platform service can outlive the public allocation of its node.
+/// Project current ownership for both display and actions, never into storage.
+pub fn ConsoleState::deployment_access(
+  self : ConsoleState,
+  row : DeploymentRow,
+) -> DeploymentRow {
+  for part in row.node_id.split(" · ") {
+    let id = part.to_owned()
+    if self.node_ownership.get(id) is Some(owner) {
+      return {
+        ..row,
+        resource_owner: if owner == "" {
+          localized(self.locale, "Reserved", "已预留")
+        } else {
+          owner
+        },
+      }
+    }
+  }
+  row
+}
+
+///|
+fn ConsoleState::node_in_use(
+  self : ConsoleState,
+  node : String,
+  except~ : String = "",
+) -> Bool {
+  if node == "" {
+    return false
+  }
+  self.deployments.any(other => {
+    (except == "" || other.assignment_id != except) &&
+    other.observed is (Ready | Starting | Draining | Degraded | Preparing) &&
+    other.node_id.split(" · ").any(id => id == node)
+  })
+}
+
+///|
+pub fn ConsoleState::another_service_active(
+  self : ConsoleState,
+  row : DeploymentRow,
+) -> Bool {
+  guard row.observed == Stopped else { return false }
+  for node in row.node_id.split(" · ") {
+    if self.node_in_use(node.to_owned(), except=row.assignment_id) {
+      return true
+    }
+  }
+  false
+}
+
+///|
 fn deployment_family_groups(
   state : ConsoleState,
   emit : @rabbita.Emit[ConsoleMessage]?,
@@ -110,8 +163,9 @@ fn deployment_family_groups(
                           ..g.1.map(row => {
                             deployment_item(
                               state.locale,
-                              row,
+                              state.deployment_access(row),
                               emit,
+                              occupied=state.another_service_active(row),
                               busy=state.loading || refreshing,
                               now_unix_ms~,
                             )

@@ -21,6 +21,7 @@ pub extend EventTrialDraft with Eq::{equal, not_equal}
 #derive(Eq)
 pub(all) struct EventTrialPanel {
   draft : EventTrialDraft
+  read : PanelReadState
   events : Array[@event_trial.View]?
   public_origin : String
   now_unix_ms : Int64
@@ -33,6 +34,7 @@ pub extend EventTrialPanel with Eq::{equal, not_equal}
 ///|
 pub fn empty_event_trial_panel() -> EventTrialPanel {
   {
+    read: NotRequested,
     events: None,
     public_origin: "",
     now_unix_ms: 0L,
@@ -97,6 +99,25 @@ fn event_trial_panel(
   emit : @rabbita.Emit[ConsoleMessage]?,
 ) -> @rabbita.Html {
   let panel = state.event_trial
+  if panel.events is None {
+    return match panel.read {
+      Fetching(_) =>
+        @html.p(
+          attrs=@html.Attrs::build().role("status"),
+          localized(state.locale, "Loading events…", "正在加载活动…"),
+        )
+      _ =>
+        @html.button(
+          type_="button",
+          on_click=command(emit, ReadEventTrials),
+          if panel.read is Failed {
+            localized(state.locale, "Retry events", "重新加载活动")
+          } else {
+            localized(state.locale, "Load events", "加载活动")
+          },
+        )
+    }
+  }
   let draft = panel.draft
   let disabled = state.loading ||
     !state.operator_authenticated ||
@@ -107,15 +128,7 @@ fn event_trial_panel(
     ),
     event_entry_card(state),
     match panel.events {
-      None =>
-        @html.p(
-          class="secondary",
-          localized(
-            state.locale,
-            "Event policy unavailable. Refresh or update the controller.",
-            "活动策略暂不可用，请刷新或更新控制器。",
-          ),
-        )
+      None => @html.nothing
       Some(events) =>
         @html.div(
           class="access-package-list",

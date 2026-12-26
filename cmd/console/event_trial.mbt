@@ -1,4 +1,40 @@
 ///|
+/// Event policies probe replica status. The account and lease lists never need this probe.
+fn read_event_trials(
+  model : AppModel,
+  emit : @rabbita.Emit[AppMessage],
+) -> (AppModel, @rabbita.Cmd) {
+  let panel = model.console.event_trial
+  guard model.console.route == Users &&
+    model.console.operator_authenticated &&
+    !model.demo_mode &&
+    !model.console.loading &&
+    panel.read is (NotRequested | Failed) else {
+    return (model, @rabbita.none)
+  }
+  let id = random_identifier("trial-events")
+  let next = { ..model.console, event_trial: { ..panel, read: Fetching(id), }, }
+  let cmd = @rabbita.perform(
+    result => emit(Outcome(EventTrialsRead(id, result))),
+    async fn() noraise {
+      try {
+        let raw = request(
+          "GET",
+          model.endpoint,
+          "/v1/accounts/event-trials",
+          model.credential,
+          timeout_ms=15000,
+        )
+        Ok(@json.from_json(parse_console_json(raw)))
+      } catch {
+        error => Err(http_status_is(error, 401))
+      }
+    },
+  )
+  ({ ..model, console: next, }, cmd)
+}
+
+///|
 fn event_time_ms(value : String) -> String {
   guard @web.matches(value, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$") else {
     return ""
@@ -259,7 +295,9 @@ fn update_event_trial(
     },
   }
   if message is FromDeployment(_) {
-    update(next, Console(Navigate(Users)), emit)
+    let (navigated, route) = update(next, Console(Navigate(Users)), emit)
+    let (loading, events) = read_event_trials(navigated, emit)
+    (loading, @rabbita.batch([route, events]))
   } else {
     (next, @rabbita.none)
   }

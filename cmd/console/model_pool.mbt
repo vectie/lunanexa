@@ -1,4 +1,41 @@
 ///|
+/// This endpoint samples live replicas. Only a user opening the settings
+/// needs it. Its failures and in-flight reads belong to this panel alone.
+fn read_runtime_settings(
+  model : AppModel,
+  emit : @rabbita.Emit[AppMessage],
+) -> (AppModel, @rabbita.Cmd) {
+  let panel = model.console.model_pool
+  guard model.console.route is (Deployments | Catalog) &&
+    model.console.operator_authenticated &&
+    !model.demo_mode &&
+    !model.console.loading &&
+    panel.read is (NotRequested | Failed) else {
+    return (model, @rabbita.none)
+  }
+  let id = random_identifier("runtime-settings")
+  let next = { ..model.console, model_pool: { ..panel, read: Fetching(id), }, }
+  let cmd = @rabbita.perform(
+    result => emit(Outcome(ModelPoolRead(id, result))),
+    async fn() noraise {
+      try {
+        let raw = request(
+          "GET",
+          model.endpoint,
+          "/v1/model-pool",
+          model.credential,
+          timeout_ms=15000,
+        )
+        Ok(@ui.decode_model_pool_view(parse_console_json(raw)))
+      } catch {
+        error => Err(http_status_is(error, 401))
+      }
+    },
+  )
+  ({ ..model, console: next, }, cmd)
+}
+
+///|
 fn update_model_pool(
   model : AppModel,
   action : String,

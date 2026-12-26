@@ -2065,6 +2065,7 @@ pub extend ProductionReadinessState with FromJson::{from_json}
 /// controller read.
 #derive(Debug, Eq, ToJson, FromJson)
 pub(all) enum AlertsWindow {
+  Unresolved(String)
   Today
   Last7Days
   Last30Days
@@ -2088,6 +2089,7 @@ pub extend AlertsWindow with FromJson::{from_json}
 /// locale changes and the demo snapshot.
 pub fn AlertsWindow::storage_value(self : AlertsWindow) -> String {
   match self {
+    Unresolved(node) => if node == "" { "open" } else { "open-node" }
     Today => "today"
     Last7Days => "last-7-days"
     Last30Days => "last-30-days"
@@ -2115,6 +2117,7 @@ pub extend AccessOrganizationOption with ToJson::{to_json}
 ///|
 pub fn parse_alerts_window(value : String) -> AlertsWindow {
   match value {
+    "open" => Unresolved("")
     "today" => Today
     "last-7-days" => Last7Days
     "last-30-days" => Last30Days
@@ -2128,12 +2131,27 @@ pub fn AlertsWindow::label(
   locale : @i18n.Locale,
 ) -> String {
   match self {
+    Unresolved(node) =>
+      @i18n.copy(locale, "Unresolved", "未解决") +
+      (if node == "" { "" } else { " · " + node })
     Today => @i18n.copy(locale, "Today", "今天")
     Last7Days => @i18n.copy(locale, "Last 7 days", "最近 7 天")
     Last30Days => @i18n.copy(locale, "Last 30 days", "最近 30 天")
     AllAlerts => @i18n.copy(locale, "All", "全部")
   }
 }
+
+///|
+#derive(Eq)
+pub(all) enum PanelReadState {
+  NotRequested
+  Fetching(String)
+  Ready
+  Failed
+}
+
+///|
+pub extend PanelReadState with Eq::{equal, not_equal}
 
 ///|
 #derive(Eq)
@@ -2145,6 +2163,7 @@ pub(all) struct ConsoleState {
   locale : @i18n.Locale
   route : OperatorRoute
   navigation_open : Bool
+  queue_read : String?
   overview : OverviewMetrics
   nodes : Array[NodeRow]
   cluster_snapshot_stale : Bool
@@ -2196,6 +2215,7 @@ pub(all) struct ConsoleState {
   compute_leases : Array[ComputeLeaseRow]
   exclusive_node_leases : Array[ExclusiveNodeLeaseRow]
   resource_delivery : ResourceDeliveryPanel
+  commercial_scope : String
   cost_centers : Array[CostCenterRow]
   agreements : Array[AgreementRow]
   enterprise_lease_requests : Array[EnterpriseLeaseRequestRow]
@@ -2245,6 +2265,8 @@ pub(all) enum ConsoleMessage {
   ModelPoolSelect(String)
   ModelPoolSpeculativeSelect(String)
   ModelPoolTuningSelect(String, String)
+  ReadModelPool
+  ReadEventTrials
   ModelPoolAction(String)
   EventTrial(EventTrialMessage)
   CapacityPlanner(@capacity_planner.Message)
@@ -2255,11 +2277,13 @@ pub(all) enum ConsoleMessage {
   FindIssue
   OpenDeployment(ModelRow?)
   InspectReceipt(RequestDetail)
+  InspectNode(String)
   InspectService(ServiceAllocation)
   ToggleNavigation
   OpenAccessStep(String, String, OperatorRoute)
   ClearAccessContext
   AlertsWindowChanged(AlertsWindow)
+  ReviewOpenAlerts(String)
   BeginCordon(String)
   BeginUncordon(String)
   BeginDrain(String)
@@ -2416,6 +2440,7 @@ pub fn default_state() -> ConsoleState {
     navigation_open: false,
     operator_focus: Browse,
     issue_lookup: "",
+    queue_read: None,
     overview: {
       active_nodes: 0,
       total_nodes: 0,
@@ -2496,6 +2521,7 @@ pub fn default_state() -> ConsoleState {
     exclusive_node_leases: [],
     resource_delivery: default_resource_delivery_panel(),
     access_package_context: None,
+    commercial_scope: "",
     cost_centers: [],
     agreements: [],
     enterprise_lease_requests: [],
@@ -2916,6 +2942,7 @@ pub fn demo_state() -> ConsoleState {
   }
   {
     ..default_state(),
+    queue_read: None,
     overview: {
       active_nodes: 4,
       total_nodes: 4,
@@ -3207,6 +3234,7 @@ pub fn demo_state() -> ConsoleState {
         generation: 4L,
       },
     ],
+    commercial_scope: "fixture",
     cost_centers: [
       {
         cost_center_id: "cc-research",
@@ -3745,6 +3773,14 @@ fn readiness_blocker_label(locale : @i18n.Locale, code : String) -> String {
 fn queue_stat(state : ConsoleState) -> @rabbita.Html {
   let locale = state.locale
   let scheduled = state.overview.queue_depth
+  if state.queue_read is Some(_) && state.overview.inference_queue is None {
+    return stat(
+      localized(locale, "Queued requests", "排队请求"),
+      "…",
+      localized(locale, "Refreshing queue", "正在更新队列"),
+      "neutral",
+    )
+  }
   guard !state.cluster_snapshot_stale &&
     state.overview.inference_queue is Some(q) else {
     return stat(
@@ -4976,6 +5012,13 @@ fn users_view(
       open=state.event_trial.editing,
       [
         @html.summary(
+          attrs=@html.Attrs::build().on_click(_ => {
+            if state.event_trial.read is NotRequested {
+              command(emit, ReadEventTrials)
+            } else {
+              @rabbita.none
+            }
+          }),
           localized(state.locale, "Trials and events", "试用与活动管理"),
         ),
         trial_summary_view(state),
@@ -6424,6 +6467,7 @@ fn nodes_view(
               state.locale,
               node,
               emit,
+              focused=evidence_node(state) == Some(node.node_id),
               owner=state.node_ownership.get(node.node_id),
               snapshot_stale=state.cluster_snapshot_stale,
             )
@@ -6977,6 +7021,7 @@ fn node_item(
   node : NodeRow,
   emit : @rabbita.Emit[ConsoleMessage]?,
   owner~ : String? = None,
+  focused~ : Bool = false,
   snapshot_stale~ : Bool = false,
 ) -> @rabbita.Html {
   let current = !snapshot_stale && !(node.state is (Unreachable | Retired))
@@ -7026,277 +7071,293 @@ fn node_item(
   } else {
     0
   }
-  @html.details(class="node-record", [
-    @html.summary(class="node-summary", [
-      @html.div(class="node-identity", [
-        @html.strong(node.node_id),
-        @html.span(
-          class="mono secondary",
-          architecture_label(locale, node.architecture),
-        ),
-      ]),
-      @html.div(class="node-summary-cell", [
-        @html.span(localized(locale, "State", "状态")),
-        node_state_badge(locale, node.state, snapshot_stale~),
-      ]),
-      @html.div(class="node-summary-cell node-memory-summary", [
-        @html.span(memory_label),
-        if node.memory_measured {
-          @html.strong(memory_gib(node.free_memory_mib))
-        } else {
-          @html.strong(localized(locale, "Not reported", "未上报"))
-        },
-        if node.memory_measured {
-          @html.small(
-            localized(
-              locale,
-              "available · \{memory_gib(node.total_memory_mib)} total",
-              "可用 · 总计 \{memory_gib(node.total_memory_mib)}",
-            ),
-          )
-        } else {
-          @html.small(
-            localized(
-              locale, "no memory sample reported", "未上报内存采样",
-            ),
-          )
-        },
-      ]),
-      @html.div(class="node-summary-cell", [
-        @html.span(localized(locale, "GPU utilization", "GPU 利用率")),
-        @html.strong(gpu_text),
-        if node.gpu_leader is Some(top) && !node.accelerators.is_empty() {
-          @html.small(
-            localized(
-              locale, "Largest by GPU memory · ", "显存占用最高 · ",
-            ) +
-            gpu_leader_text(locale, top, current),
-          )
-        } else {
-          @html.nothing
-        },
-      ]),
-      @html.div(class="node-summary-cell node-lease-summary", [
-        @html.span(localized(locale, "Resource ownership", "资源归属")),
-        @html.strong(lease_holder),
-      ]),
-      @html.span(
-        class="node-expand-cue",
-        localized(locale, "Inspect", "查看详情"),
-      ),
-    ]),
-    @html.div(class="node-detail", [
-      @html.div(class="node-detail-heading", [
-        @html.div([
-          @html.p(
-            class="eyebrow",
-            if !current {
-              localized(locale, "Last known snapshot", "上次记录")
-            } else {
-              localized(locale, "Live node evidence", "节点实时证据")
-            },
+  @html.details(
+    class=if focused { "node-record node-focus" } else { "node-record" },
+    open=focused,
+    [
+      @html.summary(class="node-summary", [
+        @html.div(class="node-identity", [
+          @html.strong(node.node_id),
+          @html.span(
+            class="mono secondary",
+            architecture_label(locale, node.architecture),
           ),
-          @html.h3(localized(locale, "Resource telemetry", "资源遥测")),
         ]),
-        @html.span(
-          class="secondary",
-          if snapshot_stale {
-            localized(locale, "Current heartbeat unknown", "当前心跳未知")
-          } else {
-            localized(
-              locale,
-              "Last heartbeat · \{node.last_seen}",
-              "最近心跳 · \{node.last_seen}",
-            )
-          },
-        ),
-      ]),
-      @html.div(class="node-metrics", [
-        @html.div(class="node-metric", [
-          @html.span(localized(locale, "GPU utilization", "GPU 利用率")),
-          @html.strong(gpu_text),
-          if node.utilization_per_mille >= 0 {
-            @html.progress(
-              value=utilization_percent,
-              max=100,
-              "\{utilization_percent}%",
-            )
-          } else {
-            @html.nothing
-          },
+        @html.div(class="node-summary-cell", [
+          @html.span(localized(locale, "State", "状态")),
+          node_state_badge(locale, node.state, snapshot_stale~),
         ]),
-        @html.div(class="node-metric", [
-          @html.span(memory_label + localized(locale, " · used", " · 已用")),
+        @html.div(class="node-summary-cell node-memory-summary", [
+          @html.span(memory_label),
           if node.memory_measured {
-            @html.strong(memory_gib(node.used_memory_mib))
+            @html.strong(memory_gib(node.free_memory_mib))
           } else {
             @html.strong(localized(locale, "Not reported", "未上报"))
-          },
-          if node.memory_measured {
-            @html.progress(value=memory_percent, max=100, "\{memory_percent}%")
-          } else {
-            @html.nothing
           },
           if node.memory_measured {
             @html.small(
               localized(
                 locale,
-                "Total \{memory_gib(node.total_memory_mib)} · available \{memory_gib(node.free_memory_mib)}",
-                "总计 \{memory_gib(node.total_memory_mib)} · 可用 \{memory_gib(node.free_memory_mib)}",
+                "available · \{memory_gib(node.total_memory_mib)} total",
+                "可用 · 总计 \{memory_gib(node.total_memory_mib)}",
               ),
             )
           } else {
             @html.small(
               localized(
-                locale, "no memory measurement reported", "未上报内存实测数据",
+                locale, "no memory sample reported", "未上报内存采样",
               ),
             )
           },
-          if unified {
+        ]),
+        @html.div(class="node-summary-cell", [
+          @html.span(localized(locale, "GPU utilization", "GPU 利用率")),
+          @html.strong(gpu_text),
+          if node.gpu_leader is Some(top) && !node.accelerators.is_empty() {
             @html.small(
               localized(
-                locale, "CPU/GPU shared pool · system MemAvailable", "CPU/GPU 共享 · 系统 MemAvailable 实测",
-              ),
+                locale, "Largest by GPU memory · ", "显存占用最高 · ",
+              ) +
+              gpu_leader_text(locale, top, current),
             )
           } else {
             @html.nothing
           },
         ]),
-        @html.div(class="node-metric", [
-          @html.span(localized(locale, "CPU utilization", "CPU 利用率")),
-          if node.cpu_measured {
-            @html.strong(
-              "\{node.cpu_per_mille / 10}.\{node.cpu_per_mille % 10}%",
-            )
-          } else {
-            @html.strong(localized(locale, "Not reported", "未上报"))
-          },
-          if node.cpu_measured {
-            @html.progress(value=cpu_percent, max=100, "\{cpu_percent}%")
-          } else {
-            @html.nothing
-          },
+        @html.div(class="node-summary-cell node-lease-summary", [
+          @html.span(localized(locale, "Resource ownership", "资源归属")),
+          @html.strong(lease_holder),
         ]),
-        @html.div(class="node-metric", [
-          @html.span(localized(locale, "Temperature", "温度")),
-          @html.strong(
-            if node.temperature_celsius < 0 {
-              localized(locale, "Unavailable / stale", "未上报／已过期")
-            } else {
-              "\{node.temperature_celsius} °C"
-            },
-          ),
-          @html.small(
-            localized(
-              locale, "Maximum observed sensor", "已观测传感器最大值",
-            ),
-          ),
-        ]),
-        @html.div(class="node-metric", [
-          @html.span(localized(locale, "Power draw", "功耗")),
-          @html.strong(
-            if node.power_watts < 0.0 {
-              localized(locale, "Unavailable / stale", "未上报／已过期")
-            } else {
-              let hundredths = (node.power_watts * 100.0 + 0.5).to_int64()
-              if hundredths % 10L == 0L {
-                "\{hundredths / 100L}.\{hundredths / 10L % 10L} W"
-              } else {
-                "\{hundredths / 100L}.\{hundredths / 10L % 10L}\{hundredths % 10L} W"
-              }
-            },
-          ),
-          @html.small(
-            localized(
-              locale, "Node-reported GPU aggregate", "节点上报 GPU 汇总",
-            ),
-          ),
-        ]),
+        @html.span(
+          class="node-expand-cue",
+          localized(locale, "Inspect", "查看详情"),
+        ),
       ]),
-      @html.dl(class="node-facts", [
-        @html.div([
-          @html.dt(localized(locale, "Lease holder", "租约持有者")),
-          @html.dd(lease_holder),
-        ]),
-        @html.div([
-          @html.dt(
-            if current {
-              localized(locale, "Assignment", "当前分配")
+      @html.div(class="node-detail", [
+        @html.div(class="node-detail-heading", [
+          @html.div([
+            @html.p(
+              class="eyebrow",
+              if !current {
+                localized(locale, "Last known snapshot", "上次记录")
+              } else {
+                localized(locale, "Live node evidence", "节点实时证据")
+              },
+            ),
+            @html.h3(localized(locale, "Resource telemetry", "资源遥测")),
+          ]),
+          @html.span(
+            class="secondary",
+            if snapshot_stale {
+              localized(
+                locale, "Current heartbeat unknown", "当前心跳未知",
+              )
             } else {
               localized(
-                locale, "Last reported assignment", "最近上报的分配",
+                locale,
+                "Last heartbeat · \{node.last_seen}",
+                "最近心跳 · \{node.last_seen}",
               )
             },
           ),
-          @html.dd(class="mono", active_assignment),
         ]),
-        if node.gpu_leader is Some(top) && !node.accelerators.is_empty() {
+        @html.div(class="node-metrics", [
+          @html.div(class="node-metric", [
+            @html.span(localized(locale, "GPU utilization", "GPU 利用率")),
+            @html.strong(gpu_text),
+            if node.utilization_per_mille >= 0 {
+              @html.progress(
+                value=utilization_percent,
+                max=100,
+                "\{utilization_percent}%",
+              )
+            } else {
+              @html.nothing
+            },
+          ]),
+          @html.div(class="node-metric", [
+            @html.span(
+              memory_label + localized(locale, " · used", " · 已用"),
+            ),
+            if node.memory_measured {
+              @html.strong(memory_gib(node.used_memory_mib))
+            } else {
+              @html.strong(localized(locale, "Not reported", "未上报"))
+            },
+            if node.memory_measured {
+              @html.progress(
+                value=memory_percent,
+                max=100,
+                "\{memory_percent}%",
+              )
+            } else {
+              @html.nothing
+            },
+            if node.memory_measured {
+              @html.small(
+                localized(
+                  locale,
+                  "Total \{memory_gib(node.total_memory_mib)} · available \{memory_gib(node.free_memory_mib)}",
+                  "总计 \{memory_gib(node.total_memory_mib)} · 可用 \{memory_gib(node.free_memory_mib)}",
+                ),
+              )
+            } else {
+              @html.small(
+                localized(
+                  locale, "no memory measurement reported", "未上报内存实测数据",
+                ),
+              )
+            },
+            if unified {
+              @html.small(
+                localized(
+                  locale, "CPU/GPU shared pool · system MemAvailable", "CPU/GPU 共享 · 系统 MemAvailable 实测",
+                ),
+              )
+            } else {
+              @html.nothing
+            },
+          ]),
+          @html.div(class="node-metric", [
+            @html.span(localized(locale, "CPU utilization", "CPU 利用率")),
+            if node.cpu_measured {
+              @html.strong(
+                "\{node.cpu_per_mille / 10}.\{node.cpu_per_mille % 10}%",
+              )
+            } else {
+              @html.strong(localized(locale, "Not reported", "未上报"))
+            },
+            if node.cpu_measured {
+              @html.progress(value=cpu_percent, max=100, "\{cpu_percent}%")
+            } else {
+              @html.nothing
+            },
+          ]),
+          @html.div(class="node-metric", [
+            @html.span(localized(locale, "Temperature", "温度")),
+            @html.strong(
+              if node.temperature_celsius < 0 {
+                localized(
+                  locale, "Unavailable / stale", "未上报／已过期",
+                )
+              } else {
+                "\{node.temperature_celsius} °C"
+              },
+            ),
+            @html.small(
+              localized(
+                locale, "Maximum observed sensor", "已观测传感器最大值",
+              ),
+            ),
+          ]),
+          @html.div(class="node-metric", [
+            @html.span(localized(locale, "Power draw", "功耗")),
+            @html.strong(
+              if node.power_watts < 0.0 {
+                localized(
+                  locale, "Unavailable / stale", "未上报／已过期",
+                )
+              } else {
+                let hundredths = (node.power_watts * 100.0 + 0.5).to_int64()
+                if hundredths % 10L == 0L {
+                  "\{hundredths / 100L}.\{hundredths / 10L % 10L} W"
+                } else {
+                  "\{hundredths / 100L}.\{hundredths / 10L % 10L}\{hundredths % 10L} W"
+                }
+              },
+            ),
+            @html.small(
+              localized(
+                locale, "Node-reported GPU aggregate", "节点上报 GPU 汇总",
+              ),
+            ),
+          ]),
+        ]),
+        @html.dl(class="node-facts", [
+          @html.div([
+            @html.dt(localized(locale, "Lease holder", "租约持有者")),
+            @html.dd(lease_holder),
+          ]),
+          @html.div([
+            @html.dt(
+              if current {
+                localized(locale, "Assignment", "当前分配")
+              } else {
+                localized(
+                  locale, "Last reported assignment", "最近上报的分配",
+                )
+              },
+            ),
+            @html.dd(class="mono", active_assignment),
+          ]),
+          if node.gpu_leader is Some(top) && !node.accelerators.is_empty() {
+            @html.div([
+              @html.dt(
+                localized(
+                  locale, "Largest GPU service by memory", "显存占用最高的服务",
+                ),
+              ),
+              @html.dd(gpu_leader_text(locale, top, current)),
+            ])
+          } else {
+            @html.nothing
+          },
           @html.div([
             @html.dt(
               localized(
-                locale, "Largest GPU service by memory", "显存占用最高的服务",
+                locale, "Controller-managed deployments", "控制器托管部署",
               ),
             ),
-            @html.dd(gpu_leader_text(locale, top, current)),
-          ])
-        } else {
-          @html.nothing
-        },
-        @html.div([
-          @html.dt(
+            @html.dd(node.workloads.to_string()),
+          ]),
+        ]),
+        @html.div(class="node-detail-actions", [
+          @html.p(
             localized(
-              locale, "Controller-managed deployments", "控制器托管部署",
+              locale, "Maintenance changes are confirmation-gated and recorded with an audit receipt.",
+              "维护变更必须二次确认，并生成审计回执。",
             ),
           ),
-          @html.dd(node.workloads.to_string()),
-        ]),
-      ]),
-      @html.div(class="node-detail-actions", [
-        @html.p(
-          localized(
-            locale, "Maintenance changes are confirmation-gated and recorded with an audit receipt.",
-            "维护变更必须二次确认，并生成审计回执。",
-          ),
-        ),
-        @html.div(class="row-actions", [
-          if node.state == Cordoned {
+          @html.div(class="row-actions", [
+            if node.state == Cordoned {
+              @html.button(
+                type_="button",
+                title=localized(
+                  locale,
+                  "Restore scheduling on \{node.node_id}",
+                  "恢复 \{node.node_id} 的调度",
+                ),
+                on_click=command(emit, BeginUncordon(node.node_id)),
+                localized(locale, "Restore scheduling…", "恢复调度…"),
+              )
+            } else {
+              @html.button(
+                type_="button",
+                title=localized(
+                  locale,
+                  "Cordon \{node.node_id}",
+                  "封锁调度 \{node.node_id}",
+                ),
+                on_click=command(emit, BeginCordon(node.node_id)),
+                localized(locale, "Cordon…", "封锁调度…"),
+              )
+            },
             @html.button(
               type_="button",
+              class="danger-secondary",
               title=localized(
                 locale,
-                "Restore scheduling on \{node.node_id}",
-                "恢复 \{node.node_id} 的调度",
+                "Drain \{node.node_id}",
+                "排空 \{node.node_id}",
               ),
-              on_click=command(emit, BeginUncordon(node.node_id)),
-              localized(locale, "Restore scheduling…", "恢复调度…"),
-            )
-          } else {
-            @html.button(
-              type_="button",
-              title=localized(
-                locale,
-                "Cordon \{node.node_id}",
-                "封锁调度 \{node.node_id}",
-              ),
-              on_click=command(emit, BeginCordon(node.node_id)),
-              localized(locale, "Cordon…", "封锁调度…"),
-            )
-          },
-          @html.button(
-            type_="button",
-            class="danger-secondary",
-            title=localized(
-              locale,
-              "Drain \{node.node_id}",
-              "排空 \{node.node_id}",
+              on_click=command(emit, BeginDrain(node.node_id)),
+              localized(locale, "Drain…", "排空…"),
             ),
-            on_click=command(emit, BeginDrain(node.node_id)),
-            localized(locale, "Drain…", "排空…"),
-          ),
+          ]),
         ]),
       ]),
-    ]),
-  ])
+    ],
+  )
 }
 
 ///|
@@ -9753,139 +9814,163 @@ fn quick_deployment_form(
           template_options,
         ),
       ]),
-      @controls.advanced(placement_summary(state), [
-        @html.div(class="field-group", [
-          @html.label(
-            for_="quick-topology",
-            localized(state.locale, "Topology", "拓扑"),
-          ),
-          @html.select(
-            id="quick-topology",
-            disabled=form_locked,
-            on_change=text_command(emit, value => QuickTopologyChanged(value)),
-            [
-              for choice in [SingleMachine, Cx7Pair] => {
-                @html.option(
-                  value=choice.storage_value(),
-                  selected=choice == state.quick_topology,
-                  choice.label(state.locale),
-                )
-              }
-            ],
-          ),
-          @html.p(
-            class="field-help",
-            localized(
-              state.locale,
-              "CX7 pairs require verified fabric links, a multi-node runtime, and an eligible placement policy.",
-              "CX7 双机对需要已验证互联、支持多机的运行时及匹配的放置策略。",
-            ),
-          ),
-        ]),
-        @html.div(class="fixed-capacity", [
-          @html.div(
-            class="fixed-capacity-mark",
-            if state.quick_topology == Cx7Pair {
-              "2"
-            } else {
-              "1"
-            },
-          ),
-          @html.div([
-            @html.strong(
-              if state.quick_topology == Cx7Pair {
-                localized(
-                  state.locale,
-                  "One service · one validated CX7 pair",
-                  "一个服务 · 一个已验证的 CX7 对",
-                )
-              } else {
-                localized(
-                  state.locale,
-                  "One service · one assigned machine",
-                  "一个服务 · 一台分配机器",
-                )
-              },
-            ),
-          ]),
-        ]),
-        if state.quick_topology == SingleMachine {
+      @html.details(class="ln-advanced", [
+        @html.summary(
+          attrs=pool_summary_attrs(state, emit),
+          placement_summary(state),
+        ),
+        @html.div(class="ln-advanced-content", [
           @html.div(class="field-group", [
             @html.label(
-              for_="quick-node",
-              localized(state.locale, "Public machine", "公共机器"),
+              for_="quick-topology",
+              localized(state.locale, "Topology", "拓扑"),
             ),
             @html.select(
-              id="quick-node",
+              id="quick-topology",
               disabled=form_locked,
-              on_change=text_command(emit, value => QuickNodeChanged(value)),
+              on_change=text_command(emit, value => QuickTopologyChanged(value)),
               [
-                @html.option(
-                  value="",
-                  selected=state.quick_node_id == "",
-                  localized(state.locale, "Automatic", "自动分配"),
-                ),
-                if !state.quick_machine_available() {
+                for choice in [SingleMachine, Cx7Pair] => {
                   @html.option(
-                    value=state.quick_node_id,
-                    selected=true,
-                    disabled=true,
-                    state.quick_node_id,
+                    value=choice.storage_value(),
+                    selected=choice == state.quick_topology,
+                    choice.label(state.locale),
                   )
-                } else {
-                  @html.nothing
-                },
-                ..state.nodes
-                .filter(node => !state.node_ownership.contains(node.node_id))
-                .map(node => {
-                  let label = state.model_pool.view
-                    .bind(pool => {
-                      pool.replicas
-                      .iter()
-                      .find_first(replica => replica.node_id == node.node_id)
-                    })
-                    .bind(replica => replica.display_name)
-                  @html.option(
-                    value=node.node_id,
-                    selected=state.quick_node_id == node.node_id,
-                    label.map_or(node.node_id, name => {
-                      "\{name} · \{node.node_id}"
-                    }),
-                  )
-                }),
+                }
               ],
             ),
-          ])
-        } else {
-          @html.nothing
-        },
-        @html.div(class="field-group", [
-          @html.label(
-            for_="quick-lease-days",
-            localized(state.locale, "Deployment lease", "部署租期"),
-          ),
-          @html.select(
-            id="quick-lease-days",
-            disabled=form_locked,
-            on_change=text_command(emit, value => {
-              QuickLeaseDaysChanged(
-                match value {
-                  "30" => 30
-                  "7" => 7
-                  _ => 1
+            @html.p(
+              class="field-help",
+              localized(
+                state.locale,
+                "CX7 pairs require verified fabric links, a multi-node runtime, and an eligible placement policy.",
+                "CX7 双机对需要已验证互联、支持多机的运行时及匹配的放置策略。",
+              ),
+            ),
+          ]),
+          @html.div(class="fixed-capacity", [
+            @html.div(
+              class="fixed-capacity-mark",
+              if state.quick_topology == Cx7Pair {
+                "2"
+              } else {
+                "1"
+              },
+            ),
+            @html.div([
+              @html.strong(
+                if state.quick_topology == Cx7Pair {
+                  localized(
+                    state.locale,
+                    "One service · one validated CX7 pair",
+                    "一个服务 · 一个已验证的 CX7 对",
+                  )
+                } else {
+                  localized(
+                    state.locale,
+                    "One service · one assigned machine",
+                    "一个服务 · 一台分配机器",
+                  )
                 },
-              )
-            }),
-            [
-              for days in [1, 7, 30] => {
-                @html.option(
-                  value=days.to_string(),
-                  selected=state.quick_lease_days == days,
-                  localized(state.locale, "\{days} days", "\{days} 天"),
+              ),
+            ]),
+          ]),
+          if state.quick_topology == SingleMachine {
+            @html.div(class="field-group", [
+              @html.label(
+                for_="quick-node",
+                localized(state.locale, "Public machine", "公共机器"),
+              ),
+              @html.select(
+                id="quick-node",
+                disabled=form_locked,
+                on_change=text_command(emit, value => QuickNodeChanged(value)),
+                [
+                  @html.option(
+                    value="",
+                    selected=state.quick_node_id == "",
+                    localized(state.locale, "Automatic", "自动分配"),
+                  ),
+                  if state.quick_node_id != "" &&
+                    (
+                      state.node_ownership.contains(state.quick_node_id) ||
+                      !state.nodes.any(n => n.node_id == state.quick_node_id)
+                    ) {
+                    @html.option(
+                      value=state.quick_node_id,
+                      selected=true,
+                      disabled=true,
+                      state.quick_node_id,
+                    )
+                  } else {
+                    @html.nothing
+                  },
+                  ..state.nodes
+                  .filter(node => !state.node_ownership.contains(node.node_id))
+                  .map(node => {
+                    let label = state.model_pool.view
+                      .bind(pool => {
+                        pool.replicas
+                        .iter()
+                        .find_first(replica => replica.node_id == node.node_id)
+                      })
+                      .bind(replica => replica.display_name)
+                    let suffix = if state.cluster_snapshot_stale ||
+                      node.state != Active {
+                      localized(
+                        state.locale,
+                        " · Unavailable",
+                        " · 不可用",
+                      )
+                    } else if state.node_in_use(node.node_id) {
+                      localized(state.locale, " · In use", " · 使用中")
+                    } else {
+                      ""
+                    }
+                    @html.option(
+                      value=node.node_id,
+                      selected=state.quick_node_id == node.node_id,
+                      disabled=suffix != "",
+                      label.map_or(node.node_id, name => {
+                        "\{name} · \{node.node_id}"
+                      }) +
+                      suffix,
+                    )
+                  }),
+                ],
+              ),
+            ])
+          } else {
+            @html.nothing
+          },
+          @html.div(class="field-group", [
+            @html.label(
+              for_="quick-lease-days",
+              localized(state.locale, "Deployment lease", "部署租期"),
+            ),
+            @html.select(
+              id="quick-lease-days",
+              disabled=form_locked,
+              on_change=text_command(emit, value => {
+                QuickLeaseDaysChanged(
+                  match value {
+                    "30" => 30
+                    "7" => 7
+                    _ => 1
+                  },
                 )
-              }
-            ],
-          ),
+              }),
+              [
+                for days in [1, 7, 30] => {
+                  @html.option(
+                    value=days.to_string(),
+                    selected=state.quick_lease_days == days,
+                    localized(state.locale, "\{days} days", "\{days} 天"),
+                  )
+                }
+              ],
+            ),
+          ]),
         ]),
       ]),
     ]),
@@ -10127,10 +10212,44 @@ fn deployments_view(
       if state.operator_focus is (RequestCase(_) | Incident(_)) {
         @html.nothing
       } else {
-        @controls.advanced(
-          localized(state.locale, "Runtime settings", "运行设置"),
-          [model_pool_panel(state, emit)],
-        )
+        @html.details(class="ln-advanced", [
+          @html.summary(
+            attrs=pool_summary_attrs(state, emit),
+            localized(state.locale, "Runtime settings", "运行设置"),
+          ),
+          match state.model_pool.read {
+            Fetching(_) =>
+              @html.p(
+                attrs=@html.Attrs::build().role("status"),
+                localized(
+                  state.locale,
+                  "Loading runtime settings…",
+                  "正在加载运行设置…",
+                ),
+              )
+            Failed =>
+              @html.button(
+                type_="button",
+                on_click=command(emit, ReadModelPool),
+                localized(
+                  state.locale,
+                  "Retry runtime settings",
+                  "重新加载运行设置",
+                ),
+              )
+            NotRequested =>
+              @html.button(
+                type_="button",
+                on_click=command(emit, ReadModelPool),
+                localized(
+                  state.locale,
+                  "Load runtime settings",
+                  "加载运行设置",
+                ),
+              )
+            Ready => model_pool_panel(state, emit)
+          },
+        ])
       },
     ],
   )
@@ -10175,6 +10294,7 @@ fn deployment_item(
   locale : @i18n.Locale,
   deployment : DeploymentRow,
   emit : @rabbita.Emit[ConsoleMessage]?,
+  occupied~ : Bool = false,
   busy~ : Bool = false,
   now_unix_ms~ : Int64 = 0L,
 ) -> @rabbita.Html {
@@ -10293,7 +10413,12 @@ fn deployment_item(
       } else {
         @html.nothing
       },
-      if can_start {
+      if can_start && occupied {
+        @html.span(
+          class="secondary",
+          localized(locale, "Node in use", "节点使用中"),
+        )
+      } else if can_start {
         @html.button(
           type_="button",
           class="primary-button",
@@ -10675,7 +10800,7 @@ fn alerts_window_lower_day(
     Today => Some(today)
     Last7Days => Some(today - 6L)
     Last30Days => Some(today - 29L)
-    AllAlerts => None
+    AllAlerts | Unresolved(_) => None
   }
 }
 
@@ -10687,6 +10812,11 @@ pub fn filter_alerts(
   window : AlertsWindow,
   now_unix_ms : Int64,
 ) -> Array[NotificationRow] {
+  if window is Unresolved(node) {
+    return rows.filter(row => {
+      row.lifecycle != Resolved && (node == "" || row.node_ref == node)
+    })
+  }
   match alerts_window_lower_day(window, now_unix_ms) {
     None => rows.copy()
     Some(lower) =>
@@ -10903,6 +11033,28 @@ fn alerts_view(
 ) -> @rabbita.Html {
   let busy = state.loading || refreshing
   let visible = filter_alerts(state.notifications, window, now_unix_ms)
+  visible.sort_by((a, b) => b.created_unix_ms.compare(a.created_unix_ms))
+  let page = paged_rows(state, AlertEvents, visible, row => {
+    row.node_ref +
+    " " +
+    row.code +
+    " " +
+    alert_code_label(state.locale, row.code) +
+    " " +
+    row.notification_id +
+    " " +
+    row.assigned_to
+  })
+  let choices : Array[AlertsWindow] = [
+    Unresolved(""),
+    Today,
+    Last7Days,
+    Last30Days,
+    AllAlerts,
+  ]
+  if window is Unresolved(node) && node != "" {
+    choices.push(window)
+  }
   let open_count = open_alert_count(visible)
   let deliveries = state.notification_deliveries.unwrap_or([])
   let deliveries_unavailable = state.notification_deliveries is None
@@ -10939,16 +11091,22 @@ fn alerts_view(
     @html.div(class="alerts-window-control", [
       @html.label(
         for_="alerts-window",
-        localized(state.locale, "Time window", "时间范围"),
+        localized(state.locale, "Alert scope", "告警范围"),
       ),
       @html.select(
         id="alerts-window",
         class="alerts-window-select",
         on_change=text_command(emit, value => {
-          AlertsWindowChanged(parse_alerts_window(value))
+          AlertsWindowChanged(
+            if value == "open-node" {
+              window
+            } else {
+              parse_alerts_window(value)
+            },
+          )
         }),
         [
-          for choice in [Today, Last7Days, Last30Days, AllAlerts] => {
+          for choice in choices => {
             @html.option(
               value=choice.storage_value(),
               selected=choice == window,
@@ -10974,7 +11132,22 @@ fn alerts_view(
       ])
     },
     announcement_form(state, emit),
-    if visible.length() == 0 {
+    if visible.length() > 25 ||
+      state.list_pages.get(AlertEvents).map_or(false, p => p.query != "") {
+      list_controls(state, AlertEvents, page, emit)
+    } else {
+      @html.nothing
+    },
+    if visible.is_empty() && window is Unresolved(_) {
+      @html.p(
+        class="empty-state",
+        localized(
+          state.locale,
+          "No unresolved alerts.",
+          "暂无未解决告警。",
+        ),
+      )
+    } else if visible.length() == 0 {
       @html.p(
         class="empty-state",
         localized(
@@ -11008,7 +11181,7 @@ fn alerts_view(
             ]),
           ),
           @html.tbody(
-            alert_rows_by_day(state, emit, visible, now_unix_ms, busy),
+            alert_rows_by_day(state, emit, page.rows, now_unix_ms, busy),
           ),
         ]),
       ])
@@ -11925,6 +12098,18 @@ fn policies_view(
 }
 
 ///|
+fn commerce_scope_hint(state : ConsoleState) -> @rabbita.Html {
+  @html.p(
+    class="empty-state",
+    localized(
+      state.locale,
+      "Set a commercial organization in connection settings, then refresh.",
+      "请在连接设置中填写商业组织，再刷新。",
+    ),
+  )
+}
+
+///|
 fn cost_centers_view(state : ConsoleState) -> @rabbita.Html {
   @html.section(
     attrs=@html.Attrs::build().aria_labelledby("cost-centers-title"),
@@ -11940,14 +12125,18 @@ fn cost_centers_view(state : ConsoleState) -> @rabbita.Html {
             ),
           ),
         ]),
-        @html.span(
-          class="resource-count",
-          localized(
-            state.locale,
-            "\{state.cost_centers.length()} cost centers",
-            "\{state.cost_centers.length()} 个成本中心",
-          ),
-        ),
+        if state.commercial_scope == "" && state.cost_centers.is_empty() {
+          @html.nothing
+        } else {
+          @html.span(
+            class="resource-count",
+            localized(
+              state.locale,
+              "\{state.cost_centers.length()} cost centers",
+              "\{state.cost_centers.length()} 个成本中心",
+            ),
+          )
+        },
       ]),
       if state.cost_centers.length() == 0 {
         @html.nothing
@@ -11957,14 +12146,12 @@ fn cost_centers_view(state : ConsoleState) -> @rabbita.Html {
           [cost_center_hierarchy_graph(state)],
         )
       },
-      if state.cost_centers.length() == 0 {
+      if state.commercial_scope == "" && state.cost_centers.is_empty() {
+        commerce_scope_hint(state)
+      } else if state.cost_centers.is_empty() {
         @html.p(
           class="empty-state",
-          localized(
-            state.locale,
-            "No cost centers are loaded. Create the organization hierarchy through the commercial API, then refresh.",
-            "尚未加载成本中心。请通过商业管理 API 创建组织层级后刷新。",
-          ),
+          localized(state.locale, "No cost centers.", "暂无成本中心。"),
         )
       } else {
         @html.div(
@@ -12075,14 +12262,18 @@ fn agreements_view(
           ),
         ),
       ]),
-      @html.span(
-        class="resource-count",
-        localized(
-          state.locale,
-          "\{state.agreements.length()} agreements",
-          "\{state.agreements.length()} 份协议",
-        ),
-      ),
+      if state.commercial_scope == "" && state.agreements.is_empty() {
+        @html.nothing
+      } else {
+        @html.span(
+          class="resource-count",
+          localized(
+            state.locale,
+            "\{state.agreements.length()} agreements",
+            "\{state.agreements.length()} 份协议",
+          ),
+        )
+      },
     ]),
     if state.agreements.length() == 0 &&
       state.enterprise_lease_requests.length() == 0 {
@@ -12093,14 +12284,12 @@ fn agreements_view(
         [agreement_lifecycle_graph(state)],
       )
     },
-    if state.agreements.length() == 0 {
+    if state.commercial_scope == "" && state.agreements.is_empty() {
+      commerce_scope_hint(state)
+    } else if state.agreements.is_empty() {
       @html.p(
         class="empty-state",
-        localized(
-          state.locale,
-          "No agreement evidence is loaded.",
-          "尚未加载协议证据。",
-        ),
+        localized(state.locale, "No agreements.", "暂无协议。"),
       )
     } else {
       @html.div(class="table-scroll", attrs=table_scroll_attrs(state.locale), [
@@ -12349,7 +12538,7 @@ fn agreements_view(
   ]
   @html.section(
     attrs=@html.Attrs::build().aria_labelledby("agreements-title"),
-    if pending.is_empty() {
+    if pending.is_empty() && state.commercial_scope != "" {
       evidence + queue
     } else {
       queue + evidence
@@ -12373,14 +12562,18 @@ fn qualified_services_view(state : ConsoleState) -> @rabbita.Html {
             ),
           ),
         ]),
-        @html.span(
-          class="resource-count",
-          localized(
-            state.locale,
-            "\{state.qualified_services.length()} adapters",
-            "\{state.qualified_services.length()} 个适配器",
-          ),
-        ),
+        if state.commercial_scope == "" && state.qualified_services.is_empty() {
+          @html.nothing
+        } else {
+          @html.span(
+            class="resource-count",
+            localized(
+              state.locale,
+              "\{state.qualified_services.length()} adapters",
+              "\{state.qualified_services.length()} 个适配器",
+            ),
+          )
+        },
       ]),
       if state.qualified_services.any(service => service.provider == "LunaFide") {
         @html.p(
@@ -12394,13 +12587,15 @@ fn qualified_services_view(state : ConsoleState) -> @rabbita.Html {
       } else {
         @html.nothing
       },
-      if state.qualified_services.length() == 0 {
+      if state.commercial_scope == "" && state.qualified_services.is_empty() {
+        commerce_scope_hint(state)
+      } else if state.qualified_services.is_empty() {
         @html.p(
           class="empty-state",
           localized(
             state.locale,
-            "No provider adapters are loaded.",
-            "尚未加载供应商适配器。",
+            "No service adapters.",
+            "暂无服务适配器。",
           ),
         )
       } else {
@@ -13744,7 +13939,7 @@ fn console_view(
           ]),
           @html.button(
             type_="button",
-            on_click=command(emit, Navigate(Alerts)),
+            on_click=command(emit, ReviewOpenAlerts("")),
             class=if state.cluster_snapshot_stale ||
               state.overview.total_nodes == 0 {
               "alert-summary awaiting-telemetry"
@@ -13786,7 +13981,7 @@ fn console_view(
             @html.button(
               type_="button",
               class="alert-summary has-alerts",
-              on_click=command(emit, Navigate(Alerts)),
+              on_click=command(emit, ReviewOpenAlerts(gpu.node_ref)),
               alert_code_label(state.locale, gpu.code) +
               " · " +
               gpu.node_ref +

@@ -349,14 +349,14 @@ fn fleet_node_card(
       @html.button(
         type_="button",
         class="quiet-button",
-        on_click=command(emit, Navigate(Nodes)),
+        on_click=command(emit, InspectNode(node.node_id)),
         localized(state.locale, "Inspect node evidence", "查看节点证据"),
       ),
       if open_alerts > 0 {
         @html.button(
           type_="button",
           class="quiet-button",
-          on_click=command(emit, Navigate(Alerts)),
+          on_click=command(emit, ReviewOpenAlerts(node.node_id)),
           localized(state.locale, "Review alerts", "查看告警"),
         )
       } else {

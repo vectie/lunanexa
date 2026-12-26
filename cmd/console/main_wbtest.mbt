@@ -1509,13 +1509,13 @@ test "cluster poll refreshes nodes only for the live generation" {
   ]
   let (stale, _) = update_live(
     model,
-    Outcome(ClusterPolled(2L, polled, [], node_observation_fixture([]), None)),
+    Outcome(ClusterPolled(2L, polled, [], node_observation_fixture([]))),
     emit,
   )
   assert_true(stale == model)
   let (current, _) = update_live(
     model,
-    Outcome(ClusterPolled(3L, polled, [], node_observation_fixture([]), None)),
+    Outcome(ClusterPolled(3L, polled, [], node_observation_fixture([]))),
     emit,
   )
   assert_eq(current.console.nodes.length(), 2)
@@ -2055,13 +2055,12 @@ test "page-scoped reads map routes to groups and load each group once" {
     "/v1/model-sources/modelscope/imports",
   ])
   assert_eq(console_read_group_paths(AccessReads, ""), [
-    "/v1/accounts/trial-summary", "/v1/accounts/event-trials", "/v1/exclusive-node-leases",
-    "/v1/commercial/organizations/pending", "/v1/onboarding/access-packages/options",
+    "/v1/accounts/trial-summary", "/v1/exclusive-node-leases", "/v1/commercial/organizations/pending",
+    "/v1/onboarding/access-packages/options",
   ])
   assert_eq(console_read_group_paths(AuditReads, ""), [])
   assert_eq(console_read_group_paths(DeploymentReads, ""), [
-    "/v1/assignments", "/v1/service-deployments", "/v1/model-services", "/v1/model-pool",
-    @operator_read.node_observations_path,
+    "/v1/assignments", "/v1/service-deployments", "/v1/model-services", @operator_read.node_observations_path,
   ])
   // The commerce loader reads the production-readiness projection alongside
   // the snapshot, so the operator's offline-commerce route shows what is
@@ -2515,7 +2514,6 @@ test "the deployment group replaces the deployment rows and their operations" {
     updated_unix_ms: 2000L,
   }
   let payload : DeploymentReadPayload = {
-    model_pool: None,
     deployments: [
       {
         assignment_id: "service-1-r1",
@@ -2602,7 +2600,6 @@ test "the access group replaces only the account and workspace rows" {
     pages: [],
     people: None,
     access_organizations: [],
-    event_trials: Some([]),
     pending_organizations: [],
     accounts: [
       {
@@ -3473,4 +3470,42 @@ async test "page reads begin together, deduplicate per load and cannot leak to a
   assert_eq(second.read("/a"), "3")
   assert_eq(first.read("/a"), "1")
   assert_eq(first.read("/b"), "2")
+}
+
+///|
+test "alert handoff preserves the indicated node, includes old incidents and clears paging" {
+  let rows = [
+    alerts_window_test_row("old", 1786752000000L, Acknowledged),
+    {
+      ..alerts_window_test_row("elsewhere", alerts_window_now_ms, Unread),
+      node_ref: "node-2",
+    },
+    alerts_window_test_row("closed", alerts_window_now_ms, Resolved),
+  ]
+  let base = deferred_read_test_model(Overview)
+  let model = {
+    ..base,
+    console: {
+      ..base.console,
+      notifications: rows,
+      list_pages: Map([(AlertEvents, { page: 4, query: "elsewhere", })]),
+    },
+  }
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let (scoped, _) = update_live(
+    model,
+    Console(ReviewOpenAlerts("node-1")),
+    emit,
+  )
+  assert_true(scoped.console.route == Alerts)
+  assert_false(scoped.console.list_pages.contains(AlertEvents))
+  assert_true(
+    @ui.filter_alerts(rows, scoped.alerts_window, alerts_window_now_ms) ==
+    [rows[0]],
+  )
+  let (all, _) = update_live(scoped, Console(Navigate(Alerts)), emit)
+  assert_true(
+    @ui.filter_alerts(rows, all.alerts_window, alerts_window_now_ms) ==
+    [rows[0], rows[1]],
+  )
 }

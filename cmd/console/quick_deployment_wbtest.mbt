@@ -332,11 +332,7 @@ test "a deferred catalog read begun before the deployment cannot erase a verifie
       model.console.locale,
       DeploymentReads,
       stale_id,
-      GroupDeployment({
-        model_pool: None,
-        deployments: [],
-        service_deployments: [],
-      }),
+      GroupDeployment({ deployments: [], service_deployments: [], }),
     ),
   )
   assert_true(update_live(returned, late, emit).0 == returned)

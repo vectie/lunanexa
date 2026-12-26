@@ -158,9 +158,10 @@ fn model_service_change(
     model.console.deployments.any(row => {
       row.assignment_id == assignment_id &&
       (if start {
-        row.can_start(now_unix_ms~)
+        model.console.deployment_access(row).can_start(now_unix_ms~) &&
+        !model.console.another_service_active(row)
       } else {
-        row.can_stop(now_unix_ms~)
+        model.console.deployment_access(row).can_stop(now_unix_ms~)
       })
     }) else {
     return (model, @rabbita.none)

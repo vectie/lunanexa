@@ -585,8 +585,8 @@ fn console_read_group_paths(
     /// read by `Users` and `Leases` and by nothing else.
     AccessReads =>
       [
-        "/v1/accounts/trial-summary", "/v1/accounts/event-trials", "/v1/exclusive-node-leases",
-        "/v1/commercial/organizations/pending", "/v1/onboarding/access-packages/options",
+        "/v1/accounts/trial-summary", "/v1/exclusive-node-leases", "/v1/commercial/organizations/pending",
+        "/v1/onboarding/access-packages/options",
       ]
     /// Desired assignments and service deployments are read by `Deployments`
     /// and `Catalog` and by nothing else. Assignments are the only source of
@@ -596,7 +596,6 @@ fn console_read_group_paths(
         "/v1/assignments",
         SERVICE_DEPLOYMENTS_PATH,
         "/v1/model-services",
-        "/v1/model-pool",
         @operator_read.node_observations_path,
       ]
     // Offer reads are bounded and explicitly bypass the prefetch cache.
@@ -1347,6 +1346,7 @@ async fn load_console(
     navigation_open: false,
     operator_focus: Browse,
     issue_lookup: "",
+    queue_read: None,
     overview: {
       active_nodes,
       total_nodes: nodes.length(),
@@ -1455,6 +1455,7 @@ async fn load_console(
     exclusive_node_leases: [],
     resource_delivery: @ui.default_resource_delivery_panel(),
     access_package_context: None,
+    commercial_scope: commercial_organization,
     cost_centers: [],
     agreements: [],
     enterprise_lease_requests: [],
@@ -1673,7 +1674,6 @@ priv struct AccessReadPayload {
   accounts : Array[@ui.AccountView]
   pending_organizations : Array[@ui.PendingOrganizationRow]
   trial_summary : @ui.TrialSummary?
-  event_trials : Array[@event_trial.View]?
   access_packages : Array[@ui.AccessPackageView]
   users : Array[@ui.UserAccessRow]
   access_grants : Array[@ui.AccessGrantRow]
@@ -1688,7 +1688,6 @@ priv struct AccessReadPayload {
 /// compares the assignment with the controller's current node observations,
 /// so the loader reads them again when the group is opened or refreshed.
 priv struct DeploymentReadPayload {
-  model_pool : @ui.ModelPoolView?
   deployments : Array[@ui.DeploymentRow]
   service_deployments : Array[@deployment.DeploymentOperation]
 }
@@ -1839,11 +1838,6 @@ async fn load_console_access_reads(
   ) catch {
     _ => None
   }
-  let event_trials : Array[@event_trial.View]? = Some(
-    @json.from_json(parse_console_json(reads.read("/v1/accounts/event-trials"))),
-  ) catch {
-    _ => None
-  }
   let exclusive_leases : Array[@nodelease.ExclusiveNodeLease] = @json.from_json(
     parse_console_json(reads.read("/v1/exclusive-node-leases")),
   )
@@ -1870,7 +1864,6 @@ async fn load_console_access_reads(
     access_packages: [],
     pending_organizations,
     trial_summary,
-    event_trials,
     access_organizations,
     compute_leases: context.leases.map(lease => {
       lease_id: lease.lease_id,
@@ -1916,13 +1909,6 @@ async fn load_console_deployment_reads(
   )
   let services = load_model_service_rows(endpoint, token, reads~)
   {
-    model_pool: Some(
-      @ui.decode_model_pool_view(
-        parse_console_json(reads.read("/v1/model-pool")),
-      ),
-    ) catch {
-      _ => None
-    },
     deployments: services +
     [
       for assignment in assignments if assignment.runtime.name !=
@@ -2444,7 +2430,6 @@ fn merge_console_group_read(
         },
         pending_organizations: payload.pending_organizations,
         trial_summary: payload.trial_summary,
-        event_trial: { ..current.event_trial, events: payload.event_trials, },
         access_packages: if payload.pages.is_empty() {
           payload.access_packages
         } else {
@@ -2471,7 +2456,6 @@ fn merge_console_group_read(
     GroupDeployment(payload) =>
       {
         ..current,
-        model_pool: { ..current.model_pool, view: payload.model_pool, },
         deployments: payload.deployments,
         service_deployments: payload.service_deployments,
         quick_deployment_check: match current.quick_deployment_check {
@@ -2576,8 +2560,8 @@ priv enum LoadOutcome {
     Array[@ui.NodeRow],
     Array[@ui.StorageNodeRow],
     @operator_read.NodeObservationSnapshot,
-    @ui.InferenceQueue?,
   )
+  OverviewQueueLoaded(String, @ui.InferenceQueue?)
   ClusterPollFailed(Int64, Bool)
   OperatorAlertsPolled(Int64, String, Array[@ui.NotificationRow]?)
   DeferredReadLoaded(@i18n.Locale, ConsoleReadGroup, String, ConsoleGroupRead)
@@ -2592,6 +2576,8 @@ priv enum LoadOutcome {
   EnterpriseLeaseReviewChecked(String, String, EnterpriseLeaseReviewResult)
   QuickDeploymentChecked(String, String, QuickDeploymentResult)
   AccountChangeChecked(String, AccountChangeResult)
+  EventTrialsRead(String, Result[Array[@event_trial.View], Bool])
+  ModelPoolRead(String, Result[@ui.ModelPoolView, Bool])
   ModelServiceUpdated(String, ModelServiceUpdate)
   HostedApiOfferStateChanged(String, HostedApiOfferUpdate)
   ModelAdopted(@i18n.Locale, String, String)
@@ -2817,8 +2803,8 @@ fn merge_loaded_console(
     notification_deliveries: loaded.notification_deliveries,
     accounts: current.accounts,
     trial_summary: current.trial_summary,
-    event_trial: current.event_trial,
-    model_pool: current.model_pool,
+    event_trial: { ..current.event_trial, events: None, read: NotRequested, },
+    model_pool: { ..current.model_pool, view: None, read: NotRequested, },
     access_packages: current.access_packages,
     registered_access_account: current.registered_access_account,
     access_record_account: current.access_record_account,
@@ -4333,6 +4319,27 @@ fn cluster_poll_request_command(
 }
 
 ///|
+fn read_overview_queue(
+  model : AppModel,
+  emit : @rabbita.Emit[AppMessage],
+) -> (AppModel, @rabbita.Cmd) {
+  guard !model.demo_mode &&
+    model.console.operator_authenticated &&
+    model.console.route == Overview &&
+    model.console.queue_read is None else {
+    return (model, @rabbita.none)
+  }
+  let id = random_identifier("overview-queue")
+  let next = { ..model, console: { ..model.console, queue_read: Some(id), }, }
+  (
+    next,
+    @rabbita.perform(value => emit(Outcome(OverviewQueueLoaded(id, value))), async fn() noraise {
+      read_inference_queue(Overview, model.endpoint, model.credential)
+    }),
+  )
+}
+
+///|
 async fn read_cluster_poll(
   model : AppModel,
   generation : Int64,
@@ -4356,17 +4363,7 @@ async fn read_cluster_poll(
       model.console.nodes,
       build_node_rows(observations, telemetry, None, model.console.locale),
     )
-    ClusterPolled(
-      generation,
-      nodes,
-      storage_nodes,
-      observations,
-      read_inference_queue(
-        model.console.route,
-        model.endpoint,
-        model.credential,
-      ),
-    )
+    ClusterPolled(generation, nodes, storage_nodes, observations)
   } catch {
     error => ClusterPollFailed(generation, http_status_is(error, 401))
   }
@@ -4416,6 +4413,17 @@ fn operator_access_denied_notice(locale : @i18n.Locale) -> String {
     locale, "Your identity was verified, but this account has no platform operator permission. Company administrator permission is separate. Open the customer portal, or sign in with a platform operator account.",
     "身份验证已通过，但此账户没有平台运维权限。企业管理员不等于平台管理员。请前往用户端，或使用有运维权限的账户登录。",
   )
+}
+
+///|
+fn scoped_alerts(model : AppModel, window : @ui.AlertsWindow) -> AppModel {
+  let pages = model.console.list_pages.copy()
+  pages.remove(AlertEvents)
+  {
+    ..model,
+    alerts_window: window,
+    console: { ..model.console, list_pages: pages, },
+  }
 }
 
 ///|
@@ -4888,6 +4896,8 @@ fn update_live(
         },
         @rabbita.none,
       )
+    Console(ReadEventTrials) => read_event_trials(model, emit)
+    Console(ReadModelPool) => read_runtime_settings(model, emit)
     Console(ModelPoolAction(action)) => update_model_pool(model, action, emit)
     Console(ModelPoolTuningSelect(key, value)) => {
       let draft = model.console.model_pool.tuning_draft.copy()
@@ -5067,6 +5077,13 @@ fn update_live(
         start.operator_focus,
         emit,
       )
+    }
+    Console(InspectNode(id)) => {
+      guard model.console.nodes.any(node => node.node_id == id) else {
+        return (model, @rabbita.none)
+      }
+      let (next, nav) = enter_task(model, Nodes, NodeEvidence(id), emit)
+      (next, @rabbita.batch([nav, focus_node_evidence()]))
     }
     Console(InspectService(item)) => {
       guard model.console.route == Overview &&
@@ -5591,7 +5608,11 @@ fn update_live(
       (switch_app_locale(model, locale), @rabbita.none)
     }
     Console(AlertsWindowChanged(window)) =>
-      ({ ..model, alerts_window: window, }, @rabbita.none)
+      (scoped_alerts(model, window), @rabbita.none)
+    Console(ReviewOpenAlerts(node)) => {
+      let (target, cmd) = update(model, Console(Navigate(Alerts)), emit)
+      (scoped_alerts(target, Unresolved(node)), cmd)
+    }
     ContractPreviewDue(generation, request) =>
       if generation != model.contract_preview_generation {
         (model, @rabbita.none)
@@ -5627,7 +5648,14 @@ fn update_live(
         !model.console.operator_authenticated {
         (model, @rabbita.none)
       } else {
-        (model, cluster_poll_request_command(model, generation, emit))
+        let (next, queue) = read_overview_queue(model, emit)
+        (
+          next,
+          @rabbita.batch([
+            cluster_poll_request_command(model, generation, emit),
+            queue,
+          ]),
+        )
       }
     Connect => {
       if !commercial_organization_is_valid(model.commercial_organization) {
@@ -6033,15 +6061,26 @@ fn update_live(
       )
       ({ ..model, console, }, @rabbita.none)
     }
-    Outcome(
-      ClusterPolled(
-        generation,
-        nodes,
-        storage_nodes,
-        observations,
-        inference_queue,
-      ),
-    ) =>
+    Outcome(OverviewQueueLoaded(id, value)) => {
+      let state = model.console
+      guard state.operator_authenticated &&
+        state.route == Overview &&
+        state.queue_read == Some(id) else {
+        return (model, @rabbita.none)
+      }
+      (
+        {
+          ..model,
+          console: {
+            ..state,
+            queue_read: None,
+            overview: { ..state.overview, inference_queue: value, },
+          },
+        },
+        @rabbita.none,
+      )
+    }
+    Outcome(ClusterPolled(generation, nodes, storage_nodes, observations)) =>
       if generation != model.cluster_poll_generation ||
         !model.console.operator_authenticated {
         (model, @rabbita.none)
@@ -6059,7 +6098,6 @@ fn update_live(
             ),
             overview: {
               ..model.console.overview,
-              inference_queue,
               active_nodes: nodes.count_if(node => node.state == Active),
               total_nodes: nodes.length(),
             },
@@ -6200,6 +6238,10 @@ fn update_live(
           console: merge_console_group_read(model.console, read),
         }
         match read {
+          GroupAccess(_) if next.console.route == Users &&
+            next.console.event_trial.editing &&
+            next.console.event_trial.read is NotRequested =>
+            read_event_trials(next, emit)
           GroupContracts(_) =>
             if next.console.route == ContractDocuments {
               // The preview that navigating to this page schedules needs the
@@ -6242,6 +6284,36 @@ fn update_live(
       let groups = model.console_read_groups.copy()
       groups.remove(group)
       ({ ..model, console_read_groups: groups, }, @rabbita.none)
+    }
+    Outcome(EventTrialsRead(id, result)) => {
+      let panel = model.console.event_trial
+      guard model.console.operator_authenticated && panel.read == Fetching(id) else {
+        return (model, @rabbita.none)
+      }
+      let events = match result {
+        Ok(items) => { ..panel, events: Some(items), read: Ready, }
+        Err(true) => return (console_session_lost(model), @rabbita.none)
+        Err(false) => { ..panel, events: None, read: Failed, }
+      }
+      (
+        { ..model, console: { ..model.console, event_trial: events, }, },
+        @rabbita.none,
+      )
+    }
+    Outcome(ModelPoolRead(id, result)) => {
+      let panel = model.console.model_pool
+      guard model.console.operator_authenticated && panel.read == Fetching(id) else {
+        return (model, @rabbita.none)
+      }
+      let pool = match result {
+        Ok(view) => { ..panel, view: Some(view), read: Ready, }
+        Err(true) => return (console_session_lost(model), @rabbita.none)
+        Err(false) => { ..panel, view: None, read: Failed, }
+      }
+      (
+        { ..model, console: { ..model.console, model_pool: pool, }, },
+        @rabbita.none,
+      )
     }
     Outcome(ModelServiceUpdated(read_id, result)) =>
       apply_model_service_status(model, read_id, result, emit)
@@ -6756,6 +6828,13 @@ fn update_live(
         @rabbita.none,
       )
     Console(Navigate(route)) => {
+      let model = if route == Alerts &&
+        model.alerts_window is Unresolved(node) &&
+        node != "" {
+        scoped_alerts(model, Unresolved(""))
+      } else {
+        model
+      }
       scroll_console_top()
       let console = dismiss_membership_review(model.console)
       let documents = if route != model.console.route {
@@ -6810,7 +6889,30 @@ fn update_live(
       } else {
         (previewed, @rabbita.none)
       }
-      (resumed, @rabbita.batch([route_reads, preview, resources, progress]))
+      let (resumed, queue) = if route != Overview &&
+        model.console.route == Overview &&
+        !model.demo_mode {
+        let state = resumed.console
+        (
+          {
+            ..resumed,
+            console: {
+              ..state,
+              queue_read: None,
+              overview: { ..state.overview, inference_queue: None, },
+            },
+          },
+          @rabbita.none,
+        )
+      } else if route == Overview && model.console.route != Overview {
+        read_overview_queue(resumed, emit)
+      } else {
+        (resumed, @rabbita.none)
+      }
+      (
+        resumed,
+        @rabbita.batch([route_reads, preview, resources, progress, queue]),
+      )
     }
     Console(BeginDrain(node_id)) =>
       (
@@ -6866,12 +6968,14 @@ fn update_live(
       )
     Console(BeginStopDeployment(assignment_id)) => {
       if !model.demo_mode &&
-        assignment_id.has_prefix("service:") &&
         (
+          model.console.route != Deployments ||
           model.console_read_groups.get(DeploymentReads) != Some(ReadReady) ||
           !model.console.deployments.any(row => {
             row.assignment_id == assignment_id &&
-            row.can_stop(now_unix_ms=current_unix_ms())
+            model.console
+            .deployment_access(row)
+            .can_stop(now_unix_ms=current_unix_ms())
           })
         ) {
         return (model, @rabbita.none)
@@ -8848,13 +8952,23 @@ fn update_live(
       ({ ..model, console: { ..model.console, loading: true, }, }, cmd)
     }
     Console(ConfirmAction(StopDeployment(assignment_id))) => {
+      guard model.console.confirmation.map_or(false, value => {
+        value.action == StopDeployment(assignment_id)
+      }) else {
+        return (model, @rabbita.none)
+      }
       if assignment_id.has_prefix("service:") {
-        guard model.console.confirmation.map_or(false, value => {
-          value.action == StopDeployment(assignment_id)
-        }) else {
-          return (model, @rabbita.none)
-        }
         return model_service_change(model, assignment_id, false, emit)
+      }
+      guard model.console.route == Deployments &&
+        model.console_read_groups.get(DeploymentReads) == Some(ReadReady) &&
+        model.console.deployments.any(row => {
+          row.assignment_id == assignment_id &&
+          model.console
+          .deployment_access(row)
+          .can_stop(now_unix_ms=current_unix_ms())
+        }) else {
+        return (model, @rabbita.none)
       }
       let cmd = @rabbita.perform(outcome => emit(Outcome(outcome)), async fn() noraise {
         try
@@ -9800,6 +9914,7 @@ fn update(
       | Console(IssueLookupChanged(_))
       | Console(FindIssue)
       | Console(OpenDeployment(_))
+      | Console(InspectNode(_))
       | Console(InspectService(_))
       | Console(InspectReceipt(_))
       | Console(CapacityPlanner(_))
@@ -9807,6 +9922,7 @@ fn update(
       | Console(OpenAccessStep(_, _, _))
       | Console(ClearAccessContext)
       | Console(AlertsWindowChanged(_))
+      | Console(ReviewOpenAlerts(_))
       | Console(QuickDeploymentIdChanged(_))
       | Console(QuickTemplateChanged(_))
       | Console(QuickTopologyChanged(_))
@@ -10345,6 +10461,7 @@ fn app_view(
     @ui.interactive_view(
       {
         ..focused_console(model.console),
+        commercial_scope: model.commercial_organization,
         event_trial: {
           ..model.console.event_trial,
           public_origin: console_page_origin(),

@@ -5,6 +5,7 @@ pub(all) enum OperatorList {
   WorkspaceProfiles
   AccessGrants
   AccessRecords
+  AlertEvents
   AuditEvents
   RequestReceipts
   ModelRegistry
@@ -97,6 +98,7 @@ pub fn OperatorList::read_key(self : OperatorList) -> String {
     WorkspaceProfiles => "workspace-profiles"
     AccessGrants => "access-grants"
     AccessRecords => "access-records"
+    AlertEvents => "alert-events"
     AuditEvents => "audit-events"
     RequestReceipts => "request-receipts"
     ModelRegistry => "model-registry"
@@ -113,6 +115,7 @@ fn list_label(locale : @i18n.Locale, kind : OperatorList) -> String {
       localized(locale, "Workspace profiles", "工作区档案")
     AccessGrants => localized(locale, "Access grants", "访问授权")
     AccessRecords => localized(locale, "Company access", "企业权限")
+    AlertEvents => localized(locale, "Alerts", "告警")
     AuditEvents => localized(locale, "Audit events", "审计事件")
     RequestReceipts =>
       localized(

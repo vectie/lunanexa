@@ -30,7 +30,7 @@ test "two-machine controls exclude parked replicas and keep unapplied scope expl
     ),
     "benchmark": [],
   })
-  let panel = { ..empty_model_pool_panel(), view: Some(pool), }
+  let panel = { ..empty_model_pool_panel(), read: Ready, view: Some(pool), }
   assert_eq(pool_scope_nodes(panel, pool), ["node-0", "node-1"])
   let state = { ..demo_state(), route: Deployments, model_pool: panel, }
   let html = render(state)

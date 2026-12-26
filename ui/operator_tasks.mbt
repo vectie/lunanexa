@@ -5,6 +5,7 @@ pub(all) enum OperatorFocus {
   Browse
   DeployFromLibrary(ModelRow)
   DeployFromServices
+  NodeEvidence(String)
   Incident(ServiceAllocation)
   RequestCase(RequestDetail)
 }
@@ -83,6 +84,7 @@ fn task_header(
     DeployFromServices => (Deployments, "")
     DeployFromLibrary(model) =>
       (Models, model.model_id + " · " + model.version)
+    NodeEvidence(node) => (Overview, node)
     Incident(item) => (Overview, item.model + " · " + item.node)
     RequestCase(detail) =>
       (Requests, detail.model_selector + " · " + detail.receipt)
@@ -104,13 +106,21 @@ fn task_header(
 }
 
 ///|
+fn evidence_node(state : ConsoleState) -> String? {
+  match state.operator_focus {
+    NodeEvidence(id) => Some(id)
+    Incident(item) => Some(item.node)
+    _ => None
+  }
+}
+
+///|
 fn incident_first(state : ConsoleState) -> Array[NodeRow] {
-  guard state.operator_focus is Incident(item) &&
-    state.nodes.iter().find_first(row => row.node_id == item.node)
-    is Some(target) else {
+  guard evidence_node(state) is Some(id) &&
+    state.nodes.iter().find_first(row => row.node_id == id) is Some(target) else {
     return state.nodes
   }
-  [target, ..state.nodes.filter(row => row.node_id != item.node)]
+  [target, ..state.nodes.filter(row => row.node_id != id)]
 }
 
 ///|
@@ -119,7 +129,11 @@ fn ConsoleState::quick_machine_available(self : ConsoleState) -> Bool {
   (
     self.quick_topology == SingleMachine &&
     !self.node_ownership.contains(self.quick_node_id) &&
-    self.nodes.any(node => node.node_id == self.quick_node_id)
+    !self.cluster_snapshot_stale &&
+    !self.node_in_use(self.quick_node_id) &&
+    self.nodes.any(node => {
+      node.node_id == self.quick_node_id && node.state == Active
+    })
   )
 }
 

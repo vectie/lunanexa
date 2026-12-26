@@ -66,8 +66,8 @@ fn company_service_detail(
                   )
                 None =>
                   copy(
-                    locale, "Start this model service on its allocated resources?",
-                    "确认使用已分配资源启动此模型服务？",
+                    locale, "Check the allocated GPUs and start the service? A GPU in exclusive use will block startup.",
+                    "确认检查已分配的 GPU 并启动服务？若有 GPU 被其他服务独占，本次不会启动。",
                   )
               },
             ),

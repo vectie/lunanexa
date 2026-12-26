@@ -261,13 +261,13 @@ fn company_model_action_observation(
         service.model_alias == expected
       }) &&
       (match service.transition {
-        Some(transition) =>
+        Some(transition) if transition.is_active(current_unix_ms()) =>
           if failure.expected_state == "Running" {
             transition.kind == Starting
           } else {
             transition.kind == Stopping
           }
-        None => service.state == failure.expected_state
+        _ => service.state == failure.expected_state
       })
     }) {
     return (services, None)
@@ -288,6 +288,15 @@ fn company_model_action_observation(
       locale, "The service changed. Review the current model before restoring.",
       "服务已更新，请核对当前模型后重新确认。",
     )
+  } else if observed &&
+    failure.kind == Unconfirmed &&
+    failure.expected_state == "Running" &&
+    failure.expected_model is None &&
+    services.any(s => s.service_id == failure.service_id && s.state == "Stopped") {
+    portal_copy(
+      locale, "Startup is unconfirmed. Refresh the status and check that the allocated GPUs are free before retrying.",
+      "暂未确认启动成功。请刷新状态，确认已分配的 GPU 空闲后再试。",
+    )
   } else if failure.kind == Unconfirmed || !observed {
     portal_copy(
       locale, "The model service action could not be confirmed. Refresh its status before retrying.",
@@ -297,11 +306,6 @@ fn company_model_action_observation(
     portal_copy(
       locale, "The selected model service is unavailable to this account. Check company permissions.",
       "当前账户无法操作所选模型服务，请检查企业权限。",
-    )
-  } else if !observed {
-    portal_copy(
-      locale, "The model service action was rejected. Refresh to check its status.",
-      "模型服务启停请求已被拒绝，请刷新查看状态。",
     )
   } else {
     portal_copy(

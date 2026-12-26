@@ -36,3 +36,34 @@ test "event form uses Beijing time independently of browser timezone" {
   assert_eq(ongoing.expires_unix_ms, 0L)
   assert_eq(ongoing.grant_expires(1000L), 604801000L)
 }
+
+///|
+test "event policy sampling cannot stall account or lease reads" {
+  assert_false(
+    console_read_group_paths(AccessReads, "").contains(
+      "/v1/accounts/event-trials",
+    ),
+  )
+  let emit : @rabbita.Emit[AppMessage] = Emit(_ => @rabbita.none)
+  let lease = deferred_read_test_model(Leases)
+  let (ignored, _) = update_live(lease, Console(ReadEventTrials), emit)
+  assert_true(ignored == lease)
+  let model = deferred_read_test_model(Users)
+  let (fetching, _) = update_live(model, Console(ReadEventTrials), emit)
+  guard fetching.console.event_trial.read is Fetching(id) else {
+    fail("missing event read")
+  }
+  let (stale, _) = update_live(
+    fetching,
+    Outcome(EventTrialsRead("prior", Err(true))),
+    emit,
+  )
+  assert_true(stale == fetching)
+  let (loaded, _) = update_live(
+    fetching,
+    Outcome(EventTrialsRead(id, Ok([]))),
+    emit,
+  )
+  assert_true(loaded.console.event_trial.events == Some([]))
+  assert_true(loaded.console_read_groups == model.console_read_groups)
+}

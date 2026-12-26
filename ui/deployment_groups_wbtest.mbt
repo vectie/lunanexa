@@ -42,7 +42,7 @@ test "pool picker groups only available models by family and numeric generation"
   let html = render({
     ..demo_state(),
     route: Deployments,
-    model_pool: { ..empty_model_pool_panel(), view: Some(pool), },
+    model_pool: { ..empty_model_pool_panel(), read: Ready, view: Some(pool), },
   })
   assert_true(html.contains("<optgroup label=\"Qwen 3.8\">"))
   assert_true(

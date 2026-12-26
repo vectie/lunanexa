@@ -162,3 +162,53 @@ test "node incident puts the selected machine first without hiding cluster peers
   assert_eq(incident_first(state).length(), base.nodes.length())
   assert_eq(incident_first(state)[1], base.nodes[0])
 }
+
+///|
+test "evidence handoff expands the matching machine and retains peers" {
+  let state = demo_state()
+  let target = state.nodes[1]
+  let selected = {
+    ..state,
+    route: Nodes,
+    operator_focus: NodeEvidence(target.node_id),
+  }
+  assert_eq(incident_first(selected)[0], target)
+  let html = render(selected)
+  assert_true(html.contains("node-record node-focus"))
+  assert_true(html.contains(state.nodes[0].node_id))
+  assert_false(
+    render({ ..selected, operator_focus: Browse, }).contains(
+      "node-record node-focus",
+    ),
+  )
+}
+
+///|
+test "public placement rejects active services and stale or offline nodes" {
+  let base = demo_state()
+  let node = base.nodes[0]
+  let task = {
+    ..base,
+    route: Catalog,
+    quick_template: "text-small@v1",
+    quick_node_id: node.node_id,
+  }
+  assert_true(quick_deployment_can_submit(task))
+  let service = {
+    ..base.deployments[0],
+    node_id: "other · " + node.node_id,
+    observed: Ready,
+  }
+  let busy = { ..task, deployments: [service], }
+  assert_false(quick_deployment_can_submit(busy))
+  assert_true(render(busy).contains(" · In use"))
+  assert_false(
+    quick_deployment_can_submit({ ..task, cluster_snapshot_stale: true, }),
+  )
+  assert_false(
+    quick_deployment_can_submit({
+      ..task,
+      nodes: [{ ..node, state: Unreachable, }],
+    }),
+  )
+}

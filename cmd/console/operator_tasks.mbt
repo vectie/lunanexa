@@ -117,3 +117,24 @@ fn focused_console(state : @ui.ConsoleState) -> @ui.ConsoleState {
     _ => state
   }
 }
+
+///|
+/// Keep topology first in the node inventory. An explicit evidence handoff
+/// brings the expanded record into view after the normal route scroll.
+fn focus_node_evidence() -> @rabbita.Cmd {
+  @render_cmd.custom_cmd(kind=AfterRender, _ => {
+    @web.attempt(() => {
+      let summary = @web.query(".node-focus[open] > summary")
+      if @web.exists(summary) {
+        @web.invoke(summary, "focus", [
+          @web.obj({ "preventScroll": @web.value(true) }),
+        ])
+        @web.invoke(summary, "scrollIntoView", [
+          @web.obj({ "block": @web.value("center") }),
+        ])
+      }
+      summary
+    })
+    |> ignore
+  })
+}

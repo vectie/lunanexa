@@ -87,6 +87,23 @@ test "a lost or conflicting model action blocks only its service until a fresh o
   )
   assert_true(observed == [accepted, other])
   assert_true(notice is None)
+  let expired = {
+    ..accepted,
+    transition: Some({
+      kind: Starting,
+      deadline_unix_ms: current_unix_ms() - 1L,
+    }),
+  }
+  let (uncertain, retry) = company_model_action_observation(
+    [expired, other],
+    start,
+    true,
+    English,
+  )
+  assert_true(retry.unwrap().contains("allocated GPUs"))
+  assert_false(uncertain[0].can_stop)
+  assert_eq(uncertain[0].state, "Unavailable")
+  assert_true(uncertain[1] == other)
 }
 
 ///|

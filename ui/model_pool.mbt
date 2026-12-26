@@ -114,6 +114,7 @@ pub fn decode_model_pool_view(value : Json) -> ModelPoolView raise {
 ///|
 #derive(Eq)
 pub(all) struct ModelPoolPanel {
+  read : PanelReadState
   tuning_draft : Map[String, String]
   view : ModelPoolView?
   model : String
@@ -125,7 +126,13 @@ pub extend ModelPoolPanel with Eq::{equal, not_equal}
 
 ///|
 pub fn empty_model_pool_panel() -> ModelPoolPanel {
-  { view: None, model: "", speculative_tokens: "", tuning_draft: {}, }
+  {
+    read: NotRequested,
+    view: None,
+    model: "",
+    speculative_tokens: "",
+    tuning_draft: {},
+  }
 }
 
 ///|
@@ -746,4 +753,20 @@ fn model_benchmark_panel(
       "端到端从发起请求计时至流完整结束；解码速度只计算首个到最后一个 token。收尾是最后一个 token 至 [DONE]。均用模型 usage 的 token 数，不以流式消息条数代替。刷新就绪状态可查看最新结果。",
     ),
   ])
+}
+
+///|
+/// Placement can immediately offer the registered IDs. Display names are
+/// optional and may arrive later, without delaying the form.
+fn pool_summary_attrs(
+  state : ConsoleState,
+  emit : @rabbita.Emit[ConsoleMessage]?,
+) -> @html.Attrs {
+  @html.Attrs::build().on_click(_ => {
+    if state.model_pool.read is NotRequested {
+      command(emit, ReadModelPool)
+    } else {
+      @rabbita.none
+    }
+  })
 }

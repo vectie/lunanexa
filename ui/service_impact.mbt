@@ -159,7 +159,14 @@ fn overview_work(
       @html.button(
         type_="button",
         class="quiet-button",
-        on_click=command(emit, Navigate(route)),
+        on_click=command(
+          emit,
+          if route == Alerts {
+            ReviewOpenAlerts("")
+          } else {
+            Navigate(route)
+          },
+        ),
         label,
       ),
     )
