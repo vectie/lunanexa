@@ -8,9 +8,31 @@
 | 正式站身份网关 | LunaNexa · `production/gateway-f065e9db` | 源码提交 `a8061995e6`，普通与流式响应共用断连处理 |
 | 机器人工作区网关 | LunaNexa · `production/control-86f531d2` | 同一代码树单独构建 `cmd/webide-gateway`，仅更新该应用的入口 |
 | 双机发布进程 | LunaNexa · `production/control-ef65bad0` | 源码提交 `202a33d3b6`，本轮未切换 |
-| 用户端、管理端 | LunaNexa · `production/portals-4e1b86a` | 两端均由 `4e1b86a` 构建。运维按需读取及企业端启停反馈 |
+| 用户端 | LunaNexa · `production/portals-025fa65` | 应用图标按内容版本发布，保留企业授权与下架配置 |
+| 管理端 | LunaNexa · `production/portals-4e1b86a` | 运维按需读取及企业端启停反馈 |
 | 工作台 | LunaNexa · `production/portals-6ef8ef7` | 保持原版 |
 | DeepSeek 1214 双机推理 | LunaFlux · `production/deepseek-1214-43bc7256` | [构建及验证边界](https://github.com/vectie/lunaflux/blob/main/docs/PRODUCTION_SOURCE.md)，源码提交 `9b354c0ecf`，回滚标签 `production/deepseek-1214-a788c00e` |
+
+### 2026-12-26 22:32–22:43　企业应用图标
+
+企业门户脚本 SHA-256 为 `b2aca13797108608d9ebe3ff930a67668a59c02f2bdbaef2a260c3a6b1ef24d5`。
+回退可用 `production/portals-4e1b86a`。保留环境专属入口配置、ComfyUI 下架标记和新旧脚本。
+先发布两版页面需要的全部资源，核对公网内容，再切入口。图标可独立于 JS 变更，
+发布标识应覆盖 HTML 和图标，不能只比较 JS 摘要。
+
+工作区沿用各自完整的基础镜像，增加来自 Vectie `7b706c1` 的静态文件层。
+各自使用相对路径的标签图标，保留原有脚本、服务程序、存储和模型代理。
+MoonTown 同步更新标志底色及资源清单，清单包含当前 `platform-base.js` 的实际校验值。
+
+| 工作区 | 基础镜像 / 回退版本 | 更新后镜像 | SVG 摘要前缀 |
+| --- | --- | --- | --- |
+| MoonDesk / MoonCode | `84a18bbdd50a` | `2000c9fde8d5` | `97f0eb56f905aae1` |
+| MoonTown | `f9389cb40cbf` | `23e8927f2302` | `acbddc195836dda0` |
+| MoonRobo | `c3127565be01` | `a5c955b34e6e` | `aaf8ced1468da718` |
+
+工作区镜像由应用部署侧保存。恢复时同时还原网关引用和现有工作区的对应镜像。
+三款工作区与五个入口网关就绪，登录后再次核对镜像与静态响应。控制器、管理端、推理服务未切换。
+原生严格检查、2,192 项原生测试、651 项界面测试、发布扫描及双版本 Nginx 验证通过。
 
 ### 2026-12-26 22:16　管理与企业门户
 
