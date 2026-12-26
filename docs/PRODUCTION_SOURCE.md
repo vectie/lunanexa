@@ -4,11 +4,53 @@
 
 | 组件 | 仓库与标签 | 核对结果 |
 | --- | --- | --- |
-| 控制器 | LunaNexa · `production/control-b64c8193` | 源码提交 `fafb4ddbcc`，公共流式用量与运行时及持久化回执一致 |
+| 控制器 | LunaNexa · `production/control-86f531d2` | 源码提交 `86110a30ad`，应用目录独立观测，启动重新授权 |
 | 正式站身份网关 | LunaNexa · `production/gateway-f065e9db` | 源码提交 `a8061995e6`，普通与流式响应共用断连处理 |
+| 机器人工作区网关 | LunaNexa · `production/control-86f531d2` | 同一代码树单独构建 `cmd/webide-gateway`，仅更新该应用的入口 |
 | 双机发布进程 | LunaNexa · `production/control-ef65bad0` | 源码提交 `202a33d3b6`，本轮未切换 |
-| 用户端、管理端、工作台 | LunaNexa · `production/portals-6ef8ef7` | 三份在服脚本的 SHA-256 均与构建产物一致 |
+| 用户端、管理端 | LunaNexa · `production/portals-c80a67f` | 用户端更新至 `c80a67f`，管理端与 `dba0672` 同一产物 |
+| 工作台 | LunaNexa · `production/portals-6ef8ef7` | 保持原版 |
 | DeepSeek 1214 双机推理 | LunaFlux · `production/deepseek-1214-43bc7256` | [构建及验证边界](https://github.com/vectie/lunaflux/blob/main/docs/PRODUCTION_SOURCE.md)，源码提交 `9b354c0ecf`，回滚标签 `production/deepseek-1214-a788c00e` |
+
+### 2026-12-26 21:03 起　应用状态与门户登录
+
+控制器基于 `production/control-b64c8193` 单独构建，只移植主线 `dba0672` 涉及八个 API 文件的补丁。
+基础版本有差异，复现控制器须使用上表的控制器标签。
+控制器切换前未观测到在途推理。28 秒后所有容器就绪，约 165 秒后公共 Qwen 4
+恢复原分配的 Ready 状态。两者是不同的验收条件。DeepSeek 双机运行时未切换。
+身份网关、工作台、文档站保持原版。构建环境沿用本日 20:17 记录。
+
+企业端先挂载带内容摘要的脚本，公网验证新旧两份后再切换入口，保留原下架配置。
+管理端与用户端分别发布。回滚时入口与默认脚本一起恢复，同时保留已分发的版本化脚本。
+控制器回滚到旧二进制时还需恢复配套应用策略，旧版不支持企业私有授权和公共模型混用。
+
+```text
+86f531d2e83fea8aabfec6acc386ecad3e104f5b268eb1205287262106022e3a  control.exe
+2be3584743495c8cd2ebc36f1ede07e20e3ee722710d418db156cdb68e789fab  enterprise.js
+d7ee0283ee7d2be09af373705f27df181a28e39b5d7035ef4c147e3bec666fc2  console.js
+a5d4840ada61a1cd48b5f43e9a4c17ca50ca56c20391461a44b3ada5f4427aeb  webide-gateway.exe
+```
+
+主线原生检查及 2,190 项原生测试、实际控制器源码的 2,131 项原生测试、
+最终浏览器代码的 643 项 JS 测试及发布扫描通过。正式站登录态与按钮见[逐页台账](PORTAL_SIMPLIFICATION.md)。
+公网企业密钥经同一个 `/user/v1` 完成四次推理，均为 200，答案、模型、追踪头、
+单份用量和流结束标记通过。表中为单次功能验收，不能用于推断长期性能。
+
+| 模型 | 普通总耗时 | 流式首段正文 | 流式总耗时 | 每次输入 / 输出 token |
+|---|---:|---:|---:|---:|
+| Qwen 4 | 3,087 ms | 373 ms | 673 ms | 43 / 4 |
+| DeepSeek 1214 | 2,664 ms | 446 ms | 446 ms | 22 / 1 |
+
+工作区发布需区分公共入口与个人工作区。MoonTown 使用含 miniapp 的完整工作区镜像
+`ae5b5ed4`，仅更新来自 MoonTown `2053ddc9` 的 `platform-base.js` 及其压缩件和校验信息。
+新镜像摘要为 `f9389cb40cbf83d35318f48639959638cfb4f0f857c6785b9361867599b4c81f`。
+新建工作区和既有工作区使用相同配置。回滚到先前的完整镜像会重新引入子路径识别问题。
+不要用缺少 miniapp 的公共入口镜像覆盖工作区。应用镜像与配置保留在应用部署侧。
+
+21:38 单独切换 MoonRobo 工作区网关。10 月旧版在退出预览附近出现四次重启，
+旧日志无法确认首次退出原因。新版在响应头发出后停止二次写错，并支持重绑定。
+已通过 62 项工作区测试，覆盖中断 206 响应后完成下一次访问。实际进入、退出、
+立即再次进入和返回门户成功。只读挂载替换网关可执行文件，回滚恢复先前部署版本。
 
 ### 2026-12-26 20:17 门户切换与正式站网关恢复
 
@@ -113,14 +155,14 @@ b0c8bdf4696eb35d6fbe4d1e72c129ea914d9d8bc062e3f7326490867a92da49  control.exe
 
 ```sh
 git fetch origin --tags
-git worktree add -b fix/control ../nexa-control refs/tags/production/control-b64c8193
+git worktree add -b fix/control ../nexa-control refs/tags/production/control-86f531d2
 git worktree add -b fix/gateway ../nexa-gateway refs/tags/production/gateway-f065e9db
 git worktree add -b fix/runtime-control ../nexa-runtime-control refs/tags/production/control-ef65bad0
-git worktree add -b fix/portals ../nexa-portals refs/tags/production/portals-6ef8ef7
+git worktree add -b fix/portals ../nexa-portals refs/tags/production/portals-c80a67f
 ```
 
 按上表为每个原生服务选择对应的发布标签。双机发布进程保留其独立基线。
-门户标签用于定位用户端、管理端和工作台。修复完成后将独立提交合入 `main`，避免整树覆盖新功能。
+用户端和管理端使用最新门户标签，工作台沿用上表单独的标签。修复完成后将独立提交合入 `main`，避免整树覆盖新功能。
 构建门户前按[工作区说明](development/PDF_READER.md)准备同级依赖。
 
 ```sh
