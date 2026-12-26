@@ -1329,24 +1329,25 @@ emulation. Bundle the allowlisted Cosign binary in production controller and
 node images. Sign each image, publish it to the private registry, and record its
 full digest.
 
-The controller source build requires Docker Buildx/BuildKit and a reviewed
-MoonLeaf checkout containing the native renderer changes. It does not silently
-fall back to the older package version in `moon.mod`. From the LunaNexa root:
+The controller source build requires Docker Buildx/BuildKit, MoonLeaf and the
+[patched PDF reader](development/PDF_READER.md). Run from the LunaNexa root.
 
 ```sh
 docker buildx build --load --platform linux/amd64 \
   --build-context moonleaf_source=../moonleaf \
+  --build-context pdflite_source=../pdflite \
   --file images/Containerfile.control --tag lunanexa/control:reviewed .
 ```
 
 The existing toolchain staging and runtime-base prerequisites still apply.
-`scripts/deploy/build-management-images.sh` passes this context automatically;
-set `LUNANEXA_MOONLEAF_SOURCE` to select a different reviewed checkout. Record both
-Git revisions in build provenance. The container uses `images/control.moon.work`
-with `/src` and `/moonleaf`, not the caller's local `moon.work`. Local credentials,
-private fonts and test evidence are excluded from the default context; OFL
+`scripts/deploy/build-management-images.sh` passes both contexts automatically.
+Use `LUNANEXA_MOONLEAF_SOURCE` and `LUNANEXA_PDFLITE_SOURCE` for alternative
+reviewed checkouts. Record all source revisions and patches in build provenance.
+The container uses `images/control.moon.work` with `/src`, `/moonleaf` and
+`/pdflite`. Local credentials,
+private fonts and test evidence are excluded from the default context. OFL
 licenses/configuration and contract templates remain included. The sibling
-context is copied through an explicit source-directory allowlist.
+contexts are copied through explicit source-directory allowlists.
 
 Run `moon run scripts/check-control-build-context.mbtx` for the static packaging
 contract checks. These checks do not execute Docker or establish image-build or

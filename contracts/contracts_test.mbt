@@ -61,7 +61,7 @@ test "long text payloads have a bounded UTF-8 size" {
       resource_ceiling: { ..base.resource_ceiling, max_input_units: 10000000, },
     })
   catch {
-    @contracts.ContractError::PayloadTooLarge => ()
+    PayloadTooLarge => ()
     error => fail("unexpected error: \{Repr(error)}")
   } noraise {
     _ => fail("oversized UTF-8 text payload was accepted")
@@ -69,7 +69,7 @@ test "long text payloads have a bounded UTF-8 size" {
   try
     @contracts.validate_workload({ ..request, capability: ImageGenerate, })
   catch {
-    @contracts.ContractError::PayloadTooLarge => ()
+    PayloadTooLarge => ()
     error => fail("unexpected error: \{Repr(error)}")
   } noraise {
     _ => fail("text limit was applied to another capability")

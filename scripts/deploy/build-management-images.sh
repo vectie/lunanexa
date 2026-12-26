@@ -26,6 +26,7 @@ else
 fi
 docker buildx build --load --platform linux/amd64 \
   --build-context "moonleaf_source=${LUNANEXA_MOONLEAF_SOURCE:-$repository_root/../moonleaf}" \
+  --build-context "pdflite_source=${LUNANEXA_PDFLITE_SOURCE:-$repository_root/../pdflite}" \
   --network host \
   "$@" \
   --file images/Containerfile.control \

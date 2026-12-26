@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# Required named context: --build-context moonleaf_source=/reviewed/moonleaf
+# Required named contexts are moonleaf_source and pdflite_source.
 FROM mirror.gcr.io/library/debian:bookworm-slim AS build-deps
 
 ARG HTTPS_PROXY
@@ -28,13 +28,20 @@ WORKDIR /src
 COPY . .
 # Copy source allowlists only: never a sibling repository's .git, caches or keys.
 COPY --from=moonleaf_source moon.mod moon.pkg *.mbt README.mbt.md /moonleaf/
+COPY --from=moonleaf_source csv/ /moonleaf/csv/
 COPY --from=moonleaf_source docx/ /moonleaf/docx/
+COPY --from=moonleaf_source jsontable/ /moonleaf/jsontable/
 COPY --from=moonleaf_source opc/ /moonleaf/opc/
 COPY --from=moonleaf_source pptx/ /moonleaf/pptx/
 COPY --from=moonleaf_source render/ /moonleaf/render/
 COPY --from=moonleaf_source scene/ /moonleaf/scene/
+COPY --from=moonleaf_source xls/ /moonleaf/xls/
 COPY --from=moonleaf_source xlsx/ /moonleaf/xlsx/
 COPY --from=moonleaf_source xml/ /moonleaf/xml/
+# MoonLeaf PPTX uses only the reader's digest package and its core types.
+COPY --from=pdflite_source moon.mod README.mbt.md /pdflite/
+COPY --from=pdflite_source core/ /pdflite/core/
+COPY --from=pdflite_source crypt_core/ /pdflite/crypt_core/
 COPY images/control.moon.work /src/moon.work
 RUN moon update && moon build cmd/control --target native --release --jobs 1
 

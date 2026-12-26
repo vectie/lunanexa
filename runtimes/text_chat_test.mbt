@@ -28,6 +28,14 @@ async test "text Chat transport preserves conversation budget usage JSON and SSE
           ]),
         )
         let streaming = fields.get("stream") is Some(True)
+        assert_eq(
+          fields.get("stream_options"),
+          if streaming {
+            Some({ "include_usage": true })
+          } else {
+            None
+          },
+        )
         connection.send_response(200, "OK", extra_headers={
           "Content-Type": if streaming {
             "text/event-stream"
@@ -37,7 +45,7 @@ async test "text Chat transport preserves conversation budget usage JSON and SSE
         })
         connection.write_string(
           if streaming {
-            "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"Compute product.\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"323\"}}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}],\"usage\":{\"prompt_tokens\":9,\"completion_tokens\":2}}\n\ndata: [DONE]\n\n"
+            "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"Compute product.\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"323\"}}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}],\"usage\":null}\n\ndata: {\"choices\":[],\"usage\":{\"prompt_tokens\":9,\"completion_tokens\":2,\"total_tokens\":11}}\n\ndata: [DONE]\n\n"
           } else {
             "{\"choices\":[{\"message\":{\"content\":\"323\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":9,\"completion_tokens\":2}}"
           },

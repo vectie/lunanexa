@@ -1,8 +1,9 @@
-///|
+----
 import {
-  "moonbitlang/async@0.22.4",
-  "moonbitlang/async@0.22.4/fs",
+  "moonbitlang/async@0.22.11",
+  "moonbitlang/async@0.22.11/fs",
 }
+----
 
 ///|
 /// Static contract only: deliberately does not read credentials or build images.
@@ -27,7 +28,10 @@ async fn main {
     ),
   )
   for
-    source_package in ["docx", "opc", "pptx", "render", "scene", "xlsx", "xml"] {
+    source_package in [
+      "csv", "docx", "jsontable", "opc", "pptx", "render", "scene", "xls", "xlsx",
+      "xml",
+    ] {
     assert_true(
       dockerfile.contains(
         "COPY --from=moonleaf_source \{source_package}/ /moonleaf/\{source_package}/",
@@ -35,6 +39,19 @@ async fn main {
     )
   }
   assert_false(dockerfile.contains("COPY --from=moonleaf_source . "))
+  assert_true(
+    dockerfile.contains(
+      "COPY --from=pdflite_source moon.mod README.mbt.md /pdflite/",
+    ),
+  )
+  for source_package in ["core", "crypt_core"] {
+    assert_true(
+      dockerfile.contains(
+        "COPY --from=pdflite_source \{source_package}/ /pdflite/\{source_package}/",
+      ),
+    )
+  }
+  assert_false(dockerfile.contains("COPY --from=pdflite_source . "))
   assert_true(
     dockerfile.contains("COPY images/control.moon.work /src/moon.work"),
   )
@@ -45,6 +62,7 @@ async fn main {
   )
   let workspace = @fs.read_file("images/control.moon.work").text()
   assert_true(workspace.contains("\"../moonleaf\""))
+  assert_true(workspace.contains("\"../pdflite\""))
   assert_true(workspace.contains("\".\""))
   let caller = @fs.read_file("scripts/deploy/build-management-images.sh").text()
   assert_true(caller.contains("docker buildx build --load"))
@@ -54,6 +72,11 @@ async fn main {
     ),
   )
   let cluster_builder = @fs.read_file("deploy/cluster/one-click.sh").text()
+  assert_true(
+    caller.contains(
+      "--build-context \"pdflite_source=${LUNANEXA_PDFLITE_SOURCE:-$repository_root/../pdflite}\"",
+    ),
+  )
   assert_true(
     cluster_builder.contains(
       "_build/native/release/build/vectie/lunanexa/cmd/control/control.exe",

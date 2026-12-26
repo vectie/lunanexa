@@ -49,6 +49,14 @@ async test "Chat stream replays ordered deltas and typed outcomes without anothe
       upstream.run_forever((_, body, connection) => {
         calls += 1
         let request = body.read_all().text()
+        let wire = @json.parse(request)
+        if wire is { "stream": true, .. } {
+          assert_true(
+            wire is { "stream_options": { "include_usage": true, .. }, .. },
+          )
+        } else {
+          assert_false(wire is { "stream_options": _, .. })
+        }
         if request.contains("stream-replay-ordinary") {
           connection.send_response(200, "OK", extra_headers={
             "Content-Type": "application/json",
@@ -85,7 +93,7 @@ async test "Chat stream replays ordered deltas and typed outcomes without anothe
           )
         } else {
           connection.write_string(
-            "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"planning\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"prefix\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call-1\",\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"arguments\":\"\"}}]}}]}\n\ndata: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"query\\\":\\\"fixture\\\"}\"}}]}}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":4}}\n\ndata: [DONE]\n\n",
+            "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"planning\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"prefix\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call-1\",\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"arguments\":\"\"}}]}}]}\n\ndata: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"query\\\":\\\"fixture\\\"}\"}}]}}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}],\"usage\":null}\n\ndata: {\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":4}}\n\ndata: [DONE]\n\n",
           )
         }
         connection.end_response()
@@ -129,6 +137,7 @@ async test "Chat stream replays ordered deltas and typed outcomes without anothe
       assert_true(body.contains("\"finish_reason\":\"length\""))
       assert_true(body.contains("\"prompt_tokens\":3"))
       assert_true(body.contains("\"completion_tokens\":4"))
+      assert_true(body.contains("\"total_tokens\":7"))
       assert_eq(body.split("\"usage\":").to_array().length(), 2)
       assert_eq(body.split("data: [DONE]").to_array().length(), 2)
       assert_false(body.contains("execution_node_id"))
