@@ -1,5 +1,22 @@
 # Product simplification - 2026-11-04
 
+## 2026-12-26 · 公共与企业模型追踪验收
+
+主线 `ab0e8a9` 已应用到[生产控制器](docs/PRODUCTION_SOURCE.md)，源码标签
+`production/control-b0c8bdf4`。两款模型的普通和流式推理均返回 200，四次
+追踪头完全匹配。两个 SSE 的首段内容分别在 550 ms 和 263 ms 到达，两者
+均正常结束。Qwen 4 的 SSE 有正文，末帧用量却报告 `completion_tokens=0`，
+需另行核对计量口径。控制器就绪 29 秒，公共模型路由就绪 166 秒，两者需单独验收。
+
+## 2026-12-25 · 公网双模型追踪验收
+
+用同一把企业密钥各发一条 JSON 和 SSE。Qwen 4 与 DeepSeek 1214 均返回
+200，算术答案、模型 ID、`finish_reason=stop` 均正确，两条流均有 `[DONE]`。
+只有 DeepSeek 的两条响应原样回传了 `X-Moon-Trace-ID`。
+在 `production/control-23605a63` 中，私有聊天在 `api/private_chat_grant.mbt`
+设置响应头。公共路径在 `api/server.mbt` 分别写普通和流式响应，两处均未设置该头。
+身份网关仅转发匹配的回传值。今后应分别核对两条路径的响应头和内容。
+
 ## 2026-12-25 · 私有推理追踪上线
 
 正式站身份网关会过滤双向请求头。只改控制器无法让客户端收到

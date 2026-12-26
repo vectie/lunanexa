@@ -1,13 +1,26 @@
-# 2026-12-25 线上源码索引
+# 2026-12-26 线上源码索引
 
 按要修改的组件选择起点。标签记录本次核对时的版本，后续开发继续用 `main`。
 
 | 组件 | 仓库与标签 | 核对结果 |
 | --- | --- | --- |
-| 控制器、正式站身份网关 | LunaNexa · `production/control-23605a63` | 源码提交 `f615ffe62b`，保留八路调度和现有模型路由 |
+| 控制器 | LunaNexa · `production/control-b0c8bdf4` | 源码提交 `6808a6cfe7`，公共与私有聊天均回传有效的追踪 ID |
+| 正式站身份网关 | LunaNexa · `production/control-23605a63` | 源码提交 `f615ffe62b`，本轮未切换 |
 | 双机发布进程 | LunaNexa · `production/control-ef65bad0` | 源码提交 `202a33d3b6`，本轮未切换 |
 | 用户端、管理端 | LunaNexa · `production/portals-20261224` | 从这个版本构建的两个 JS 文件与在服文件逐字节一致 |
 | DeepSeek 1214 双机推理 | LunaFlux · `production/deepseek-1214-43bc7256` | [构建及验证边界](https://github.com/vectie/lunaflux/blob/main/docs/PRODUCTION_SOURCE.md)，源码提交 `9b354c0ecf`，回滚标签 `production/deepseek-1214-a788c00e` |
+
+### 2026-12-26 公共模型请求追踪
+
+将主线 `ab0e8a9` 的完整补丁应用到上一版 `production/control-23605a63`，两边的 Git patch ID 相同。只更换控制器。继续使用现有模型池和路由配置，身份网关、两端门户和双机发布进程沿用原版。回滚目标为 `production/control-23605a63`。Moon 0.1.20261126 构建产物如下。
+
+```text
+b0c8bdf4696eb35d6fbe4d1e72c129ea914d9d8bc062e3f7326490867a92da49  control.exe
+```
+
+切换前两款模型的活跃请求与等待队列均为零。北京时间 12:58:12 开始，12:58:41 控制器就绪。公共 Qwen 4 第 103 代部署自动重载，13:00:58 路由就绪，用时 166 秒。DeepSeek 1214 双机服务仍为 `43bc7256`，八路、512K、共享 KV。
+
+主线严格检查与发布扫描通过。首次四路并行时开户日志恢复测试超时，单文件复测 4/4 通过，默认两路并行完整重跑 2,142/2,142 通过。生产配置通过 63 项专项测试，含临时加测的流式重放、无效追踪 ID 过滤与上游隔离。三个正式站点均返回 200，匿名列表及聊天均返回 401。使用同一把企业密钥经公网分别验证 Qwen 4 和 DeepSeek 1214，四次回答均正确并原样回传各自的 `X-Moon-Trace-ID`，两条 SSE 均收到 `[DONE]`。
 
 ### 2026-12-25 私有模型请求追踪
 
@@ -44,17 +57,19 @@
 
 ```sh
 git fetch origin --tags
-git worktree add -b fix/control ../nexa-control refs/tags/production/control-23605a63
+git worktree add -b fix/control ../nexa-control refs/tags/production/control-b0c8bdf4
+git worktree add -b fix/gateway ../nexa-gateway refs/tags/production/control-23605a63
 git worktree add -b fix/runtime-control ../nexa-runtime-control refs/tags/production/control-ef65bad0
 git worktree add -b fix/portals ../nexa-portals refs/tags/production/portals-20261224
 ```
 
-控制器标签用于还原本轮发布的两个原生服务。双机发布进程沿用上表中的独立基线。
+按上表为每个原生服务选择对应的发布标签。双机发布进程保留其独立基线。
 门户标签只用于定位两个前端。修复完成后将独立提交合入 `main`，避免整树覆盖新功能。
 构建门户前按[工作区说明](development/PDF_READER.md)准备同级依赖。
 
 ```sh
-(cd ../nexa-control && moon build --target native --release --deny-warn cmd/control cmd/identity-gateway)
+(cd ../nexa-control && moon build --target native --release --deny-warn cmd/control)
+(cd ../nexa-gateway && moon build --target native --release --deny-warn cmd/identity-gateway)
 (cd ../nexa-runtime-control && moon build --target native --release --deny-warn cmd/runtime-control)
 (cd ../nexa-portals && moon build --target js --release --deny-warn cmd/enterprise cmd/console)
 ```
