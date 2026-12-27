@@ -1,17 +1,46 @@
-# 2026-12-26 线上源码索引
+# 2026-12-27 线上源码索引
 
 按要修改的组件选择起点。标签记录本次核对时的版本，后续开发继续用 `main`。
 
 | 组件 | 仓库与标签 | 核对结果 |
 | --- | --- | --- |
-| 控制器 | LunaNexa · `production/control-86f531d2` | 源码提交 `86110a30ad`，应用目录独立观测，启动重新授权 |
+| 控制器 | LunaNexa · `production/control-07d69913` | 源码提交 `cdf25a9`，审计与心跳增量持久化 |
 | 正式站身份网关 | LunaNexa · `production/gateway-f065e9db` | 源码提交 `a8061995e6`，普通与流式响应共用断连处理 |
-| 机器人工作区网关 | LunaNexa · `production/control-86f531d2` | 同一代码树单独构建 `cmd/webide-gateway`，仅更新该应用的入口 |
+| 三个企业工作区网关 | LunaNexa · `e2022cf` | MoonDesk 与 MoonRobo 使用相同原生程序，MoonTown 沿用账号绑定入口 |
 | 双机发布进程 | LunaNexa · `production/control-ef65bad0` | 源码提交 `202a33d3b6`，本轮未切换 |
 | 用户端 | LunaNexa · `production/portals-025fa65` | 应用图标按内容版本发布，保留企业授权与下架配置 |
 | 管理端 | LunaNexa · `production/portals-4e1b86a` | 运维按需读取及企业端启停反馈 |
 | 工作台 | LunaNexa · `production/portals-6ef8ef7` | 保持原版 |
 | DeepSeek 1214 双机推理 | LunaFlux · `production/deepseek-1214-43bc7256` | [构建及验证边界](https://github.com/vectie/lunaflux/blob/main/docs/PRODUCTION_SOURCE.md)，源码提交 `9b354c0ecf`，回滚标签 `production/deepseek-1214-a788c00e` |
+
+### 2026-12-27　企业应用连接与静态资源
+
+主线 `dca7995` 与控制器 `cdf25a9` 的持久化补丁具有相同 Git patch ID。
+正式控制器从 `production/control-86f531d2` 移植这七个文件，原有运行时路由、
+身份网关、模型配置和工作区镜像保持原样。用 Moon 0.1.20261126，沿用生产依赖版本。
+控制器切换前部署清单只替换原生程序所在卷，原卷独立保留。控制器使用 Recreate，
+发布时需单独等待公共 Qwen 的节点心跳上报目标代次。
+
+网关来自 LunaNexa `e2022cf`，MoonTown 的账号入口从 MoonTown `5dadf6de`
+链接同一版工作区网关。仅更新三个正式工作区入口，在与原网关相同的管理节点上挂载
+只读可执行文件。MoonTown 身份就绪探针与工作进程使用同一二进制。
+下列摘要对应 Linux amd64 发布产物。
+
+| 程序 | SHA-256 |
+|---|---|
+| MoonDesk / MoonCode 与 MoonRobo 入口 | `ba85cb6fb9279f60a4892cd298e5ce63419ba313735dc811cb546b46cb3275ff` |
+| MoonTown 账号入口 | `749e870148c81f432467a9476b23a7d4ffcd72b5abf829b1cdc57f5bb3b48a91` |
+| 控制器 | `07d69913b1e54bf215eff4992ca3ad09627d9213320a97cde478c31b7d289deb` |
+
+[入口清单](../deploy/cluster/workspace-bundles.yaml)与原工作区入口部署到同一命名空间，
+仅对打包脚本和样式启用 gzip。保留同一域名、TLS、前缀处理和已授权网关。撤回时可先
+删除该清单声明的两个对象，再恢复网关发布前的卷、命令和就绪探针。无需重建应用或工作区。
+
+**控制器降级**　v8 使用额外的审计和心跳表。旧版本不会合并这两张表。
+需要回退到 v7 读取器时，先停止写入控制器，按正常流程备份数据库，使用数据库维护角色以
+`psql -X -v ON_ERROR_STOP=1` 执行[离线合并](../database/maintenance/checkpoint_control_v8.sql)。
+该脚本使用同一领导锁，未拿到锁时拒绝执行。核实控制快照、审计末序及三张增量表为空后，
+才能启动原控制器。核对模型的实际就绪状态与正式门户，不需要删除新增的表。
 
 ### 2026-12-26　企业应用整包更新
 
