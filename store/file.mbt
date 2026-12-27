@@ -106,7 +106,19 @@ pub async fn FileStore::open_postgres(
 }
 
 ///|
-async fn FileStore::persist(self : FileStore, next : MemoryStore) -> Unit {
+priv enum ControlWrite {
+  Checkpoint
+  AppendAudit(@contracts.AuditEvent)
+  ReplaceHeartbeat(@contracts.NodeHeartbeat)
+  CommitReceipt(WorkloadResultRecord, @contracts.AuditEvent)
+}
+
+///|
+async fn FileStore::persist(
+  self : FileStore,
+  next : MemoryStore,
+  write~ : ControlWrite = Checkpoint,
+) -> Unit {
   if self.leadership_lost {
     raise DurableStoreError::InvalidState(
       "controller leadership was permanently lost",
@@ -140,11 +152,28 @@ async fn FileStore::persist(self : FileStore, next : MemoryStore) -> Unit {
           "controller PostgreSQL leadership was lost",
         )
       }
-      database.save_opaque_snapshot(
-        "control",
-        "lunanexa.store.v1",
-        next.snapshot(),
-      )
+      match write {
+        Checkpoint =>
+          database.save_opaque_snapshot(
+            "control",
+            "lunanexa.store.v1",
+            next.snapshot(),
+          )
+        AppendAudit(event) =>
+          database.commit_control_audit(fencing_token, Json(event).stringify())
+        ReplaceHeartbeat(heartbeat) =>
+          database.commit_control_heartbeat(
+            fencing_token,
+            Json(heartbeat).stringify(),
+          )
+        CommitReceipt(record, audit) =>
+          database.commit_control_workload(
+            fencing_token,
+            record.response.workload_id,
+            Json(record).stringify(),
+            Json(audit).stringify(),
+          )
+      }
     }
   }
 }
@@ -155,12 +184,13 @@ async fn FileStore::persist(self : FileStore, next : MemoryStore) -> Unit {
 async fn FileStore::update(
   self : FileStore,
   change : async (MemoryStore) -> Unit,
+  write~ : ControlWrite = Checkpoint,
 ) -> Unit {
   self.mutex.acquire()
   defer self.mutex.release()
   let next = self.state.candidate()
   change(next)
-  self.persist(next)
+  self.persist(next, write~)
   self.state = next
 }
 
@@ -297,7 +327,7 @@ pub async fn FileStore::append_audit(
   self : FileStore,
   event : @contracts.AuditEvent,
 ) -> Unit {
-  self.update(next => next.append_audit(event))
+  self.update(next => next.append_audit(event), write=AppendAudit(event))
 }
 
 ///|
@@ -336,7 +366,10 @@ pub async fn FileStore::put_heartbeat(
   self : FileStore,
   heartbeat : @contracts.NodeHeartbeat,
 ) -> Unit {
-  self.update(next => next.put_heartbeat(heartbeat))
+  self.update(
+    next => next.put_heartbeat(heartbeat),
+    write=ReplaceHeartbeat(heartbeat),
+  )
 }
 
 ///|
@@ -376,24 +409,7 @@ pub async fn FileStore::commit_workload(
   }
   next.put_workload_record(record)
   next.append_audit(audit)
-  match self.persistence {
-    StorePostgres(database, holder_id, fencing_token) => {
-      if self.leadership_lost ||
-        !database.controller_leadership_is_current(holder_id, fencing_token) {
-        self.leadership_lost = true
-        raise DurableStoreError::InvalidState(
-          "controller PostgreSQL leadership was lost",
-        )
-      }
-      database.commit_control_workload(
-        fencing_token,
-        response.workload_id,
-        Json(record).stringify(),
-        Json(audit).stringify(),
-      )
-    }
-    StoreFile(_) => self.persist(next)
-  }
+  self.persist(next, write=CommitReceipt(record, audit))
   self.state = next
 }
 
