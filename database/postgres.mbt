@@ -551,9 +551,11 @@ async fn write_snapshot_row(
     ),
   )
   if domain == "control" {
-    // The active FileStore serializes checkpoint and receipt commits. The
+    // The active FileStore serializes checkpoint and incremental commits. The
     // snapshot row lock also orders their transactions across recovery.
     ignore(run(connection, "DELETE FROM lunanexa.control_workload_commits"))
+    ignore(run(connection, "DELETE FROM lunanexa.control_audit_commits"))
+    ignore(run(connection, "DELETE FROM lunanexa.control_heartbeat_latest"))
   }
 }
 

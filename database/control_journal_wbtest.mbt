@@ -13,14 +13,36 @@ async test "receipt journal preserves checkpoints rolls back and restores after 
   let initial : Json = {
     "controller_epoch": "7",
     "workload_results": [],
+    "heartbeats": [
+      { "node_id": "sibling" },
+      { "node_id": "changed", "tick": 0 },
+    ],
     "audits": [],
     "unchanged_history": "preserve-".repeat(50000),
   }
   db.save_opaque_snapshot("control", "lunanexa.store.v1", initial.stringify())
+  for audit_write in [true, false] {
+    try {
+      if audit_write {
+        db.commit_control_audit(6L, "{\"sequence\":1}")
+      } else {
+        db.commit_control_heartbeat(6L, "{\"node_id\":\"stale\"}")
+      }
+    } catch {
+      QueryFailed(_) => ()
+      e => raise e
+    } noraise {
+      _ => fail("stale epoch accepted")
+    }
+  }
+  db.commit_control_audit(7L, "{\"sequence\":1}")
+  db.commit_control_heartbeat(7L, "{\"node_id\":\"changed\",\"tick\":1}")
   db.commit_control_workload(
     7L, "one", "{\"idempotency_key\":\"key-one\",\"response\":{\"workload_id\":\"one\"}}",
-    "{\"sequence\":1}",
+    "{\"sequence\":2}",
   )
+  db.commit_control_audit(7L, "{\"sequence\":3}")
+  db.commit_control_heartbeat(7L, "{\"node_id\":\"changed\",\"tick\":2}")
   let op = db.begin_operation()
   let untouched = run(
     op, "SELECT payload::text FROM lunanexa.snapshots WHERE domain='control'",
@@ -32,6 +54,22 @@ async test "receipt journal preserves checkpoints rolls back and restores after 
   assert_eq(count.value(0, 0), Some("1"))
   op.release()
   let merged = db.load_snapshot("control", "lunanexa.store.v1").unwrap()
+  guard @json.parse(merged)
+    is {
+      "audits": [
+        { "sequence": 1, .. },
+        { "sequence": 2, .. },
+        { "sequence": 3, .. },
+      ],
+      "heartbeats": [
+        { "node_id": "sibling", .. },
+        { "node_id": "changed", "tick": 2, .. },
+      ],
+      "workload_results": [{ "idempotency_key": "key-one", .. }],
+      ..
+    } else {
+    fail("mixed journal recovery changed audit order, receipt or node state")
+  }
   let operation = db.begin_operation()
   try
     with_transaction(operation, op => {
@@ -59,7 +97,7 @@ async test "receipt journal preserves checkpoints rolls back and restores after 
   let check = reopened.begin_operation()
   defer check.release()
   let remaining = run(
-    check, "SELECT count(*)::text FROM lunanexa.control_workload_commits",
+    check, "SELECT ((SELECT count(*) FROM lunanexa.control_workload_commits) + (SELECT count(*) FROM lunanexa.control_audit_commits) + (SELECT count(*) FROM lunanexa.control_heartbeat_latest))::text",
   )
   assert_eq(remaining.value(0, 0), Some("0"))
 }
