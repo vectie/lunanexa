@@ -1,0 +1,34 @@
+# Keep the same TLS termination, prefix stripping and authenticated workspace
+# gateways. Only the packaged scripts and styles match these higher priorities.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata: {name: workspace-bundle-gzip}
+spec:
+  compress:
+    encodings: [gzip]
+    includedContentTypes: [application/javascript, text/javascript, text/css]
+    minResponseBodyBytes: 1024
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata: {name: workspace-bundles}
+spec:
+  entryPoints: [websecure]
+  routes:
+    - kind: Rule
+      match: Host(`suanli.kechuangfuwu.com`) && Method(`GET`) && PathRegexp(`^/moondesk/assets/[A-Za-z0-9_.-]+[.](js|css)$`)
+      priority: 160
+      middlewares: [{name: mooncode-jiaan-strip-prefix}, {name: workspace-bundle-gzip}]
+      services: [{name: mooncode-jiaan-gateway, port: 8082}]
+    - kind: Rule
+      match: Host(`suanli.kechuangfuwu.com`) && Method(`GET`) && PathRegexp(`^/moontown/workspace/(main[.]js|styles[.]css|bootstrap[.]js|landmark-studio/town-map[.](js|css))$`)
+      priority: 160
+      middlewares: [{name: moontown-workspace-strip}, {name: workspace-bundle-gzip}]
+      services: [{name: moontown-webide-gateway, port: 8082}]
+    - kind: Rule
+      match: Host(`suanli.kechuangfuwu.com`) && Method(`GET`) && PathRegexp(`^/moonrobo/assets/[A-Za-z0-9_.-]+[.](js|css)$`)
+      priority: 160
+      middlewares: [{name: moonrobo-personal-strip}, {name: workspace-bundle-gzip}]
+      services: [{name: moonrobo-webide-gateway, port: 8082}]
+  tls:
+    secretName: lunanexa-public-suanli-tls

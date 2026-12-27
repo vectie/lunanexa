@@ -613,3 +613,86 @@ async test "real HTTP bridge keeps credentials private, isolates workspaces and 
     assert_eq(after_logout.code, 401)
   }
 }
+
+///|
+test "workspace bundle cache rules exclude private routes and stable URLs" {
+  for client in ["desktop-workspace", "moonrobo"] {
+    assert_true(
+      fingerprinted_bundle(client, "/assets/_rabbita_main-entry-hb_Sqjx1.js"),
+    )
+    assert_true(fingerprinted_bundle(client, "/assets/index-Drl7n--1.css"))
+    for
+      path in [
+        "/api/files/a-12345678.js", "/assets/index.js", "/assets/run/a-12345678.js",
+        "/assets/a-12345678.json", "/assets/a-12345678.js?alt=1", "/assets/../a-12345678.js",
+        "/assets/a-1234567.js",
+      ] {
+      assert_false(fingerprinted_bundle(client, path))
+    }
+    assert_false(revalidated_bundle(client, "/main.js"))
+  }
+  assert_true(revalidated_bundle("moontown", "/main.js?landmarks-v3"))
+  assert_false(revalidated_bundle("moontown", "/api/main.js"))
+  assert_false(revalidated_bundle("moontown", "/miniapp/main.js"))
+  assert_false(fingerprinted_bundle("moontown", "/assets/app-12345678.js"))
+}
+
+///|
+async test "authenticated town bundle preserves gzip bytes and revalidates without forwarding cookies" {
+  let gateway = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
+  let source = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
+  defer gateway.close()
+  defer source.close()
+  let origin = "http://\{gateway.addr}"
+  let bridge = Bridge::new(
+    { ..test_config(origin), client_id: "moontown", },
+    _ => { ..test_grant("alice"), client_id: "moontown", },
+    _ => true,
+    (_, _) => {
+      http_url: "http://\{source.addr}",
+      websocket_url: "ws://\{source.addr}",
+    },
+  )
+  @async.with_task_group <| group => {
+    group.spawn_bg(no_wait=true, allow_failure=true, () => {
+      gateway.run_forever((req, body, conn) => bridge.handle(req, body, conn))
+    })
+    group.spawn_bg(no_wait=true, allow_failure=true, () => {
+      source.run_forever((req, _, conn) => {
+        assert_eq(header(req.headers, "cookie"), None)
+        assert_eq(header(req.headers, "accept-encoding"), Some("gzip"))
+        let headers : @http.Headers = {
+          "content-type": "text/javascript",
+          "etag": "\"gzip-v1\"",
+          "content-encoding": "gzip",
+        }
+        if header(req.headers, "if-none-match") == Some("\"gzip-v1\"") {
+          conn.send_response(304, "Not Modified", extra_headers=headers)
+        } else {
+          conn.send_response(200, "OK", extra_headers=headers)
+          conn.write_string("opaque bytes")
+        }
+        conn.end_response()
+      })
+    })
+    let (session, _) = launch_test(origin, "lnxc_alice")
+    let headers : @http.Headers = {
+      "cookie": session,
+      "accept-encoding": "gzip",
+    }
+    let url = origin + "/main.js?version"
+    let (res, data) = @http.get(url, headers~)
+    assert_eq(res.code, 200)
+    assert_eq(data.text(), "opaque bytes")
+    assert_eq(header(res.headers, "content-encoding"), Some("gzip"))
+    assert_eq(header(res.headers, "cache-control"), Some("private, no-cache"))
+    assert_eq(header(res.headers, "vary"), Some("Accept-Encoding"))
+    headers["if-none-match"] = header(res.headers, "etag").unwrap()
+    let (again, body) = @http.get(url, headers~)
+    assert_eq(again.code, 304)
+    assert_eq(body.text(), "")
+    headers.remove("cookie")
+    let (denied, _) = @http.get(url, headers~)
+    assert_eq(denied.code, 401)
+  }
+}

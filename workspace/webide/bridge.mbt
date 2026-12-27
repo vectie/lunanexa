@@ -38,6 +38,34 @@ fn response_headers(content_type : String) -> @http.Headers {
 }
 
 ///|
+/// Only content-named build outputs may be reused without revalidation. In
+/// particular a workspace path ending in .js is not necessarily a bundle.
+fn fingerprinted_bundle(client_id : String, path : String) -> Bool {
+  guard (client_id == "desktop-workspace" || client_id == "moonrobo") &&
+    path.has_prefix("/assets/") else {
+    return false
+  }
+  let end = if path.has_suffix(".js") {
+    path.length() - 3
+  } else if path.has_suffix(".css") {
+    path.length() - 4
+  } else {
+    return false
+  }
+  end > 17 &&
+  path[end - 9] == '-' &&
+  path[8:end].all(c => c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '_' | '-'))
+}
+
+///|
+fn revalidated_bundle(client_id : String, path : String) -> Bool {
+  client_id == "moontown" &&
+  [
+    "/main.js", "/styles.css", "/bootstrap.js", "/landmark-studio/town-map.js", "/landmark-studio/town-map.css",
+  ].contains(path.split("?").next().unwrap_or("").to_owned())
+}
+
+///|
 fn proxied_response_headers(
   client_id : String,
   path : String,
@@ -187,6 +215,7 @@ async fn Bridge::connect(
     !valid_atom(payload.handoff_code) {
     raise BridgeError::Unauthorized
   }
+  let queued = @async.now()
   self.mutex.acquire()
   defer self.mutex.release()
   self.prune(@async.now())
@@ -198,7 +227,9 @@ async fn Bridge::connect(
     raise BridgeError::CapacityExceeded
   }
   stage = "controller redemption"
+  let started = @async.now()
   let grant = (self.redeem)(payload.handoff_code)
+  let redeemed = @async.now()
   stage = "grant validation"
   if !self.valid_grant(grant, @async.now()) || !(self.authorize)(grant) {
     raise BridgeError::InvalidGrant
@@ -206,10 +237,9 @@ async fn Bridge::connect(
   self.check_browser(grant, request.headers)
   let id = workspace_id(grant)
   stage = "workspace provisioning"
+  let validated = @async.now()
   let backend = (self.provision)(id, grant)
-  if self.config.client_id == "moontown" {
-    eprintln("MoonTown handoff workspace provisioned")
-  }
+  let provisioned = @async.now()
   if !(backend.http_url.has_prefix("http://") ||
     backend.http_url.has_prefix("https://")) ||
     !(backend.websocket_url.has_prefix("ws://") ||
@@ -224,9 +254,6 @@ async fn Bridge::connect(
     None => ()
   }
   self.sessions[session] = { grant, backend, }
-  if self.config.client_id == "moontown" {
-    eprintln("MoonTown handoff session stored")
-  }
   connection.send_response(
     204,
     "Connected",
@@ -241,9 +268,10 @@ async fn Bridge::connect(
     ],
   )
   connection.end_response()
-  if self.config.client_id == "moontown" {
-    eprintln("MoonTown handoff response sent")
-  }
+  // Fixed dimensions only. No subject, session, workspace or request data.
+  eprintln(
+    "WebIDE connect ms wait=\{started - queued} redeem=\{redeemed - started} validate=\{validated - redeemed} provision=\{provisioned - validated} total=\{@async.now() - queued}",
+  )
 }
 
 ///|
@@ -344,9 +372,6 @@ async fn Bridge::proxy_http(
   connection : @http.ServerConnection,
   response_started : Ref[Bool],
 ) -> Unit {
-  if self.config.client_id == "moontown" {
-    eprintln("MoonTown HTTP proxy request received")
-  }
   let headers : @http.Headers = Map([])
   // Never forward browser cookies, Authorization, Host, forwarded identity or
   // hop-by-hop headers. The personal desktop sees only the private gateway's
@@ -355,6 +380,19 @@ async fn Bridge::proxy_http(
     match header(request.headers, name) {
       Some(value) => headers[name] = value
       None => ()
+    }
+  }
+  let asset_get = request.meth == Get && !headers.contains("range")
+  let revalidate = asset_get &&
+    revalidated_bundle(self.config.client_id, request.path)
+  if revalidate {
+    // Explicit negotiation keeps the upstream's precompressed representation
+    // intact. Otherwise the HTTP client inflates it before ingress compresses it again.
+    headers["accept-encoding"] = header(request.headers, "accept-encoding").unwrap_or(
+      "identity",
+    )
+    if header(request.headers, "if-none-match") is Some(tag) {
+      headers["if-none-match"] = tag
     }
   }
   let miniapp_request = self.config.client_id == "moontown" &&
@@ -388,9 +426,6 @@ async fn Bridge::proxy_http(
   upstream.request(request.meth, request.path, extra_headers=headers)
   upstream.write(payload)
   let response = upstream.end_request()
-  if self.config.client_id == "moontown" {
-    eprintln("MoonTown HTTP upstream headers received")
-  }
   // Redirects can expose an internal endpoint or move the browser outside the
   // authenticated gateway. ComfyUI's accepted API/static routes don't need them.
   if response.code >= 300 && response.code < 400 && response.code != 304 {
@@ -403,6 +438,25 @@ async fn Bridge::proxy_http(
       "application/octet-stream",
     ),
   )
+  if revalidate {
+    outgoing["vary"] = "Accept-Encoding"
+    if header(response.headers, "content-encoding") is Some(encoding) {
+      outgoing["content-encoding"] = encoding
+    }
+    if (response.code == 200 || response.code == 304) &&
+      header(response.headers, "etag") is Some(tag) {
+      outgoing["etag"] = tag
+      outgoing["cache-control"] = "private, no-cache"
+    }
+  } else if asset_get &&
+    response.code == 200 &&
+    fingerprinted_bundle(self.config.client_id, request.path) &&
+    header(response.headers, "content-type") is Some(mime) &&
+    ["application/javascript", "text/javascript", "text/css"].contains(
+      mime.split(";").next().unwrap_or("").trim().to_owned(),
+    ) {
+    outgoing["cache-control"] = "private, max-age=31536000, immutable"
+  }
   for name in ["content-range", "accept-ranges"] {
     match header(response.headers, name) {
       Some(value) => outgoing[name] = value
@@ -417,9 +471,6 @@ async fn Bridge::proxy_http(
     }
   }
   connection.end_response()
-  if self.config.client_id == "moontown" {
-    eprintln("MoonTown HTTP proxy response completed")
-  }
 }
 
 ///|

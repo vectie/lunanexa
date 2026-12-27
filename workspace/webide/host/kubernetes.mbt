@@ -82,6 +82,7 @@ pub async fn WorkspaceHost::provision(
   placement? : ExclusivePlacement,
   container? : ExclusiveContainer,
 ) -> @webide.Backend {
+  let started = @async.now()
   if id != @webide.workspace_id(grant) || !self.authorize(grant) {
     raise HostError::ControllerRejected
   }
@@ -122,13 +123,14 @@ pub async fn WorkspaceHost::provision(
       }
     }
   })
-  {
+  let (locked, drained) = {
     let lock = self.workspace_lock(name)
     lock.acquire()
     defer lock.release()
     if !self.authorize(grant) {
       raise HostError::ControllerRejected
     }
+    let locked = @async.now()
     let resources = self.resources(id, grant, placement?, container?)
     if self.require_exclusive {
       // Persist recovery identity before claiming capacity. This Secret is not
@@ -159,6 +161,7 @@ pub async fn WorkspaceHost::provision(
     // Do not start a replacement while a prior writer is still terminating.
     let stopped = self.workspace_scaled_down(name)
     self.wait_for_workspace_pods(name, terminating_only=!stopped)
+    let drained = @async.now()
     for entry in resources {
       let (path, resource) = entry
       if self.require_exclusive && path.contains("/persistentvolumeclaims/") {
@@ -172,10 +175,9 @@ pub async fn WorkspaceHost::provision(
         ),
       )
     }
+    (locked, drained)
   }
-  if grant.client_id == "moontown" {
-    eprintln("MoonTown workspace resources applied")
-  }
+  let applied = @async.now()
   // Do not invent readiness from successful resource creation. The user's
   // launch finishes only once a real ready replica is reported.
   @async.with_timeout(240000, () => {
@@ -201,9 +203,6 @@ pub async fn WorkspaceHost::provision(
         updated == 1.0 &&
         desired == 1.0 &&
         observed >= generation {
-        if grant.client_id == "moontown" {
-          eprintln("MoonTown workspace deployment available")
-        }
         break
       }
       if grant.expires_unix_ms <= @async.now() {
@@ -212,12 +211,13 @@ pub async fn WorkspaceHost::provision(
       @async.sleep(2000)
     }
   })
+  let ready = @async.now()
   if !self.authorize(grant) {
     raise HostError::ControllerRejected
   }
-  if grant.client_id == "moontown" {
-    eprintln("MoonTown workspace authority verified")
-  }
+  eprintln(
+    "WebIDE provision ms admission=\{locked - started} drain=\{drained - locked} apply=\{applied - drained} readiness=\{ready - applied} recheck=\{@async.now() - ready}",
+  )
   let hostname = "\{name}.\{self.config.namespace_name}.svc.cluster.local:8188"
   let backend : @webide.Backend = {
     http_url: "http://\{hostname}",
