@@ -180,13 +180,11 @@ pub async fn WorkspaceHost::provision(
   let applied = @async.now()
   // Do not invent readiness from successful resource creation. The user's
   // launch finishes only once a real ready replica is reported.
+  let deployment_path = "/apis/apps/v1/namespaces/\{self.config.namespace_name}/deployments/\{name}"
   @async.with_timeout(240000, () => {
+    let mut checked_empty = false
     while true {
-      let (_, deployment) = self.kubernetes(
-        Get,
-        "/apis/apps/v1/namespaces/\{self.config.namespace_name}/deployments/\{name}",
-        None,
-      )
+      let (_, deployment) = self.kubernetes(Get, deployment_path, None)
       if deployment
         is {
           "metadata": { "generation": Number(generation, ..), .. },
@@ -205,10 +203,31 @@ pub async fn WorkspaceHost::provision(
         observed >= generation {
         break
       }
-      if grant.expires_unix_ms <= @async.now() {
+      let now = @async.now()
+      if grant.expires_unix_ms <= now {
         raise HostError::ControllerRejected
       }
-      @async.sleep(2000)
+      let elapsed = now - applied
+      // Returning to a previous template can leave Recreate with both
+      // ReplicaSets at zero even after the old writer has exited. Requeue
+      // this observed revision once. Never scale or change the pod template.
+      if !self.require_exclusive &&
+        !checked_empty &&
+        elapsed >= 1500L &&
+        empty_recreate_patch(deployment, id) is Some(patch) &&
+        !self.workspace_pods_pending(name, terminating_only=false) {
+        checked_empty = true
+        ignore(self.kubernetes(Patch, deployment_path, Some(patch))) catch {
+          // A concurrent status update can win the resourceVersion test.
+          // The following GET is authoritative even in that case.
+          HostError::WorkspaceUnavailable =>
+            eprintln(
+              "WebIDE rechecking deployment after reconcile request failed",
+            )
+          e => raise e
+        }
+      }
+      @async.sleep(if elapsed < 10000L { 250 } else { 2000 })
     }
   })
   let ready = @async.now()
@@ -432,29 +451,72 @@ async fn WorkspaceHost::wait_for_workspace_pods(
   terminating_only~ : Bool,
 ) -> Unit {
   @async.with_timeout(120000, () => {
-    while true {
-      let (_, response) = self.kubernetes(
-        Get,
-        "/api/v1/namespaces/\{self.config.namespace_name}/pods?labelSelector=lunanexa.io%2Fworkspace%3D\{name}",
-        None,
-      )
-      guard response is { "items": Array(items), .. } else {
-        raise HostError::WorkspaceUnavailable
-      }
-      if response is { "metadata": { "continue": String(cursor), .. }, .. } &&
-        cursor != "" {
-        raise HostError::WorkspaceUnavailable
-      }
-      let pending = items.any(pod => {
-        !terminating_only ||
-        pod is { "metadata": { "deletionTimestamp": String(_), .. }, .. }
-      })
-      if !pending {
-        break
-      }
+    while self.workspace_pods_pending(name, terminating_only~) {
       @async.sleep(250)
     }
   })
+}
+
+///|
+async fn WorkspaceHost::workspace_pods_pending(
+  self : WorkspaceHost,
+  name : String,
+  terminating_only~ : Bool,
+) -> Bool {
+  let (_, response) = self.kubernetes(
+    Get,
+    "/api/v1/namespaces/\{self.config.namespace_name}/pods?labelSelector=lunanexa.io%2Fworkspace%3D\{name}",
+    None,
+  )
+  guard response is { "items": Array(items), .. } else {
+    raise HostError::WorkspaceUnavailable
+  }
+  if response is { "metadata": { "continue": String(cursor), .. }, .. } &&
+    cursor != "" {
+    raise HostError::WorkspaceUnavailable
+  }
+  items.any(pod => pod_blocks_launch(pod, terminating_only~))
+}
+
+///|
+fn pod_blocks_launch(pod : Json, terminating_only~ : Bool) -> Bool {
+  if pod is { "status": { "phase": "Failed" | "Succeeded", .. }, .. } {
+    return false
+  }
+  !terminating_only ||
+  pod is { "metadata": { "deletionTimestamp": String(_), .. }, .. }
+}
+
+///|
+fn empty_recreate_patch(deployment : Json, id : String) -> Json? {
+  guard deployment
+    is {
+      "metadata": {
+        "resourceVersion": String(version),
+        "generation": Number(generation, ..),
+        "annotations": { "lunanexa.io/workspace-id": String(owner), .. },
+        ..
+      },
+      "spec": { "replicas": 1, "strategy": { "type": "Recreate", .. }, .. },
+      "status": { "observedGeneration": Number(observed, ..), .. },
+      ..
+    } &&
+    owner == id &&
+    observed == generation else {
+    return None
+  }
+  if deployment is { "status": { "replicas": count, .. }, .. } &&
+    count != Json::number(0) {
+    return None
+  }
+  Some([
+    { "op": "test", "path": "/metadata/resourceVersion", "value": version },
+    {
+      "op": "add",
+      "path": "/metadata/annotations/lunanexa.io~1reconcile-at",
+      "value": version,
+    },
+  ])
 }
 
 ///|

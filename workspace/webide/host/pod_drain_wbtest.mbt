@@ -88,3 +88,63 @@ async test "gateway restart reads desired replica state instead of assuming old 
     _ => fail("unrelated deployment accepted")
   }
 }
+
+///|
+test "finished workspace pods do not delay a relaunch, live writers still block" {
+  for phase in ["Failed", "Succeeded"] {
+    let pod : Json = {
+      "status": { "phase": phase },
+      "metadata": { "deletionTimestamp": "now" },
+    }
+    assert_false(pod_blocks_launch(pod, terminating_only=false))
+    assert_false(pod_blocks_launch(pod, terminating_only=true))
+  }
+  for phase in ["Running", "Pending", "Unknown"] {
+    let pod : Json = { "status": { "phase": phase } }
+    assert_true(pod_blocks_launch(pod, terminating_only=false))
+    assert_false(pod_blocks_launch(pod, terminating_only=true))
+  }
+}
+
+///|
+test "an observed empty Recreate deployment can be requeued without touching its template or scale" {
+  let make = (desired, observed, status : Json) => {
+    let result : Json = {
+      "metadata": {
+        "annotations": { "lunanexa.io/workspace-id": "id" },
+        "resourceVersion": "120",
+        "generation": 9,
+      },
+      "spec": { "strategy": { "type": "Recreate" }, "replicas": Json(desired) },
+      "status": status,
+    }
+    if status is Object(fields) {
+      fields["observedGeneration"] = Json(observed)
+    }
+    result
+  }
+  let empty = make(1, 9, {})
+  guard empty_recreate_patch(empty, "id")
+    is Some(
+      [
+        {
+          "op": "test",
+          "path": "/metadata/resourceVersion",
+          "value": "120",
+          ..
+        },
+        {
+          "op": "add",
+          "path": "/metadata/annotations/lunanexa.io~1reconcile-at",
+          "value": "120",
+          ..
+        },
+      ],
+    ) else {
+    fail("expected a conditional metadata-only reconcile")
+  }
+  assert_true(empty_recreate_patch(empty, "other") is None)
+  assert_true(empty_recreate_patch(make(1, 8, {}), "id") is None)
+  assert_true(empty_recreate_patch(make(0, 9, {}), "id") is None)
+  assert_true(empty_recreate_patch(make(1, 9, { "replicas": 1 }), "id") is None)
+}
